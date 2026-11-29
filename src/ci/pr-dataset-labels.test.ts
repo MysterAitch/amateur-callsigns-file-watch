@@ -3,6 +3,7 @@ import {
   reconcilePullRequests,
   type GhRunner,
 } from './pr-dataset-labels.ts';
+import { assertNonEmpty } from '../testing/non-vacuity.ts';
 
 // Test names follow Subject_Scenario_Outcome per project convention.
 //
@@ -152,7 +153,7 @@ describe('scheduled-lane PR dataset-class reconciler', { tags: ['unit'] }, () =>
 
     // No archive meta touched -> nothing to derive, nothing edited.
     expect(report.pullRequests).toEqual([]);
-    expect(calls.some((c) => c[0] === 'pr' && c[1] === 'edit')).toBe(false);
+    expect(assertNonEmpty(calls, 'recorded gh calls').some((c) => c[0] === 'pr' && c[1] === 'edit')).toBe(false);
   });
 
   it('Reconcile_DryRun_PlansButIssuesNoMutatingCalls', () => {
@@ -171,7 +172,7 @@ describe('scheduled-lane PR dataset-class reconciler', { tags: ['unit'] }, () =>
     expect(report.pullRequests[0].added).toEqual(['statistics-aggregate']);
     expect(report.labelsCreated).toEqual(['statistics-aggregate']);
     // ...but no mutating gh command is issued.
-    expect(calls.some((c) => c[0] === 'label' && c[1] === 'create')).toBe(false);
+    expect(assertNonEmpty(calls, 'recorded gh calls').some((c) => c[0] === 'label' && c[1] === 'create')).toBe(false);
     expect(calls.some((c) => c[0] === 'pr' && c[1] === 'edit')).toBe(false);
   });
 

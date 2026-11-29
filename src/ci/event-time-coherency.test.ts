@@ -22,6 +22,7 @@ import {
 import { duckDbAvailable } from '../v2/report-fold.ts';
 import { serialiseClaimsJsonl } from '../v2/serialise.ts';
 import { EVENT_DATE_KINDS, EVENT_DATE_RULE, eventDatePredicate, type Claim } from '../v2/claim.ts';
+import { assertNonEmpty } from '../testing/non-vacuity.ts';
 
 // Issue #725 S2: the cross-vintage retroactive-revision detector. Test names
 // follow Subject_Scenario_Outcome. The scenarios below are the user-facing
@@ -440,7 +441,7 @@ describe.skipIf(!duckDbAvailable())('classification over a fixture ledger', { ta
       // NEWCOMER appears in no total, no pair and no exemplar: one
       // observation asserts nothing about change.
       expect(c.totals.reduce((sum, t) => sum + t.subjects, 0)).toBe(17);
-      expect(c.exemplars.some(e => e.subject === 'NEWCOMER')).toBe(false);
+      expect(assertNonEmpty(c.exemplars, 'exemplars').some(e => e.subject === 'NEWCOMER')).toBe(false);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -496,7 +497,7 @@ describe.skipIf(!duckDbAvailable())('classification over a fixture ledger', { ta
         { kind: 'licence-issued', classification: 'same-vintage-divergence', subjects: 1 },
       ]);
       expect(c.pairs.find(p => p.classification === 'same-vintage-divergence')?.mechanism).toBeNull();
-      expect(c.exemplars.some(e => e.classification === 'same-vintage-divergence')).toBe(false);
+      expect(assertNonEmpty(c.exemplars, 'exemplars').some(e => e.classification === 'same-vintage-divergence')).toBe(false);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

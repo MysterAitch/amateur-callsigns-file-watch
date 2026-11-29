@@ -319,6 +319,13 @@ filter that stops matching, a schema rename. Use the shared guards in
 `assertNonEmpty`), which refuse an empty collection themselves and name which one
 in the failure message.
 
+Two array methods carry the same defect without a loop:
+`expect(xs.every(p)).toBe(true)` and `expect(xs.some(p)).toBe(false)` both hold when
+`xs` is empty. Wrap the receiver (`assertNonEmpty(xs, 'what xs is').every(p)`) unless
+the same test already fails when it empties. A length equality between two derived
+values does not count as a guard, because both can be zero. Where an empty collection
+is the correct outcome, assert that directly with `toEqual([])`.
+
 Deliberate sampling is not this defect and is often correct — re-checking every
 row of a large source buys little and costs minutes of CI. Pinning an exact
 derived total is not this defect either; it fails loudly on drift, which is the
