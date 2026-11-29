@@ -173,12 +173,13 @@ function axisTicks(years) {
  * assistive technology: the chart's accessible name states its span and the data
  * table carries every figure, so reading the tick labels out would only repeat.
  * @param {string[]} years
+ * @param {string} [cls]  `hx-axis` for a whole chart, `hx-part-axis` for one part of one
  * @returns {HTMLElement | null}
  */
-function renderAxis(years) {
+function renderAxis(years, cls = 'hx-axis') {
   const ticks = axisTicks(years);
   if (ticks.length === 0) return null;
-  const axis = el('div', 'hx-axis');
+  const axis = el('div', cls);
   axis.setAttribute('aria-hidden', 'true');
   for (const { year, index } of ticks) {
     const label = el('span', null, year);
@@ -650,6 +651,31 @@ export function buildScrubber(slot, data) {
 // events at all (3 px of the 150 px track).
 const MIN_BAR_PERCENT = 2;
 
+// The most years one row of a chart holds on a narrow screen. A phone's track is
+// about 293px, so 70 years get 4.2px each: a bar, and a gap that keeps it apart
+// from its neighbours. The whole 124-year span in one row gave 2.4px and no gap,
+// and neighbouring years fused into one block.
+const PART_YEARS_MAX = 70;
+
+/**
+ * A chart's years in the rows it takes on a narrow screen: as few as hold them,
+ * and as even as they divide, with any spare years in the earlier rows.
+ * @template T
+ * @param {T[]} drawn
+ * @returns {T[][]}
+ */
+function chartParts(drawn) {
+  const count = Math.ceil(drawn.length / PART_YEARS_MAX);
+  /** @type {T[][]} */
+  const parts = [];
+  for (let i = 0, at = 0; i < count; i += 1) {
+    const size = Math.ceil((drawn.length - at) / (count - i));
+    parts.push(drawn.slice(at, at + size));
+    at += size;
+  }
+  return parts;
+}
+
 // How many later years the "also dated after" line names before counting the
 // rest. With the as-at year equal to the first year, every year of the span
 // fell into one sentence of over a thousand characters.
@@ -731,7 +757,8 @@ export function renderHistogram(kindLabel, series, total, lastYear) {
   // The accessible name states what is DRAWN: a total that includes events
   // after the drawn span would describe bars that are not there.
   bars.setAttribute('aria-label', `${kindLabel}: ${summary}${later} ${copy.histogramFiguresBelow}`);
-  for (const [year, n] of drawn) {
+  /** @param {HTMLElement} host @param {[string, number]} entry */
+  const addBar = (host, [year, n]) => {
     const col = el('div', 'hx-bar');
     const fillEl = el('div', 'hx-bar-fill');
     // A year with events always shows: at a peak in the thousands a single
@@ -741,16 +768,35 @@ export function renderHistogram(kindLabel, series, total, lastYear) {
     if (n === 0) col.classList.add('zero');
     col.setAttribute('title', `${year}: ${n.toLocaleString('en-GB')} dated ${n === 1 ? 'event' : 'events'}`);
     col.appendChild(fillEl);
-    bars.appendChild(col);
+    host.appendChild(col);
+  };
+  // A chart too long for one row of a phone is served in parts, every year in
+  // exactly one of them. The stylesheet joins them into one row with one axis
+  // where there is room, and stacks them, each over its own axis, where there is
+  // not. One image and one name either way.
+  const parts = chartParts(drawn);
+  if (parts.length > 1) {
+    bars.classList.add('split');
+    for (const part of parts) {
+      const partEl = el('div', 'hx-part');
+      partEl.style.flexGrow = String(part.length);
+      const partBars = el('div', 'hx-part-bars');
+      for (const entry of part) addBar(partBars, entry);
+      partEl.appendChild(partBars);
+      const partAxis = renderAxis(part.map(([year]) => year), 'hx-part-axis');
+      if (partAxis !== null) partEl.appendChild(partAxis);
+      bars.appendChild(partEl);
+    }
+  } else {
+    for (const entry of drawn) addBar(bars, entry);
   }
   const wrap = el('div', 'hx-bars-wrap');
   wrap.appendChild(bars);
   const axis = renderAxis(drawn.map(([year]) => year));
   if (axis !== null) wrap.appendChild(axis);
   fig.appendChild(wrap);
-  // The same statement as the accessible name, as visible text: bars a few
-  // pixels wide fuse at phone width, and a title attribute cannot be reached
-  // by touch or keyboard.
+  // The same statement as the accessible name, as visible text: a bar's own
+  // figure is in a title attribute, which touch and keyboard cannot reach.
   fig.appendChild(el('p', 'note hx-summary', summary));
 
   if (beyond.length > 0 && lastYear !== undefined) {

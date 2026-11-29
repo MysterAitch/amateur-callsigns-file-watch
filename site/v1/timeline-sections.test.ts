@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import * as fs from 'node:fs';
 import {
   COMPONENT,
   renderStatic,
@@ -508,6 +509,101 @@ describe('v1 timeline - the chart year axis', { tags: ['ui'] }, () => {
     // The step list used to stop at 100, giving ten labels that overlapped.
     const fig = renderHistogram('licence issued', yearSeries(1026, 2026), 1);
     expect(axisYears(fig)).toEqual(['1026', '1200', '1400', '1600', '1800', '2026']);
+  });
+});
+
+// On a phone the live span gave each year 2.4px with no gap, so neighbouring
+// years fused into one block. A long chart is therefore served in parts, each
+// with its own years beneath it, which the stylesheet stacks on a narrow screen
+// and joins into one row on a wide one.
+describe('v1 timeline - a long chart on a narrow screen', { tags: ['ui'] }, () => {
+  const parts = (fig: Element) => [...fig.querySelectorAll('.hx-part')];
+  const barYears = (root: Element) => [...root.querySelectorAll('.hx-bar')].map((b) => (b.getAttribute('title') ?? '').slice(0, 4));
+  const everyYear = (first: number, last: number) => yearSeries(first, last).map(([year]) => year);
+
+  it('Histogram_OverTheLiveSpan_IsServedAsTwoPartsHoldingEveryYearOnceInOrder', () => {
+    const fig = renderHistogram('licence issued', yearSeries(1903, 2026), 1);
+    expect(parts(fig).map((p) => [barYears(p)[0], barYears(p).at(-1), barYears(p).length])).toEqual([['1903', '1964', 62], ['1965', '2026', 62]]);
+    expect(barYears(fig)).toEqual(everyYear(1903, 2026));
+  });
+
+  // years drawn -> years in each part: never more than 70, as even as they divide
+  const KNOWN: [number, number[]][] = [[1, [1]], [70, [70]], [71, [36, 35]], [140, [70, 70]], [141, [47, 47, 47]]];
+  for (const [years, sizes] of KNOWN) {
+    it(`Histogram_Drawing${years}Years_HasPartsOf${sizes.join('And')}`, () => {
+      const fig = renderHistogram('licence issued', yearSeries(1800, 1799 + years), 1);
+      const held = parts(fig).length === 0 ? [fig] : parts(fig);
+      expect(held.map((p) => barYears(p).length)).toEqual(sizes);
+      expect(barYears(fig)).toEqual(everyYear(1800, 1799 + years));
+    });
+  }
+
+  it('Histogram_EachPart_LabelsItsOwnFirstAndLastYear', () => {
+    const fig = renderHistogram('licence issued', yearSeries(1903, 2026), 1);
+    const ends = parts(fig).map((p) => [...p.querySelectorAll('.hx-part-axis span')].map((s) => s.textContent));
+    expect(ends.map((labels) => [labels[0], labels.at(-1)])).toEqual([['1903', '1964'], ['1965', '2026']]);
+    for (const axis of fig.querySelectorAll('.hx-part-axis')) expect(axis.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('Histogram_ShortEnoughForOneRow_IsNotSplit', () => {
+    const fig = renderHistogram('licence issued', yearSeries(1957, 2026), 1);
+    expect(fig.querySelector('.hx-part')).toBeNull();
+    expect(fig.querySelector('.hx-part-axis')).toBeNull();
+  });
+
+  it('Histogram_SplitIntoParts_KeepsOneNamedImageAndOneHeightScale', () => {
+    // The only tall year is in the second part; the first part's bar is still
+    // drawn against it, so the rows can be compared with each other.
+    const series = yearSeries(1903, 2026).map(([year]): [string, number] => [year, year === '1920' ? 10 : year === '2000' ? 100 : 0]);
+    const fig = renderHistogram('licence issued', series, 110);
+    expect(fig.querySelectorAll('[role="img"]')).toHaveLength(1);
+    expect(fig.querySelector('[role="img"]')?.getAttribute('aria-label')).toContain('110 dated events from 1920 to 2000');
+    const heights = new Map([...fig.querySelectorAll<HTMLElement>('.hx-bar')].map((b) => [(b.title).slice(0, 4), b.querySelector<HTMLElement>('.hx-bar-fill')?.style.height]));
+    expect(heights.get('1920')).toBe('10%');
+    expect(heights.get('2000')).toBe('100%');
+  });
+
+  it('TimelinePage_AsServed_CarriesTheSplitChartAndSaysTheRowsShareAScale', () => {
+    const data = makeData({
+      asAt: '2026-09-22',
+      histograms: { 'licence-version-original-start': yearSeries(1903, 2026), 'licence-cancelled': [['2026', 1]] },
+      buckets: yearSeries(1903, 2026).map(([year]) => ({ year, perKind: {}, startsToDate: 1, activeReservations: 0, topSeries: [], datasetIdxs: [], caveatIds: [] })),
+    });
+    const served = serveStatic(data);
+    expect(barYears(served.querySelectorAll('.hx-chart')[0])).toEqual(everyYear(1903, 2026));
+    expect(norm(served.textContent)).toContain('On a narrow screen a long chart is split into rows of years, and its rows share one height scale. Any year with events is drawn at least a sliver high.');
+  });
+
+  it('TimelineStylesheet_OnAPhone_StacksThePartsAndKeepsAGapBetweenYears', () => {
+    const css = fs.readFileSync('site/v1/shell.css', 'utf8').replace(/\/\*[^]*?\*\//g, '');
+    const narrow = /@media \(max-width:36rem\)\{([^@]*?)\n\}/.exec(css)?.[1] ?? '';
+    expect(narrow).toContain('.hx-bars.split{display:block');
+    expect(narrow).toMatch(/\.hx-part-axis\{display:block\}/);
+    expect(narrow).toMatch(/\.hx-bars\.split\+\.hx-axis\{display:none\}/);
+    expect(css).not.toMatch(/\.hx-(?:bars|part-bars)[^{}]*\{[^}]*gap:0/);
+    // A gap there is, at every width, and every row is the same height: one
+    // height, set once, and no row singled out.
+    expect(css).toMatch(/\.hx-bars,\.hx-part-bars\{display:flex;[^}]*gap:1px;height:150px/);
+    expect([...narrow.matchAll(/([^{}]+)\{[^}]*\bheight:\d+px/g)].map((m) => (m[1] ?? '').trim())).toEqual(['.hx-part-bars']);
+    expect(css).not.toMatch(/\.hx-part[a-z-]*(?::|\+[^{]*\.hx-part-bars)/);
+  });
+
+  it('TimelineStylesheet_OnAWideScreen_FillsTheOneRowAndComesBeforeTheNarrowRules', () => {
+    const css = fs.readFileSync('site/v1/shell.css', 'utf8').replace(/\/\*[^]*?\*\//g, '');
+    const narrowAt = css.indexOf('@media (max-width:36rem){');
+    // Each of these, removed or moved after the narrow rules, blanks a chart or
+    // loses an axis at some width.
+    for (const rule of [/\.hx-part\{flex:1 1 0;min-width:0;height:100%\}/, /\.hx-part-bars\{height:100%;/, /\.hx-part-axis\{display:none\}/, /\.hx-bars,\.hx-part-bars\{/]) {
+      const at = css.search(rule);
+      expect(at, String(rule)).toBeGreaterThan(-1);
+      expect(at, String(rule)).toBeLessThan(narrowAt);
+    }
+    expect(css).toMatch(/\.hx-axis span,\.hx-part-axis span\{position:absolute/);
+  });
+
+  it('Histogram_PartsOfUnequalLength_AreAsWideAsTheirYearsWhereTheyShareARow', () => {
+    const fig = renderHistogram('licence issued', yearSeries(1900, 1970), 1);
+    expect([...fig.querySelectorAll<HTMLElement>('.hx-part')].map((p) => p.style.flexGrow)).toEqual(['36', '35']);
   });
 });
 

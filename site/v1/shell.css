@@ -765,17 +765,27 @@ details.fold .b p:last-child{margin-bottom:0}
    375 px the visible 293 px showed the earliest, emptiest years and the
    populated ones sat off-screen behind an unannounced, keyboard-unreachable
    scroller. Bars shrink to share the track, and the year axis beneath names
-   where they are. */
-.hx-bars{display:flex;align-items:flex-end;gap:1px;height:150px;min-width:0;
+   where they are. A chart of more years than a phone's track can keep apart is
+   served in parts (timeline-sections.js): one row here, stacked rows below. */
+.hx-bars,.hx-part-bars{display:flex;align-items:flex-end;gap:1px;height:150px;min-width:0;
   border-bottom:1px solid var(--line);padding-top:.3rem}
-@media (max-width:40rem){.hx-bars{gap:0}}
+.hx-part{flex:1 1 0;min-width:0;height:100%}
+.hx-part-bars{height:100%;padding-top:0;border-bottom:0}
+.hx-part-axis{display:none}
+@media (max-width:36rem){
+  .hx-bars.split{display:block;height:auto;border-bottom:0}
+  .hx-part+.hx-part{margin-top:.7rem}
+  .hx-part-bars{height:120px;border-bottom:1px solid var(--line)}
+  .hx-part-axis{display:block}
+  .hx-bars.split+.hx-axis{display:none}
+}
 .hx-bar{flex:1 1 0;min-width:0;height:100%;display:flex;align-items:flex-end}
 .hx-bar-fill{width:100%;background:var(--signal);border-radius:1px 1px 0 0;min-height:0}
 .hx-bar.zero .hx-bar-fill{background:var(--line-2)}
-.hx-axis{position:relative;height:1.1rem;margin-top:.2rem;font-family:var(--mono);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
-.hx-axis span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
-.hx-axis .hx-axis-start{left:0;transform:none}
-.hx-axis .hx-axis-end{right:0;transform:none}
+.hx-axis,.hx-part-axis{position:relative;height:1.1rem;margin-top:.2rem;font-family:var(--mono);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.hx-axis span,.hx-part-axis span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+.hx-axis .hx-axis-start,.hx-part-axis .hx-axis-start{left:0;transform:none}
+.hx-axis .hx-axis-end,.hx-part-axis .hx-axis-end{right:0;transform:none}
 .hx-summary,.hx-beyond{margin:.35rem 0 0;font-size:.84rem}
 .hx-data{margin-top:.4rem}
 .hx-data>summary{cursor:pointer;color:var(--signal);font-size:.84rem}
