@@ -45,6 +45,10 @@ export function git(cwd: string, ...args: string[]): string {
 //   create-fails-after-creating  `pr create` creates the pull request, then exits 1
 //   create-fails                 `pr create` exits 1 and creates nothing
 //   merge-fails                  `pr merge` exits 1
+//   closed.json                  what `gh pr list --state closed` returns
+//   runs.json                    what `gh run list` returns
+//   assign-fails                 `pr edit --add-assignee` exits 1
+//   dispatch-fails               `workflow run` exits 1
 // A created pull request takes its head branch name from `--head`. A listing
 // returns the first 30 entries unless `--limit` says otherwise, as the real
 // one does - a lookup that filters afterwards misses anything past that.
@@ -61,9 +65,11 @@ for ((i = 0; i < \${#args[@]}; i++)); do
   if [ "\${args[i]}" = "--head" ]; then head_name="\${args[i + 1]}"; fi
   if [ "\${args[i]}" = "--limit" ]; then limit="\${args[i + 1]}"; fi
 done
+listing="$GH_STUB_DIR/pr.json"
+case " $* " in *" --state closed "*) listing="$GH_STUB_DIR/closed.json" ;; esac
 emit() { if [ -n "$jq_expr" ]; then jq -r "$jq_expr"; else cat; fi; }
 case "$1 $2" in
-  "pr list") jq -c --argjson n "$limit" '.[0:$n]' "$GH_STUB_DIR/pr.json" | emit ;;
+  "pr list") jq -c --argjson n "$limit" '.[0:$n]' "$listing" | emit ;;
   "pr create")
     if [ -f "$GH_STUB_DIR/create-fails" ]; then echo "pull request create failed" >&2; exit 1; fi
     jq -c --arg head "$head_name" --arg tip "$(cat "$GH_STUB_DIR/tip" 2>/dev/null || true)" \\
@@ -77,7 +83,12 @@ case "$1 $2" in
     echo "${PR_URL}"
     ;;
   "pr merge") if [ -f "$GH_STUB_DIR/merge-fails" ]; then exit 1; fi ;;
-  "pr edit" | "pr comment" | "issue comment" | "workflow run") ;;
+  "pr edit")
+    case " $* " in *" --add-assignee "*) if [ -f "$GH_STUB_DIR/assign-fails" ]; then exit 1; fi ;; esac
+    ;;
+  "workflow run") if [ -f "$GH_STUB_DIR/dispatch-fails" ]; then exit 1; fi ;;
+  "run list") cat "$GH_STUB_DIR/runs.json" | emit ;;
+  "pr comment" | "issue comment") ;;
   "issue list") echo '[{"number":5,"title":"Data landings (rolling digest)"}]' | emit ;;
   "issue create") echo "https://github.test/example/repo/issues/5" ;;
   "api repos/example/repo") echo '{"owner":{"login":"the-owner"}}' | emit ;;
@@ -94,6 +105,8 @@ export interface OpenPullRequest {
   fromAFork?: boolean;
   headName?: string;
   head: string;
+  title?: string;
+  files?: string[];
 }
 
 export class GhStandIn {
@@ -104,7 +117,7 @@ export class GhStandIn {
     this.stateDir = path.join(root, 'gh-state');
     this.binDir = path.join(root, 'bin');
     fs.mkdirSync(this.stateDir);
-    fs.writeFileSync(path.join(this.stateDir, 'pr.json'), '[]\n');
+    for (const listing of ['pr.json', 'closed.json', 'runs.json']) fs.writeFileSync(path.join(this.stateDir, listing), '[]\n');
     fs.writeFileSync(path.join(this.stateDir, 'calls.log'), '');
     fs.mkdirSync(this.binDir);
     fs.writeFileSync(path.join(this.binDir, 'gh'), GH_STUB, { mode: 0o755 });
@@ -147,6 +160,16 @@ export class GhStandIn {
     fs.writeFileSync(path.join(this.stateDir, 'pr.json'), `${JSON.stringify([this.listed(fields)])}\n`);
   }
 
+  closedPullRequest(fields: OpenPullRequest, mergedAt: string | null): void {
+    fs.writeFileSync(path.join(this.stateDir, 'closed.json'), `${JSON.stringify([{ ...this.listed(fields), mergedAt }])}\n`);
+  }
+
+  // Runs already started on the commit being asked about.
+  startedRuns(count: number): void {
+    const runs = Array.from({ length: count }, (_, i) => ({ databaseId: i + 1 }));
+    fs.writeFileSync(path.join(this.stateDir, 'runs.json'), `${JSON.stringify(runs)}\n`);
+  }
+
   // A pull request as a listing reports it.
   private listed(fields: OpenPullRequest): Record<string, unknown> {
     return {
@@ -158,6 +181,8 @@ export class GhStandIn {
       autoMergeRequest: fields.autoMerge === true ? { mergeMethod: 'MERGE' } : null,
       assignees: (fields.assignees ?? []).map((login) => ({ login })),
       comments: (fields.comments ?? []).map((body) => ({ body })),
+      title: fields.title ?? '',
+      files: (fields.files ?? []).map((file) => ({ path: file })),
     };
   }
 

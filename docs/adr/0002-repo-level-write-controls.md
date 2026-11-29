@@ -242,6 +242,11 @@ gh api -X PATCH repos/{owner}/{repo}/code-scanning/default-setup -f state=config
 - Dependency freshness: Dependabot (`.github/dependabot.yml`) keeps the SHA-pinned
   actions and npm dependencies updated via ordinary gated PRs. Chosen over hosted
   Renovate so no third-party service holds write access to the repository.
+- **Update (2026-11-29)**: Dependabot has no ecosystem that reads `.nvmrc`, so a
+  scheduled workflow (`node-pin.yml`) proposes the Node version instead. It opens pull
+  requests with its own per-run token, as the sweeps do, never merges one, and relies
+  on the Actions policy in section 2. The contract is
+  [`docs/node-version.md`](../node-version.md).
 - **Scope, stated because this record is cited for constraints it does not
   hold.** What lives here is repository-level write control: the ruleset, the
   Actions token policy, merge behaviour, the fetch host's deploy key, and the

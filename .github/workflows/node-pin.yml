@@ -1,0 +1,195 @@
+# Node pin check: keeps the exact Node version in .nvmrc current by opening, or
+# moving, ONE pull request. Never auto-merged: merging is what decides that the
+# fetch host runs a new Node (docs/node-version.md).
+#
+# What to propose is decided in src/ci/node-pin-update.ts. Dependabot cannot do
+# this: it has no ecosystem that reads .nvmrc (dependabot-core issues 4808 and
+# 14752 ask for one), and none that could also ask whether the host's package
+# source has the release.
+#
+# Daily, because this is the only notice of a Node security release: one is
+# proposed the day both sources have it. Anything else waits for Monday, or until
+# it is a week old if a Monday run was missed, so that ordinary releases, which
+# arrive about every week, cost one cold CI cache each and no more.
+#
+# A run is red whenever the check could not be made or somebody must act: an
+# index unreadable or malformed, the pull request not opened, not assigned, or its
+# checks not started, or a security release that cannot be pinned yet or has been
+# left unmerged for a week. A quiet green would look the same as nothing to do.
+#
+# Security shape (ADR 0001): only reviewed code from main runs, on a schedule,
+# with no third-party code (no install) and no token in the step that reads the
+# network. What reaches the writing step is re-checked there.
+name: Node pin check
+
+on:
+  schedule:
+    - cron: '41 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: node-pin
+  cancel-in-progress: false
+
+jobs:
+  check:
+    # A dispatch can name any branch, and what is checked out is what is pushed.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+      # For starting cicd.yaml on the branch; reports-sweep.yml has the reason.
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Decide which release to propose
+        id: decide
+        env:
+          BODY_FILE: ${{ runner.temp }}/pr-body.md
+        run: node src/ci/node-pin-update.ts
+
+      - name: Open or move the pull request
+        # Everything the script needs arrives as environment, so it is plain bash
+        # and node-pin-workflow-behaviour.test.ts can execute it as written.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: node-pin/update
+          BODY_FILE: ${{ runner.temp }}/pr-body.md
+          PIN: ${{ steps.decide.outputs.pin }}
+          TARGET: ${{ steps.decide.outputs.target }}
+          DUE: ${{ steps.decide.outputs.due }}
+          URGENT: ${{ steps.decide.outputs.urgent }}
+          CANDIDATES: ${{ steps.decide.outputs.candidates }}
+        run: |
+          set -euo pipefail
+          exact='^[0-9]+\.[0-9]+\.[0-9]+$'
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          title="chore(node): pin Node $TARGET"
+          # A lookup by head name also returns a fork's pull request from a
+          # branch of the same name, which is nothing to do with this one.
+          own='map(select((.isCrossRepository | not) and .headRefName == "'"$BRANCH"'"))'
+
+          if [ "$DUE" = true ]; then
+            [[ "$PIN" =~ $exact ]] || { echo "::error::The pin handed on is not a version."; exit 1; }
+            [[ "$TARGET" =~ $exact ]] || { echo "::error::The release handed on is not a version."; exit 1; }
+            [ "${TARGET%%.*}" = "${PIN%%.*}" ] || { echo "::error::Refusing to change the Node major."; exit 1; }
+          fi
+
+          pr_url=""
+          head=""
+          assignees=0
+          publish=false
+          open="$(gh pr list --head "$BRANCH" --state open --limit 1000 \
+            --json url,headRefName,headRefOid,isCrossRepository,assignees,files \
+            --jq "$own"' | .[0] // empty | [.url, .headRefOid, (.assignees | length), ([.files[].path] | join(" "))] | @tsv')"
+          if [ -n "$open" ]; then
+            IFS=$'\t' read -r pr_url head assignees files <<< "$open"
+            git fetch --depth=1 "$remote" "refs/heads/$BRANCH"
+            if [ "$(git rev-parse FETCH_HEAD)" != "$head" ]; then
+              echo "::error::$pr_url is at $head, but its branch has moved. Run this again."
+              exit 1
+            fi
+            proposed="$(git show FETCH_HEAD:.nvmrc)"
+            [[ "$proposed" =~ $exact ]] || { echo "::error::$pr_url does not propose one exact version."; exit 1; }
+            case " $CANDIDATES " in
+              *" $proposed "*) offered=true ;;
+              *) offered=false ;;
+            esac
+            if [ "$offered" = true ] && { [ "$DUE" != true ] || [ "$proposed" = "$TARGET" ]; }; then
+              echo "$pr_url proposes $proposed."
+            elif [ "$DUE" = true ]; then
+              if [ "$files" != ".nvmrc" ]; then
+                echo "::error::$pr_url proposes $proposed and changes more than .nvmrc, so it was not moved to $TARGET. Change it by hand."
+                exit 1
+              fi
+              publish=true
+            else
+              echo "::error::$pr_url proposes $proposed, which is not both newer than the pin and still offered. Close it."
+              exit 1
+            fi
+          elif [ "$DUE" != true ]; then
+            echo "Nothing to propose."
+            exit 0
+          else
+            # A pull request closed without merging is an answer, so an ordinary
+            # release is not proposed again. A security release is, in effect:
+            # its run stays red until it is merged or a newer one replaces it.
+            declined="$(gh pr list --head "$BRANCH" --state closed --limit 1000 \
+              --json url,title,headRefName,isCrossRepository,mergedAt \
+              --jq "$own"' | map(select(.mergedAt == null and .title == "'"$title"'")) | .[0].url // empty')"
+            if [ -n "$declined" ]; then
+              if [ "$URGENT" = true ]; then
+                echo "::error::$TARGET is needed now, but $declined, which proposed it, was closed. Reopen it."
+                exit 1
+              fi
+              echo "::notice::$TARGET was proposed in $declined, which was closed; not proposing it again."
+              exit 0
+            fi
+            publish=true
+          fi
+
+          if [ "$publish" = true ]; then
+            # Built from main as it is now, and pushed only over the commit seen
+            # above, so nothing that arrived since is replaced.
+            [ -n "$head" ] || head="$(git ls-remote "$remote" "refs/heads/$BRANCH" | cut -f1)"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git checkout -B "$BRANCH"
+            printf '%s\n' "$TARGET" > .nvmrc
+            git add .nvmrc
+            git commit -m "$title"
+            # The text before the branch: a run that stops between the two leaves
+            # a branch that is moved, and so a text that is put right, next time.
+            if [ -n "$pr_url" ]; then
+              gh pr edit "$pr_url" --title "$title" --body-file "$BODY_FILE"
+            fi
+            git push --force-with-lease="refs/heads/$BRANCH:$head" "$remote" "HEAD:refs/heads/$BRANCH"
+            head="$(git rev-parse HEAD)"
+            if [ -n "$pr_url" ]; then
+              echo "Moved $pr_url to $TARGET."
+            elif pr_url="$(gh pr create --head "$BRANCH" --base main --title "$title" --body-file "$BODY_FILE")"; then
+              echo "Opened $pr_url"
+            else
+              # A failed create is not proof that nothing was created (the
+              # incident is recorded in data-sweep.yml), so look before giving up.
+              pr_url="$(gh pr list --head "$BRANCH" --state open --limit 1000 --json url,headRefName,isCrossRepository \
+                --jq "$own"' | .[0].url // empty')"
+              if [ -z "$pr_url" ]; then
+                echo "::error::Could not open a pull request for $BRANCH."
+                exit 1
+              fi
+              echo "::warning::Creating the pull request reported a failure, but $pr_url exists; continuing with it."
+            fi
+          fi
+
+          # Asserted on every run, whatever an earlier one managed: the checks
+          # have been started on this very commit, and the owner has been
+          # notified by being assigned.
+          started="$(gh run list --workflow cicd.yaml --event workflow_dispatch --commit "$head" --json databaseId --jq length)"
+          if [ "$started" = 0 ]; then
+            gh workflow run cicd.yaml --ref "$BRANCH"
+          fi
+          if [ "$assignees" = 0 ]; then
+            assignee="$(gh api "repos/$GITHUB_REPOSITORY" --jq .owner.login)"
+            gh pr edit "$pr_url" --add-assignee "$assignee"
+          fi
+
+      - name: Fail the run while somebody must act
+        if: ${{ !cancelled() && steps.decide.outputs.alarm != '' }}
+        env:
+          ALARM: ${{ steps.decide.outputs.alarm }}
+        run: |
+          echo "::error::$ALARM"
+          exit 1

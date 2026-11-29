@@ -321,6 +321,12 @@ are label edits only; it holds `contents: read` and cannot touch `main`
 shape as the data sweep ([ADR 0001](adr/0001-post-fetch-processing-in-repo.md) /
 [ADR 0002](adr/0002-repo-level-write-controls.md)).
 
+### Adjacent: Node pin check (`node-pin.yml`)
+
+Not part of the data flow: a daily cron job that opens or moves one pull request
+changing `.nvmrc`, always human-reviewed, red when somebody must act. The contract is
+[`node-version.md`](node-version.md).
+
 ## Stage-gate summary
 
 | Stage | Workflow / actor | Trigger | Gate / check | Governing ADR | Human? |
@@ -338,7 +344,7 @@ Only three automated credentials can affect the repository, and none can write
 `main` directly ([ADR 0012](adr/0012-supply-chain-posture.md) §3):
 
 1. The fetch host's SSH deploy key — pushes `data/*` branches only.
-2. `data-sweep.yml` / `reports-sweep.yml` / `pr-dataset-labels.yml` per-run tokens —
+2. `data-sweep.yml` / `reports-sweep.yml` / `pr-dataset-labels.yml` / `node-pin.yml` per-run tokens —
    open PRs and (for the data sweep) merge PRs whose diff the allowlist confirms
    is data-only; land on `main` only through the reviewed, ruleset-gated PR.
 3. The `deploy` job token — `pages: write` + `id-token: write` only; publishes
