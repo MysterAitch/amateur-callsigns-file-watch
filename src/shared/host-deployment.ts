@@ -8,9 +8,9 @@ export const STATE_FILE = '.notify-state.json';
 export const SERVICE_USER = 'callsign-data-mirror';
 
 // Where to read what to do on the host: the README section with this heading.
-// Nothing this code says gives a command, because an operator there is root, the
-// service user can change this code, and so its text is no place for root to take
-// commands from. The README is read on GitHub.
+// The status report and the dependency alert give no command themselves, because
+// an operator there is root, the service user can change this code, and so its
+// text is no place for root to take commands from. The README is read on GitHub.
 export const WHAT_TO_DO = 'What to do: the README section "Check the host and install updates", read on GitHub.';
 
 // The zone the schedule is written for. The slots are read in the runner's own

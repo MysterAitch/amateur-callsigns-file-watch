@@ -276,11 +276,13 @@ Use the bundled bootstrap script, which is idempotent — safe to run repeatedly
 
 ```bash
 # First install (script auto-enables timer)
-sudo bash /opt/amateur-callsigns-file-watch/docs/setup/update-service.sh
+bash /opt/amateur-callsigns-file-watch/docs/setup/update-service.sh
 
 # All subsequent unit-file changes:
-sudo bash /opt/amateur-callsigns-file-watch/docs/setup/update-service.sh
+bash /opt/amateur-callsigns-file-watch/docs/setup/update-service.sh
 ```
+
+Root runs it from a checkout the service user can write to. It also pulls, and where that pull itself changes the lockfile it runs `npm install`, with the timer running: install packages first, as in the next section, and run it when there is nothing to install.
 
 The script also drops down to the service user for the initial `git pull`, so root's git state stays clean of the "dubious ownership" warning that would otherwise fire on a user-owned repo.
 
@@ -296,7 +298,7 @@ mirror git status -sb
 mirror npm ls
 ```
 
-**The status command** prints the checkout and commit, the fetch windows and the time zone they are in, the last tick and runs, Node and npm versions, and whether the installed packages match the lock and belong to the service user. It can be run at any time, including during a tick: it only reads files, so it never contacts Ofcom, notifies anybody, or writes anything, and it works with `node_modules` missing. It refuses to run as root. It states facts only: take commands for root from this page as published, and not from anything on the host, because the service user can change what is there. It can change what the status command says, too.
+**The status command** prints the checkout and commit, the fetch windows and the time zone they are in, the last tick and runs, Node and npm versions, and whether the installed packages match the lock and belong to the service user. It can be run at any time, including during a tick: it only reads files, so it never contacts Ofcom, notifies anybody, or writes anything, and it works with `node_modules` missing. It refuses to run as root. It states facts only: take commands for root from this page as published rather than from what the host prints or sends, because the service user can change the code that writes it. That user can change the facts it states, too.
 
 **Installing packages.** Dependency updates merged to `main` reach the checkout on the next tick, and nothing installs them. A LOW notification says when there is something to install. With no fetch window open (the status command says), one line at a time:
 
@@ -304,9 +306,9 @@ mirror npm ls
 systemctl stop amateur-callsigns-mirror.timer
 systemctl show -p ActiveState --value amateur-callsigns-mirror.service
 # ^ repeat until it says inactive or failed: no tick may be running
-mirror mv -T node_modules .install-previous
-mirror npm ci || { mirror rm -rf node_modules; mirror mv -T .install-previous node_modules; }
-# ^ a failed install puts the old packages back
+mirror mv -T node_modules .install-previous && {
+    mirror npm ci </dev/null || { mirror rm -rf node_modules; mirror mv -T .install-previous node_modules; }; }
+# ^ sets the old packages aside, installs, and puts the old ones back if that fails
 systemctl start amateur-callsigns-mirror.timer
 systemctl is-active amateur-callsigns-mirror.timer    # must say active
 mirror node src/host-status.ts
@@ -315,7 +317,8 @@ mirror rm -rf .install-previous                       # once the new packages ar
 
 - **Always start the timer again, even if `npm ci` failed.** Until it is started, nothing is fetched.
 - This also replaces packages left root-owned by an npm run as root, which the service user cannot change in place. The last line then fails, and as root it is `rm -rf --one-file-system -- /opt/amateur-callsigns-file-watch/.install-previous`.
-- Remove `.install-previous` before the next install.
+- "Directory not empty" from the first `mirror` line means `.install-previous` is left from an earlier install, and nothing was changed. Remove it as above, and try again. If there is no `node_modules` to set aside, run `mirror npm ci` alone.
+- If the login is lost part way: log in, define `mirror`, and, if the status command says `node_modules` is missing or an install did not finish, `mirror rm -rf node_modules` and `mirror mv -T .install-previous node_modules`. Then start the timer.
 
 **The time zone.** The slots are read in the host's local time, so the status command warns when that is not Europe/London. To set it: `timedatectl set-timezone Europe/London`.
 

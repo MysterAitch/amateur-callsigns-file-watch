@@ -194,13 +194,26 @@ describe('checkInstalledPackages', { tags: ['unit'] }, () => {
     expect(problems()).toEqual(['axios is unreadable, the lockfile has 1.20.0']);
   });
 
-  it.each(UNUSABLE_VERSIONS)('InstalledPackages_WhenTheLockfilesVersionIs %s_CannotBeJudged', (_name, version) => {
-    writeJson('package-lock.json', { packages: { 'node_modules/axios': { version } } });
+  it.each(UNUSABLE_VERSIONS)('InstalledPackages_WhenALockfileVersionIs %s_SayOneIsUnusableWithoutRepeatingIt', (_name, version) => {
+    writeJson('package-lock.json', { packages: { ...PRODUCTION, 'node_modules/odd': { version } } });
     install(PRODUCTION);
-    expect(checkInstalledPackages(root)).toEqual({
-      state: 'unknown',
-      reason: 'package-lock.json lists a package with an unusable name or version',
-    });
+    expect(problems()).toEqual(['package-lock.json lists a package with an unusable name or version']);
+  });
+
+  it('InstalledPackages_WhenOneLockfileEntryIsUnusable_AreStillCompared', () => {
+    writeJson('package-lock.json', { packages: { ...PRODUCTION, 'node_modules/axios': { version: '1.21.0' }, 'node_modules/_odd': { version: '1.0.0' } } });
+    install(PRODUCTION);
+    expect(problems()).toEqual([
+      'package-lock.json lists a package with an unusable name or version',
+      'axios is 1.20.0, the lockfile has 1.21.0',
+    ]);
+  });
+
+  it('InstalledPackages_WhenAnInterruptedInstallLeftLittle_SayItDidNotFinishBeforeListingWhatIsMissing', () => {
+    lock({ ...PRODUCTION, 'node_modules/aaa': { version: '1.0.0' } });
+    fs.mkdirSync(path.join(root, 'node_modules/half'), { recursive: true });
+    expect(problems()[0]).toBe('the last install did not finish (node_modules/.package-lock.json is missing)');
+    expect(problems()).toHaveLength(5);
   });
 
   const UNUSABLE_NAMES: Array<[string, string]> = [
@@ -212,10 +225,10 @@ describe('checkInstalledPackages', { tags: ['unit'] }, () => {
     ['is empty', 'node_modules/'],
   ];
 
-  it.each(UNUSABLE_NAMES)('InstalledPackages_WhenALockfileName %s_CannotBeJudged', (_name, key) => {
+  it.each(UNUSABLE_NAMES)('InstalledPackages_WhenALockfileName %s_SayOneIsUnusableWithoutRepeatingIt', (_name, key) => {
     lock({ ...PRODUCTION, [key]: { version: '1.0.0' } });
     install(PRODUCTION);
-    expect(checkInstalledPackages(root).state).toBe('unknown');
+    expect(problems()).toEqual(['package-lock.json lists a package with an unusable name or version']);
   });
 
   it.each(UNUSABLE_NAMES)('InstalledPackages_WhenAnInstalledName %s_SayOneIsUnusableWithoutRepeatingIt', (_name, key) => {

@@ -6,7 +6,7 @@ import * as path from 'path';
 import { pathToFileURL } from 'url';
 import { SCHEDULED_HHMM, WINDOW_MIN } from './shared/fetch-schedule.ts';
 import { WHAT_TO_DO, localTimeZone } from './shared/host-deployment.ts';
-import { describeCommit, ownerLines, parseUsers, renderHostStatus, satisfiesMinimum, wrongOwners } from './host-status-report.ts';
+import { describeCommit, ownerLines, parseUsers, renderHostStatus, satisfiesMinimum, timeInBothZones, wrongOwners } from './host-status-report.ts';
 
 // Each scenario is a constructed checkout whose answer is known in advance. The
 // command itself is run from a copy that holds the source files and nothing
@@ -169,7 +169,7 @@ describe('what the status report says', { tags: ['unit'] }, () => {
     writeJson('package-lock.json', { packages: { 'node_modules/axios': { version: `9${escape}[2J` } } });
     const report = status();
     expect(report).toContain('window [2J');
-    expect(report).toContain('not compared: package-lock.json lists a package with an unusable name or version');
+    expect(report).toContain('package-lock.json lists a package with an unusable name or version');
     expect(report).not.toContain(escape);
   });
 
@@ -412,6 +412,11 @@ describe('ownership and versions', { tags: ['unit'] }, () => {
     expect(users.nameOf(1234)).toBe('uid 1234');
     expect(users.uidOf('nouid')).toBeNull();
     expect(parseUsers(null).uidOf('root')).toBeNull();
+  });
+
+  it('Time_WhenItIsNotOne_SaysSoRatherThanFailing', () => {
+    expect(timeInBothZones(new Date(Number.NaN), 'Europe/London')).toBe('an unreadable time');
+    expect(timeInBothZones(new Date('2026-11-29T12:00:00Z'), 'unknown')).toBe('2026-11-29T12:00:00.000Z (London: Sun 29 Nov 2026 12:00 GMT)');
   });
 
   it('NodeRequirement_AtAndEitherSideOfTheMinimum_IsComparedByNumberNotText', () => {

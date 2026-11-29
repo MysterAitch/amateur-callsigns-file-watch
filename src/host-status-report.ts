@@ -151,6 +151,7 @@ function formatTime(date: Date, timeZone: string): string {
 // Local time with its zone and, where local is not the zone the schedule is
 // written for, the time there as well.
 export function timeInBothZones(date: Date, zone: string): string {
+  if (Number.isNaN(date.getTime())) return 'an unreadable time';
   let local: string;
   try {
     local = formatTime(date, zone);

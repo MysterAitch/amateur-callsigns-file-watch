@@ -26,9 +26,10 @@ const PACKAGES_FROM_THE_REAL_INSTALL = `
 
 const asDataUrl = (code: string): string => `data:text/javascript,${encodeURIComponent(code)}`;
 
-// Etc/GMT+N is N hours BEHIND UTC.
-function zoneWhereItIsSix(): string {
-  const behind = (new Date().getUTCHours() - 6 + 24) % 24;
+// Etc/GMT+N is N hours BEHIND UTC, and Etc/GMT+0 is called UTC.
+function zoneWhereItIsSix(utcHour: number): string {
+  const behind = (utcHour - 6 + 24) % 24;
+  if (behind === 0) return 'UTC';
   return behind <= 12 ? `Etc/GMT+${behind}` : `Etc/GMT-${24 - behind}`;
 }
 
@@ -42,11 +43,13 @@ function writeIn(relative: string, value: unknown): void {
 }
 
 function tick(): { status: number | null; output: string; zone: string; state: Record<string, unknown> } {
-  const zone = zoneWhereItIsSix();
+  const zone = zoneWhereItIsSix(new Date().getUTCHours());
+  // A git hook's environment would point the copy's git at another repository.
+  const git = Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined]));
   const run = spawnSync(
     process.execPath,
     ['--import', asDataUrl(NO_CONNECTIONS), '--import', asDataUrl(PACKAGES_FROM_THE_REAL_INSTALL), 'src/scheduled-run.ts'],
-    { cwd: checkout, encoding: 'utf8', env: { ...process.env, TZ: zone, NTFY_TOPIC_URL: '', HEALTHCHECKS_PING_URL: '' } },
+    { cwd: checkout, encoding: 'utf8', timeout: 120_000, env: { ...process.env, ...git, TZ: zone, NTFY_TOPIC_URL: '', HEALTHCHECKS_PING_URL: '' } },
   );
   const stateFile = path.join(checkout, '.notify-state.json');
   const state: unknown = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf8')) : {};
@@ -82,6 +85,15 @@ afterEach(() => {
 });
 
 describe('a whole scheduled tick', { tags: ['unit'] }, () => {
+  it('TestZone_AtEveryHourOfTheDay_IsSixInTheMorningUnderItsOwnName', () => {
+    for (let hour = 0; hour < 24; hour += 1) {
+      const zone = zoneWhereItIsSix(hour);
+      const format = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hourCycle: 'h23' });
+      expect(format.resolvedOptions().timeZone, String(hour)).toBe(zone);
+      expect(format.format(new Date(Date.UTC(2026, 10, 29, hour, 30))), String(hour)).toBe('06');
+    }
+  });
+
   it('Tick_WhenAMergedUpdateIsNotInstalled_ReportsItAndRemembersHavingDoneSo', () => {
     writeIn('package-lock.json', { packages: { 'node_modules/axios': { version: '1.0.1' } } });
     const run = tick();

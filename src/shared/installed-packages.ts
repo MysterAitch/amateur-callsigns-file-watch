@@ -32,7 +32,8 @@ const HIDDEN_LOCKFILE = 'node_modules/.package-lock.json';
 // What these files say reaches the log, the operator's terminal, and a
 // notification, and whoever controls the service user can write them. So only
 // the shapes npm writes are repeated: a path of package names under
-// node_modules, and a version number. Anything else is called unusable.
+// node_modules, and a version number. Anything else is called unusable. That
+// bounds what such a writer can show a reader, but not the words of a name.
 const PACKAGE_NAME = '(?:@[a-z0-9~-][a-z0-9._~-]*/)?[a-z0-9~-][a-z0-9._~-]*';
 const PACKAGE_PATH = new RegExp(`^node_modules/${PACKAGE_NAME}(?:/node_modules/${PACKAGE_NAME})*$`, 'i');
 const VERSION = /^\d{1,9}\.\d{1,9}\.\d{1,9}(?:-[0-9A-Za-z.-]{1,60})?(?:\+[0-9A-Za-z.-]{1,60})?$/;
@@ -111,10 +112,7 @@ export function checkInstalledPackages(root: string): PackageCheck {
   } catch {
     return { state: 'unknown', reason: 'package-lock.json is missing or unreadable' };
   }
-  if (lockfile?.unusable) {
-    return { state: 'unknown', reason: 'package-lock.json lists a package with an unusable name or version' };
-  }
-  if (lockfile === null || lockfile.packages.size === 0) {
+  if (lockfile === null || (lockfile.packages.size === 0 && !lockfile.unusable)) {
     return { state: 'unknown', reason: 'package-lock.json lists no packages' };
   }
   const locked = lockfile.packages;
@@ -132,7 +130,12 @@ export function checkInstalledPackages(root: string): PackageCheck {
     hidden = null;
   }
 
+  // About the install as a whole, and listed first: a report shows only the first
+  // few problems.
+  const overall: string[] = [];
   const problems: string[] = [];
+  // Reported rather than skipped: one odd entry must not switch the check off.
+  if (lockfile.unusable) overall.push('package-lock.json lists a package with an unusable name or version');
   const missingDev: string[] = [];
   let devPresent = 0;
   for (const [key, entry] of locked) {
@@ -165,14 +168,15 @@ export function checkInstalledPackages(root: string): PackageCheck {
   if (!devOmitted) problems.push(...missingDev);
 
   if (hidden === null) {
-    problems.push(`the last install did not finish (${HIDDEN_LOCKFILE} is missing)`);
+    overall.push(`the last install did not finish (${HIDDEN_LOCKFILE} is missing)`);
   } else {
-    if (hidden.unusable) problems.push(`${HIDDEN_LOCKFILE} lists a package with an unusable name or version`);
+    if (hidden.unusable) overall.push(`${HIDDEN_LOCKFILE} lists a package with an unusable name or version`);
     for (const [key, entry] of hidden.packages) {
       if (locked.has(key) || entry.optional) continue;
       problems.push(`${key.slice('node_modules/'.length)} is installed but is not in the lockfile`);
     }
   }
 
-  return problems.length > 0 ? { state: 'differs', problems: problems.sort() } : { state: 'match', devOmitted };
+  const all = [...overall, ...problems.sort()];
+  return all.length > 0 ? { state: 'differs', problems: all } : { state: 'match', devOmitted };
 }
