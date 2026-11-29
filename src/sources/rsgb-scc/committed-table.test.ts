@@ -38,7 +38,8 @@ describe('committed SCC table', { tags: ['data-validity'] }, () => {
     const raw = fs.readFileSync(SCC_CSV_PATH, 'utf8');
     const parsed = parse(raw, { columns: false, skip_empty_lines: true }) as string[][];
     expect(parsed[0]).toEqual([...SCC_CSV_HEADER]);
-    expect(parsed.every((r) => r.length === SCC_CSV_HEADER.length)).toBe(true);
+    const dataRows = assertNonEmpty(parsed.slice(1), 'SCC data rows below the header');
+    expect(dataRows.every((r) => r.length === SCC_CSV_HEADER.length)).toBe(true);
   });
 
   it('RowCount_WhenChecked_SitsWithinTheSanityBand', () => {
@@ -47,7 +48,7 @@ describe('committed SCC table', { tags: ['data-validity'] }, () => {
   });
 
   it('EveryStatus_WhenChecked_IsCanonicalOrAnAllowListedAnomaly', () => {
-    const offenders = rows.filter((r) => !ALLOWED_RAW_STATUSES.has(r.status)).map((r) => `${r.scc_code}=${r.status}`);
+    const offenders = assertNonEmpty(rows, 'committed SCC rows').filter((r) => !ALLOWED_RAW_STATUSES.has(r.status)).map((r) => `${r.scc_code}=${r.status}`);
     expect(offenders, `unrecognised statuses would fail the sweep's fail-loud gate: ${offenders.join(', ')}`).toEqual([]);
     // And none classify as unrecognised — the same check the live gate applies.
     expect(rows.every((r) => !classifyStatus(r.status).unrecognised)).toBe(true);

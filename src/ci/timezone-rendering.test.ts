@@ -17,6 +17,7 @@ import {
 import { duckDbAvailable } from '../v2/report-fold.ts';
 import { serialiseClaimsJsonl } from '../v2/serialise.ts';
 import { EVENT_DATE_RULE, type Claim } from '../v2/claim.ts';
+import { assertNonEmpty } from '../testing/non-vacuity.ts';
 
 // Issue #858: per-source timezone-rendering classification via chained
 // natural experiments. Test names follow Subject_Scenario_Outcome. The
@@ -389,7 +390,7 @@ describe.skipIf(!duckDbAvailable())('timezone-rendering fold over a fixture ledg
       const t = computeTimezoneRendering(dir, DEFAULT_CLASSIFIER_PARAMS, BINDINGS);
       // synth-w2 binds a day-first grammar but its ledger carries only day
       // claims (no raw datetime cells), so it never appears as a timed side.
-      expect(t.pairs.some(p => p.timedDataset === 'synth-w2')).toBe(false);
+      expect(assertNonEmpty(t.pairs, 'timed pairs').some(p => p.timedDataset === 'synth-w2')).toBe(false);
       // And synth-partner (date-only, no binding at all) likewise.
       expect(t.pairs.some(p => p.timedDataset === 'synth-partner')).toBe(false);
     } finally {
@@ -405,7 +406,7 @@ describe.skipIf(!duckDbAvailable())('timezone-rendering fold over a fixture ledg
       // clock information. Its one-day partner disagreements are exactly what
       // an unknown rendering offset COULD produce at midnight, so the rows
       // must never reach the cells (least of all as "unexplained").
-      expect(t.pairs.some(p => p.timedDataset === 'synth-midnight')).toBe(false);
+      expect(assertNonEmpty(t.pairs, 'timed pairs').some(p => p.timedDataset === 'synth-midnight')).toBe(false);
       // The source still sits in the universe (its day claims exist), and its
       // fingerprint row honestly shows zero timed subjects.
       const row = t.sourceKinds.find(s => s.dataset === 'synth-midnight' && s.kind === 'licence-issued');

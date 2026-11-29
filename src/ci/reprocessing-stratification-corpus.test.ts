@@ -111,7 +111,7 @@ describe.skipIf(!duckDbAvailable())('reprocessing stratification — real-corpus
     // the reprocessing cohorts are exactly the spread-out mass touches the
     // 21-day S2 window cannot see (issue #872), a coincidence never asserted.
     expect(strat.episodes.length).toBeGreaterThan(0);
-    expect(strat.windows.every(w => !w.overlapsEpisode)).toBe(true);
+    expect(assertNonEmpty(strat.windows, 'touch-cohort windows').every(w => !w.overlapsEpisode)).toBe(true);
   });
 
   it('Windows_EveryCohortIsASubsetOfItsBase_AndSharesAreHonestFractions', () => {
