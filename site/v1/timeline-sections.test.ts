@@ -187,13 +187,12 @@ describe('v1 timeline — the no-JS baseline', { tags: ['ui'] }, () => {
   });
 
   it('Timeline_WhenScriptRuns_AddsTheSliderWithoutMovingTheServedReadout', () => {
-    // The popovers gain an idempotence marker when they are wired; nothing else
-    // about the served readout may change.
-    const unwired = (html: string | undefined): string => (html ?? '').replaceAll(' data-wired="1"', '');
-    const servedReadout = unwired(serveStatic(makeData()).querySelector('#tl-readout')?.innerHTML);
+    // Nothing about the served readout may change.
+    const servedReadout = serveStatic(makeData()).querySelector('#tl-readout')?.innerHTML;
+    expect(servedReadout).toBeTruthy();
     const enhanced = serveEnhanced(makeData());
     expect(enhanced.querySelector('#timeline-scrubber input[type=range]')).not.toBeNull();
-    expect(unwired(enhanced.querySelector('#tl-readout')?.innerHTML)).toBe(servedReadout);
+    expect(enhanced.querySelector('#tl-readout')?.innerHTML).toBe(servedReadout);
   });
 });
 

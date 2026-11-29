@@ -589,16 +589,25 @@ td.date,.num{font-family:var(--mono);white-space:nowrap;color:var(--ink-2)}
 .term>summary::-webkit-details-marker{display:none}
 .term>summary:focus-visible,.term>button.term-btn:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
 .term>button.term-btn{all:unset;cursor:help;color:var(--signal-strong);border-bottom:1px dashed var(--signal);font-family:var(--mono);font-size:.92em}
-.pop{position:absolute;left:0;top:1.7em;z-index:5;width:22rem;max-width:82vw;background:var(--panel);
+.pop{position:absolute;left:0;top:1.9em;z-index:5;width:22rem;max-width:82vw;background:var(--panel);
   border:1px solid var(--line-2);border-radius:3px;box-shadow:0 8px 24px rgba(17,24,35,.18);padding:.75rem .85rem;
-  font-size:.86rem;line-height:1.45;color:var(--ink-2);font-family:var(--sans)}
+  font-size:.86rem;line-height:1.45;color:var(--ink-2);font-family:var(--sans);
+  /* Prose, whatever the term sits in: inside an axis chip it inherited the
+     chip's capitals and its refusal to wrap, which ran a definition 924px past
+     a 375px screen. */
+  white-space:normal;text-transform:none;letter-spacing:normal;font-weight:400}
 /* <details> fallback: hidden until the disclosure is open */
 .term:not([open]) .pop{display:none}
 .term[open] .pop{display:block}
-/* Viewport-aware flip (issue #921, B1): a term near the right edge would push a
-   left-anchored popover off-screen; the script sets data-edge="r" and the
-   popover then hangs from the term's right instead. */
-.term[data-edge="r"] .pop{left:auto;right:0}
+/* On a narrow screen the popover spans the panel it is in, beneath the line its
+   word is on, rather than hanging from the word: a definition nearly as wide as
+   the screen spills off one side or the other from almost any word. Wider,
+   glossary.js slides a popover back inside the viewport; without script it takes
+   this form at any width, starting at the panel's left. */
+@media (max-width:40rem), (scripting:none){
+  .term{position:static}
+  .pop{top:auto;right:0;width:auto;max-width:40rem;margin:.4rem .75rem 0}
+}
 .pop .pl{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--signal);display:block;margin-bottom:.25rem}
 /* Standalone "?" cue term (issue #921, B1): used where the surrounding prose
    already writes the term out and only a click-through to the fuller definition
@@ -641,8 +650,6 @@ td.date,.num{font-family:var(--mono);white-space:nowrap;color:var(--ink-2)}
 .term.prov-term .tb{margin-right:0}
 .term.prov-term>summary .tb::after{content:"?";margin-left:.28em;font-weight:700;opacity:.75}
 .term.prov-term>summary:hover .tb{border-color:var(--signal);background:#c7e6ea}
-/* A track-label cue sits in the flex tracklab row without disturbing baseline. */
-.tracklab .term.cue{position:relative;top:0}
 
 /* ---- folded disclosure ---- */
 details.fold{border:1px solid var(--line);background:var(--panel);margin-top:1.1rem;box-shadow:var(--elevation);border-radius:3px}

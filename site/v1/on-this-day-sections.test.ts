@@ -279,8 +279,7 @@ describe('v1 on-this-day — today signpost', { tags: ['ui'] }, () => {
 
   it('Enhance_OverTheServedCalendar_AddsTheSignpostWithoutDisturbingTheEntries', () => {
     // Enhancement is additive: the signpost appears and the entries read exactly
-    // as they were served (the popovers gain an idempotence marker and nothing
-    // else — no re-render, no re-worded claim).
+    // as they were served (no re-render, no re-worded claim).
     const surface = serveStatic(makeData());
     const calendar = surface.querySelector('.otd-calendar');
     const textBefore = norm(calendar?.textContent);
