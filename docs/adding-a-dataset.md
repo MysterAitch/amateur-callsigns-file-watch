@@ -313,7 +313,7 @@ Each fires only when the intake actually shifts it, so check every one against
 this dataset — the historical pain was discovering them one CI round at a time:
 
 - `EXPECTED_CATEGORIES` in
-  [`value-catalogue-fold.test.ts`](../src/ci/value-catalogue-fold.test.ts) —
+  [`value-catalogue-fold.licence-parse.test.ts`](../src/ci/value-catalogue-fold.licence-parse.test.ts) —
   the licence-category legacy + folded figures. Running that test on a drift
   prints a paste-ready block; copy it in (variants and reasons are unchanged).
 - The register-column count in
