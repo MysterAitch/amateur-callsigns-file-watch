@@ -695,8 +695,11 @@ details.fold .b p:last-child{margin-bottom:0}
 .gloss dt:target,.gloss dt:target+dd{background:var(--signal-tint)}
 
 /* ---- responsive ---- */
+@media(max-width:44rem){.readout{grid-template-columns:1fr 1fr}}
+/* Firefox keeps the date figure on one line, so two columns of it are wider than
+   a 320px screen. */
+@media(max-width:22.5rem){.readout{grid-template-columns:1fr}}
 @media(max-width:44rem){
-  .readout{grid-template-columns:1fr 1fr}
   .modules{grid-template-columns:1fr}
   .head .title{font-size:1.6rem}
   .status-row{grid-template-columns:1fr}
