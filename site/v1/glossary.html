@@ -71,6 +71,8 @@
             <dd>The held publications assert competing dates for the same kind of event. Every competing claim is shown; the record adjudicates none of them.</dd>
             <dt id="def-flag">flag, never a verdict</dt>
             <dd>A recorded observation about a value as the source published it – never a correction, and never a verdict about a record or its holder. The rule is to resolve and flag: the value is kept verbatim, the derived views work from a cleaned form, and the flag says exactly what was observed, so nothing is silently transformed or dropped. Where held publications disagree with each other the same rule holds – every camp is shown and none is chosen.</dd>
+            <dt id="def-policy-invariant">policy invariant</dt>
+            <dd>A rule the regulator has stated on the record, written as a check that runs over the held data. It cites the statement it comes from and reports how many records satisfy it. A record that does not is flagged, never judged: the rule may have changed since it was stated, the case may be a documented exception, or the data may carry an artefact, and the check chooses none of these.</dd>
           </dl>
         </section>
       </section>
@@ -98,11 +100,13 @@
           <h2 class="lbl">how the record reads a date</h2>
           <dl class="gloss">
             <dt id="def-earliest-surviving">earliest surviving</dt>
-            <dd>A start date read as the earliest one still surviving in the publication that asserts it, not the original. Rolling retention and reissues drop or replace older rows, so earlier starts may have existed and left no surviving trace, and a later publication can carry less early history than an earlier one. The date bounds how far back the held record reaches, never “the first ever”.</dd>
+            <dd>A start date read as the earliest one still surviving in the publication that asserts it, not the original. Rolling retention and reissues drop or replace older rows, so earlier starts may have existed and left no surviving trace, and a later publication can carry less early history than an earlier one. Between publications the date usually moves later, and occasionally earlier. The date bounds how far back the held record reaches, never “the first ever”.</dd>
             <dt id="def-pre1977">pre-1977 start date</dt>
             <dd>A recorded original start date before 1977, read as attested-unreliable: the OARC community wiki reports that the register’s original-start field is not reliable prior to 1977, citing an administrative glitch by the then regulator. Community tier, not yet corroborated against Ofcom – the date is shown exactly as held, carrying this limit beside it.</dd>
             <dt id="def-mass-update-episode">mass-update episode</dt>
             <dd>A window in which tens of thousands of records carry the same date stamp. A stamp inside one largely records the episode itself – for pre-2016 records, the migration into the current system – rather than something that happened to that record, so the record reads it as bookkeeping and never as a licensing event.</dd>
+            <dt id="def-clock-convention">clock convention</dt>
+            <dd>Whether a publication writes its dates and times in UTC or in UK local time. The two differ by an hour in summer, so one moment near midnight can carry two different dates. Ofcom states no timezone in any export held; the mirror works the convention out by comparing records two publications share, looking for a one-day difference that appears only near midnight in summer. The result belongs to that one export, not to the system behind it; it assumes both exports state the same moment; winter dates cannot tell the two apart; and a publication with too little overlap is left unclassified.</dd>
           </dl>
         </section>
       </section>
@@ -111,6 +115,8 @@
         <section class="surface">
           <h2 class="lbl">how a value is produced</h2>
           <dl class="gloss">
+            <dt id="def-claim-ledger">claim ledger</dt>
+            <dd>Every row of a publication the mirror has read, kept as claims: each value exactly as published, with the file and the position in it that it came from. Readings are made from these claims rather than by changing them, and a value worked out from one carries the rule that produced it.</dd>
             <dt id="def-derived">derived</dt>
             <dd>This value is computed by the mirror from the held publications, not read verbatim from any single one of them.</dd>
             <dt id="def-inferred">inferred</dt>
@@ -140,7 +146,7 @@
       </section>
     </div>
 
-    <p class="note muted">The vocabulary here grows with the record: each term joins the glossary as the surface that uses it is migrated, rather than being described ahead of a page that uses it. The remaining domain vocabulary – the register’s status values and dataset classes – follows the same way.</p>
+    <p class="note muted">The vocabulary here grows with the record: a term joins the glossary when a page here, or a committed report of this project, uses it. The remaining domain vocabulary – the register’s status values and dataset classes – follows the same way.</p>
   </div>
 </main>
 

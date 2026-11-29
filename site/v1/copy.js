@@ -384,12 +384,24 @@ export const V1_COPY = {
     // caveats beside a dated figure lean on. Each was previously reachable only by
     // opening the project tracker, so each is defined here and linked from the
     // caveat that invokes it. Where prior reviewed reader copy for a reading
-    // already existed it is CARRIED rather than re-authored — the forward-only
-    // creep clause and the "largely records the episode itself" hedge both come
-    // from it — so one fact never ends up with two independent explanations.
-    earliestSurviving: { term: 'earliest surviving', def: 'A start date read as the earliest one still surviving in the publication that asserts it, not the original. Rolling retention and reissues drop or replace older rows, so earlier starts may have existed and left no surviving trace, and a later publication can carry less early history than an earlier one. The date bounds how far back the held record reaches, never “the first ever”.' },
+    // already existed it is CARRIED rather than re-authored — the "less early
+    // history" clause and the "largely records the episode itself" hedge both come
+    // from it — so one fact never ends up with two independent explanations. The
+    // direction sentence is the event-time coherency report's count for start
+    // dates: the early finding that they only ever move later compared three
+    // open-data publications, and the whole corpus holds moves both ways.
+    earliestSurviving: { term: 'earliest surviving', def: 'A start date read as the earliest one still surviving in the publication that asserts it, not the original. Rolling retention and reissues drop or replace older rows, so earlier starts may have existed and left no surviving trace, and a later publication can carry less early history than an earlier one. Between publications the date usually moves later, and occasionally earlier. The date bounds how far back the held record reaches, never “the first ever”.' },
     pre1977: { term: 'pre-1977 start date', def: 'A recorded original start date before 1977, read as attested-unreliable: the OARC community wiki reports that the register’s original-start field is not reliable prior to 1977, citing an administrative glitch by the then regulator. Community tier, not yet corroborated against Ofcom – the date is shown exactly as held, carrying this limit beside it.' },
     massUpdateEpisode: { term: 'mass-update episode', def: 'A window in which tens of thousands of records carry the same date stamp. A stamp inside one largely records the episode itself – for pre-2016 records, the migration into the current system – rather than something that happened to that record, so the record reads it as bookkeeping and never as a licensing event.' },
+    // Three concepts the committed reports lean on, which link here (issue #965).
+    // Each definition restates a source that carries the working: the claim ledger
+    // from ADR 0013; the policy invariant from the generator of the report that
+    // runs them (src/ci/policy-invariants.ts); the clock convention, and all four
+    // of its limits, from the timezone-rendering report's own caveats and the
+    // hypothesis register's H3 and H3a.
+    policyInvariant: { term: 'policy invariant', def: 'A rule the regulator has stated on the record, written as a check that runs over the held data. It cites the statement it comes from and reports how many records satisfy it. A record that does not is flagged, never judged: the rule may have changed since it was stated, the case may be a documented exception, or the data may carry an artefact, and the check chooses none of these.' },
+    clockConvention: { term: 'clock convention', def: 'Whether a publication writes its dates and times in UTC or in UK local time. The two differ by an hour in summer, so one moment near midnight can carry two different dates. Ofcom states no timezone in any export held; the mirror works the convention out by comparing records two publications share, looking for a one-day difference that appears only near midnight in summer. The result belongs to that one export, not to the system behind it; it assumes both exports state the same moment; winter dates cannot tell the two apart; and a publication with too little overlap is left unclassified.' },
+    claimLedger: { term: 'claim ledger', def: 'Every row of a publication the mirror has read, kept as claims: each value exactly as published, with the file and the position in it that it came from. Readings are made from these claims rather than by changing them, and a value worked out from one carries the rule that produced it.' },
     derived: { term: 'derived', def: 'This value is computed by the mirror from the held publications, not read verbatim from any single one of them.' },
     inferred: { term: 'inferred', def: 'A reading the mirror interprets from the held values, hedged where it is not certain – not a fact asserted by any publication.' },
     context: { term: 'context', def: 'A framing fact drawn from reference data, not a claim about this record – shown to place the reading in its wider setting.' },
@@ -419,7 +431,7 @@ export const V1_COPY = {
     provenanceLabel: 'how a value is produced',
     structureLabel: 'the parts of a callsign',
     popMore: 'Full definition',
-    foot: 'The vocabulary here grows with the record: each term joins the glossary as the surface that uses it is migrated, rather than being described ahead of a page that uses it. The remaining domain vocabulary – the register’s status values and dataset classes – follows the same way.',
+    foot: 'The vocabulary here grows with the record: a term joins the glossary when a page here, or a committed report of this project, uses it. The remaining domain vocabulary – the register’s status values and dataset classes – follows the same way.',
   },
 
   // The v1 anatomy / structure-reference page (issue #931): the full-page home

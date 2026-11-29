@@ -106,6 +106,7 @@ import { DIRS } from '../shared/constants.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
 import { acquireClaimsSource } from './event-time-coherency.ts';
 import { time, perfReport } from '../shared/perf.ts';
+import { explained } from './explainer-links.ts';
 
 // --- Tunable classifier parameters ------------------------------------------
 
@@ -900,8 +901,8 @@ export function renderTimezoneRendering(t: TimezoneRendering): string {
   const lines: string[] = [
     '# Timezone-rendering classification (per source)',
     '',
-    'Which clock convention each source\'s date/datetime columns are rendered',
-    'under (issue #858), classified by chained NATURAL EXPERIMENTS: two',
+    `Which ${explained('clock convention', 'clockConvention')} each source's date/datetime columns are rendered`,
+    'under, classified by chained NATURAL EXPERIMENTS: two',
     'sources sharing records on the same event kind, at least one side',
     'carrying time-of-day, disagreeing by exactly one day ONLY in the',
     'midnight-offset window of BST-dated stamps — the UTC-vs-local',
@@ -909,7 +910,7 @@ export function renderTimezoneRendering(t: TimezoneRendering): string {
     '2024-07-register pair. Every conclusion is **[derived]** — Ofcom states',
     'no timezone anywhere in any export — and is offered with its evidence',
     'chain named and re-runnable (`node src/ci/timezone-rendering.ts`),',
-    'never adjudicated (issue #467). Sources with insufficient overlap are',
+    `${explained('never adjudicated', 'flag')}. Sources with insufficient overlap are`,
     'honestly UNCLASSIFIED, never guessed.',
     '',
     'The candidate convention set is **{UTC, Europe/London civil time}** — a',
@@ -918,7 +919,7 @@ export function renderTimezoneRendering(t: TimezoneRendering): string {
     'experiment distinguishes; any third convention would surface loudly in',
     'the unexplained bucket.',
     '',
-    'Binding caveats (issue #858):',
+    'Binding caveats, which hold for every classification below:',
     '',
     '- **Season-limited detectability**: GMT = UTC in winter, so only',
     '  BST-dated boundary-crossing stamps discriminate. A pair with no such',

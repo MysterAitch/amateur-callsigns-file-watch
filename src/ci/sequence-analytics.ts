@@ -69,6 +69,7 @@ import {
 } from '../sources/ofcom-amateur/components.ts';
 import { acquireClaimsSource } from './event-time-coherency.ts';
 import { time, perfReport } from '../shared/perf.ts';
+import { explained } from './explainer-links.ts';
 
 // --- Authored allocation-evidence classification ----------------------------
 //
@@ -125,7 +126,7 @@ function kindsWithRole(role: AllocationRole): string[] {
 // vocabulary never appears bare.
 export const ROLE_GLOSSES: ReadonlyMap<AllocationRole, string> = new Map([
   ['issued', 'a firm stated licence issue date (the 2019 disclosures’ `Licence Issued Dat` column) — the closest the corpus holds to a true allocation date'],
-  ['earliest-surviving-start', 'an original-start date that is only the earliest start SURVIVING in the asserting vintage (issue #800), pre-1977 attested-unreliable (issue #565) — a ceiling on how early the allocation was, moved by a reissue or a dropped version row'],
+  ['earliest-surviving-start', `an original-start date that is only ${explained('the earliest start SURVIVING', 'earliestSurviving')} in the asserting vintage, ${explained('pre-1977 attested-unreliable', 'pre1977')} — a ceiling on how early the allocation was, moved by a reissue or a dropped version row`],
   ['non-allocation', 'bookkeeping (created / last-modified), a cancellation, or a reservation window bound — none dates an allocation, so it feeds no sequence figure'],
 ]);
 
