@@ -20,6 +20,7 @@ import { checkNoInflationClaims } from '../ci/trust-rating.ts';
 import { FOI_ENTRY_CONVERSIONS } from '../shared/foi-normalise.ts';
 import { loadReferenceData } from '../sources/ofcom-amateur/components.ts';
 import { DATE_COLUMN_CANONICAL_BY_RAW_HEADER } from '../sources/ofcom-amateur/normalise.ts';
+import { assertNonEmpty } from '../testing/non-vacuity.ts';
 
 // Test names follow the project's Subject_Scenario_Outcome convention.
 //
@@ -194,7 +195,7 @@ describe('attested date cells become event-time claims; blanks stay non-observat
   });
 
   it('BlankDateCell_WhenEmitted_YieldsNoClaim_AbsenceIsNonObservationNeverAnInventedDate', () => {
-    const claims = emitEventDateClaims(registerLikeSource());
+    const claims = assertNonEmpty(emitEventDateClaims(registerLikeSource()), 'event-date claims');
     expect(claims.some(c => c.rawSubject === 'M7TEE' && c.predicate === eventDatePredicate('reserved-until'))).toBe(false);
     expect(claims.some(c => c.rawSubject === 'GB0MAC' && c.predicate === eventDatePredicate('record-created'))).toBe(false);
   });
@@ -226,7 +227,7 @@ describe('attested date cells become event-time claims; blanks stay non-observat
   it('EventTier_WhenRiddenOverTheFullEmit_AppendsAfterEveryExistingTierAndPassesNoInflation', () => {
     const source = registerLikeSource();
     const full = emitLedger(source, REF);
-    const eventClaims = full.filter(c => c.rule === EVENT_DATE_RULE);
+    const eventClaims = assertNonEmpty(full.filter(c => c.rule === EVENT_DATE_RULE), 'event claims in the full emit');
     expect(eventClaims.length).toBe(emitEventDateClaims(source).length);
     // Appended LAST: every event claim sits after every non-event claim, so
     // the existing per-source stream prefix is byte-stable.

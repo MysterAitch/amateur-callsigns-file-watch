@@ -12,6 +12,7 @@ import { CAVEAT_LABELS } from './build-callsign-event-shards.ts';
 import type { ResolvedLedgerSource } from '../v2/collectors/types.ts';
 import type { SourceObservationSet } from '../v2/claim.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
+import { assertNonEmpty } from '../testing/non-vacuity.ts';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -271,8 +272,8 @@ describe('timeline JSON for the scrubber (issue #726)', { tags: ['unit'] }, () =
     // ship, so the client names vintages and glosses caveats with no 2nd fetch.
     expect(json.datasets.length).toBeGreaterThan(0);
     expect(json.datasets[0]).toHaveProperty('vintage');
-    expect(json.caveats.every(c => c.label !== '' && c.gloss !== '')).toBe(true);
-    expect(json.kinds.every(k => k.label !== '')).toBe(true);
+    expect(assertNonEmpty(json.caveats, 'caveat legend').every(c => c.label !== '' && c.gloss !== '')).toBe(true);
+    expect(assertNonEmpty(json.kinds, 'event-kind legend').every(k => k.label !== '')).toBe(true);
     // A bucket cites its asserting datasets by index into that legend.
     const at2018 = json.buckets.find(b => b.year === '2018');
     expect(at2018).toBeDefined();

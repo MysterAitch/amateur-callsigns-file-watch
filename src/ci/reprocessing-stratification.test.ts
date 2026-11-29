@@ -188,6 +188,7 @@ describe.skipIf(!duckDbAvailable())('reprocessing stratification — fold over a
     const strat = computeReprocessingStratification(ledgerFrom(rows), SMALL);
     const enrichments = seriesEnrichmentFor(strat, '2024-02-01');
     const verdicts = enrichments.filter(e => e.series === 'M7' || e.series === 'G0');
+    expect(verdicts).toHaveLength(2);
     expect(verdicts.every(e => e.enrichment === 'proportionate')).toBe(true);
   });
 

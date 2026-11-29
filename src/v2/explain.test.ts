@@ -21,6 +21,7 @@ import {
   type SourceObservationSet,
 } from './claim.ts';
 import { loadReferenceData, parseCallsign } from '../sources/ofcom-amateur/components.ts';
+import { assertNonEmpty } from '../testing/non-vacuity.ts';
 
 // The working behind a derived claim is RECONSTRUCTED ON READ (issue #433): every
 // scenario below builds a real ledger with emitLedger, then asks explain to
@@ -159,7 +160,7 @@ describe('the parse-callsign fan-out reconstructs each attribute and flag', { ta
     if (claim === undefined) return;
     const working = explain(claim, ledger, REF);
     expect(working.result).toBe('M0');
-    expect(working.inputs.every(i => i.origin.kind === 'raw-claim')).toBe(true);
+    expect(assertNonEmpty(working.inputs, 'working inputs').every(i => i.origin.kind === 'raw-claim')).toBe(true);
   });
 
   it('ForbiddenSuffixFlag_WhenExplained_CarriesTheForbiddenSuffixesReferenceRow', () => {
