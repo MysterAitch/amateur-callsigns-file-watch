@@ -502,7 +502,7 @@ export const V1_COPY = {
       // states what the script ADDS – never that the figures are waiting on it.
       enhanceNote: 'Every figure below is in this page as served, with no script needed to read it: the charts and their data tables, the cumulative figures for every year up to the record’s own “as at” year, and the full readout for that year. The page’s script adds a slider that moves that readout to any of those years.',
       histogramsLabel: 'activity by year, per licensing kind',
-      histogramsNote: 'Each bar is a count of distinct dated events (one per callsign, kind and day; a date asserted by several vintages is one event). A year with no bar carries no held evidence for that kind – non-observation, never “nothing happened”. The charts run to the record’s own “as at” year; a stated date after it is listed beneath its chart.',
+      histogramsNote: 'Each bar is a count of distinct dated events (one per callsign, kind and day; a date asserted by several vintages is one event). A year with no bar carries no held evidence for that kind – non-observation, never “nothing happened”. The charts run to the record’s own “as at” year; a stated date after it is listed beneath its chart. On a narrow screen a long chart is split into rows of years, all on one height scale.',
       histogramTotal: '{count} dated events across the held corpus',
       // Events the record dates after its own "as at" year (stated future ends
       // of reservation windows): counted in the caption total, so never dropped
