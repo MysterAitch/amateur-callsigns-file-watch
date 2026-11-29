@@ -9,7 +9,7 @@ own series composition. The finding (issue #871): the touches are **not a
 uniform sample** of the register; they are stratified by series, and the
 stratification’s direction changes from run to run.
 
-**Flags, never verdicts** (issue #467): a stratified touch is reported with
+**Flags, never verdicts** ([what that means](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-flag)): a stratified touch is reported with
 candidate explanations and NONE is chosen. Nothing in the held
 correspondence names these runs — that absence is stated, not filled in.
 

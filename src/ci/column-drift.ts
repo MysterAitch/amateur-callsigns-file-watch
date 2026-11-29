@@ -49,6 +49,7 @@ import { listArchiveKeys } from '../shared/archive.ts';
 import { derivedEntryFile, derivedEntryFileExists } from '../shared/derived-entries.ts';
 import { CANONICAL_COLUMNS } from '../sources/ofcom-amateur/normalise.ts';
 import { time, perfReport } from '../shared/perf.ts';
+import { explained } from './explainer-links.ts';
 
 // --- Tunable parameters (issue #862: named, tunable thresholds) -------------
 
@@ -624,7 +625,7 @@ export function renderColumnDrift(drift: ColumnDrift): string {
     'detector and straight past this report — which is where the `Z`-cohort',
     'omission between the 2025-11-11 and 2026-01-14 vintages was actually caught.',
     '',
-    '**Flags, never verdicts** (issue #467): every divergence carries candidate',
+    `**Flags, never verdicts** (${explained('what that means', 'flag')}): every divergence carries candidate`,
     'explanations (a schema/variant change, an export filter, an upstream data',
     'event) and chooses none; a novel value is surfaced, never auto-suppressed.',
     'The measures are a deliberately naive v1 — simple, named comparisons',
@@ -729,7 +730,7 @@ export function renderColumnDrift(drift: ColumnDrift): string {
     '',
     'Every vintage-over-vintage flag the thresholds raised, in column then',
     'vintage order. A flag names a shape change and weighs candidate',
-    'explanations; it reaches no verdict (issue #467). The `magnitude` column',
+    `explanations; it ${explained('reaches no verdict', 'flag')}. The \`magnitude\` column`,
     'orders the biggest movers within a measure and is not a severity score.',
     '',
   );

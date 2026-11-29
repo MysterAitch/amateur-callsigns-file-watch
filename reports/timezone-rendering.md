@@ -1,7 +1,7 @@
 # Timezone-rendering classification (per source)
 
-Which clock convention each source's date/datetime columns are rendered
-under (issue #858), classified by chained NATURAL EXPERIMENTS: two
+Which [clock convention](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-clock-convention) each source's date/datetime columns are rendered
+under, classified by chained NATURAL EXPERIMENTS: two
 sources sharing records on the same event kind, at least one side
 carrying time-of-day, disagreeing by exactly one day ONLY in the
 midnight-offset window of BST-dated stamps — the UTC-vs-local
@@ -9,7 +9,7 @@ day-truncation signature the #857 review proved on the wdtk-1141667 /
 2024-07-register pair. Every conclusion is **[derived]** — Ofcom states
 no timezone anywhere in any export — and is offered with its evidence
 chain named and re-runnable (`node src/ci/timezone-rendering.ts`),
-never adjudicated (issue #467). Sources with insufficient overlap are
+never adjudicated. Sources with insufficient overlap are
 honestly UNCLASSIFIED, never guessed.
 
 The candidate convention set is **{UTC, Europe/London civil time}** — a
@@ -18,7 +18,7 @@ export plausibly renders and the only two the one-day boundary
 experiment distinguishes; any third convention would surface loudly in
 the unexplained bucket.
 
-Binding caveats (issue #858):
+Binding caveats, which hold for every classification below:
 
 - **Season-limited detectability**: GMT = UTC in winter, so only
   BST-dated boundary-crossing stamps discriminate. A pair with no such

@@ -3,11 +3,11 @@
 Ofcom has stated, on the record, how the register behaves — what its status
 words mean, how callsigns are generated, which suffixes are excluded. Each
 such statement is a testable claim about the data this repository mirrors.
-This report encodes each as an INVARIANT: an authored entry that cites its
-source statement, carries an executable check folded over the claim ledger
-(issue #361), and reports its findings in a closed, glossed vocabulary.
+This report encodes each as [an INVARIANT](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-policy-invariant): an authored entry that cites its
+source statement, carries an executable check folded over [the claim ledger](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-claim-ledger),
+and reports its findings in a closed, glossed vocabulary.
 
-**Flags, never verdicts** (issue #467): a datum that does not satisfy a
+**Flags, never verdicts** ([what that means](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-flag)): a datum that does not satisfy a
 stated policy is evidence of a policy change since the statement, a
 documented exception, or a data artefact — the report offers those
 candidates and chooses none. The invariant LOCATES where the data and the

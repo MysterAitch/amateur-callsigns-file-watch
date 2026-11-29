@@ -20,7 +20,7 @@ not cancelled, available, or expired — only "no longer published".
 created / last-modified / version-last-modified stamps cluster onto
 mass-update episode days and are EXCLUDED from every curve here — only the
 licence-start, licence-end and reservation-end kinds feed a curve.
-**Flags, never verdicts** (issue #467).
+**Flags, never verdicts** ([what that means](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-flag)).
 
 Presence is judged against the **8 declared-complete open-data
 vintages** held (`2022-05-30` … `2026-09-22`); the
@@ -36,7 +36,7 @@ and cancellation dates are attested by different, small sets of
 disclosures — and the two ends of a lifespan are attested by
 STRUCTURALLY DIFFERENT disclosures — so a joined start→cancellation
 lifespan is near-absent by construction (see the observed-ends section).
-Start-date kinds carry the earliest-surviving (#800) and pre-1977 (#565)
+Start-date kinds carry the [earliest-surviving](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-earliest-surviving) and [pre-1977](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-pre1977)
 unreliability caveats.
 
 A THIRD start-date caveat bites here (issues #915/#918): the
@@ -87,9 +87,9 @@ completed-lifespan curve.
 For every subject still listed in the latest declared-complete export that
 carries a start date, its age = whole years from its earliest attested
 licence-start to `2026-09-22`. These are ALL right-censored
-(no observed end), split by the pre-1977 reliability boundary (#565): the
+(no observed end), split by the [pre-1977 reliability boundary](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-pre1977): the
 pre-1977 body is attested-unreliable and shown apart rather than mixed in.
-The start date is the earliest SURVIVING one in the corpus (#800), so a
+The start date is the earliest of the [SURVIVING](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-earliest-surviving) ones the corpus asserts, so a
 true first start may be earlier and an age here is a lower bound.
 
 The lower-bound direction reverses for carried licence-chain origins
@@ -101,7 +101,7 @@ bands. The affected population is small against this curve’s six-figure
 living-licence total, but the M8/M9/M7 ages specifically are chain ages, not
 callsign ages; read them as licence-chain longevity, flagged not adjusted.
 
-| age band | from 1977 onward | pre-1977 (attested-unreliable, #565) |
+| age band | from 1977 onward | pre-1977 ([attested-unreliable](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-pre1977)) |
 |---|---:|---:|
 | under 5 years | 12,084 | — |
 | 5–9 years | 16,210 | — |

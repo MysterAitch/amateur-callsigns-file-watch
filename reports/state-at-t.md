@@ -10,10 +10,10 @@ and vintage); an INFERRED answer is a derivation of ours, always naming
 the asserting vintages and always conservative. Answers are parameterised
 by BOTH temporal axes: event-time t, and an optional assertion-time
 ceiling ("as asserted by vintages up to v") — a 2026 vintage’s claim
-about 1952 is evidence FROM 2026, and issue #800’s forward-only creep
-means a later vintage can carry LESS early history than an earlier one.
+about 1952 is evidence FROM 2026, and a later vintage can carry LESS early
+history than an earlier one ([earliest surviving](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-earliest-surviving)).
 Where vintages disagree, the answer surfaces the disagreement and
-resolves nothing (issue #467). Absence of evidence is NON-OBSERVATION:
+[resolves nothing](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-flag). Absence of evidence is NON-OBSERVATION:
 it never reads as "was available", "nothing happened", or "did not
 exist", and a query outside coverage returns an explicit cannot-infer.
 
@@ -127,7 +127,7 @@ engine’s output, so any drift in the corpus or the rules shows here.
 
 ### A rich event history, whole corpus: G3ATI at 1960-06-01
 
-G3ATI is issue #800’s mechanism-A exemplar: a 1952-10-10 licence-version row
+G3ATI shows why a start date is read as [the earliest surviving](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-earliest-surviving) one: a 1952-10-10 licence-version row
 survives in the 2025-11-11 open-data vintage but is absent from the 2021
 register annexes and from 2026-06-23. Consulting the whole corpus, the 1952
 start is on the record, so a start on or before 1960-06-01 is asserted —
@@ -145,7 +145,7 @@ Findings (every finding is **[inferred]** — issue #723):
 - **licence-start-on-or-before-t** — a licence(-version) start dated 1952-10-10 is asserted on or before 1960-06-01. Asserting vintages: 2024-10, 2025-11-11, 2026-01-14. Caveats: earliest-surviving, pre-1977, vintages-disagree, month-precision-vintage.
 - **consistent-with-licence-in-force-at-t** — start evidence dated 1952-10-10 with no cancellation evidence dated in [1952-10-10, 1960-06-01] among the consulted claims — consistent with a licence being in force at 1960-06-01, never proof. Asserting vintages: 2024-10, 2025-11-11, 2026-01-14. Caveats: earliest-surviving, pre-1977, cancellation-sparsity, availability-trap, month-precision-vintage.
 
-Vintage disagreements (surfaced, never resolved — issue #467):
+Vintage disagreements ([surfaced, never resolved](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-flag)):
 
 - `licence-original-start` (earliest-asserted): 1952-10-10 per `wdtk-1180568--licence-breakdown-duration-age` (2024-10) vs 2015-02-07 per `ofcom-2025-09-11--callsigns--all-callsigns` (2025-09-11)
 - `licence-version-original-start` (earliest-asserted): 1952-10-10 per `2025-11-11` (2025-11-11), `2026-01-14` (2026-01-14) vs 2015-02-07 per `ofcom-2021-01--all-callsigns` (2021-01-29), `ofcom-2021-04--all-callsigns` (2021-04-21), `2026-06-23` (2026-06-23)
@@ -172,9 +172,9 @@ Evidence:
 
 The bi-temporal crux: restricted to vintages proven on or before 2021-12-31,
 the earliest surviving start assertion is 2015-02-07 — AFTER t — so the same
-event-time question honestly cannot be answered. Issue #800’s forward-only
-creep means later vintages can carry LESS early history than earlier ones;
-here the 1952 evidence only enters the record with the 2025-11-11 vintage,
+event-time question honestly cannot be answered. A later vintage can carry
+LESS early history than an earlier one ([earliest surviving](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-earliest-surviving)), or more:
+here the 1952 evidence is asserted only by publications after 2021,
 so widening the ceiling surfaces evidence the narrow ceiling lacked.
 
 Query: state of `G3ATI` at t = 1960-06-01, consulting only vintages proven on or before 2021-12-31.
@@ -196,7 +196,7 @@ Evidence:
 
 ### A vintage disagreement, surfaced not resolved: G3SDS at 2000-01-01
 
-G3SDS is issue #800’s mechanism-B exemplar: version-scoped vintages
+G3SDS is a case where [the start date](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-earliest-surviving) differs between vintages: version-scoped vintages
 assert an original start of 1977-07-09 until a later vintage asserts
 2026-02-23 instead - a wholesale sole-row replacement. At t = 2000-01-01
 the 1977 assertions support a start on or before t while the 2026
@@ -214,7 +214,7 @@ Findings (every finding is **[inferred]** — issue #723):
 - **licence-start-on-or-before-t** — a licence(-version) start dated 1977-07-09 is asserted on or before 2000-01-01. Asserting vintages: 2019-08-12, 2019-09-12, 2021-01-29, 2021-04-21, 2024-10, 2025-09-11, 2025-11-11, 2026-01-14. Caveats: earliest-surviving, vintages-disagree, month-precision-vintage.
 - **consistent-with-licence-in-force-at-t** — start evidence dated 1977-07-09 with no cancellation evidence dated in [1977-07-09, 2000-01-01] among the consulted claims — consistent with a licence being in force at 2000-01-01, never proof. Asserting vintages: 2019-08-12, 2019-09-12, 2021-01-29, 2021-04-21, 2024-10, 2025-09-11, 2025-11-11, 2026-01-14. Caveats: earliest-surviving, cancellation-sparsity, availability-trap, month-precision-vintage.
 
-Vintage disagreements (surfaced, never resolved — issue #467):
+Vintage disagreements ([surfaced, never resolved](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-flag)):
 
 - `licence-version-original-start` (earliest-asserted): 1977-07-09 per `ofcom-2021-01--all-callsigns` (2021-01-29), `ofcom-2021-04--all-callsigns` (2021-04-21), `2025-11-11` (2025-11-11), `2026-01-14` (2026-01-14) vs 2026-02-23 per `2026-06-23` (2026-06-23), `2026-09-22` (2026-09-22)
 
