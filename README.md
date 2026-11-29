@@ -68,7 +68,7 @@ Consumers can either:
 
 ## Development
 
-Requires Node 26+. A devcontainer ([`.devcontainer/`](.devcontainer/devcontainer.json), `node:26-bookworm`) provides a Linux environment matching CI and the deployment host — use it for cross-platform lock-file reconciliation (see below) and CI-equivalent test runs. The Ofcom scrape won't work from cloud-hosted containers (datacenter IP).
+Requires Node 26+. A devcontainer ([`.devcontainer/`](.devcontainer/devcontainer.json), `node:26-bookworm`) provides a Linux environment with CI's and the deployment host's Node major (not their exact version) — use it for cross-platform lock-file reconciliation (see below) and CI-equivalent test runs. The Ofcom scrape won't work from cloud-hosted containers (datacenter IP).
 
 ```bash
 npm ci                              # strict install from lock; use after `git pull`
@@ -120,7 +120,15 @@ Treating `npm ci` as read-only and `npm install` as a modifying operation preven
 
 ### Node and npm versions
 
-`package.json` requires a Node version (`engines`), and `.nvmrc` names the major that CI, the devcontainer, and the fetch host all use. No npm version is required anywhere: **use the npm that comes with that Node**, and ignore npm's own notices about a newer major. CI runs every `npm ci` with the npm its Node supplies, so that is the one the lockfile is tested with. On the fetch host npm is part of the `nodejs` package from NodeSource, so a separate `npm install -g npm` would overwrite files that package owns, and the next `apt upgrade` would put them back. To get a newer npm, upgrade Node.
+`.nvmrc` pins the exact Node version that CI and the fetch host run, so that what CI tested is what the host runs ([`docs/node-version.md`](docs/node-version.md) is the contract for it). `package.json` (`engines`) names the oldest that works, the devcontainer follows the same major, and a test holds all of them to agree.
+
+**How the version moves.** `.github/workflows/node-pin.yml` runs daily and opens or moves one pull request, assigned to the repository owner, for the newest release of the same major that both nodejs.org and the host's package source (NodeSource) offer. A security release is proposed the day both have it; anything else waits for Monday, or until it is a week old. Merging is a person's decision, and it installs nothing: the host's configuration management installs the pinned version when it next runs, and a LOW notification repeats daily until it has. A new major is changed by hand, together with the host's package repository.
+
+- **A red run needs somebody.** An index could not be read, the pull request could not be opened, assigned, or have its checks started, a security release cannot be pinned yet, or one has waited unmerged for a week.
+- **Its checks.** A pull request opened by a workflow gets its ordinary CI run held for approval, so the workflow also starts `cicd.yaml` on the branch itself, which needs none. If those checks are ever missing, approve the held run on the pull request, or run `gh workflow run cicd.yaml --ref node-pin/update`.
+- **If the schedule stops, nothing says so.** GitHub's wording is that "in a public repository, scheduled workflows are automatically disabled when no repository activity has occurred in 60 days". It does not say what counts as activity, and publications alone could not be relied on to be it: the two before November 2026 were 91 days apart (23 June and 22 September). After a quiet spell, look at the workflow's page on the Actions tab, and bring it back with `gh workflow enable node-pin.yml` and `gh workflow run node-pin.yml`.
+
+No npm version is required anywhere: **use the npm that comes with that Node**, and ignore npm's own notices about a newer major. CI runs every `npm ci` with the npm its Node supplies, so that is the one the lockfile is tested with. On the fetch host npm is part of the `nodejs` package from NodeSource, so a separate `npm install -g npm` would overwrite files that package owns, and the next `apt upgrade` would put them back. To get a newer npm, upgrade Node.
 
 ### Line-ending preservation
 
@@ -164,10 +172,12 @@ apt install -y curl git ca-certificates gnupg nano
 # Required: the slots are read in the host's local time.
 timedatectl set-timezone Europe/London
 
-# Node 26 from NodeSource - Debian 13's default repos ship Node 20/22
+# Node 26 from NodeSource - Debian 13's default repos ship Node 20/22.
+# In place of X.Y.Z, the version in .nvmrc on main, read on GitHub.
 curl -fsSL https://deb.nodesource.com/setup_26.x | bash -
-apt install -y nodejs
-node --version                                # want v26.x.x
+apt install -y 'nodejs=X.Y.Z-*'
+apt-mark hold nodejs
+node --version                                # want v26.x.x, as pinned
 
 # Dedicated non-privileged service user with home dir but no interactive login
 useradd --system --create-home --home-dir /home/callsign-data-mirror \
@@ -177,7 +187,8 @@ useradd --system --create-home --home-dir /home/callsign-data-mirror \
 mkdir -p /opt/amateur-callsigns-file-watch
 chown callsign-data-mirror:callsign-data-mirror /opt/amateur-callsigns-file-watch
 
-# Runs a command there as that user. Paste it again in each new login.
+# Runs a command there as that user. Not needed where the host's own configuration
+# has installed a `mirror` command; elsewhere, paste it again in each new login.
 mirror() { runuser --pty -u callsign-data-mirror -- env -i -C /opt/amateur-callsigns-file-watch \
     HOME=~callsign-data-mirror PATH=/usr/bin:/bin "$@"; }
 ```
@@ -288,17 +299,15 @@ The script also drops down to the service user for the initial `git pull`, so ro
 
 ### 8. Check the host and install updates
 
-Logged in as root, define `mirror` once per login. It runs a command in the checkout as the service user, in a terminal of its own and with none of root's environment. Root itself should not run git, npm, or node there.
+Logged in as root, `mirror` runs a command in the checkout as the service user. It is installed by the host's own configuration, root-owned and outside the checkout, and gives the command a terminal of its own and a cleared environment. On a host without it, paste the function from step 2. Root itself should not run git, npm, or node there.
 
 ```bash
-mirror() { runuser --pty -u callsign-data-mirror -- env -i -C /opt/amateur-callsigns-file-watch \
-    HOME=~callsign-data-mirror PATH=/usr/bin:/bin "$@"; }
 mirror node src/host-status.ts    # the status command
 mirror git status -sb
 mirror npm ls
 ```
 
-**The status command** prints the checkout and commit, the fetch windows and the time zone they are in, the last tick and runs, Node and npm versions, and whether the installed packages match the lock and belong to the service user. It can be run at any time, including during a tick: it only reads files, so it never contacts Ofcom, notifies anybody, or writes anything, and it works with `node_modules` missing. It refuses to run as root. It states facts only: take commands for root from this page as published rather than from what the host prints or sends, because the service user can change the code that writes it. That user can change the facts it states, too.
+**The status command** prints the checkout and commit, the fetch windows and the time zone they are in, the last tick and runs, Node and npm versions and whether that Node is the pinned one, and whether the installed packages match the lock and belong to the service user. It can be run at any time, including during a tick: it only reads files, so it never contacts Ofcom, notifies anybody, or writes anything, and it works with `node_modules` missing. It refuses to run as root. It states facts only: take commands for root from this page as published rather than from what the host prints or sends, because the service user can change the code that writes it. That user can change the facts it states, too.
 
 **Installing packages.** Dependency updates merged to `main` reach the checkout on the next tick, and nothing installs them. A LOW notification says when there is something to install. With no fetch window open (the status command says), one line at a time:
 
@@ -318,7 +327,24 @@ mirror rm -rf .install-previous                       # once the new packages ar
 - **Always start the timer again, even if `npm ci` failed.** Until it is started, nothing is fetched.
 - This also replaces packages left root-owned by an npm run as root, which the service user cannot change in place. The last line then fails, and as root it is `rm -rf --one-file-system -- /opt/amateur-callsigns-file-watch/.install-previous`.
 - "Directory not empty" from the first `mirror` line means `.install-previous` is left from an earlier install, and nothing was changed. Remove it as above, and try again. If there is no `node_modules` to set aside, run `mirror npm ci` alone.
-- If the login is lost part way: log in, define `mirror`, and, if the status command says `node_modules` is missing or an install did not finish, `mirror rm -rf node_modules` and `mirror mv -T .install-previous node_modules`. Then start the timer.
+- If the login is lost part way: log in, and, if the status command says `node_modules` is missing or an install did not finish, `mirror rm -rf node_modules` and `mirror mv -T .install-previous node_modules`. Then start the timer.
+
+**Installing Node.** A LOW notification says when the running Node is older or newer than the version in `.nvmrc`. The host's configuration management installs the pinned version, with the timer stopped. By hand, with no fetch window open, and X.Y.Z being the version in `.nvmrc` on `main`, read on GitHub:
+
+```bash
+systemctl stop amateur-callsigns-mirror.timer
+systemctl show -p ActiveState --value amateur-callsigns-mirror.service
+# ^ repeat until it says inactive or failed: no tick may be running
+apt update
+apt install --allow-downgrades 'nodejs=X.Y.Z-*'        # fails, changing nothing, if that version is not offered
+apt-mark hold nodejs
+mirror node -e "import('./src/scheduled-run.ts')" && echo loads   # must say loads
+systemctl start amateur-callsigns-mirror.timer
+systemctl is-active amateur-callsigns-mirror.timer    # must say active
+mirror node src/host-status.ts
+```
+
+If it does not say "loads", install the version that was there before (`/var/log/apt/history.log` names it) in the same way, and start the timer either way.
 
 **The time zone.** The slots are read in the host's local time, so the status command warns when that is not Europe/London. To set it: `timedatectl set-timezone Europe/London`.
 
@@ -336,7 +362,7 @@ Priorities used by the orchestrator:
 
 - **HIGH** (priority 4): new publication landed; runner recovered from a failure streak; runner has failed 3 consecutive times; ongoing failure re-notify (rate-limited to 24h); systemd-level failure (via the `OnFailure=` sibling unit — catches transpiler-startup crashes and hangs that the runner cannot notify itself about).
 - **DEFAULT** (priority 3): second consecutive failure.
-- **LOW** (priority 2): first consecutive failure (transient blip); systemd unit drift (repo units differ from deployed); working-tree drift (unstaged changes); dependency drift (installed packages differ from `package-lock.json`); persistent git operation failure (pull, rebase, push).
+- **LOW** (priority 2): first consecutive failure (transient blip); systemd unit drift (repo units differ from deployed); working-tree drift (unstaged changes); dependency drift (installed packages differ from `package-lock.json`); Node drift (the running Node is not the version in `.nvmrc`); persistent git operation failure (pull, rebase, push).
 
 A publication that has been fetched but has not reached `main` has its own repeating reminder: silent at first (the landing itself is announced at HIGH), then DEFAULT, then HIGH, repeating until the host's commits are on `main`. The waits are named constants beside `detectHeldPublications` in `src/scheduled-run.ts`.
 

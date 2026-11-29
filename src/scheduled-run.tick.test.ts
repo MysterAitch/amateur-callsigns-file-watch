@@ -74,6 +74,7 @@ beforeEach(() => {
   checkout = fs.mkdtempSync(path.join(os.tmpdir(), 'tick-'));
   fs.cpSync(template, checkout, { recursive: true });
   writeIn('package.json', { type: 'module' });
+  writeIn('.nvmrc', `${process.versions.node}\n`);
   writeIn('package-lock.json', { packages: { 'node_modules/axios': { version: '1.0.0' } } });
   writeIn('node_modules/axios/package.json', { version: '1.0.0' });
   writeIn('node_modules/.package-lock.json', { packages: { 'node_modules/axios': { version: '1.0.0' } } });
@@ -124,6 +125,134 @@ describe('a whole scheduled tick', { tags: ['unit'] }, () => {
     expect(run.status, run.output).toBe(0);
     expect(run.output).toContain('dependency drift check failed (broken check); continuing.');
     expect(run.state.consecutiveFailures).toBe(0);
+  });
+
+  it('Tick_WhenAMergedNodeUpdateIsNotInstalled_ReportsItAndRemembersHavingDoneSo', () => {
+    const running = process.versions.node;
+    const pin = `${Number(running.split('.')[0]) + 1}.0.0`;
+    writeIn('.nvmrc', `${pin}\n`);
+    const run = tick();
+    expect(run.status, run.output).toBe(0);
+    expect(run.output).toContain(`[low] Node on LXC differs from the pinned version: Node is ${running}, older than the ${pin} in .nvmrc`);
+    expect(run.state.lastNodeDriftFingerprint).toMatch(/^[0-9a-f]{12}$/);
+    expect(run.state.lastDependencyDriftFingerprint).toBeUndefined();
+
+    expect(tick().output).not.toContain('Node on LXC differs');
+  });
+
+  it('Tick_WhenNodeIsThePinnedVersion_ReportsNoNodeDrift', () => {
+    const run = tick();
+    expect(run.status, run.output).toBe(0);
+    expect(run.output).not.toContain('Node on LXC differs');
+    expect(run.output).not.toContain('Node drift not checked');
+    expect(run.state.lastNodeDriftFingerprint).toBeUndefined();
+  });
+
+  it('Tick_WhenThePinIsMalformed_WarnsInTheLogAndFinishes', () => {
+    writeIn('.nvmrc', '26\n');
+    const run = tick();
+    expect(run.status, run.output).toBe(0);
+    expect(run.output).toContain('Node drift not checked: .nvmrc does not hold one x.y.z version and a newline');
+    expect(run.output).not.toContain('Node on LXC differs');
+    expect(run.state.consecutiveFailures).toBe(0);
+  });
+
+  it('Tick_WhenTheNodeCheckItselfBreaks_StillReportsPackagesAndSavesItsState', () => {
+    writeIn('src/shared/node-pin.ts', "export const NODE_PIN_FILE = '.nvmrc'; export function checkNodePin() { throw new Error('broken check'); }");
+    writeIn('package-lock.json', { packages: { 'node_modules/axios': { version: '1.0.1' } } });
+    const run = tick();
+    expect(run.status, run.output).toBe(0);
+    expect(run.output).toContain('Node drift check failed (broken check); continuing.');
+    expect(run.output).toContain('Installed packages on LXC differ');
+    expect(run.state.consecutiveFailures).toBe(0);
+  });
+
+  it('Tick_WhenTheDependencyCheckBreaks_StillReportsNode', () => {
+    writeIn('src/shared/installed-packages.ts', "export function checkInstalledPackages() { throw new Error('broken check'); }");
+    writeIn('.nvmrc', '0.0.1\n');
+    const run = tick();
+    expect(run.status, run.output).toBe(0);
+    expect(run.output).toContain('newer than the 0.0.1 in .nvmrc');
+  });
+
+  // The load check promised in docs/node-version.md, exactly as it is written
+  // there: whoever installs a Node on the host runs it before letting a tick run.
+  // Under Node's permission model, so that a write, a started process, or (where
+  // this Node can refuse one) a connection fails it, anywhere and not only here.
+  function loadCheck(packagesResolve: boolean): { status: number | null; output: string } {
+    const run = spawnSync(
+      process.execPath,
+      [
+        '--permission', '--allow-fs-read=*',
+        '--import', asDataUrl(NO_CONNECTIONS),
+        ...(packagesResolve ? ['--import', asDataUrl(PACKAGES_FROM_THE_REAL_INSTALL)] : []),
+        '-e', documentedLoadCheck(),
+      ],
+      { cwd: checkout, encoding: 'utf8', timeout: 120_000 },
+    );
+    return { status: run.status, output: run.stdout + run.stderr };
+  }
+
+  function documentedLoadCheck(): string {
+    const note = fs.readFileSync(path.join(REPO_ROOT, 'docs/node-version.md'), 'utf8');
+    const script = /^node -e "(.+)"\r?$/m.exec(note)?.[1];
+    if (script === undefined) throw new Error('docs/node-version.md gives no load check');
+    return script;
+  }
+
+  function everyFile(): string[] {
+    return fs.readdirSync(checkout, { recursive: true, withFileTypes: true })
+      .map((entry) => path.join(entry.parentPath, entry.name))
+      .map((file) => `${file} ${fs.statSync(file).mtimeMs} ${fs.statSync(file).size}`)
+      .sort();
+  }
+
+  it('LoadCheck_WhenEverythingLoads_ExitsZeroSilentlyWithoutRunningATick', () => {
+    const before = everyFile();
+    expect(before.length).toBeGreaterThan(50);
+    const run = loadCheck(true);
+    expect(run.status, run.output).toBe(0);
+    expect(run.output).toBe('');
+    expect(everyFile()).toEqual(before);
+    expect(fs.existsSync(path.join(checkout, '.notify-state.json'))).toBe(false);
+  });
+
+  // This checkout's own node_modules holds manifests and no code.
+  it('LoadCheck_WhenAPackageCannotLoad_ExitsNonZero', () => {
+    const run = loadCheck(false);
+    expect(run.status).toBe(1);
+    expect(run.output).toContain('ERR_MODULE_NOT_FOUND');
+  });
+
+  it('LoadCheck_WhenASourceFileIsMissingOrBroken_ExitsNonZero', () => {
+    for (const breakIt of [
+      () => fs.rmSync(path.join(checkout, 'src/sources/ofcom-amateur/scrape.ts')),
+      () => writeIn('src/sources/ofcom-amateur/scrape.ts', 'export const runScrape = ;'),
+      () => writeIn('src/sources/ofcom-amateur/scrape.ts', "throw new Error('cannot start');"),
+    ]) {
+      breakIt();
+      expect(loadCheck(true).status).toBe(1);
+    }
+  });
+
+  // The test's own means of noticing, shown to work.
+  it('LoadCheck_WereLoadingToWriteConnectOrStartAProcess_WouldFailHere', () => {
+    for (const reach of [
+      "import * as fs from 'node:fs'; fs.writeFileSync('.notify-state.json', '{}');",
+      "import * as net from 'node:net'; net.connect(9, '127.0.0.1');",
+      "import { execFileSync } from 'node:child_process'; execFileSync(process.execPath, ['--version']);",
+    ]) {
+      writeIn('src/sources/ofcom-amateur/scrape.ts', `${reach} export const runScrape = null;`);
+      const run = loadCheck(true);
+      expect(run.status, reach).toBe(1);
+      expect(run.output, reach).toMatch(/ERR_ACCESS_DENIED|CONNECTION ATTEMPTED/);
+    }
+  });
+
+  it('LoadCheck_LoadsTheFileTheTimerRuns', () => {
+    const manifest: unknown = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
+    expect(manifest).toHaveProperty(['scripts', 'scheduled'], 'node src/scheduled-run.ts');
+    expect(documentedLoadCheck()).toBe("import('./src/scheduled-run.ts')");
   });
 
   it('Tick_OutsideEveryWindow_OpensNoConnection', () => {
