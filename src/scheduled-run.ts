@@ -16,11 +16,11 @@
  * skipped. If they are set but unreachable, the failure is logged and the
  * tick continues - a broken ntfy is not a broken mirror.
  *
- * Design rationale is captured in project memory (`.claude/projects/.../memory/`)
- * and in the surrounding commit messages. Notable rules:
- *  - "Ofcom-touching" cadence is 3x/day at 03:00/10:00/18:00 local, with a
- *    +/- 15-min window. The systemd timer fires every 5 min; the shouldRunNow
- *    gate below decides whether a given tick actually does anything.
+ * ADR 0011 records why this host stays a minimal downloader, and ADR 0009 the
+ * branch push it hands off through. Notable rules:
+ *  - "Ofcom-touching" cadence is SCHEDULED_HHMM, give or take WINDOW_MIN (both
+ *    below, with their rationale). The systemd timer fires every 5 min; the
+ *    shouldRunNow gate decides whether a given tick actually does anything.
  *  - Failure escalation: LOW on the first consecutive failure, DEFAULT on
  *    the second, HIGH on the third and beyond. Ongoing failures are
  *    re-notified at most once per 24h to avoid nagging.
@@ -993,7 +993,7 @@ async function main(): Promise<void> {
     // Even on a skipped tick we heartbeat healthchecks. That way healthchecks
     // treats "the LXC is up and running the timer, just not scheduled to
     // fetch right now" as alive. If we ONLY pinged on real work ticks,
-    // healthchecks would think the mirror was dead outside the 3 slots/day.
+    // healthchecks would think the mirror was dead outside the daily slots.
     await healthchecksPing();
     await saveState(state);
     return;
