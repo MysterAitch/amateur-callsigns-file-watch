@@ -89,15 +89,21 @@ describe('Surprise rotation (issue #712)', { tags: ['unit'] }, () => {
 describe('Surprise-card wording — evidence-window honesty (issue #907)', { tags: ['unit'] }, () => {
   const cardText = SURPRISES.map((s) => `${s.kicker} ${s.title} ${s.body}`).join(' | ');
 
-  it('M2Card_StatesReservedOnlyInEverySnapshotHeld_NotTheUniversalNeverIssued', () => {
+  it('M2Card_StatesEveryM2RowHeldIsReserved_NotThatEverySnapshotHoldsOneNorTheUniversalNeverIssued', () => {
     // The held record only reaches back to 2016; "has never been issued" is a
     // universal over all history the snapshots cannot attest, and "a whole
     // prefix series held back" reads one reserved row as series-wide reservation
     // (the availability trap). The card is scoped to what the record shows and
-    // points at the M2 series page that carries the one-row basis.
+    // points at the M2 series page that carries the one-row basis. It speaks of
+    // rows because some snapshots carry no M2 row: the 2025-05-27 and 2025-06-08
+    // truncations, and 2025-06-04, which omits every blank-product record.
     const m2 = SURPRISES.find((s) => s.title.includes('M2'));
     expect(m2).toBeDefined();
-    expect(m2?.title).toContain('reserved-only in every snapshot held');
+    expect(m2?.title).toBe('Every M2 row the mirror holds is reserved');
+    expect(m2?.body).toContain('Some snapshots carry no M2 row.');
+    expect(cardText).not.toContain('every snapshot held');
+    expect(cardText).not.toContain('In every register snapshot');
+    expect(cardText).not.toContain('reserved in every snapshot');
     expect(m2?.href).toBe('series/M2.html');
     expect(cardText).not.toContain('has never been issued');
     expect(cardText).not.toContain('a whole prefix series held back');
@@ -658,6 +664,27 @@ describe('Front-door role-tabs markup (issue #795)', { tags: ['unit'] }, () => {
       const panelBody = new RegExp(`id="${id}"[^>]*>([\\s\\S]*?)<div class="paths">`).exec(waysInSection)?.[1] ?? '';
       expect(panelBody, `${id} should carry a heading naming its audience`).toMatch(new RegExp(`<h3[^>]*>${label}</h3>`));
     }
+  });
+});
+
+// A reader without JavaScript sees the surprise card's static markup; everyone
+// else sees the first card of the scripted deck painted over it. Compared as
+// rendered text, so an entity and the character it stands for are the same.
+describe('Front-door surprise card without JavaScript', { tags: ['unit'] }, () => {
+  const staticPage = new DOMParser().parseFromString(
+    fs.readFileSync(path.join('site', 'index.html'), 'utf8'), 'text/html',
+  );
+
+  it.each([
+    ['Kicker', 's-kicker', 'kicker'],
+    ['Title', 's-title', 'title'],
+    ['Body', 's-body', 'body'],
+  ] as const)('StaticSurpriseCard_WhenJavaScriptIsOff_%sMakesTheSameClaimAsTheFirstScriptedCard', (_label, id, part) => {
+    expect(staticPage.getElementById(id)?.textContent).toBe(SURPRISES[0][part]);
+  });
+
+  it('StaticSurpriseCard_WhenJavaScriptIsOff_LinksToTheSameEvidenceAsTheFirstScriptedCard', () => {
+    expect(staticPage.getElementById('s-link')?.getAttribute('href')).toBe(SURPRISES[0].href);
   });
 });
 
