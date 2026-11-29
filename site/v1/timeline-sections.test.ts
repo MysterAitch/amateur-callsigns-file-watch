@@ -14,6 +14,7 @@ import {
   enhance,
 } from './timeline-sections.js';
 import { V1_COPY } from './copy.js';
+import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
 
 // The v1 timeline (issues #932, #965): the event-time histograms, cumulative
 // table and year scrubber. Event time leads — each bar counts dated events the
@@ -310,7 +311,7 @@ describe('v1 timeline — scrubber readout', { tags: ['ui'] }, () => {
     const status = surface.querySelector('.tl-status');
     expect(status?.getAttribute('role')).toBe('status');
     expect(surface.querySelector('#tl-readout')?.getAttribute('aria-live')).toBeNull();
-    expect([...surface.querySelectorAll('[data-slot]')].every((n) => n.getAttribute('aria-live') === null)).toBe(true);
+    expect(assertNonEmpty([...surface.querySelectorAll('[data-slot]')], 'readout slots').every((n) => n.getAttribute('aria-live') === null)).toBe(true);
   });
 });
 

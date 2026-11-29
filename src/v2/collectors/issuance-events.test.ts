@@ -197,7 +197,7 @@ describe('the CSV workbook exports (ofcom-498903 / ofcom-498906)', { tags: ['dat
     const obs = sourceFor(RECIPROCAL_ENTRY).load();
     expect(obs.columns).toEqual([CSV_DATE_HEADER, CSV_CALLSIGN_HEADER]);
     const ledger = emitLedger(obs, REF);
-    const events = ledger.filter(c => c.predicate === EVENT_PREDICATE);
+    const events = assertNonEmpty(ledger.filter(c => c.predicate === EVENT_PREDICATE), 'reciprocal events');
     expect(events.length).toBe(obs.rows.length);
     expect(events.every(c => c.layer === 'derived' && c.rule === AUTHORED_EVENT_RULE && c.object === 'reciprocal-licence-issued')).toBe(true);
   });
@@ -412,7 +412,7 @@ describe('issuance-events family through buildLedger', { tags: ['data-validity']
       for (const file of written) {
         const claims = parseClaimsJsonl(fs.readFileSync(path.join(ledgerDir, file), 'utf8'));
         const observations = claims.filter(c => c.layer === 'raw' && c.predicate === LISTED_PREDICATE && !isFileLevelClaim(c));
-        const events = claims.filter(c => c.predicate === EVENT_PREDICATE);
+        const events = assertNonEmpty(claims.filter(c => c.predicate === EVENT_PREDICATE), `event claims in ${file}`);
         expect(events.length).toBe(observations.length);
         expect(events.every(c => c.layer === 'derived' && c.rule === AUTHORED_EVENT_RULE)).toBe(true);
         expect(claims.some(c => c.layer === 'raw' && (c.predicate === EVENT_PREDICATE || c.predicate === 'event_date'))).toBe(false);
