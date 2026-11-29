@@ -62,6 +62,7 @@ import {
   type Episode,
 } from './event-time-coherency.ts';
 import { time, perfReport } from '../shared/perf.ts';
+import { explained } from './explainer-links.ts';
 
 // The bookkeeping event kind whose forward movement marks a record as touched.
 // `record-last-modified` is the register export's own "this row was last
@@ -643,7 +644,7 @@ export function renderReprocessingStratification(strat: ReprocessingStratificati
     'uniform sample** of the register; they are stratified by series, and the',
     'stratification’s direction changes from run to run.',
     '',
-    '**Flags, never verdicts** (issue #467): a stratified touch is reported with',
+    `**Flags, never verdicts** (${explained('what that means', 'flag')}): a stratified touch is reported with`,
     'candidate explanations and NONE is chosen. Nothing in the held',
     'correspondence names these runs — that absence is stated, not filled in.',
     '',

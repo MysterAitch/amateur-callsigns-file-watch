@@ -529,7 +529,7 @@ function explainAuthoredRole(claim: Claim, ledger: readonly Claim[]): Working {
 // pre-1977 unreliability attestation. Carried as an explain step so the shown
 // working states what the claim does — and does not — mean.
 const ORIGINAL_START_KIND = 'licence-version-original-start';
-const ORIGINAL_START_CAVEAT = 'this is the earliest licence-version start date SURVIVING in this vintage, not necessarily the true original (issue #800: version history erodes forward-only), and dates before 1977 are attested-unreliable (issue #565)';
+const ORIGINAL_START_CAVEAT = 'this is the earliest licence-version start date SURVIVING in this vintage, not necessarily the true original (issue #800: a later vintage can carry less version history than an earlier one), and dates before 1977 are attested-unreliable (issue #565)';
 
 // The epistemics caveats for the LICENCE-scoped kinds (issue #725 S2): each
 // states which OBJECT the date describes, so a reader never mistakes a

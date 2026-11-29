@@ -19,9 +19,8 @@
  * Bi-temporal honesty (the crux): a state answer is parameterised by BOTH
  * axes — "state at event-time t, as asserted by vintages up to assertion-time
  * ceiling v" (or by the whole corpus, with the vintages named either way). A
- * 2026 vintage's claim about 1952 is evidence FROM 2026; and issue #800's
- * forward-only event-time creep means a LATER vintage can carry LESS early
- * history than an earlier one, so widening the ceiling can surface evidence a
+ * 2026 vintage's claim about 1952 is evidence FROM 2026; and a LATER vintage
+ * can carry LESS early history than an earlier one (issue #800), or more, so widening the ceiling can surface evidence a
  * narrow ceiling honestly lacked. Where vintages disagree about the same fact
  * (S2's revised-* material), the answer SURFACES the disagreement beside the
  * finding and resolves nothing (issue #467, flag-don't-adjudicate).
@@ -77,6 +76,7 @@ import {
   type EpisodeParams,
 } from './event-time-coherency.ts';
 import { time, perfReport } from '../shared/perf.ts';
+import { explained } from './explainer-links.ts';
 
 // --- Authored state contributions ------------------------------------------
 //
@@ -806,7 +806,7 @@ export const WORKED_EXAMPLES: readonly WorkedExample[] = [
     title: 'A rich event history, whole corpus: G3ATI at 1960-06-01',
     query: { subject: 'G3ATI', t: '1960-06-01' },
     commentary: [
-      'G3ATI is issue #800’s mechanism-A exemplar: a 1952-10-10 licence-version row',
+      `G3ATI shows why a start date is read as ${explained('the earliest surviving', 'earliestSurviving')} one: a 1952-10-10 licence-version row`,
       'survives in the 2025-11-11 open-data vintage but is absent from the 2021',
       'register annexes and from 2026-06-23. Consulting the whole corpus, the 1952',
       'start is on the record, so a start on or before 1960-06-01 is asserted —',
@@ -820,9 +820,9 @@ export const WORKED_EXAMPLES: readonly WorkedExample[] = [
     commentary: [
       'The bi-temporal crux: restricted to vintages proven on or before 2021-12-31,',
       'the earliest surviving start assertion is 2015-02-07 — AFTER t — so the same',
-      'event-time question honestly cannot be answered. Issue #800’s forward-only',
-      'creep means later vintages can carry LESS early history than earlier ones;',
-      'here the 1952 evidence only enters the record with the 2025-11-11 vintage,',
+      'event-time question honestly cannot be answered. A later vintage can carry',
+      `LESS early history than an earlier one (${explained('earliest surviving', 'earliestSurviving')}), or more:`,
+      'here the 1952 evidence is asserted only by publications after 2021,',
       'so widening the ceiling surfaces evidence the narrow ceiling lacked.',
     ],
   },
@@ -833,7 +833,7 @@ export const WORKED_EXAMPLES: readonly WorkedExample[] = [
       // Which vintages sit in each camp is printed from the data in the
       // disagreements list below, so this prose names neither the vintages
       // nor how many: a new publication can join a camp without making it false.
-      'G3SDS is issue #800’s mechanism-B exemplar: version-scoped vintages',
+      `G3SDS is a case where ${explained('the start date', 'earliestSurviving')} differs between vintages: version-scoped vintages`,
       'assert an original start of 1977-07-09 until a later vintage asserts',
       '2026-02-23 instead - a wholesale sole-row replacement. At t = 2000-01-01',
       'the 1977 assertions support a start on or before t while the 2026',
@@ -951,7 +951,7 @@ export function renderStateAnswer(answer: StateAtT): string[] {
   }
   lines.push('');
   if (answer.disagreements.length > 0) {
-    lines.push('Vintage disagreements (surfaced, never resolved — issue #467):', '');
+    lines.push(`Vintage disagreements (${explained('surfaced, never resolved', 'flag')}):`, '');
     for (const d of answer.disagreements) {
       lines.push(`- ${mdCode(d.kind)} (${d.statistic}): ${d.values.map(v => `${v.day} per ${v.assertedBy.map(a => `${mdCode(a.dataset)} (${a.vintage})`).join(', ')}`).join(' vs ')}`);
     }
@@ -978,10 +978,10 @@ export function renderStateAtTReport(report: StateAtTReport): string {
     'the asserting vintages and always conservative. Answers are parameterised',
     'by BOTH temporal axes: event-time t, and an optional assertion-time',
     'ceiling ("as asserted by vintages up to v") — a 2026 vintage’s claim',
-    'about 1952 is evidence FROM 2026, and issue #800’s forward-only creep',
-    'means a later vintage can carry LESS early history than an earlier one.',
+    'about 1952 is evidence FROM 2026, and a later vintage can carry LESS early',
+    `history than an earlier one (${explained('earliest surviving', 'earliestSurviving')}).`,
     'Where vintages disagree, the answer surfaces the disagreement and',
-    'resolves nothing (issue #467). Absence of evidence is NON-OBSERVATION:',
+    `${explained('resolves nothing', 'flag')}. Absence of evidence is NON-OBSERVATION:`,
     'it never reads as "was available", "nothing happened", or "did not',
     'exist", and a query outside coverage returns an explicit cannot-infer.',
     '',

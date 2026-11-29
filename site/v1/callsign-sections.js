@@ -27,6 +27,7 @@
 
 import { V1_COPY } from './copy.js';
 import { provenanceChip, termCue } from './glossary.js';
+import { citedPublication, publicationName } from './publication-name.js';
 import { neutraliseDisallowedScheme } from './safe-url.js';
 
 /**
@@ -965,15 +966,6 @@ function markStateCurrency(node, current) {
   if (!current) node.setAttribute('data-currency', 'last-recorded');
 }
 
-// A publication named for a reader: its title, with its date appended only when
-// the title does not already carry it (the open-data titles do; many FOI titles
-// do not).
-/** @param {{ title: string, vintage: string | null }} dataset @returns {string} */
-function publicationName(dataset) {
-  if (dataset.vintage == null) return `${dataset.title} (undated)`;
-  return dataset.title.includes(dataset.vintage) ? dataset.title : `${dataset.title} (${dataset.vintage})`;
-}
-
 // The note saying what was typed against what was looked up, or null when they
 // differ only in letter case or outer spaces (nothing a reader needs told), or
 // when nothing was left to look up (the miss callout says that instead).
@@ -1395,8 +1387,7 @@ function mountEvidenceDial(host, model) {
     // matching event-rail terminus. Every state node carries a tooltip naming its
     // status and date, gaining the asserting publication when one is held.
     if (stateNode !== null && stateNode.assertedBy.length > 0) {
-      const a = stateNode.assertedBy[0];
-      const source = a.vintage != null ? `${a.title} (vintage ${a.vintage})` : a.title;
+      const source = citedPublication(stateNode.assertedBy[0]);
       markerTooltip(marker, fillTemplate(V1_COPY.callsign.dial.tooltipStateAssertedBy, { label: geo.state.label, day: geo.state.day, source }));
     } else {
       markerTooltip(marker, fillTemplate(V1_COPY.callsign.dial.tooltipState, { label: geo.state.label, day: geo.state.day }));
@@ -1532,7 +1523,7 @@ function mountEvidenceDial(host, model) {
       d.camps.forEach((camp, i) => {
         if (i > 0) li.append('; ');
         const sources = camp.datasets
-          .map((ds) => (ds.vintage != null ? `the ${ds.title} (vintage ${ds.vintage})` : `the ${ds.title}`))
+          .map((ds) => `the ${citedPublication(ds)}`)
           .join(' and ');
         li.append(`${sources} state${camp.datasets.length === 1 ? 's' : ''} the ${kind} as `);
         li.appendChild(el('b', null, camp.day));
@@ -1561,7 +1552,7 @@ function assertedByFold(assertedBy) {
   for (const a of assertedBy) {
     const li = el('li');
     if (a.key != null && a.key !== '') li.setAttribute('title', a.key);
-    const bits = a.vintage != null ? `${a.title} (vintage ${a.vintage})` : a.title;
+    const bits = citedPublication(a);
     li.append(a.nrows > 1 ? `${bits}, ${a.nrows} rows` : bits);
     ul.appendChild(li);
   }

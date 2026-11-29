@@ -377,19 +377,32 @@ export const V1_COPY = {
     // rule, and "never a verdict about a record or its holder") rather than
     // re-authored, so the two surfaces cannot drift apart on one fact; only the
     // cross-publication half is new, because no prior copy defined it.
-    flag: { term: 'flag, never a verdict', def: 'A recorded observation about a value as the source published it – never a correction, and never a verdict about a record or its holder. The rule is to resolve and flag: the value is kept verbatim, the derived views work from a cleaned form, and the flag says exactly what was observed, so nothing is silently transformed or dropped. Where held publications disagree with each other the same rule holds – every camp is shown and none is chosen.' },
+    flag: { term: 'flag, never a verdict', def: 'A recorded observation about a value as the source published it – never a correction, and never a verdict about a record or its holder. The rule is to resolve and flag: the value is kept verbatim, the derived views work from a cleaned form, and the flag says exactly what was observed, so nothing is silently transformed or dropped. Where held publications disagree with each other the same rule holds – every camp is shown and none is chosen. A report may flag a whole column or publication the same way, offering possible explanations and choosing none. The absence of a flag is not a certificate that a value is sound.' },
     series: { term: 'series', def: 'The block a callsign belongs to, opened on a date (for example the M7 series). A series-level fact that frames the record, never a claim about this callsign’s own licensing.' },
     carriedOrigin: { term: 'carried origin', def: 'A licence-chain start date that pre-dates the callsign’s own series – a sign the licence history was carried over from an earlier callsign. The record raises a scope note rather than treating the two dates as a conflict.' },
     // How the record reads a date it holds (issue #965): three named readings the
     // caveats beside a dated figure lean on. Each was previously reachable only by
     // opening the project tracker, so each is defined here and linked from the
     // caveat that invokes it. Where prior reviewed reader copy for a reading
-    // already existed it is CARRIED rather than re-authored — the forward-only
-    // creep clause and the "largely records the episode itself" hedge both come
-    // from it — so one fact never ends up with two independent explanations.
-    earliestSurviving: { term: 'earliest surviving', def: 'A start date read as the earliest one still surviving in the publication that asserts it, not the original. Rolling retention and reissues drop or replace older rows, so earlier starts may have existed and left no surviving trace, and a later publication can carry less early history than an earlier one. The date bounds how far back the held record reaches, never “the first ever”.' },
+    // already existed it is CARRIED rather than re-authored — the "less early
+    // history" clause and the "largely records the episode itself" hedge both come
+    // from it — so one fact never ends up with two independent explanations. The
+    // direction sentence is the event-time coherency report's count for start
+    // dates: the early finding that they only ever move later compared three
+    // open-data publications, and the whole corpus holds moves both ways.
+    earliestSurviving: { term: 'earliest surviving', def: 'A start date read as the earliest one still surviving in the publication that asserts it, not the original. Rolling retention and reissues drop or replace older rows, so earlier starts may have existed and left no surviving trace, and a later publication can carry less early history than an earlier one. Most such dates do not change between publications; of those that do, far more move later than earlier. The date bounds how far back the held record reaches, never “the first ever”.' },
     pre1977: { term: 'pre-1977 start date', def: 'A recorded original start date before 1977, read as attested-unreliable: the OARC community wiki reports that the register’s original-start field is not reliable prior to 1977, citing an administrative glitch by the then regulator. Community tier, not yet corroborated against Ofcom – the date is shown exactly as held, carrying this limit beside it.' },
     massUpdateEpisode: { term: 'mass-update episode', def: 'A window in which tens of thousands of records carry the same date stamp. A stamp inside one largely records the episode itself – for pre-2016 records, the migration into the current system – rather than something that happened to that record, so the record reads it as bookkeeping and never as a licensing event.' },
+    // Three concepts the committed reports lean on, which link here (issue #965).
+    // Each definition restates a source that carries the working: the claim ledger
+    // from ADR 0013, bounded by what the collectors register (src/v2/collectors);
+    // the policy invariant from the generator of the report that runs them
+    // (src/ci/policy-invariants.ts); the clock convention and its limits from the
+    // timezone-rendering report's caveats, its classifier (which sets dates before
+    // 1996 aside), and the hypothesis register's H3 and H3a.
+    policyInvariant: { term: 'policy invariant', def: 'A rule the regulator has stated on the record, listed with the statement it comes from and, once written, a check over the held data. The check counts observations: those consistent with the rule, those that are not, and those the data cannot decide. Consistency is not proof that the rule was applied, and an observation that does not fit may mean the rule has changed, a documented exception, or an artefact in the data: the check chooses none of these.' },
+    clockConvention: { term: 'clock convention', def: 'Whether an export writes the dates the mirror reads as events in UTC or in UK local time. The two are an hour apart in British Summer Time, so one moment near midnight can carry two different dates. Ofcom states no timezone in any export, so each label is derived: records that two exports share, at least one giving the time of day, are compared near midnight in summer, and a label may rest on a chain of such comparisons. That only these two conventions are possible is an assumption. A label belongs to one export, not to the system behind it, and assumes both exports state the same moment; dates before 1996 are set aside, winter dates cannot tell the two apart, and an export no comparison decides is left unclassified.' },
+    claimLedger: { term: 'claim ledger', def: 'The mirror reads its data publications into one ledger of claims: one for each value a row carries, kept exactly as published, with the source it came from and its place in that source. Readings are made from the claims, never by changing them, and a claim the ledger derives names the rule that produced it. Not everything held is in the ledger: some letters and sheets are kept only as files.' },
     derived: { term: 'derived', def: 'This value is computed by the mirror from the held publications, not read verbatim from any single one of them.' },
     inferred: { term: 'inferred', def: 'A reading the mirror interprets from the held values, hedged where it is not certain – not a fact asserted by any publication.' },
     context: { term: 'context', def: 'A framing fact drawn from reference data, not a claim about this record – shown to place the reading in its wider setting.' },
@@ -412,14 +425,14 @@ export const V1_COPY = {
   glossaryPage: {
     eyebrow: 'plain-language reference',
     title: 'Glossary',
-    lede: 'Plain-language definitions of the terms this record uses – the vocabulary of the two-clock instrument, what the record holds, how the record reads a date, how each value is produced, and the parts of a callsign. Each entry is one clear line, deep-linkable by its #anchor, and is the very definition the inline popovers open.',
+    lede: 'Plain-language definitions of the terms this record uses – the vocabulary of the two-clock instrument, what the record holds, how the record reads a date, how each value is produced, and the parts of a callsign. Each entry is deep-linkable by its #anchor, and is the very definition the inline popovers open.',
     readingLabel: 'reading the record',
     holdingsLabel: 'what the record holds',
     datesLabel: 'how the record reads a date',
     provenanceLabel: 'how a value is produced',
     structureLabel: 'the parts of a callsign',
     popMore: 'Full definition',
-    foot: 'The vocabulary here grows with the record: each term joins the glossary as the surface that uses it is migrated, rather than being described ahead of a page that uses it. The remaining domain vocabulary – the register’s status values and dataset classes – follows the same way.',
+    foot: 'The vocabulary here grows with the record: a term joins the glossary when a page here needs it, or one of the project reports links to it. The remaining domain vocabulary – the register’s status values and dataset classes – follows the same way.',
   },
 
   // The v1 anatomy / structure-reference page (issue #931): the full-page home
@@ -502,7 +515,7 @@ export const V1_COPY = {
       // states what the script ADDS – never that the figures are waiting on it.
       enhanceNote: 'Every figure below is in this page as served, with no script needed to read it: the charts and their data tables, the cumulative figures for every year up to the record’s own “as at” year, and the full readout for that year. The page’s script adds a slider that moves that readout to any of those years.',
       histogramsLabel: 'activity by year, per licensing kind',
-      histogramsNote: 'Each bar is a count of distinct dated events (one per callsign, kind and day; a date asserted by several vintages is one event). A year with no bar carries no held evidence for that kind – non-observation, never “nothing happened”. The charts run to the record’s own “as at” year; a stated date after it is listed beneath its chart.',
+      histogramsNote: 'Each bar is a count of distinct dated events (one per callsign, kind and day; a date asserted by several vintages is one event). A year with no bar carries no held evidence for that kind – non-observation, never “nothing happened”. The charts run to the record’s own “as at” year; a stated date after it is listed beneath its chart. On a narrow screen a long chart is split into rows of years, and its rows share one height scale. Any year with events is drawn at least a sliver high.',
       histogramTotal: '{count} dated events across the held corpus',
       // Events the record dates after its own "as at" year (stated future ends
       // of reservation windows): counted in the caption total, so never dropped

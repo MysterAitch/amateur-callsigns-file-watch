@@ -85,6 +85,7 @@ import { DIRS } from '../shared/constants.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
 import { type ArchiveMeta } from '../shared/utils.ts';
 import { time, perfReport } from '../shared/perf.ts';
+import { explained } from './explainer-links.ts';
 
 // --- The lifecycle kind groupings (authored via the S3 contribution registry) -
 //
@@ -573,7 +574,7 @@ export function renderSurvivalCohort(c: SurvivalCohort): string {
     'created / last-modified / version-last-modified stamps cluster onto',
     'mass-update episode days and are EXCLUDED from every curve here — only the',
     'licence-start, licence-end and reservation-end kinds feed a curve.',
-    '**Flags, never verdicts** (issue #467).',
+    `**Flags, never verdicts** (${explained('what that means', 'flag')}).`,
     '',
   ];
 
@@ -597,7 +598,7 @@ export function renderSurvivalCohort(c: SurvivalCohort): string {
     'disclosures — and the two ends of a lifespan are attested by',
     'STRUCTURALLY DIFFERENT disclosures — so a joined start→cancellation',
     'lifespan is near-absent by construction (see the observed-ends section).',
-    'Start-date kinds carry the earliest-surviving (#800) and pre-1977 (#565)',
+    `Start-date kinds carry the ${explained('earliest-surviving', 'earliestSurviving')} and ${explained('pre-1977', 'pre1977')}`,
     'unreliability caveats.',
     '',
     'A THIRD start-date caveat bites here (issues #915/#918): the',
@@ -645,9 +646,9 @@ export function renderSurvivalCohort(c: SurvivalCohort): string {
     'For every subject still listed in the latest declared-complete export that',
     'carries a start date, its age = whole years from its earliest attested',
     `licence-start to ${mdCode(c.latestVintage)}. These are ALL right-censored`,
-    '(no observed end), split by the pre-1977 reliability boundary (#565): the',
+    `(no observed end), split by the ${explained('pre-1977 reliability boundary', 'pre1977')}: the`,
     'pre-1977 body is attested-unreliable and shown apart rather than mixed in.',
-    'The start date is the earliest SURVIVING one in the corpus (#800), so a',
+    `The start date is the earliest of the ${explained('SURVIVING', 'earliestSurviving')} ones the corpus asserts, so a`,
     'true first start may be earlier and an age here is a lower bound.',
     '',
     'The lower-bound direction reverses for carried licence-chain origins',
@@ -743,7 +744,7 @@ function renderLivingAge(rows: readonly LivingAgeRow[]): string[] {
     forEra.set(r.bucketId, (forEra.get(r.bucketId) ?? 0) + r.subjects);
     byEra.set(r.era, forEra);
   }
-  const eraLabel = (era: string): string => era === 'pre-1977' ? 'pre-1977 (attested-unreliable, #565)' : 'from 1977 onward';
+  const eraLabel = (era: string): string => era === 'pre-1977' ? `pre-1977 (${explained('attested-unreliable', 'pre1977')})` : 'from 1977 onward';
   const out = [
     `| age band | ${eras.map(eraLabel).join(' | ')} |`,
     `|---|${eras.map(() => '---:').join('|')}|`,

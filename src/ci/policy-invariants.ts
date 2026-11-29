@@ -65,6 +65,7 @@ import { vintageDaySpan } from './state-at-t.ts';
 import { acquireClaimsSource } from './event-time-coherency.ts';
 import { mdCell, mdCode } from '../shared/markdown.ts';
 import { time, perfReport } from '../shared/perf.ts';
+import { explained } from './explainer-links.ts';
 
 // --- The framework: a cited source statement + an invariant registry ---------
 
@@ -468,11 +469,11 @@ export function renderPolicyInvariantsReport(report: PolicyInvariantsReport): st
     'Ofcom has stated, on the record, how the register behaves — what its status',
     'words mean, how callsigns are generated, which suffixes are excluded. Each',
     'such statement is a testable claim about the data this repository mirrors.',
-    'This report encodes each as an INVARIANT: an authored entry that cites its',
-    'source statement, carries an executable check folded over the claim ledger',
-    '(issue #361), and reports its findings in a closed, glossed vocabulary.',
+    `This report encodes each as ${explained('an INVARIANT', 'policyInvariant')}: an authored entry that cites its`,
+    `source statement, carries an executable check folded over ${explained('the claim ledger', 'claimLedger')},`,
+    'and reports its findings in a closed, glossed vocabulary.',
     '',
-    '**Flags, never verdicts** (issue #467): a datum that does not satisfy a',
+    `**Flags, never verdicts** (${explained('what that means', 'flag')}): a datum that does not satisfy a`,
     'stated policy is evidence of a policy change since the statement, a',
     'documented exception, or a data artefact — the report offers those',
     'candidates and chooses none. The invariant LOCATES where the data and the',
