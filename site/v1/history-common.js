@@ -10,6 +10,7 @@
 import { inlineTerm, termCue } from './glossary.js';
 import { V1_COPY, CAVEAT_GLOSSARY_TERMS } from './copy.js';
 import { renderDocument } from './el.js';
+import { bracketedDate } from './publication-name.js';
 
 /**
  * The render document comes from the el() foundation rather than the global
@@ -101,12 +102,11 @@ export function assertedByFold(datasets, foldLabelTemplate) {
   for (const d of datasets) {
     const li = el('li');
     if (d.key !== '') li.setAttribute('title', d.key);
-    li.append(d.vintage !== '' ? `${d.title} (` : d.title);
-    if (d.vintage !== '') {
-      li.append('vintage ');
-      const v = inlineTerm('vintage', d.vintage);
-      li.appendChild(v);
-      li.append(')');
+    if (d.vintage === '') {
+      li.append(d.title);
+    } else {
+      const { before, after } = bracketedDate(d.title);
+      li.append(`${before}vintage `, inlineTerm('vintage', d.vintage), after);
     }
     ul.appendChild(li);
   }

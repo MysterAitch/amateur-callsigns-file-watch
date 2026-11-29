@@ -392,7 +392,7 @@ describe('Callsign page: a status against the newest register snapshot held', { 
     const root = render(STALE, ARCHIVE, 'G3UO');
     const head = fastAnswer(root);
     expect(head).toContain('Allocated');
-    expect(head).toContain('Status as recorded in Amateur callsign database, 20 September 2016 (2016-09-20).');
+    expect(head).toContain('Status as recorded in Amateur callsign database, 20 September 2016.');
     expect(head).toContain('Not in the newest register snapshot held, dated 2026-09-22.');
     expect(head).toContain('This is the last status recorded for it in a register snapshot held, not a reading of the register today.');
     expect(head).toContain('Absence from one publication is never evidence about the register.');
@@ -425,7 +425,7 @@ describe('Callsign page: a status against the newest register snapshot held', { 
     const root = render({ h: '-..', l: { d: 0 } }, ARCHIVE, 'G1BWQ');
     const head = fastAnswer(root);
     expect(head).toContain('(no status recorded)');
-    expect(head).toContain('Amateur callsign database, 20 September 2016 (2016-09-20) lists it with no status recorded.');
+    expect(head).toContain('Amateur callsign database, 20 September 2016 lists it with no status recorded.');
     expect(head).toContain('Not in the newest register snapshot held, dated 2026-09-22.');
     expect(head).not.toContain('Status as recorded in');
     expect(head).not.toContain('last status');

@@ -35,6 +35,7 @@
 import { V1_COPY } from './copy.js';
 import { el, fill, ledeWithCue, caveatLinks, explainer, calmNote } from './history-common.js';
 import { inlineTerm, termCue, wireTermPopovers } from './glossary.js';
+import { bracketedDate } from './publication-name.js';
 
 const EXPLAINER_ID = 'reading-this-timeline';
 
@@ -355,14 +356,12 @@ export function fillReadout(host, bucket, data) {
       const dataset = data.datasets[idx];
       if (dataset === undefined) return;
       if (i > 0) assert.push('; ');
-      const span = el('span', null, dataset.title);
+      const dated = dataset.vintage !== '';
+      const { before, after } = bracketedDate(dataset.title);
+      const span = el('span', null, dated ? `${before}vintage ` : dataset.title);
       if (dataset.key !== '') span.setAttribute('title', dataset.key);
       assert.push(span);
-      if (dataset.vintage !== '') {
-        assert.push(' (vintage ');
-        assert.push(inlineTerm('vintage', dataset.vintage));
-        assert.push(')');
-      }
+      if (dated) assert.push(inlineTerm('vintage', dataset.vintage), after);
     });
     assert.push('.');
   }
