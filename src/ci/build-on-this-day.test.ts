@@ -3,6 +3,7 @@ import { computeOnThisDayEntries, renderOnThisDayPage, dayAnchor } from './build
 import { foldEventTimeProjection, type EventTimeProjection } from './event-time-projection.ts';
 import type { ResolvedLedgerSource } from '../v2/collectors/types.ts';
 import type { SourceObservationSet } from '../v2/claim.ts';
+import { assertNonEmpty } from '../testing/non-vacuity.ts';
 
 // The on-this-day surface (issue #726 surface 2): per prefix series, the
 // earliest held start and cancellation evidence, arranged by calendar day —
@@ -164,7 +165,7 @@ describe('on-this-day entries (issue #726)', { tags: ['unit'] }, () => {
   });
 
   it('OnThisDay_SubjectWithoutAPrefixSeries_HasNoSlotRatherThanAGuessedOne', () => {
-    const entries = computeOnThisDayEntries(fixtureProjection());
+    const entries = assertNonEmpty(computeOnThisDayEntries(fixtureProjection()), 'on-this-day entries');
     expect(entries.every(e => e.series !== '')).toBe(true);
     expect(entries.flatMap(e => e.callsigns)).not.toContain('M/F1ABC');
   });

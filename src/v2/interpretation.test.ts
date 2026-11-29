@@ -19,6 +19,7 @@ import {
 import { emitWithinTableFlagClaims } from './within-table.ts';
 import { checkNoInflationClaims } from '../ci/trust-rating.ts';
 import { loadReferenceData } from '../sources/ofcom-amateur/components.ts';
+import { assertNonEmpty } from '../testing/non-vacuity.ts';
 
 // Test names follow the project's Subject_Scenario_Outcome convention.
 //
@@ -145,9 +146,10 @@ describe('the file-level attestation grounds in its @column basis (issue #404 / 
 describe('the attestation leaves the observation stream untouched', { tags: ['unit'] }, () => {
   it('ObservationStream_WhenTheAttestationIsAdded_GainsOnlyFileLevelClaims', () => {
     const source = datedSource();
-    const observations = emitClaims(source);
+    const observations = assertNonEmpty(emitClaims(source), 'observation claims');
     // Every added claim rides the sentinel ordinal; none joins the 0..n-1 fold.
-    for (const claim of [...emitInterpretationClaims(source), ...emitWithinTableFlagClaims(source, REF)]) {
+    const added = [...emitInterpretationClaims(source), ...emitWithinTableFlagClaims(source, REF)];
+    for (const claim of assertNonEmpty(added, 'attestation claims')) {
       expect(isFileLevelClaim(claim)).toBe(true);
     }
     // The observation claims themselves are unchanged by the presence of the hint.

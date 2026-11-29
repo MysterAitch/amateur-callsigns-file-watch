@@ -35,6 +35,7 @@ import {
 import { duckDbAvailable } from '../v2/report-fold.ts';
 import { withFrozenBaselineArchive } from '../testing/frozen-baseline-archive.ts';
 import { baselineValueCatalogueMarkdown } from '../testing/baseline-value-catalogue.ts';
+import { assertNonEmpty } from '../testing/non-vacuity.ts';
 
 const ref = loadReferenceData();
 
@@ -224,7 +225,8 @@ describe.skipIf(!duckDbAvailable())('status field — ledger vs legacy classifie
     // The section's own explanatory prose names "membership" (why the rows are
     // absent); no TABLE ROW does — that is the thing under test.
     const tableRows = committedStatusSectionText().split('\n').filter(l => l.startsWith('| '));
-    expect(tableRows.some(l => l.includes('membership'))).toBe(false);
+    const dataRows = assertNonEmpty(tableRows.slice(1), 'status table rows below the header');
+    expect(dataRows.some(l => l.includes('membership'))).toBe(false);
   });
 
   it('MembershipCuriosities_LeadWithDistinctCallsignsAndLatestSnapshot_RecordsMarkedAsCorpusCoverage', () => {
