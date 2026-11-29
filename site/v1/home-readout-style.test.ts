@@ -12,7 +12,7 @@ const CSS = fs.readFileSync('site/v1/shell.css', 'utf8').replace(/\/\*[^]*?\*\//
 
 describe('Home figures stylesheet', { tags: ['ui'] }, () => {
   it('HomeFigures_OnTheNarrowestScreens_TakeOneColumnAfterTheTwoColumnRule', () => {
-    const two = CSS.indexOf('.readout{grid-template-columns:1fr 1fr}');
+    const two = CSS.lastIndexOf('.readout{grid-template-columns:1fr 1fr}');
     const one = /@media\s*\(max-width:22\.5rem\)\s*\{\s*\.readout\{grid-template-columns:1fr\}/.exec(CSS);
     expect(two).toBeGreaterThan(-1);
     // Later in the file, or the two-column rule would win where both apply.
