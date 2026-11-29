@@ -75,7 +75,8 @@ which is why it is described below as a snapshot rather than a view.
 ## Decision
 
 1. **Raw bytes are preserved verbatim.** `.gitattributes` marks
-   `archive/**/raw.*`, `latest-raw.*`, and the FOI lane's data attachments as
+   `archive/**/raw.*`, `latest-raw.*`, the root copy
+   `amateur-callsigns-raw.csv`, and the FOI lane's data attachments as
    `binary`, so a publisher's exact bytes (Ofcom's CRLF-terminated CSVs among
    them) survive checkout on any platform. This is not cosmetic, and the
    load-bearing reason is worth spelling out for anyone editing
