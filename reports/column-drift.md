@@ -21,7 +21,7 @@ because "where are anomalies detected?" leads naturally to the aggregate
 detector and straight past this report — which is where the `Z`-cohort
 omission between the 2025-11-11 and 2026-01-14 vintages was actually caught.
 
-**Flags, never verdicts** (issue #467): every divergence carries candidate
+**Flags, never verdicts** ([what that means](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-flag)): every divergence carries candidate
 explanations (a schema/variant change, an export filter, an upstream data
 event) and chooses none; a novel value is surfaced, never auto-suppressed.
 The measures are a deliberately naive v1 — simple, named comparisons
@@ -286,7 +286,7 @@ profile — a single day holding a majority is the mass-update fingerprint
 
 Every vintage-over-vintage flag the thresholds raised, in column then
 vintage order. A flag names a shape change and weighs candidate
-explanations; it reaches no verdict (issue #467). The `magnitude` column
+explanations; it [reaches no verdict](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-flag). The `magnitude` column
 orders the biggest movers within a measure and is not a severity score.
 
 | column | from | to | measure | detail | magnitude |
