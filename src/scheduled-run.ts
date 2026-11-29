@@ -19,8 +19,9 @@
  * ADR 0011 records why this host stays a minimal downloader, and ADR 0009 the
  * branch push it hands off through. Notable rules:
  *  - "Ofcom-touching" cadence is SCHEDULED_HHMM, give or take WINDOW_MIN (both
- *    below, with their rationale). The systemd timer fires every 5 min; the
- *    shouldRunNow gate decides whether a given tick actually does anything.
+ *    in shared/fetch-schedule.ts, with their rationale). The systemd timer
+ *    fires every 5 min; the shouldRunNow gate decides whether a given tick
+ *    actually does anything.
  *  - Failure escalation: LOW on the first consecutive failure, DEFAULT on
  *    the second, HIGH on the third and beyond. Ongoing failures are
  *    re-notified at most once per 24h to avoid nagging.
@@ -47,34 +48,17 @@ import {
   errorMessage,
 } from './shared/utils.ts';
 import { DIRS } from './shared/constants.ts';
+import { cleanText } from './shared/clean-text.ts';
+import { fetchWindowAt, WINDOW_MIN } from './shared/fetch-schedule.ts';
+import { localTimeZone, STATE_FILE, WHAT_TO_DO } from './shared/host-deployment.ts';
+import { checkInstalledPackages } from './shared/installed-packages.ts';
 import { FILES } from './sources/ofcom-amateur/constants.ts';
 
 //
 // State
 //
 
-const STATE_FILE = '.notify-state.json';
-
-// Wall-clock schedule for Ofcom fetches. Local time on the running host - the
-// systemd unit should live in Europe/London, or `timedatectl set-timezone`
-// applied accordingly on the LXC.
-//
-// Slot selection rationale:
-// - 03:00 catches overnight batch publications (Ofcom's automated end)
-// - 10:00 catches early-morning manual publications, once staff are in
-// - 14:00 catches late-morning-to-lunchtime publications (added 2026-07-06 to
-//         halve the 10:00->18:00 gap; Ofcom publish manually during UK
-//         business hours so the 10:00-18:00 window was the widest exposure)
-// - 18:00 catches afternoon publications and end-of-day mop-up
-const SCHEDULED_HHMM: string[] = ['03:00', '10:00', '14:00', '18:00'];
-
-// Half-width of the "we're at a scheduled slot" window, in minutes. A wake-up
-// at any point in [scheduled - WINDOW, scheduled + WINDOW] counts as being at
-// that slot. Wider tolerates missed ticks; narrower avoids double-firing across
-// slots. 15 min is comfortable for a 5-min-tick systemd timer.
-const WINDOW_MIN = 15;
-
-interface NotifyState {
+export interface NotifyState {
   consecutiveFailures: number;
   lastErrorMessage?: string;
   lastErrorNotifiedAt?: string;
@@ -83,6 +67,10 @@ interface NotifyState {
   // `${YYYY-MM-DD}T${HH:MM}`. Prevents multiple wake-ups within the same window
   // from all running the full pipeline.
   lastRunWindowId?: string;
+
+  // The zone the most recent tick read local time in. Only the runner's own
+  // process can say: an operator's shell can resolve a different one.
+  lastTickTimeZone?: string;
 
   // Fields used by the ?v= verification path (added in a subsequent commit).
   // Present here so state-file evolution is single-source.
@@ -97,6 +85,8 @@ interface NotifyState {
   lastSystemdDriftFingerprint?: string;
   lastWorkingTreeDriftNotifiedAt?: string;
   lastWorkingTreeDriftFingerprint?: string;
+  lastDependencyDriftNotifiedAt?: string;
+  lastDependencyDriftFingerprint?: string;
 
   // Persistent git-operation failure notifications: same shape as drift
   // (fingerprint + timestamp), clears on next successful git op. Fires only
@@ -121,7 +111,8 @@ async function saveState(state: NotifyState): Promise<void> {
 }
 
 //
-// shouldRunNow - the whole schedule policy in one pure function.
+// shouldRunNow - the whole schedule policy in one pure function. The slots
+// (SCHEDULED_HHMM) and the window width are in shared/fetch-schedule.ts.
 //
 
 interface RunDecision {
@@ -131,32 +122,14 @@ interface RunDecision {
 }
 
 export function shouldRunNow(state: NotifyState, now: Date): RunDecision {
-  for (const hhmm of SCHEDULED_HHMM) {
-    const [h, m] = hhmm.split(':').map(Number);
-    const scheduled = new Date(now);
-    scheduled.setHours(h, m, 0, 0);
-    const diffMin = Math.abs(now.getTime() - scheduled.getTime()) / 60_000;
-    if (diffMin > WINDOW_MIN) continue;
+  const window = fetchWindowAt(now);
+  if (window === null) return { action: 'skip', reason: 'not within any scheduled window' };
 
-    const windowId = `${isoDate(now)}T${hhmm}`;
-    if (state.lastRunWindowId === windowId) {
-      return { action: 'skip', reason: `already ran in window ${windowId}` };
-    }
-    return {
-      action: 'run',
-      reason: `within ${WINDOW_MIN}min of scheduled ${hhmm} (window ${windowId})`,
-      windowId,
-    };
+  const { windowId } = window;
+  if (state.lastRunWindowId === windowId) {
+    return { action: 'skip', reason: `already ran in window ${windowId}` };
   }
-  return { action: 'skip', reason: 'not within any scheduled window' };
-}
-
-function isoDate(d: Date): string {
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-}
-
-function pad2(n: number): string {
-  return n.toString().padStart(2, '0');
+  return { action: 'run', reason: `within ${WINDOW_MIN}min of window ${windowId}`, windowId };
 }
 
 // execSync failures carry the child process's stderr, which is far more
@@ -249,19 +222,26 @@ async function healthchecksPing(): Promise<void> {
 }
 
 //
-// Drift detection - flag two kinds of "the host is running something that
-// doesn't match the repo" that CANNOT be auto-healed by the non-root runner:
+// Drift detection - flag kinds of "the host is running something that doesn't
+// match the repo" that the runner does not repair itself:
 //
 // 1. Systemd unit drift: the deployed /etc/systemd/system/*.service files
 //    differ from the docs/systemd/*.service files in the checkout. Needs
-//    root to run `sudo bash docs/setup/update-service.sh` to reconcile.
+//    root to run docs/setup/update-service.sh to reconcile.
 //
 // 2. Working-tree drift: local unstaged changes exist in the checkout that
 //    aren't ours. Suggests something is editing files on the LXC by hand,
 //    or the auto-pull's `--autostash` had to stash local mods before rebase
 //    (rare but shouldn't happen in normal operation).
 //
-// Both are informational, LOW priority, rate-limited to at most one notify
+// 3. Dependency drift: the installed packages differ from package-lock.json,
+//    as they do from the tick that pulls a merged dependency update until an
+//    operator installs it. The runner never installs: an
+//    unattended install would put new third-party code on the host unreviewed
+//    at the moment it arrives, and an install that failed mid-tick would leave
+//    the next tick with nothing to run on.
+//
+// All are informational, LOW priority, rate-limited to at most one notify
 // per 24h per distinct drift state.
 //
 
@@ -356,6 +336,25 @@ function detectWorkingTreeDrift(): DriftResult | null {
   }
 }
 
+// Compare the installed packages with package-lock.json. Returns null when that
+// cannot be judged (no readable lockfile), which leaves any earlier report of
+// drift standing rather than clearing it.
+export function detectDependencyDrift(repoDir: string = path.resolve(import.meta.dirname, '..')): DriftResult | null {
+  const check = checkInstalledPackages(repoDir);
+  if (check.state === 'unknown') {
+    logger.warn(`dependency drift not checked: ${check.reason}`);
+    return null;
+  }
+  if (check.state === 'match') return { drifted: false, fingerprint: '', summary: '' };
+
+  const { problems } = check;
+  const fingerprint = crypto.createHash('sha256').update(problems.join('\n')).digest('hex').slice(0, 12);
+  const summary = `${problems.length} difference${problems.length === 1 ? '' : 's'}: ` +
+                  problems.slice(0, 5).map((problem) => cleanText(problem)).join('; ') +
+                  (problems.length > 5 ? ` ... (+${problems.length - 5} more)` : '');
+  return { drifted: true, fingerprint, summary };
+}
+
 // Handle a git operation outcome: if it failed, LOW-notify (rate-limited
 // per fingerprint of the failure message) so persistent SSH / network / auth
 // issues surface within a tick or two of manifesting. If it succeeded and
@@ -441,18 +440,46 @@ export function shouldNotifyDrift(
   return { notify: false, reason: `same drift, notified ${hoursAgo.toFixed(1)}h ago (< 24h)` };
 }
 
+// A summary quotes file names and versions from the host, so it is cleaned and
+// cut to this length before it reaches the log or a notification.
+const MAX_DRIFT_SUMMARY = 1000;
+
+// Where each kind of drift keeps its state, and what it tells the operator.
+const DRIFT_KINDS = {
+  'systemd': {
+    fpField: 'lastSystemdDriftFingerprint',
+    tsField: 'lastSystemdDriftNotifiedAt',
+    title: 'Systemd units on LXC differ from repo',
+    body: (summary: string) =>
+      `Files differ: ${summary}. ` +
+      `To reconcile, on the LXC as root: ` +
+      `sudo bash /opt/amateur-callsigns-file-watch/docs/setup/update-service.sh`,
+  },
+  'working-tree': {
+    fpField: 'lastWorkingTreeDriftFingerprint',
+    tsField: 'lastWorkingTreeDriftNotifiedAt',
+    title: 'LXC has unstaged local changes',
+    body: (summary: string) =>
+      `Working tree has unstaged changes: ${summary}. ` +
+      `Investigate on the LXC: ${lxcServiceCommand('git status')}`,
+  },
+  'dependencies': {
+    fpField: 'lastDependencyDriftFingerprint',
+    tsField: 'lastDependencyDriftNotifiedAt',
+    title: 'Installed packages on LXC differ from the lockfile',
+    body: (summary: string) =>
+      `${summary}. The mirror keeps running on what is installed. ${WHAT_TO_DO}`,
+  },
+} as const;
+
 // Fire a LOW notification when we hit new drift, or refresh a 24h-stale
 // notify for the same drift state. Clear state fields when drift resolves.
-async function handleDrift(
+export async function handleDrift(
   state: NotifyState,
   drift: DriftResult | null,
-  kind: 'systemd' | 'working-tree',
+  kind: keyof typeof DRIFT_KINDS,
 ): Promise<void> {
-  const [fpField, tsField, titlePrefix] = kind === 'systemd'
-    ? ['lastSystemdDriftFingerprint', 'lastSystemdDriftNotifiedAt',
-       'Systemd units on LXC differ from repo'] as const
-    : ['lastWorkingTreeDriftFingerprint', 'lastWorkingTreeDriftNotifiedAt',
-       'LXC has unstaged local changes'] as const;
+  const { fpField, tsField, title, body } = DRIFT_KINDS[kind];
 
   if (!drift) return;   // check doesn't apply on this host
 
@@ -472,14 +499,7 @@ async function handleDrift(
     return;
   }
 
-  const body = kind === 'systemd'
-    ? `Files differ: ${drift.summary}. ` +
-      `To reconcile, on the LXC as root: ` +
-      `sudo bash /opt/amateur-callsigns-file-watch/docs/setup/update-service.sh`
-    : `Working tree has unstaged changes: ${drift.summary}. ` +
-      `Investigate on the LXC: ${lxcServiceCommand('git status')}`;
-
-  await ntfy('low', titlePrefix, body);
+  await ntfy('low', title, body(cleanText(drift.summary, MAX_DRIFT_SUMMARY)));
   state[fpField] = drift.fingerprint;
   state[tsField] = new Date().toISOString();
 }
@@ -957,6 +977,7 @@ async function main(): Promise<void> {
   const state = await loadState();
   const now = new Date();
   const decision = shouldRunNow(state, now);
+  state.lastTickTimeZone = localTimeZone();
 
   // Fast-forward pull on EVERY tick (including skips) - not only when work
   // is being done. Otherwise dev-pushed code changes only reach the LXC
@@ -977,6 +998,15 @@ async function main(): Promise<void> {
     await handleDrift(state, detectWorkingTreeDrift(), 'working-tree');
   } catch (err) {
     logger.warn(`drift check failed (${errorMessage(err)}); continuing.`);
+  }
+
+  // In its own try, so that neither it nor the checks above can cost the other.
+  // After the pull for the same reason they are: this is the tick that brings a
+  // changed lockfile.
+  try {
+    await handleDrift(state, detectDependencyDrift(), 'dependencies');
+  } catch (err) {
+    logger.warn(`dependency drift check failed (${errorMessage(err)}); continuing.`);
   }
 
   // Every tick, and after the pull, so the comparison is with origin's main
