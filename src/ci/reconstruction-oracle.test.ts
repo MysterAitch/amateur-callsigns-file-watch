@@ -457,7 +457,7 @@ describe('the pre-war annex reconstructs from its REGISTERED claims (issue #813 
       .find(s => s.repoPath === 'archive/foi/wdtk-238892--out-of-sequence-callsigns/raw-extract-sheet-2-database-fields.csv');
     expect(source).toBeDefined();
     if (source === undefined) return;
-    const perRow = emitClaims(source);
+    const perRow = assertNonEmpty(emitClaims(source), 'per-row claims');
     expect(perRow.some(isFileLevelClaim)).toBe(false);
     expect(perRow.every(c => c.provenance.ordinal >= 0)).toBe(true);
     const listed = perRow.filter(c => c.predicate === LISTED_PREDICATE);

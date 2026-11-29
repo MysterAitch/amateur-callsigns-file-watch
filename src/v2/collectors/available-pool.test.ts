@@ -24,6 +24,7 @@ import {
 import { verbatimCsvSourcesFor } from './foi-verbatim-csv.ts';
 import { qualifyingRegisterEntries } from './foi-register.ts';
 import { loadReferenceData } from '../../sources/ofcom-amateur/components.ts';
+import { assertNonEmpty } from '../../testing/non-vacuity.ts';
 
 // Test names follow the project's Subject_Scenario_Outcome convention.
 //
@@ -253,7 +254,7 @@ describe('pool-slot subjects stay edge-free (the epistemic guard)', { tags: ['da
     // only). The pool row's Value IS a call sign, yet it must NOT be normalised
     // as one - joining pool call signs to the register namespace is deferred
     // fold work, not a claim this family makes.
-    const claims = emitClaims(obs);
+    const claims = assertNonEmpty(emitClaims(obs), 'typed-export claims');
     expect(claims.some(c => c.predicate === NORMALISES_TO_PREDICATE)).toBe(false);
     expect(claims.some(c => c.predicate === LICENCE_CATEGORY_PREDICATE)).toBe(false);
     expect(claims.every(c => c.layer === 'raw')).toBe(true);
@@ -267,7 +268,7 @@ describe('pool-slot subjects stay edge-free (the epistemic guard)', { tags: ['da
 
   it('SuffixList_WhenTreatedAsPoolSlot_AcquiresNoCallSignNormalisationEdge', () => {
     const source = sourceFor(SUFFIX_ENTRY, file => file.includes('foundation'));
-    const claims = emitClaims(source.load());
+    const claims = assertNonEmpty(emitClaims(source.load()), 'suffix-list claims');
     expect(claims.some(c => c.predicate === NORMALISES_TO_PREDICATE)).toBe(false);
     expect(claims.every(c => c.layer === 'raw')).toBe(true);
   });
