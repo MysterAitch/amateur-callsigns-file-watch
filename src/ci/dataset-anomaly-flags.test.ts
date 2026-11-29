@@ -360,7 +360,7 @@ describe.skipIf(!duckDbAvailable())('dataset anomaly flags — real archive', { 
     // 2025-05-27 and 2025-06-08 are declared-partial (1,074-row) exports —
     // already self-explained by that declaration, so the detector must not
     // re-flag them as a fresh "caution".
-    const flags = computeDatasetAnomalyFlags();
+    const flags = assertNonEmpty(computeDatasetAnomalyFlags(), 'dataset anomaly flags');
     expect(flags.some(f => f.key === '2025-05-27')).toBe(false);
     expect(flags.some(f => f.key === '2025-06-08')).toBe(false);
   });

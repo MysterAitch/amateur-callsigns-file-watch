@@ -124,7 +124,9 @@ describe('validatePublisherRegister - shape and vocabularies', { tags: ['unit'] 
 
   it('Publisher_WhenBasisUnverifiedAndNoCitations_PassesTheCitationRule', () => {
     const problems = validatePublisherRegister(register(validEntry({ id: 'oarc-wiki', name: 'OARC Wiki', roles: ['community-documentation'], channels: [], licenceBasis: 'unverified', licenceUrl: undefined, licenceCitations: [] })));
-    expect(problems.some(p => /licenceCitations must name at least one verifiable source/.test(p.problem))).toBe(false);
+    // Exact emptiness rather than "no problem matches this message": the entry is
+    // well formed, and a reworded message would slip past a search for the old one.
+    expect(problems).toEqual([]);
   });
 
   it('Publisher_WhenNameEmpty_Fails', () => {
