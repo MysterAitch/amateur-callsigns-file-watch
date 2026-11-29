@@ -125,45 +125,58 @@ export function provenanceChip(kind) {
   return details;
 }
 
+// The space an open popover keeps from each side of the viewport.
+const VIEWPORT_GAP_PX = 8;
+
 /**
- * Keep an open popover inside the viewport: if a left-anchored popover would
- * spill past the right edge, flip it to hang from the term's right instead
- * (shell.css positions it from data-edge). No-op where layout metrics are
- * unavailable (e.g. jsdom returns zeroed rects), so it never throws.
+ * Keep an open popover inside the viewport: slide it back by however far it
+ * spills past the right edge, but never so far that its start leaves the left
+ * one. Hanging it from the term's right edge instead is not enough: a popover
+ * nearly as wide as a phone then spills off the left, where it cannot be
+ * scrolled to. No-op where layout metrics are unavailable (jsdom reports none),
+ * so it never throws.
  * @param {HTMLDetailsElement} term
  */
 function positionPopover(term) {
   const pop = term.querySelector('.pop');
-  if (pop === null) return;
-  term.removeAttribute('data-edge');
-  const rect = pop.getBoundingClientRect();
-  const vw = term.ownerDocument.defaultView?.innerWidth ?? 0;
-  if (vw > 0 && rect.right > vw - 8) term.setAttribute('data-edge', 'r');
+  if (!(pop instanceof HTMLElement)) return;
+  pop.style.marginLeft = '';
+  const vw = term.ownerDocument.documentElement.clientWidth;
+  if (vw === 0) return;
+  const { left, right } = pop.getBoundingClientRect();
+  const back = Math.max(right - (vw - VIEWPORT_GAP_PX), 0);
+  const shift = Math.max(-back, VIEWPORT_GAP_PX - left);
+  if (shift === 0) return;
+  pop.style.marginLeft = `${shift}px`;
+  // WebKit goes on counting where the popover first opened as page content, so
+  // the page stays scrollable sideways into nothing until the popover is laid
+  // out afresh (measured in Playwright WebKit 26.5: 195px at 768 wide).
+  pop.style.display = 'none';
+  pop.getBoundingClientRect();
+  pop.style.display = '';
 }
 
 /**
- * Wire every glossary popover under `root` into a well-mannered set: one open at
- * a time, dismissed on an outside click or Escape, and positioned inside the
- * viewport. Idempotent per document — the document-level listeners are attached
- * once however many roots are wired.
+ * Wire the glossary popovers of the document `root` belongs to into a
+ * well-mannered set: one open at a time, dismissed on an outside click or
+ * Escape, and positioned inside the viewport. Every listener is the document's,
+ * so a popover built after this ran (the timeline rebuilds its citations at each
+ * scrub) is covered too, and wiring a document twice changes nothing.
  * @param {HTMLElement | Document} root
  */
 export function wireTermPopovers(root) {
   const doc = root instanceof Document ? root : (root.ownerDocument ?? document);
   /** @returns {HTMLDetailsElement[]} */
   const openTerms = () => [...doc.querySelectorAll('details.term[open]')].filter((t) => t instanceof HTMLDetailsElement);
-  for (const node of root.querySelectorAll('details.term')) {
-    if (!(node instanceof HTMLDetailsElement)) continue;
-    if (node.dataset.wired === '1') continue;
-    node.dataset.wired = '1';
-    node.addEventListener('toggle', () => {
-      if (!node.open) return;
-      for (const other of openTerms()) if (other !== node) other.open = false;
-      positionPopover(node);
-    });
-  }
   if (doc instanceof Document && doc.documentElement.dataset.termPopoversWired !== '1') {
     doc.documentElement.dataset.termPopoversWired = '1';
+    // Captured, because a toggle event does not bubble.
+    doc.addEventListener('toggle', (event) => {
+      const term = event.target;
+      if (!(term instanceof HTMLDetailsElement) || !term.open || !term.classList.contains('term')) return;
+      for (const other of openTerms()) if (other !== term) other.open = false;
+      positionPopover(term);
+    }, true);
     doc.addEventListener('click', (event) => {
       const target = event.target;
       for (const term of openTerms()) {

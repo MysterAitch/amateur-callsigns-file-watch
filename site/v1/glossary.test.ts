@@ -67,3 +67,86 @@ describe('glossary popovers - dismissing from the keyboard', { tags: ['ui'] }, (
     expect(term.open).toBe(true);
   });
 });
+
+// A definition the reader cannot see is not an answer. Measured on the live
+// pages at 375 wide: the timeline's and the calendar's first cue opened with
+// 178px of its 307px definition off the LEFT of the screen (unscrollable, so
+// unreadable), and every citation in a scrubbed readout opened off the right.
+// jsdom does no layout, so each case states the rectangles a browser would
+// report; the pull request that added this measured the result in browsers.
+describe('glossary popovers - staying inside the viewport', { tags: ['ui'] }, () => {
+  beforeEach(() => { document.body.replaceChildren(); });
+
+  // A term at `left` in a viewport `vw` wide, whose popover is `width` wide and
+  // hangs from the term's left edge, moved by whatever margin the page gives it.
+  function openAt(term: HTMLDetailsElement, left: number, width: number, vw: number): { left: number, right: number } {
+    const pop = term.querySelector<HTMLElement>('.pop');
+    if (pop === null) throw new Error('the term has no popover');
+    Object.defineProperty(document.documentElement, 'clientWidth', { value: vw, configurable: true });
+    pop.getBoundingClientRect = () => {
+      const at = left + (Number.parseFloat(pop.style.marginLeft) || 0);
+      return new DOMRect(at, 0, width, 100);
+    };
+    term.open = true;
+    term.dispatchEvent(new Event('toggle'));
+    const { left: l, right: r } = pop.getBoundingClientRect();
+    return { left: l, right: r };
+  }
+
+  // left, width, viewport -> where the popover must end up
+  const KNOWN: [string, number, number, number, number][] = [
+    ['RoomToTheRight_IsNotMoved', 40, 300, 375, 40],
+    ['SpillingRight_IsMovedBackToTheEdge', 120, 307, 375, 60],
+    ['SpillingRightOnAWideScreen_IsMovedBackToTheEdge', 955, 352, 1280, 920],
+    ['WiderThanTheScreen_KeepsItsStartOnScreen', 120, 400, 375, 8],
+    ['HangingOffTheLeft_IsMovedOnScreen', -20, 300, 375, 8],
+  ];
+  for (const [name, left, width, vw, expected] of KNOWN) {
+    it(`GlossaryPopover_${name}`, () => {
+      const { term } = mountParagraph();
+      expect(openAt(term, left, width, vw).left).toBe(expected);
+    });
+  }
+
+  it('GlossaryPopover_ReopenedAfterTheScreenWidens_IsMeasuredAfresh', () => {
+    const { term } = mountParagraph();
+    expect(openAt(term, 120, 307, 375).left).toBe(60);
+    term.open = false;
+    expect(openAt(term, 120, 307, 1280).left).toBe(120);
+  });
+
+  it('GlossaryPopover_WhereLayoutIsUnavailable_OpensWithoutThrowingOrMoving', () => {
+    const { term } = mountParagraph();
+    Object.defineProperty(document.documentElement, 'clientWidth', { value: 0, configurable: true });
+    term.open = true;
+    term.dispatchEvent(new Event('toggle'));
+    expect(term.querySelector<HTMLElement>('.pop')?.style.marginLeft).toBe('');
+  });
+
+  it('GlossaryPopover_AddedAfterThePageWasWired_IsAsWellMannered', () => {
+    // The timeline rebuilds its citations at every scrub, long after wiring.
+    const { term, after } = mountParagraph();
+    const late = inlineTerm('vintage', '2026-01-14');
+    after.before(late);
+    term.open = true;
+    expect(openAt(late, 245, 308, 375).left).toBe(59);
+    expect(term.open).toBe(false);
+  });
+
+  it('GlossaryPopover_ATermTheReaderCloses_LeavesTheOthersAlone', () => {
+    const { term, other } = mountParagraph();
+    other.open = true;
+    term.dispatchEvent(new Event('toggle'));
+    expect(other.open).toBe(true);
+  });
+
+  it('GlossaryPopover_AnUnrelatedDisclosureOpening_LeavesAnOpenDefinitionAlone', () => {
+    const { term, after } = mountParagraph();
+    const fold = document.createElement('details');
+    after.before(fold);
+    term.open = true;
+    fold.open = true;
+    fold.dispatchEvent(new Event('toggle'));
+    expect(term.open).toBe(true);
+  });
+});

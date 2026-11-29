@@ -29,6 +29,29 @@ describe('declarationsFor (the stylesheet reader itself)', { tags: ['unit'] }, (
   });
 });
 
+describe('Glossary popover stylesheet', { tags: ['ui'] }, () => {
+  it('GlossaryPopover_OpenedInsideAChip_WrapsAsOrdinaryProse', () => {
+    // An axis chip is capitals and never wraps, and both inherit: the timeline's
+    // chart chip ran its definition 924px past a 375px screen.
+    expect(declarationsFor('.lbl .ax')).toContain('white-space:nowrap');
+    const pop = declarationsFor('.pop');
+    expect(pop).toContain('white-space:normal');
+    expect(pop).toContain('text-transform:none');
+    expect(pop).toContain('letter-spacing:normal');
+  });
+
+  it('GlossaryPopover_OnANarrowScreenOrWithoutScript_SpansItsPanelRatherThanHangingFromItsWord', () => {
+    const rule = /@media ([^{]+)\{\s*\.term\{position:static\}\s*\.pop\{([^}]*)\}\s*\}/.exec(CSS);
+    expect(rule?.[1]).toContain('(max-width:40rem)');
+    expect(rule?.[1]).toContain('(scripting:none)');
+    const pop = rule?.[2] ?? '';
+    for (const part of ['top:auto', 'right:0', 'width:auto']) expect(pop).toContain(part);
+    // It needs a panel to span, and no later rule may re-anchor it to its word.
+    expect(declarationsFor('.surface')).toContain('position:relative');
+    expect(CSS.slice((rule?.index ?? 0) + (rule?.[0].length ?? 0))).not.toMatch(/\.term(?:\.[a-z-]+)*\{[^}]*position:(?!static)/);
+  });
+});
+
 describe('Glossary "?" cue stylesheet', { tags: ['ui'] }, () => {
   const SUMMARY = '.term.cue>summary';
 
