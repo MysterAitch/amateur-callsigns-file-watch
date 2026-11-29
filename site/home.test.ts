@@ -95,8 +95,9 @@ describe('Surprise-card wording — evidence-window honesty (issue #907)', { tag
     // prefix series held back" reads one reserved row as series-wide reservation
     // (the availability trap). The card is scoped to what the record shows and
     // points at the M2 series page that carries the one-row basis. It speaks of
-    // rows because some snapshots carry no M2 row: the 2025-05-27 and 2025-06-08
-    // truncations, and 2025-06-04, which omits every blank-product record.
+    // rows because some snapshots carry no M2 row: among the open-data ones, the
+    // 2025-05-27 and 2025-06-08 truncations, and 2025-06-04, which omits every
+    // blank-product record. Several FOI register tables carry none either.
     const m2 = SURPRISES.find((s) => s.title.includes('M2'));
     expect(m2).toBeDefined();
     expect(m2?.title).toBe('Every M2 row the mirror holds is reserved');
