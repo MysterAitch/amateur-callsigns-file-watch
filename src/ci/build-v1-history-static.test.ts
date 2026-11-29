@@ -95,6 +95,19 @@ describe('build-v1-history-static — the no-JS baseline gate', { tags: ['ui'] }
     expect(text).toContain('Amateur register — 23 June 2024');
   });
 
+  it('HistoryPages_PublicationTitledWithABracket_ServeItsVintageDefinitionInsideThatBracket', () => {
+    // The definition is a disclosure in the middle of the bracket, so the served
+    // markup has to parse back to the same order.
+    const datasets = [{ key: 'k', vintage: '2025-03-13', title: 'A register (Ofcom FOI disclosure log, March 2025)' }];
+    const dir = scaffold({ onThisDay: { ...ON_THIS_DAY, datasets }, timeline: { ...TIMELINE, datasets } });
+    buildV1HistoryStatic(dir);
+    for (const [file, selector] of [['on-this-day.html', '.evt-assert li'], ['timeline.html', '[data-slot="assert"]']] as const) {
+      const line = served(dir, file).querySelector(selector);
+      for (const pop of line?.querySelectorAll('.pop') ?? []) pop.remove();
+      expect(norm(line?.textContent), file).toContain('A register (Ofcom FOI disclosure log, March 2025; vintage 2025-03-13)');
+    }
+  });
+
   it('TimelinePage_WhenServedWithNoScript_CarriesTheHistogramsAndPerYearFigures', () => {
     const dir = scaffold();
     buildV1HistoryStatic(dir);

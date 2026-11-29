@@ -24,22 +24,27 @@ const REGISTER = 'Amateur callsigns register (Ofcom FOI disclosure log, March 20
 describe('Naming a publication to a reader', { tags: ['unit'] }, () => {
   // title, vintage -> in a sentence, as a citation
   const KNOWN: [string, string | null, string, string][] = [
-    ['Number of licences', '2014-01-28', 'Number of licences (2014-01-28)', 'Number of licences (vintage 2014-01-28)'],
-    [REGISTER, '2025-03-13', 'Amateur callsigns register (Ofcom FOI disclosure log, March 2025; 2025-03-13)', 'Amateur callsigns register (Ofcom FOI disclosure log, March 2025; vintage 2025-03-13)'],
+    ['Number of licences', '2014-01-28', 'Number of licences (vintage 2014-01-28)', 'Number of licences (vintage 2014-01-28)'],
+    [REGISTER, '2025-03-13', 'Amateur callsigns register (Ofcom FOI disclosure log, March 2025; vintage 2025-03-13)','Amateur callsigns register (Ofcom FOI disclosure log, March 2025; vintage 2025-03-13)'],
     ['Amateur callsigns register (Ofcom FOI disclosure log, July 2024)', '2024-07', 'Amateur callsigns register (Ofcom FOI disclosure log, July 2024)', 'Amateur callsigns register (Ofcom FOI disclosure log, July 2024; vintage 2024-07)'],
     ['Ofcom open data, 2026-09-22', '2026-09-22', 'Ofcom open data, 2026-09-22', 'Ofcom open data, 2026-09-22 (vintage 2026-09-22)'],
     ['List of callsigns as at 26 March 2020 (Ofcom FOI disclosure)', '2020-03-26', 'List of callsigns as at 26 March 2020 (Ofcom FOI disclosure)', 'List of callsigns as at 26 March 2020 (Ofcom FOI disclosure; vintage 2020-03-26)'],
     ['Number of licences', null, 'Number of licences (undated)', 'Number of licences'],
     [REGISTER, null, 'Amateur callsigns register (Ofcom FOI disclosure log, March 2025; undated)', REGISTER],
     // A date inside a longer number is not that date.
-    ['Register of 11 March 2020', '2020-03-01', 'Register of 11 March 2020 (2020-03-01)', 'Register of 11 March 2020 (vintage 2020-03-01)'],
-    ['Register, 2024-07-15', '2024-07', 'Register, 2024-07-15 (2024-07)', 'Register, 2024-07-15 (vintage 2024-07)'],
+    ['Register of 11 March 2020', '2020-03-01', 'Register of 11 March 2020 (vintage 2020-03-01)', 'Register of 11 March 2020 (vintage 2020-03-01)'],
+    // One day of a month is not the month, in digits or in words.
+    ['Register, 2024-07-15', '2024-07', 'Register, 2024-07-15 (vintage 2024-07)', 'Register, 2024-07-15 (vintage 2024-07)'],
+    ['Register, 15 July 2024', '2024-07', 'Register, 15 July 2024 (vintage 2024-07)', 'Register, 15 July 2024 (vintage 2024-07)'],
+    ['July 2024 register', '2024-07', 'July 2024 register', 'July 2024 register (vintage 2024-07)'],
+    // A year in a title is not a statement of its date.
+    ['Call signs issued since 2010 (T numbers)', '2010', 'Call signs issued since 2010 (T numbers; vintage 2010)', 'Call signs issued since 2010 (T numbers; vintage 2010)'],
     // A vintage that is not a date is shown as it is, and never read as a pattern.
-    ['Register', '(2024', 'Register ((2024)', 'Register (vintage (2024)'],
-    ['Register', '2024-13', 'Register (2024-13)', 'Register (vintage 2024-13)'],
+    ['Register [a]', '[a]', 'Register [a] (vintage [a])', 'Register [a] (vintage [a])'],
+    ['Register', '2024-13', 'Register (vintage 2024-13)', 'Register (vintage 2024-13)'],
   ];
   for (const [title, vintage, named, cited] of KNOWN) {
-    it(`PublicationName_Titled${JSON.stringify(title)}Dated${String(vintage)}_StatesTheDateOnceInOneBracket`, () => {
+    it(`PublicationName_Titled${JSON.stringify(title)}Dated${String(vintage)}_CarriesTheDateInOneBracket`, () => {
       expect(publicationName({ title, vintage })).toBe(named);
       expect(citedPublication({ title, vintage })).toBe(cited);
     });
@@ -93,14 +98,20 @@ describe('Publications as the pages name them', { tags: ['ui'] }, () => {
 
   it('CallsignPage_StatusFromATitleEndingInABracket_NamesItWithoutASecondBracket', () => {
     const root = callsignPage();
-    expect(root.querySelector('.status-currency')?.textContent).toContain('Status as recorded in Amateur callsigns register (Ofcom FOI disclosure log, March 2025; 2025-03-13).');
+    expect(root.querySelector('.status-currency')?.textContent).toContain('Status as recorded in Amateur callsigns register (Ofcom FOI disclosure log, March 2025; vintage 2025-03-13).');
   });
 
   it('CallsignPage_EventFoldsDisagreementsAndTooltips_CiteTheVintageInTheTitlesOwnBracket', () => {
-    const text = readable(callsignPage());
-    expect(text).toContain('Amateur callsigns register (Ofcom FOI disclosure log, March 2025; vintage 2025-03-13)');
-    expect(text).toContain('Number of licences (vintage 2014-01-28), 3 rows');
-    expect(text).not.toMatch(/\)\s*\(/);
+    // Each surface on its own: over one blob of text, any one of them being
+    // right would hide the others being wrong.
+    const root = callsignPage();
+    const cited = 'Amateur callsigns register (Ofcom FOI disclosure log, March 2025; vintage 2025-03-13)';
+    expect([...root.querySelectorAll('.timeline .evt .evt-assert li')].map((li) => li.textContent)).toContain(cited);
+    expect([...root.querySelectorAll('.timeline .evt-assert li')].map((li) => li.textContent)).toContain('Number of licences (vintage 2014-01-28), 3 rows');
+    expect(root.querySelector('.dial-disagree li')?.textContent).toContain(`the ${cited} states`);
+    expect(root.querySelector('.dial-disagree li')?.textContent).toContain('the Number of licences (vintage 2014-01-28) states');
+    expect(root.querySelector('.scale .ev.state')?.getAttribute('title')).toContain(cited);
+    expect(readable(root)).not.toMatch(/\)\s*\(/);
   });
 
   it('OnThisDayFold_PublicationTitledWithABracket_KeepsTheVintageDefinitionInsideIt', () => {
@@ -126,7 +137,7 @@ describe('Publications as the pages name them', { tags: ['ui'] }, () => {
     expect(line?.querySelector('span[title="k"]')?.textContent).toContain('Amateur callsigns register');
   });
 
-  it('V1Scripts_JoiningATitleToItsVintage_DoItOnlyThroughTheSharedNaming', () => {
+  it('V1Scripts_BracketingAVintageAfterATitle_DoItOnlyThroughTheSharedNaming', () => {
     // The shapes that were scattered through the surface: a title interpolated
     // straight into a bracket, and a bare bracketed "vintage" appended to one.
     const JOIN = /title\} \(|\.title\} \(vintage|' \(vintage|title \+ ' \(/;

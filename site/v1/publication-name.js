@@ -5,33 +5,31 @@
 // surface that cites one has to join them. A plain `${title} (${date})` reads
 // badly for the titles that already end in a bracket - and most of the FOI
 // register titles do - giving "Amateur callsigns register (Ofcom FOI disclosure
-// log, March 2025) (2025-03-13)". Every join on this surface goes through here,
-// so a title with a bracket of its own carries the date INSIDE that bracket.
+// log, March 2025) (2025-03-13)". Every BRACKETED join on this surface goes through
+// here, so a title with a bracket of its own carries the date INSIDE that bracket.
+// The copy templates that set a title and its vintage apart with a mark instead
+// (the home page's publication marks, the dial's sighting tooltip) do not need it.
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /**
- * The ways a title may state the whole of `vintage`: as the archive writes it,
- * or with the month spelled out. A title giving only the month of a vintage
- * known to the day does not state it, so the day is still shown.
- * @param {string} vintage  YYYY-MM-DD or YYYY-MM
- * @returns {string[]}
- */
-function statedForms(vintage) {
-  const parts = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(vintage);
-  const month = parts === null ? undefined : MONTHS[Number(parts[2]) - 1];
-  if (parts === null || month === undefined) return [vintage];
-  const monthYear = `${month} ${parts[1]}`;
-  return [vintage, parts[3] === undefined ? monthYear : `${Number(parts[3])} ${monthYear}`];
-}
-
-/**
- * Whether the title already states this vintage in full. A form is not read out
- * of a longer run of digits ("1 March 2020" is not stated by "11 March 2020").
+ * Whether the title already states this vintage in full: as the archive writes
+ * it, or with the month spelled out ("26 March 2020"). Only a date is looked
+ * for, so a bare year, which a title may hold for other reasons, is never taken
+ * as stated; nor is a month where the title names one day of it, nor a date
+ * inside a longer number ("11 March 2020" does not state 1 March). Other ways of
+ * writing a date ("13 Jul 17", a quoted file name) are not recognised, and the
+ * date is then added. No lookbehind: a browser without it would lose the page.
  * @param {string} title @param {string} vintage @returns {boolean}
  */
 function statesVintage(title, vintage) {
-  return statedForms(vintage).some((form) => new RegExp(`(?<![\\d-])${form.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\d-])`).test(title));
+  const parts = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(vintage);
+  const month = parts === null ? undefined : MONTHS[Number(parts[2]) - 1];
+  if (parts === null || month === undefined) return false;
+  const [, year, , day] = parts;
+  const words = day === undefined ? `${month} ${year}` : `${Number(day)} ${month} ${year}`;
+  const before = day === undefined ? '(?:^|[^\\d\\s-]|[^\\d]\\s)' : '(?:^|[^\\d-])';
+  return new RegExp(`${before}(?:${vintage}|${words})(?![\\d-])`).test(title);
 }
 
 /**
@@ -66,7 +64,7 @@ export function citedPublication({ title, vintage }) {
  * @param {{ title: string, vintage: string | null }} dataset @returns {string}
  */
 export function publicationName({ title, vintage }) {
-  if (vintage != null && statesVintage(title, vintage)) return title;
+  if (vintage != null) return statesVintage(title, vintage) ? title : citedPublication({ title, vintage });
   const { before, after } = bracketedDate(title);
-  return `${before}${vintage ?? 'undated'}${after}`;
+  return `${before}undated${after}`;
 }
