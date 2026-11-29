@@ -572,7 +572,7 @@ describe('v1 timeline - a long chart on a narrow screen', { tags: ['ui'] }, () =
     });
     const served = serveStatic(data);
     expect(barYears(served.querySelectorAll('.hx-chart')[0])).toEqual(everyYear(1903, 2026));
-    expect(norm(served.textContent)).toContain('On a narrow screen a long chart is split into rows of years, all on one height scale.');
+    expect(norm(served.textContent)).toContain('On a narrow screen a long chart is split into rows of years, and its rows share one height scale. Any year with events is drawn at least a sliver high.');
   });
 
   it('TimelineStylesheet_OnAPhone_StacksThePartsAndKeepsAGapBetweenYears', () => {
@@ -582,6 +582,29 @@ describe('v1 timeline - a long chart on a narrow screen', { tags: ['ui'] }, () =
     expect(narrow).toMatch(/\.hx-part-axis\{display:block\}/);
     expect(narrow).toMatch(/\.hx-bars\.split\+\.hx-axis\{display:none\}/);
     expect(css).not.toMatch(/\.hx-(?:bars|part-bars)[^{}]*\{[^}]*gap:0/);
+    // A gap there is, at every width, and every row is the same height: one
+    // height, set once, and no row singled out.
+    expect(css).toMatch(/\.hx-bars,\.hx-part-bars\{display:flex;[^}]*gap:1px;height:150px/);
+    expect([...narrow.matchAll(/([^{}]+)\{[^}]*\bheight:\d+px/g)].map((m) => (m[1] ?? '').trim())).toEqual(['.hx-part-bars']);
+    expect(css).not.toMatch(/\.hx-part[a-z-]*(?::|\+[^{]*\.hx-part-bars)/);
+  });
+
+  it('TimelineStylesheet_OnAWideScreen_FillsTheOneRowAndComesBeforeTheNarrowRules', () => {
+    const css = fs.readFileSync('site/v1/shell.css', 'utf8').replace(/\/\*[^]*?\*\//g, '');
+    const narrowAt = css.indexOf('@media (max-width:36rem){');
+    // Each of these, removed or moved after the narrow rules, blanks a chart or
+    // loses an axis at some width.
+    for (const rule of [/\.hx-part\{flex:1 1 0;min-width:0;height:100%\}/, /\.hx-part-bars\{height:100%;/, /\.hx-part-axis\{display:none\}/, /\.hx-bars,\.hx-part-bars\{/]) {
+      const at = css.search(rule);
+      expect(at, String(rule)).toBeGreaterThan(-1);
+      expect(at, String(rule)).toBeLessThan(narrowAt);
+    }
+    expect(css).toMatch(/\.hx-axis span,\.hx-part-axis span\{position:absolute/);
+  });
+
+  it('Histogram_PartsOfUnequalLength_AreAsWideAsTheirYearsWhereTheyShareARow', () => {
+    const fig = renderHistogram('licence issued', yearSeries(1900, 1970), 1);
+    expect([...fig.querySelectorAll<HTMLElement>('.hx-part')].map((p) => p.style.flexGrow)).toEqual(['36', '35']);
   });
 });
 
