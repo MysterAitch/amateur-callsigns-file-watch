@@ -13,6 +13,7 @@ import {
 } from './claim.ts';
 import { projectNormalised } from './project-normalised.ts';
 import { checkNoInflationClaims } from '../ci/trust-rating.ts';
+import { assertNonEmpty } from '../testing/non-vacuity.ts';
 
 // Test names follow the project's Subject_Scenario_Outcome convention.
 //
@@ -104,7 +105,7 @@ describe('file-level claims never pollute the observation folds', { tags: ['unit
     // The per-row emit and the file-level emit are disjoint by ordinal: no
     // observation is ever mistaken for file-level, so the existence fold's
     // 0..n-1 range and the manifest's sentinel can never collide.
-    const claims = emitClaims(awkwardSource());
+    const claims = assertNonEmpty(emitClaims(awkwardSource()), 'observation claims');
     expect(claims.every(c => c.provenance.ordinal >= 0)).toBe(true);
     expect(claims.some(isFileLevelClaim)).toBe(false);
   });
