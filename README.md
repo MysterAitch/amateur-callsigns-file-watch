@@ -26,9 +26,10 @@ The project's logical pieces:
 ```
 archive/                            <- authoritative record (the archive contract: ADR 0010)
   {ofcom-open-data-date}/              open-data lane: one directory per Ofcom publication
-    raw.csv                         <- Ofcom's bytes, untouched
+    raw.csv (or raw.xlsx)           <- Ofcom's bytes, untouched
     meta.json                       <- provenance + shape + diff summary
-    normalised.csv, components.csv  <- derived (golden-master lane)
+    normalised.csv, components.csv, <- derived (frozen baseline entries only: ADR 0021)
+    stats.json
   foi/{entry}/                         FOI lane (ADR 0004): one directory per request/publication
     meta.json                       <- provenance, outcome, hash-pinned file declarations
     correspondence.md               <- the publication/exchange record (always present)
@@ -152,7 +153,7 @@ The orchestrator is designed to be invoked frequently by a boring, always-on tim
 apt update && apt upgrade -y
 apt install -y curl git ca-certificates gnupg nano
 
-# Timezone - so 03:00 / 10:00 / 18:00 slots honour BST/GMT automatically
+# Timezone - so the scheduled local-time slots honour BST/GMT automatically
 timedatectl set-timezone Europe/London
 
 # Node 26 from NodeSource - Debian 13's default repos ship Node 20/22
@@ -354,7 +355,7 @@ Open work items are tracked as [GitHub Issues](https://github.com/MysterAitch/am
 
 Selected rationale worth knowing before making changes:
 
-- **Archive shape**: `archive/{ofcom-open-data-date}/raw.csv` + `meta.json` per publication. The sorted CSV lives only at `latest-raw-sorted.csv`, not per publication — inside `archive/`, sort variants have no git-diff value (each entry is a fresh directory on commit).
+- **Archive shape**: `archive/{ofcom-open-data-date}/` holds the raw file (`raw.csv`, or `raw.xlsx` for a workbook), any mechanical extract of it (`raw-extract*.csv`), and `meta.json`. Entries in the frozen baseline also hold derived files (`normalised.csv`, `components.csv`, `stats.json`); later entries do not ([ADR 0021](docs/adr/0021-frozen-derived-baseline.md)). The sorted CSV lives only at `latest-raw-sorted.csv`, not per publication — inside `archive/`, sort variants have no git-diff value (each entry is a fresh directory on commit).
 - **Sort key**: the callsign column, resolved by **name** through the shared header-variant registry (`callsignColumnFor`), so an upstream column reorder cannot silently change what `latest-raw-sorted.csv` is sorted by. A raw file carrying no recognised callsign column falls back to the first column and warns — the warning is itself a data-quality signal, since an unrecognised callsign header means the publication's shape is new. See [ADR 0010](docs/adr/0010-archive-contract.md) for why the derivative exists and why the sort must stay stable.
 - **Diff summary in `meta.json`** is a *snapshot at write time*. If publications are ever retroactively inserted between existing entries, older `meta.json` files are NOT rewritten. Consumers needing an authoritative up-to-date diff should re-derive from the raw CSVs.
 - **Sanity gates are load-bearing**: HTML/challenge-page detection (in scrape), header-token check (in scrape), record-count regression check (in process, refuses commits where the current publication has less than 50% of the previous record count), and the archive-key `?v=` verification anomaly path — all exist because Ofcom has historically published truncated / broken datasets and silently mirroring them would be worse than an honest crash.

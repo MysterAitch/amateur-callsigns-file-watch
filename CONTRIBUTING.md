@@ -96,20 +96,20 @@ old wording is genuinely inadequate, extend it and say what changed; where it is
 adequate, reuse it verbatim and link rather than restate, so there is one copy
 rather than two that can diverge.
 
-### Dashes differ by surface, deliberately
+### Plain keyboard characters in source
 
-- **Reader-facing generated site copy: a spaced en dash** (` – `). Established by the
-  typography pass on the v1 surfaces, where unspaced em dashes read heavy in short
-  rendered strings and at small sizes.
-- **Documentation and repository prose: the em dash** (`—`), unspaced. This is the
-  established style here by a wide margin, and the two settled bi-temporal glosses
-  are kept verbatim wherever they appear.
-- **Numeric ranges: an en dash** on every surface (`2016–2024`, `19–25%`).
+Source that a person may edit uses plain keyboard characters: a hyphen, straight
+quotes, and three full stops. The test is whether someone could delete the line and
+retype it easily. The rule covers anything edited as code, Markdown and HTML included.
+Its purpose is to avoid confusion, spurious diffs, and one place differing from another.
 
-The split is worth stating because it is easy to assume one rule covers both, and
-acting on that assumption would rewrite several hundred instances in `docs/` to no
-benefit. If you are changing dashes in bulk, you are almost certainly applying the
-wrong surface's rule — check which surface the text ships to first.
+- **Rendered output is exempt** where the parser makes it typographic. An HTML entity
+  in source is acceptable but borderline: ask whether it is needed.
+- **Text quoted or transcribed from elsewhere** keeps its own characters.
+- **Existing files**: follow a file's own convention where changing it would mean a
+  mass update, and otherwise edit forward. A bulk conversion is a deliberate decision,
+  raised first and never done in passing.
+- **Generated copy whose twins must match** stays identical, character for character.
 
 ## What we will not trade away
 
