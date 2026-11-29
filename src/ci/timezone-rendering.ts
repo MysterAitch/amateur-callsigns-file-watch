@@ -910,7 +910,7 @@ export function renderTimezoneRendering(t: TimezoneRendering): string {
     '2024-07-register pair. Every conclusion is **[derived]** — Ofcom states',
     'no timezone anywhere in any export — and is offered with its evidence',
     'chain named and re-runnable (`node src/ci/timezone-rendering.ts`),',
-    `${explained('never adjudicated', 'flag')}. Sources with insufficient overlap are`,
+    'never adjudicated. Sources with insufficient overlap are',
     'honestly UNCLASSIFIED, never guessed.',
     '',
     'The candidate convention set is **{UTC, Europe/London civil time}** — a',

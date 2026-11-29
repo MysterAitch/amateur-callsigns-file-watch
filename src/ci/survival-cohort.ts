@@ -648,7 +648,7 @@ export function renderSurvivalCohort(c: SurvivalCohort): string {
     `licence-start to ${mdCode(c.latestVintage)}. These are ALL right-censored`,
     `(no observed end), split by the ${explained('pre-1977 reliability boundary', 'pre1977')}: the`,
     'pre-1977 body is attested-unreliable and shown apart rather than mixed in.',
-    `The start date is ${explained('the earliest SURVIVING one', 'earliestSurviving')} in the corpus, so a`,
+    `The start date is the earliest of the ${explained('SURVIVING', 'earliestSurviving')} ones the corpus asserts, so a`,
     'true first start may be earlier and an age here is a lower bound.',
     '',
     'The lower-bound direction reverses for carried licence-chain origins',

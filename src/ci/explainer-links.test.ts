@@ -7,12 +7,12 @@ import { assertNonEmpty } from '../testing/non-vacuity.ts';
 // A reader of a committed report must be able to reach an explanation of the
 // concept a claim leans on. Eight reports pointed at tracker issues instead:
 // flags never verdicts (467), earliest surviving starts (800), pre-1977 starts
-// (565), the claim ledger (361), and clock conventions (858). The other tracker
-// numbers the reports carry record where a piece of work was discussed, and are
-// not walked here. Test names follow Subject_Scenario_Outcome.
+// (565), the claim ledger (361), and clock conventions (858). The reports carry
+// other tracker numbers, some of which also stand for a concept; they are not
+// walked here. Test names follow Subject_Scenario_Outcome.
 
 const SITE = 'https://mysteraitch.github.io/amateur-callsigns-file-watch/';
-const CONCEPT_ISSUE = /#(?:467|800|565|361|858)\b/;
+const CONCEPT_ISSUE = /(?:#|\bissues?[ /])(?:467|800|565|361|858)\b/i;
 
 const reports = () => assertNonEmpty(
   fs.readdirSync('reports').filter((f) => f.endsWith('.md')).sort()
@@ -30,15 +30,19 @@ describe('reports explain the concepts they lean on', { tags: ['unit'] }, () => 
   });
 
   it('CommittedReport_SiteGlossaryLinks_AllResolveOnTheRootGlossary', () => {
-    const links = reports().flatMap(({ file, text }) => [...text.matchAll(/\]\((https:[^)]*\/glossary\.html[^)]*)\)/g)].map((m) => ({ file, url: m[1] ?? '' })));
-    // Eight reports lean on the convention alone, so an empty scan cannot pass.
-    expect(new Set(links.map((l) => l.file)).size).toBeGreaterThanOrEqual(8);
+    // Every link to the site's own address, so a mis-spelt page or a missing
+    // fragment is an offender rather than something the scan steps over.
+    const links = reports().flatMap(({ file, text }) => [...text.matchAll(/\]\(([^)\s]*mysteraitch\.github\.io[^)\s]*)\)/g)].map((m) => ({ file, url: m[1] ?? '' })));
     const offenders = links.filter(({ url }) => !url.startsWith(`${SITE}glossary.html#`) || !glossary().includes(`<dt id="${url.split('#')[1]}">`));
     expect(offenders).toEqual([]);
+    // And every explained concept is reached from at least one report.
+    const linked = new Set(links.map(({ url }) => url.split('#')[1]));
+    expect(Object.values(EXPLAINER_ANCHORS).filter((anchor) => !linked.has(anchor))).toEqual([]);
   });
 
   it('CommittedReport_ConceptTheGlossaryExplains_IsNeverCitedAsAnIssueNumber', () => {
     expect('Flags, never verdicts (issue #467)').toMatch(CONCEPT_ISSUE);
+    expect('(issue 467) and github.com/x/y/issues/800').toMatch(CONCEPT_ISSUE);
     expect('tracked as #4671').not.toMatch(CONCEPT_ISSUE);
     const offenders = reports().flatMap(({ file, text }) => text.split('\n').filter((line) => CONCEPT_ISSUE.test(line)).map((line) => `${file}: ${line.slice(0, 120)}`));
     expect(offenders).toEqual([]);

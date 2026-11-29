@@ -529,7 +529,7 @@ function explainAuthoredRole(claim: Claim, ledger: readonly Claim[]): Working {
 // pre-1977 unreliability attestation. Carried as an explain step so the shown
 // working states what the claim does — and does not — mean.
 const ORIGINAL_START_KIND = 'licence-version-original-start';
-const ORIGINAL_START_CAVEAT = 'this is the earliest licence-version start date SURVIVING in this vintage, not necessarily the true original (issue #800: version history erodes forward-only), and dates before 1977 are attested-unreliable (issue #565)';
+const ORIGINAL_START_CAVEAT = 'this is the earliest licence-version start date SURVIVING in this vintage, not necessarily the true original (a later vintage can carry less version history than an earlier one), and dates before 1977 are attested-unreliable';
 
 // The epistemics caveats for the LICENCE-scoped kinds (issue #725 S2): each
 // states which OBJECT the date describes, so a reader never mistakes a
@@ -537,7 +537,7 @@ const ORIGINAL_START_CAVEAT = 'this is the earliest licence-version start date S
 const LICENCE_SCOPED_CAVEATS: ReadonlyMap<string, string> = new Map([
   ['licence-created', 'this is the LICENCE record\'s stated creation date (the source system\'s licence object), not the register record\'s origin — a licence is created when granted or reissued, so this date tracks the licence\'s lifecycle'],
   ['licence-last-modified', 'this is the LICENCE record\'s stated last-modified date — licence-object bookkeeping, absent wherever no licence exists (the reserved/available pool), with the same mass-update caveats as the other bookkeeping kinds'],
-  ['licence-original-start', 'this is the CURRENT licence\'s stated original start date — related to, but not the same fact as, the earliest licence-version start surviving in a vintage; dates before 1977 are attested-unreliable (issue #565)'],
+  ['licence-original-start', 'this is the CURRENT licence\'s stated original start date — related to, but not the same fact as, the earliest licence-version start surviving in a vintage; dates before 1977 are attested-unreliable'],
 ]);
 
 // The raw source headers each authored event kind can be read under, LIFTED
