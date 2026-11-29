@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { inlineTerm, termCue, wireTermPopovers } from './glossary.js';
 
 // Glossary popovers dismissed from the keyboard must leave the reader where
@@ -76,13 +76,15 @@ describe('glossary popovers - dismissing from the keyboard', { tags: ['ui'] }, (
 // report; the pull request that added this measured the result in browsers.
 describe('glossary popovers - staying inside the viewport', { tags: ['ui'] }, () => {
   beforeEach(() => { document.body.replaceChildren(); });
+  const setWidth = (vw: number): void => { Object.defineProperty(document.documentElement, 'clientWidth', { value: vw, configurable: true }); };
+  afterEach(() => { Reflect.deleteProperty(document.documentElement, 'clientWidth'); });
 
   // A term at `left` in a viewport `vw` wide, whose popover is `width` wide and
   // hangs from the term's left edge, moved by whatever margin the page gives it.
   function openAt(term: HTMLDetailsElement, left: number, width: number, vw: number): { left: number, right: number } {
     const pop = term.querySelector<HTMLElement>('.pop');
     if (pop === null) throw new Error('the term has no popover');
-    Object.defineProperty(document.documentElement, 'clientWidth', { value: vw, configurable: true });
+    setWidth(vw);
     pop.getBoundingClientRect = () => {
       const at = left + (Number.parseFloat(pop.style.marginLeft) || 0);
       return new DOMRect(at, 0, width, 100);
@@ -115,9 +117,38 @@ describe('glossary popovers - staying inside the viewport', { tags: ['ui'] }, ()
     expect(openAt(term, 120, 307, 1280).left).toBe(120);
   });
 
+  it('GlossaryPopover_OpenWhileTheScreenIsTurned_IsMeasuredAgainWithoutReopening', () => {
+    // A margin worked out for the wide screen would hold on the narrow one, and
+    // pushed an open definition 181px off the left of a turned phone.
+    const { term } = mountParagraph();
+    expect(openAt(term, 600, 352, 844).left).toBe(484);
+    const pop = term.querySelector<HTMLElement>('.pop');
+    if (pop === null) throw new Error('the term has no popover');
+    setWidth(390);
+    pop.getBoundingClientRect = () => new DOMRect(21 + (Number.parseFloat(pop.style.marginLeft) || 0), 0, 336, 100);
+    window.dispatchEvent(new Event('resize'));
+    expect(pop.getBoundingClientRect().left).toBe(21);
+    expect(term.open).toBe(true);
+  });
+
+  it('GlossaryPopover_MovedBack_IsLaidOutAfreshAndLeftShowing', () => {
+    // The relayout is what stops WebKit counting the first position as page
+    // content; nothing else would notice it going.
+    const { term } = mountParagraph();
+    const pop = term.querySelector<HTMLElement>('.pop');
+    if (pop === null) throw new Error('the term has no popover');
+    const displays: string[] = [];
+    setWidth(375);
+    pop.getBoundingClientRect = () => { displays.push(pop.style.display); return new DOMRect(120, 0, 307, 100); };
+    term.open = true;
+    term.dispatchEvent(new Event('toggle'));
+    expect(displays).toEqual(['', 'none']);
+    expect(pop.style.display).toBe('');
+  });
+
   it('GlossaryPopover_WhereLayoutIsUnavailable_OpensWithoutThrowingOrMoving', () => {
     const { term } = mountParagraph();
-    Object.defineProperty(document.documentElement, 'clientWidth', { value: 0, configurable: true });
+    setWidth(0);
     term.open = true;
     term.dispatchEvent(new Event('toggle'));
     expect(term.querySelector<HTMLElement>('.pop')?.style.marginLeft).toBe('');

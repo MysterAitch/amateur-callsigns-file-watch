@@ -9,8 +9,7 @@
 // definition, and shell.css shows the definition purely on the [open] state.
 // The script here is progressive enhancement only: it makes the popovers behave
 // as a well-mannered set (one open at a time, dismissed on outside-click or
-// Escape) and keeps a popover inside the viewport (flipping it to hang from the
-// right edge when a centred/left-anchored one would overflow). Because the
+// Escape) and keeps a popover inside the viewport (positionPopover). Because the
 // definition lives inside the inline term it scrolls WITH the prose and stays
 // anchored to its word.
 //
@@ -177,6 +176,9 @@ export function wireTermPopovers(root) {
       for (const other of openTerms()) if (other !== term) other.open = false;
       positionPopover(term);
     }, true);
+    // A position worked out for one width is wrong at another: turning a phone
+    // with a definition open left it off the left of the screen.
+    doc.defaultView?.addEventListener('resize', () => { for (const term of openTerms()) positionPopover(term); });
     doc.addEventListener('click', (event) => {
       const target = event.target;
       for (const term of openTerms()) {

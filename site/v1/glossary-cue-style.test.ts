@@ -48,7 +48,12 @@ describe('Glossary popover stylesheet', { tags: ['ui'] }, () => {
     for (const part of ['top:auto', 'right:0', 'width:auto']) expect(pop).toContain(part);
     // It needs a panel to span, and no later rule may re-anchor it to its word.
     expect(declarationsFor('.surface')).toContain('position:relative');
-    expect(CSS.slice((rule?.index ?? 0) + (rule?.[0].length ?? 0))).not.toMatch(/\.term(?:\.[a-z-]+)*\{[^}]*position:(?!static)/);
+    const outside = CSS.replace(rule?.[0] ?? '', '');
+    // `.term` itself, once, is the only other rule that positions a term: any
+    // more specific one would beat this, wherever it stands.
+    expect([...outside.matchAll(/([^{}]*\.term[^{}>+~]*)\{[^}]*position:/g)].map((m) => (m[1] ?? '').trim())).toEqual(['.term']);
+    expect([...outside.matchAll(/([^{}]*\.pop)\{[^}]*(?:left|right|width):/g)].map((m) => (m[1] ?? '').trim())).toEqual(['.pop']);
+    expect(CSS.indexOf(rule?.[0] ?? '?')).toBeGreaterThan(CSS.indexOf('.pop{position:absolute'));
   });
 });
 
