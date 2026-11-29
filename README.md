@@ -47,6 +47,7 @@ site/                               <- v0 GitHub Pages surface (ADR 0003), now s
   v1/                               <- redesigned root surface (#921, pre-launch/noindex until #462): lookup, per-callsign evidence, history (on-this-day + timeline), anatomy, glossary, raw-data
 src/
   scheduled-run.ts                  <- Pattern-2 orchestrator; the systemd timer's ExecStart
+  host-status.ts                    <- read-only status command for the fetch host
   shared/                           <- source-agnostic archive, utils, FOI converters + extractor
   sources/{key}/                    <- one directory per data source; ofcom-amateur is the first
   ci/                               <- validation, sweeps, generated-doc builders, SQLite build
@@ -112,10 +113,14 @@ needs granting once, rather than for a fresh ephemeral port every run.
 
 `package-lock.json` is checked in and honoured on both Windows and Linux. Modern npm (v7+) stores platform-conditional optional dependencies (e.g. `@emnapi/*` on Linux) with `os`/`cpu` constraints; both platforms' entries can coexist in one lock. To keep it that way:
 
-- **After `git pull`, use `npm ci`** — installs strictly from the lock, never writes to it.
-- **Use `npm install` only when you intend to modify the lock** — adding a dep, running `npm audit fix`, or (on first install after cloning to a new platform) reconciling platform-specific optional deps.
+- **After `git pull`, use `npm ci`**, which installs strictly from the lock and never writes to it. This includes the first install on a new machine: the lock already lists every platform's packages.
+- **Use `npm install` only when you intend to modify the lock**: adding a dep or running `npm audit fix`. The change then goes through a pull request. Never on the fetch host, which cannot push to `main` ([ADR 0009](docs/adr/0009-data-landing-via-branches-and-sweep.md)).
 
 Treating `npm ci` as read-only and `npm install` as a modifying operation prevents cross-platform lock drift.
+
+### Node and npm versions
+
+`package.json` requires a Node version (`engines`), and `.nvmrc` names the major that CI, the devcontainer, and the fetch host all use. No npm version is required anywhere: **use the npm that comes with that Node**, and ignore npm's own notices about a newer major. CI runs every `npm ci` with the npm its Node supplies, so that is the one the lockfile is tested with. On the fetch host npm is part of the `nodejs` package from NodeSource, so a separate `npm install -g npm` would overwrite files that package owns, and the next `apt upgrade` would put them back. To get a newer npm, upgrade Node.
 
 ### Line-ending preservation
 
@@ -123,7 +128,7 @@ Treating `npm ci` as read-only and `npm install` as a modifying operation preven
 
 ## Automation
 
-The orchestrator is designed to be invoked frequently by a boring, always-on timer (every 5 minutes by default). A pure decision function `shouldRunNow(state, now)` inside the orchestrator decides whether that particular tick actually touches Ofcom. Current policy: 4× per day at 03:00, 10:00, 14:00, 18:00 local, with a ±15-min window and per-window deduplication. **All schedule policy lives in code, in `src/scheduled-run.ts`.** The systemd timer is just "wake me up every 5 minutes; forget everything else."
+The orchestrator is designed to be invoked frequently by a boring, always-on timer (every 5 minutes by default). A pure decision function `shouldRunNow(state, now)` inside the orchestrator decides whether that particular tick actually touches Ofcom. Current policy: 4× per day at 03:00, 10:00, 14:00, 18:00 local, with a ±15-min window and per-window deduplication. **All schedule policy lives in code: the slots and the window in `src/shared/fetch-schedule.ts`, the decision in `src/scheduled-run.ts`.** The systemd timer is just "wake me up every 5 minutes; forget everything else."
 
 ### Prerequisites
 
@@ -149,11 +154,14 @@ The orchestrator is designed to be invoked frequently by a boring, always-on tim
 
 ### 2. Basic system setup (inside the LXC as root)
 
+Every command from here on is typed as root. Those that begin with `mirror`, defined at the end of this step, run as the service user: that user owns the checkout, and root should not run git, npm, or node there. Run as root, git refuses ("dubious ownership"), npm leaves packages the service user cannot change, and any of the three would run files that user can write to. `--pty` gives the command a terminal of its own. Without it, it shares root's, and on kernels that still allow it can type into root's shell; `sysctl dev.tty.legacy_tiocsti` says whether this one does (0 is the safe answer). `env -i` keeps root's environment from it. Type or paste `mirror` commands one at a time: one that is running takes in any line already waiting behind it.
+
 ```bash
 apt update && apt upgrade -y
 apt install -y curl git ca-certificates gnupg nano
 
-# Timezone - so the scheduled local-time slots honour BST/GMT automatically
+# Timezone - so the scheduled local-time slots honour BST/GMT automatically.
+# Required: the slots are read in the host's local time.
 timedatectl set-timezone Europe/London
 
 # Node 26 from NodeSource - Debian 13's default repos ship Node 20/22
@@ -164,13 +172,21 @@ node --version                                # want v26.x.x
 # Dedicated non-privileged service user with home dir but no interactive login
 useradd --system --create-home --home-dir /home/callsign-data-mirror \
         --shell /usr/sbin/nologin callsign-data-mirror
+
+# Where the checkout will be, and the user that owns it
+mkdir -p /opt/amateur-callsigns-file-watch
+chown callsign-data-mirror:callsign-data-mirror /opt/amateur-callsigns-file-watch
+
+# Runs a command there as that user. Paste it again in each new login.
+mirror() { runuser --pty -u callsign-data-mirror -- env -i -C /opt/amateur-callsigns-file-watch \
+    HOME=~callsign-data-mirror PATH=/usr/bin:/bin "$@"; }
 ```
 
 ### 3. Deploy key + git config
 
 ```bash
 # Generate the keypair AS the service user, so ownership is correct from the start
-runuser -u callsign-data-mirror -- ssh-keygen -t ed25519 -N '' \
+mirror ssh-keygen -t ed25519 -N '' \
     -C "deploy: amateur-radio-data-mirror LXC ($(date +%Y-%m-%d))" \
     -f /home/callsign-data-mirror/.ssh/id_ed25519
 
@@ -187,8 +203,8 @@ chown callsign-data-mirror:callsign-data-mirror /home/callsign-data-mirror/.ssh/
 chmod 600 /home/callsign-data-mirror/.ssh/config
 
 # Default git commit identity (the .env can override at runtime later)
-runuser -u callsign-data-mirror -- git config --global user.name  "callsign-data-mirror"
-runuser -u callsign-data-mirror -- git config --global user.email "callsign-data-mirror@amateur-radio-data-mirror"
+mirror git config --global user.name  "callsign-data-mirror"
+mirror git config --global user.email "callsign-data-mirror@amateur-radio-data-mirror"
 
 # Print the public key for pasting to GitHub
 cat /home/callsign-data-mirror/.ssh/id_ed25519.pub
@@ -205,7 +221,7 @@ cat /home/callsign-data-mirror/.ssh/id_ed25519.pub
 **Verify from the LXC** (should print `Hi <your-user>/<your-repo>! You've successfully authenticated…`):
 
 ```bash
-runuser -u callsign-data-mirror -- ssh -T git@github.com
+mirror ssh -T git@github.com
 ```
 
 The first invocation adds github.com to the mirror user's `~/.ssh/known_hosts`; subsequent non-interactive git operations won't prompt.
@@ -213,28 +229,11 @@ The first invocation adds github.com to the mirror user's `~/.ssh/known_hosts`; 
 ### 4. Clone the repo
 
 ```bash
-mkdir -p /opt/amateur-callsigns-file-watch
-chown callsign-data-mirror:callsign-data-mirror /opt/amateur-callsigns-file-watch
-
-runuser -u callsign-data-mirror -- git clone \
-    git@github.com:YOUR-GH-USER/amateur-callsigns-file-watch.git \
-    /opt/amateur-callsigns-file-watch
-
-cd /opt/amateur-callsigns-file-watch
-runuser -u callsign-data-mirror -- npm install
-runuser -u callsign-data-mirror -- npm test   # unit tests pass
+mirror git clone git@github.com:YOUR-GH-USER/amateur-callsigns-file-watch.git .
+mirror npm ci
 ```
 
-`npm install` on the first-run (not `npm ci`) so platform-specific optional deps (Linux-only `@emnapi/*` etc.) get added to `package-lock.json`. Commit that change back so future `npm ci` works on both platforms:
-
-```bash
-su -s /bin/bash - callsign-data-mirror -c '
-    cd /opt/amateur-callsigns-file-watch
-    git add package-lock.json
-    git commit -m "Update lock file with Linux-only optional deps"
-    git push
-'
-```
+`npm ci` even the first time: the lock already lists every platform's optional packages, and the host has no way to commit a change to it. The tests have already passed in CI on the same lock, and the full suite is too heavy for this container.
 
 ### 5. Populate `.env`
 
@@ -242,15 +241,14 @@ Two shapes — heredoc, or copy the template and edit:
 
 ```bash
 # Option A: direct heredoc
-runuser -u callsign-data-mirror -- bash -c "cat > /opt/amateur-callsigns-file-watch/.env <<'EOF'
+mirror bash -c "cat > /opt/amateur-callsigns-file-watch/.env <<'EOF'
 NTFY_TOPIC_URL=https://ntfy.sh/YOUR-LONG-RANDOM-HEX
 HEALTHCHECKS_PING_URL=https://hc-ping.com/YOUR-UUID
 EOF"
 chmod 600 /opt/amateur-callsigns-file-watch/.env
 
 # Option B: template + nano
-runuser -u callsign-data-mirror -- cp /opt/amateur-callsigns-file-watch/.env.example \
-                                       /opt/amateur-callsigns-file-watch/.env
+mirror cp .env.example .env
 chmod 600 /opt/amateur-callsigns-file-watch/.env
 nano /opt/amateur-callsigns-file-watch/.env
 ```
@@ -259,38 +257,72 @@ See `.env.example` in the repo for what each variable does. Everything is option
 
 ### 6. Manual smoke test
 
-Interactive shell as the service user (`su` needs `-s /bin/bash` to override the `nologin` shell):
-
 ```bash
-su -s /bin/bash - callsign-data-mirror
-cd /opt/amateur-callsigns-file-watch
-DEBUG=true npm run scheduled
+mirror env DEBUG=true npm run scheduled
 ```
 
-Outside a scheduled slot, expected output:
+This is a real tick: inside a fetch window it contacts Ofcom. Outside one, expected output:
 
 ```
 [DEBUG] Not running this tick: not within any scheduled window
 [DEBUG] healthchecks ping sent               (or "skipped" if not configured)
 ```
 
-Confirm the ping landed by refreshing the check's page in Healthchecks — should show "received a ping just now". Exit back to root with `exit` or Ctrl-D.
+Confirm the ping landed by refreshing the check's page in Healthchecks — should show "received a ping just now".
 
 ### 7. Install (and later update) systemd units
 
-Use the bundled bootstrap script, which is idempotent — safe to run repeatedly. It only copies units that actually differ, only reloads systemd if something changed, only restarts the timer if a unit file changed, and verifies units via `systemd-analyze verify` before finishing:
+Use the bundled bootstrap script, which is idempotent — safe to run repeatedly. It only copies units that actually differ, only reloads systemd if something changed, only restarts the timer if a unit file changed, and verifies units via `systemd-analyze verify` before finishing. As root:
 
 ```bash
 # First install (script auto-enables timer)
-sudo bash /opt/amateur-callsigns-file-watch/docs/setup/update-service.sh
+bash /opt/amateur-callsigns-file-watch/docs/setup/update-service.sh
 
 # All subsequent unit-file changes:
-sudo bash /opt/amateur-callsigns-file-watch/docs/setup/update-service.sh
+bash /opt/amateur-callsigns-file-watch/docs/setup/update-service.sh
 ```
+
+Root runs it from a checkout the service user can write to. It also pulls, and where that pull itself changes the lockfile it runs `npm install`, with the timer running: install packages first, as in the next section, and run it when there is nothing to install.
 
 The script also drops down to the service user for the initial `git pull`, so root's git state stays clean of the "dubious ownership" warning that would otherwise fire on a user-owned repo.
 
-Watch fires live:
+### 8. Check the host and install updates
+
+Logged in as root, define `mirror` once per login. It runs a command in the checkout as the service user, in a terminal of its own and with none of root's environment. Root itself should not run git, npm, or node there.
+
+```bash
+mirror() { runuser --pty -u callsign-data-mirror -- env -i -C /opt/amateur-callsigns-file-watch \
+    HOME=~callsign-data-mirror PATH=/usr/bin:/bin "$@"; }
+mirror node src/host-status.ts    # the status command
+mirror git status -sb
+mirror npm ls
+```
+
+**The status command** prints the checkout and commit, the fetch windows and the time zone they are in, the last tick and runs, Node and npm versions, and whether the installed packages match the lock and belong to the service user. It can be run at any time, including during a tick: it only reads files, so it never contacts Ofcom, notifies anybody, or writes anything, and it works with `node_modules` missing. It refuses to run as root. It states facts only: take commands for root from this page as published rather than from what the host prints or sends, because the service user can change the code that writes it. That user can change the facts it states, too.
+
+**Installing packages.** Dependency updates merged to `main` reach the checkout on the next tick, and nothing installs them. A LOW notification says when there is something to install. With no fetch window open (the status command says), one line at a time:
+
+```bash
+systemctl stop amateur-callsigns-mirror.timer
+systemctl show -p ActiveState --value amateur-callsigns-mirror.service
+# ^ repeat until it says inactive or failed: no tick may be running
+mirror mv -T node_modules .install-previous && {
+    mirror npm ci </dev/null || { mirror rm -rf node_modules; mirror mv -T .install-previous node_modules; }; }
+# ^ sets the old packages aside, installs, and puts the old ones back if that fails
+systemctl start amateur-callsigns-mirror.timer
+systemctl is-active amateur-callsigns-mirror.timer    # must say active
+mirror node src/host-status.ts
+mirror rm -rf .install-previous                       # once the new packages are known to work
+```
+
+- **Always start the timer again, even if `npm ci` failed.** Until it is started, nothing is fetched.
+- This also replaces packages left root-owned by an npm run as root, which the service user cannot change in place. The last line then fails, and as root it is `rm -rf --one-file-system -- /opt/amateur-callsigns-file-watch/.install-previous`.
+- "Directory not empty" from the first `mirror` line means `.install-previous` is left from an earlier install, and nothing was changed. Remove it as above, and try again. If there is no `node_modules` to set aside, run `mirror npm ci` alone.
+- If the login is lost part way: log in, define `mirror`, and, if the status command says `node_modules` is missing or an install did not finish, `mirror rm -rf node_modules` and `mirror mv -T .install-previous node_modules`. Then start the timer.
+
+**The time zone.** The slots are read in the host's local time, so the status command warns when that is not Europe/London. To set it: `timedatectl set-timezone Europe/London`.
+
+Watch fires live, as root:
 
 ```bash
 journalctl -u 'amateur-callsigns-mirror*' -f
@@ -304,7 +336,7 @@ Priorities used by the orchestrator:
 
 - **HIGH** (priority 4): new publication landed; runner recovered from a failure streak; runner has failed 3 consecutive times; ongoing failure re-notify (rate-limited to 24h); systemd-level failure (via the `OnFailure=` sibling unit — catches transpiler-startup crashes and hangs that the runner cannot notify itself about).
 - **DEFAULT** (priority 3): second consecutive failure.
-- **LOW** (priority 2): first consecutive failure (transient blip); systemd unit drift (repo units differ from deployed); working-tree drift (unstaged changes); persistent git operation failure (pull, rebase, push).
+- **LOW** (priority 2): first consecutive failure (transient blip); systemd unit drift (repo units differ from deployed); working-tree drift (unstaged changes); dependency drift (installed packages differ from `package-lock.json`); persistent git operation failure (pull, rebase, push).
 
 A publication that has been fetched but has not reached `main` has its own repeating reminder: silent at first (the landing itself is announced at HIGH), then DEFAULT, then HIGH, repeating until the host's commits are on `main`. The waits are named constants beside `detectHeldPublications` in `src/scheduled-run.ts`.
 
