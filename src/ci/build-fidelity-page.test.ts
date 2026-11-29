@@ -8,6 +8,7 @@ import { defaultFoiDir, readFoiEntryMeta } from '../shared/foi-archive.ts';
 import { escapeHtml } from './site-render.ts';
 import type { SourceObservationSet } from '../v2/claim.ts';
 import { pinArchiveToFrozenBaseline } from '../testing/frozen-baseline-archive.ts';
+import { assertNonEmpty } from '../testing/non-vacuity.ts';
 
 // Reads committed derived files, which stop at the frozen baseline.
 pinArchiveToFrozenBaseline();
@@ -73,7 +74,7 @@ describe('worked-example selection is deterministic and honest', { tags: ['unit'
 
   it('ChooseExamples_NoForbiddenSuffixInTheSource_OmitsThatExample', () => {
     const source = { ...syntheticSource(), rows: [{ 'Call Sign': 'M7ABC', 'Product': '' }], lineNumbers: [2] };
-    const examples = chooseExamples(source, REF);
+    const examples = assertNonEmpty(chooseExamples(source, REF), 'chosen examples');
     expect(examples.some(e => e.kind === 'forbidden-suffix-flag')).toBe(false);
   });
 

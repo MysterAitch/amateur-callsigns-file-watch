@@ -56,8 +56,8 @@ export function pushRecent(value) {
 // the record (not a live figure), so rotation never risks presenting a stale
 // number as truth. Kept impersonal, each with a genuine destination.
 export const SURPRISES = [
-  { kicker: 'reserved in every snapshot', title: 'The M2 prefix is reserved-only in every snapshot held',
-    body: 'In every register snapshot the mirror holds — back to 2016 — M2 appears only as reserved, never as an allocation to a licensee.',
+  { kicker: 'reserved, as recorded', title: 'Every M2 row the mirror holds is reserved',
+    body: 'Wherever the register snapshots held carry an M2 row, back to 2016, its status is Reserved, never an allocation to a licensee. Some snapshots carry no M2 row.',
     href: 'series/M2.html' },
   { kicker: 'forbidden by design', title: 'Over 1,400 suffixes Ofcom withholds from issue',
     body: 'Some three-letter endings are off-limits — offensive, confusing, or reserved. The withheld set is tracked as it changes over time.',
