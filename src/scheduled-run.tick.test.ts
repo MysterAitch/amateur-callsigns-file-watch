@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
+import { thisHost } from './shared/alerts.ts';
 
 // The real runner, started as systemd starts it, from a copy of its source in a
 // checkout whose packages and lockfile the scenario chooses. Two things keep it
@@ -22,6 +23,13 @@ const PACKAGES_FROM_THE_REAL_INSTALL = `
     /^[a-z@]/.test(specifier) && !specifier.includes(':') && context.parentURL?.includes('/src/') && !context.parentURL.includes('/node_modules/')
       ? next(specifier, { ...context, parentURL })
       : next(specifier, context) });
+`;
+
+// A package check that loads and then fails.
+const BROKEN_PACKAGE_CHECK = `
+  export function checkInstalledPackages() { throw new Error('broken check'); }
+  export const countByMeaning = () => '';
+  export const problemLines = () => [];
 `;
 
 const asDataUrl = (code: string): string => `data:text/javascript,${encodeURIComponent(code)}`;
@@ -99,19 +107,41 @@ describe('a whole scheduled tick', { tags: ['unit'] }, () => {
     writeIn('package-lock.json', { packages: { 'node_modules/axios': { version: '1.0.1' } } });
     const run = tick();
     expect(run.status, run.output).toBe(0);
-    expect(run.output).toContain('[low] Installed packages on LXC differ from the lockfile: 1 difference: axios is 1.0.0, the lockfile has 1.0.1');
+    expect(run.output).toContain(
+      `[low] Package install needed on ${thisHost()}: 1 package the mirror uses differs from the one merged on GitHub: 1 at another version. axios from 1.0.0 to 1.0.1.`,
+    );
     expect(run.state.lastDependencyDriftFingerprint).toMatch(/^[0-9a-f]{12}$/);
+    expect(run.state.lastDependencyDriftFirstSeenAt).toMatch(/^\d{4}-\d\d-\d\dT/);
     expect(fs.readFileSync(path.join(checkout, 'node_modules/axios/package.json'), 'utf8')).toContain('1.0.0');
 
     const second = tick();
-    expect(second.output).not.toContain('Installed packages on LXC differ');
+    expect(second.output).not.toContain('Package install needed');
   });
 
   it('Tick_WhenPackagesMatch_ReportsNoDependencyDrift', () => {
     const run = tick();
     expect(run.status, run.output).toBe(0);
-    expect(run.output).not.toContain('Installed packages on LXC differ');
+    expect(run.output).not.toContain('Package install needed');
     expect(run.state.lastDependencyDriftFingerprint).toBeUndefined();
+  });
+
+  it('Tick_WhenOnlyADevelopmentPackageDiffers_ReportsNoDependencyDrift', () => {
+    const axios = { 'node_modules/axios': { version: '1.0.0' } };
+    writeIn('package-lock.json', { packages: { ...axios, 'node_modules/vitest': { version: '5.0.0', dev: true } } });
+    writeIn('node_modules/vitest/package.json', { version: '4.0.0' });
+    writeIn('node_modules/.package-lock.json', { packages: { ...axios, 'node_modules/vitest': { version: '4.0.0', dev: true } } });
+    const run = tick();
+    expect(run.status, run.output).toBe(0);
+    expect(run.output).not.toContain('Package install needed');
+    expect(run.state.lastDependencyDriftFingerprint).toBeUndefined();
+  });
+
+  it('Tick_WhenSeveralThingsAreWrong_ReportsEachOnItsOwn', () => {
+    writeIn('package-lock.json', { packages: { 'node_modules/axios': { version: '1.0.1' } } });
+    writeIn('.nvmrc', '0.0.1\n');
+    const run = tick();
+    expect(run.status, run.output).toBe(0);
+    for (const title of ['Package install needed', 'Wrong Node version']) expect(run.output).toContain(`[low] ${title} on ${thisHost()}: `);
   });
 
   it('Tick_Always_RecordsTheZoneItsOwnProcessUses', () => {
@@ -120,7 +150,7 @@ describe('a whole scheduled tick', { tags: ['unit'] }, () => {
   });
 
   it('Tick_WhenTheDependencyCheckItselfBreaks_FinishesAndSavesItsState', () => {
-    writeIn('src/shared/installed-packages.ts', "export function checkInstalledPackages() { throw new Error('broken check'); }");
+    writeIn('src/shared/installed-packages.ts', BROKEN_PACKAGE_CHECK);
     const run = tick();
     expect(run.status, run.output).toBe(0);
     expect(run.output).toContain('dependency drift check failed (broken check); continuing.');
@@ -133,17 +163,17 @@ describe('a whole scheduled tick', { tags: ['unit'] }, () => {
     writeIn('.nvmrc', `${pin}\n`);
     const run = tick();
     expect(run.status, run.output).toBe(0);
-    expect(run.output).toContain(`[low] Node on LXC differs from the pinned version: Node is ${running}, older than the ${pin} in .nvmrc`);
+    expect(run.output).toContain(`[low] Wrong Node version on ${thisHost()}: The mirror is running Node ${running}, older than the ${pin} merged on GitHub.`);
     expect(run.state.lastNodeDriftFingerprint).toMatch(/^[0-9a-f]{12}$/);
     expect(run.state.lastDependencyDriftFingerprint).toBeUndefined();
 
-    expect(tick().output).not.toContain('Node on LXC differs');
+    expect(tick().output).not.toContain('Wrong Node version');
   });
 
   it('Tick_WhenNodeIsThePinnedVersion_ReportsNoNodeDrift', () => {
     const run = tick();
     expect(run.status, run.output).toBe(0);
-    expect(run.output).not.toContain('Node on LXC differs');
+    expect(run.output).not.toContain('Wrong Node version');
     expect(run.output).not.toContain('Node drift not checked');
     expect(run.state.lastNodeDriftFingerprint).toBeUndefined();
   });
@@ -153,7 +183,7 @@ describe('a whole scheduled tick', { tags: ['unit'] }, () => {
     const run = tick();
     expect(run.status, run.output).toBe(0);
     expect(run.output).toContain('Node drift not checked: .nvmrc does not hold one x.y.z version and a newline');
-    expect(run.output).not.toContain('Node on LXC differs');
+    expect(run.output).not.toContain('Wrong Node version');
     expect(run.state.consecutiveFailures).toBe(0);
   });
 
@@ -163,16 +193,16 @@ describe('a whole scheduled tick', { tags: ['unit'] }, () => {
     const run = tick();
     expect(run.status, run.output).toBe(0);
     expect(run.output).toContain('Node drift check failed (broken check); continuing.');
-    expect(run.output).toContain('Installed packages on LXC differ');
+    expect(run.output).toContain('Package install needed');
     expect(run.state.consecutiveFailures).toBe(0);
   });
 
   it('Tick_WhenTheDependencyCheckBreaks_StillReportsNode', () => {
-    writeIn('src/shared/installed-packages.ts', "export function checkInstalledPackages() { throw new Error('broken check'); }");
+    writeIn('src/shared/installed-packages.ts', BROKEN_PACKAGE_CHECK);
     writeIn('.nvmrc', '0.0.1\n');
     const run = tick();
     expect(run.status, run.output).toBe(0);
-    expect(run.output).toContain('newer than the 0.0.1 in .nvmrc');
+    expect(run.output).toContain('newer than the 0.0.1 merged on GitHub');
   });
 
   // The load check promised in docs/node-version.md, exactly as it is written

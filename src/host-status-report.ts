@@ -2,18 +2,17 @@
  * The host status report, run through host-status.ts. It states facts and gives
  * no commands; WHAT_TO_DO says why, and where they are.
  *
- * It starts no git, so that reading the commit needs no particular user and no
- * exception to git's ownership rule. It asks npm nothing because npm writes logs
- * and checks for updates. It imports no package, so it works with node_modules
- * missing.
+ * It asks npm nothing because npm writes logs and checks for updates. It imports
+ * no package, so it works with node_modules missing.
  */
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { describeCommit, readText } from './shared/checkout-commit.ts';
 import { cleanText as clean } from './shared/clean-text.ts';
 import { SCHEDULED_HHMM, WINDOW_MIN, fetchWindowAt, nextFetchWindow } from './shared/fetch-schedule.ts';
-import { REQUIRED_TIME_ZONE, SERVICE_USER, STATE_FILE, WHAT_TO_DO, localTimeZone } from './shared/host-deployment.ts';
-import { checkInstalledPackages } from './shared/installed-packages.ts';
+import { REQUIRED_TIME_ZONE, SERVICE_USER, STATE_FILE, WHAT_TO_DO, formatTime, localTimeZone } from './shared/host-deployment.ts';
+import { checkInstalledPackages, countByMeaning, problemLines } from './shared/installed-packages.ts';
 import { isPlainObject } from './shared/json-shape.ts';
 import { NODE_PIN_FILE, checkNodePin } from './shared/node-pin.ts';
 
@@ -31,15 +30,6 @@ function errorCode(err: unknown): string {
   return err !== null && typeof err === 'object' && 'code' in err ? String(err.code) : '';
 }
 
-// Ordinary files only: opening a pipe would wait for ever.
-function readText(file: string): string | null {
-  try {
-    return fs.statSync(file).isFile() ? fs.readFileSync(file, 'utf8') : null;
-  } catch {
-    return null;
-  }
-}
-
 function readObject(file: string): Record<string, unknown> | null {
   try {
     const parsed: unknown = JSON.parse(readText(file) ?? '');
@@ -52,33 +42,6 @@ function readObject(file: string): Record<string, unknown> | null {
 //
 // The checkout
 //
-
-// The commit and branch, read from git's own files. A worktree keeps its HEAD
-// apart from the refs, so both directories are looked in.
-export function describeCommit(root: string): string {
-  let gitDir = path.join(root, '.git');
-  const pointer = readText(gitDir);
-  if (pointer?.startsWith('gitdir:')) gitDir = path.resolve(root, pointer.slice('gitdir:'.length).trim());
-  const head = readText(path.join(gitDir, 'HEAD'))?.trim();
-  if (head === undefined) return 'unknown (not a git checkout)';
-
-  const isCommit = (text: string | undefined): text is string => text !== undefined && /^[0-9a-f]{40,64}$/.test(text);
-  if (isCommit(head)) return `${head} (detached)`;
-  const ref = /^ref: (refs\/[^\s]+)$/.exec(head)?.[1];
-  if (ref === undefined || ref.split('/').includes('..')) return 'unknown (unrecognised HEAD)';
-
-  const branch = clean(ref.replace(/^refs\/heads\//, ''));
-  const common = path.resolve(gitDir, readText(path.join(gitDir, 'commondir'))?.trim() ?? '.');
-  for (const dir of [gitDir, common]) {
-    const loose = readText(path.join(dir, ref))?.trim();
-    if (isCommit(loose)) return `${loose} (${branch})`;
-  }
-  for (const line of readText(path.join(common, 'packed-refs'))?.split('\n') ?? []) {
-    const [commit, name] = line.trim().split(' ');
-    if (name === ref && isCommit(commit)) return `${commit} (${branch})`;
-  }
-  return `unknown (${branch} has no commit)`;
-}
 
 interface Users {
   nameOf(uid: number): string;
@@ -140,14 +103,6 @@ export function wrongOwners(
 //
 // Time
 //
-
-function formatTime(date: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
-    timeZoneName: 'short',
-  }).format(date).replaceAll(',', '');
-}
 
 // Local time with its zone and, where local is not the zone the schedule is
 // written for, the time there as well.
@@ -325,12 +280,22 @@ function packageLines(root: string): string[] {
   if (check.state === 'match') {
     return [`  Installed  match package-lock.json${check.devOmitted ? ' (development packages left out)' : ''}`];
   }
-  const { problems } = check;
-  return [
-    `  WARNING    ${problems.length} difference${problems.length === 1 ? '' : 's'} between the installed packages and package-lock.json`,
-    ...problems.slice(0, PROBLEMS_SHOWN).map((problem) => `             ${clean(problem)}`),
-    ...(problems.length > PROBLEMS_SHOWN ? [`             and ${problems.length - PROBLEMS_SHOWN} more`] : []),
-  ];
+  const development = check.differences.filter((difference) => difference.development);
+  const problems = problemLines({ ...check, differences: check.differences.filter((difference) => !difference.development) });
+  const lines = problems.length === 0
+    ? ['  Installed  every package the mirror uses matches package-lock.json']
+    : [
+        `  WARNING    ${problems.length} difference${problems.length === 1 ? '' : 's'} between the installed packages and package-lock.json`,
+        ...problems.slice(0, PROBLEMS_SHOWN).map((problem) => `             ${clean(problem)}`),
+        ...(problems.length > PROBLEMS_SHOWN ? [`             and ${problems.length - PROBLEMS_SHOWN} more`] : []),
+      ];
+  if (development.length > 0) {
+    lines.push(
+      `  Note       ${development.length} development package${development.length === 1 ? ' differs' : 's differ'}, ` +
+      `which the mirror does not use: ${countByMeaning(development)}`,
+    );
+  }
+  return lines;
 }
 
 // The user the checkout should belong to: the service user where the host has

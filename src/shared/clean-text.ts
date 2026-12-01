@@ -9,5 +9,7 @@ const MAX_LENGTH = 200;
 // longer than `maxLength` (an ellipsis marks where it was cut).
 export function cleanText(text: string, maxLength: number = MAX_LENGTH): string {
   const line = text.replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]+/gu, ' ').trim();
-  return line.length > maxLength ? `${line.slice(0, maxLength)}...` : line;
+  if (line.length <= maxLength) return line;
+  // Half of a character left by the cut is dropped with the rest of it.
+  return `${line.slice(0, maxLength).replace(/\p{Cs}$/u, '')}...`;
 }

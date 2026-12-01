@@ -1,0 +1,18 @@
+[
+  { "given": "see https://example.invalid/login now", "shown": "see https[:]//example[.]invalid/login now" },
+  { "given": "HTTPS://EXAMPLE.INVALID", "shown": "HTTPS[:]//EXAMPLE[.]INVALID" },
+  { "given": "ntfy://example.invalid/topic", "shown": "ntfy[:]//example[.]invalid/topic" },
+  { "given": "go to example.invalid", "shown": "go to example[.]invalid" },
+  { "given": "www.sub.example.invalid/x?y=z", "shown": "www[.]sub[.]example[.]invalid/x?y=z" },
+  { "given": "write to someone@example.invalid", "shown": "write to someone@example[.]invalid" },
+  { "given": "http://192.0.2.10:8080/", "shown": "http[:]//192[.]0[.]2[.]10:8080/" },
+  { "given": "at 192.0.2.10", "shown": "at 192[.]0[.]2[.]10" },
+  { "given": "update-service.sh", "shown": "update-service[.]sh" },
+  { "given": "latest.json.example", "shown": "latest[.]json[.]example" },
+  { "given": "latest.json/x.example", "shown": "latest[.]json/x[.]example" },
+  { "given": "exämple.invälid", "shown": "exämple[.]invälid" },
+  { "given": "example。invalid and example．invalid", "shown": "example[.]invalid and example[.]invalid" },
+  { "given": "exa​mple.in‮valid", "shown": "exa mple[.]in valid" },
+  { "given": "latest-raw.csv, latest.json.", "shown": "latest-raw.csv, latest.json." },
+  { "given": "axios 1.20.0 is stopped. Nothing else.", "shown": "axios 1.20.0 is stopped. Nothing else." }
+]

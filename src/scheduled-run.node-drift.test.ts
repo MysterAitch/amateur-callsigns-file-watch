@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
-import * as os from 'os';
+import os from 'os';
 import * as path from 'path';
 import axios from 'axios';
 import { detectNodeDrift, handleDrift, type NotifyState } from './scheduled-run.ts';
@@ -13,6 +13,7 @@ import { logger } from './shared/utils.ts';
 interface Sent {
   priority: string;
   title: string;
+  click: string | undefined;
   body: string;
 }
 
@@ -29,9 +30,10 @@ beforeEach(() => {
   sent = [];
   warnings = [];
   vi.stubEnv('NTFY_TOPIC_URL', 'https://ntfy.example.com/topic');
+  vi.spyOn(os, 'hostname').mockReturnValue('mirror-one');
   vi.spyOn(axios, 'post').mockImplementation((_url, body, config) => {
     const headers = config?.headers as Record<string, string>;
-    sent.push({ priority: headers.Priority, title: headers.Title, body: String(body) });
+    sent.push({ priority: headers.Priority, title: headers.Title, click: headers.Click, body: String(body) });
     return Promise.resolve({});
   });
   vi.spyOn(logger, 'warn').mockImplementation((message: string) => {
@@ -57,9 +59,9 @@ describe('Node drift on a scheduled tick', { tags: ['unit'] }, () => {
 
     expect(sent).toHaveLength(1);
     expect(sent[0].priority).toBe('2');
-    expect(sent[0].title).toBe('Node on LXC differs from the pinned version');
-    expect(sent[0].body).toContain('Node is 26.13.1, older than the 26.14.0 in .nvmrc');
-    expect(sent[0].body).toContain('What to do: the README section "Check the host and install updates", read on GitHub.');
+    expect(sent[0].title).toBe('Wrong Node version on mirror-one');
+    expect(sent[0].click).toBe('https://github.com/MysterAitch/amateur-callsigns-file-watch/blob/main/README.md#install-node');
+    expect(sent[0].body).toContain('running Node 26.13.1, older than the 26.14.0 merged on GitHub');
     expect(sent[0].body).not.toMatch(/runuser|sudo|bash|npm |apt/);
   });
 
@@ -67,7 +69,7 @@ describe('Node drift on a scheduled tick', { tags: ['unit'] }, () => {
     pinNodeAt('26.9.0');
     await tick({ consecutiveFailures: 0 }, '26.10.0');
     expect(sent).toHaveLength(1);
-    expect(sent[0].body).toContain('Node is 26.10.0, newer than the 26.9.0 in .nvmrc');
+    expect(sent[0].body).toContain('running Node 26.10.0, newer than the 26.9.0 merged on GitHub');
   });
 
   it('NodeDrift_WhenTheHostRunsThePin_SendsNothing', async () => {
@@ -93,6 +95,7 @@ describe('Node drift on a scheduled tick', { tags: ['unit'] }, () => {
     vi.setSystemTime(start + 24 * 3_600_000);
     await tick(state, '26.13.1');
     expect(sent).toHaveLength(2);
+    expect(sent[1].body).toContain('First seen Sun 29 Nov 12:00 GMT.');
   });
 
   it('NodeDrift_WhenASecondUpdateArrivesWithinTheDay_IsReportedAtOnce', async () => {
@@ -102,7 +105,19 @@ describe('Node drift on a scheduled tick', { tags: ['unit'] }, () => {
     pinNodeAt('26.14.1');
     await tick(state, '26.13.1');
     expect(sent).toHaveLength(2);
-    expect(sent[1].body).toContain('older than the 26.14.1 in .nvmrc');
+    expect(sent[1].body).toContain('older than the 26.14.1 merged on GitHub');
+  });
+
+  // The fingerprint an earlier version wrote for these two versions.
+  it('NodeDrift_WhenAnEarlierVersionAlreadyReportedIt_IsNotRepeated', async () => {
+    pinNodeAt('26.14.0');
+    const state: NotifyState = {
+      consecutiveFailures: 0,
+      lastNodeDriftFingerprint: 'a7e90469612d',
+      lastNodeDriftNotifiedAt: new Date().toISOString(),
+    };
+    await tick(state, '26.13.1');
+    expect(sent).toEqual([]);
   });
 
   it('NodeDrift_OnceInstalled_ClearsSilentlyAndTheSameDriftAlertsAfresh', async () => {
@@ -111,8 +126,7 @@ describe('Node drift on a scheduled tick', { tags: ['unit'] }, () => {
     await tick(state, '26.13.1');
     await tick(state, '26.14.0');
     expect(sent).toHaveLength(1);
-    expect(state.lastNodeDriftFingerprint).toBeUndefined();
-    expect(state.lastNodeDriftNotifiedAt).toBeUndefined();
+    expect(state).toEqual({ consecutiveFailures: 0 });
 
     await tick(state, '26.13.1');
     expect(sent).toHaveLength(2);

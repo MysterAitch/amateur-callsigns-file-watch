@@ -13,8 +13,49 @@ import { isPlainObject } from './json-shape.ts';
 
 export type PackageCheck =
   | { state: 'match'; devOmitted: boolean }
-  | { state: 'differs'; problems: readonly string[] }
+  // `install` is about the install as a whole, and `differences` about single
+  // packages. Never both empty.
+  | { state: 'differs'; install: readonly InstallProblem[]; differences: readonly PackageDifference[] }
   | { state: 'unknown'; reason: string };
+
+export interface InstallProblem {
+  kind: 'absent' | 'unfinished' | 'unusable';
+  text: string;
+}
+
+// What each kind of difference is called where they are counted, in that order.
+const MEANINGS = {
+  version: 'at another version',
+  missing: 'missing',
+  leftover: 'left over',
+  unreadable: 'unreadable',
+  archive: 'from another archive',
+} as const;
+
+export interface PackageDifference {
+  kind: keyof typeof MEANINGS;
+  // The path of package names under node_modules.
+  name: string;
+  installed?: string;
+  wanted?: string;
+  // The mirror runs none of it. See `developmentOnly`.
+  development: boolean;
+  text: string;
+}
+
+// Every difference as one line of text, the install as a whole first.
+export function problemLines(check: PackageCheck & { state: 'differs' }): string[] {
+  return [...check.install, ...check.differences].map(({ text }) => text);
+}
+
+// "2 at another version, 1 missing".
+export function countByMeaning(differences: readonly PackageDifference[]): string {
+  return Object.entries(MEANINGS)
+    .map(([kind, meaning]) => ({ meaning, count: differences.filter((difference) => difference.kind === kind).length }))
+    .filter(({ count }) => count > 0)
+    .map(({ meaning, count }) => `${count} ${meaning}`)
+    .join(', ');
+}
 
 interface LockEntry {
   version?: string;
@@ -105,6 +146,19 @@ function versionOnDisk(root: string, key: string): InstalledVersion {
   }
 }
 
+// Does the mirror run none of this package? Only where npm says so: `dev` marks
+// a package that is strictly a development one, and `devOptional` one that the
+// mirror's own packages may use too. Whatever sits inside a package the mirror
+// does run is found before the copy that package should get, so its own mark is
+// not enough. Anything doubtful counts as run by the mirror, and is reported.
+function developmentOnly(key: string, entry: LockEntry, locked: ReadonlyMap<string, LockEntry>): boolean {
+  if (!entry.dev) return false;
+  for (let end = key.lastIndexOf('/node_modules/'); end > 0; end = key.lastIndexOf('/node_modules/', end - 1)) {
+    if (locked.get(key.slice(0, end))?.dev === false) return false;
+  }
+  return true;
+}
+
 export function checkInstalledPackages(root: string): PackageCheck {
   let lockfile: Lockfile | null;
   try {
@@ -118,7 +172,7 @@ export function checkInstalledPackages(root: string): PackageCheck {
   const locked = lockfile.packages;
 
   if (!fs.existsSync(path.join(root, 'node_modules'))) {
-    return { state: 'differs', problems: ['node_modules is missing'] };
+    return { state: 'differs', install: [{ kind: 'absent', text: 'node_modules is missing' }], differences: [] };
   }
 
   // A hidden lockfile that is there but unusable is an unfinished install too:
@@ -130,34 +184,38 @@ export function checkInstalledPackages(root: string): PackageCheck {
     hidden = null;
   }
 
-  // About the install as a whole, and listed first: a report shows only the first
-  // few problems.
-  const overall: string[] = [];
-  const problems: string[] = [];
+  const install: InstallProblem[] = [];
+  const differences: PackageDifference[] = [];
   // Reported rather than skipped: one odd entry must not switch the check off.
-  if (lockfile.unusable) overall.push('package-lock.json lists a package with an unusable name or version');
-  const missingDev: string[] = [];
+  if (lockfile.unusable) install.push({ kind: 'unusable', text: 'package-lock.json lists a package with an unusable name or version' });
+  const missingDev: PackageDifference[] = [];
   let devPresent = 0;
   for (const [key, entry] of locked) {
     const name = key.slice('node_modules/'.length);
     const installed = versionOnDisk(root, key);
     const wanted = `the lockfile has ${entry.version ?? 'it'}`;
+    const about = { name, wanted: entry.version, development: developmentOnly(key, entry, locked) };
     if (installed.state === 'absent') {
       if (entry.optional) continue;
-      const problem = `${name} is not installed, ${wanted}`;
-      if (entry.dev) missingDev.push(problem);
-      else problems.push(problem);
+      const missing: PackageDifference = { ...about, kind: 'missing', text: `${name} is not installed, ${wanted}` };
+      if (entry.dev) missingDev.push(missing);
+      else differences.push(missing);
       continue;
     }
     if (entry.dev && !entry.optional) devPresent += 1;
     if (installed.state === 'unreadable') {
-      problems.push(`${name} is unreadable, ${wanted}`);
+      differences.push({ ...about, kind: 'unreadable', text: `${name} is unreadable, ${wanted}` });
     } else if (entry.version !== undefined && installed.version !== entry.version) {
-      problems.push(`${name} is ${installed.version}, ${wanted}`);
+      differences.push({ ...about, kind: 'version', installed: installed.version, text: `${name} is ${installed.version}, ${wanted}` });
     } else {
       const from = hidden?.packages.get(key)?.integrity;
       if (from !== undefined && entry.integrity !== undefined && from !== entry.integrity) {
-        problems.push(`${name} ${installed.version} was installed from a different archive than the lockfile names`);
+        differences.push({
+          ...about,
+          kind: 'archive',
+          installed: installed.version,
+          text: `${name} ${installed.version} was installed from a different archive than the lockfile names`,
+        });
       }
     }
   }
@@ -165,18 +223,30 @@ export function checkInstalledPackages(root: string): PackageCheck {
   // No development package at all is an `--omit=dev` install, which is complete
   // as it stands. Some but not all is an install that is missing something.
   const devOmitted = missingDev.length > 0 && devPresent === 0;
-  if (!devOmitted) problems.push(...missingDev);
+  if (!devOmitted) differences.push(...missingDev);
 
   if (hidden === null) {
-    overall.push(`the last install did not finish (${HIDDEN_LOCKFILE} is missing)`);
+    install.push({ kind: 'unfinished', text: `the last install did not finish (${HIDDEN_LOCKFILE} is missing)` });
   } else {
-    if (hidden.unusable) overall.push(`${HIDDEN_LOCKFILE} lists a package with an unusable name or version`);
+    if (hidden.unusable) install.push({ kind: 'unusable', text: `${HIDDEN_LOCKFILE} lists a package with an unusable name or version` });
     for (const [key, entry] of hidden.packages) {
       if (locked.has(key) || entry.optional) continue;
-      problems.push(`${key.slice('node_modules/'.length)} is installed but is not in the lockfile`);
+      const name = key.slice('node_modules/'.length);
+      // The lockfile cannot say what a leftover was for; npm's own record of the
+      // install can.
+      differences.push({
+        kind: 'leftover',
+        name,
+        installed: entry.version,
+        development: developmentOnly(key, entry, locked),
+        text: `${name} is installed but is not in the lockfile`,
+      });
     }
   }
 
-  const all = [...overall, ...problems.sort()];
-  return all.length > 0 ? { state: 'differs', problems: all } : { state: 'match', devOmitted };
+  if (install.length === 0 && differences.length === 0) return { state: 'match', devOmitted };
+  // In order of code unit, whatever the locale: the order is part of a drift
+  // alert's fingerprint.
+  differences.sort((a, b) => (a.text < b.text ? -1 : a.text > b.text ? 1 : 0));
+  return { state: 'differs', install, differences };
 }

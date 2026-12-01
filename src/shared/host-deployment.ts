@@ -8,7 +8,7 @@ export const STATE_FILE = '.notify-state.json';
 export const SERVICE_USER = 'callsign-data-mirror';
 
 // Where to read what to do on the host: the README section with this heading.
-// The status report and the dependency alert give no command themselves, because
+// The status report and the alerts (alerts.ts) give no command themselves, because
 // an operator there is root, the service user can change this code, and so its
 // text is no place for root to take commands from. The README is read on GitHub.
 export const WHAT_TO_DO = 'What to do: the README section "Check the host and install updates", read on GitHub.';
@@ -16,6 +16,16 @@ export const WHAT_TO_DO = 'What to do: the README section "Check the host and in
 // The zone the schedule is written for. The slots are read in the runner's own
 // local time, so a host set to anything else fetches at other times than these.
 export const REQUIRED_TIME_ZONE = 'Europe/London';
+
+// A moment as a person reads it, in a named zone and saying which: "Tue 1 Dec
+// 2026 18:00 GMT". Throws for a zone or a moment that is not one.
+export function formatTime(date: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+    timeZoneName: 'short',
+  }).format(date).replaceAll(',', '');
+}
 
 // The zone this process reads local time in: its TZ if set, else the host's.
 // On 2026-09-22 a publication was fetched at 13:45 UTC during summer time, which
