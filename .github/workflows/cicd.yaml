@@ -451,7 +451,7 @@ jobs:
           pattern: coverage-blob-*
           merge-multiple: true
           path: .vitest-reports
-      - run: npx vitest --merge-reports --coverage --reporter=default --reporter=json --outputFile=.vitest-reports/merged-results.json --coverage.reporter=text --coverage.reporter=json-summary --coverage.reporter=json
+      - run: npx vitest --merge-reports=.vitest-reports --coverage --reporter=default --reporter=json --outputFile=.vitest-reports/merged-results.json --coverage.reporter=text --coverage.reporter=json-summary --coverage.reporter=json
       # Fetch the latest successful main run's baseline artefact (read-only,
       # default token) so the summary shows DELTAS vs main — the change is the
       # interesting figure, not the raw number. Best-effort: a missing baseline

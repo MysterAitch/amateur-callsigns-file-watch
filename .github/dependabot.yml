@@ -20,6 +20,14 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # The vitest packages peer on each other's exact version, so a PR that moves
+    # one alone fails to resolve (PR 1078 and 1080 both did). One group means
+    # one PR that moves them together.
+    groups:
+      vitest:
+        patterns:
+          - "vitest"
+          - "@vitest/*"
   # Covers Dev Container Features only, not the image, which is a major tag
   # (node:XX-bookworm) and so moves by itself. Nothing here covers Node: its exact
   # version is .nvmrc, kept current by node-pin.yml, and a new MAJOR is changed by
