@@ -129,7 +129,7 @@ describe('the reminder for a publication that is not live', { tags: ['unit'] }, 
     const message = reminder({ count: 1, oldestSubject: 'Update amateur callsigns CSV (Ofcom updated: 2026-09-22)' }, 75);
 
     expect(message.title).toBe('Publication not live, day 3 on mirror-one');
-    expect(message.body).toMatch(/^An Ofcom publication fetched 3 days 3 hours ago has not been merged\.\n/);
+    expect(message.body).toMatch(/^An Ofcom publication is not on the main branch, 3 days 3 hours after it was fetched\.\n/);
     expect(message.body).toContain('"Update amateur callsigns CSV (Ofcom updated: 2026-09-22)"');
     expect(message.body).toMatch(/Fetched Tue 22 Sept? 17:00 BST\./);
   });
@@ -145,7 +145,7 @@ describe('the reminder for a publication that is not live', { tags: ['unit'] }, 
     const message = reminder({ count: 3, oldestSubject: 'the oldest publication' }, 240);
 
     expect(message.title).toBe('Publication not live, day 10 on mirror-one');
-    expect(message.body).toMatch(/^3 Ofcom publications have not been merged, the oldest after 10 days\.\n/);
+    expect(message.body).toMatch(/^3 Ofcom publications are not on the main branch, the oldest 10 days after it was fetched\.\n/);
     expect(message.body).toContain('"the oldest publication"');
   });
 });

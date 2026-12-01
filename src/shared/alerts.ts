@@ -16,8 +16,8 @@ import { REQUIRED_TIME_ZONE, formatTime } from './host-deployment.ts';
 //  - No commands. The reader is an administrator and whoever controls the service
 //    user can change this text, so commands are read from the README on GitHub.
 //  - Links are constants. Nothing read on the host goes into one.
-//  - Whatever was read on the host, or came from git or a remote page, is cleaned
-//    and cut short before it is quoted.
+//  - Whatever was read on the host, or came from git or a remote page, is cleaned,
+//    cut short, and left with nothing a phone would make a link of.
 
 const REPOSITORY = 'https://github.com/MysterAitch/amateur-callsigns-file-watch';
 const PULL_REQUESTS = `${REPOSITORY}/pulls`;
@@ -156,7 +156,7 @@ export function hostLabel(name: string): string {
   // The part before the first dot, unless that is a number: an address has no
   // part that is a name.
   const first = plain.split('.')[0];
-  const label = /^[0-9]*$/.test(first) ? plain : first;
+  const label = /^[0-9]*$/.test(first) ? plain.replaceAll('.', '-') : first;
   if (!/[A-Za-z0-9]/.test(label)) return 'unnamed host';
   return label.length > MAX_HOST_LENGTH ? `${label.slice(0, MAX_HOST_LENGTH - 3)}...` : label;
 }
@@ -189,15 +189,37 @@ export function storedTime(value: unknown): Date | null {
   return date === null || Number.isNaN(date.getTime()) ? null : date;
 }
 
-// Text from elsewhere, safe to quote.
+// Breaks whatever a phone would make a link of, so that it shows as broken. A
+// name ending in one of the file extensions here is left whole: none is a
+// top-level domain. The characters in the second pattern are other scripts' dots,
+// which an address may be written with.
+function unlinked(text: string): string {
+  return text
+    .replaceAll('://', '[:]//')
+    .replace(/[。．｡]/g, '.')
+    .replace(/(?<=\S)\.(?=\p{L})(?!(?:csv|json|js|ts)(?![\p{L}\p{N}_-])(?![./]\p{L}))/gu, '[.]')
+    .replace(/\d+(?:\.\d+){3,}/g, (address) => address.replaceAll('.', '[.]'));
+}
+
+// Text from elsewhere, safe to quote. Cleaned first, so that nothing invisible
+// hides a link from being broken.
 function quoted(text: string, maxLength: number): string {
-  return cleanText(text, maxLength) || '(nothing given)';
+  return cleanText(unlinked(cleanText(text, Number.POSITIVE_INFINITY)), maxLength) || '(nothing given)';
 }
 
 // The same, ending a sentence.
 function quotedLast(text: string, maxLength: number): string {
   const line = quoted(text, maxLength);
   return /[.!?]$/.test(line) ? line : `${line}.`;
+}
+
+// Why something failed. Node's message for a command that failed is the command,
+// with its arguments, and then what it printed: only the last is the reason.
+function reason(text: string): string {
+  const at = text.indexOf('Command failed:');
+  if (at < 0) return quotedLast(text, 200);
+  const printed = text.slice(at).split('\n').slice(1).map((line) => line.trim());
+  return quotedLast(printed.find((line) => /^(?:fatal|error):/i.test(line)) ?? 'a command failed and gave no reason', 200);
 }
 
 function plural(count: number, unit: string): string {
@@ -207,9 +229,9 @@ function plural(count: number, unit: string): string {
 // What an operator must not do while the mirror is fetching.
 function notDuringAFetch(now: Date): string {
   const open = fetchWindowAt(now);
-  if (open !== null) return `It is fetching now: wait until ${clock(open.closesAt)}.`;
+  if (open !== null) return `A fetch window is open until ${alertTime(open.closesAt)}: wait until it closes.`;
   const next = nextFetchWindow(now);
-  return `Not during a fetch: the next is ${alertTime(next.opensAt)} to ${clock(next.closesAt)}.`;
+  return `Not while a fetch window is open: the first after this was sent is ${alertTime(next.opensAt)} to ${clock(next.closesAt)}.`;
 }
 
 const TICK_MINUTES = 5;
@@ -219,7 +241,7 @@ function nextTry(now: Date): string {
   const open = fetchWindowAt(now);
   const next = `from ${alertTime(nextFetchWindow(now).opensAt)}`;
   return open !== null && open.closesAt.getTime() - now.getTime() >= TICK_MINUTES * 60_000
-    ? `It tries again by itself every ${TICK_MINUTES} minutes until ${clock(open.closesAt)}, then ${next}.`
+    ? `It tries again by itself every ${TICK_MINUTES} minutes until ${alertTime(open.closesAt)}, then ${next}.`
     : `It tries again by itself ${next}.`;
 }
 
@@ -227,6 +249,8 @@ interface Wording {
   // What the capitals in the title stand for this time.
   titleAs?: string;
   priority?: AlertPriority;
+  // Where it leads, if not where this kind of alert usually does.
+  link?: (typeof ALERTS)[AlertKind]['link'];
   happened: readonly string[];
   effect: string;
   action: readonly string[];
@@ -235,13 +259,14 @@ interface Wording {
 
 function write(kind: AlertKind, context: AlertContext, wording: Wording): Alert {
   const entry: AlertEntry = ALERTS[kind];
+  const link = wording.link ?? entry.link;
   const body = [
     wording.happened.join('\n'),
     wording.effect,
     wording.action.join(' '),
     ...(wording.since === undefined ? [] : [wording.since]),
-    `Machine: ${context.host}.${context.commit === null ? '' : ` Commit: ${context.commit}.`}`,
-    `Tap for ${entry.link === PULL_REQUESTS ? 'the pull requests' : 'the steps'} on GitHub.`,
+    `Machine: ${context.host}.${context.commit === null ? '' : ` Commit: ${context.commit}.`} Sent ${alertTime(context.now)}.`,
+    `Tap for ${link === PULL_REQUESTS ? 'the pull requests' : 'the steps'} on GitHub.`,
   ].join('\n');
   const button = entry.button;
   return {
@@ -249,7 +274,7 @@ function write(kind: AlertKind, context: AlertContext, wording: Wording): Alert 
     priority: wording.priority ?? entry.priority,
     title: `${wording.titleAs ?? entry.title} on ${context.host}`.slice(0, MAX_TITLE_LENGTH),
     body: body.length > MAX_BODY_LENGTH ? `${body.slice(0, MAX_BODY_LENGTH - 3)}...` : body,
-    link: entry.link,
+    link,
     ...(button === undefined ? {} : { actions: `view, ${button[0]}, ${button[1]}` }),
   };
 }
@@ -259,11 +284,13 @@ function firstSeen(date: Date | null): string | undefined {
 }
 
 // What is sent where an alert cannot be written: less, rather than nothing.
-export function fallbackAlert(kind: AlertKind, context: AlertContext): Alert {
+export function fallbackAlert(kind: AlertKind, context: AlertContext, priority: AlertPriority): Alert {
   return write(kind, context, {
+    priority,
+    titleAs: ALERTS[kind].title.replace(/, day N$| DATE$/, ''),
     happened: ['The details of this alert could not be written.'],
-    effect: 'The mirror itself goes on.',
-    action: ['Look at the host when you can.'],
+    effect: 'Whether the mirror still works is not known here.',
+    action: [{ low: 'Look when you can.', default: 'Look within two days.', high: 'Look today.' }[priority]],
   });
 }
 
@@ -275,7 +302,7 @@ export function serviceFilesAlert(context: AlertContext, names: readonly string[
   return write('service-files', context, {
     happened: [
       `${plural(names.length, 'systemd file')} on the host ${names.length === 1 ? 'is' : 'are'} not the ${names.length === 1 ? 'one' : 'ones'} merged on GitHub.`,
-      quotedLast(names.join(', '), 160),
+      `${names.join(', ')}.`,
     ],
     effect: 'The mirror still runs, on the files it has.',
     action: ['Nothing urgent: reinstall them when convenient.', notDuringAFetch(context.now)],
@@ -283,25 +310,34 @@ export function serviceFilesAlert(context: AlertContext, names: readonly string[
   });
 }
 
+const ARCHIVE = 'archive/';
+
 export function localChangesAlert(
   context: AlertContext,
-  files: { changed: readonly string[]; untracked: readonly string[] },
+  files: { changed: readonly string[]; untracked: readonly string[]; staged: readonly string[] },
   seen: Date | null,
 ): Alert {
-  const names = [...files.changed, ...files.untracked];
-  const shown = names.slice(0, 3).map((name) => quoted(name, 60));
-  const more = names.length - shown.length;
+  const all = [...files.changed, ...files.untracked, ...files.staged];
+  // Added files under archive/, which nothing else may hold, and any change there.
+  const archived = all.filter((name) => name.startsWith(ARCHIVE));
+  const shown = [...archived, ...all.filter((name) => !name.startsWith(ARCHIVE))].slice(0, 3).map((name) => quoted(name, 60));
+  const more = all.length - shown.length;
   const counts = [
     ...(files.changed.length > 0 ? [`${files.changed.length} changed`] : []),
     ...(files.untracked.length > 0 ? [`${files.untracked.length} new`] : []),
+    ...(files.staged.length > 0 ? [`${files.staged.length} staged`] : []),
   ].join(', ');
   return write('local-changes', context, {
     happened: [
-      `${plural(names.length, 'file')} in the checkout ${names.length === 1 ? 'is' : 'are'} not as merged on GitHub: ${counts}.`,
+      `${plural(all.length, 'file')} in the checkout ${all.length === 1 ? 'is' : 'are'} not as merged on GitHub: ${counts}.`,
       `${shown.join(', ')}${more > 0 ? `, and ${more} more` : ''}.`,
     ],
-    effect: 'The mirror still fetches. Updates from GitHub stop if one of them changes the same file.',
-    action: ['Nothing urgent: find out where they came from when convenient.'],
+    effect: archived.length > 0
+      ? `${archived.length} ${archived.length === 1 ? 'is' : 'are'} under archive, and may be the only copy of a publication.`
+      : 'The mirror still fetches. Updates from GitHub stop if one of them changes the same file.',
+    action: archived.length > 0
+      ? ['Look today, and keep a copy before changing anything.']
+      : ['Nothing urgent: find out where they came from when convenient.'],
     since: firstSeen(seen),
   });
 }
@@ -311,23 +347,34 @@ export interface PackageProblem {
   install: ReadonlyArray<'absent' | 'unfinished' | 'unusable'>;
   // Only packages the mirror uses.
   packages: ReadonlyArray<{ kind: 'version' | 'missing' | 'leftover' | 'unreadable' | 'archive'; name: string; installed?: string; wanted?: string }>;
-  // Their counts by meaning, as words.
+  // The counts by meaning, as words, of all but the leftovers.
   counts: string;
 }
 
 function describePackage({ kind, name, installed, wanted }: PackageProblem['packages'][number]): string {
   const label = quoted(name, 60);
+  // A version's last part is free text, as far as it can be.
+  const from = quoted(installed ?? 'unknown', 40);
+  const to = quoted(wanted ?? 'any version', 40);
   switch (kind) {
-    case 'version': return `${label} from ${installed ?? 'unknown'} to ${wanted ?? 'unknown'}`;
-    case 'missing': return `${label} missing (${wanted ?? 'any version'} wanted)`;
-    case 'unreadable': return `${label} unreadable (${wanted ?? 'any version'} wanted)`;
-    case 'archive': return `${label} ${installed ?? ''} from another archive`;
-    case 'leftover': return `${label} left over`;
+    case 'version': return `${label} from ${from} to ${to}`;
+    case 'missing': return `${label} missing (${to} wanted)`;
+    case 'unreadable': return `${label} unreadable (${to} wanted)`;
+    case 'archive': return `${label} ${from} from another archive`;
+    case 'leftover': return label;
   }
 }
 
+function listed(packages: PackageProblem['packages'], separator: string): string {
+  const shown = packages.slice(0, 3).map(describePackage);
+  const more = packages.length - shown.length;
+  return `${shown.join(separator)}${more > 0 ? `, and ${more} more` : ''}`;
+}
+
 export function packagesAlert(context: AlertContext, problem: PackageProblem, seen: Date | null): Alert {
-  const { install, packages } = problem;
+  const { install } = problem;
+  const packages = problem.packages.filter(({ kind }) => kind !== 'leftover');
+  const leftovers = problem.packages.filter(({ kind }) => kind === 'leftover');
   const absent = install.includes('absent');
   const happened: string[] = [];
   if (absent) happened.push('The installed packages are missing.');
@@ -339,19 +386,24 @@ export function packagesAlert(context: AlertContext, problem: PackageProblem, se
         ? `1 package the mirror uses differs from the one merged on GitHub: ${problem.counts}.`
         : `${packages.length} packages the mirror uses differ from the ones merged on GitHub: ${problem.counts}.`,
     );
-    const shown = packages.slice(0, 3).map(describePackage);
-    const more = packages.length - shown.length;
-    happened.push(`${shown.join('; ')}${more > 0 ? `, and ${more} more` : ''}.`);
+    happened.push(`${listed(packages, '; ')}.`);
+  }
+  if (leftovers.length > 0) {
+    happened.push(
+      `${plural(leftovers.length, 'package')} ${leftovers.length === 1 ? 'is' : 'are'} left over from an earlier install, ` +
+      `and the mirror may still load ${leftovers.length === 1 ? 'it' : 'them'}: ${listed(leftovers, ', ')}.`,
+    );
   }
 
   const mayFail = install.length > 0 || packages.some(({ kind }) => kind === 'missing' || kind === 'unreadable');
   return write('packages', context, {
     happened,
-    effect: absent
+    effect: `${absent
       ? 'The next run cannot start without them.'
-      : mayFail ? 'The mirror may fail at its next run.' : 'The mirror still runs, on the packages it has.',
+      : mayFail ? 'The mirror may fail at its next run.' : 'The mirror still runs, on the packages it has.'
+    } Whether this is a security matter is not known here.`,
     action: [
-      mayFail ? 'Install before the next fetch.' : 'Nothing urgent: install when convenient.',
+      mayFail ? 'Install before the next fetch window.' : 'Nothing urgent: install when convenient.',
       notDuringAFetch(context.now),
     ],
     since: firstSeen(seen),
@@ -388,8 +440,8 @@ const GIT_WORDING: Record<GitAlertKind, { happened: string; effect: string; acti
   },
   'git-rebase': {
     happened: 'A new publication could not be put on top of the latest changes from GitHub.',
-    effect: 'The publication is saved on the host. It was sent to GitHub anyway; another alert says if that failed too.',
-    action: 'Look today: it is not tried again until the next publication.',
+    effect: 'The publication is saved in git on the host. What was sent to GitHub may not hold it.',
+    action: 'Put it right today: nothing does so by itself. Do not wait for a reminder.',
   },
   'git-push': {
     happened: 'A new publication could not be sent to GitHub.',
@@ -407,7 +459,7 @@ export function gitAlert(context: AlertContext, kind: GitAlertKind, message: str
     ? ['If a publication is waiting to be merged, merging it clears this.']
     : [];
   return write(kind, context, {
-    happened: [happened, `Git says: ${quotedLast(message, 200)}`],
+    happened: [happened, `Git says: ${reason(message)}`],
     effect,
     action: [...waiting, action],
     since: firstSeen(seen),
@@ -432,14 +484,14 @@ export function heldAlert(
     priority,
     happened: [
       held.count === 1
-        ? `An Ofcom publication fetched ${wait} ago has not been merged.`
-        : `${held.count} Ofcom publications have not been merged, the oldest after ${wait}.`,
+        ? `An Ofcom publication is not on the main branch, ${wait} after it was fetched.`
+        : `${held.count} Ofcom publications are not on the main branch, the oldest ${wait} after it was fetched.`,
       `${held.count === 1 ? 'It' : 'The oldest'} is "${quoted(held.oldestSubject, 100)}".`,
     ],
     effect: `The site does not show ${held.count === 1 ? 'it' : 'them'}. The host has the data.`,
     action: [
-      `Look ${priority === 'high' ? 'today' : 'within two days'} at its pull request: its checks may be failing, or auto-merge may never have been enabled.`,
-      `This repeats every ${repeatHours} hours until it is merged.`,
+      `Look ${priority === 'high' ? 'today' : 'within two days'}. It may be waiting in a pull request, or it was never pushed.`,
+      `This repeats every ${repeatHours} hours until it is on the main branch.`,
     ],
     since: `Fetched ${alertTime(held.oldestAuthoredAt)}.`,
   });
@@ -450,7 +502,7 @@ export interface NewData {
   ofcomDate?: string;
   records: number;
   changes?: { since: string; added: number; removed: number; changed: number; examplesAdded: readonly string[] };
-  landing: 'pushed' | 'push-failed' | 'not-committed';
+  landing: 'pushed' | 'rebase-failed' | 'push-failed' | 'not-committed';
 }
 
 export function newDataAlert(context: AlertContext, data: NewData): Alert {
@@ -472,11 +524,20 @@ export function newDataAlert(context: AlertContext, data: NewData): Alert {
         effect: 'It is on GitHub, and reaches the site once its pull request is merged.',
         action: ['Nothing to do: the pull request opens and merges by itself. A reminder follows if it has not within a day.'],
       },
+      // A push after a rebase that stopped part way succeeds, and sends main's own
+      // commit: a push that worked says nothing here.
+      'rebase-failed': {
+        link: ALERTS['git-rebase'].link,
+        effect: 'It is saved in git on the host. What was sent to GitHub may not hold it, and the site does not show it.',
+        action: ['Put it right today: nothing does so by itself. Do not wait for a reminder.'],
+      },
       'push-failed': {
+        link: ALERTS['git-push'].link,
         effect: 'It is saved on the host but is not on GitHub, so the site does not show it.',
         action: ['Send it today: it is not tried again until the next publication. The alert about git says why.'],
       },
       'not-committed': {
+        link: ALERTS['local-changes'].link,
         effect: 'It is in the checkout, but was not committed.',
         action: ['Look today: nothing else will send it to GitHub.'],
       },
@@ -528,7 +589,7 @@ export function runFailedAlert(context: AlertContext, streak: Streak): Alert {
   return write(kind, context, {
     happened: [
       `The run that checks Ofcom for new data failed${streak.failures === 1 ? '' : `, ${times} in a row`}.`,
-      `Reason: ${quotedLast(streak.reason, 200)}`,
+      `Reason: ${reason(streak.reason)}`,
     ],
     effect: 'The archive and the site still hold the last good data.',
     action: [FAILURE_ACTION[kind], nextTry(context.now)],
@@ -536,12 +597,32 @@ export function runFailedAlert(context: AlertContext, streak: Streak): Alert {
   });
 }
 
-export function recoveredAlert(context: AlertContext, streak: Omit<Streak, 'reason'>): Alert {
+// What may have been left behind by a streak of failures. A run works again, and
+// finds nothing new, when the publication a failed commit left is in the checkout.
+export interface LeftBehind {
+  // Files under archive/ that are not committed, or null where git cannot say.
+  uncommitted: number | null;
+  // Whether a commit or a push failed, in the streak or in the run that ended it.
+  gitFailed: boolean;
+}
+
+export function recoveredAlert(context: AlertContext, streak: Omit<Streak, 'reason'>, left: LeftBehind): Alert {
   const failures = Number.isSafeInteger(streak.failures) ? plural(streak.failures, 'failure') : 'many failures';
+  const { uncommitted, gitFailed } = left;
+  const doubt = uncommitted === null
+    ? 'Whether a publication was left uncommitted could not be read.'
+    : uncommitted > 0
+      ? `${plural(uncommitted, 'file')} under archive ${uncommitted === 1 ? 'is' : 'are'} not committed, and may be the only copy of a publication.`
+      : gitFailed ? 'A commit or a push may have failed, so a publication may not have reached GitHub.' : null;
   return write('recovered', context, {
     happened: [`The run that checks Ofcom for new data worked, after ${failures}${streak.failures === 1 ? '' : ' in a row'}.`],
-    effect: 'New data is being looked for again.',
-    action: ['Nothing to do.'],
+    ...(doubt === null
+      ? { effect: 'New data is being looked for again.', action: ['Nothing to do.'] }
+      : {
+          link: uncommitted === 0 ? ALERTS['git-push'].link : ALERTS['local-changes'].link,
+          effect: doubt,
+          action: ['Look today: check that everything under archive is committed, and that GitHub has it. Keep a copy before changing anything.'],
+        }),
     since: streak.lastSuccess === null ? undefined : `Before that it last worked ${alertTime(streak.lastSuccess)}.`,
   });
 }

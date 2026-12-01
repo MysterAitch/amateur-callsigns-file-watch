@@ -1,9 +1,20 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
+import axios from 'axios';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { dataBranchName, detectHeldPublications, gitCommitAndPush, tryFastForwardPull } from './scheduled-run.ts';
+import {
+  dataBranchName,
+  detectHeldPublications,
+  detectWorkingTreeDrift,
+  gitCommitAndPush,
+  handleDrift,
+  handleFailure,
+  handleSuccess,
+  tryFastForwardPull,
+  type NotifyState,
+} from './scheduled-run.ts';
 import { DIRS } from './shared/constants.ts';
 import { FILES } from './sources/ofcom-amateur/constants.ts';
 
@@ -207,6 +218,190 @@ describe('fetch-host convergence after PR merge', { tags: ['unit'] }, () => {
 
     expect(pull.success).toBe(true);
     expect(git(clone, 'rev-parse', 'HEAD')).toBe(git(origin, 'rev-parse', 'refs/heads/main'));
+  });
+});
+
+// What a person is told when git stops part way with a publication, and whether
+// the README's steps, as published, put it right. Each state is made by the
+// runner itself in throwaway repositories, and the post is intercepted.
+describe('a publication git stopped part way with', { tags: ['unit'] }, () => {
+  const KEY = '2026-07-06';
+  let sent: Array<{ title: string; click: string; body: string }>;
+  let readme: string;
+
+  beforeEach(() => {
+    sent = [];
+    readme = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'README.md'), 'utf8').replace(/\r\n/g, '\n');
+    vi.stubEnv('NTFY_TOPIC_URL', 'https://ntfy.example.com/topic');
+    vi.spyOn(axios, 'post').mockImplementation((_url, body, config) => {
+      const headers = config?.headers as Record<string, string>;
+      sent.push({ title: headers.Title, click: headers.Click, body: String(body) });
+      return Promise.resolve({});
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  const result = (wasNewArchiveEntry: boolean): Parameters<typeof handleSuccess>[1] =>
+    ({ archiveKey: KEY, wasNewArchiveEntry, recordCount: 10 });
+
+  // Runs the git commands of the code block that follows `lead` in the README, as
+  // they are written there, with the date filled in.
+  function runReadmeSteps(lead: string): void {
+    const at = readme.indexOf(lead);
+    expect(at, lead).toBeGreaterThan(0);
+    const block = /```bash\n([\s\S]*?)```/.exec(readme.slice(at))?.[1] ?? '';
+    const commands = [...block.matchAll(/^\s*mirror git (.+?)(?:\s+#.*)?$/gm)].map(([, command]) => command);
+    expect(commands.length, lead).toBeGreaterThan(1);
+    for (const command of commands) {
+      expect(command).not.toMatch(/--force|-f\b|\+/);
+      git(clone, ...[...command.replaceAll('YYYY-MM-DD', KEY).matchAll(/"([^"]*)"|(\S+)/g)].map(([, quotedWords, word]) => quotedWords ?? word));
+    }
+  }
+
+  // Main moves on with other content in a file every publication rewrites.
+  function conflictOnOriginMain(): string {
+    const dev = path.join(tmpRoot, 'conflicting');
+    execFileSync('git', ['clone', origin, dev], { stdio: 'pipe' });
+    git(dev, 'config', 'user.name', 'Dev');
+    git(dev, 'config', 'user.email', 'dev@test.invalid');
+    fs.writeFileSync(path.join(dev, FILES.latestRawCsv), 'something else\n');
+    git(dev, 'commit', '-am', 'main moved');
+    git(dev, 'push', 'origin', 'main');
+    return dev;
+  }
+
+  it('RebaseConflict_WhenThePushOfTheWrongCommitSucceeds_IsNotAnnouncedAsOnGitHub', async () => {
+    conflictOnOriginMain();
+    simulatePublication(clone, KEY);
+    const outcome = gitCommitAndPush('a publication', KEY);
+
+    // The state this is about: git says the push worked, and the entry is not in it.
+    expect(outcome).toMatchObject({ committed: true, pushed: true, rebaseFailed: true });
+    expect(git(origin, 'ls-tree', '-r', '--name-only', `data/${KEY}`)).not.toContain(`archive/${KEY}`);
+    expect(detectHeldPublications()).toBeNull();
+
+    await handleSuccess({ consecutiveFailures: 0 }, result(true), outcome);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body).not.toMatch(/It is on GitHub|Nothing to do|A reminder follows/);
+    expect(sent[0].body).toContain('Put it right today');
+    expect(sent[0].body).toContain('Do not wait for a reminder.');
+    expect(sent[0].click).toContain('#git-is-failing');
+  });
+
+  it('RebaseConflict_FollowingTheReadme_ReachesGitHubAndTheHostConverges', () => {
+    const dev = conflictOnOriginMain();
+    simulatePublication(clone, KEY);
+    gitCommitAndPush('a publication', KEY);
+
+    runReadmeSteps('A rebase that stopped part way');
+    expect(git(clone, 'status', '-sb')).toMatch(/^## main\.\.\.origin\/main \[ahead 1/);
+    expect(git(origin, 'ls-tree', '-r', '--name-only', `data/${KEY}-recovered`)).toContain(`archive/${KEY}/raw.csv`);
+
+    // Why the steps use another name: the obvious push is refused.
+    expect(() => git(clone, 'push', 'origin', `HEAD:refs/heads/data/${KEY}`)).toThrow(/rejected/);
+
+    // The conflict, settled in an ordinary clone as the README says: main merged
+    // into the branch, with the publication's own files kept.
+    git(dev, 'fetch', 'origin');
+    git(dev, 'checkout', `data/${KEY}-recovered`);
+    expect(() => git(dev, 'merge', 'origin/main')).toThrow();
+    git(dev, 'checkout', '--ours', '--', FILES.latestRawCsv);
+    git(dev, 'add', FILES.latestRawCsv);
+    git(dev, 'commit', '-m', 'main merged in');
+    git(dev, 'push', 'origin', 'HEAD');
+    git(dev, 'checkout', 'main');
+    git(dev, 'merge', '--no-ff', '-m', 'Merge the pull request', `data/${KEY}-recovered`);
+    git(dev, 'push', 'origin', 'main');
+
+    // The sweep deletes a branch with nothing on it that main lacks.
+    expect(git(origin, 'rev-list', `main..data/${KEY}`)).toBe('');
+    expect(tryFastForwardPull().success).toBe(true);
+    expect(detectHeldPublications()).toEqual({ count: 0 });
+  });
+
+  it('CommitFailure_WhenTheNextRunWorks_IsNotAnnouncedAsNothingToDo', async () => {
+    const hook = path.join(clone, '.git', 'hooks', 'pre-commit');
+    fs.mkdirSync(path.dirname(hook), { recursive: true });
+    fs.writeFileSync(hook, '#!/bin/sh\necho refused >&2\nexit 1\n', { mode: 0o755 });
+    simulatePublication(clone, KEY);
+    const state: NotifyState = { consecutiveFailures: 0 };
+    let failure: unknown;
+    try {
+      gitCommitAndPush('a publication', KEY);
+    } catch (err) {
+      failure = err;
+    }
+    if (!(failure instanceof Error)) throw new Error('the commit did not fail');
+    await handleFailure(state, failure);
+    expect(sent[0].body).toContain('Reason: refused.');
+    expect(sent[0].body).not.toContain('Command failed');
+
+    // The entry is there, so the next run finds nothing new and works.
+    await handleSuccess(state, result(false), { committed: false, pushed: false });
+    expect(sent[1].title).toContain('Mirror working again');
+    expect(sent[1].body).not.toContain('Nothing to do');
+    expect(sent[1].body).toContain('2 files under archive are not committed');
+    expect(sent[1].body).toContain('Look today');
+    expect(sent[1].click).toContain('#local-changes-in-the-checkout');
+
+    fs.rmSync(hook);
+    runReadmeSteps('A publication that was never committed');
+    expect(git(origin, 'ls-tree', '-r', '--name-only', `data/${KEY}`)).toContain(`archive/${KEY}/raw.csv`);
+    expect(git(clone, 'status', '--porcelain')).toBe('');
+  });
+
+  it('CommitFailure_WhenAnotherFailureFollowedAndTheFilesAreGone_IsStillNotNothingToDo', async () => {
+    const state: NotifyState = { consecutiveFailures: 0 };
+    await handleFailure(state, new Error('Command failed: git commit -m Update\n\nfatal: unable to write'));
+    await handleFailure(state, new Error('the page was a challenge'));
+    await handleSuccess(state, result(false), { committed: false, pushed: false });
+    expect(sent[2].body).not.toContain('Nothing to do');
+    expect(sent[2].body).toContain('Look today');
+
+    // And it is forgotten once said.
+    await handleFailure(state, new Error('the page was a challenge'));
+    await handleSuccess(state, result(false), { committed: false, pushed: false });
+    expect(sent[4].body).toContain('Nothing to do');
+  });
+
+  it('Recovery_WhenNothingIsLeftBehind_SaysNothingToDo', async () => {
+    await handleSuccess({ consecutiveFailures: 2, lastErrorMessage: 'the page was a challenge' }, result(false), { committed: false, pushed: false });
+    expect(sent[0].body).toContain('Nothing to do.');
+  });
+
+  it('Recovery_WhenThisRunsPushFailed_DoesNotSayNothingToDo', async () => {
+    await handleSuccess({ consecutiveFailures: 1 }, result(true), { committed: true, pushed: false, pushError: 'no' });
+    expect(sent[0].title).toContain('Mirror working again');
+    expect(sent[0].body).not.toContain('Nothing to do');
+  });
+
+  it('Recovery_WhenGitCannotBeAsked_DoesNotSayNothingToDo', async () => {
+    process.chdir(tmpRoot);
+    await handleSuccess({ consecutiveFailures: 1 }, result(false), { committed: false, pushed: false });
+    expect(sent[0].body).not.toContain('Nothing to do');
+  });
+
+  it('LocalChanges_WhenAnUncommittedPublicationIsAmongThem_SayLookTodayAndCountEveryFile', async () => {
+    simulatePublication(clone, KEY);
+    fs.writeFileSync(path.join(clone, 'stray.txt'), 'x');
+    git(clone, 'add', `archive/${KEY}/meta.json`);
+    const state: NotifyState = { consecutiveFailures: 0 };
+    await handleDrift(state, detectWorkingTreeDrift(), 'working-tree');
+    expect(sent[0].body).toMatch(/^4 files in the checkout are not as merged on GitHub: 1 changed, 2 new, 1 staged\.\n/);
+    expect(sent[0].body).toContain('2 are under archive, and may be the only copy of a publication.');
+    expect(sent[0].body).toContain('Look today');
+    expect(sent[0].body.split('\n')[1]).toMatch(/^archive\//);
+  });
+
+  it('LocalChanges_WhenNoneIsUnderArchive_StayNothingUrgent', async () => {
+    fs.writeFileSync(path.join(clone, 'stray.txt'), 'x');
+    await handleDrift({ consecutiveFailures: 0 }, detectWorkingTreeDrift(), 'working-tree');
+    expect(sent[0].body).toMatch(/^1 file in the checkout is not as merged on GitHub: 1 new\.\n/);
+    expect(sent[0].body).toContain('Nothing urgent');
   });
 });
 

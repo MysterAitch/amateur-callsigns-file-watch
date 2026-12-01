@@ -290,6 +290,8 @@ Here from an alert? First: [which machine, how to log in, and the status command
 
 Use the bundled bootstrap script, which is idempotent — safe to run repeatedly. It only copies units that actually differ, only reloads systemd if something changed, only restarts the timer if a unit file changed, and verifies units via `systemd-analyze verify` before finishing. As root:
 
+Run it with no fetch window open (the status command says): it can restart the timer, and it pulls.
+
 ```bash
 # First install (script auto-enables timer)
 bash /opt/amateur-callsigns-file-watch/docs/setup/update-service.sh
@@ -307,16 +309,27 @@ The script also drops down to the service user for the initial `git pull`, so ro
 Come here from an alert? It leads to the heading for what it reports, below; do these first.
 
 1. **Which machine.** The alert's title ends with its name. The steps here are for that machine.
-2. **Log in to it as root**, the way you usually reach it: over SSH from a network it is on, or from the console of the machine that hosts it.
-3. **Run the status command**, and check that it shows what the alert said:
+2. **Log in to it as root**, the way you usually reach it: over SSH from a network it is on, or from the console of the machine that hosts it. If it then says `mirror: command not found`, paste [the `mirror` function](#2-basic-system-setup-inside-the-lxc-as-root).
+3. **Run the status command**, and compare what it says with the alert:
 
    ```bash
    mirror node src/host-status.ts
    ```
 
+   | Alert | Where to look |
+   |---|---|
+   | Package install needed | Packages |
+   | Wrong Node version | Versions, the line "Node pin" |
+   | Mirror run failed (any), still failing, or working again | Last runs: the failures, the latest reason, and the last success |
+   | Ofcom mirror systemd failure | Last runs: when a tick last finished |
+   | Git pull, rebase, or push failing | Not shown, but for the commit: `mirror git status -sb` |
+   | Unexpected local changes | Not shown: `mirror git status` |
+   | Service files out of date | Not shown |
+   | New Ofcom data, Publication not live, Ofcom file changed silently | Not shown |
+
 4. **Then follow the heading** the alert led to. Where one says no fetch window may be open, the status command says whether one is, and when the next opens.
 
-Logged in as root, `mirror` runs a command in the checkout as the service user. It is installed by the host's own configuration, root-owned and outside the checkout, and gives the command a terminal of its own and a cleared environment. On a host without it, paste the function from step 2. Root itself should not run git, npm, or node there. Two more that are safe at any time:
+Logged in as root, `mirror` runs a command in the checkout as the service user. It is installed by the host's own configuration, root-owned and outside the checkout, and gives the command a terminal of its own and a cleared environment. On a host without it, paste [the function from section 2](#2-basic-system-setup-inside-the-lxc-as-root). Root itself should not run git, npm, or node there. Two more that are safe at any time:
 
 ```bash
 mirror git status -sb
@@ -376,7 +389,23 @@ If it does not say "loaded", install the version that was there before (`/var/lo
 
 First: [which machine, how to log in, and the status command](#8-check-the-host-and-install-updates).
 
-Something other than the mirror changed or added files. `mirror git status` lists them, and `mirror git diff` shows what changed. The usual causes are an edit made on the host and a fetch that stopped part way. Keep a copy of anything that matters before undoing it: a new directory under `archive/` is a publication that was never committed, and may be the only copy of it.
+Files differ from what is committed. `mirror git status` lists them, and `mirror git diff` shows what changed. The usual causes are an edit made on the host and a run that stopped part way. Undo nothing under `archive/`: a new directory there, untracked or staged, is a publication that was never committed, and may be the only copy of it.
+
+**A publication that was never committed.** If `mirror git status` says a rebase is in progress, this is not it: go to [Git is failing](#git-is-failing). Otherwise find out why the commit failed (the alert about the run gave the reason), and put that right first. The steps below remove nothing. With the date being the name of its directory under `archive/`, one line at a time:
+
+```bash
+systemctl stop amateur-callsigns-mirror.timer
+systemctl show -p ActiveState --value amateur-callsigns-mirror.service
+# ^ repeat until it says inactive or failed: no tick may be running
+mirror git add archive/YYYY-MM-DD amateur-callsigns-raw.csv latest-raw.csv latest-raw-sorted.csv latest.json latest-raw-sorted.json latest-meta.json metadata-download-info.json
+mirror git status --short      # nothing else may be staged: the first column is for what is
+mirror git commit -m "Update amateur callsigns CSV (recovered YYYY-MM-DD)"
+mirror git push origin main:refs/heads/data/YYYY-MM-DD
+systemctl start amateur-callsigns-mirror.timer
+systemctl is-active amateur-callsigns-mirror.timer    # must say active
+```
+
+The sweep opens a pull request for it within about a quarter of an hour. If a step fails, start the timer again all the same.
 
 #### Git is failing
 
@@ -385,12 +414,28 @@ First: [which machine, how to log in, and the status command](#8-check-the-host-
 The status command shows the commit, and `mirror git status -sb` how far it is from GitHub's.
 
 - **Pull.** "Not possible to fast-forward" is expected while a publication waits to be merged and `main` has moved: merge its pull request, and it clears on the next tick. Anything about access or the key: `mirror ssh -T git@github.com` (step 3). Otherwise see whether it comes back tomorrow; it is tried on every tick.
-- **Rebase.** A rebase left part way shows in `mirror git status`, and `mirror git rebase --abort` undoes it.
-- **Push.** The publication is committed on the host and is not pushed again until the next one. To push it, with the date being the name of its directory under `archive/`:
+- **Rebase.** The steps below, if `mirror git status` says a rebase is in progress. If it does not, the publication may have been sent: look for its pull request, and, if there is none, push it as below.
+- **Push.** The publication is committed on the host and is not pushed again until the next one. With `mirror git status -sb` saying `## main...` and "ahead", and the date being the name of its directory under `archive/`:
 
   ```bash
-  mirror git push origin HEAD:refs/heads/data/YYYY-MM-DD
+  mirror git push origin main:refs/heads/data/YYYY-MM-DD
   ```
+
+**A rebase that stopped part way.** The publication is committed on the host's `main`, and the checkout is between commits. What was sent to `data/YYYY-MM-DD` is one of `main`'s own commits, so pushing there again is refused: use the other name below, and force nothing. The sweep deletes the first branch, since it holds nothing new. One line at a time:
+
+```bash
+systemctl stop amateur-callsigns-mirror.timer
+systemctl show -p ActiveState --value amateur-callsigns-mirror.service
+# ^ repeat until it says inactive or failed: no tick may be running
+mirror git rebase --abort
+mirror git status -sb          # must say ## main...origin/main, and ahead
+mirror git log -1 --stat       # must list archive/YYYY-MM-DD
+mirror git push origin main:refs/heads/data/YYYY-MM-DD-recovered
+systemctl start amateur-callsigns-mirror.timer
+systemctl is-active amateur-callsigns-mirror.timer    # must say active
+```
+
+If a step fails, start the timer again all the same. The sweep opens a pull request within about a quarter of an hour, and GitHub will say that it conflicts. Settle that in an ordinary clone, not on the host: check out the branch, merge `main` into it, keep the newer publication's `latest-*` files, `amateur-callsigns-raw.csv`, and `metadata-download-info.json`, and push. Merge `main` in; do not rebase the branch, because the host can only move on once its own commit is on `main`.
 
 #### A run is failing
 
@@ -408,7 +453,7 @@ journalctl -u amateur-callsigns-mirror.service --since today
 
 #### A publication is not live
 
-It was fetched and committed on the host, and is not on `main`. Look at the [open pull requests](https://github.com/MysterAitch/amateur-callsigns-file-watch/pulls) for a `data/` branch: a check may be failing, or auto-merge may never have been enabled. If there is no pull request, look for the branch; if there is no branch either, push it as under *Git is failing*.
+It was fetched and committed on the host, and is not on `main`. Look at the [open pull requests](https://github.com/MysterAitch/amateur-callsigns-file-watch/pulls) for a `data/` branch: a check may be failing, or auto-merge may never have been enabled. If there is none, the sweep may not have opened it yet, or the publication was never pushed: if there is no `data/` branch with its date either, push it as under [Git is failing](#git-is-failing).
 
 #### Ofcom changed its file silently
 
@@ -428,25 +473,25 @@ Every 5 minutes you should see either a "not within any scheduled window" skip (
 
 ### Notifications
 
-Every alert's title ends "on" and the machine's name. Its text says what happened, what it means now, and what to do by when, and tapping it opens the page linked here. It gives no commands, because the service user can change what it says. LOW, DEFAULT, and HIGH are ntfy's priorities 2, 3, and 4.
+Every alert's title ends "on" and the machine's name. Except for the last row, its text says what happened, what it means now, and what to do by when, and tapping it opens the page linked here, or another of these pages where the text says something went wrong. It gives no commands, because the service user can change what it says. The last row's alert is a systemd unit's own: it has no link, and it names a command to look at the log with. LOW, DEFAULT, and HIGH are ntfy's priorities 2, 3, and 4.
 
 | Title | What it means | What to do | How urgent |
 |---|---|---|---|
 | New Ofcom data DATE | Ofcom published, and the host archived it. | Nothing, unless the text says it did not reach GitHub: [the pull requests](https://github.com/MysterAitch/amateur-callsigns-file-watch/pulls) | HIGH: news. |
-| Publication not live, day N | A publication has waited a day or more to be merged. | [Find its pull request](#a-publication-is-not-live) | DEFAULT, then HIGH: within two days, then today. Repeats. |
+| Publication not live, day N | A publication is not on `main` a day or more after it was fetched: waiting in a pull request, or never pushed. | [Find where it stopped](#a-publication-is-not-live) | DEFAULT, then HIGH: within two days, then today. Repeats. |
 | Ofcom file changed silently | The file changed and its version number did not; the change was refused. | [Compare the two](#ofcom-changed-its-file-silently) | HIGH: within the week. |
 | Mirror run failed once | One run failed. | Nothing yet; if it goes on, [find out why](#a-run-is-failing) | LOW: it is tried again. |
 | Mirror run failed twice | Two runs in a row failed. | Nothing yet; if it goes on, [find out why](#a-run-is-failing) | DEFAULT: it is tried again. |
 | Mirror run failed 3 times | Three runs in a row failed. | [Find out why](#a-run-is-failing) | HIGH: today. |
 | Mirror run still failing | It has gone on failing. At most daily. | [Find out why](#a-run-is-failing) | HIGH: today. |
-| Mirror working again | A run worked after one or more that failed. | Nothing; [what may have been wrong](#a-run-is-failing) | HIGH: news. |
+| Mirror working again | A run worked after one or more that failed. | Nothing, unless the text says a publication may not have reached GitHub; [what may have been wrong](#a-run-is-failing) | HIGH: news, or today if it says so. |
 | Git pull failing | Changes merged on GitHub are not reaching the host. | [Look if it repeats](#git-is-failing) | LOW: tomorrow. |
-| Git rebase failing | A publication could not be put on top of the latest `main`. | [Look at the checkout](#git-is-failing) | LOW: today. |
+| Git rebase failing | A publication could not be put on top of the latest `main`. | [Put it right](#git-is-failing) | LOW: today. |
 | Git push failing | A publication is saved on the host and is not on GitHub. | [Push it](#git-is-failing) | LOW: today. |
 | Package install needed | A package the mirror uses is not the one in `package-lock.json`, or an install is missing or unfinished. | [Install the packages](#install-packages) | LOW: when convenient, or before the next fetch if the text says the mirror may fail. |
 | Wrong Node version | The running Node is not the version in `.nvmrc`. | Nothing the first day; if it repeats, [install Node](#install-node) | LOW: tomorrow. |
 | Service files out of date | The systemd files on the host are not the ones in the repository. | [Reinstall them](#7-install-and-later-update-systemd-units) | LOW: when convenient. |
-| Unexpected local changes | Files in the checkout were changed or added by something else. | [Find out where they came from](#local-changes-in-the-checkout) | LOW: when convenient. |
+| Unexpected local changes | Files in the checkout were changed or added by something else. | [Find out where they came from](#local-changes-in-the-checkout) | LOW: when convenient, or today if any is under `archive/`. |
 | Ofcom mirror systemd failure | A tick crashed or hung before it could say so itself. Sent by the `OnFailure=` sibling unit. | [Find out why](#a-run-is-failing) | HIGH: today. |
 
 The waits before a publication's reminders are named constants beside `detectHeldPublications` in `src/scheduled-run.ts`. Differences in development packages send nothing: the mirror runs none of them, and the status command counts them.

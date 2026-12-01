@@ -49,6 +49,7 @@ import {
 } from './shared/utils.ts';
 import { DIRS } from './shared/constants.ts';
 import {
+  ALERTS,
   changedSilentlyAlert,
   failureKind,
   fallbackAlert,
@@ -86,6 +87,8 @@ export interface NotifyState {
   consecutiveFailures: number;
   lastErrorMessage?: string;
   lastErrorNotifiedAt?: string;
+  // Whether git was what failed in any run of the current failure streak.
+  gitFailedInStreak?: boolean;
   lastSuccessAt?: string;
   // Which scheduled window did we most recently execute for? Format is
   // `${YYYY-MM-DD}T${HH:MM}`. Prevents multiple wake-ups within the same window
@@ -202,18 +205,23 @@ const NTFY_PRIORITY_HEADER: Record<AlertPriority, string> = {
 
 // An alert that cannot be written is sent with less in it: neither the alert nor
 // the tick is to be lost to its wording.
-function compose(kind: AlertKind, write: (context: AlertContext) => Alert): Alert {
+function compose(kind: AlertKind, write: (context: AlertContext) => Alert, priority: AlertPriority): Alert {
   const context: AlertContext = { now: new Date(), host: thisHost(), commit: null };
   try {
     return write({ ...context, commit: shortCommit(REPO_ROOT) });
   } catch (err) {
     logger.warn(`alert could not be written in full (${errorMessage(err)}); sending less.`);
-    return fallbackAlert(kind, context);
+    return fallbackAlert(kind, context, priority);
   }
 }
 
-async function ntfy(kind: AlertKind, write: (context: AlertContext) => Alert): Promise<void> {
-  const { priority, title, body, link, actions } = compose(kind, write);
+// `usual` is given where an alert is not always sent at its kind's priority.
+async function ntfy(
+  kind: AlertKind,
+  write: (context: AlertContext) => Alert,
+  usual: AlertPriority = ALERTS[kind].priority,
+): Promise<void> {
+  const { priority, title, body, link, actions } = compose(kind, write, usual);
   const url = process.env.NTFY_TOPIC_URL;
   if (!url) {
     logger.info(`[ntfy skipped - NTFY_TOPIC_URL not set] [${priority}] ${title}: ${body.replaceAll('\n', ' ')}`);
@@ -342,13 +350,41 @@ function detectSystemdDrift(): DriftResult | null {
   };
 }
 
+interface ChangedFile {
+  // Git's two letters: the index, then the working tree.
+  code: string;
+  file: string;
+}
+
+// Far longer than git takes, and far shorter than the service allows a tick.
+const GIT_READ_TIMEOUT_MS = 15_000;
+
+// Every file that is not as committed, each untracked one by itself: git gives a
+// new directory as one line unless asked. Throws where git cannot say.
+function changedFiles(...under: string[]): ChangedFile[] {
+  return execFileSync('git', ['status', '--porcelain', '--untracked-files=all', '--no-renames', '-z', '--', ...under], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+    timeout: GIT_READ_TIMEOUT_MS,
+  }).split('\0').filter(Boolean).map((entry) => ({ code: entry.slice(0, 2), file: entry.slice(3) }));
+}
+
+// How many files under archive/ are not committed, or null where git cannot say.
+function uncommittedArchiveFiles(): number | null {
+  try {
+    return changedFiles(DIRS.archive).length;
+  } catch {
+    return null;
+  }
+}
+
 // Detect any local unstaged changes in the checkout - things that would show
 // as `M` under `git status`. In normal operation the runner only writes
 // tracked files at controlled moments (archive/, latest-*, metadata sidecar),
 // so persistent unstaged mods usually mean either someone edited on the LXC
 // by hand OR the auto-pull's --autostash had to stash something before
 // rebasing. Either way, worth a nudge.
-function detectWorkingTreeDrift(): DriftResult | null {
+export function detectWorkingTreeDrift(): DriftResult | null {
   try {
     const status = execFileSync('git', ['status', '--porcelain'], {
       encoding: 'utf8',
@@ -358,26 +394,29 @@ function detectWorkingTreeDrift(): DriftResult | null {
     // Look ONLY at unstaged mods and untracked files. Staged changes are
     // ours (about to be committed by gitCommitAndPush) so skip anything with
     // an index-side status letter.
-    const ours = (text: string): string[] => text.split('\n').filter(line => {
+    //
+    // Whether to alert is decided on trimmed text, in which a first line of
+    // " M path" has lost its leading space and so is not counted. What the alert
+    // then says is read from changedFiles().
+    const lines = status.trim().split('\n').filter(line => {
       // status --porcelain format: XY <path>; X = index status, Y = worktree.
       // We care about Y being non-space or lines starting with `??` (untracked).
       return line.startsWith('??') || (line.length >= 2 && line[1] !== ' ');
     });
-    // Whether to alert is decided on trimmed text, in which a first line of
-    // " M path" has lost its leading space and so is not counted. What the alert
-    // then says is read from the text as git wrote it.
-    const lines = ours(status.trim());
     if (lines.length === 0) return NO_DRIFT;
 
-    const listed = ours(status);
-    const pathsOf = (chosen: string[]): string[] => chosen.map(line => line.slice(3));
     return {
       drifted: true,
       fingerprint: fingerprintOf(lines.sort().join('\n')),
-      alert: (context, seen) => localChangesAlert(context, {
-        changed: pathsOf(listed.filter(line => !line.startsWith('??'))),
-        untracked: pathsOf(listed.filter(line => line.startsWith('??'))),
-      }, seen),
+      alert: (context, seen) => {
+        const files = changedFiles();
+        const pathsOf = (chosen: ChangedFile[]): string[] => chosen.map(({ file }) => file);
+        return localChangesAlert(context, {
+          changed: pathsOf(files.filter(({ code }) => code !== '??' && code[1] !== ' ')),
+          untracked: pathsOf(files.filter(({ code }) => code === '??')),
+          staged: pathsOf(files.filter(({ code }) => code[1] === ' ')),
+        }, seen);
+      },
     };
   } catch {
     // Not a git checkout, or git not available - no meaningful drift check.
@@ -407,7 +446,7 @@ export function detectDependencyDrift(repoDir: string = REPO_ROOT): DriftResult 
     alert: (context, seen) => packagesAlert(context, {
       install: check.install.map(({ kind }) => kind),
       packages,
-      counts: countByMeaning(packages),
+      counts: countByMeaning(packages.filter(({ kind }) => kind !== 'leftover')),
     }, seen),
   };
 }
@@ -880,7 +919,7 @@ export async function handleHeldPublications(state: NotifyState, held: HeldPubli
   }
 
   const { priority } = decision;
-  await ntfy('held', (context) => heldAlert({ ...context, now }, held, HELD_REMINDER_INTERVAL_HOURS, priority));
+  await ntfy('held', (context) => heldAlert({ ...context, now }, held, HELD_REMINDER_INTERVAL_HOURS, priority), priority);
   state.lastHeldPublicationRemindedAt = now.toISOString();
 }
 
@@ -891,6 +930,7 @@ export async function handleHeldPublications(state: NotifyState, held: HeldPubli
 export async function handleFailure(state: NotifyState, err: Error): Promise<void> {
   state.consecutiveFailures += 1;
   state.lastErrorMessage = errorMessage(err);
+  if (isGitFailure(state.lastErrorMessage)) state.gitFailedInStreak = true;
   const failures = state.consecutiveFailures;
   const kind = failureKind(failures);
 
@@ -898,18 +938,41 @@ export async function handleFailure(state: NotifyState, err: Error): Promise<voi
   if (kind === 'run-still-failing' && state.lastErrorNotifiedAt && hoursSince(state.lastErrorNotifiedAt, new Date()) < 24) return;
 
   const lastSuccess = storedTime(state.lastSuccessAt);
-  await ntfy(kind, (context) => runFailedAlert(context, { failures, reason: errorMessage(err), lastSuccess }));
+  await ntfy(kind, (context) => runFailedAlert(context, { failures, reason: failureReason(err), lastSuccess }));
   state.lastErrorNotifiedAt = new Date().toISOString();
 }
 
-export async function handleSuccess(state: NotifyState, result: ProcessResult, git: GitResult): Promise<void> {
+// A command the run itself started: they are all git's.
+function isGitFailure(message: unknown): boolean {
+  return typeof message === 'string' && /\bCommand failed: git\b|\bspawnSync git\b/.test(message);
+}
+
+// What a failed command printed is its reason. Its message is the command.
+function failureReason(err: Error): string {
+  const text = execErrorText(err);
+  return text === err.message ? text : summariseGitError(text);
+}
+
+export async function handleSuccess(
+  state: NotifyState,
+  result: ProcessResult,
+  git: GitResult,
+  countUncommitted: () => number | null = uncommittedArchiveFiles,
+): Promise<void> {
   const failures = state.consecutiveFailures;
   const lastSuccess = storedTime(state.lastSuccessAt);
+  // The last error as well, for a streak that an earlier version began.
+  const gitFailed = state.gitFailedInStreak === true || isGitFailure(state.lastErrorMessage)
+    || git.rebaseFailed === true || (result.wasNewArchiveEntry && !git.pushed);
   state.consecutiveFailures = 0;
+  state.gitFailedInStreak = undefined;
   state.lastSuccessAt = new Date().toISOString();
 
   if (failures > 0) {
-    await ntfy('recovered', (context) => recoveredAlert(context, { failures, lastSuccess }));
+    // A rebase that stopped part way leaves the publication's files staged, though
+    // they are committed: that is git's failure to report, not theirs.
+    const uncommitted = git.rebaseFailed ? 0 : countUncommitted();
+    await ntfy('recovered', (context) => recoveredAlert(context, { failures, lastSuccess }, { uncommitted, gitFailed }));
   }
 
   if (result.wasNewArchiveEntry) {
@@ -925,7 +988,7 @@ export async function handleSuccess(state: NotifyState, result: ProcessResult, g
         changed: d.fieldChanged ?? 0,
         examplesAdded: d.sampleAdded ?? [],
       },
-      landing: git.pushed ? 'pushed' : git.committed ? 'push-failed' : 'not-committed',
+      landing: git.rebaseFailed ? 'rebase-failed' : git.pushed ? 'pushed' : git.committed ? 'push-failed' : 'not-committed',
     }));
   }
 }

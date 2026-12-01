@@ -98,11 +98,12 @@ describe('dependency drift on a scheduled tick', { tags: ['unit'] }, () => {
     installAxiosAt('1.20.0');
     vi.setSystemTime(new Date('2026-12-01T12:30:00'));
     await tick({ consecutiveFailures: 0 });
-    expect(sent[0].body).toMatch(/Not during a fetch: the next is \w{3} \d+ \w{3,4} \d\d:45 \S+ to \d\d:15 \w+\./);
+    expect(sent[0].body).toMatch(/Nothing urgent: install when convenient\. Not while a fetch window is open: the first after this was sent is \w{3} \d+ \w{3,4} \d\d:45 \S+ to \d\d:15 \w+\./);
 
     vi.setSystemTime(new Date('2026-12-01T14:05:00'));
     await tick({ consecutiveFailures: 0 });
-    expect(sent[1].body).toMatch(/It is fetching now: wait until \d\d:15 \S+\./);
+    expect(sent[1].body).toMatch(/A fetch window is open until \w{3} \d+ \w{3,4} \d\d:15 \w+: wait until it closes\./);
+    expect(sent[1].body).toContain('Whether this is a security matter is not known here.');
   });
 
   it('DependencyDrift_WhenUnchangedOverADayOfTicks_IsReportedOnceThenAgainAfter24HoursWithWhenItBegan', async () => {
@@ -202,7 +203,7 @@ describe('dependency drift on a scheduled tick', { tags: ['unit'] }, () => {
     await tick({ consecutiveFailures: 0 });
     expect(sent).toHaveLength(1);
     expect(sent[0].priority).toBe('2');
-    expect(sent[0].body).toMatch(/^The installed packages are missing\.\nThe next run cannot start without them\.\nInstall before the next fetch\. /);
+    expect(sent[0].body).toMatch(/^The installed packages are missing\.\nThe next run cannot start without them\. Whether this is a security matter is not known here\.\nInstall before the next fetch window\. /);
   });
 
   it('DependencyDrift_WhenAnInstallDidNotFinish_SaysTheMirrorMayFail', async () => {
@@ -210,7 +211,7 @@ describe('dependency drift on a scheduled tick', { tags: ['unit'] }, () => {
     installAxiosAt('1.20.0');
     fs.rmSync(path.join(root, 'node_modules/.package-lock.json'));
     await tick({ consecutiveFailures: 0 });
-    expect(sent[0].body).toMatch(/^The last package install did not finish\.\nThe mirror may fail at its next run\.\n/);
+    expect(sent[0].body).toMatch(/^The last package install did not finish\.\nThe mirror may fail at its next run\. Whether this is a security matter is not known here\.\n/);
   });
 
   it('DependencyDrift_WhenTheLockfileHoldsAnUnusableEntry_IsReportedBecauseItsUseCannotBeTold', async () => {
@@ -313,7 +314,8 @@ describe('development packages on a scheduled tick', { tags: ['unit'] }, () => {
     install({ ...AXIOS, 'node_modules/debug': { version: '4.0.0' } });
     await tick({ consecutiveFailures: 0 });
     expect(sent).toHaveLength(1);
-    expect(sent[0].body).toContain('1 left over.\ndebug left over.');
+    expect(sent[0].body).toMatch(/^1 package is left over from an earlier install, and the mirror may still load it: debug\.\n/);
+    expect(sent[0].body).not.toContain('the mirror uses');
   });
 
   // Found before the locked copy by the package it sits under, whatever it is
@@ -323,7 +325,7 @@ describe('development packages on a scheduled tick', { tags: ['unit'] }, () => {
     install({ ...AXIOS, 'node_modules/axios/node_modules/form-data': dev('1.0.0') });
     await tick({ consecutiveFailures: 0 });
     expect(sent).toHaveLength(1);
-    expect(sent[0].body).toContain('axios/node_modules/form-data left over');
+    expect(sent[0].body).toContain('may still load it: axios/node_modules/form-data.');
   });
 
   // devOptional is npm's mark for a package the mirror's own packages may use

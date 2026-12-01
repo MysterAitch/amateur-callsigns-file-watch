@@ -14,7 +14,7 @@ import {
   handleSuccess,
   type NotifyState,
 } from './scheduled-run.ts';
-import { ALERTS, hostLabel, localChangesAlert, packagesAlert, serviceFilesAlert, type AlertKind } from './shared/alerts.ts';
+import { ALERTS, fallbackAlert, hostLabel, localChangesAlert, packagesAlert, serviceFilesAlert, type AlertKind } from './shared/alerts.ts';
 import { logger } from './shared/utils.ts';
 import { assertNonEmpty } from './testing/non-vacuity.ts';
 
@@ -81,6 +81,13 @@ const ORDINARY: Texts = {
   key: '2026-09-22',
 };
 
+// Text a phone would make a link of, and how it is to be shown instead.
+function linkableTexts(): Array<{ given: string; shown: string }> {
+  const parsed: unknown = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'src/testing/linkable-text.json'), 'utf8'));
+  return assertNonEmpty(parsed as Array<{ given: string; shown: string }>, 'linkable texts') as Array<{ given: string; shown: string }>;
+}
+const LINKABLE = linkableTexts();
+
 const working = (): NotifyState => ({ consecutiveFailures: 0, lastSuccessAt: '2026-12-01T10:02:00Z' });
 const failing = (failures: number): NotifyState => ({ ...working(), consecutiveFailures: failures });
 const NOTHING_PUSHED = { committed: false, pushed: false };
@@ -103,7 +110,7 @@ const SEND: Record<AlertKind, (texts: Texts) => Promise<void>> = {
   'local-changes': (texts) => handleDrift(working(), {
     drifted: true,
     fingerprint: 'f',
-    alert: (context, seen) => localChangesAlert(context, { changed: Array<string>(400).fill(texts.file), untracked: [texts.file] }, seen),
+    alert: (context, seen) => localChangesAlert(context, { changed: Array<string>(400).fill(texts.file), untracked: [texts.file], staged: [texts.file] }, seen),
   }, 'working-tree'),
   'packages': (texts) => handleDrift(working(), {
     drifted: true,
@@ -129,7 +136,7 @@ const SEND: Record<AlertKind, (texts: Texts) => Promise<void>> = {
   'run-failed-twice': (texts) => handleFailure(failing(1), new Error(texts.error)),
   'run-failed-three-times': (texts) => handleFailure(failing(2), new Error(texts.error)),
   'run-still-failing': (texts) => handleFailure(failing(40), new Error(texts.error)),
-  'recovered': (texts) => handleSuccess(failing(4), result(texts, false), NOTHING_PUSHED),
+  'recovered': (texts) => handleSuccess(failing(4), result(texts, false), NOTHING_PUSHED, () => 0),
   'new-data': (texts) => handleSuccess(working(), result(texts, true), { committed: true, pushed: true }),
   'changed-silently': (texts) => handleSilentChange(working(), texts.version),
 };
@@ -185,8 +192,13 @@ function holdsToTheStandard(alert: Sent, kind: AlertKind, host: string): void {
   expect(lines[0], kind).toMatch(/^(?:The|A|An|Ofcom|\d+) [^;]+\.$/);
   expect(alert.body, kind).toContain(`Machine: ${host}.`);
   expect(lines.at(-1), kind).toMatch(/^Tap for the (?:steps|pull requests) on GitHub\.$/);
-  expect(alert.body, kind).toMatch(/Nothing|Look|Install|Send|Compare/);
+  expect(alert.body, kind).toMatch(/Nothing|Look|Install|Send|Put|Compare/);
   expect(alert.body, kind).not.toMatch(/undefined|NaN|Invalid|null|\[object/);
+  // Nothing in it that a phone would make a link of. The systemd files' own names
+  // end in no domain.
+  expect(alert.body, kind).not.toMatch(/:\/\/|[^\s.]\.(?!(?:csv|json|js|ts|service|timer)\b(?!\.?[\p{L}\p{N}/]))\p{L}|\d+\.\d+\.\d+\.\d+/u);
+  // "Today" is a day a late reader can tell.
+  expect(alert.body, kind).toMatch(/ Sent \w{3} \d+ \w{3,4} \d\d:\d\d \w+\.\n/);
   // Any clock time says its zone.
   for (const [time] of alert.body.matchAll(/\b\d\d:\d\d\b.{0,4}/g)) expect(time, alert.body).toMatch(/^\d\d:\d\d (?:GMT|BST)/);
 }
@@ -210,8 +222,27 @@ describe('every alert, as it reaches a phone', { tags: ['unit'] }, () => {
     ['DirectionOverride', `before${String.fromCharCode(0x202e)}after${String.fromCharCode(0x2028)}end`],
     ['NonAscii', `caf${String.fromCharCode(0xe9)} ${String.fromCharCode(0x65e5, 0x672c)}`],
     ['Empty', ''],
-    ['Link', 'see https://example.invalid/login'],
+    ...LINKABLE.map(({ given }, i): [string, string] => [`Linkable${i}`, given]),
+    ['AFailedCommand', 'Command failed: git commit -m Update\n\nmore of the message\nfatal: unable to write'],
+    ['AFailedCommandWithoutAReason', 'Command failed: git push origin HEAD:refs/heads/data/x'],
   ];
+
+  it.each(LINKABLE)('QuotedText_WhenAPhoneWouldLinkIt_IsBrokenVisibly $given', async ({ given, shown }) => {
+    await SEND['run-failed-once']({ ...ORDINARY, error: given });
+    expect(sent[0].body).toContain(`Reason: ${shown}`);
+  });
+
+  it('QuotedText_WhenItIsAFailedCommand_GivesTheReasonAndNotTheCommand', async () => {
+    await SEND['run-failed-once']({ ...ORDINARY, error: 'Command failed: git commit -m Update\n\nmore of the message\nfatal: unable to write' });
+    await SEND['run-failed-once']({ ...ORDINARY, error: 'Command failed: git push origin HEAD:refs/heads/data/x' });
+    await SEND['git-push']({ ...ORDINARY, git: 'Command failed: git push origin HEAD:refs/heads/data/x' });
+    expect(sent.map(({ body }) => body.split('\n')[1])).toEqual([
+      'Reason: fatal: unable to write.',
+      'Reason: a command failed and gave no reason.',
+      'Git says: a command failed and gave no reason.',
+    ]);
+  });
+
   it.each(HOSTILE)('AnyAlert_WhenWhatItQuotesIs%s_StillHoldsToTheStandard', async (_name, text) => {
     const texts: Texts = { error: text, git: text, file: text, pkg: text, subject: text, date: text, callsign: text, version: text, key: text };
     for (const kind of KINDS) {
@@ -231,7 +262,8 @@ describe('every alert, as it reaches a phone', { tags: ['unit'] }, () => {
     [String.fromCharCode(0x65e5, 0x672c), 'unnamed host'],
     [`m${String.fromCharCode(0xef)}rror`, 'mirror'],
     ['mirror-one.home.example', 'mirror-one'],
-    ['192.0.2.10', '192.0.2.10'],
+    ['192.0.2.10', '192-0-2-10'],
+    ['9.example', '9-example'],
     [`mirror\r\nX-Injected: yes`, 'mirror-X-Injected-yes'],
     ['localhost', 'localhost'],
     ['a-long-name-for-a-small-box', 'a-long-name-for-a-smal...'],
@@ -283,6 +315,12 @@ describe('every alert, as it reaches a phone', { tags: ['unit'] }, () => {
     await handleDrift(state, { drifted: true, fingerprint: 'f', alert: () => { throw new Error('bad wording'); } }, 'dependencies');
     expect(sent).toHaveLength(1);
     holdsToTheStandard(sent[0], 'packages', 'mirror-one');
+    for (const kind of KINDS) {
+      const { title, body } = fallbackAlert(kind, { now: new Date(), host: 'mirror-one', commit: null }, ALERTS[kind].priority);
+      expect(title, kind).not.toMatch(/\bN\b|\bDATE\b/);
+      expect(body, kind).toContain({ low: 'Look when you can.', default: 'Look within two days.', high: 'Look today.' }[ALERTS[kind].priority]);
+      expect(body, kind).not.toContain('The mirror itself goes on');
+    }
     expect(sent[0].click).toBe(ALERTS.packages.link);
     expect(state.lastDependencyDriftFingerprint).toBe('f');
     expect(warn.mock.calls.flat().join()).toContain('bad wording');
@@ -307,7 +345,7 @@ describe('what particular alerts say', { tags: ['unit'] }, () => {
     vi.setSystemTime(new Date('2026-12-01T18:02:00'));
     await SEND['run-failed-once'](ORDINARY);
     expect(sent[0].priority).toBe('2');
-    expect(sent[0].body).toMatch(/Nothing to do yet: you are told if it fails again\. It tries again by itself every 5 minutes until \d\d:15 \S+, then from \w{3} \d+ \w{3,4} \d\d:45 \S+\./);
+    expect(sent[0].body).toMatch(/Nothing to do yet: you are told if it fails again\. It tries again by itself every 5 minutes until \w{3} \d+ \w{3,4} \d\d:15 \S+, then from \w{3} \d+ \w{3,4} \d\d:45 \S+\./);
     expect(sent[0].body).toContain('Last worked Tue 1 Dec 10:02 GMT.');
   });
 
@@ -381,13 +419,22 @@ describe('what particular alerts say', { tags: ['unit'] }, () => {
       [{ committed: true, pushed: true }, 'It is on GitHub'],
       [{ committed: true, pushed: false, pushError: 'no' }, 'It is saved on the host but is not on GitHub'],
       [{ committed: false, pushed: false }, 'was not committed'],
+      [{ committed: true, pushed: true, rebaseFailed: true }, 'may not hold it'],
+      [{ committed: true, pushed: false, pushError: 'no', rebaseFailed: true }, 'may not hold it'],
     ] as const) {
       sent = [];
       await handleSuccess(working(), result(ORDINARY, true), git);
+      holdsToTheStandard(sent[0], 'new-data', 'mirror-one');
       expect(sent[0].title).toBe('New Ofcom data 2026-09-22 on mirror-one');
       expect(sent[0].body).toContain(says);
       expect(sent[0].body).toContain('Since 2026-06-23: 1,200 added, 7 removed, 41 changed.');
     }
+  });
+
+  it('HeldPublication_WhenItWasNeverPushed_IsNotSaidToBeInAPullRequest', async () => {
+    await SEND.held(ORDINARY);
+    expect(sent[0].body).toContain('It may be waiting in a pull request, or it was never pushed.');
+    expect(sent[0].body).not.toContain('its pull request');
   });
 
   it('HeldPublication_ThroughItsHandler_KeepsItsPriorities', async () => {
