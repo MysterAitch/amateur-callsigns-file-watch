@@ -37,7 +37,9 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
 
   beforeAll(requireBashAndJq);
 
-  // As the workflow checks out: the whole history, and no credential.
+  // As the workflow checks out, afresh for every run: main, its whole history, and
+  // no credential. The step leaves its checkout on the branch it pushed, so a
+  // second run in the same one would not be a run that can happen.
   function checkOutRunner(): void {
     fs.rmSync(runner, { recursive: true, force: true });
     execFileSync('git', ['clone', `file://${origin}`, runner], { stdio: 'pipe' });
@@ -61,7 +63,6 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
     git(seed, 'add', '-A');
     git(seed, 'commit', '-m', 'seed');
     git(seed, 'push', 'origin', 'HEAD:refs/heads/main');
-    checkOutRunner();
 
     gh = new GhStandIn(root);
     fs.writeFileSync(path.join(root, 'step.sh'), stepScript(WORKFLOW, 'check', STEP_NAME));
@@ -73,6 +74,7 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
 
   function runStep(proposal: Proposal): { status: number | null; output: string } {
     const { pin = '26.13.1', target = '', due = false, urgent = false, candidates = target, enough = urgent ? target : '' } = proposal;
+    checkOutRunner();
     const bodyDir = path.join(root, 'bodies');
     fs.mkdirSync(bodyDir, { recursive: true });
     for (const version of candidates.split(' ').filter((name) => /^[0-9.]+$/.test(name))) {
@@ -102,14 +104,13 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
     return `<!-- node-pin ${pin} to ${version} -->\nwhat it brings\n`;
   }
 
-  // Somebody changes the pin on main by hand, and the next run checks that out.
+  // Somebody changes the pin on main by hand.
   function pinChangedByHand(version: string): void {
     git(seed, 'checkout', '-q', '-B', 'by-hand', 'origin/main');
     fs.writeFileSync(path.join(seed, '.nvmrc'), `${version}\n`);
     git(seed, 'add', '-A');
     git(seed, 'commit', '-m', 'by hand');
     git(seed, 'push', 'origin', 'HEAD:refs/heads/main');
-    checkOutRunner();
   }
 
   function conflictsWithMain(): boolean {
@@ -350,7 +351,6 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
     fs.writeFileSync(path.join(seed, 'other.txt'), 'second\n');
     git(seed, 'commit', '-a', '-m', 'unrelated');
     git(seed, 'push', 'origin', 'HEAD:refs/heads/main');
-    checkOutRunner();
     const run = runStep({ target: '26.14.0', due: true });
     expect(run.status, run.output).toBe(0);
     expect(branchHead()).toBe(head);
@@ -473,7 +473,6 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
     for (const flag of ['create-fails', 'assign-fails', 'dispatch-fails']) {
       gh = new GhStandIn(fs.mkdtempSync(path.join(root, `${flag}-`)));
       gh.flag(flag);
-      checkOutRunner();
       const run = runStep({ target: '26.14.0', due: true });
       expect(run.status, flag).not.toBe(0);
     }
