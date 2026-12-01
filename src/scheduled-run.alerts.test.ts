@@ -200,7 +200,7 @@ function holdsToTheStandard(alert: Sent, kind: AlertKind, host: string): void {
   expect(lines[0], kind).toMatch(/^(?:The|A|An|Ofcom|\d+) [^;]+\.$/);
   expect(alert.body, kind).toContain(`Machine: ${host}.`);
   expect(lines.at(-1), kind).toMatch(/^Tap for the (?:steps|pull requests) on GitHub\.$/);
-  expect(alert.body, kind).toMatch(/Nothing|Look|Install|Send|Put|Compare/);
+  expect(alert.body, kind).toMatch(/Nothing|Look|Install|Send|Put|Settle|Compare/);
   expect(alert.body, kind).not.toMatch(/undefined|NaN|Invalid|null|\[object/);
   // Nothing in it that a phone would make a link of. The systemd files' own names
   // end in no domain.
@@ -543,8 +543,8 @@ describe('what particular alerts say', { tags: ['unit'] }, () => {
       [{ committed: true, pushed: true, rebaseFailed: true }, 'new-data', 'Ofcom published new callsign data'],
       [{ committed: true, pushed: false, pushError: 'no' }, 'stuck-data', 'A new Ofcom publication is not on GitHub: it could not be sent.'],
       [{ committed: false, pushed: false }, 'stuck-data', 'A new Ofcom publication is not on GitHub: it was not committed.'],
-      [{ committed: true, pushed: true, rebaseFailed: true, stoppedPartWay: true }, 'stuck-data', 'A new Ofcom publication may not have reached GitHub.'],
-      [{ committed: true, pushed: false, rebaseFailed: true, stoppedPartWay: true }, 'stuck-data', 'A new Ofcom publication may not have reached GitHub.'],
+      [{ committed: true, pushed: true, rebaseFailed: true, stoppedPartWay: false, conflicted: true }, 'new-data', 'Ofcom published new callsign data'],
+      [{ committed: true, pushed: false, rebaseFailed: true, stoppedPartWay: true }, 'stuck-data', 'A new Ofcom publication is not on GitHub: git stopped part way.'],
     ] as const) {
       sent = [];
       await handleSuccess(working(), result(ORDINARY, true), git);

@@ -31,7 +31,7 @@
 
 import * as fsSync from 'fs';
 import * as path from 'path';
-import { execFileSync, type ExecFileSyncOptionsWithStringEncoding } from 'child_process';
+import { execFileSync } from 'child_process';
 import axios from 'axios';
 import './shared/load-env.ts';
 
@@ -361,32 +361,90 @@ const GIT_READ_TIMEOUT_MS = 15_000;
 // 1 MiB, which a directory of long names passes.
 const GIT_READ_MAX_BYTES = 32 * 1024 * 1024;
 
-// Does git say the checkout is between commits: HEAD on no branch, or a rebase not
-// finished? Where git cannot say, it is taken to be.
-function isStoppedPartWay(): boolean {
-  const options: ExecFileSyncOptionsWithStringEncoding = {
+// Asks git, changing nothing. Throws where git cannot say.
+function readGit(...args: string[]): string {
+  return execFileSync('git', args, {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
     timeout: GIT_READ_TIMEOUT_MS,
-  };
+    maxBuffer: GIT_READ_MAX_BYTES,
+  });
+}
+
+const MAIN_REF = 'refs/heads/main';
+
+// Where git keeps a rebase that is not finished, and then everything else it
+// keeps while an operation is.
+const REBASE_STATE = ['rebase-merge', 'rebase-apply'];
+const OPERATION_STATE = [...REBASE_STATE, 'MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'BISECT_LOG'];
+
+function gitPath(name: string): string {
+  return readGit('rev-parse', '--git-path', name).trim();
+}
+
+// Is the checkout on main, with no operation unfinished? Where git cannot say, it
+// is taken not to be.
+function isOnMainAtRest(): boolean {
   try {
-    execFileSync('git', ['symbolic-ref', '--quiet', 'HEAD'], options);
-    return ['rebase-merge', 'rebase-apply'].some((directory) =>
-      fsSync.existsSync(execFileSync('git', ['rev-parse', '--git-path', directory], options).trim()));
+    return readGit('symbolic-ref', '--quiet', 'HEAD').trim() === MAIN_REF
+      && !OPERATION_STATE.some((name) => fsSync.existsSync(gitPath(name)));
   } catch {
-    return true;
+    return false;
+  }
+}
+
+function mainCommit(): string | null {
+  try {
+    return readGit('rev-parse', '--verify', '--quiet', MAIN_REF).trim();
+  } catch {
+    return null;
+  }
+}
+
+// The contents of an archive entry on main, by git's name for them, or null where
+// it is not there.
+function entryOnMain(archiveKey: string): string | null {
+  try {
+    return readGit('rev-parse', '--verify', '--quiet', `${MAIN_REF}:${DIRS.archive}/${archiveKey}`).trim();
+  } catch {
+    return null;
+  }
+}
+
+// Puts back a rebase that stopped part way, if it is the one this run began: of
+// the commit this run made, where no rebase was before. Says whether what
+// it put back was a conflict. A person's own rebase may stand there instead, and
+// is theirs. No timeout: cut short, it would leave the checkout worse than it was.
+function abortOwnRebase(commit: string | null): boolean {
+  try {
+    const directory = REBASE_STATE.map(gitPath).find((candidate) => fsSync.existsSync(candidate));
+    if (directory === undefined || commit === null) return false;
+    if (fsSync.readFileSync(path.join(directory, 'orig-head'), 'utf8').trim() !== commit) return false;
+    const conflicted = readGit('ls-files', '--unmerged') !== '';
+    execFileSync('git', ['rebase', '--abort'], { stdio: 'pipe' });
+    logger.info('the rebase that stopped part way was put back.');
+    return conflicted;
+  } catch (err) {
+    logger.warn(`a rebase that stopped part way could not be put back (${summariseGitError(execErrorText(err))}).`);
+    return false;
+  }
+}
+
+// Does GitHub's branch hold this commit? Asked where a push failed, since one can
+// be taken and the connection lost before that is said.
+function isPushed(branch: string, commit: string): boolean {
+  try {
+    return readGit('ls-remote', 'origin', `refs/heads/${branch}`).split('\t')[0] === commit;
+  } catch {
+    return false;
   }
 }
 
 // Every file that is not as committed, each untracked one by itself: git gives a
 // new directory as one line unless asked. Throws where git cannot say.
 function changedFiles(...under: string[]): ChangedFile[] {
-  return execFileSync('git', ['status', '--porcelain', '--untracked-files=all', '--no-renames', '-z', '--', ...under], {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-    timeout: GIT_READ_TIMEOUT_MS,
-    maxBuffer: GIT_READ_MAX_BYTES,
-  }).split('\0').filter(Boolean).map((entry) => ({ code: entry.slice(0, 2), file: entry.slice(3) }));
+  return readGit('status', '--porcelain', '--untracked-files=all', '--no-renames', '-z', '--', ...under)
+    .split('\0').filter(Boolean).map((entry) => ({ code: entry.slice(0, 2), file: entry.slice(3) }));
 }
 
 // The same, or null where git cannot say: too many to read, too slow, or no git.
@@ -411,35 +469,29 @@ function uncommittedArchiveFiles(): ArchiveChanges | null {
 // by hand OR the auto-pull's --autostash had to stash something before
 // rebasing. Either way, worth a nudge.
 export function detectWorkingTreeDrift(): DriftResult | null {
+  let files: ChangedFile[];
   try {
-    const status = execFileSync('git', ['status', '--porcelain'], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
-
-    // Look ONLY at unstaged mods and untracked files. Staged changes are
-    // ours (about to be committed by gitCommitAndPush) so skip anything with
-    // an index-side status letter.
-    //
-    // Whether to alert is decided on trimmed text, in which a first line of
-    // " M path" has lost its leading space and so is not counted. What the alert
-    // then says is read from changedFiles().
-    const lines = status.trim().split('\n').filter(line => {
-      // status --porcelain format: XY <path>; X = index status, Y = worktree.
-      // We care about Y being non-space or lines starting with `??` (untracked).
-      return line.startsWith('??') || (line.length >= 2 && line[1] !== ' ');
-    });
-    if (lines.length === 0) return NO_DRIFT;
-
-    return {
-      drifted: true,
-      fingerprint: fingerprintOf(lines.sort().join('\n')),
-      alert: (context, seen) => localChangesAlert(context, changedFilesIfKnown(), seen),
-    };
-  } catch {
+    files = changedFiles();
+  } catch (err) {
+    logger.warn(`changed files could not be listed (${errorMessage(err)}).`);
+    if (err instanceof Error && 'code' in err && err.code === 'ENOBUFS') {
+      // More than can be read is still a change, and one to report.
+      return { drifted: true, fingerprint: fingerprintOf('too many to list'), alert: (context, seen) => localChangesAlert(context, null, seen) };
+    }
     // Not a git checkout, or git not available - no meaningful drift check.
     return null;
   }
+
+  // Look ONLY at unstaged mods and untracked files. Staged changes are
+  // ours (about to be committed by gitCommitAndPush) so skip anything with
+  // only an index-side status letter.
+  const drifted = files.filter(({ code }) => code === '??' || code[1] !== ' ');
+  if (drifted.length === 0) return NO_DRIFT;
+  return {
+    drifted: true,
+    fingerprint: fingerprintOf(drifted.map(({ code, file }) => `${code} ${file}`).sort().join('\n')),
+    alert: (context, seen) => localChangesAlert(context, files, seen),
+  };
 }
 
 // Compare the installed packages the mirror uses with package-lock.json.
@@ -534,7 +586,8 @@ export async function handleGitOpOutcome(state: NotifyState, outcome: GitOpResul
   if (state.lastGitFailureFingerprint !== fingerprint) state.lastGitFailureFirstSeenAt = new Date().toISOString();
   const seen = storedTime(state.lastGitFailureFirstSeenAt);
   const kind = GIT_ALERTS[outcome.op];
-  await ntfy(kind, (context) => gitAlert(context, kind, summariseGitError(message), seen, outcome.stoppedPartWay ?? true));
+  const rebase = outcome.conflicted ? 'conflicted' : outcome.stoppedPartWay === false ? 'not-started' : 'stopped-part-way';
+  await ntfy(kind, (context) => gitAlert(context, kind, summariseGitError(message), seen, rebase));
   state.lastGitFailureFingerprint = fingerprint;
   state.lastGitFailureNotifiedAt = new Date().toISOString();
   state.lastGitFailureMessage = message;
@@ -666,8 +719,11 @@ interface GitResult {
   // footnote in the update notification body.
   rebaseFailed?: boolean;
   rebaseError?: string;
-  // Whether that rebase left the checkout between commits, so that what is pushed
-  // next is not the publication.
+  // Whether that rebase conflicted and was put back, so that the publication is
+  // pushed as committed, and its pull request conflicts.
+  conflicted?: boolean;
+  // Whether the checkout was not, after the commit, on main with the publication
+  // in it, so that nothing was pushed.
   stoppedPartWay?: boolean;
 }
 
@@ -682,6 +738,7 @@ interface GitOpResult {
   message?: string;
   // For a failed rebase: taken to be so where it is not given.
   stoppedPartWay?: boolean;
+  conflicted?: boolean;
 }
 
 // Run fn; if it throws, invoke onRetry (to log and/or back off) then run it
@@ -765,6 +822,14 @@ export function gitCommitAndPush(message: string, archiveKey: string): GitResult
   const status = execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim();
   if (status.length === 0) return result;
 
+  // A commit made anywhere else would go into whatever a person has under way, or
+  // onto no branch. Left as it is, the entry stays as untracked files, which
+  // neither finishing nor abandoning that removes; staged, abandoning it would.
+  if (!isOnMainAtRest()) {
+    logger.warn('the checkout is not on main, or something there is unfinished; the publication is left uncommitted.');
+    return result;
+  }
+
   // Stage explicitly: new archive entries and the latest-* pointer set, plus
   // the sidecar download-info metadata that scrape produces. We deliberately
   // do NOT `git add -A` to avoid accidentally committing anything else that
@@ -791,6 +856,8 @@ export function gitCommitAndPush(message: string, archiveKey: string): GitResult
   execFileSync('git', ['commit', '-m', message], { stdio: 'pipe', env: commitEnv });
 
   result.committed = true;
+  const commit = mainCommit();
+  const entry = entryOnMain(archiveKey);
 
   if (process.env.SKIP_PUSH === 'true') {
     logger.info('Push skipped (SKIP_PUSH=true set).');
@@ -810,27 +877,45 @@ export function gitCommitAndPush(message: string, archiveKey: string): GitResult
     logger.debug('git pull --rebase --autostash succeeded before push');
   } catch (err) {
     const errMsg = summariseGitError(execErrorText(err));
-    logger.warn(`git pull --rebase failed (${errMsg}); attempting push anyway.`);
+    logger.warn(`git pull --rebase failed (${errMsg}).`);
     result.rebaseFailed = true;
     result.rebaseError = errMsg;
-    result.stoppedPartWay = isStoppedPartWay();
-    // Continue - if rebase failed AND origin has actually diverged, the push
-    // will fail below and be surfaced via the normal push-error notification
-    // path. If rebase failed for a transient network reason, the push might
-    // still succeed.
+    result.stoppedPartWay = false;
+    // Where the rebase conflicted, HEAD is left on one of main's own commits, and
+    // a push of HEAD succeeds without the publication. Put back, main is the
+    // publication as committed: pushed like that, its pull request conflicts,
+    // and the data is on GitHub, not only here. Where the pull failed and left
+    // nothing part way, as a network failure does, the push may still succeed.
+    if (!isOnMainAtRest()) result.conflicted = abortOwnRebase(commit);
   }
 
-  // Push to a data/* branch, never to main. The commit stays on the local
+  // Whatever happened above, only the publication is pushed, and only by name.
+  const pushing = mainCommit();
+  if (!isOnMainAtRest() || pushing === null || entry === null || entryOnMain(archiveKey) !== entry) {
+    logger.warn('the checkout is not on main, or main does not hold the publication as committed; nothing is pushed.');
+    result.stoppedPartWay = true;
+    result.conflicted = false;
+    return result;
+  }
+
+  // Push to a data/* branch, never to main, and never with force: a branch that
+  // holds something else is left to hold it. The commit stays on the local
   // main too, which keeps the next tick idempotent (the archive entry is
   // present, so process won't re-create it). Once the PR merges with a merge
   // commit, our local commit is one of the merge's parents, so the tick-start
   // `git pull --ff-only` converges without any divergence handling.
+  const branch = dataBranchName(archiveKey);
   try {
-    execFileSync('git', ['push', 'origin', `HEAD:refs/heads/${dataBranchName(archiveKey)}`], { stdio: 'pipe' });
+    execFileSync('git', ['push', 'origin', `${MAIN_REF}:refs/heads/${branch}`], { stdio: 'pipe' });
     result.pushed = true;
     return result;
   } catch (err) {
     const errMsg = execErrorText(err);
+    if (isPushed(branch, pushing)) {
+      logger.warn(`git push failed (${summariseGitError(errMsg)}), but the branch holds the publication.`);
+      result.pushed = true;
+      return result;
+    }
     logger.warn(`git push failed: ${errMsg}`);
     result.pushError = errMsg;
     return result;
@@ -1014,7 +1099,7 @@ export async function handleSuccess(
       },
     };
     const stuck = git.stoppedPartWay ? 'stopped-part-way' : git.pushed ? null : git.committed ? 'not-sent' : 'not-committed';
-    if (stuck === null) await ntfy('new-data', (context) => newDataAlert(context, data));
+    if (stuck === null) await ntfy('new-data', (context) => newDataAlert(context, data, git.conflicted === true));
     else await ntfy('stuck-data', (context) => stuckDataAlert(context, data, stuck));
   }
 }
@@ -1065,6 +1150,7 @@ async function runTick(state: NotifyState, windowId: string): Promise<void> {
         success: false,
         message: git.rebaseError,
         stoppedPartWay: git.stoppedPartWay,
+        conflicted: git.conflicted,
       });
     }
     if (!git.pushed && git.committed) {

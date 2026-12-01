@@ -275,28 +275,235 @@ describe('a publication git stopped part way with', { tags: ['unit'] }, () => {
     return dev;
   }
 
-  it('RebaseConflict_WhenThePushOfTheWrongCommitSucceeds_IsNotAnnouncedAsOnGitHub', async () => {
-    conflictOnOriginMain();
+  function conflictFreeChangeOnOriginMain(): void {
+    const dev = path.join(tmpRoot, 'conflict-free');
+    execFileSync('git', ['clone', origin, dev], { stdio: 'pipe' });
+    git(dev, 'config', 'user.name', 'Dev');
+    git(dev, 'config', 'user.email', 'dev@test.invalid');
+    fs.writeFileSync(path.join(dev, 'code.txt'), 'a code change\n');
+    git(dev, 'add', 'code.txt');
+    git(dev, 'commit', '-m', 'a code change');
+    git(dev, 'push', 'origin', 'main');
+  }
+
+  const DATA = `refs/heads/data/${KEY}`;
+  const dataBranches = (): string => git(origin, 'for-each-ref', '--format=%(refname)', 'refs/heads/data');
+  const onGitHub = (): string => git(origin, 'ls-tree', '-r', '--name-only', DATA);
+  // What must hold of every publication, whatever git did: main on GitHub is never
+  // written to, and the entry is on the host.
+  let mainOnGitHub: string;
+  beforeEach(() => {
+    mainOnGitHub = '';
+  });
+  function publication(): ReturnType<typeof gitCommitAndPush> {
+    mainOnGitHub = git(origin, 'rev-parse', 'main');
     simulatePublication(clone, KEY);
     const outcome = gitCommitAndPush('a publication', KEY);
+    expect(git(origin, 'rev-parse', 'main')).toBe(mainOnGitHub);
+    expect(fs.existsSync(path.join(clone, 'archive', KEY, 'raw.csv')) || git(clone, 'ls-tree', '-r', '--name-only', 'main').includes(`archive/${KEY}/raw.csv`)).toBe(true);
+    return outcome;
+  }
+  function hook(name: string, script: string): string {
+    const file = path.join(clone, '.git', 'hooks', name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+    return file;
+  }
+  const gitDir = (...parts: string[]): string => path.join(clone, '.git', ...parts);
 
-    // The state this is about: git says the push worked, and the entry is not in it.
-    expect(outcome).toMatchObject({ committed: true, pushed: true, rebaseFailed: true, stoppedPartWay: true });
-    expect(git(origin, 'ls-tree', '-r', '--name-only', `data/${KEY}`)).not.toContain(`archive/${KEY}`);
-    expect(detectHeldPublications()).toBeNull();
+  it('RebaseConflict_WhenItIsTheRunnersOwn_IsAbortedAndThePublicationReachesGitHubAsCommitted', async () => {
+    conflictOnOriginMain();
+    const outcome = publication();
+    expect(outcome).toMatchObject({ committed: true, pushed: true, rebaseFailed: true, conflicted: true, stoppedPartWay: false });
+    expect(onGitHub()).toContain(`archive/${KEY}/raw.csv`);
+    expect(git(origin, 'rev-parse', DATA)).toBe(git(clone, 'rev-parse', 'main'));
+    expect(git(clone, 'status', '-sb', '--porcelain')).toMatch(/^## main\.\.\.origin\/main \[ahead 1, behind 1\]$/);
+    expect(fs.existsSync(gitDir('rebase-merge'))).toBe(false);
+    // So the reminder works again, which it did not while the rebase stood.
+    expect(detectHeldPublications()).toMatchObject({ count: 1 });
+
+    await handleSuccess({ consecutiveFailures: 0 }, result(true), outcome);
+    expect(sent[0].title).toContain(`New Ofcom data ${KEY}`);
+    expect(sent[0].body).toContain('It is on GitHub, and conflicts with the latest changes there');
+    expect(sent[0].body).not.toMatch(/Approve workflows|merges by itself/);
+    expect(sent[0].body).toContain('Settle that within the week');
+    expect(sent[0].click).toContain('#git-is-failing');
+
+    sent = [];
+    await handleGitOpOutcome({ consecutiveFailures: 0 }, { op: 'git pull --rebase --autostash', success: false, message: 'error: could not apply', stoppedPartWay: false, conflicted: true });
+    expect(sent[0].body).toContain('conflicts with the latest changes from GitHub');
+    expect(sent[0].body).toContain('Settle that within the week');
+  });
+
+  it('RebaseConflict_WhenAnOperatorHadChangedAFile_KeepsTheirChange', () => {
+    conflictOnOriginMain();
+    fs.writeFileSync(path.join(clone, 'tracked.txt'), 'as committed\n');
+    git(clone, 'add', 'tracked.txt');
+    git(clone, 'commit', '-m', 'a tracked file');
+    fs.writeFileSync(path.join(clone, 'tracked.txt'), 'an operator was here\n');
+    const outcome = publication();
+    expect(outcome).toMatchObject({ pushed: true, conflicted: true });
+    expect(fs.readFileSync(path.join(clone, 'tracked.txt'), 'utf8').trim()).toBe('an operator was here');
+    expect(git(clone, 'stash', 'list')).toBe('');
+  });
+
+  it('Autostash_WhenItDoesNotReapply_StillSendsThePublicationAndLosesNothing', () => {
+    fs.writeFileSync(path.join(clone, 'tracked.txt'), 'as committed\n');
+    git(clone, 'add', 'tracked.txt');
+    git(clone, 'commit', '-m', 'a tracked file');
+    git(clone, 'push', 'origin', 'main');
+    const dev = path.join(tmpRoot, 'dev');
+    execFileSync('git', ['clone', origin, dev], { stdio: 'pipe' });
+    git(dev, 'config', 'user.name', 'Dev');
+    git(dev, 'config', 'user.email', 'dev@test.invalid');
+    fs.writeFileSync(path.join(dev, 'tracked.txt'), 'main moved\n');
+    git(dev, 'commit', '-am', 'main moved');
+    git(dev, 'push', 'origin', 'main');
+    fs.writeFileSync(path.join(clone, 'tracked.txt'), 'an operator was here\n');
+
+    const outcome = publication();
+    expect(outcome).toMatchObject({ committed: true, pushed: true });
+    expect(outcome.stoppedPartWay ?? false).toBe(false);
+    expect(onGitHub()).toContain(`archive/${KEY}/raw.csv`);
+    expect(git(clone, 'stash', 'list')).not.toBe('');
+    expect(git(clone, 'show', 'stash@{0}:tracked.txt')).toBe('an operator was here');
+    // And the conflict it left is reported.
+    expect(detectWorkingTreeDrift()?.drifted).toBe(true);
+  });
+
+  // git cannot put the checkout back while its index is locked.
+  it('RebaseConflict_WhenItCannotBeAborted_SendsNothingAndIsStuck', async () => {
+    conflictOnOriginMain();
+    const locker = hook('post-checkout', 'touch "$(git rev-parse --git-dir)/index.lock"');
+    const outcome = publication();
+    expect(outcome).toMatchObject({ committed: true, pushed: false, rebaseFailed: true, stoppedPartWay: true });
+    expect(dataBranches()).toBe('');
 
     await handleSuccess({ consecutiveFailures: 0 }, result(true), outcome);
     expect(sent).toHaveLength(1);
-    expect(sent[0].body).not.toMatch(/It is on GitHub|Nothing to do|A reminder follows/);
-    expect(sent[0].body).toContain('Put it right today');
-    expect(sent[0].body).toContain('Do not wait for a reminder.');
     expect(sent[0].title).toContain(`Publication stuck ${KEY}`);
-    expect(sent[0].body).toMatch(/^A new Ofcom publication may not have reached GitHub\.\n/);
+    expect(sent[0].body).toMatch(/^A new Ofcom publication is not on GitHub: git stopped part way\.\n/);
+    expect(sent[0].body).toContain('Put it right today: nothing does so by itself. Do not wait for a reminder.');
     expect(sent[0].click).toContain('#a-publication-is-stuck');
-
     sent = [];
     await handleGitOpOutcome({ consecutiveFailures: 0 }, { op: 'git pull --rebase --autostash', success: false, message: 'error: no', stoppedPartWay: true });
     expect(sent[0].body).toContain('Put it right today');
+
+    fs.rmSync(locker);
+    fs.rmSync(gitDir('index.lock'));
+    runReadmeSteps('A rebase that stopped part way');
+    expect(onGitHub()).toContain(`archive/${KEY}/raw.csv`);
+  });
+
+  // Begun by a person in the moment between this run's commit and its rebase, and
+  // of an older commit, so that putting it back would take the publication off main.
+  it('Rebase_WhenAnothersStandsInTheWay_IsNotAborted', () => {
+    const older = git(clone, 'rev-parse', 'main');
+    hook('pre-rebase', [
+      'd="$(git rev-parse --git-dir)/rebase-merge"',
+      'mkdir -p "$d"',
+      `echo ${older} > "$d/orig-head"`,
+      `echo ${older} > "$d/onto"`,
+      'echo refs/heads/main > "$d/head-name"',
+      'exit 1',
+    ].join('\n'));
+    conflictOnOriginMain();
+    const outcome = publication();
+    expect(outcome).toMatchObject({ committed: true, pushed: false, stoppedPartWay: true });
+    expect(fs.readFileSync(gitDir('rebase-merge', 'orig-head'), 'utf8').trim()).toBe(older);
+    expect(git(clone, 'ls-tree', '-r', '--name-only', 'main')).toContain(`archive/${KEY}/raw.csv`);
+    expect(dataBranches()).toBe('');
+  });
+
+  it('Rebase_WhenItWorksButLeavesNoBranch_SendsNothing', () => {
+    conflictFreeChangeOnOriginMain();
+    hook('post-rewrite', 'git checkout -q --detach');
+    const outcome = publication();
+    expect(outcome).toMatchObject({ committed: true, pushed: false, stoppedPartWay: true });
+    expect(dataBranches()).toBe('');
+  });
+
+  it('Rebase_WhenItWorks_SendsTheRebasedPublicationByName', () => {
+    conflictFreeChangeOnOriginMain();
+    const outcome = publication();
+    expect(outcome).toMatchObject({ committed: true, pushed: true });
+    expect(git(origin, 'rev-parse', DATA)).toBe(git(clone, 'rev-parse', 'main'));
+    expect(git(origin, 'rev-parse', `${DATA}~1`)).toBe(git(origin, 'rev-parse', 'main'));
+  });
+
+  // Somebody else's work in the checkout, in each form it can take. Nothing of it
+  // is to be committed to, concluded, or put back, and the entry stays as files.
+  const OCCUPIED: Array<[string, () => void, () => unknown]> = [
+    ['AnOperatorsRebase', () => {
+      conflictOnOriginMain();
+      fs.writeFileSync(path.join(clone, FILES.latestRawCsv), 'an operator\n');
+      git(clone, 'commit', '-am', 'an operator');
+      expect(() => git(clone, 'pull', '--rebase')).toThrow();
+    }, () => fs.readFileSync(gitDir('rebase-merge', 'orig-head'), 'utf8')],
+    ['ADetachedHead', () => { git(clone, 'checkout', '-q', '--detach'); }, () => git(clone, 'rev-parse', 'HEAD')],
+    ['AnotherBranch', () => { git(clone, 'checkout', '-q', '-b', 'an-operators'); }, () => git(clone, 'rev-parse', 'an-operators')],
+    ['AMergeInProgress', () => {
+      git(clone, 'checkout', '-q', '-b', 'side');
+      fs.writeFileSync(path.join(clone, 'side.txt'), 'x');
+      git(clone, 'add', 'side.txt');
+      git(clone, 'commit', '-m', 'side');
+      git(clone, 'checkout', '-q', 'main');
+      git(clone, 'merge', '--no-ff', '--no-commit', 'side');
+    }, () => fs.readFileSync(gitDir('MERGE_HEAD'), 'utf8')],
+  ];
+  it.each(OCCUPIED)('Checkout_WhenItHolds%s_IsLeftAsItIsAndThePublicationIsStuck', async (_name, occupy, evidence) => {
+    occupy();
+    const before = { evidence: evidence(), head: git(clone, 'rev-parse', 'HEAD'), main: git(clone, 'rev-parse', 'main'), staged: git(clone, 'diff', '--cached', '--name-only') };
+    const outcome = publication();
+    expect(outcome).toMatchObject({ committed: false, pushed: false });
+    expect({ evidence: evidence(), head: git(clone, 'rev-parse', 'HEAD'), main: git(clone, 'rev-parse', 'main'), staged: git(clone, 'diff', '--cached', '--name-only') }).toEqual(before);
+    expect(fs.existsSync(path.join(clone, 'archive', KEY, 'raw.csv'))).toBe(true);
+    expect(dataBranches()).toBe('');
+    await handleSuccess({ consecutiveFailures: 0 }, result(true), outcome);
+    expect(sent[0].title).toContain(`Publication stuck ${KEY}`);
+    expect(sent[0].body).toMatch(/^A new Ofcom publication is not on GitHub: it was not committed\.\n/);
+  });
+
+  it('OperatorsRebase_OnceFinished_LeavesAPublicationTheReadmeCanSend', () => {
+    OCCUPIED[0][1]();
+    publication();
+    git(clone, 'rebase', '--abort');
+    expect(fs.existsSync(path.join(clone, 'archive', KEY, 'raw.csv'))).toBe(true);
+    runReadmeSteps('A publication that was never committed');
+    expect(onGitHub()).toContain(`archive/${KEY}/raw.csv`);
+  });
+
+  it('Push_WhenTheBranchHoldsSomethingElse_IsRefusedAndOverwritesNothing', async () => {
+    const dev = path.join(tmpRoot, 'dev');
+    execFileSync('git', ['clone', origin, dev], { stdio: 'pipe' });
+    git(dev, 'config', 'user.name', 'Dev');
+    git(dev, 'config', 'user.email', 'dev@test.invalid');
+    git(dev, 'commit', '--allow-empty', '-m', 'something else');
+    git(dev, 'push', 'origin', `HEAD:${DATA}`);
+    const held = git(origin, 'rev-parse', DATA);
+
+    const outcome = publication();
+    expect(outcome).toMatchObject({ committed: true, pushed: false });
+    expect(git(origin, 'rev-parse', DATA)).toBe(held);
+    await handleSuccess({ consecutiveFailures: 0 }, result(true), outcome);
+    expect(sent[0].body).toMatch(/^A new Ofcom publication is not on GitHub: it could not be sent\.\n/);
+
+    runReadmeSteps('A branch of that name that holds something else');
+    expect(git(origin, 'rev-parse', DATA)).toBe(held);
+    expect(git(origin, 'ls-tree', '-r', '--name-only', `data/${KEY}-recovered`)).toContain(`archive/${KEY}/raw.csv`);
+  });
+
+  // The far end takes the branch, and the connection is lost before it says so.
+  it('Push_WhenItHalfSucceeds_IsJudgedByWhatTheFarEndHolds', async () => {
+    git(clone, 'config', 'remote.origin.receivepack', `sh -c 'git receive-pack "$1"; exit 1' --`);
+    expect(() => git(clone, 'push', 'origin', 'main:refs/heads/probe')).toThrow();
+    expect(git(origin, 'rev-parse', 'refs/heads/probe')).toBe(git(clone, 'rev-parse', 'main'));
+
+    const outcome = publication();
+    expect(outcome).toMatchObject({ committed: true, pushed: true });
+    expect(onGitHub()).toContain(`archive/${KEY}/raw.csv`);
+    await handleSuccess({ consecutiveFailures: 0 }, result(true), outcome);
+    expect(sent[0].title).toContain(`New Ofcom data ${KEY}`);
   });
 
   // The fetch address fails and the push address works, as in a network failure
@@ -339,33 +546,22 @@ describe('a publication git stopped part way with', { tags: ['unit'] }, () => {
     expect(sent[0].body).toMatch(/^10000 files in the checkout are not as merged on GitHub: 10000 new\.\n/);
   });
 
-  it('RebaseConflict_FollowingTheReadme_ReachesGitHubAndTheHostConverges', () => {
+  it('RebaseConflict_OnceItsPullRequestIsSettledAsTheReadmeSays_LetsTheHostMoveOn', () => {
     const dev = conflictOnOriginMain();
-    simulatePublication(clone, KEY);
-    gitCommitAndPush('a publication', KEY);
-
-    runReadmeSteps('A rebase that stopped part way');
-    expect(git(clone, 'status', '-sb')).toMatch(/^## main\.\.\.origin\/main \[ahead 1/);
-    expect(git(origin, 'ls-tree', '-r', '--name-only', `data/${KEY}-recovered`)).toContain(`archive/${KEY}/raw.csv`);
-
-    // Why the steps use another name: the obvious push is refused.
-    expect(() => git(clone, 'push', 'origin', `HEAD:refs/heads/data/${KEY}`)).toThrow(/rejected/);
+    publication();
 
     // The conflict, settled in an ordinary clone as the README says: main merged
     // into the branch, with the publication's own files kept.
     git(dev, 'fetch', 'origin');
-    git(dev, 'checkout', `data/${KEY}-recovered`);
+    git(dev, 'checkout', `data/${KEY}`);
     expect(() => git(dev, 'merge', 'origin/main')).toThrow();
     git(dev, 'checkout', '--ours', '--', FILES.latestRawCsv);
     git(dev, 'add', FILES.latestRawCsv);
     git(dev, 'commit', '-m', 'main merged in');
     git(dev, 'push', 'origin', 'HEAD');
     git(dev, 'checkout', 'main');
-    git(dev, 'merge', '--no-ff', '-m', 'Merge the pull request', `data/${KEY}-recovered`);
+    git(dev, 'merge', '--no-ff', '-m', 'Merge the pull request', `data/${KEY}`);
     git(dev, 'push', 'origin', 'main');
-
-    // The sweep deletes a branch with nothing on it that main lacks.
-    expect(git(origin, 'rev-list', `main..data/${KEY}`)).toBe('');
     expect(tryFastForwardPull().success).toBe(true);
     expect(detectHeldPublications()).toEqual({ count: 0 });
   });
@@ -442,6 +638,36 @@ describe('a publication git stopped part way with', { tags: ['unit'] }, () => {
     expect(sent[0].body).toContain('2 files under archive are not committed, and may be the only copy of a publication.');
     expect(sent[0].body).toContain('Look today');
     expect(sent[0].body.split('\n')[1]).toMatch(/^archive\//);
+  });
+
+  it('LocalChanges_WhenOneTrackedFileIsChangedAndNothingElse_AreReportedOnceUntilTheyChange', async () => {
+    fs.writeFileSync(path.join(clone, FILES.latestJson), 'changed by hand\n');
+    const state: NotifyState = { consecutiveFailures: 0 };
+    await handleDrift(state, detectWorkingTreeDrift(), 'working-tree');
+    await handleDrift(state, detectWorkingTreeDrift(), 'working-tree');
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body).toMatch(/^1 file in the checkout is not as merged on GitHub: 1 changed\.\n/);
+    git(clone, 'checkout', '--', FILES.latestJson);
+    await handleDrift(state, detectWorkingTreeDrift(), 'working-tree');
+    expect(state).toEqual({ consecutiveFailures: 0 });
+  });
+
+  it('LocalChanges_WhenOneTrackedFileIsDeletedAndNothingElse_AreReported', async () => {
+    fs.rmSync(path.join(clone, 'archive', '2026-01-01', 'raw.csv'));
+    await handleDrift({ consecutiveFailures: 0 }, detectWorkingTreeDrift(), 'working-tree');
+    expect(sent[0].body).toContain('1 file already committed under archive is changed or deleted');
+  });
+
+  it('LocalChanges_WhenEverythingIsStagedOrNothingIsChanged_AreNotReported', () => {
+    expect(detectWorkingTreeDrift()).toMatchObject({ drifted: false });
+    fs.writeFileSync(path.join(clone, 'staged.txt'), 'x');
+    git(clone, 'add', 'staged.txt');
+    expect(detectWorkingTreeDrift()).toMatchObject({ drifted: false });
+  });
+
+  it('LocalChanges_WhenTheCheckoutIsNotGits_AreNotJudged', () => {
+    process.chdir(tmpRoot);
+    expect(detectWorkingTreeDrift()).toBeNull();
   });
 
   it('LocalChanges_WhenNoneIsUnderArchive_StayNothingUrgent', async () => {

@@ -500,7 +500,7 @@ const GIT_WORDING: Record<GitAlertKind, { happened: string; effect: string; acti
   },
   'git-rebase': {
     happened: 'A new publication could not be put on top of the latest changes from GitHub.',
-    effect: 'The publication is saved in git on the host. What was sent to GitHub may not hold it.',
+    effect: 'The publication is saved in git on the host, and was not sent to GitHub.',
     action: 'Put it right today: nothing does so by itself. Do not wait for a reminder.',
   },
   'git-push': {
@@ -510,23 +510,33 @@ const GIT_WORDING: Record<GitAlertKind, { happened: string; effect: string; acti
   },
 };
 
-// A rebase that failed and left nothing part way, as a network failure does.
-const REBASE_NOT_STARTED = {
-  happened: 'The latest changes from GitHub could not be brought in before a new publication was sent.',
-  effect: 'The publication is saved in git on the host, and was sent without them. Another alert says if that failed.',
-  action: 'Nothing urgent: look if the next publication does the same.',
+// How a rebase failed: put back after a conflict, with nothing part way (as a
+// network failure is), or left part way.
+export type RebaseFailure = 'conflicted' | 'not-started' | 'stopped-part-way';
+
+const REBASE_WORDING: Record<RebaseFailure, { happened: string; effect: string; action: string }> = {
+  'conflicted': {
+    happened: 'A new publication conflicts with the latest changes from GitHub.',
+    effect: 'It is saved in git on the host, and was sent as it is. Another alert says if that failed.',
+    action: 'Settle that within the week, in its pull request: it cannot merge until then.',
+  },
+  'not-started': {
+    happened: 'The latest changes from GitHub could not be brought in before a new publication was sent.',
+    effect: 'The publication is saved in git on the host, and was sent without them. Another alert says if that failed.',
+    action: 'Nothing urgent: look if the next publication does the same.',
+  },
+  'stopped-part-way': GIT_WORDING['git-rebase'],
 };
 
-// `message` is git's own line about the failure. `stoppedPartWay` is whether a
-// rebase left the checkout between commits.
+// `message` is git's own line about the failure.
 export function gitAlert(
   context: AlertContext,
   kind: GitAlertKind,
   message: string,
   seen: Date | null,
-  stoppedPartWay: boolean,
+  rebase: RebaseFailure,
 ): Alert {
-  const { happened, effect, action } = kind === 'git-rebase' && !stoppedPartWay ? REBASE_NOT_STARTED : GIT_WORDING[kind];
+  const { happened, effect, action } = kind === 'git-rebase' ? REBASE_WORDING[rebase] : GIT_WORDING[kind];
   // A publication that has not been merged is a commit only the host has, and
   // git will not fast-forward past one.
   const waiting = kind === 'git-pull' && /fast-forward|diverg/i.test(message)
@@ -579,15 +589,13 @@ export interface NewData {
   changes?: { since: string; added: number; removed: number; changed: number; examplesAdded: readonly string[] };
 }
 
-// What has to be done about a publication that is not known to be on GitHub.
-// `stopped-part-way` says nothing about the push: after a rebase that stopped, it
-// succeeds, and sends main's own commit.
+// What has to be done about a publication that is not on GitHub.
 export type Stuck = 'stopped-part-way' | 'not-sent' | 'not-committed';
 
 const STUCK_WORDING: Record<Stuck, { problem: string; effect: string; action: string }> = {
   'stopped-part-way': {
-    problem: 'A new Ofcom publication may not have reached GitHub.',
-    effect: 'It is saved in git on the host. What was sent to GitHub may not hold it, and the site does not show it.',
+    problem: 'A new Ofcom publication is not on GitHub: git stopped part way.',
+    effect: 'It is saved in git on the host, and the site does not show it.',
     action: 'Put it right today: nothing does so by itself. Do not wait for a reminder.',
   },
   'not-sent': {
@@ -617,10 +625,23 @@ export function stuckDataAlert(context: AlertContext, data: NewData, stuck: Stuc
   });
 }
 
-export function newDataAlert(context: AlertContext, data: NewData): Alert {
-  return write('new-data', context, {
+// `conflicts` is whether it conflicts with the latest changes on GitHub: then its
+// pull request has no checks to approve until somebody settles that.
+export function newDataAlert(context: AlertContext, data: NewData, conflicts: boolean): Alert {
+  const common = {
     titleAs: ALERTS['new-data'].title.replace('DATE', titleKey(data.archiveKey, 16)),
     happened: newDataLines(data),
+  };
+  if (conflicts) {
+    return write('new-data', context, {
+      ...common,
+      link: ALERTS['git-rebase'].link,
+      effect: 'It is on GitHub, and conflicts with the latest changes there, so its pull request cannot merge and the site does not show it.',
+      action: ['Settle that within the week. A reminder follows after a day.'],
+    });
+  }
+  return write('new-data', context, {
+    ...common,
     effect: 'It is on GitHub, and the site does not show it until its pull request is merged.',
     // ADR 0002, update of 2026-12-01: the sweep opens it with the workflow's own
     // token.
