@@ -194,22 +194,9 @@ jobs:
           # Everything below is asserted on every run, whatever an earlier one
           # managed, so a run that stopped anywhere is finished by the next.
 
-          # The owner is notified by being assigned. Moving an open pull request
-          # notifies nobody, so one that cannot wait also says so in a comment,
-          # once for each version. Only this workflow's own account counts as
-          # having said it: anybody can comment.
+          # The owner is notified by being assigned.
           if [ "$assignees" = 0 ]; then
             gh pr edit "$pr_url" --add-assignee "$owner"
-          fi
-          if [ "$URGENT" = true ]; then
-            comments="repos/$GITHUB_REPOSITORY/issues/${pr_url##*/}/comments"
-            mark="<!-- node-pin notice $version -->"
-            said="$(gh api "$comments?per_page=100" --paginate \
-              --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("'"$mark"'"))) | .id')"
-            if [ -z "$said" ]; then
-              gh api "$comments" --method POST --silent \
-                -f body="$mark"$'\n'"@$owner Node $version is needed now: it brings a security release that the pin lacks, or the pinned version is no longer offered. This pull request now proposes it."
-            fi
           fi
 
           # The text is of the version proposed.
@@ -224,6 +211,21 @@ jobs:
             --json conclusion --jq 'map(select(.conclusion != "cancelled")) | length')"
           if [ "$started" = 0 ]; then
             gh workflow run cicd.yaml --ref "$BRANCH"
+          fi
+
+          # Moving an open pull request notifies nobody, so one that cannot wait
+          # also says so in a comment, once for each version. Only this workflow's
+          # own account counts as having said it: anybody can comment. Last, so
+          # that a comment that fails leaves nothing else undone.
+          if [ "$URGENT" = true ]; then
+            comments="repos/$GITHUB_REPOSITORY/issues/${pr_url##*/}/comments"
+            mark="<!-- node-pin notice $version -->"
+            said="$(gh api "$comments?per_page=100" --paginate \
+              --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("'"$mark"'"))) | .id')"
+            if [ -z "$said" ]; then
+              gh api "$comments" --method POST --silent \
+                -f body="$mark"$'\n'"@$owner Node $version is needed now: it brings a security release that the pin lacks, or the pinned version is no longer offered. This pull request now proposes it."
+            fi
           fi
 
       - name: Fail the run while somebody must act
