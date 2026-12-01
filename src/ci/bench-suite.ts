@@ -5,9 +5,10 @@
  * 2026-07-28 against vitest 4.1.10: `vitest bench --outputJson` writes an empty
  * `{"files":[]}` report while printing results to the terminal, and
  * `--reporter=json` errors on a bench run - so the built-in `--compare` baseline
- * path cannot be built on. tinybench is already installed (it is what
- * `vitest bench` runs on), so this adds no dependency and gains a JSON shape we
- * control and can therefore compare across months.
+ * path cannot be built on. tinybench is what `vitest bench` runs on, and it is
+ * declared as our own devDependency because this file imports it directly: relying
+ * on vitest to bring it let a vitest major change its result type under us. The
+ * JSON shape is ours to control and therefore comparable across months.
  *
  * WHY MICRO AS WELL AS MACRO. The CI arm matrix (perf-matrix.yml) measures whole
  * job wall-clock, where runner variance of 1.7x has been observed on identical
@@ -188,13 +189,22 @@ for (const [k, v] of Object.entries(ratios).sort((a, b) => b[1] - a[1])) {
   console.log(`  ${k.padEnd(10)} ${v.toFixed(1).padStart(6)}x`);
 }
 
-const results: BenchResult[] = bench.tasks.map(task => ({
-  name: task.name,
-  mean: task.result?.mean ?? 0,
-  rme: task.result?.rme ?? 100,
-  samples: task.result?.samples.length ?? 0,
-  hz: task.result?.hz ?? 0,
-}));
+// tinybench 6 reports only the 'completed' state with statistics. `hz` is derived
+// as 1000 / mean latency (ms) - the 2.x definition - rather than read from
+// `throughput.mean`, which averages per-sample rates and so differs from it; that
+// keeps stored baselines comparable. Any other state falls back to the same
+// zero/100% placeholders as an unrun task always did.
+const results: BenchResult[] = bench.tasks.map(task => {
+  const r = task.result;
+  if (r?.state !== 'completed') return { name: task.name, mean: 0, rme: 100, samples: 0, hz: 0 };
+  return {
+    name: task.name,
+    mean: r.latency.mean,
+    rme: r.latency.rme,
+    samples: r.latency.samplesCount,
+    hz: r.latency.mean > 0 ? 1000 / r.latency.mean : 0,
+  };
+});
 
 for (const r of results) {
   console.log(`${r.name.padEnd(52)} ${r.hz.toFixed(0).padStart(10)} hz  +/-${r.rme.toFixed(2)}%  (${r.samples} samples)`);

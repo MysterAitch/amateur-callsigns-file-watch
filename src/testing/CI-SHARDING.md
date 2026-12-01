@@ -78,8 +78,9 @@ reconstruction-oracle.test.ts   shardResolved() reads RECON_SHARD and keeps only
 
 Every shard writes a uniquely-named coverage blob (`shard-<job-index>.json`,
 `include-hidden-files: true` because `.vitest-reports` is dot-prefixed); the
-`coverage` job downloads them all and `vitest --merge-reports --coverage` applies the
-floor to the merged whole. Completeness is asserted on the **unsliced** counts, so a
+`coverage` job downloads them all and `vitest --merge-reports=.vitest-reports --coverage`
+applies the floor to the merged whole. The directory is named explicitly because a bare
+`--merge-reports` reads vitest's own default blob directory, not ours, and fails. Completeness is asserted on the **unsliced** counts, so a
 shard with an empty slice is a valid no-op.
 
 ## How to change it

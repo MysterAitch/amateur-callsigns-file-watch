@@ -7,7 +7,7 @@
  * export writes `{"files":[]}` - an empty report - while the run prints results
  * to the terminal, and `--reporter=json` errors outright on a bench run. So the
  * built-in baseline path cannot be built on, and this drives tinybench directly
- * instead. tinybench is already present (it is what `vitest bench` runs on).
+ * instead (see bench-suite.ts for why tinybench is a declared devDependency).
  *
  * WHY THE MARGIN OF ERROR RATHER THAN A PERCENTAGE BAND. Wall-clock CI arms need
  * a guessed noise band because nothing reports their uncertainty. In-process
