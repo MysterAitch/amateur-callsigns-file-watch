@@ -113,6 +113,11 @@ export const ALERTS = {
     priority: 'high',
     link: PULL_REQUESTS,
   },
+  'stuck-data': {
+    title: 'Publication stuck DATE',
+    priority: 'high',
+    link: readme('a-publication-is-stuck'),
+  },
   'changed-silently': {
     title: 'Ofcom file changed silently',
     priority: 'high',
@@ -279,20 +284,25 @@ interface Wording {
 function write(kind: AlertKind, context: AlertContext, wording: Wording): Alert {
   const entry: AlertEntry = ALERTS[kind];
   const link = wording.link ?? entry.link;
-  const body = [
-    wording.happened.join('\n'),
+  const rest = [
     wording.effect,
     wording.action.join(' '),
     ...(wording.since === undefined ? [] : [wording.since]),
     `Machine: ${context.host}.${context.commit === null ? '' : ` Commit: ${context.commit}.`} Sent ${alertTime(context.now)}.`,
     `Tap for ${link === PULL_REQUESTS ? 'the pull requests' : 'the steps'} on GitHub.`,
   ].join('\n');
+  // Where it is too long, what gives way is the end of what happened, which is
+  // the middle of the whole: never what to do, the machine, or where to tap.
+  const happened = wording.happened.join('\n');
+  const room = MAX_BODY_LENGTH - rest.length - 1;
+  const shown = happened.length > room ? `${happened.slice(0, room - 3).replace(/[\p{Cs}\s]$/u, '')}...` : happened;
+  const body = `${shown}\n${rest}`;
   const button = entry.button;
   return {
     kind,
     priority: wording.priority ?? entry.priority,
     title: `${wording.titleAs ?? entry.title} on ${context.host}`.slice(0, MAX_TITLE_LENGTH),
-    body: body.length > MAX_BODY_LENGTH ? `${body.slice(0, MAX_BODY_LENGTH - 3)}...` : body,
+    body,
     link,
     ...(button === undefined ? {} : { actions: `view, ${button[0]}, ${button[1]}` }),
   };
@@ -331,32 +341,63 @@ export function serviceFilesAlert(context: AlertContext, names: readonly string[
 
 const ARCHIVE = 'archive/';
 
-export function localChangesAlert(
-  context: AlertContext,
-  files: { changed: readonly string[]; untracked: readonly string[]; staged: readonly string[] },
-  seen: Date | null,
-): Alert {
-  const all = [...files.changed, ...files.untracked, ...files.staged];
-  // Added files under archive/, which nothing else may hold, and any change there.
-  const archived = all.filter((name) => name.startsWith(ARCHIVE));
-  const shown = [...archived, ...all.filter((name) => !name.startsWith(ARCHIVE))].slice(0, 3).map((name) => quoted(name, 60));
-  const more = all.length - shown.length;
-  const counts = [
-    ...(files.changed.length > 0 ? [`${files.changed.length} changed`] : []),
-    ...(files.untracked.length > 0 ? [`${files.untracked.length} new`] : []),
-    ...(files.staged.length > 0 ? [`${files.staged.length} staged`] : []),
-  ].join(', ');
+export interface ChangedFile {
+  // Git's two letters: the index, then the working tree.
+  code: string;
+  file: string;
+}
+
+// Files under archive/: those that were never committed, and those that were and
+// have since been changed or deleted.
+export interface ArchiveChanges {
+  added: number;
+  changed: number;
+}
+
+export function archiveChanges(files: readonly ChangedFile[]): ArchiveChanges {
+  const archived = files.filter(({ file }) => file.startsWith(ARCHIVE));
+  const added = archived.filter(({ code }) => code === '??' || code.startsWith('A')).length;
+  return { added, changed: archived.length - added };
+}
+
+// What either means, or null where there are none. A run stages all of archive/
+// when it has a publication to commit, so a deletion there goes with it.
+function aboutArchive({ added, changed }: ArchiveChanges): string | null {
+  const be = (count: number): string => (count === 1 ? 'is' : 'are');
+  const sentences = [
+    ...(added > 0 ? [`${plural(added, 'file')} under archive ${be(added)} not committed, and may be the only copy of a publication.`] : []),
+    ...(changed > 0 ? [`${plural(changed, 'file')} already committed under archive ${be(changed)} changed or deleted, and the next publication would carry that.`] : []),
+  ];
+  return sentences.length === 0 ? null : sentences.join(' ');
+}
+
+// `files` is null where git could not list them.
+export function localChangesAlert(context: AlertContext, files: readonly ChangedFile[] | null, seen: Date | null): Alert {
+  const lookToday = ['Look today, and keep a copy before changing anything.'];
+  if (files === null) {
+    return write('local-changes', context, {
+      happened: ['The files that are not as merged on GitHub could not be listed.'],
+      effect: 'Some may be under archive, and may be the only copy of a publication.',
+      action: lookToday,
+      since: firstSeen(seen),
+    });
+  }
+  const isArchived = ({ file }: ChangedFile): boolean => file.startsWith(ARCHIVE);
+  const shown = [...files.filter(isArchived), ...files.filter((file) => !isArchived(file))].slice(0, 3).map(({ file }) => quoted(file, 60));
+  const more = files.length - shown.length;
+  const counts = Object.entries({
+    changed: files.filter(({ code }) => code !== '??' && code[1] !== ' ').length,
+    new: files.filter(({ code }) => code === '??').length,
+    staged: files.filter(({ code }) => code[1] === ' ').length,
+  }).filter(([, count]) => count > 0).map(([meaning, count]) => `${count} ${meaning}`).join(', ');
+  const archive = aboutArchive(archiveChanges(files));
   return write('local-changes', context, {
     happened: [
-      `${plural(all.length, 'file')} in the checkout ${all.length === 1 ? 'is' : 'are'} not as merged on GitHub: ${counts}.`,
+      `${plural(files.length, 'file')} in the checkout ${files.length === 1 ? 'is' : 'are'} not as merged on GitHub: ${counts}.`,
       `${shown.join(', ')}${more > 0 ? `, and ${more} more` : ''}.`,
     ],
-    effect: archived.length > 0
-      ? `${archived.length} ${archived.length === 1 ? 'is' : 'are'} under archive, and may be the only copy of a publication.`
-      : 'The mirror still fetches. Updates from GitHub stop if one of them changes the same file.',
-    action: archived.length > 0
-      ? ['Look today, and keep a copy before changing anything.']
-      : ['Nothing urgent: find out where they came from when convenient.'],
+    effect: archive ?? 'The mirror still fetches. Updates from GitHub stop if one of them changes the same file.',
+    action: archive === null ? ['Nothing urgent: find out where they came from when convenient.'] : lookToday,
     since: firstSeen(seen),
   });
 }
@@ -469,9 +510,23 @@ const GIT_WORDING: Record<GitAlertKind, { happened: string; effect: string; acti
   },
 };
 
-// `message` is git's own line about the failure.
-export function gitAlert(context: AlertContext, kind: GitAlertKind, message: string, seen: Date | null): Alert {
-  const { happened, effect, action } = GIT_WORDING[kind];
+// A rebase that failed and left nothing part way, as a network failure does.
+const REBASE_NOT_STARTED = {
+  happened: 'The latest changes from GitHub could not be brought in before a new publication was sent.',
+  effect: 'The publication is saved in git on the host, and was sent without them. Another alert says if that failed.',
+  action: 'Nothing urgent: look if the next publication does the same.',
+};
+
+// `message` is git's own line about the failure. `stoppedPartWay` is whether a
+// rebase left the checkout between commits.
+export function gitAlert(
+  context: AlertContext,
+  kind: GitAlertKind,
+  message: string,
+  seen: Date | null,
+  stoppedPartWay: boolean,
+): Alert {
+  const { happened, effect, action } = kind === 'git-rebase' && !stoppedPartWay ? REBASE_NOT_STARTED : GIT_WORDING[kind];
   // A publication that has not been merged is a commit only the host has, and
   // git will not fast-forward past one.
   const waiting = kind === 'git-pull' && /fast-forward|diverg/i.test(message)
@@ -521,47 +576,66 @@ export interface NewData {
   ofcomDate?: string;
   records: number;
   changes?: { since: string; added: number; removed: number; changed: number; examplesAdded: readonly string[] };
-  landing: 'pushed' | 'rebase-failed' | 'push-failed' | 'not-committed';
+}
+
+// What has to be done about a publication that is not known to be on GitHub.
+// `stopped-part-way` says nothing about the push: after a rebase that stopped, it
+// succeeds, and sends main's own commit.
+export type Stuck = 'stopped-part-way' | 'not-sent' | 'not-committed';
+
+const STUCK_WORDING: Record<Stuck, { problem: string; effect: string; action: string }> = {
+  'stopped-part-way': {
+    problem: 'A new Ofcom publication may not have reached GitHub.',
+    effect: 'It is saved in git on the host. What was sent to GitHub may not hold it, and the site does not show it.',
+    action: 'Put it right today: nothing does so by itself. Do not wait for a reminder.',
+  },
+  'not-sent': {
+    problem: 'A new Ofcom publication is not on GitHub: it could not be sent.',
+    effect: 'It is saved in git on the host, and the site does not show it.',
+    action: 'Send it today: it is not tried again until the next publication. The alert about git says why.',
+  },
+  'not-committed': {
+    problem: 'A new Ofcom publication is not on GitHub: it was not committed.',
+    effect: 'It is in the checkout, and the site does not show it.',
+    action: 'Look today: nothing else will send it to GitHub.',
+  },
+};
+
+// The archive key as it can go in a title, beside words of this length.
+function titleKey(archiveKey: string, length: number): string {
+  return archiveKey.slice(0, 100).replace(/[^0-9A-Za-z-]/g, '').slice(0, length);
+}
+
+export function stuckDataAlert(context: AlertContext, data: NewData, stuck: Stuck): Alert {
+  const { problem, effect, action } = STUCK_WORDING[stuck];
+  return write('stuck-data', context, {
+    titleAs: ALERTS['stuck-data'].title.replace('DATE', titleKey(data.archiveKey, 13)),
+    happened: [problem, ...newDataLines(data)],
+    effect,
+    action: [action],
+  });
 }
 
 export function newDataAlert(context: AlertContext, data: NewData): Alert {
-  const key = data.archiveKey.slice(0, 100).replace(/[^0-9A-Za-z-]/g, '').slice(0, 16);
+  return write('new-data', context, {
+    titleAs: ALERTS['new-data'].title.replace('DATE', titleKey(data.archiveKey, 16)),
+    happened: newDataLines(data),
+    effect: 'It is on GitHub, and reaches the site once its pull request is merged.',
+    action: ['Nothing to do: the pull request opens and merges by itself. A reminder follows if it has not within a day.'],
+  });
+}
+
+function newDataLines(data: NewData): string[] {
   const count = (n: number): string => n.toLocaleString('en-GB');
-  const happened = [`Ofcom published new callsign data${data.ofcomDate === undefined ? '' : `, which it dates ${quoted(data.ofcomDate, 40)}`}: ${count(data.records)} records.`];
+  const lines = [`Ofcom published new callsign data${data.ofcomDate === undefined ? '' : `, which it dates ${quoted(data.ofcomDate, 40)}`}: ${count(data.records)} records.`];
   if (data.changes !== undefined) {
     const { since, added, removed, changed, examplesAdded } = data.changes;
-    happened.push(`Since ${quoted(since, 40)}: ${count(added)} added, ${count(removed)} removed, ${count(changed)} changed.`);
+    lines.push(`Since ${quoted(since, 40)}: ${count(added)} added, ${count(removed)} removed, ${count(changed)} changed.`);
     if (examplesAdded.length > 0) {
-      happened.push(`Added, for example: ${examplesAdded.slice(0, 3).map((callsign) => quoted(callsign, 20)).join(', ')}.`);
+      lines.push(`Added, for example: ${examplesAdded.slice(0, 3).map((callsign) => quoted(callsign, 20)).join(', ')}.`);
     }
   }
-  return write('new-data', context, {
-    titleAs: ALERTS['new-data'].title.replace('DATE', key),
-    happened,
-    ...{
-      'pushed': {
-        effect: 'It is on GitHub, and reaches the site once its pull request is merged.',
-        action: ['Nothing to do: the pull request opens and merges by itself. A reminder follows if it has not within a day.'],
-      },
-      // A push after a rebase that stopped part way succeeds, and sends main's own
-      // commit: a push that worked says nothing here.
-      'rebase-failed': {
-        link: ALERTS['git-rebase'].link,
-        effect: 'It is saved in git on the host. What was sent to GitHub may not hold it, and the site does not show it.',
-        action: ['Put it right today: nothing does so by itself. Do not wait for a reminder.'],
-      },
-      'push-failed': {
-        link: ALERTS['git-push'].link,
-        effect: 'It is saved on the host but is not on GitHub, so the site does not show it.',
-        action: ['Send it today: it is not tried again until the next publication. The alert about git says why.'],
-      },
-      'not-committed': {
-        link: ALERTS['local-changes'].link,
-        effect: 'It is in the checkout, but was not committed.',
-        action: ['Look today: nothing else will send it to GitHub.'],
-      },
-    }[data.landing],
-  });
+  return lines;
 }
 
 // Ofcom's file changed, but the version in its address did not.
@@ -620,7 +694,7 @@ export function runFailedAlert(context: AlertContext, streak: Streak): Alert {
 // finds nothing new, when the publication a failed commit left is in the checkout.
 export interface LeftBehind {
   // Files under archive/ that are not committed, or null where git cannot say.
-  uncommitted: number | null;
+  uncommitted: ArchiveChanges | null;
   // Whether a commit or a push failed, in the streak or in the run that ended it.
   gitFailed: boolean;
 }
@@ -628,17 +702,15 @@ export interface LeftBehind {
 export function recoveredAlert(context: AlertContext, streak: Omit<Streak, 'reason'>, left: LeftBehind): Alert {
   const failures = Number.isSafeInteger(streak.failures) ? plural(streak.failures, 'failure') : 'many failures';
   const { uncommitted, gitFailed } = left;
-  const doubt = uncommitted === null
-    ? 'Whether a publication was left uncommitted could not be read.'
-    : uncommitted > 0
-      ? `${plural(uncommitted, 'file')} under archive ${uncommitted === 1 ? 'is' : 'are'} not committed, and may be the only copy of a publication.`
-      : gitFailed ? 'A commit or a push may have failed, so a publication may not have reached GitHub.' : null;
+  const archive = uncommitted === null ? 'Whether a publication was left uncommitted could not be read.' : aboutArchive(uncommitted);
+  const doubt = archive
+    ?? (gitFailed ? 'A commit or a push may have failed, so a publication may not have reached GitHub.' : null);
   return write('recovered', context, {
     happened: [`The run that checks Ofcom for new data worked, after ${failures}${streak.failures === 1 ? '' : ' in a row'}.`],
     ...(doubt === null
       ? { effect: 'New data is being looked for again.', action: ['Nothing to do.'] }
       : {
-          link: uncommitted === 0 ? ALERTS['git-push'].link : ALERTS['local-changes'].link,
+          link: archive === null ?ALERTS['git-push'].link : ALERTS['local-changes'].link,
           effect: doubt,
           action: ['Look today: check that everything under archive is committed, and that GitHub has it. Keep a copy before changing anything.'],
         }),

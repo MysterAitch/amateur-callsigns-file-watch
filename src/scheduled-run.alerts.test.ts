@@ -111,7 +111,11 @@ const SEND: Record<AlertKind, (texts: Texts) => Promise<void>> = {
   'local-changes': (texts) => handleDrift(working(), {
     drifted: true,
     fingerprint: 'f',
-    alert: (context, seen) => localChangesAlert(context, { changed: Array<string>(400).fill(texts.file), untracked: [texts.file], staged: [texts.file] }, seen),
+    alert: (context, seen) => localChangesAlert(context, [
+      ...Array.from({ length: 400 }, () => ({ code: ' M', file: texts.file })),
+      { code: '??', file: texts.file },
+      { code: 'A ', file: texts.file },
+    ], seen),
   }, 'working-tree'),
   'packages': (texts) => handleDrift(working(), {
     drifted: true,
@@ -137,8 +141,9 @@ const SEND: Record<AlertKind, (texts: Texts) => Promise<void>> = {
   'run-failed-twice': (texts) => handleFailure(failing(1), new Error(texts.error)),
   'run-failed-three-times': (texts) => handleFailure(failing(2), new Error(texts.error)),
   'run-still-failing': (texts) => handleFailure(failing(40), new Error(texts.error)),
-  'recovered': (texts) => handleSuccess(failing(4), result(texts, false), NOTHING_PUSHED, () => 0),
+  'recovered': (texts) => handleSuccess(failing(4), result(texts, false), NOTHING_PUSHED, () => ({ added: 0, changed: 0 })),
   'new-data': (texts) => handleSuccess(working(), result(texts, true), { committed: true, pushed: true }),
+  'stuck-data': (texts) => handleSuccess(working(), result(texts, true), { committed: true, pushed: true, rebaseFailed: true, stoppedPartWay: true }),
   'changed-silently': (texts) => handleSilentChange(working(), texts.version),
 };
 
@@ -358,6 +363,50 @@ describe('every alert, as it reaches a phone', { tags: ['unit'] }, () => {
     expect(sent[0].title).toBe('Wrong Node version on unnamed host');
   });
 
+  // Every part of it as long as it can be: what is cut is the middle, and never
+  // what to do, the machine, or where to tap.
+  it('PackageAlert_WithEverythingAtItsLongest_KeepsItsLastLines', async () => {
+    const name = 'n'.repeat(300);
+    const version = `999999999.999999999.999999999-${'9'.repeat(60)}`;
+    const kinds = ['version', 'missing', 'unreadable', 'archive', 'leftover'] as const;
+    vi.mocked(os.hostname).mockReturnValue('h'.repeat(200));
+    await handleDrift(working(), {
+      drifted: true,
+      fingerprint: 'f',
+      alert: (context, seen) => packagesAlert(context, {
+        install: ['absent', 'unfinished', 'unusable'],
+        packages: Array.from({ length: 5000 }, (_, i) => ({ kind: kinds[i % 5], name, installed: version, wanted: version })),
+        counts: '1000 at another version, 1000 missing, 1000 unreadable, 1000 from another archive',
+      }, seen),
+    }, 'dependencies');
+    holdsToTheStandard(sent[0], 'packages', `${'h'.repeat(22)}...`);
+    expect(sent[0].body).toContain('...\nThe next run cannot start without them.');
+    expect(sent[0].body).toContain('\nInstall before the next fetch window.');
+    expect(sent[0].body).toContain('\nFirst seen ');
+  });
+
+  it('LocalChanges_WhenTheyCannotBeListed_SayThatAndAskForALookToday', async () => {
+    await handleDrift(working(), { drifted: true, fingerprint: 'f', alert: (context, seen) => localChangesAlert(context, null, seen) }, 'working-tree');
+    holdsToTheStandard(sent[0], 'local-changes', 'mirror-one');
+    expect(sent[0].body).toMatch(/^The files that are not as merged on GitHub could not be listed\.\n/);
+    expect(sent[0].body).toContain('Look today');
+  });
+
+  it('LocalChanges_WhenACommittedArchiveFileIsChangedOrDeleted_GiveTheRightReason', async () => {
+    const files = [{ code: ' D', file: 'archive/2026-06-23/raw.csv' }, { code: 'M ', file: 'archive/2026-06-23/meta.json' }];
+    await handleDrift(working(), { drifted: true, fingerprint: 'f', alert: (context, seen) => localChangesAlert(context, files, seen) }, 'working-tree');
+    expect(sent[0].body).toContain('2 files already committed under archive are changed or deleted, and the next publication would carry that.');
+    expect(sent[0].body).not.toContain('only copy');
+    expect(sent[0].body).toContain('Look today');
+  });
+
+  it('Recovery_WhenACommittedArchiveFileIsChanged_IsNotCalledTheOnlyCopy', async () => {
+    await handleSuccess(failing(1), result(ORDINARY, false), NOTHING_PUSHED, () => ({ added: 0, changed: 1 }));
+    expect(sent[0].body).toContain('1 file already committed under archive is changed or deleted, and the next publication would carry that.');
+    expect(sent[0].body).toContain('Look today');
+    expect(sent[0].body).not.toMatch(/only copy|Nothing to do/);
+  });
+
   it('SeveralAlerts_InOneTick_EachStandAlone', async () => {
     const state = working();
     await SEND['service-files'](ORDINARY);
@@ -489,19 +538,24 @@ describe('what particular alerts say', { tags: ['unit'] }, () => {
   });
 
   it('NewData_SaysWhetherItReachedGitHub', async () => {
-    for (const [git, says] of [
-      [{ committed: true, pushed: true }, 'It is on GitHub'],
-      [{ committed: true, pushed: false, pushError: 'no' }, 'It is saved on the host but is not on GitHub'],
-      [{ committed: false, pushed: false }, 'was not committed'],
-      [{ committed: true, pushed: true, rebaseFailed: true }, 'may not hold it'],
-      [{ committed: true, pushed: false, pushError: 'no', rebaseFailed: true }, 'may not hold it'],
+    for (const [git, kind, first] of [
+      [{ committed: true, pushed: true }, 'new-data', 'Ofcom published new callsign data'],
+      [{ committed: true, pushed: true, rebaseFailed: true }, 'new-data', 'Ofcom published new callsign data'],
+      [{ committed: true, pushed: false, pushError: 'no' }, 'stuck-data', 'A new Ofcom publication is not on GitHub: it could not be sent.'],
+      [{ committed: false, pushed: false }, 'stuck-data', 'A new Ofcom publication is not on GitHub: it was not committed.'],
+      [{ committed: true, pushed: true, rebaseFailed: true, stoppedPartWay: true }, 'stuck-data', 'A new Ofcom publication may not have reached GitHub.'],
+      [{ committed: true, pushed: false, rebaseFailed: true, stoppedPartWay: true }, 'stuck-data', 'A new Ofcom publication may not have reached GitHub.'],
     ] as const) {
       sent = [];
       await handleSuccess(working(), result(ORDINARY, true), git);
-      holdsToTheStandard(sent[0], 'new-data', 'mirror-one');
-      expect(sent[0].title).toBe('New Ofcom data 2026-09-22 on mirror-one');
-      expect(sent[0].body).toContain(says);
-      expect(sent[0].body).toContain('Since 2026-06-23: 1,200 added, 7 removed, 41 changed.');
+      expect(sent).toHaveLength(1);
+      holdsToTheStandard(sent[0], kind, 'mirror-one');
+      expect(sent[0].priority).toBe('4');
+      const lines = sent[0].body.split('\n');
+      expect(lines[0]).toMatch(new RegExp(`^${escaped(first)}`));
+      expect(lines.indexOf('Since 2026-06-23: 1,200 added, 7 removed, 41 changed.')).toBeGreaterThan(0);
+      expect(sent[0].body.includes('It is on GitHub'), first).toBe(kind === 'new-data');
+      expect(sent[0].title).toBe(`${kind === 'new-data' ? 'New Ofcom data' : 'Publication stuck'} 2026-09-22 on mirror-one`);
     }
   });
 

@@ -325,7 +325,7 @@ Come here from an alert? It leads to the heading for what it reports, below; do 
    | Git pull, rebase, or push failing | Not shown, but for the commit: `mirror git status -sb` |
    | Unexpected local changes | Not shown: `mirror git status` |
    | Service files out of date | Not shown |
-   | New Ofcom data, Publication not live, Ofcom file changed silently | Not shown |
+   | New Ofcom data, Publication stuck, Publication not live, Ofcom file changed silently | Not shown |
 
 4. **Then follow the heading** the alert led to. Where one says no fetch window may be open, the status command says whether one is, and when the next opens.
 
@@ -389,7 +389,7 @@ If it does not say "loaded", install the version that was there before (`/var/lo
 
 First: [which machine, how to log in, and the status command](#8-check-the-host-and-install-updates).
 
-Files differ from what is committed. `mirror git status` lists them, and `mirror git diff` shows what changed. The usual causes are an edit made on the host and a run that stopped part way. Undo nothing under `archive/`: a new directory there, untracked or staged, is a publication that was never committed, and may be the only copy of it.
+Files differ from what is committed. `mirror git status` lists them, and `mirror git --no-pager diff --stat` which changed. The usual causes are an edit made on the host and a run that stopped part way. Undo nothing new under `archive/`: a new directory there, untracked or staged, is a publication that was never committed, and may be the only copy of it. A file there that was committed and has been changed or deleted is another matter: the next publication would carry that, so find out how it came about before one does.
 
 **A publication that was never committed.** If `mirror git status` says a rebase is in progress, this is not it: go to [Git is failing](#git-is-failing). Otherwise find out why the commit failed (the alert about the run gave the reason), and put that right first. The steps below remove nothing. With the date being the name of its directory under `archive/`, one line at a time:
 
@@ -429,7 +429,7 @@ systemctl show -p ActiveState --value amateur-callsigns-mirror.service
 # ^ repeat until it says inactive or failed: no tick may be running
 mirror git rebase --abort
 mirror git status -sb          # must say ## main...origin/main, and ahead
-mirror git log -1 --stat       # must list archive/YYYY-MM-DD
+mirror git --no-pager log -1 --stat       # must list archive/YYYY-MM-DD
 mirror git push origin main:refs/heads/data/YYYY-MM-DD-recovered
 systemctl start amateur-callsigns-mirror.timer
 systemctl is-active amateur-callsigns-mirror.timer    # must say active
@@ -450,6 +450,14 @@ journalctl -u amateur-callsigns-mirror.service --since today
 - **A challenge page, or a file suspiciously small:** Ofcom's site refused the host, or sent something else. Open its page in a browser from the same network. If that works, wait for the next window.
 - **No link found, more than one, or missing columns:** Ofcom changed the page or the file, and the code needs changing to match. [Open an issue](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues).
 - **A record count regression:** the file has less than half the records of the one before, and was refused. Compare the two by hand.
+
+#### A publication is stuck
+
+A run archived a publication that is not known to be on GitHub. First: [which machine, how to log in, and the status command](#8-check-the-host-and-install-updates). Then by what the alert says:
+
+- **It may not have reached GitHub:** "A rebase that stopped part way", under [Git is failing](#git-is-failing).
+- **It could not be sent:** "Push", under [Git is failing](#git-is-failing).
+- **It was not committed:** "A publication that was never committed", under [Local changes in the checkout](#local-changes-in-the-checkout).
 
 #### A publication is not live
 
@@ -477,7 +485,8 @@ Every alert's title ends "on" and the machine's name. Except for the last row, i
 
 | Title | What it means | What to do | How urgent |
 |---|---|---|---|
-| New Ofcom data DATE | Ofcom published, and the host archived it. | Nothing, unless the text says it did not reach GitHub: [the pull requests](https://github.com/MysterAitch/amateur-callsigns-file-watch/pulls) | HIGH: news. |
+| New Ofcom data DATE | Ofcom published, and it is on GitHub. | Nothing: [the pull requests](https://github.com/MysterAitch/amateur-callsigns-file-watch/pulls) | HIGH: news. |
+| Publication stuck DATE | Ofcom published, and it is not known to be on GitHub. | [Put it right](#a-publication-is-stuck) | HIGH: today. |
 | Publication not live, day N | A publication is not on `main` a day or more after it was fetched: waiting in a pull request, or never pushed. | [Find where it stopped](#a-publication-is-not-live) | DEFAULT, then HIGH: within two days, then today. Repeats. |
 | Ofcom file changed silently | The file changed and its version number did not; the change was refused. | [Compare the two](#ofcom-changed-its-file-silently) | HIGH: within the week. |
 | Mirror run failed once | One run failed. | Nothing yet; if it goes on, [find out why](#a-run-is-failing) | LOW: it is tried again. |
@@ -486,7 +495,7 @@ Every alert's title ends "on" and the machine's name. Except for the last row, i
 | Mirror run still failing | It has gone on failing. At most daily. | [Find out why](#a-run-is-failing) | HIGH: today. |
 | Mirror working again | A run worked after one or more that failed. | Nothing, unless the text says a publication may not have reached GitHub; [what may have been wrong](#a-run-is-failing) | HIGH: news, or today if it says so. |
 | Git pull failing | Changes merged on GitHub are not reaching the host. | [Look if it repeats](#git-is-failing) | LOW: tomorrow. |
-| Git rebase failing | A publication could not be put on top of the latest `main`. | [Put it right](#git-is-failing) | LOW: today. |
+| Git rebase failing | A publication could not be put on top of the latest `main`. | [Put it right](#git-is-failing) | LOW: today, or when convenient if the text says nothing urgent. |
 | Git push failing | A publication is saved on the host and is not on GitHub. | [Push it](#git-is-failing) | LOW: today. |
 | Package install needed | A package the mirror uses is not the one in `package-lock.json`, or an install is missing or unfinished. | [Install the packages](#install-packages) | LOW: when convenient, or before the next fetch if the text says the mirror may fail. |
 | Wrong Node version | The running Node is not the version in `.nvmrc`. | Nothing the first day; if it repeats, [install Node](#install-node) | LOW: tomorrow. |

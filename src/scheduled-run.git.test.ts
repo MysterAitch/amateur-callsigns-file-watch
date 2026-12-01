@@ -11,6 +11,7 @@ import {
   gitCommitAndPush,
   handleDrift,
   handleFailure,
+  handleGitOpOutcome,
   handleSuccess,
   tryFastForwardPull,
   type NotifyState,
@@ -280,7 +281,7 @@ describe('a publication git stopped part way with', { tags: ['unit'] }, () => {
     const outcome = gitCommitAndPush('a publication', KEY);
 
     // The state this is about: git says the push worked, and the entry is not in it.
-    expect(outcome).toMatchObject({ committed: true, pushed: true, rebaseFailed: true });
+    expect(outcome).toMatchObject({ committed: true, pushed: true, rebaseFailed: true, stoppedPartWay: true });
     expect(git(origin, 'ls-tree', '-r', '--name-only', `data/${KEY}`)).not.toContain(`archive/${KEY}`);
     expect(detectHeldPublications()).toBeNull();
 
@@ -289,7 +290,53 @@ describe('a publication git stopped part way with', { tags: ['unit'] }, () => {
     expect(sent[0].body).not.toMatch(/It is on GitHub|Nothing to do|A reminder follows/);
     expect(sent[0].body).toContain('Put it right today');
     expect(sent[0].body).toContain('Do not wait for a reminder.');
-    expect(sent[0].click).toContain('#git-is-failing');
+    expect(sent[0].title).toContain(`Publication stuck ${KEY}`);
+    expect(sent[0].body).toMatch(/^A new Ofcom publication may not have reached GitHub\.\n/);
+    expect(sent[0].click).toContain('#a-publication-is-stuck');
+
+    sent = [];
+    await handleGitOpOutcome({ consecutiveFailures: 0 }, { op: 'git pull --rebase --autostash', success: false, message: 'error: no', stoppedPartWay: true });
+    expect(sent[0].body).toContain('Put it right today');
+  });
+
+  // The fetch address fails and the push address works, as in a network failure
+  // that is over a moment later.
+  it('RebaseNetworkFailure_WhenThePushThenWorks_IsAnnouncedAsOnGitHub', async () => {
+    git(clone, 'remote', 'set-url', '--push', 'origin', origin);
+    git(clone, 'remote', 'set-url', 'origin', path.join(tmpRoot, 'no-such-remote.git'));
+    simulatePublication(clone, KEY);
+    const outcome = gitCommitAndPush('a publication', KEY);
+    expect(outcome).toMatchObject({ committed: true, pushed: true, rebaseFailed: true, stoppedPartWay: false });
+    expect(git(origin, 'ls-tree', '-r', '--name-only', `data/${KEY}`)).toContain(`archive/${KEY}/raw.csv`);
+
+    await handleSuccess({ consecutiveFailures: 1 }, result(true), outcome);
+    expect(sent.map(({ title }) => title.replace(/ on .*/, ''))).toEqual(['Mirror working again', `New Ofcom data ${KEY}`]);
+    expect(sent[0].body).toContain('Nothing to do.');
+    expect(sent[1].body).toContain('It is on GitHub');
+
+    sent = [];
+    await handleGitOpOutcome({ consecutiveFailures: 0 }, { op: 'git pull --rebase --autostash', success: false, message: 'fatal: no network', stoppedPartWay: false });
+    expect(sent[0].body).not.toMatch(/today|reminder/);
+    expect(sent[0].body).toContain('Nothing urgent');
+  });
+
+  it('RebaseNetworkFailure_WhenThePushFailsToo_IsStuck', async () => {
+    git(clone, 'remote', 'set-url', 'origin', path.join(tmpRoot, 'no-such-remote.git'));
+    simulatePublication(clone, KEY);
+    const outcome = gitCommitAndPush('a publication', KEY);
+    expect(outcome).toMatchObject({ pushed: false, rebaseFailed: true, stoppedPartWay: false });
+    await handleSuccess({ consecutiveFailures: 0 }, result(true), outcome);
+    expect(sent[0].title).toContain(`Publication stuck ${KEY}`);
+    expect(sent[0].body).toMatch(/^A new Ofcom publication is not on GitHub: it could not be sent\.\n/);
+  });
+
+  // Long names, so that the list is larger than git's output is allowed by default.
+  it('LocalChanges_WhenTheirNamesAreOverAMegabyte_AreStillCounted', async () => {
+    const entry = path.join(clone, 'archive', KEY);
+    fs.mkdirSync(entry, { recursive: true });
+    for (let i = 0; i < 10_000; i += 1) fs.writeFileSync(path.join(entry, `${i}-${'n'.repeat(120)}`), '');
+    await handleDrift({ consecutiveFailures: 0 }, detectWorkingTreeDrift(), 'working-tree');
+    expect(sent[0].body).toMatch(/^10000 files in the checkout are not as merged on GitHub: 10000 new\.\n/);
   });
 
   it('RebaseConflict_FollowingTheReadme_ReachesGitHubAndTheHostConverges', () => {
@@ -344,7 +391,7 @@ describe('a publication git stopped part way with', { tags: ['unit'] }, () => {
     await handleSuccess(state, result(false), { committed: false, pushed: false });
     expect(sent[1].title).toContain('Mirror working again');
     expect(sent[1].body).not.toContain('Nothing to do');
-    expect(sent[1].body).toContain('2 files under archive are not committed');
+    expect(sent[1].body).toContain('2 files under archive are not committed, and may be the only copy of a publication.');
     expect(sent[1].body).toContain('Look today');
     expect(sent[1].click).toContain('#local-changes-in-the-checkout');
 
@@ -392,7 +439,7 @@ describe('a publication git stopped part way with', { tags: ['unit'] }, () => {
     const state: NotifyState = { consecutiveFailures: 0 };
     await handleDrift(state, detectWorkingTreeDrift(), 'working-tree');
     expect(sent[0].body).toMatch(/^4 files in the checkout are not as merged on GitHub: 1 changed, 2 new, 1 staged\.\n/);
-    expect(sent[0].body).toContain('2 are under archive, and may be the only copy of a publication.');
+    expect(sent[0].body).toContain('2 files under archive are not committed, and may be the only copy of a publication.');
     expect(sent[0].body).toContain('Look today');
     expect(sent[0].body.split('\n')[1]).toMatch(/^archive\//);
   });

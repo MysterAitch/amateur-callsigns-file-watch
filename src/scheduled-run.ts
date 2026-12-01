@@ -31,7 +31,7 @@
 
 import * as fsSync from 'fs';
 import * as path from 'path';
-import { execFileSync } from 'child_process';
+import { execFileSync, type ExecFileSyncOptionsWithStringEncoding } from 'child_process';
 import axios from 'axios';
 import './shared/load-env.ts';
 
@@ -50,6 +50,7 @@ import {
 import { DIRS } from './shared/constants.ts';
 import {
   ALERTS,
+  archiveChanges,
   changedSilentlyAlert,
   failureKind,
   fallbackAlert,
@@ -63,12 +64,16 @@ import {
   runFailedAlert,
   serviceFilesAlert,
   storedTime,
+  stuckDataAlert,
   thisHost,
   type Alert,
   type AlertContext,
   type AlertKind,
   type AlertPriority,
+  type ArchiveChanges,
+  type ChangedFile,
   type GitAlertKind,
+  type NewData,
 } from './shared/alerts.ts';
 import { shortCommit } from './shared/checkout-commit.ts';
 import { fetchWindowAt, WINDOW_MIN } from './shared/fetch-schedule.ts';
@@ -350,14 +355,28 @@ function detectSystemdDrift(): DriftResult | null {
   };
 }
 
-interface ChangedFile {
-  // Git's two letters: the index, then the working tree.
-  code: string;
-  file: string;
-}
-
 // Far longer than git takes, and far shorter than the service allows a tick.
 const GIT_READ_TIMEOUT_MS = 15_000;
+// What git may print: over a hundred thousand long names. Node's own limit is
+// 1 MiB, which a directory of long names passes.
+const GIT_READ_MAX_BYTES = 32 * 1024 * 1024;
+
+// Does git say the checkout is between commits: HEAD on no branch, or a rebase not
+// finished? Where git cannot say, it is taken to be.
+function isStoppedPartWay(): boolean {
+  const options: ExecFileSyncOptionsWithStringEncoding = {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+    timeout: GIT_READ_TIMEOUT_MS,
+  };
+  try {
+    execFileSync('git', ['symbolic-ref', '--quiet', 'HEAD'], options);
+    return ['rebase-merge', 'rebase-apply'].some((directory) =>
+      fsSync.existsSync(execFileSync('git', ['rev-parse', '--git-path', directory], options).trim()));
+  } catch {
+    return true;
+  }
+}
 
 // Every file that is not as committed, each untracked one by itself: git gives a
 // new directory as one line unless asked. Throws where git cannot say.
@@ -366,16 +385,23 @@ function changedFiles(...under: string[]): ChangedFile[] {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
     timeout: GIT_READ_TIMEOUT_MS,
+    maxBuffer: GIT_READ_MAX_BYTES,
   }).split('\0').filter(Boolean).map((entry) => ({ code: entry.slice(0, 2), file: entry.slice(3) }));
 }
 
-// How many files under archive/ are not committed, or null where git cannot say.
-function uncommittedArchiveFiles(): number | null {
+// The same, or null where git cannot say: too many to read, too slow, or no git.
+function changedFilesIfKnown(...under: string[]): ChangedFile[] | null {
   try {
-    return changedFiles(DIRS.archive).length;
-  } catch {
+    return changedFiles(...under);
+  } catch (err) {
+    logger.warn(`changed files could not be listed (${errorMessage(err)}).`);
     return null;
   }
+}
+
+function uncommittedArchiveFiles(): ArchiveChanges | null {
+  const files = changedFilesIfKnown(DIRS.archive);
+  return files === null ? null : archiveChanges(files);
 }
 
 // Detect any local unstaged changes in the checkout - things that would show
@@ -408,15 +434,7 @@ export function detectWorkingTreeDrift(): DriftResult | null {
     return {
       drifted: true,
       fingerprint: fingerprintOf(lines.sort().join('\n')),
-      alert: (context, seen) => {
-        const files = changedFiles();
-        const pathsOf = (chosen: ChangedFile[]): string[] => chosen.map(({ file }) => file);
-        return localChangesAlert(context, {
-          changed: pathsOf(files.filter(({ code }) => code !== '??' && code[1] !== ' ')),
-          untracked: pathsOf(files.filter(({ code }) => code === '??')),
-          staged: pathsOf(files.filter(({ code }) => code[1] === ' ')),
-        }, seen);
-      },
+      alert: (context, seen) => localChangesAlert(context, changedFilesIfKnown(), seen),
     };
   } catch {
     // Not a git checkout, or git not available - no meaningful drift check.
@@ -516,7 +534,7 @@ export async function handleGitOpOutcome(state: NotifyState, outcome: GitOpResul
   if (state.lastGitFailureFingerprint !== fingerprint) state.lastGitFailureFirstSeenAt = new Date().toISOString();
   const seen = storedTime(state.lastGitFailureFirstSeenAt);
   const kind = GIT_ALERTS[outcome.op];
-  await ntfy(kind, (context) => gitAlert(context, kind, summariseGitError(message), seen));
+  await ntfy(kind, (context) => gitAlert(context, kind, summariseGitError(message), seen, outcome.stoppedPartWay ?? true));
   state.lastGitFailureFingerprint = fingerprint;
   state.lastGitFailureNotifiedAt = new Date().toISOString();
   state.lastGitFailureMessage = message;
@@ -648,6 +666,9 @@ interface GitResult {
   // footnote in the update notification body.
   rebaseFailed?: boolean;
   rebaseError?: string;
+  // Whether that rebase left the checkout between commits, so that what is pushed
+  // next is not the publication.
+  stoppedPartWay?: boolean;
 }
 
 // Result of a single git operation. `op` names the operation for
@@ -659,6 +680,8 @@ interface GitOpResult {
   op: keyof typeof GIT_ALERTS;
   success: boolean;
   message?: string;
+  // For a failed rebase: taken to be so where it is not given.
+  stoppedPartWay?: boolean;
 }
 
 // Run fn; if it throws, invoke onRetry (to log and/or back off) then run it
@@ -790,6 +813,7 @@ export function gitCommitAndPush(message: string, archiveKey: string): GitResult
     logger.warn(`git pull --rebase failed (${errMsg}); attempting push anyway.`);
     result.rebaseFailed = true;
     result.rebaseError = errMsg;
+    result.stoppedPartWay = isStoppedPartWay();
     // Continue - if rebase failed AND origin has actually diverged, the push
     // will fail below and be surfaced via the normal push-error notification
     // path. If rebase failed for a transient network reason, the push might
@@ -957,13 +981,13 @@ export async function handleSuccess(
   state: NotifyState,
   result: ProcessResult,
   git: GitResult,
-  countUncommitted: () => number | null = uncommittedArchiveFiles,
+  countUncommitted: () => ArchiveChanges | null = uncommittedArchiveFiles,
 ): Promise<void> {
   const failures = state.consecutiveFailures;
   const lastSuccess = storedTime(state.lastSuccessAt);
   // The last error as well, for a streak that an earlier version began.
   const gitFailed = state.gitFailedInStreak === true || isGitFailure(state.lastErrorMessage)
-    || git.rebaseFailed === true || (result.wasNewArchiveEntry && !git.pushed);
+    || git.stoppedPartWay === true || (result.wasNewArchiveEntry && !git.pushed);
   state.consecutiveFailures = 0;
   state.gitFailedInStreak = undefined;
   state.lastSuccessAt = new Date().toISOString();
@@ -971,13 +995,13 @@ export async function handleSuccess(
   if (failures > 0) {
     // A rebase that stopped part way leaves the publication's files staged, though
     // they are committed: that is git's failure to report, not theirs.
-    const uncommitted = git.rebaseFailed ? 0 : countUncommitted();
+    const uncommitted = git.stoppedPartWay ? { added: 0, changed: 0 } : countUncommitted();
     await ntfy('recovered', (context) => recoveredAlert(context, { failures, lastSuccess }, { uncommitted, gitFailed }));
   }
 
   if (result.wasNewArchiveEntry) {
     const d = result.diffSummary;
-    await ntfy('new-data', (context) => newDataAlert(context, {
+    const data: NewData = {
       archiveKey: result.archiveKey,
       ofcomDate: result.ofcomReportedUpdate,
       records: result.recordCount,
@@ -988,8 +1012,10 @@ export async function handleSuccess(
         changed: d.fieldChanged ?? 0,
         examplesAdded: d.sampleAdded ?? [],
       },
-      landing: git.rebaseFailed ? 'rebase-failed' : git.pushed ? 'pushed' : git.committed ? 'push-failed' : 'not-committed',
-    }));
+    };
+    const stuck = git.stoppedPartWay ? 'stopped-part-way' : git.pushed ? null : git.committed ? 'not-sent' : 'not-committed';
+    if (stuck === null) await ntfy('new-data', (context) => newDataAlert(context, data));
+    else await ntfy('stuck-data', (context) => stuckDataAlert(context, data, stuck));
   }
 }
 
@@ -1038,6 +1064,7 @@ async function runTick(state: NotifyState, windowId: string): Promise<void> {
         op: 'git pull --rebase --autostash',
         success: false,
         message: git.rebaseError,
+        stoppedPartWay: git.stoppedPartWay,
       });
     }
     if (!git.pushed && git.committed) {
