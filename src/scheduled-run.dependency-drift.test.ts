@@ -163,7 +163,7 @@ describe('dependency drift on a scheduled tick', { tags: ['unit'] }, () => {
 
   it('AnyDrift_WhenItsSummaryIsOverlongOrHoldsControls_IsSentCleanAndCut', async () => {
     const summary = `M a${String.fromCharCode(27)}[2J\nb${'x'.repeat(5000)}`;
-    for (const kind of ['systemd', 'working-tree', 'dependencies'] as const) {
+    for (const kind of ['systemd', 'working-tree', 'dependencies', 'node'] as const) {
       sent = [];
       await handleDrift({ consecutiveFailures: 0 }, { drifted: true, fingerprint: 'f', summary }, kind);
       expect(sent[0].body, kind).toMatch(/M a \[2J bx+\.\.\./);

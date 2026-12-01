@@ -15,6 +15,7 @@ import { SCHEDULED_HHMM, WINDOW_MIN, fetchWindowAt, nextFetchWindow } from './sh
 import { REQUIRED_TIME_ZONE, SERVICE_USER, STATE_FILE, WHAT_TO_DO, localTimeZone } from './shared/host-deployment.ts';
 import { checkInstalledPackages } from './shared/installed-packages.ts';
 import { isPlainObject } from './shared/json-shape.ts';
+import { NODE_PIN_FILE, checkNodePin } from './shared/node-pin.ts';
 
 const PROBLEMS_SHOWN = 10;
 
@@ -292,6 +293,17 @@ function npmVersion(): string | null {
   return null;
 }
 
+// A fact, never a warning: the scheduled run is what alerts, and a Node newer
+// than the pin is not a fault.
+function nodePinLine(root: string): string {
+  const check = checkNodePin(root, process.versions.node);
+  switch (check.state) {
+    case 'unknown': return `  Node pin   not compared: ${check.reason}`;
+    case 'match': return `  Node pin   ${check.pin} in ${NODE_PIN_FILE}, which is the version running`;
+    case 'differs': return `  Node pin   ${check.pin} in ${NODE_PIN_FILE}; the Node running is ${check.direction}`;
+  }
+}
+
 function versionLines(root: string): string[] {
   const engines = readObject(path.join(root, 'package.json'))?.engines;
   const required = isPlainObject(engines) ? (engines as Record<string, unknown>).node : undefined;
@@ -302,6 +314,7 @@ function versionLines(root: string): string[] {
     const ok = satisfiesMinimum(process.version, required);
     lines.push(`  Node       ${process.version} (${process.execPath}); requires ${clean(required)}${ok === true ? '' : ok === false ? ': WARNING, TOO OLD' : ': not compared'}`);
   }
+  lines.push(nodePinLine(root));
   lines.push(`  npm        ${clean(npmVersion() ?? 'not found')}; use the one that comes with Node, and ignore its upgrade notices`);
   return lines;
 }

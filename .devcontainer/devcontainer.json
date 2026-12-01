@@ -1,11 +1,13 @@
-// Linux dev environment matching CI and the deployment host (Debian, Node 26).
+// Linux dev environment with the Node major of CI and the deployment host
+// (Debian, Node 26). Not their exact version, which .nvmrc pins: the tag below is
+// the major's, held to agree with the pin by node-version-agreement.test.ts.
 //
 // Primary uses:
 //  - cross-platform package-lock reconciliation: the lock must carry BOTH
 //    platforms' conditional optional deps (see README "Cross-platform
 //    lock-file discipline"); npm on Windows cannot record the Linux-only
 //    entries, so `npm install --package-lock-only` runs in here.
-//  - running tests/typecheck in the same environment CI uses.
+//  - running tests/typecheck in an environment close to CI's.
 //
 // Caveat: the Ofcom scrape does NOT work from datacenter IPs (Cloudflare), so
 // `npm run pull` will fail inside Codespaces or any cloud-hosted container.

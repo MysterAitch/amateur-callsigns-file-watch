@@ -52,6 +52,7 @@ import { cleanText } from './shared/clean-text.ts';
 import { fetchWindowAt, WINDOW_MIN } from './shared/fetch-schedule.ts';
 import { localTimeZone, STATE_FILE, WHAT_TO_DO } from './shared/host-deployment.ts';
 import { checkInstalledPackages } from './shared/installed-packages.ts';
+import { NODE_PIN_FILE, checkNodePin } from './shared/node-pin.ts';
 import { FILES } from './sources/ofcom-amateur/constants.ts';
 
 //
@@ -87,6 +88,8 @@ export interface NotifyState {
   lastWorkingTreeDriftFingerprint?: string;
   lastDependencyDriftNotifiedAt?: string;
   lastDependencyDriftFingerprint?: string;
+  lastNodeDriftNotifiedAt?: string;
+  lastNodeDriftFingerprint?: string;
 
   // Persistent git-operation failure notifications: same shape as drift
   // (fingerprint + timestamp), clears on next successful git op. Fires only
@@ -241,6 +244,10 @@ async function healthchecksPing(): Promise<void> {
 //    at the moment it arrives, and an install that failed mid-tick would leave
 //    the next tick with nothing to run on.
 //
+// 4. Node drift: the Node running this differs from the exact version in
+//    .nvmrc, as it does from the tick that pulls a merged Node update until the
+//    host's configuration management installs it.
+//
 // All are informational, LOW priority, rate-limited to at most one notify
 // per 24h per distinct drift state.
 //
@@ -355,6 +362,27 @@ export function detectDependencyDrift(repoDir: string = path.resolve(import.meta
   return { drifted: true, fingerprint, summary };
 }
 
+// Compare the Node running this with the pin. Returns null when that cannot be
+// judged, which leaves any earlier report standing rather than clearing it.
+export function detectNodeDrift(
+  repoDir: string = path.resolve(import.meta.dirname, '..'),
+  running: string = process.versions.node,
+): DriftResult | null {
+  const check = checkNodePin(repoDir, running);
+  if (check.state === 'unknown') {
+    logger.warn(`Node drift not checked: ${check.reason}`);
+    return null;
+  }
+  if (check.state === 'match') return { drifted: false, fingerprint: '', summary: '' };
+
+  const fingerprint = crypto.createHash('sha256').update(`${check.running} ${check.pin}`).digest('hex').slice(0, 12);
+  return {
+    drifted: true,
+    fingerprint,
+    summary: `Node is ${check.running}, ${check.direction} than the ${check.pin} in ${NODE_PIN_FILE}`,
+  };
+}
+
 // Handle a git operation outcome: if it failed, LOW-notify (rate-limited
 // per fingerprint of the failure message) so persistent SSH / network / auth
 // issues surface within a tick or two of manifesting. If it succeeded and
@@ -467,6 +495,13 @@ const DRIFT_KINDS = {
     fpField: 'lastDependencyDriftFingerprint',
     tsField: 'lastDependencyDriftNotifiedAt',
     title: 'Installed packages on LXC differ from the lockfile',
+    body: (summary: string) =>
+      `${summary}. The mirror keeps running on what is installed. ${WHAT_TO_DO}`,
+  },
+  'node': {
+    fpField: 'lastNodeDriftFingerprint',
+    tsField: 'lastNodeDriftNotifiedAt',
+    title: 'Node on LXC differs from the pinned version',
     body: (summary: string) =>
       `${summary}. The mirror keeps running on what is installed. ${WHAT_TO_DO}`,
   },
@@ -1007,6 +1042,13 @@ async function main(): Promise<void> {
     await handleDrift(state, detectDependencyDrift(), 'dependencies');
   } catch (err) {
     logger.warn(`dependency drift check failed (${errorMessage(err)}); continuing.`);
+  }
+
+  // In its own try and after the pull, as the dependency check is.
+  try {
+    await handleDrift(state, detectNodeDrift(), 'node');
+  } catch (err) {
+    logger.warn(`Node drift check failed (${errorMessage(err)}); continuing.`);
   }
 
   // Every tick, and after the pull, so the comparison is with origin's main

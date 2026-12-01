@@ -45,6 +45,13 @@ export function git(cwd: string, ...args: string[]): string {
 //   create-fails-after-creating  `pr create` creates the pull request, then exits 1
 //   create-fails                 `pr create` exits 1 and creates nothing
 //   merge-fails                  `pr merge` exits 1
+//   closed.json                  what `gh pr list --state closed` returns
+//   runs.json                    what `gh run list` returns
+//   assign-fails                 `pr edit --add-assignee` exits 1
+//   dispatch-fails               `workflow run` exits 1
+//   text-edit-fails              `pr edit --title` exits 1
+//   notices.json                 the comments on the pull request
+//   notice-fails                 adding one exits 1
 // A created pull request takes its head branch name from `--head`. A listing
 // returns the first 30 entries unless `--limit` says otherwise, as the real
 // one does - a lookup that filters afterwards misses anything past that.
@@ -54,20 +61,28 @@ line="$*"
 printf '%s\\n' "\${line//$'\\n'/ }" >> "$GH_STUB_DIR/calls.log"
 jq_expr=""
 head_name=""
+title=""
+body_file=/dev/null
+comment=""
 limit=30
 args=("$@")
 for ((i = 0; i < \${#args[@]}; i++)); do
   if [ "\${args[i]}" = "--jq" ]; then jq_expr="\${args[i + 1]}"; fi
   if [ "\${args[i]}" = "--head" ]; then head_name="\${args[i + 1]}"; fi
   if [ "\${args[i]}" = "--limit" ]; then limit="\${args[i + 1]}"; fi
+  if [ "\${args[i]}" = "--title" ]; then title="\${args[i + 1]}"; fi
+  if [ "\${args[i]}" = "--body-file" ]; then body_file="\${args[i + 1]}"; fi
+  if [ "\${args[i]}" = "-f" ]; then comment="\${args[i + 1]#body=}"; fi
 done
+listing="$GH_STUB_DIR/pr.json"
+case " $* " in *" --state closed "*) listing="$GH_STUB_DIR/closed.json" ;; esac
 emit() { if [ -n "$jq_expr" ]; then jq -r "$jq_expr"; else cat; fi; }
 case "$1 $2" in
-  "pr list") jq -c --argjson n "$limit" '.[0:$n]' "$GH_STUB_DIR/pr.json" | emit ;;
+  "pr list") jq -c --argjson n "$limit" '.[0:$n]' "$listing" | emit ;;
   "pr create")
     if [ -f "$GH_STUB_DIR/create-fails" ]; then echo "pull request create failed" >&2; exit 1; fi
-    jq -c --arg head "$head_name" --arg tip "$(cat "$GH_STUB_DIR/tip" 2>/dev/null || true)" \\
-      '. + [{number: 7, url: "${PR_URL}", isCrossRepository: false, headRefName: $head, headRefOid: $tip, autoMergeRequest: null, assignees: [], comments: []}]' \\
+    jq -c --arg head "$head_name" --arg tip "$(cat "$GH_STUB_DIR/tip" 2>/dev/null || true)" --arg title "$title" --arg body "$(cat "$body_file")" \\
+      '. + [{number: 7, url: "${PR_URL}", isCrossRepository: false, headRefName: $head, headRefOid: $tip, autoMergeRequest: null, assignees: [], comments: [], title: $title, body: $body}]' \\
       "$GH_STUB_DIR/pr.json" > "$GH_STUB_DIR/pr.json.next"
     mv "$GH_STUB_DIR/pr.json.next" "$GH_STUB_DIR/pr.json"
     if [ -f "$GH_STUB_DIR/create-fails-after-creating" ]; then
@@ -77,7 +92,27 @@ case "$1 $2" in
     echo "${PR_URL}"
     ;;
   "pr merge") if [ -f "$GH_STUB_DIR/merge-fails" ]; then exit 1; fi ;;
-  "pr edit" | "pr comment" | "issue comment" | "workflow run") ;;
+  "pr edit")
+    case " $* " in *" --add-assignee "*) if [ -f "$GH_STUB_DIR/assign-fails" ]; then exit 1; fi ;; esac
+    if [ -n "$title" ]; then
+      if [ -f "$GH_STUB_DIR/text-edit-fails" ]; then exit 1; fi
+      jq -c --arg url "$3" --arg title "$title" --arg body "$(cat "$body_file")" \\
+        'map(if .url == $url then .title = $title | .body = $body else . end)' \\
+        "$GH_STUB_DIR/pr.json" > "$GH_STUB_DIR/pr.json.next"
+      mv "$GH_STUB_DIR/pr.json.next" "$GH_STUB_DIR/pr.json"
+    fi
+    ;;
+  "pr view") jq -c --arg url "$3" '.[] | select(.url == $url)' "$GH_STUB_DIR/pr.json" | emit ;;
+  "api repos/example/repo/issues/7/comments?per_page=100") cat "$GH_STUB_DIR/notices.json" | emit ;;
+  "api repos/example/repo/issues/7/comments")
+    if [ -f "$GH_STUB_DIR/notice-fails" ]; then exit 1; fi
+    jq -c --arg body "$comment" '. + [{id: 1, user: {login: "github-actions[bot]"}, body: $body}]' \\
+      "$GH_STUB_DIR/notices.json" > "$GH_STUB_DIR/notices.json.next"
+    mv "$GH_STUB_DIR/notices.json.next" "$GH_STUB_DIR/notices.json"
+    ;;
+  "workflow run") if [ -f "$GH_STUB_DIR/dispatch-fails" ]; then exit 1; fi ;;
+  "run list") cat "$GH_STUB_DIR/runs.json" | emit ;;
+  "pr comment" | "issue comment") ;;
   "issue list") echo '[{"number":5,"title":"Data landings (rolling digest)"}]' | emit ;;
   "issue create") echo "https://github.test/example/repo/issues/5" ;;
   "api repos/example/repo") echo '{"owner":{"login":"the-owner"}}' | emit ;;
@@ -94,6 +129,8 @@ export interface OpenPullRequest {
   fromAFork?: boolean;
   headName?: string;
   head: string;
+  title?: string;
+  body?: string;
 }
 
 export class GhStandIn {
@@ -104,7 +141,7 @@ export class GhStandIn {
     this.stateDir = path.join(root, 'gh-state');
     this.binDir = path.join(root, 'bin');
     fs.mkdirSync(this.stateDir);
-    fs.writeFileSync(path.join(this.stateDir, 'pr.json'), '[]\n');
+    for (const listing of ['pr.json', 'closed.json', 'runs.json', 'notices.json']) fs.writeFileSync(path.join(this.stateDir, listing), '[]\n');
     fs.writeFileSync(path.join(this.stateDir, 'calls.log'), '');
     fs.mkdirSync(this.binDir);
     fs.writeFileSync(path.join(this.binDir, 'gh'), GH_STUB, { mode: 0o755 });
@@ -147,6 +184,38 @@ export class GhStandIn {
     fs.writeFileSync(path.join(this.stateDir, 'pr.json'), `${JSON.stringify([this.listed(fields)])}\n`);
   }
 
+  closedPullRequest(fields: OpenPullRequest, mergedAt: string | null): void {
+    fs.writeFileSync(path.join(this.stateDir, 'closed.json'), `${JSON.stringify([{ ...this.listed(fields), mergedAt }])}\n`);
+  }
+
+  // Runs already started on the commit being asked about.
+  startedRuns(...conclusions: string[]): void {
+    fs.writeFileSync(path.join(this.stateDir, 'runs.json'), `${JSON.stringify(conclusions.map((conclusion) => ({ conclusion })))}\n`);
+  }
+
+  // The comments on the pull request, as the API lists them.
+  notices(...comments: Array<{ login: string; body: string }>): void {
+    const listed = comments.map(({ login, body }, i) => ({ id: i + 1, user: { login }, body }));
+    fs.writeFileSync(path.join(this.stateDir, 'notices.json'), `${JSON.stringify(listed)}\n`);
+  }
+
+  noticesNow(): string {
+    return fs.readFileSync(path.join(this.stateDir, 'notices.json'), 'utf8');
+  }
+
+  pullRequestsNow(): string {
+    return fs.readFileSync(path.join(this.stateDir, 'pr.json'), 'utf8');
+  }
+
+  // As a later listing reports it, once its branch has been pushed to.
+  listedAt(head: string): void {
+    fs.writeFileSync(path.join(this.stateDir, 'pr.json'), this.pullRequestsNow().replace(/"headRefOid":"[^"]*"/g, `"headRefOid":"${head}"`));
+  }
+
+  unflag(name: string): void {
+    fs.rmSync(path.join(this.stateDir, name));
+  }
+
   // A pull request as a listing reports it.
   private listed(fields: OpenPullRequest): Record<string, unknown> {
     return {
@@ -158,6 +227,8 @@ export class GhStandIn {
       autoMergeRequest: fields.autoMerge === true ? { mergeMethod: 'MERGE' } : null,
       assignees: (fields.assignees ?? []).map((login) => ({ login })),
       comments: (fields.comments ?? []).map((body) => ({ body })),
+      title: fields.title ?? '',
+      body: fields.body ?? '',
     };
   }
 

@@ -69,3 +69,7 @@ reference-data/rsgb-special-contest-calls.meta.json  text eol=lf
 # reproducibility guard (forbidden-suffix-rationale.test.ts) - pin LF for the
 # same reason as the SCC table above.
 reference-data/forbidden-suffix-rationale.csv  text eol=lf
+
+# The Node pin: exactly one version and one LF, which other readers rely on
+# (docs/node-version.md) - never smudge to CRLF on checkout.
+.nvmrc  text eol=lf

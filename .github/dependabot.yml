@@ -20,11 +20,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
-  # Keeps the devcontainer image (node:XX-bookworm) fresh. Note what nothing
-  # here covers: the Node MAJOR version itself is configuration, not a
-  # dependency - it lives in .nvmrc (read by all workflows via
-  # node-version-file), package.json engines, the devcontainer image tag, and
-  # the deployment host's NodeSource install, and is bumped manually.
+  # Covers Dev Container Features only, not the image, which is a major tag
+  # (node:XX-bookworm) and so moves by itself. Nothing here covers Node: its exact
+  # version is .nvmrc, kept current by node-pin.yml, and a new MAJOR is changed by
+  # hand wherever node-version-agreement.test.ts looks, and in the host's package
+  # repository.
   - package-ecosystem: devcontainers
     directory: "/"
     schedule:

@@ -30,7 +30,7 @@ function writeJson(relative: string, value: unknown): void {
 }
 
 function copySource(): void {
-  for (const file of ['src/host-status.ts', 'src/host-status-report.ts', 'src/shared/clean-text.ts', 'src/shared/fetch-schedule.ts', 'src/shared/host-deployment.ts', 'src/shared/installed-packages.ts', 'src/shared/json-shape.ts']) {
+  for (const file of ['src/host-status.ts', 'src/host-status-report.ts', 'src/shared/clean-text.ts', 'src/shared/fetch-schedule.ts', 'src/shared/host-deployment.ts', 'src/shared/installed-packages.ts', 'src/shared/json-shape.ts', 'src/shared/node-pin.ts']) {
     write(file, fs.readFileSync(path.join(REPO_ROOT, file), 'utf8'));
   }
 }
@@ -39,6 +39,7 @@ beforeEach(() => {
   root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'host-status-')));
   copySource();
   writeJson('package.json', { type: 'module', engines: { node: '>=20.0.0' } });
+  write('.nvmrc', `${process.versions.node}\n`);
   writeJson('package-lock.json', { packages: { 'node_modules/axios': { version: '1.20.0' } } });
   writeJson('node_modules/axios/package.json', { version: '1.20.0' });
   writeJson('node_modules/.package-lock.json', { packages: { 'node_modules/axios': { version: '1.20.0' } } });
@@ -247,6 +248,25 @@ describe('what the status report says', { tags: ['unit'] }, () => {
     expect(status()).toContain('not compared');
     fs.rmSync(path.join(root, 'package.json'));
     expect(status()).toContain('the required version could not be read');
+  });
+
+  // Information, whichever way it differs: a warning would make an upgrade made
+  // ahead of the pin look like a fault, and the scheduled run already alerts.
+  it('StatusReport_WhenNodeIsOlderOrNewerThanThePin_SaysWhichWithoutWarning', () => {
+    const major = Number(process.versions.node.split('.')[0]);
+    expect(status()).toContain(`Node pin   ${process.versions.node} in .nvmrc, which is the version running`);
+    write('.nvmrc', `${major + 1}.0.0\n`);
+    expect(status()).toContain(`Node pin   ${major + 1}.0.0 in .nvmrc; the Node running is older`);
+    write('.nvmrc', `${major - 1}.0.0\n`);
+    expect(status()).toContain(`Node pin   ${major - 1}.0.0 in .nvmrc; the Node running is newer`);
+    expect(status().split('\n').filter((line) => line.includes('Node') && line.includes('WARNING'))).toEqual([]);
+  });
+
+  it('StatusReport_WhenThePinIsMissingOrMalformed_SaysItWasNotComparedWithoutQuotingIt', () => {
+    write('.nvmrc', `26${String.fromCharCode(27)}[2J\n`);
+    expect(status()).toContain('Node pin   not compared: .nvmrc does not hold one x.y.z version and a newline');
+    fs.rmSync(path.join(root, '.nvmrc'));
+    expect(status()).toContain('Node pin   not compared: .nvmrc cannot be read');
   });
 
   it('StatusReport_WhenManyPackagesDiffer_ListsTenAndCountsTheRest', () => {

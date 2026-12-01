@@ -1,0 +1,159 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import axios from 'axios';
+import { detectNodeDrift, handleDrift, type NotifyState } from './scheduled-run.ts';
+import { logger } from './shared/utils.ts';
+
+// What reaches the operator's phone when a merged Node update has been pulled to
+// the host but the host still runs another Node. Nothing leaves the process: the
+// post is intercepted, and the topic URL is a placeholder.
+
+interface Sent {
+  priority: string;
+  title: string;
+  body: string;
+}
+
+let root: string;
+let sent: Sent[];
+let warnings: string[];
+
+function pinNodeAt(version: string): void {
+  fs.writeFileSync(path.join(root, '.nvmrc'), `${version}\n`);
+}
+
+beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'node-drift-'));
+  sent = [];
+  warnings = [];
+  vi.stubEnv('NTFY_TOPIC_URL', 'https://ntfy.example.com/topic');
+  vi.spyOn(axios, 'post').mockImplementation((_url, body, config) => {
+    const headers = config?.headers as Record<string, string>;
+    sent.push({ priority: headers.Priority, title: headers.Title, body: String(body) });
+    return Promise.resolve({});
+  });
+  vi.spyOn(logger, 'warn').mockImplementation((message: string) => {
+    warnings.push(message);
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  vi.useRealTimers();
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+async function tick(state: NotifyState, running: string): Promise<void> {
+  await handleDrift(state, detectNodeDrift(root, running), 'node');
+}
+
+describe('Node drift on a scheduled tick', { tags: ['unit'] }, () => {
+  it('NodeDrift_WhenAMergedUpdateIsNotInstalled_SendsOneLowAlertSayingItIsOlder', async () => {
+    pinNodeAt('26.14.0');
+    await tick({ consecutiveFailures: 0 }, '26.13.1');
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0].priority).toBe('2');
+    expect(sent[0].title).toBe('Node on LXC differs from the pinned version');
+    expect(sent[0].body).toContain('Node is 26.13.1, older than the 26.14.0 in .nvmrc');
+    expect(sent[0].body).toContain('What to do: the README section "Check the host and install updates", read on GitHub.');
+    expect(sent[0].body).not.toMatch(/runuser|sudo|bash|npm |apt/);
+  });
+
+  it('NodeDrift_WhenTheHostIsAheadOfThePin_SaysItIsNewer', async () => {
+    pinNodeAt('26.9.0');
+    await tick({ consecutiveFailures: 0 }, '26.10.0');
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body).toContain('Node is 26.10.0, newer than the 26.9.0 in .nvmrc');
+  });
+
+  it('NodeDrift_WhenTheHostRunsThePin_SendsNothing', async () => {
+    pinNodeAt('26.13.1');
+    const state: NotifyState = { consecutiveFailures: 0 };
+    await tick(state, '26.13.1');
+    expect(sent).toEqual([]);
+    expect(warnings).toEqual([]);
+    expect(state).toEqual({ consecutiveFailures: 0 });
+  });
+
+  it('NodeDrift_WhenUnchangedOverADayOfTicks_IsReportedOnceThenAgainAfter24Hours', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    pinNodeAt('26.14.0');
+    const state: NotifyState = { consecutiveFailures: 0 };
+    const start = new Date('2026-11-29T12:00:00Z').getTime();
+    for (let minute = 0; minute < 24 * 60; minute += 5) {
+      vi.setSystemTime(start + minute * 60_000);
+      await tick(state, '26.13.1');
+    }
+    expect(sent).toHaveLength(1);
+
+    vi.setSystemTime(start + 24 * 3_600_000);
+    await tick(state, '26.13.1');
+    expect(sent).toHaveLength(2);
+  });
+
+  it('NodeDrift_WhenASecondUpdateArrivesWithinTheDay_IsReportedAtOnce', async () => {
+    const state: NotifyState = { consecutiveFailures: 0 };
+    pinNodeAt('26.14.0');
+    await tick(state, '26.13.1');
+    pinNodeAt('26.14.1');
+    await tick(state, '26.13.1');
+    expect(sent).toHaveLength(2);
+    expect(sent[1].body).toContain('older than the 26.14.1 in .nvmrc');
+  });
+
+  it('NodeDrift_OnceInstalled_ClearsSilentlyAndTheSameDriftAlertsAfresh', async () => {
+    const state: NotifyState = { consecutiveFailures: 0 };
+    pinNodeAt('26.14.0');
+    await tick(state, '26.13.1');
+    await tick(state, '26.14.0');
+    expect(sent).toHaveLength(1);
+    expect(state.lastNodeDriftFingerprint).toBeUndefined();
+    expect(state.lastNodeDriftNotifiedAt).toBeUndefined();
+
+    await tick(state, '26.13.1');
+    expect(sent).toHaveLength(2);
+  });
+
+  it('NodeDrift_WhenThePinCannotBeRead_WarnsInTheLogAndKeepsWhatWasKnown', async () => {
+    const state: NotifyState = { consecutiveFailures: 0 };
+    pinNodeAt('26.14.0');
+    await tick(state, '26.13.1');
+    const known = { ...state };
+
+    const unreadable = ['26', 'v26.14.0', `26.14.0${String.fromCharCode(27)}[2J`, 'Run this as root'];
+    for (const text of unreadable) {
+      warnings = [];
+      pinNodeAt(text);
+      await tick(state, '26.13.1');
+      expect(warnings, text).toEqual(['Node drift not checked: .nvmrc does not hold one x.y.z version and a newline']);
+    }
+    warnings = [];
+    fs.rmSync(path.join(root, '.nvmrc'));
+    await tick(state, '26.13.1');
+    expect(warnings).toEqual(['Node drift not checked: .nvmrc cannot be read']);
+
+    expect(sent).toHaveLength(1);
+    expect(state).toEqual(known);
+  });
+
+  it('NodeDrift_WhenTheRunningNodeIsNotAPlainRelease_WarnsInTheLogAndSendsNothing', async () => {
+    pinNodeAt('26.14.0');
+    const state: NotifyState = { consecutiveFailures: 0 };
+    await tick(state, '27.0.0-nightly20261101');
+    expect(sent).toEqual([]);
+    expect(warnings).toEqual(['Node drift not checked: the running Node is not a plain x.y.z release']);
+    expect(state).toEqual({ consecutiveFailures: 0 });
+  });
+
+  it('NodeDrift_WhenReported_LeavesTheOtherKindsStateAlone', async () => {
+    pinNodeAt('26.14.0');
+    const state: NotifyState = { consecutiveFailures: 0, lastDependencyDriftFingerprint: 'abc' };
+    await tick(state, '26.13.1');
+    expect(state.lastNodeDriftFingerprint).toMatch(/^[0-9a-f]{12}$/);
+    expect(state.lastDependencyDriftFingerprint).toBe('abc');
+  });
+});
