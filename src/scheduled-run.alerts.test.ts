@@ -14,7 +14,8 @@ import {
   handleSuccess,
   type NotifyState,
 } from './scheduled-run.ts';
-import { ALERTS, fallbackAlert, hostLabel, localChangesAlert, packagesAlert, serviceFilesAlert, type AlertKind } from './shared/alerts.ts';
+import { ALERTS, fallbackAlert, hostLabel, localChangesAlert, packagesAlert, serviceFilesAlert, unlinked, type AlertKind } from './shared/alerts.ts';
+import { cleanText } from './shared/clean-text.ts';
 import { logger } from './shared/utils.ts';
 import { assertNonEmpty } from './testing/non-vacuity.ts';
 
@@ -171,6 +172,8 @@ function readmeAnchors(): string[] {
 
 const COMMAND = /\b(?:sudo|runuser|su -|bash|systemctl|journalctl|npm |npx |apt |curl |rm -|mv -|chown|chmod|git (?:pull|push|status|fetch|reset|rebase) -)|\.sh\b|\/opt\/|&&|`|\$\(/;
 
+const LINK = /:\/\/|[^\s.]\.(?!(?:csv|json|js|ts|service|timer)\b(?!\.?[\p{L}\p{N}/]))\p{L}|\d\.\d+\.\d+\.\d/u;
+
 function holdsToTheStandard(alert: Sent, kind: AlertKind, host: string): void {
   // The machine and what is wrong, within what a phone shows, in a header that
   // can be sent.
@@ -196,7 +199,7 @@ function holdsToTheStandard(alert: Sent, kind: AlertKind, host: string): void {
   expect(alert.body, kind).not.toMatch(/undefined|NaN|Invalid|null|\[object/);
   // Nothing in it that a phone would make a link of. The systemd files' own names
   // end in no domain.
-  expect(alert.body, kind).not.toMatch(/:\/\/|[^\s.]\.(?!(?:csv|json|js|ts|service|timer)\b(?!\.?[\p{L}\p{N}/]))\p{L}|\d+\.\d+\.\d+\.\d+/u);
+  expect(alert.body, kind).not.toMatch(LINK);
   // "Today" is a day a late reader can tell.
   expect(alert.body, kind).toMatch(/ Sent \w{3} \d+ \w{3,4} \d\d:\d\d \w+\.\n/);
   // Any clock time says its zone.
@@ -230,6 +233,77 @@ describe('every alert, as it reaches a phone', { tags: ['unit'] }, () => {
   it.each(LINKABLE)('QuotedText_WhenAPhoneWouldLinkIt_IsBrokenVisibly $given', async ({ given, shown }) => {
     await SEND['run-failed-once']({ ...ORDINARY, error: given });
     expect(sent[0].body).toContain(`Reason: ${shown}`);
+  });
+
+  // Nothing may delay a tick, whatever a remote page or git prints. A pattern that
+  // looks at a long run again from every place in it takes minutes at these sizes.
+  const LONG: Array<[string, string]> = [
+    ['Digits', '7'],
+    ['Dots', '.'],
+    ['DigitsAndDots', '1.'],
+    ['Addresses', '192.0.2.10 '],
+    ['Domains', 'example.invalid'],
+    ['Urls', 'https://example.invalid/'],
+    ['FileNames', 'latest.json/'],
+    ['Spaces', ' '],
+    ['Controls', `a${String.fromCharCode(0)}`],
+    ['Lines', 'remote: noise\n'],
+    ['FailedCommands', 'Command failed: git\n'],
+  ];
+  it.each([200_000, 4_000_000].flatMap((size) => LONG.map(([name, unit]) => ({ name, size, unit }))))(
+    'AnyAlert_WhenWhatItQuotesIsVeryLong_IsWrittenAtOnceAndHoldsToTheStandard $size $name',
+    async ({ size, unit }) => {
+      const text = unit.repeat(Math.ceil(size / unit.length));
+      const texts: Texts = { error: text, git: text, file: text, pkg: text, subject: text, date: text, callsign: text, version: text, key: text };
+      for (const kind of KINDS) {
+        sent = [];
+        const started = performance.now();
+        await SEND[kind](texts);
+        // A slow machine's allowance, many times over.
+        expect(performance.now() - started, kind).toBeLessThan(2000);
+        holdsToTheStandard(sent[0], kind, 'mirror-one');
+      }
+    },
+  );
+
+  // The patterns themselves, without the cut that comes before them.
+  it.each(LONG)('UnlinkingAndCleaning_WhenGivenMegabytesOf%s_TakeOneLook', (_name, unit) => {
+    const text = unit.repeat(Math.ceil(4_000_000 / unit.length));
+    const started = performance.now();
+    const safe = unlinked(cleanText(text, Number.POSITIVE_INFINITY));
+    expect(performance.now() - started).toBeLessThan(10_000);
+    expect(LINK.test(safe.slice(0, 5000))).toBe(false);
+    expect(LINK.test(safe.slice(-5000))).toBe(false);
+  });
+
+  it('Unlinking_HoweverLongTheGroupsOfAnAddressAre_BreaksIt', () => {
+    expect(unlinked('0000192.00.0000002.00010 and 1.2.3.4.5')).toBe('0000192[.]00[.]0000002[.]00010 and 1[.]2[.]3[.]4[.]5');
+    expect(unlinked(`${'9'.repeat(500)}.1.2.3`)).toMatch(/9\[\.\]1\[\.\]2\[\.\]3$/);
+    expect(unlinked('1.20.0, 1..2..3..4, and 26.14.0.')).toBe('1.20.0, 1..2..3..4, and 26.14.0.');
+  });
+
+  // The text is cut before it is made safe and again after, and neither cut may
+  // leave a link that the whole would not have had. Every cut there can be, with
+  // text ahead of it that cleaning shrinks and text that it does not.
+  it('QuotedText_WhereverItIsCut_IsLeftWithNoLink', async () => {
+    const tails = ['https://example.invalid/x', 'www.example.invalid', '192.0.2.10', 'latest.json.example', 'x.csv.example/a'];
+    const pads = ['x', ' ', String.fromCharCode(0), 'a ', `${String.fromCodePoint(0x1f4fb)}`];
+    let cutInside = 0;
+    for (const tail of tails) {
+      for (const pad of pads) {
+        for (const limit of [200, 800]) {
+          for (let ahead = limit - tail.length - 4; ahead <= limit + 1; ahead += 1) {
+            sent = [];
+            await SEND['run-failed-once']({ ...ORDINARY, error: `${pad.repeat(Math.floor(ahead / pad.length))}${tail} and more`.padEnd(2000, 'y') });
+            expect(sent[0].body, `${JSON.stringify(pad)} ${ahead} ${tail}`).not.toMatch(LINK);
+            const shown = sent[0].body.split('\n')[1];
+            if (shown.endsWith('...') && !shown.includes('and more') && shown.includes(tail.slice(0, 3))) cutInside += 1;
+          }
+        }
+      }
+    }
+    // Both cuts did fall inside what would have been a link.
+    expect(cutInside).toBeGreaterThan(50);
   });
 
   it('QuotedText_WhenItIsAFailedCommand_GivesTheReasonAndNotTheCommand', async () => {

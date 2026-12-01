@@ -193,18 +193,37 @@ export function storedTime(value: unknown): Date | null {
 // name ending in one of the file extensions here is left whole: none is a
 // top-level domain. The characters in the second pattern are other scripts' dots,
 // which an address may be written with.
-function unlinked(text: string): string {
+//
+// Each pattern here looks at a place in the text once. One that matched groups of
+// digits and dots took a minute and a half over 200,000 digits on 2026-12-01,
+// trying again from each of them, so whole runs of digits and dots are taken
+// instead and what is in them is counted.
+export function unlinked(text: string): string {
   return text
     .replaceAll('://', '[:]//')
-    .replace(/[。．｡]/g, '.')
-    .replace(/(?<=\S)\.(?=\p{L})(?!(?:csv|json|js|ts)(?![\p{L}\p{N}_-])(?![./]\p{L}))/gu, '[.]')
-    .replace(/\d+(?:\.\d+){3,}/g, (address) => address.replaceAll('.', '[.]'));
+    .replace(/[․。．｡]/g, '.')
+    .replace(/(?<=\S)\.(?=\p{L})(?!(?:csv|json|js|ts)(?![\p{L}\p{N}_/-])(?!\.\p{L}))/gu, '[.]')
+    .replace(/[\p{Nd}.]+/gu, (run) => {
+      const broken = run.replace(/(?<=\p{Nd})\.(?=\p{Nd})/gu, '[.]');
+      // Three dots between digits, however many digits, are an address. Two are a
+      // version.
+      return broken.length - run.length >= 3 * 2 ? broken : run;
+    });
 }
 
-// Text from elsewhere, safe to quote. Cleaned first, so that nothing invisible
-// hides a link from being broken.
+// How much of a text is looked at, for each character of it that may be shown:
+// cleaning shortens a text, so more than is shown must be read. What is cut off
+// cannot have been all that kept a link from showing, because every rule above
+// breaks a link at what is in it, and a name left whole is not one by itself.
+const READ_PER_SHOWN = 4;
+
+// Text from elsewhere, safe to quote. Cut first, so that its length costs
+// nothing, then cleaned, so that nothing invisible hides a link, then broken.
 function quoted(text: string, maxLength: number): string {
-  return cleanText(unlinked(cleanText(text, Number.POSITIVE_INFINITY)), maxLength) || '(nothing given)';
+  const read = text.slice(0, maxLength * READ_PER_SHOWN);
+  const line = cleanText(unlinked(cleanText(read, read.length)), maxLength);
+  if (read.length === text.length || line.endsWith('...')) return line || '(nothing given)';
+  return line === '' ? '(nothing readable given)' : `${line}...`;
 }
 
 // The same, ending a sentence.
@@ -506,7 +525,7 @@ export interface NewData {
 }
 
 export function newDataAlert(context: AlertContext, data: NewData): Alert {
-  const key = data.archiveKey.replace(/[^0-9A-Za-z-]/g, '').slice(0, 16);
+  const key = data.archiveKey.slice(0, 100).replace(/[^0-9A-Za-z-]/g, '').slice(0, 16);
   const count = (n: number): string => n.toLocaleString('en-GB');
   const happened = [`Ofcom published new callsign data${data.ofcomDate === undefined ? '' : `, which it dates ${quoted(data.ofcomDate, 40)}`}: ${count(data.records)} records.`];
   if (data.changes !== undefined) {
