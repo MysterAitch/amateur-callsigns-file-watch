@@ -69,6 +69,12 @@ ADR states it.
   configuration-management question this split deliberately avoids answering,
   so N≥2 is the trigger to revisit how tier one is provisioned, not merely to
   clone it.
+- **Update (2026-12-01)**: the one host is no longer wholly hand-tended. Its Node
+  version and its `mirror` command are installed by configuration management kept
+  outside this repository, which reads `.nvmrc` from `main`
+  ([`docs/node-version.md`](../node-version.md)). Tier one's job and credentials are
+  unchanged, the drift checks on every tick remain, and the N>=2 question above is
+  not answered by this.
 - If a future source can be fetched from a datacenter IP (for example, an
   archive replay fronted by a CDN), it can run entirely in tier two, and the
   residential host stays scoped to the sources that genuinely require it.
