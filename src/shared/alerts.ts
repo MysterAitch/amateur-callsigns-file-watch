@@ -564,7 +564,8 @@ export function heldAlert(
     ],
     effect: `The site does not show ${held.count === 1 ? 'it' : 'them'}. The host has the data.`,
     action: [
-      `Look ${priority === 'high' ? 'today' : 'within two days'}. It may be waiting in a pull request, or it was never pushed.`,
+      `Look ${priority === 'high' ? 'today' : 'within two days'}. First look for a pull request waiting for "Approve workflows to run": a run that waits over 30 days fails.`,
+      'Or its checks failed, or it was never pushed.',
       `This repeats every ${repeatHours} hours until it is on the main branch.`,
     ],
     since: `Fetched ${alertTime(held.oldestAuthoredAt)}.`,
@@ -620,8 +621,15 @@ export function newDataAlert(context: AlertContext, data: NewData): Alert {
   return write('new-data', context, {
     titleAs: ALERTS['new-data'].title.replace('DATE', titleKey(data.archiveKey, 16)),
     happened: newDataLines(data),
-    effect: 'It is on GitHub, and reaches the site once its pull request is merged.',
-    action: ['Nothing to do: the pull request opens and merges by itself. A reminder follows if it has not within a day.'],
+    effect: 'It is on GitHub, and the site does not show it until its pull request is merged.',
+    // ADR 0002, update of 2026-12-01: the sweep opens it with the workflow's own
+    // token.
+    action: [
+      'Nothing urgent. When the pull request appears, usually within hours, open it and choose "Approve workflows to run".',
+      'GitHub documents that it holds the checks until somebody does, and has been seen to.',
+      'It then merges by itself if they pass and it changes only data.',
+      'A reminder follows if it has not within a day.',
+    ],
   });
 }
 

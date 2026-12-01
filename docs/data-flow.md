@@ -131,7 +131,9 @@ below).
   `metadata-download-info.json` — `data-sweep.yml:70-75`).
 - **Gate — the allowlist decides the path:**
   - **Data-only diff:** enables auto-merge with `gh pr merge --auto --merge
-    --delete-branch`, which waits for required checks. If enabling auto-merge
+    --delete-branch`, which waits for required checks, and so for a person to
+    approve the held run that gives them
+    ([ADR 0002](adr/0002-repo-level-write-controls.md), update of 2026-12-01). If enabling auto-merge
     fails for any reason, the sweep fails **closed** (#648): it comments that the
     PR is parked for attention and fails the job (`exit 1`) rather than merging
     past a possibly-still-pending check — there is no direct-merge fallback
@@ -154,8 +156,10 @@ below).
 - **Governing ADR:** [ADR 0009](adr/0009-data-landing-via-branches-and-sweep.md)
   (the landing flow), [ADR 0001](adr/0001-post-fetch-processing-in-repo.md)
   (schedule-not-push, PR-only writeback).
-- **Human in the loop:** **no** human blocks a data-only publication before it
-  merges — it lands on green checks alone; but it is no longer silent: the PR
+- **Human in the loop:** **no** human reviews a data-only publication before it
+  merges, but a person approves the CI run GitHub holds on the PR
+  ([ADR 0002](adr/0002-repo-level-write-controls.md), update of 2026-12-01), and it
+  then lands on green checks alone; it is no longer silent: the PR
   is assigned and logged on the rolling digest as soon as auto-merge is
   enabled, so the notification exists independently of exactly when the merge
   itself completes. **Yes** (before merge) for any diff that strays outside
@@ -234,7 +238,9 @@ via their own reviewed consolidation PRs (`data-sweep.yml:5-8`).
   (unified pipeline, job-level permissions, content-addressed caches),
   [ADR 0012](adr/0012-supply-chain-posture.md) (read-only CI, pinned action
   SHAs).
-- **Human in the loop:** no human runs the checks; a human is required to merge
+- **Human in the loop:** no human runs the checks, but a person approves the run of a
+  PR a workflow opened ([ADR 0002](adr/0002-repo-level-write-controls.md), update of
+  2026-12-01); a human is required to merge
   only when the data sweep withheld auto-merge (stage 2) or for any code-path PR.
 
 ### 4. Merge to `main`
@@ -334,8 +340,8 @@ approve its held CI run before it can merge. The contract is
 | Stage | Workflow / actor | Trigger | Gate / check | Governing ADR | Human? |
 |---|---|---|---|---|---|
 | Fetch + sanity-gate | Fetch host (LXC) | Upstream change | Sanity-gate; provenance-only acceptance | 0001, 0010, 0011 | No |
-| Open PR + gate auto-merge | `data-sweep.yml` | cron 15 min | Data-path allowlist; fails closed if auto-merge can't be enabled; PR assigned + logged on the rolling digest once auto-merge is enabled | 0009, 0001 | No before merge (data-only, clean; notified once auto-merge is on) / Yes (else, or parked on failure) |
-| Verify | `cicd.yaml` | Every PR + push to main | `tests`, `data-validation`, `golden-master`, `workflow-audit` (all required, ADR 0002), plus reconstruction | 0019, 0012 | No |
+| Open PR + gate auto-merge | `data-sweep.yml` | cron 15 min | Data-path allowlist; fails closed if auto-merge can't be enabled; PR assigned + logged on the rolling digest once auto-merge is enabled | 0009, 0001 | Only to approve the held run (ADR 0002) before merge (data-only, clean; notified once auto-merge is on) / Yes (else, or parked on failure) |
+| Verify | `cicd.yaml` | Every PR + push to main | `tests`, `data-validation`, `golden-master`, `workflow-audit` (all required, ADR 0002), plus reconstruction | 0019, 0012 | To approve the run of a PR a workflow opened (ADR 0002) |
 | Merge | GitHub ruleset | Checks green | No direct/force push, merge-commit only, required checks | 0002, 0009 | Depends on PR class |
 | Deploy | `cicd.yaml` `deploy` | Push to main | Post-deploy smoke / console / functionality | 0003, 0013, 0019, 0020 | No |
 | Report sweep | `reports-sweep.yml` | cron daily 06:30 | Always-human-reviewed PR; run reddens on failure | 0001, 0004, 0013 | Yes, always |

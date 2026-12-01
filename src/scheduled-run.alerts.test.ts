@@ -559,10 +559,22 @@ describe('what particular alerts say', { tags: ['unit'] }, () => {
     }
   });
 
-  it('HeldPublication_WhenItWasNeverPushed_IsNotSaidToBeInAPullRequest', async () => {
+  // GitHub holds the checks of a pull request a workflow opened (ADR 0002, update
+  // of 2026-12-01), so a publication does not land without anybody.
+  it('NewData_WhenOnGitHub_AsksForTheApprovalItWaitsFor', async () => {
+    await SEND['new-data'](ORDINARY);
+    expect(sent[0].body).not.toMatch(/Nothing to do|opens and merges by itself/);
+    expect(sent[0].body).toContain('the site does not show it until its pull request is merged.');
+    expect(sent[0].body).toContain('Nothing urgent. When the pull request appears, usually within hours, open it and choose "Approve workflows to run".');
+    expect(sent[0].body).toContain('GitHub documents that it holds the checks until somebody does, and has been seen to.');
+    expect(sent[0].body).toContain('It then merges by itself if they pass and it changes only data.');
+    expect(sent[0].click).toBe('https://github.com/MysterAitch/amateur-callsigns-file-watch/pulls');
+  });
+
+  it('HeldPublication_SaysFirstToLookForARunWaitingForApproval', async () => {
     await SEND.held(ORDINARY);
-    expect(sent[0].body).toContain('It may be waiting in a pull request, or it was never pushed.');
-    expect(sent[0].body).not.toContain('its pull request');
+    const action = sent[0].body.split('\n').find((line) => line.startsWith('Look ')) ?? '';
+    expect(action).toMatch(/^Look today\. First look for a pull request waiting for "Approve workflows to run": a run that waits over 30 days fails\. Or its checks failed, or it was never pushed\./);
   });
 
   it('HeldPublication_ThroughItsHandler_KeepsItsPriorities', async () => {
