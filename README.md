@@ -286,6 +286,8 @@ Confirm the ping landed by refreshing the check's page in Healthchecks — shoul
 
 ### 7. Install (and later update) systemd units
 
+Here from an alert? First: [which machine, how to log in, and the status command](#8-check-the-host-and-install-updates).
+
 Use the bundled bootstrap script, which is idempotent — safe to run repeatedly. It only copies units that actually differ, only reloads systemd if something changed, only restarts the timer if a unit file changed, and verifies units via `systemd-analyze verify` before finishing. As root:
 
 ```bash
@@ -325,6 +327,8 @@ mirror npm ls
 
 #### Install packages
 
+First: [which machine, how to log in, and the status command](#8-check-the-host-and-install-updates).
+
 Dependency updates merged to `main` reach the checkout on the next tick, and nothing installs them. A LOW notification says when a package the mirror uses is to be installed. Development packages, which the mirror does not use, send no notification: the status command counts them, and they are installed along with the rest. With no fetch window open (the status command says), one line at a time:
 
 ```bash
@@ -347,6 +351,8 @@ mirror rm -rf .install-previous                       # once the new packages ar
 
 #### Install Node
 
+First: [which machine, how to log in, and the status command](#8-check-the-host-and-install-updates).
+
 A LOW notification says when the running Node is older or newer than the version in `.nvmrc`. The host's configuration management installs the pinned version, with the timer stopped, so there is normally nothing to do. The alert does not know whether the version is a security release: if it is, the pull request that pinned it has a comment saying so. By hand, with no fetch window open, and X.Y.Z being the version in `.nvmrc` on `main`, read on GitHub:
 
 ```bash
@@ -368,9 +374,13 @@ If it does not say "loaded", install the version that was there before (`/var/lo
 
 #### Local changes in the checkout
 
+First: [which machine, how to log in, and the status command](#8-check-the-host-and-install-updates).
+
 Something other than the mirror changed or added files. `mirror git status` lists them, and `mirror git diff` shows what changed. The usual causes are an edit made on the host and a fetch that stopped part way. Keep a copy of anything that matters before undoing it: a new directory under `archive/` is a publication that was never committed, and may be the only copy of it.
 
 #### Git is failing
+
+First: [which machine, how to log in, and the status command](#8-check-the-host-and-install-updates).
 
 The status command shows the commit, and `mirror git status -sb` how far it is from GitHub's.
 
@@ -383,6 +393,8 @@ The status command shows the commit, and `mirror git status -sb` how far it is f
   ```
 
 #### A run is failing
+
+First: [which machine, how to log in, and the status command](#8-check-the-host-and-install-updates).
 
 A run checks Ofcom's page, and downloads, checks, archives, commits, and pushes what is new. It is tried on every tick while a window is open, so three failures can come within a quarter of an hour. The alert gives the reason, and the status command the latest one. What the runner did at the time, as root:
 

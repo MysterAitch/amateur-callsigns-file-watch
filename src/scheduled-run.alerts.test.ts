@@ -267,6 +267,16 @@ describe('every alert, as it reaches a phone', { tags: ['unit'] }, () => {
     for (const { body } of sent) expect(body).toContain('Machine: mirror-one.');
   });
 
+  // The means of noticing a command, shown to work on those alerts once gave.
+  it('CommandCheck_OnCommandsAlertsOnceGave_WouldFailThem', () => {
+    for (const text of [
+      'on the LXC as root: sudo bash docs/setup/update-service.sh',
+      "su -s /bin/bash - user -c 'cd somewhere && git status'",
+      'Check: journalctl -u some.service',
+      'run npm ci',
+    ]) expect(text).toMatch(COMMAND);
+  });
+
   it('Alert_WhenItCannotBeWritten_IsSentWithLessAndCostsTheTickNothing', async () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
     const state = working();
@@ -403,6 +413,12 @@ describe('the README the alerts lead to', { tags: ['unit'] }, () => {
         expect(link, kind).toBe('https://github.com/MysterAitch/amateur-callsigns-file-watch/pulls');
       }
     }
+  });
+
+  it('ReadmeLinks_WithinThePage_LeadToRealHeadings', () => {
+    const anchors = readmeAnchors();
+    const links = readmeLines().flatMap((line) => [...line.matchAll(/\]\(#([^)]+)\)/g)].map(([, anchor]) => anchor));
+    for (const anchor of assertNonEmpty(links, 'links within the README')) expect(anchors, anchor).toContain(anchor);
   });
 
   // The row for an alert: its title, what it means, what to do, and how urgent.
