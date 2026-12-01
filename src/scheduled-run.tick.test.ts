@@ -241,7 +241,10 @@ describe('a whole scheduled tick', { tags: ['unit'] }, () => {
   // The output is what tells the two apart.
   it('LoadCheck_WhenAModuleNeverFinishesLoading_DoesNotSayItLoaded', () => {
     writeIn('src/sources/ofcom-amateur/scrape.ts', 'await new Promise(() => {}); export const runScrape = null;');
-    expect(loadCheck(true).output).not.toContain('loaded');
+    const run = loadCheck(true);
+    // Zero, so that it is the waiting that is tested and not some other failure.
+    expect(run.status, run.output).toBe(0);
+    expect(run.output).not.toContain('loaded');
   });
 
   // The test's own means of noticing, shown to work.

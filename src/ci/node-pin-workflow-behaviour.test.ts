@@ -260,11 +260,17 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
     });
 
     it('NodePin_WhenTellingTheOwnerFailsAfterThePush_IsRedAndDoneByTheNextRun', () => {
-      openedEarlier('26.14.0');
+      openedEarlier('26.14.0', { assigned: false, started: false });
       gh.flag('notice-fails');
       expect(runStep(SECURITY).status).not.toBe(0);
       expect(proposed()).toBe('26.14.1');
       expect(gh.noticesNow().trim()).toBe('[]');
+      // Everything else was done first, so only the comment is missing.
+      expect(gh.calls().at(-1)).toBe(COMMENT);
+      expect(gh.callLines()).toContain(ASSIGNING);
+      expect(gh.callLines()).toContain(`workflow run cicd.yaml --ref ${BRANCH}`);
+      expect(gh.pullRequestsNow()).toContain('pin Node 26.14.1');
+      expect(gh.pullRequestsNow()).toContain('node-pin 26.13.1 to 26.14.1');
 
       gh.unflag('notice-fails');
       gh.listedAt(branchHead());
