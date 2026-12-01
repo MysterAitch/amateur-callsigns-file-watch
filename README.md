@@ -265,7 +265,9 @@ chmod 600 /opt/amateur-callsigns-file-watch/.env
 nano /opt/amateur-callsigns-file-watch/.env
 ```
 
-See `.env.example` in the repo for what each variable does. Everything is optional at runtime — missing variables produce soft-fail log messages, not crashes.
+See `.env.example` in the repo for what each variable does, including the Healthchecks period and grace. Everything is optional at runtime — missing variables produce soft-fail log messages, not crashes.
+
+After setting the ntfy topic, follow that exact topic in the ntfy app and confirm one message arrives unprompted. "ntfy sent" in the log means only that the server answered 2xx; a server accepts posts to a topic nobody follows, so a topic missing from the app looks identical to a working one until an alert is needed.
 
 ### 6. Manual smoke test
 
@@ -373,7 +375,9 @@ Drift and git-failure notifications are fingerprinted and rate-limited to at mos
 
 Notifications are a *separate* stream from any noisy alerting you already have (e.g. Telegram bots, HA notifications for door sensors). A long random ntfy topic name = effectively a private channel.
 
-The Healthchecks ping fires on every non-error tick, including scheduled skips — so absence of pings for more than the check's period + grace is a signal that the LXC itself is dead / unreachable, which the local runner cannot notify about because it isn't running.
+Delivery is worth proving once, by effect: a server accepts posts to a topic nobody follows, so "ntfy sent" in the log proves only a 2xx answer. Follow the mirror's exact topic in the app and confirm one message arrives unprompted. The app did not follow the mirror's topic until 2026-12-01, so alerts sent before then were not seen. Do the same for the Healthchecks alert route: each integration on the check has a test button, which shows whether an alert reaches you.
+
+The Healthchecks ping fires on every non-error tick, including scheduled skips (every 5 minutes) — so set the check's period to 1 hour and its grace to 2 hours, and absence of pings for more than that period + grace is a signal that the LXC itself is dead / unreachable, which the local runner cannot notify about because it isn't running.
 
 ### Alternative hosts
 
