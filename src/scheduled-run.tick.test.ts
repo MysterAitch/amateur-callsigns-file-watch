@@ -207,12 +207,12 @@ describe('a whole scheduled tick', { tags: ['unit'] }, () => {
       .sort();
   }
 
-  it('LoadCheck_WhenEverythingLoads_ExitsZeroSilentlyWithoutRunningATick', () => {
+  it('LoadCheck_WhenEverythingLoads_SaysOnlyThatWithoutRunningATick', () => {
     const before = everyFile();
     expect(before.length).toBeGreaterThan(50);
     const run = loadCheck(true);
     expect(run.status, run.output).toBe(0);
-    expect(run.output).toBe('');
+    expect(run.output).toBe('loaded\n');
     expect(everyFile()).toEqual(before);
     expect(fs.existsSync(path.join(checkout, '.notify-state.json'))).toBe(false);
   });
@@ -231,8 +231,17 @@ describe('a whole scheduled tick', { tags: ['unit'] }, () => {
       () => writeIn('src/sources/ofcom-amateur/scrape.ts', "throw new Error('cannot start');"),
     ]) {
       breakIt();
-      expect(loadCheck(true).status).toBe(1);
+      const run = loadCheck(true);
+      expect(run.status).toBe(1);
+      expect(run.output).not.toMatch(/^loaded$/m);
     }
+  });
+
+  // Node exits 0 when nothing is left to do, though a module is still loading.
+  // The output is what tells the two apart.
+  it('LoadCheck_WhenAModuleNeverFinishesLoading_DoesNotSayItLoaded', () => {
+    writeIn('src/sources/ofcom-amateur/scrape.ts', 'await new Promise(() => {}); export const runScrape = null;');
+    expect(loadCheck(true).output).not.toContain('loaded');
   });
 
   // The test's own means of noticing, shown to work.
@@ -252,7 +261,8 @@ describe('a whole scheduled tick', { tags: ['unit'] }, () => {
   it('LoadCheck_LoadsTheFileTheTimerRuns', () => {
     const manifest: unknown = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
     expect(manifest).toHaveProperty(['scripts', 'scheduled'], 'node src/scheduled-run.ts');
-    expect(documentedLoadCheck()).toBe("import('./src/scheduled-run.ts')");
+    expect(documentedLoadCheck()).toBe("import('./src/scheduled-run.ts').then(() => console.log('loaded'))");
+    expect(fs.readFileSync(path.join(REPO_ROOT, 'README.md'), 'utf8')).toContain(`mirror node -e "${documentedLoadCheck()}"`);
   });
 
   it('Tick_OutsideEveryWindow_OpensNoConnection', () => {

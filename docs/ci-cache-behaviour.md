@@ -60,6 +60,18 @@ symptom. Merging several PRs faster than `main` can finish a run also cancels th
 intervening deploys (`concurrency: cancel-in-progress`), so the cost is paid
 twice.
 
+**A Node bump is one of these changes.** `.nvmrc` is in every closure above, so each
+bump costs a cold run on its pull request, another on `main`, and one on every other
+pull request that runs in between. Measured 2026-11-29 on pull requests: a cold run took
+13.6 minutes and 77 job-minutes (run 46308409878), three warm ones 4.6 to 5.7 minutes
+and 53 to 57 job-minutes (runs 46285877023, 46285565317, and 46284002462). The cold
+run's change touched `src/shared` as well, so it shows the size of a cold run and not a
+bump on its own. Each ref that rebuilds also stores about 1.7 GB of the store's 10 GB.
+
+The cost buys a key that means what it says. While `.nvmrc` named only a major, the
+Node a runner resolved could change with no change of key, so an artefact built by one
+Node could be restored under another.
+
 **Do NOT add `restore-keys` prefix fallback to these caches.** For a
 content-addressed cache a near-match is *wrong data*: restoring a database built
 from a different closure would publish stale artefacts. The `db-cache` block

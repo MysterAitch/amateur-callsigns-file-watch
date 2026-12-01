@@ -23,6 +23,7 @@ interface Proposal {
   target?: string;
   due?: boolean;
   urgent?: boolean;
+  enough?: string;
   candidates?: string;
   pin?: string;
 }
@@ -36,10 +37,10 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
 
   beforeAll(requireBashAndJq);
 
-  // As the workflow checks out: one commit, and no credential.
+  // As the workflow checks out: the whole history, and no credential.
   function checkOutRunner(): void {
     fs.rmSync(runner, { recursive: true, force: true });
-    execFileSync('git', ['clone', '--depth=1', `file://${origin}`, runner], { stdio: 'pipe' });
+    execFileSync('git', ['clone', `file://${origin}`, runner], { stdio: 'pipe' });
     git(runner, 'config', `url.file://${origin}.insteadOf`, PUSH_URL);
   }
 
@@ -63,7 +64,6 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
     checkOutRunner();
 
     gh = new GhStandIn(root);
-    fs.writeFileSync(path.join(root, 'body.md'), 'what it brings\n');
     fs.writeFileSync(path.join(root, 'step.sh'), stepScript(WORKFLOW, 'check', STEP_NAME));
   });
 
@@ -72,7 +72,12 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
   });
 
   function runStep(proposal: Proposal): { status: number | null; output: string } {
-    const { pin = '26.13.1', target = '', due = false, urgent = false, candidates = target } = proposal;
+    const { pin = '26.13.1', target = '', due = false, urgent = false, candidates = target, enough = urgent ? target : '' } = proposal;
+    const bodyDir = path.join(root, 'bodies');
+    fs.mkdirSync(bodyDir, { recursive: true });
+    for (const version of candidates.split(' ').filter((name) => /^[0-9.]+$/.test(name))) {
+      fs.writeFileSync(path.join(bodyDir, `${version}.md`), textOf(version, pin));
+    }
     const result = spawnSync('bash', [path.join(root, 'step.sh')], {
       cwd: runner,
       encoding: 'utf8',
@@ -80,15 +85,35 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
         ...gh.env(),
         GH_TOKEN: TOKEN,
         BRANCH,
-        BODY_FILE: path.join(root, 'body.md'),
+        BODY_DIR: bodyDir,
         PIN: pin,
         TARGET: target,
         DUE: String(due),
         URGENT: String(urgent),
+        ENOUGH: enough,
         CANDIDATES: candidates,
       },
     });
     return { status: result.status, output: `${result.stdout}\n${result.stderr}` };
+  }
+
+  // The text of a proposal, with the first line the decision step gives it.
+  function textOf(version: string, pin = '26.13.1'): string {
+    return `<!-- node-pin ${pin} to ${version} -->\nwhat it brings\n`;
+  }
+
+  // Somebody changes the pin on main by hand, and the next run checks that out.
+  function pinChangedByHand(version: string): void {
+    git(seed, 'checkout', '-q', '-B', 'by-hand', 'origin/main');
+    fs.writeFileSync(path.join(seed, '.nvmrc'), `${version}\n`);
+    git(seed, 'add', '-A');
+    git(seed, 'commit', '-m', 'by hand');
+    git(seed, 'push', 'origin', 'HEAD:refs/heads/main');
+    checkOutRunner();
+  }
+
+  function conflictsWithMain(): boolean {
+    return spawnSync('git', ['merge-tree', '--write-tree', 'main', BRANCH], { cwd: origin }).status !== 0;
   }
 
   // A branch an earlier run, or somebody else, pushed.
@@ -105,8 +130,8 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
     const { assigned = true, started = true, extra = {} } = options;
     const files = { '.nvmrc': `${version}\n`, ...extra };
     const head = pushBranch(files);
-    gh.openPullRequest({ head, headName: BRANCH, files: Object.keys(files), title: `chore(node): pin Node ${version}`, assignees: assigned ? ['the-owner'] : [] });
-    gh.startedRuns(started ? 1 : 0);
+    gh.openPullRequest({ head, headName: BRANCH, title: `chore(node): pin Node ${version}`, body: textOf(version), assignees: assigned ? ['the-owner'] : [] });
+    gh.startedRuns(...(started ? ['success'] : []));
     return head;
   }
 
@@ -118,7 +143,11 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
     return git(origin, 'show', `${BRANCH}:.nvmrc`);
   }
 
-  const FINISHING = ['run list', 'workflow run', 'api repos/example/repo', 'pr edit'];
+  const OWNER = 'api repos/example/repo';
+  const COMMENTS = 'api repos/example/repo/issues/7/comments?per_page=100';
+  const COMMENT = 'api repos/example/repo/issues/7/comments';
+  const FINISHING = ['pr edit', 'pr view', 'run list', 'workflow run'];
+  const ASSIGNING = `pr edit ${PR_URL} --add-assignee the-owner`;
 
   it('NodePin_WhenNothingIsNewer_OpensNothing', () => {
     const run = runStep({});
@@ -137,10 +166,10 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
   it('NodePin_WhenAReleaseIsDue_OpensOneAssignedPullRequestWithItsChecksStarted', () => {
     const run = runStep({ target: '26.14.0', due: true });
     expect(run.status, run.output).toBe(0);
-    expect(gh.calls()).toEqual(['pr list', 'pr list', 'pr create', ...FINISHING]);
+    expect(gh.calls()).toEqual(['pr list', 'pr list', OWNER, 'pr create', ...FINISHING]);
     expect(gh.callLines().find((line) => line.startsWith('pr create'))).toContain(`--head ${BRANCH} --base main --title chore(node): pin Node 26.14.0 --body-file`);
     expect(gh.callLines()).toContain(`workflow run cicd.yaml --ref ${BRANCH}`);
-    expect(gh.callLines().at(-1)).toBe(`pr edit ${PR_URL} --add-assignee the-owner`);
+    expect(gh.callLines()).toContain(ASSIGNING);
     expect(gh.callLines().find((line) => line.startsWith('run list'))).toContain(`--commit ${branchHead()}`);
     // Exactly the pin, on top of main as it is.
     expect(git(origin, 'diff', '--name-only', 'main', BRANCH)).toBe('.nvmrc');
@@ -154,7 +183,8 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
       const run = runStep({ target: '26.14.0', due });
       expect(run.status, run.output).toBe(0);
     }
-    expect(gh.calls()).toEqual(['pr list', 'run list', 'pr list', 'run list']);
+    const looking = ['pr list', OWNER, 'pr view', 'run list'];
+    expect(gh.calls()).toEqual([...looking, ...looking]);
     expect(branchHead()).toBe(head);
   });
 
@@ -163,28 +193,191 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
       openedEarlier('26.14.0', { assigned: false, started: false });
       const run = runStep({ target: '26.14.0', due });
       expect(run.status, run.output).toBe(0);
-      expect(gh.callLines().at(-1)).toBe(`pr edit ${PR_URL} --add-assignee the-owner`);
+      expect(gh.callLines()).toContain(ASSIGNING);
     }
-    expect(gh.calls()).toEqual(['pr list', ...FINISHING, 'pr list', ...FINISHING]);
+    expect(gh.calls()).toEqual(['pr list', OWNER, ...FINISHING, 'pr list', OWNER, ...FINISHING]);
   });
 
-  it('NodePin_WhenOnlyTheChecksWereNeverStarted_StartsThem', () => {
-    openedEarlier('26.14.0', { started: false });
+  it('NodePin_WhenTheChecksWereNeverStartedOrOnlyCancelled_StartsThem', () => {
+    for (const conclusions of [[], ['cancelled'], ['cancelled', 'cancelled']]) {
+      const before = gh.calls().length;
+      openedEarlier('26.14.0');
+      gh.startedRuns(...conclusions);
+      const run = runStep({ target: '26.14.0', due: true });
+      expect(run.status, run.output).toBe(0);
+      expect(gh.calls().slice(before), conclusions.join()).toEqual(['pr list', OWNER, 'pr view', 'run list', 'workflow run']);
+    }
+  });
+
+  it('NodePin_WhenTheChecksAreRunningOrFailed_DoesNotStartThemAgain', () => {
+    for (const conclusions of [[''], ['failure'], ['cancelled', '']]) {
+      openedEarlier('26.14.0');
+      gh.startedRuns(...conclusions);
+      const run = runStep({ target: '26.14.0', due: true });
+      expect(run.status, run.output).toBe(0);
+    }
+    expect(gh.calls()).not.toContain('workflow run');
+  });
+
+  it('NodePin_WhenANewerOrdinaryReleaseIsDue_MovesTheSamePullRequestQuietly', () => {
+    const before = openedEarlier('26.14.0');
+    gh.startedRuns();
+    const run = runStep({ target: '26.15.0', due: true, candidates: '26.15.0 26.14.0' });
+    expect(run.status, run.output).toBe(0);
+    expect(gh.calls()).toEqual(['pr list', OWNER, 'pr view', 'pr edit', 'run list', 'workflow run']);
+    expect(gh.callLines()[3]).toContain(`pr edit ${PR_URL} --title chore(node): pin Node 26.15.0 --body-file`);
+    expect(gh.pullRequestsNow()).toContain('node-pin 26.13.1 to 26.15.0');
+    expect(branchHead()).not.toBe(before);
+    expect(proposed()).toBe('26.15.0');
+    expect(git(origin, 'diff', '--name-only', 'main', BRANCH)).toBe('.nvmrc');
+  });
+
+  describe('when the release cannot wait', () => {
+    const SECURITY = { target: '26.14.1', urgent: true, candidates: '26.14.1 26.14.0' };
+    const SAID = '<!-- node-pin notice 26.14.1 -->\n@the-owner Node 26.14.1 is needed now';
+
+    it('NodePin_WhenASecurityReleaseMovesAnOpenPullRequest_TellsTheOwnerOnce', () => {
+      openedEarlier('26.14.0');
+      const first = runStep(SECURITY);
+      expect(first.status, first.output).toBe(0);
+      expect(proposed()).toBe('26.14.1');
+      expect(gh.noticesNow()).toContain(JSON.stringify(SAID).slice(1, -1));
+
+      gh.listedAt(branchHead());
+      const second = runStep(SECURITY);
+      expect(second.status, second.output).toBe(0);
+      expect(gh.calls().filter((call) => call === COMMENTS)).toHaveLength(2);
+      expect(gh.calls().filter((call) => call === COMMENT)).toHaveLength(1);
+    });
+
+    it('NodePin_WhenASecurityReleaseIsProposedFresh_AlsoTellsTheOwner', () => {
+      const run = runStep(SECURITY);
+      expect(run.status, run.output).toBe(0);
+      expect(gh.calls()).toContain('pr create');
+      expect(gh.callLines()).toContain(ASSIGNING);
+      expect(gh.calls()).toContain(COMMENT);
+    });
+
+    it('NodePin_WhenTellingTheOwnerFailsAfterThePush_IsRedAndDoneByTheNextRun', () => {
+      openedEarlier('26.14.0');
+      gh.flag('notice-fails');
+      expect(runStep(SECURITY).status).not.toBe(0);
+      expect(proposed()).toBe('26.14.1');
+      expect(gh.noticesNow().trim()).toBe('[]');
+
+      gh.unflag('notice-fails');
+      gh.listedAt(branchHead());
+      const next = runStep(SECURITY);
+      expect(next.status, next.output).toBe(0);
+      expect(gh.noticesNow()).toContain('node-pin notice 26.14.1');
+    });
+
+    it('NodePin_WhenItSaidSoOfAnEarlierVersion_SaysSoAgainOfThisOne', () => {
+      openedEarlier('26.14.1');
+      gh.notices({ login: 'github-actions[bot]', body: SAID });
+      const run = runStep({ target: '26.14.2', urgent: true, candidates: '26.14.2 26.14.1' });
+      expect(run.status, run.output).toBe(0);
+      expect(gh.noticesNow()).toContain('node-pin notice 26.14.2');
+    });
+
+    it('NodePin_WhenSomebodyElseWroteTheSameMark_StillTellsTheOwner', () => {
+      openedEarlier('26.14.1');
+      gh.notices({ login: 'somebody', body: SAID }, { login: 'github-actions[bot]', body: `quoting: ${SAID}` });
+      const run = runStep(SECURITY);
+      expect(run.status, run.output).toBe(0);
+      expect(gh.calls()).toContain(COMMENT);
+    });
+
+    it('NodePin_WhenAnOrdinaryReleaseFollowsTheFix_LeavesTheOpenFixUntilThatIsDue', () => {
+      const head = openedEarlier('26.14.1');
+      gh.notices({ login: 'github-actions[bot]', body: SAID });
+      const followed = { target: '26.15.0', urgent: true, enough: '26.15.0 26.14.1', candidates: '26.15.0 26.14.1' };
+      const midweek = runStep(followed);
+      expect(midweek.status, midweek.output).toBe(0);
+      expect(branchHead()).toBe(head);
+      expect(gh.calls()).not.toContain(COMMENT);
+
+      const monday = runStep({ ...followed, due: true });
+      expect(monday.status, monday.output).toBe(0);
+      expect(proposed()).toBe('26.15.0');
+    });
+
+    it('NodePin_WhenItWasDeclined_FailsTheRun', () => {
+      gh.closedPullRequest({ head: 'a'.repeat(40), headName: BRANCH, title: 'chore(node): pin Node 26.14.1' }, null);
+      const run = runStep(SECURITY);
+      expect(run.status).toBe(1);
+      expect(run.output).toContain('26.14.1 is needed now');
+    });
+
+    it('NodePin_WhenSomebodyAddedToThePullRequestItMustMove_Fails', () => {
+      const head = openedEarlier('26.14.0', { extra: { 'other.txt': 'a fix this Node needs\n' } });
+      const run = runStep(SECURITY);
+      expect(run.status).toBe(1);
+      expect(run.output).toContain('changes more than .nvmrc');
+      expect(branchHead()).toBe(head);
+    });
+  });
+
+  it('NodePin_WhenThePinIsChangedByHandWhileOneIsOpen_RebuildsItOnTheNewPin', () => {
+    const cases = [
+      { byHand: '26.14.0', open: '26.15.0', proposal: { target: '26.15.0', candidates: '26.15.0' }, expected: '26.15.0' },
+      { byHand: '26.13.0', open: '26.15.0', proposal: { target: '26.16.0', candidates: '26.16.0 26.15.0' }, expected: '26.16.0' },
+    ];
+    for (const { byHand, open, proposal, expected } of cases) {
+      openedEarlier(open);
+      pinChangedByHand(byHand);
+      expect(conflictsWithMain(), byHand).toBe(true);
+      const run = runStep({ ...proposal, pin: byHand });
+      expect(run.status, run.output).toBe(0);
+      expect(proposed()).toBe(expected);
+      expect(conflictsWithMain(), byHand).toBe(false);
+      expect(gh.pullRequestsNow()).toContain(`node-pin ${byHand} to ${expected}`);
+    }
+  });
+
+  it('NodePin_WhenThePinIsChangedByHandUnderSomebodysWork_Fails', () => {
+    const head = openedEarlier('26.15.0', { extra: { 'other.txt': 'a fix this Node needs\n' } });
+    pinChangedByHand('26.14.0');
+    const run = runStep({ pin: '26.14.0', target: '26.15.0' });
+    expect(run.status).toBe(1);
+    expect(run.output).toContain('was built when main pinned another version');
+    expect(branchHead()).toBe(head);
+  });
+
+  it('NodePin_WhenMainMovedWithoutChangingThePin_LeavesTheOpenOneAsItIs', () => {
+    const head = openedEarlier('26.14.0');
+    git(seed, 'checkout', '-q', '-B', 'other', 'origin/main');
+    fs.writeFileSync(path.join(seed, 'other.txt'), 'second\n');
+    git(seed, 'commit', '-a', '-m', 'unrelated');
+    git(seed, 'push', 'origin', 'HEAD:refs/heads/main');
+    checkOutRunner();
     const run = runStep({ target: '26.14.0', due: true });
     expect(run.status, run.output).toBe(0);
-    expect(gh.calls()).toEqual(['pr list', 'run list', 'workflow run']);
+    expect(branchHead()).toBe(head);
   });
 
-  it('NodePin_WhenANewerReleaseIsDue_MovesTheSamePullRequest', () => {
-    const before = openedEarlier('26.14.0');
-    gh.startedRuns(0);
-    const run = runStep({ target: '26.14.1', due: true, urgent: true, candidates: '26.14.1 26.14.0' });
+  it('NodePin_WhenAMoveStoppedBeforeItsText_PutsTheTextRightWhetherOrNotDue', () => {
+    openedEarlier('26.14.0');
+    gh.flag('text-edit-fails');
+    expect(runStep({ target: '26.15.0', due: true, candidates: '26.15.0 26.14.0' }).status).not.toBe(0);
+    expect(proposed()).toBe('26.15.0');
+    expect(gh.pullRequestsNow()).toContain('pin Node 26.14.0');
+
+    gh.unflag('text-edit-fails');
+    gh.listedAt(branchHead());
+    const next = runStep({ target: '26.15.0', due: false, candidates: '26.15.0 26.14.0' });
+    expect(next.status, next.output).toBe(0);
+    expect(gh.pullRequestsNow()).toContain('pin Node 26.15.0');
+    expect(gh.pullRequestsNow()).toContain('node-pin 26.13.1 to 26.15.0');
+  });
+
+  it('NodePin_WhenTheTitleIsAnotherVersions_PutsItRight', () => {
+    const head = pushBranch({ '.nvmrc': '26.14.0\n' });
+    gh.openPullRequest({ head, headName: BRANCH, title: 'chore(node): pin Node 26.15.0', body: textOf('26.14.0'), assignees: ['the-owner'] });
+    const run = runStep({ target: '26.15.0', due: false, candidates: '26.15.0 26.14.0' });
     expect(run.status, run.output).toBe(0);
-    expect(gh.calls()).toEqual(['pr list', 'pr edit', 'run list', 'workflow run']);
-    expect(gh.callLines()[1]).toContain(`pr edit ${PR_URL} --title chore(node): pin Node 26.14.1 --body-file`);
-    expect(branchHead()).not.toBe(before);
-    expect(proposed()).toBe('26.14.1');
-    expect(git(origin, 'diff', '--name-only', 'main', BRANCH)).toBe('.nvmrc');
+    expect(gh.pullRequestsNow()).toContain('pin Node 26.14.0');
+    expect(branchHead()).toBe(head);
   });
 
   it('NodePin_WhenANewerReleaseIsNotDue_LeavesTheOpenOneAsItIs', () => {
@@ -202,18 +395,23 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
     expect(branchHead()).toBe(before);
   });
 
-  it('NodePin_WhenTheOpenProposalWasWithdrawnOrAlreadyPinned_FailsUntilItIsClosed', () => {
+  it('NodePin_WhenTheOpenProposalWasWithdrawnAndNothingReplacesIt_FailsUntilItIsClosed', () => {
     openedEarlier('26.14.0');
-    for (const proposal of [{ target: '' }, { target: '26.15.0', candidates: '26.15.0' }]) {
-      const run = runStep(proposal);
-      expect(run.status).toBe(1);
-      expect(run.output).toContain(`${PR_URL} proposes 26.14.0, which is not both newer than the pin and still offered`);
-    }
+    const run = runStep({ target: '' });
+    expect(run.status).toBe(1);
+    expect(run.output).toContain(`${PR_URL} proposes 26.14.0, which is not both newer than the pin and still offered. Close it.`);
+  });
+
+  it('NodePin_WhenTheOpenProposalWasWithdrawnAndAnotherReplacesIt_MovesIt', () => {
+    openedEarlier('26.14.0');
+    const run = runStep({ target: '26.15.0', candidates: '26.15.0' });
+    expect(run.status, run.output).toBe(0);
+    expect(proposed()).toBe('26.15.0');
   });
 
   it('NodePin_WhenTheOpenBranchHoldsSomethingElse_Fails', () => {
     const head = pushBranch({ '.nvmrc': '26.14.0 $(echo x)\n' });
-    gh.openPullRequest({ head, headName: BRANCH, files: ['.nvmrc'] });
+    gh.openPullRequest({ head, headName: BRANCH });
     const run = runStep({ target: '26.14.0', due: true });
     expect(run.status).toBe(1);
     expect(run.output).toContain('does not propose one exact version');
@@ -222,14 +420,14 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
 
   it('NodePin_WhenTheBranchMovedSinceTheListing_Fails', () => {
     openedEarlier('26.14.0');
-    gh.openPullRequest({ head: 'a'.repeat(40), headName: BRANCH, files: ['.nvmrc'], assignees: ['the-owner'] });
+    gh.openPullRequest({ head: 'a'.repeat(40), headName: BRANCH, assignees: ['the-owner'] });
     const run = runStep({ target: '26.14.0', due: true });
     expect(run.status).toBe(1);
     expect(run.output).toContain('its branch has moved');
   });
 
   it('NodePin_WhenAForkHasABranchOfTheSameName_IgnoresItsPullRequest', () => {
-    gh.openPullRequest({ head: 'a'.repeat(40), headName: BRANCH, fromAFork: true, files: ['.nvmrc'] });
+    gh.openPullRequest({ head: 'a'.repeat(40), headName: BRANCH, fromAFork: true });
     const run = runStep({ target: '26.14.0', due: true });
     expect(run.status, run.output).toBe(0);
     expect(gh.calls()).toContain('pr create');
@@ -256,13 +454,6 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
     expect(proposed()).toBe('26.15.0');
   });
 
-  it('NodePin_WhenASecurityReleaseWasDeclined_FailsTheRun', () => {
-    gh.closedPullRequest({ head: 'a'.repeat(40), headName: BRANCH, title: 'chore(node): pin Node 26.14.1' }, null);
-    const run = runStep({ target: '26.14.1', due: true, urgent: true });
-    expect(run.status).toBe(1);
-    expect(run.output).toContain('26.14.1 is needed now');
-  });
-
   it('NodePin_WhenTheSameReleaseWasMergedAndThenUndone_IsProposedAgain', () => {
     gh.closedPullRequest({ head: 'a'.repeat(40), headName: BRANCH, title: 'chore(node): pin Node 26.14.0' }, '2026-12-01T00:00:00Z');
     const run = runStep({ target: '26.14.0', due: true });
@@ -274,8 +465,8 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
     gh.flag('create-fails-after-creating');
     const run = runStep({ target: '26.14.0', due: true });
     expect(run.status, run.output).toBe(0);
-    expect(gh.calls()).toEqual(['pr list', 'pr list', 'pr create', 'pr list', ...FINISHING]);
-    expect(gh.callLines().at(-1)).toBe(`pr edit ${PR_URL} --add-assignee the-owner`);
+    expect(gh.calls()).toEqual(['pr list', 'pr list', OWNER, 'pr create', 'pr list', ...FINISHING]);
+    expect(gh.callLines()).toContain(ASSIGNING);
   });
 
   it('NodePin_WhenAnyPartOfItFails_FailsTheRun', () => {
@@ -308,7 +499,7 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
 });
 
 describe('the Node pin check workflow', { tags: ['unit'] }, () => {
-  interface Step { id?: string; name?: string; uses?: string; run?: string; if?: string; env?: Record<string, string>; with?: Record<string, unknown>; 'continue-on-error'?: unknown }
+  interface Step { id?: string; name?: string; uses?: string; run?: string; if?: string; env?: Record<string, string>; with?: Record<string, unknown>; 'timeout-minutes'?: number; 'continue-on-error'?: unknown }
   interface Workflow {
     on: { schedule: Array<{ cron: string }> };
     permissions: Record<string, string>;
@@ -322,7 +513,11 @@ describe('the Node pin check workflow', { tags: ['unit'] }, () => {
     expect(workflow.on.schedule).toHaveLength(1);
     expect(workflow.on.schedule[0].cron).toMatch(/^\d+ \d+ \* \* \*$/);
     expect(workflow.jobs.check.if).toBe("github.ref == 'refs/heads/main'");
-    expect(workflow.jobs.check['timeout-minutes']).toBe(15);
+    expect(workflow.jobs.check['timeout-minutes']).toBe(20);
+    // Each script that can hang has its own, shorter limit: running out of the
+    // job's may count as cancelled, which is not red.
+    const limits = steps.filter((step) => step.run !== undefined && step.name !== ALARM_STEP_NAME).map((step) => step['timeout-minutes']);
+    expect(limits).toEqual([6, 6]);
   });
 
   it('NodePinWorkflow_Always_HoldsOnlyTheWritesItNeedsAndNoStoredCredential', () => {
@@ -356,8 +551,8 @@ describe('the Node pin check workflow', { tags: ['unit'] }, () => {
     expect(workflow.jobs.check['continue-on-error']).toBeUndefined();
     for (const step of steps) expect(step['continue-on-error']).toBeUndefined();
     expect(stepScript(WORKFLOW, 'check', STEP_NAME)).not.toMatch(/\|\| (true|echo)/);
-    // The alarm is raised even when the pull request step has failed.
+    // The alarm is raised whatever became of the pull request step.
     expect(steps.at(-1)?.name).toBe(ALARM_STEP_NAME);
-    expect(steps.at(-1)?.if).toBe("${{ !cancelled() && steps.decide.outputs.alarm != '' }}");
+    expect(steps.at(-1)?.if).toBe("${{ always() && steps.decide.outputs.alarm != '' }}");
   });
 });

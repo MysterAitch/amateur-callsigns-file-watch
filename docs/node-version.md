@@ -8,8 +8,9 @@ installs Node on the host, which reads the file and shares no code with it.
 
 - **Format.** One release as `x.y.z` and one newline, and nothing else: `26.13.1`
   followed by a single LF. No leading `v`, no prerelease or build suffix, no leading
-  zeros, no carriage return, and no spaces. As a pattern over the whole file:
-  `^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\n$`. A reader may allow the
+  zeros, no number over four digits, no carriage return, and no spaces. As a pattern over
+  the whole file:
+  `^(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\n$`. A reader may allow the
   newline to be missing. It should refuse anything else (a carriage return, a leading
   `v`, or a second line among them), and change nothing. `.gitattributes` keeps the
   committed file to LF.
@@ -23,13 +24,14 @@ installs Node on the host, which reads the file and shares no code with it.
 - **The automation only moves it forwards.** A person may move it back.
 - **When the automation proposed it**, the version was in NodeSource's `nodistro`
   index as an amd64 `nodejs` package, and on nodejs.org with a Linux x64 build.
-- **CI ran on that version before it could merge**, through `node-version-file`.
+- **CI runs on that version**, through `node-version-file`, and a pull request needs its
+  checks to merge. An administrator can bypass that, and the runs are there to see.
 - **Merging installs nothing**, and a checkout never installs Node.
 
 ## What cannot
 
 - **That NodeSource still has it.** It listed 21 releases of 26.x, 26.0.0 to 26.13.1,
-  on 2026-11-29, and makes no promise to keep older ones. If the version is missing, an
+  on 2026-11-29, and no promise to keep older ones was found. If the version is missing, an
   install should fail and leave the host as it was. The daily check notices too: it
   proposes a newer release at once, or fails where there is none.
 - **The package revision.** The file holds Node's version, so a package is
@@ -45,13 +47,14 @@ Run from the checkout, as the service user, with the Node that is about to be us
 no tick running:
 
 ```bash
-node -e "import('./src/scheduled-run.ts')"
+node -e "import('./src/scheduled-run.ts').then(() => console.log('loaded'))"
 ```
 
 It loads every module and package the timer's command loads, and does nothing with them:
 it contacts nobody, starts no process, and creates or changes no file, ignored files
-included. It exits 0 and prints nothing if everything loaded, and exits non-zero if
-anything did not. It does not prove that a fetch works, and it says nothing about
+included. Everything loaded if, and only if, it exits 0 and prints the one line `loaded`.
+Both are needed: a module that cannot load gives a non-zero exit, but Node exits 0 when a
+module waits for ever as it loads. It does not prove that a fetch works, and it says nothing about
 whether this Node is the pinned one: `node --version` does that.
 
 `src/scheduled-run.tick.test.ts` runs it exactly as written here.

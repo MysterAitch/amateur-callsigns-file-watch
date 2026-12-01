@@ -40,12 +40,6 @@ describe('the Node version, wherever it is stated', { tags: ['unit'] }, () => {
     expect(git('check-attr', 'text', 'eol', '--', '.nvmrc')).toBe('.nvmrc: text: set\n.nvmrc: eol: lf\n');
   });
 
-  it('HostsReader_OfEveryFileItRefuses_WouldAlsoBeRefusedHere', () => {
-    for (const refused of ['26.13.1\r\n', 'v26.13.1\n', '26.13.1\n26.14.0\n', '26.13.1\n\n', '26\n', '']) {
-      expect(parseNodePin(refused), JSON.stringify(refused)).toBeNull();
-    }
-  });
-
   it('EnginesRange_ForThePinnedNode_IsSatisfiedWithinItsMajor', () => {
     const manifest: unknown = JSON.parse(read('package.json'));
     const pin = committedPin();

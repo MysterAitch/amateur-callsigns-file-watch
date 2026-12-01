@@ -122,9 +122,9 @@ Treating `npm ci` as read-only and `npm install` as a modifying operation preven
 
 `.nvmrc` pins the exact Node version that CI and the fetch host run, so that what CI tested is what the host runs ([`docs/node-version.md`](docs/node-version.md) is the contract for it). `package.json` (`engines`) names the oldest that works, the devcontainer follows the same major, and a test holds all of them to agree.
 
-**How the version moves.** `.github/workflows/node-pin.yml` runs daily and opens or moves one pull request, assigned to the repository owner, for the newest release of the same major that both nodejs.org and the host's package source (NodeSource) offer. A security release is proposed the day both have it; anything else waits for Monday, or until it is a week old. Merging is a person's decision, and it installs nothing: the host's configuration management installs the pinned version when it next runs, and a LOW notification repeats daily until it has. A new major is changed by hand, together with the host's package repository.
+**How the version moves.** `.github/workflows/node-pin.yml` runs daily and opens or moves one pull request, assigned to the repository owner, for the newest release of the same major that both nodejs.org and the host's package source (NodeSource) offer. A security release is proposed the day both have it, with a comment naming the owner; an ordinary one waits for Monday, or until it is a week old, unless a pull request has to be opened or rebuilt anyway. An open pull request that already brings the fix is left alone until then. Merging is a person's decision, and it installs nothing: the host's configuration management installs the pinned version when it next runs, and a LOW notification repeats daily until it has. A new major is changed by hand, together with the host's package repository.
 
-- **A red run needs somebody.** An index could not be read, the pull request could not be opened, assigned, or have its checks started, a security release cannot be pinned yet, or one has waited unmerged for a week.
+- **A red run needs somebody.** An index could not be read; the pull request could not be opened, assigned, announced, or have its checks started; a security release cannot be pinned yet, its pull request was closed, or a week after its release it is still not pinned. Two quiet failures are red as well: NodeSource a fortnight behind nodejs.org, and no release of this major for 150 days, which is how its end of life, or an index that has stopped, would show.
 - **Its checks.** A pull request opened by a workflow gets its ordinary CI run held for approval, so the workflow also starts `cicd.yaml` on the branch itself, which needs none. If those checks are ever missing, approve the held run on the pull request, or run `gh workflow run cicd.yaml --ref node-pin/update`.
 - **If the schedule stops, nothing says so.** GitHub's wording is that "in a public repository, scheduled workflows are automatically disabled when no repository activity has occurred in 60 days". It does not say what counts as activity, and publications alone could not be relied on to be it: the two before November 2026 were 91 days apart (23 June and 22 September). After a quiet spell, look at the workflow's page on the Actions tab, and bring it back with `gh workflow enable node-pin.yml` and `gh workflow run node-pin.yml`.
 
@@ -336,15 +336,17 @@ systemctl stop amateur-callsigns-mirror.timer
 systemctl show -p ActiveState --value amateur-callsigns-mirror.service
 # ^ repeat until it says inactive or failed: no tick may be running
 apt update
-apt install --allow-downgrades 'nodejs=X.Y.Z-*'        # fails, changing nothing, if that version is not offered
+apt install --allow-downgrades --allow-change-held-packages 'nodejs=X.Y.Z-*'
+# ^ must not report an error: it changes nothing where that version is not offered
 apt-mark hold nodejs
-mirror node -e "import('./src/scheduled-run.ts')" && echo loads   # must say loads
+mirror node -e "import('./src/scheduled-run.ts').then(() => console.log('loaded'))"
+# ^ must say loaded
 systemctl start amateur-callsigns-mirror.timer
 systemctl is-active amateur-callsigns-mirror.timer    # must say active
 mirror node src/host-status.ts
 ```
 
-If it does not say "loads", install the version that was there before (`/var/log/apt/history.log` names it) in the same way, and start the timer either way.
+If it does not say "loaded", install the version that was there before (`/var/log/apt/history.log` names it) in the same way, and start the timer either way.
 
 **The time zone.** The slots are read in the host's local time, so the status command warns when that is not Europe/London. To set it: `timedatectl set-timezone Europe/London`.
 

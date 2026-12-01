@@ -43,7 +43,9 @@ const PRERELEASE_VERSION = /^v[0-9]+\.[0-9]+\.[0-9]+-[0-9A-Za-z.-]+$/;
 
 function isDate(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  return !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+  // Parsing alone would take 31 February as 3 March.
+  const time = Date.parse(`${value}T00:00:00Z`);
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
 }
 
 function parseDistIndex(text: string): Release[] {
@@ -112,10 +114,15 @@ export interface Decision {
   pin: string;
   // The newest release offered that is newer than the pin.
   target: string | null;
-  // Whether a pull request for it should be opened or moved now.
+  // Whether the target is due in its own right: the weekly condition, or a
+  // person asking.
   due: boolean;
-  // Why it did not wait for the weekly condition.
+  // Whether a pull request cannot wait for that: the pin lacks a security release,
+  // or is no longer offered.
   urgent: boolean;
+  // Where urgent, the candidates that answer it. An open pull request for one of
+  // these is left alone until the target is due.
+  enough: string[];
   // Every release offered that is newer than the pin: what an open pull request
   // may propose without being out of date.
   candidates: string[];
@@ -135,10 +142,21 @@ export interface DecisionInput {
 }
 
 // A release this old has been through every day of the week, so one that is
-// still not proposed missed its Monday. It is also how long a security release
-// may wait unmerged before the run turns red.
+// still not proposed missed its Monday. It is also how old a security release may
+// be, counted from its release, before not having it pinned turns the run red.
 const WEEK_DAYS = 7;
 const MONDAY = 1;
+
+// How long a release may be on nodejs.org and not be installable, nor any later
+// one. On 2026-11-29 NodeSource had all 21 releases of 26.x, the newest within
+// three days.
+const BEHIND_DAYS = 14;
+
+// Longer than a supported major goes without a release: the longest gap in the
+// release dates of 14, 16, 18, 20, 22, 24, and 26 was 126 days (2026-12-01). Past
+// this, either the major has reached its end of life or the index has stopped,
+// and neither would otherwise show.
+const SILENT_DAYS = 150;
 
 function ageInDays(date: string, today: string): number {
   return Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86_400_000);
@@ -148,12 +166,12 @@ export function decideNodePin({ pin, distText, packagesText, today, asked }: Dec
   if (!isExactVersion(pin)) throw new Error('The pin is not an exact version');
   if (!isDate(today)) throw new Error('Today is not a date');
   const major = majorOf(pin);
-  const releases = parseDistIndex(distText).filter((release) => majorOf(release.version) === major);
+  const releases = parseDistIndex(distText)
+    .filter((release) => majorOf(release.version) === major)
+    .sort((a, b) => compareVersions(b.version, a.version));
   const packaged = parsePackages(packagesText);
 
-  const offered = releases
-    .filter((release) => release.hasLinuxBuild && packaged.has(release.version))
-    .sort((a, b) => compareVersions(b.version, a.version));
+  const offered = releases.filter((release) => release.hasLinuxBuild && packaged.has(release.version));
   if (offered.length === 0) throw new Error(`nodejs.org and NodeSource share no ${major}.x release`);
 
   const isNewer = (release: Release): boolean => compareVersions(release.version, pin) > 0;
@@ -167,6 +185,8 @@ export function decideNodePin({ pin, distText, packagesText, today, asked }: Dec
   const outOfReach = newerSecurity.filter((release) => compareVersions(release.version, reach) > 0);
 
   const urgent = target !== null && (brought.length > 0 || !pinOffered);
+  const newestFix = brought.at(0)?.version ?? pin;
+  const enough = urgent ? candidates.filter((release) => compareVersions(release.version, newestFix) >= 0) : [];
   const weekly = target !== null && (new Date(`${today}T00:00:00Z`).getUTCDay() === MONDAY || ageInDays(target.date, today) >= WEEK_DAYS);
 
   const alarms: string[] = [];
@@ -179,6 +199,14 @@ export function decideNodePin({ pin, distText, packagesText, today, asked }: Dec
     if (ageInDays(date, today) < WEEK_DAYS) continue;
     alarms.push(`The pin is still ${pin}, without the security release ${version} of ${date}. Merge the pull request that changes it, or change it by hand.`);
   }
+  const behind = releases.find((release) => compareVersions(release.version, reach) > 0 && !release.security && ageInDays(release.date, today) >= BEHIND_DAYS);
+  if (behind !== undefined) {
+    alarms.push(`Node ${behind.version} has been on nodejs.org since ${behind.date} and neither it nor a later ${major}.x can be pinned: its Linux build or its NodeSource amd64 package is missing.`);
+  }
+  const newest = releases[0];
+  if (ageInDays(newest.date, today) >= SILENT_DAYS) {
+    alarms.push(`The newest Node ${major}.x, ${newest.version}, is of ${newest.date}. Either this major no longer gets releases, security releases included, or the nodejs.org index has stopped.`);
+  }
   if (target === null && !pinOffered) {
     alarms.push(`The pinned Node ${pin} is not offered by both nodejs.org and NodeSource, and nothing newer is: a fresh host could not install it.`);
   }
@@ -186,28 +214,33 @@ export function decideNodePin({ pin, distText, packagesText, today, asked }: Dec
   return {
     pin,
     target: target?.version ?? null,
-    due: target !== null && (urgent || weekly || asked),
+    due: target !== null && (weekly || asked),
     urgent,
+    enough: enough.map((release) => release.version),
     candidates: candidates.map((release) => release.version),
     security: brought.map((release) => release.version),
     alarms,
   };
 }
 
-function renderPullRequestBody({ pin, target, security }: Decision): string {
+// The text of a pull request for one candidate. Its first line is how a later run
+// tells that the text it finds is of this change.
+function renderPullRequestBody({ pin, security }: Decision, version: string): string {
+  const brings = security.filter((fix) => compareVersions(fix, version) <= 0);
   return [
-    `Pins Node ${target} in place of ${pin}, for CI and for the fetch host. Opened by the daily Node pin check, and updated by it if a newer release arrives first. Never merged automatically.`,
+    `<!-- node-pin ${pin} to ${version} -->`,
+    `Pins Node ${version} in place of ${pin}, for CI and for the fetch host. Opened by the daily Node pin check, and moved by it if a newer release should replace it. Never merged automatically.`,
     '',
     '## What',
     '',
-    `- **${target}** is the newest release of this major that both nodejs.org and NodeSource (amd64) offer.`,
-    security.length > 0
-      ? `- **It brings a security release** (${security.join(', ')}), so it did not wait for the weekly condition.`
+    `- **${version}** is of the same major, and both nodejs.org and NodeSource (amd64) offer it.`,
+    brings.length > 0
+      ? `- **It brings a security release** (${brings.join(', ')}), so it did not wait for the weekly condition.`
       : '- **It brings no security release** that the pin lacked.',
     '',
     '## Evidence',
     '',
-    `- Release notes: https://nodejs.org/en/blog/release/v${target}`,
+    `- Release notes: https://nodejs.org/en/blog/release/v${version}`,
     '- The CI run on this branch installs this version: the `tests` jobs print it when they set Node up.',
     '',
     '## After merging',
@@ -290,29 +323,27 @@ export interface NodePinCheckRun {
   root: string;
   // Where GitHub Actions reads a step's outputs from.
   outputFile: string;
-  // Where the pull request's text is left for the next step.
-  bodyFile: string;
+  // Where a pull request text for each candidate is left for the next step.
+  bodyDir: string;
   event: string;
   today: string;
   read: (url: string) => Promise<string>;
   say: (line: string) => void;
 }
 
-export async function runNodePinCheck({ root, outputFile, bodyFile, event, today, read, say }: NodePinCheckRun): Promise<void> {
+export async function runNodePinCheck({ root, outputFile, bodyDir, event, today, read, say }: NodePinCheckRun): Promise<void> {
   const pin = parseNodePin(fs.readFileSync(path.join(root, NODE_PIN_FILE), 'utf8'));
   if (pin === null) throw new Error(`${NODE_PIN_FILE} does not hold one x.y.z version and a newline`);
   const distText = await read(DIST_INDEX_URL);
   const packagesText = await read(packagesUrl(majorOf(pin)));
   const decision = decideNodePin({ pin, distText, packagesText, today, asked: event === 'workflow_dispatch' });
 
-  const { target, due, urgent, candidates, alarms } = decision;
+  const { target, due, urgent, enough, candidates, alarms } = decision;
   say(`Pinned: ${pin}. Newest both sources offer in this major: ${target ?? pin}.`);
-  if (target !== null) {
-    say(due
-      ? `Proposing ${target}${urgent ? ' at once' : ''}.`
-      : `Not proposing ${target} today: it is not a security release, not a week old, and it is not Monday.`);
-    fs.writeFileSync(bodyFile, renderPullRequestBody(decision));
-  }
+  if (target !== null && urgent) say(`Needed now, any of: ${enough.join(', ')}.`);
+  if (target !== null && !due) say(`${target} is not due in its own right: it is not a week old, and it is not Monday.`);
+  fs.mkdirSync(bodyDir, { recursive: true });
+  for (const version of candidates) fs.writeFileSync(path.join(bodyDir, `${version}.md`), renderPullRequestBody(decision, version));
   for (const alarm of alarms) say(`Alarm: ${alarm}`);
 
   fs.appendFileSync(outputFile, [
@@ -320,6 +351,7 @@ export async function runNodePinCheck({ root, outputFile, bodyFile, event, today
     `target=${target ?? ''}`,
     `due=${due}`,
     `urgent=${urgent}`,
+    `enough=${enough.join(' ')}`,
     `candidates=${candidates.join(' ')}`,
     `alarm=${alarms.join(' ')}`,
     '',
@@ -327,12 +359,12 @@ export async function runNodePinCheck({ root, outputFile, bodyFile, event, today
 }
 
 if (import.meta.main) {
-  const { GITHUB_OUTPUT: outputFile, BODY_FILE: bodyFile, GITHUB_EVENT_NAME: event } = process.env;
-  if (!outputFile || !bodyFile || !event) throw new Error('GITHUB_OUTPUT, BODY_FILE, and GITHUB_EVENT_NAME are required');
+  const { GITHUB_OUTPUT: outputFile, BODY_DIR: bodyDir, GITHUB_EVENT_NAME: event } = process.env;
+  if (!outputFile || !bodyDir || !event) throw new Error('GITHUB_OUTPUT, BODY_DIR, and GITHUB_EVENT_NAME are required');
   await runNodePinCheck({
     root: path.resolve(import.meta.dirname, '..', '..'),
     outputFile,
-    bodyFile,
+    bodyDir,
     event,
     today: new Date().toISOString().slice(0, 10),
     read: (url) => fetchText(url),

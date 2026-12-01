@@ -81,7 +81,7 @@ describe('the Node release the daily check proposes', { tags: ['unit'] }, () => 
 
   it('NodePinCheck_WhenTheNewestIsASecurityRelease_ProposesItAtOnce', () => {
     const decision = decide({ distText: dist(FIX, PIN), packagesText: packages('26.14.1', '26.13.1'), today: TUESDAY });
-    expect(decision).toMatchObject({ target: '26.14.1', due: true, urgent: true, security: ['26.14.1'], alarms: [] });
+    expect(decision).toMatchObject({ target: '26.14.1', due: false, urgent: true, enough: ['26.14.1'], security: ['26.14.1'], alarms: [] });
   });
 
   it('NodePinCheck_WhenASecurityReleaseIsBehindANewerOrdinaryOne_IsStillProposedAtOnce', () => {
@@ -90,11 +90,21 @@ describe('the Node release the daily check proposes', { tags: ['unit'] }, () => 
       packagesText: packages('26.15.0', '26.14.1', '26.14.0', '26.13.1'),
       today: TUESDAY,
     });
-    expect(decision).toMatchObject({ target: '26.15.0', due: true, urgent: true, security: ['26.14.1'] });
+    // Either of the two that hold the fix is enough; the newer is not due itself.
+    expect(decision).toMatchObject({ target: '26.15.0', due: false, urgent: true, enough: ['26.15.0', '26.14.1'], security: ['26.14.1'] });
+  });
+
+  it('NodePinCheck_WhenThereAreTwoSecurityReleases_OnlyTheNewestFixIsEnough', () => {
+    const decision = decide({
+      distText: dist({ version: '26.15.0', date: '2026-12-01', security: true }, FIX, NEXT, PIN),
+      packagesText: packages('26.15.0', '26.14.1', '26.14.0', '26.13.1'),
+      today: TUESDAY,
+    });
+    expect(decision).toMatchObject({ urgent: true, enough: ['26.15.0'], security: ['26.15.0', '26.14.1'] });
   });
 
   it('NodePinCheck_WhenOnlyAnOlderReleaseWasSecurity_IsNotUrgent', () => {
-    expect(decide({ today: TUESDAY })).toMatchObject({ urgent: false, security: [] });
+    expect(decide({ today: TUESDAY })).toMatchObject({ urgent: false, enough: [], security: [] });
   });
 
   it('NodePinCheck_WhenAVersionPartHasTwoDigits_ComparesNumbersNotText', () => {
@@ -168,7 +178,7 @@ describe('a security release that has not reached the host', { tags: ['unit'] },
       packagesText: packages('26.15.0', '26.13.1'),
       today: TUESDAY,
     });
-    expect(decision).toMatchObject({ target: '26.15.0', due: true, urgent: true, security: ['26.14.1'], alarms: [] });
+    expect(decision).toMatchObject({ target: '26.15.0', urgent: true, enough: ['26.15.0'], security: ['26.14.1'], alarms: [] });
   });
 
   it('SecurityRelease_WhenStillNotPinnedAfterAWeek_RaisesAnAlarmUntilItIs', () => {
@@ -186,10 +196,45 @@ describe('a security release that has not reached the host', { tags: ['unit'] },
   });
 });
 
+describe('a source that has gone quiet', { tags: ['unit'] }, () => {
+  it('HostsPackageSource_WhenAFortnightBehindNodejsOrg_RaisesAnAlarm', () => {
+    // A source frozen on ordinary releases looks the same as one with none to offer.
+    const sources = { distText: dist(NEXT, PIN), packagesText: packages('26.13.1') };
+    expect(decide({ ...sources, today: '2026-12-08' }).alarms).toEqual([]);
+    expect(decide({ ...sources, today: '2026-12-09' }).alarms).toEqual([
+      'Node 26.14.0 has been on nodejs.org since 2026-11-25 and neither it nor a later 26.x can be pinned: its Linux build or its NodeSource amd64 package is missing.',
+    ]);
+  });
+
+  it('HostsPackageSource_WhenItSkippedOneButHasALaterOne_RaisesNoAlarm', () => {
+    const decision = decide({
+      distText: dist({ version: '26.15.0', date: '2026-12-01' }, NEXT, PIN),
+      packagesText: packages('26.15.0', '26.13.1'),
+      today: '2026-12-20',
+    });
+    expect(decision.alarms).toEqual([]);
+  });
+
+  it('Major_WhenItHasHadNoReleaseForLongerThanASupportedOneGoes_RaisesAnAlarm', () => {
+    const sources = { distText: dist(PIN), packagesText: packages('26.13.1') };
+    // 26.13.1 is of 10 November 2026; 150 days later is 9 April 2027.
+    expect(decide({ ...sources, today: '2027-04-08' }).alarms).toEqual([]);
+    expect(decide({ ...sources, today: '2027-04-09' }).alarms).toEqual([
+      'The newest Node 26.x, 26.13.1, is of 2026-11-10. Either this major no longer gets releases, security releases included, or the nodejs.org index has stopped.',
+    ]);
+  });
+
+  it('Major_WhenOnlyAnotherMajorIsStillReleased_RaisesTheAlarm', () => {
+    const decision = decide({ distText: dist({ version: '27.5.0', date: '2027-04-08' }, PIN), packagesText: packages('26.13.1'), today: '2027-04-09' });
+    expect(decision.alarms).toHaveLength(1);
+    expect(decision.alarms[0]).toContain('no longer gets releases');
+  });
+});
+
 describe('a pin that the sources no longer agree with', { tags: ['unit'] }, () => {
   it('Pin_WhenItsPackageIsGoneAndANewerOneExists_ProposesTheNewerAtOnce', () => {
     const decision = decide({ packagesText: packages('26.14.0'), today: TUESDAY });
-    expect(decision).toMatchObject({ target: '26.14.0', due: true, urgent: true, alarms: [] });
+    expect(decision).toMatchObject({ target: '26.14.0', urgent: true, enough: ['26.14.0'], alarms: [] });
   });
 
   it('Pin_WhenItsPackageIsGoneAndNothingNewerExists_RaisesAnAlarmAndNeverGoesBack', () => {
@@ -216,7 +261,7 @@ describe('an index that is not what it should be', { tags: ['unit'] }, () => {
       '', 'null', '{}', '[]', '"x"', '<html>', JSON.stringify([entry]).slice(0, -5), '[null]', '[[]]',
       JSON.stringify([{ ...entry, version: 26 }]), JSON.stringify([{ ...entry, version: '26.13.1' }]), JSON.stringify([{ ...entry, version: 'v26.13.1\n::error::x' }]),
       JSON.stringify([{ ...entry, version: 'v26.13.1 && x' }]), JSON.stringify([{ ...entry, version: 'v026.13.1' }]),
-      JSON.stringify([{ ...entry, date: '10 November' }]), JSON.stringify([{ ...entry, date: '2026-13-45' }]), JSON.stringify([{ ...entry, date: 5 }]),
+      JSON.stringify([{ ...entry, date: '10 November' }]), JSON.stringify([{ ...entry, date: '2026-13-45' }]), JSON.stringify([{ ...entry, date: '2026-02-31' }]),JSON.stringify([{ ...entry, date: 5 }]),
       JSON.stringify([{ ...entry, security: 'true' }]), JSON.stringify([{ ...entry, security: undefined }]),
       JSON.stringify([{ ...entry, files: 'linux-x64' }]), JSON.stringify([{ ...entry, files: [1] }]),
       JSON.stringify([entry, entry]),
@@ -315,12 +360,12 @@ describe('a whole daily check', { tags: ['unit'] }, () => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 
-  async function check(sources: Record<string, string>, event = 'schedule', today = TUESDAY): Promise<{ outputs: Record<string, string>; outputText: string; body: string; log: string }> {
+  async function check(sources: Record<string, string>, event = 'schedule', today = TUESDAY): Promise<{ outputs: Record<string, string>; outputText: string; body: (version: string) => string; log: string }> {
     const outputFile = path.join(root, 'output');
-    const bodyFile = path.join(root, 'body.md');
+    const bodyDir = path.join(root, 'bodies');
     const log: string[] = [];
     await runNodePinCheck({
-      root, outputFile, bodyFile, event, today,
+      root, outputFile, bodyDir, event, today,
       read: (url) => {
         const text = sources[url];
         return text === undefined ? Promise.reject(new Error(`unexpected ${url}`)) : Promise.resolve(text);
@@ -329,16 +374,25 @@ describe('a whole daily check', { tags: ['unit'] }, () => {
     });
     const outputText = fs.readFileSync(outputFile, 'utf8');
     const outputs = Object.fromEntries(outputText.trimEnd().split('\n').map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
-    return { outputs, outputText, body: fs.existsSync(bodyFile) ? fs.readFileSync(bodyFile, 'utf8') : '', log: log.join('\n') };
+    return { outputs, outputText, body: (version) => fs.readFileSync(path.join(bodyDir, `${version}.md`), 'utf8'), log: log.join('\n') };
   }
 
   it('DailyCheck_WhenASecurityReleaseIsInstallable_HandsItToThePullRequestStep', async () => {
     const { outputs, body } = await check({ [DIST_INDEX_URL]: dist(FIX, PIN), [packagesUrl(26)]: packages('26.14.1', '26.13.1') });
-    expect(outputs).toEqual({ pin: '26.13.1', target: '26.14.1', due: 'true', urgent: 'true', candidates: '26.14.1', alarm: '' });
-    expect(body).toContain('26.13.1');
-    expect(body).toContain('26.14.1');
-    expect(body).toContain('security');
-    expect(body).not.toContain('undefined');
+    expect(outputs).toEqual({ pin: '26.13.1', target: '26.14.1', due: 'false', urgent: 'true', enough: '26.14.1', candidates: '26.14.1', alarm: '' });
+    expect(body('26.14.1')).toContain('in place of 26.13.1');
+    expect(body('26.14.1')).toContain('It brings a security release** (26.14.1)');
+    // How a later run tells that the text is of this change.
+    expect(body('26.14.1')).toContain('<!-- node-pin 26.13.1 to 26.14.1 -->');
+    expect(body('26.14.1')).not.toContain('undefined');
+  });
+
+  it('DailyCheck_WhenSeveralReleasesAreOffered_LeavesATrueTextForEach', async () => {
+    // An open pull request may go on proposing any of them.
+    const { body } = await check({ [DIST_INDEX_URL]: dist({ version: '26.15.0', date: '2026-12-01' }, FIX, NEXT, PIN), [packagesUrl(26)]: packages('26.15.0', '26.14.1', '26.14.0', '26.13.1') });
+    expect(body('26.15.0')).toContain('It brings a security release** (26.14.1)');
+    expect(body('26.14.1')).toContain('Pins Node 26.14.1');
+    expect(body('26.14.0')).toContain('It brings no security release');
   });
 
   it('DailyCheck_WhenASecurityReleaseIsNotInstallable_HandsOnTheAlarmAlone', async () => {
@@ -350,7 +404,7 @@ describe('a whole daily check', { tags: ['unit'] }, () => {
 
   it('DailyCheck_WhenNothingIsNewer_HandsOnNothing', async () => {
     const { outputs } = await check({ [DIST_INDEX_URL]: dist(PIN), [packagesUrl(26)]: packages('26.13.1') });
-    expect(outputs).toEqual({ pin: '26.13.1', target: '', due: 'false', urgent: 'false', candidates: '', alarm: '' });
+    expect(outputs).toEqual({ pin: '26.13.1', target: '', due: 'false', urgent: 'false', enough: '', candidates: '', alarm: '' });
   });
 
   it('DailyCheck_WhenAPersonRunsIt_DoesNotWaitForMonday', async () => {

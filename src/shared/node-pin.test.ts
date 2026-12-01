@@ -8,6 +8,16 @@ import { checkNodePin, compareVersions, parseNodePin } from './node-pin.ts';
 // compares with it. docs/node-version.md states the same format to the host's
 // configuration management, which reads the file without this code.
 
+const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
+
+// What the file's other readers are told to match.
+function documentedPattern(): RegExp {
+  const note = fs.readFileSync(path.join(REPO_ROOT, 'docs/node-version.md'), 'utf8');
+  const pattern = /`(\^\S+\$)`/.exec(note)?.[1];
+  if (pattern === undefined) throw new Error('docs/node-version.md gives no pattern');
+  return new RegExp(pattern);
+}
+
 describe('the pinned Node version', { tags: ['unit'] }, () => {
   it('NodePin_WhenThreeNumbersAndOneNewline_IsThatVersion', () => {
     expect(parseNodePin('26.13.1\n')).toBe('26.13.1');
@@ -33,9 +43,19 @@ describe('the pinned Node version', { tags: ['unit'] }, () => {
 
   it('CommittedPin_Always_IsExactlyOneVersionAndOneNewline', () => {
     // Read as bytes: the file's other reader is not this code.
-    const bytes = fs.readFileSync(path.resolve(import.meta.dirname, '..', '..', '.nvmrc'));
-    expect(bytes.toString('latin1')).toMatch(/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\n$/);
+    const bytes = fs.readFileSync(path.join(REPO_ROOT, '.nvmrc'));
+    expect(documentedPattern().test(bytes.toString('latin1'))).toBe(true);
     expect(parseNodePin(bytes.toString('utf8'))).not.toBeNull();
+  });
+
+  it('DocumentedPattern_ForEveryShape_AgreesWithTheParser', () => {
+    const texts = [
+      '26.13.1\n', '0.0.0\n', '9999.9999.9999\n', '26.0.10\n', '10000.0.0\n', '26.10000.1\n', '26.1.10000\n', '026.1.1\n', '26.01.1\n',
+      '26.13.1', '26.13.1\r\n', '26.13.1\n\n', 'v26.13.1\n', '26.13\n', '26\n', '', '26.13.1\n27.0.0\n', ' 26.13.1\n', '26.13.1-rc.1\n',
+    ];
+    const accepted = texts.filter((text) => documentedPattern().test(text));
+    expect(accepted).toEqual(['26.13.1\n', '0.0.0\n', '9999.9999.9999\n', '26.0.10\n']);
+    expect(texts.filter((text) => parseNodePin(text) !== null)).toEqual(accepted);
   });
 });
 
