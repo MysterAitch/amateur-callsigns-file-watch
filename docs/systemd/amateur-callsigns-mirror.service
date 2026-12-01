@@ -8,8 +8,8 @@ Wants=network-online.target
 # notify-failure unit. This catches failures that happen BEFORE the
 # runner's own notification code can run - e.g. transpiler-startup
 # errors, systemd sandbox mismatches, missing files. Without this, an
-# early crash is silent until healthchecks times out (up to several
-# hours later).
+# early crash is silent until healthchecks times out (the check's
+# period plus grace; see .env.example).
 OnFailure=amateur-callsigns-mirror-notify-failure.service
 
 [Service]
