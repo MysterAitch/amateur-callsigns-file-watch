@@ -27,11 +27,10 @@ permissions:
   contents: write
   pull-requests: write
   issues: write
-  # actions:write solely to dispatch cicd.yaml onto the reports branch:
-  # pull_request runs from github-actions[bot]-authored PRs park in
-  # action_required under the repository's contributor-approval policy, but
-  # workflow_dispatch runs are not subject to that gate - and required
-  # status checks match by check name regardless of triggering event.
+  # actions:write solely to dispatch cicd.yaml onto the reports branch. That
+  # run starts without approval but does not satisfy the required checks: a
+  # person must approve the pull request's own held run before it can merge
+  # (ADR 0002, update of 2026-12-01).
   actions: write
 
 concurrency:
@@ -157,8 +156,8 @@ jobs:
           else
             # A failed create is not proof that nothing was created (the
             # incident is recorded in data-sweep.yml), so look before giving
-            # up: a pull request left without the dispatch below can never
-            # go green. Only this repository's own counts - a lookup by head
+            # up, or the dispatch below is skipped for a pull request that
+            # exists. Only this repository's own counts - a lookup by head
             # name also returns a fork's pull request from a same-named
             # branch.
             pr_url="$(gh pr list --head "$branch" --state open --json url,headRefName,isCrossRepository \
@@ -169,11 +168,8 @@ jobs:
             fi
             echo "::warning::Creating the pull request for $branch reported a failure, but $pr_url exists; continuing with it."
           fi
-          # The pull_request-triggered CI run for a bot-authored PR parks in
-          # action_required (contributor-approval policy). Dispatch CI onto
-          # the branch explicitly: workflow_dispatch is exempt from that
-          # gate, and the ruleset's required checks match by name whatever
-          # event produced them.
+          # An early result only; the permission above says what it does not
+          # do.
           gh workflow run cicd.yaml --ref "$branch"
 
       - name: Update rolling coverage issue

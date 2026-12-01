@@ -186,7 +186,7 @@ describe('a security release that has not reached the host', { tags: ['unit'] },
     const sources = { distText: dist(FIX, PIN), packagesText: packages('26.14.1', '26.13.1') };
     expect(decide({ ...sources, today: '2026-12-06' }).alarms).toEqual([]);
     expect(decide({ ...sources, today: '2026-12-07' }).alarms).toEqual([
-      'The pin is still 26.13.1, without the security release 26.14.1 of 2026-11-30. Merge the pull request that changes it, or change it by hand.',
+      'The pin is still 26.13.1, without the security release 26.14.1 of 2026-11-30. Approve the CI run held on the pull request that changes it and merge that, or change it by hand.',
     ]);
     expect(decide({ ...sources, pin: '26.14.1', today: '2027-01-07' }).alarms).toEqual([]);
   });
@@ -393,6 +393,17 @@ describe('a whole daily check', { tags: ['unit'] }, () => {
     expect(body('26.15.0')).toContain('It brings a security release** (26.14.1)');
     expect(body('26.14.1')).toContain('Pins Node 26.14.1');
     expect(body('26.14.0')).toContain('It brings no security release');
+  });
+
+  it('DailyCheck_WhateverItProposes_SaysThatAPersonMustApproveTheHeldRun', async () => {
+    const { body } = await check({ [DIST_INDEX_URL]: dist(FIX, NEXT, PIN), [packagesUrl(26)]: packages('26.14.1', '26.14.0', '26.13.1') });
+    for (const version of ['26.14.0', '26.14.1']) {
+      expect(body(version)).toContain('A person must approve the CI run that GitHub holds on this pull request');
+      expect(body(version)).toContain('Approve workflows to run');
+      expect(body(version)).toContain('held again');
+      // It must not read as if checks had started, or had started elsewhere.
+      expect(body(version)).not.toContain('The CI run on this branch');
+    }
   });
 
   it('DailyCheck_WhenASecurityReleaseIsNotInstallable_HandsOnTheAlarmAlone', async () => {

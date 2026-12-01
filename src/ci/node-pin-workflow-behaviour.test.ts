@@ -127,12 +127,11 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
     return git(seed, 'rev-parse', 'HEAD');
   }
 
-  function openedEarlier(version: string, options: { assigned?: boolean; started?: boolean; extra?: Record<string, string> } = {}): string {
-    const { assigned = true, started = true, extra = {} } = options;
+  function openedEarlier(version: string, options: { assigned?: boolean; extra?: Record<string, string> } = {}): string {
+    const { assigned = true, extra = {} } = options;
     const files = { '.nvmrc': `${version}\n`, ...extra };
     const head = pushBranch(files);
     gh.openPullRequest({ head, headName: BRANCH, title: `chore(node): pin Node ${version}`, body: textOf(version), assignees: assigned ? ['the-owner'] : [] });
-    gh.startedRuns(...(started ? ['success'] : []));
     return head;
   }
 
@@ -147,7 +146,7 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
   const OWNER = 'api repos/example/repo';
   const COMMENTS = 'api repos/example/repo/issues/7/comments?per_page=100';
   const COMMENT = 'api repos/example/repo/issues/7/comments';
-  const FINISHING = ['pr edit', 'pr view', 'run list', 'workflow run'];
+  const FINISHING = ['pr edit', 'pr view'];
   const ASSIGNING = `pr edit ${PR_URL} --add-assignee the-owner`;
 
   it('NodePin_WhenNothingIsNewer_OpensNothing', () => {
@@ -164,14 +163,12 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
     expect(branchHead()).toBe('');
   });
 
-  it('NodePin_WhenAReleaseIsDue_OpensOneAssignedPullRequestWithItsChecksStarted', () => {
+  it('NodePin_WhenAReleaseIsDue_OpensOneAssignedPullRequest', () => {
     const run = runStep({ target: '26.14.0', due: true });
     expect(run.status, run.output).toBe(0);
     expect(gh.calls()).toEqual(['pr list', 'pr list', OWNER, 'pr create', ...FINISHING]);
     expect(gh.callLines().find((line) => line.startsWith('pr create'))).toContain(`--head ${BRANCH} --base main --title chore(node): pin Node 26.14.0 --body-file`);
-    expect(gh.callLines()).toContain(`workflow run cicd.yaml --ref ${BRANCH}`);
     expect(gh.callLines()).toContain(ASSIGNING);
-    expect(gh.callLines().find((line) => line.startsWith('run list'))).toContain(`--commit ${branchHead()}`);
     // Exactly the pin, on top of main as it is.
     expect(git(origin, 'diff', '--name-only', 'main', BRANCH)).toBe('.nvmrc');
     expect(git(origin, 'rev-parse', `${BRANCH}^`)).toBe(git(origin, 'rev-parse', 'main'));
@@ -184,14 +181,14 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
       const run = runStep({ target: '26.14.0', due });
       expect(run.status, run.output).toBe(0);
     }
-    const looking = ['pr list', OWNER, 'pr view', 'run list'];
+    const looking = ['pr list', OWNER, 'pr view'];
     expect(gh.calls()).toEqual([...looking, ...looking]);
     expect(branchHead()).toBe(head);
   });
 
   it('NodePin_WhenAnEarlierRunStoppedBeforeFinishing_FinishesItWhetherOrNotDue', () => {
     for (const due of [true, false]) {
-      openedEarlier('26.14.0', { assigned: false, started: false });
+      openedEarlier('26.14.0', { assigned: false });
       const run = runStep({ target: '26.14.0', due });
       expect(run.status, run.output).toBe(0);
       expect(gh.callLines()).toContain(ASSIGNING);
@@ -199,33 +196,11 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
     expect(gh.calls()).toEqual(['pr list', OWNER, ...FINISHING, 'pr list', OWNER, ...FINISHING]);
   });
 
-  it('NodePin_WhenTheChecksWereNeverStartedOrOnlyCancelled_StartsThem', () => {
-    for (const conclusions of [[], ['cancelled'], ['cancelled', 'cancelled']]) {
-      const before = gh.calls().length;
-      openedEarlier('26.14.0');
-      gh.startedRuns(...conclusions);
-      const run = runStep({ target: '26.14.0', due: true });
-      expect(run.status, run.output).toBe(0);
-      expect(gh.calls().slice(before), conclusions.join()).toEqual(['pr list', OWNER, 'pr view', 'run list', 'workflow run']);
-    }
-  });
-
-  it('NodePin_WhenTheChecksAreRunningOrFailed_DoesNotStartThemAgain', () => {
-    for (const conclusions of [[''], ['failure'], ['cancelled', '']]) {
-      openedEarlier('26.14.0');
-      gh.startedRuns(...conclusions);
-      const run = runStep({ target: '26.14.0', due: true });
-      expect(run.status, run.output).toBe(0);
-    }
-    expect(gh.calls()).not.toContain('workflow run');
-  });
-
   it('NodePin_WhenANewerOrdinaryReleaseIsDue_MovesTheSamePullRequestQuietly', () => {
     const before = openedEarlier('26.14.0');
-    gh.startedRuns();
     const run = runStep({ target: '26.15.0', due: true, candidates: '26.15.0 26.14.0' });
     expect(run.status, run.output).toBe(0);
-    expect(gh.calls()).toEqual(['pr list', OWNER, 'pr view', 'pr edit', 'run list', 'workflow run']);
+    expect(gh.calls()).toEqual(['pr list', OWNER, 'pr view', 'pr edit']);
     expect(gh.callLines()[3]).toContain(`pr edit ${PR_URL} --title chore(node): pin Node 26.15.0 --body-file`);
     expect(gh.pullRequestsNow()).toContain('node-pin 26.13.1 to 26.15.0');
     expect(branchHead()).not.toBe(before);
@@ -257,10 +232,11 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
       expect(gh.calls()).toContain('pr create');
       expect(gh.callLines()).toContain(ASSIGNING);
       expect(gh.calls()).toContain(COMMENT);
+      expect(gh.noticesNow()).toContain('Approve the CI run that GitHub holds on it');
     });
 
     it('NodePin_WhenTellingTheOwnerFailsAfterThePush_IsRedAndDoneByTheNextRun', () => {
-      openedEarlier('26.14.0', { assigned: false, started: false });
+      openedEarlier('26.14.0', { assigned: false });
       gh.flag('notice-fails');
       expect(runStep(SECURITY).status).not.toBe(0);
       expect(proposed()).toBe('26.14.1');
@@ -268,7 +244,6 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
       // Everything else was done first, so only the comment is missing.
       expect(gh.calls().at(-1)).toBe(COMMENT);
       expect(gh.callLines()).toContain(ASSIGNING);
-      expect(gh.callLines()).toContain(`workflow run cicd.yaml --ref ${BRANCH}`);
       expect(gh.pullRequestsNow()).toContain('pin Node 26.14.1');
       expect(gh.pullRequestsNow()).toContain('node-pin 26.13.1 to 26.14.1');
 
@@ -476,7 +451,7 @@ describe.skipIf(!RUNS_HERE)('Node pin check pull request step, executed', { tags
   });
 
   it('NodePin_WhenAnyPartOfItFails_FailsTheRun', () => {
-    for (const flag of ['create-fails', 'assign-fails', 'dispatch-fails']) {
+    for (const flag of ['create-fails', 'assign-fails']) {
       gh = new GhStandIn(fs.mkdtempSync(path.join(root, `${flag}-`)));
       gh.flag(flag);
       const run = runStep({ target: '26.14.0', due: true });
@@ -527,8 +502,14 @@ describe('the Node pin check workflow', { tags: ['unit'] }, () => {
 
   it('NodePinWorkflow_Always_HoldsOnlyTheWritesItNeedsAndNoStoredCredential', () => {
     expect(workflow.permissions).toEqual({ contents: 'read' });
-    expect(workflow.jobs.check.permissions).toEqual({ contents: 'write', 'pull-requests': 'write', actions: 'write' });
+    expect(workflow.jobs.check.permissions).toEqual({ contents: 'write', 'pull-requests': 'write' });
     expect(steps[0].with?.['persist-credentials']).toBe(false);
+  });
+
+  it('NodePinWorkflow_Always_LeavesTheChecksToTheRunAPersonApproves', () => {
+    // Dispatched checks do not count towards the required ones (ADR 0002).
+    for (const step of steps) expect(step.run ?? '').not.toMatch(/gh (workflow run|run list)/);
+    expect(stepScript(WORKFLOW, 'check', STEP_NAME)).toContain('Approve the CI run that GitHub holds on it');
   });
 
   it('NodePinWorkflow_Always_ReadsTheNetworkWithoutATokenAndInstallsNothing', () => {

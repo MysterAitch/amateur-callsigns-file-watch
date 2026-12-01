@@ -2,6 +2,10 @@
 # moving, ONE pull request. Never auto-merged: merging is what decides that the
 # fetch host runs a new Node (docs/node-version.md).
 #
+# Its CI run is held until a person approves it, again for each commit pushed
+# here, and only that run can meet the required checks. A dispatched one cannot
+# (ADR 0002, update of 2026-12-01), so none is started.
+#
 # What to propose is decided in src/ci/node-pin-update.ts. Dependabot cannot do
 # this: it has no ecosystem that reads .nvmrc (dependabot-core issues 4808 and
 # 14752 ask for one), and none that could also ask whether the host's package
@@ -15,9 +19,10 @@
 #
 # A run is red whenever the check could not be made or somebody must act: an
 # index unreadable, malformed, or gone quiet, the pull request not opened,
-# assigned, or announced, its checks not started, a security release that cannot
-# be pinned yet, or one that is a week old and not merged. A quiet green would
-# look the same as nothing to do.
+# assigned, or announced, a security release that cannot be pinned yet, or one
+# that is a week old and not merged. A quiet green would look the same as nothing
+# to do. An ordinary release waiting for approval is not red: it shows only as an
+# open pull request assigned to the owner.
 #
 # Security shape (ADR 0001): only reviewed code from main runs, on a schedule,
 # with no third-party code (no install) and no token in the step that reads the
@@ -45,8 +50,6 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-      # For starting cicd.yaml on the branch; reports-sweep.yml has the reason.
-      actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -173,7 +176,6 @@ jobs:
             git add .nvmrc
             git commit -m "$title"
             git push --force-with-lease="refs/heads/$BRANCH:$head" "$remote" "HEAD:refs/heads/$BRANCH"
-            head="$(git rev-parse HEAD)"
             if [ -n "$pr_url" ]; then
               echo "Moved $pr_url to $version."
             elif pr_url="$(gh pr create --head "$BRANCH" --base main --title "$title" --body-file "$body_file")"; then
@@ -206,13 +208,6 @@ jobs:
             gh pr edit "$pr_url" --title "$title" --body-file "$body_file"
           fi
 
-          # The checks have been started on this very commit, and not cancelled.
-          started="$(gh run list --workflow cicd.yaml --event workflow_dispatch --commit "$head" \
-            --json conclusion --jq 'map(select(.conclusion != "cancelled")) | length')"
-          if [ "$started" = 0 ]; then
-            gh workflow run cicd.yaml --ref "$BRANCH"
-          fi
-
           # Moving an open pull request notifies nobody, so one that cannot wait
           # also says so in a comment, once for each version. Only this workflow's
           # own account counts as having said it: anybody can comment. Last, so
@@ -224,7 +219,7 @@ jobs:
               --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("'"$mark"'"))) | .id')"
             if [ -z "$said" ]; then
               gh api "$comments" --method POST --silent \
-                -f body="$mark"$'\n'"@$owner Node $version is needed now: it brings a security release that the pin lacks, or the pinned version is no longer offered. This pull request now proposes it."
+                -f body="$mark"$'\n'"@$owner Node $version is needed now: it brings a security release that the pin lacks, or the pinned version is no longer offered. This pull request now proposes it. Approve the CI run that GitHub holds on it (Approve workflows to run), and merge it once that passes."
             fi
           fi
 
