@@ -197,7 +197,7 @@ export function decideNodePin({ pin, distText, packagesText, today, asked }: Dec
   }
   for (const { version, date } of brought) {
     if (ageInDays(date, today) < WEEK_DAYS) continue;
-    alarms.push(`The pin is still ${pin}, without the security release ${version} of ${date}. Merge the pull request that changes it, or change it by hand.`);
+    alarms.push(`The pin is still ${pin}, without the security release ${version} of ${date}. Approve the CI run held on the pull request that changes it and merge that, or change it by hand.`);
   }
   const behind = releases.find((release) => compareVersions(release.version, reach) > 0 && !release.security && ageInDays(release.date, today) >= BEHIND_DAYS);
   if (behind !== undefined) {
@@ -241,7 +241,11 @@ function renderPullRequestBody({ pin, security }: Decision, version: string): st
     '## Evidence',
     '',
     `- Release notes: https://nodejs.org/en/blog/release/v${version}`,
-    '- The CI run on this branch installs this version: the `tests` jobs print it when they set Node up.',
+    '- The CI run on this pull request, once approved, installs this version: its jobs print it when they set Node up.',
+    '',
+    '## Before merging',
+    '',
+    'A person must approve the CI run that GitHub holds on this pull request ("Approve workflows to run" in the merge box). Until it has run, the required checks are missing and merging is blocked. If this is moved to a newer release, the new commit is held again.',
     '',
     '## After merging',
     '',

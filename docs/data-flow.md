@@ -49,7 +49,7 @@ flowchart TD
 
     MAIN -->|"cron 06:30 daily"| NORM["reports-sweep.yml<br/>regenerate reports/ from the ledger projection"]
     NORM -->|"any change?"| NORMPR["Open reports/* PR<br/>ALWAYS human-reviewed"]
-    NORMPR -->|"dispatch"| CI
+    NORMPR -->|"a person approves<br/>the held run"| CI
     NORMPR --> MAIN
 
     MAIN -->|"push to main"| DEPLOY["cicd.yaml deploy job<br/>build + publish Pages site"]
@@ -283,8 +283,9 @@ via their own reviewed consolidation PRs (`data-sweep.yml:5-8`).
   (`.github/workflows/reports-sweep.yml`).
 - **Permissions:** `contents: write`, `pull-requests: write`, `issues: write`,
   and `actions: write` — the last solely to `workflow_dispatch` `cicd.yaml` onto
-  the reports branch, because a bot-authored PR's `pull_request` run otherwise
-  parks in `action_required` under the contributor-approval policy.
+  the reports branch. That run does not satisfy the required checks: a person must
+  approve the PR's own held run before it can merge
+  ([ADR 0002](adr/0002-repo-level-write-controls.md), update of 2026-12-01).
 - **What it does:** builds the shared claim-ledger Parquet and the builder-facing
   ledger projection, regenerates every committed standing report under
   `reports/` from them (so a publication newer than the frozen committed
@@ -324,7 +325,8 @@ shape as the data sweep ([ADR 0001](adr/0001-post-fetch-processing-in-repo.md) /
 ### Adjacent: Node pin check (`node-pin.yml`)
 
 Not part of the data flow: a daily cron job that opens or moves one pull request
-changing `.nvmrc`, always human-reviewed, red when somebody must act. The contract is
+changing `.nvmrc`, always human-reviewed, red when somebody must act. A person must
+approve its held CI run before it can merge. The contract is
 [`node-version.md`](node-version.md).
 
 ## Stage-gate summary

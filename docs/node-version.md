@@ -25,7 +25,9 @@ installs Node on the host, which reads the file and shares no code with it.
 - **When the automation proposed it**, the version was in NodeSource's `nodistro`
   index as an amd64 `nodejs` package, and on nodejs.org with a Linux x64 build.
 - **CI runs on that version**, through `node-version-file`, and a pull request needs its
-  checks to merge. An administrator can bypass that, and the runs are there to see.
+  checks to merge. An administrator can bypass that, and the runs are there to see. On
+  a pull request the automation opened, those checks run only once a person approves
+  them (the README, *Node and npm versions*).
 - **Merging installs nothing**, and a checkout never installs Node.
 
 ## What cannot

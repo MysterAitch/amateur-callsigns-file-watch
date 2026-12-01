@@ -79,6 +79,6 @@ describe('reports-sweep.yml structure', { tags: ['unit'] }, () => {
     const wf = workflow();
     expect(wf, 'the PR step is missing').toContain('gh pr create --head "$branch" --base main');
     expect(wf, 'the workflow auto-merges its own PR - report changes must be human-reviewed').not.toContain('gh pr merge');
-    expect(wf, 'the CI dispatch onto the branch is missing (bot PRs park in action_required otherwise)').toContain('gh workflow run cicd.yaml --ref "$branch"');
+    expect(wf, 'the CI dispatch onto the branch is missing').toContain('gh workflow run cicd.yaml --ref "$branch"');
   });
 });

@@ -11,10 +11,8 @@ import { GhStandIn, RUNS_HERE, git, requireBashAndJq, stepScript } from './sweep
 // repositories and the stand-in `gh` (sweep-step-harness.ts). The sibling
 // structure test pins the script's text; this pins what it does.
 //
-// A report pull request is opened by the Actions bot, so its ordinary checks
-// park awaiting approval and the step dispatches them onto the branch itself.
-// A pull request that exists without that dispatch can never go green, which
-// is what is pinned here: once the pull request exists, the dispatch happens.
+// What is pinned here is that once the pull request exists, the dispatch of CI
+// onto its branch happens. reports-sweep.yml says what that does not achieve.
 
 const WORKFLOW = path.join('.github', 'workflows', 'reports-sweep.yml');
 const STEP_NAME = 'Open PR for changed reports';

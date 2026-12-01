@@ -46,9 +46,7 @@ export function git(cwd: string, ...args: string[]): string {
 //   create-fails                 `pr create` exits 1 and creates nothing
 //   merge-fails                  `pr merge` exits 1
 //   closed.json                  what `gh pr list --state closed` returns
-//   runs.json                    what `gh run list` returns
 //   assign-fails                 `pr edit --add-assignee` exits 1
-//   dispatch-fails               `workflow run` exits 1
 //   text-edit-fails              `pr edit --title` exits 1
 //   notices.json                 the comments on the pull request
 //   notice-fails                 adding one exits 1
@@ -110,9 +108,7 @@ case "$1 $2" in
       "$GH_STUB_DIR/notices.json" > "$GH_STUB_DIR/notices.json.next"
     mv "$GH_STUB_DIR/notices.json.next" "$GH_STUB_DIR/notices.json"
     ;;
-  "workflow run") if [ -f "$GH_STUB_DIR/dispatch-fails" ]; then exit 1; fi ;;
-  "run list") cat "$GH_STUB_DIR/runs.json" | emit ;;
-  "pr comment" | "issue comment") ;;
+  "pr comment" | "issue comment" | "workflow run") ;;
   "issue list") echo '[{"number":5,"title":"Data landings (rolling digest)"}]' | emit ;;
   "issue create") echo "https://github.test/example/repo/issues/5" ;;
   "api repos/example/repo") echo '{"owner":{"login":"the-owner"}}' | emit ;;
@@ -141,7 +137,7 @@ export class GhStandIn {
     this.stateDir = path.join(root, 'gh-state');
     this.binDir = path.join(root, 'bin');
     fs.mkdirSync(this.stateDir);
-    for (const listing of ['pr.json', 'closed.json', 'runs.json', 'notices.json']) fs.writeFileSync(path.join(this.stateDir, listing), '[]\n');
+    for (const listing of ['pr.json', 'closed.json', 'notices.json']) fs.writeFileSync(path.join(this.stateDir, listing), '[]\n');
     fs.writeFileSync(path.join(this.stateDir, 'calls.log'), '');
     fs.mkdirSync(this.binDir);
     fs.writeFileSync(path.join(this.binDir, 'gh'), GH_STUB, { mode: 0o755 });
@@ -186,11 +182,6 @@ export class GhStandIn {
 
   closedPullRequest(fields: OpenPullRequest, mergedAt: string | null): void {
     fs.writeFileSync(path.join(this.stateDir, 'closed.json'), `${JSON.stringify([{ ...this.listed(fields), mergedAt }])}\n`);
-  }
-
-  // Runs already started on the commit being asked about.
-  startedRuns(...conclusions: string[]): void {
-    fs.writeFileSync(path.join(this.stateDir, 'runs.json'), `${JSON.stringify(conclusions.map((conclusion) => ({ conclusion })))}\n`);
   }
 
   // The comments on the pull request, as the API lists them.

@@ -247,6 +247,24 @@ gh api -X PATCH repos/{owner}/{repo}/code-scanning/default-setup -f state=config
   requests with its own per-run token, as the sweeps do, never merges one, and relies
   on the Actions policy in section 2. The contract is
   [`docs/node-version.md`](../node-version.md).
+- **Update (2026-12-01)**: a person must approve the held CI run of a pull request that
+  a workflow opened with its own token before it can merge, and dispatching
+  `cicd.yaml` on its branch is no substitute. `reports-sweep.yml` and `node-pin.yml`
+  were written on the belief that required checks match by name whatever event produced
+  them. Measured on #1138: the dispatched run (46669459993) passed all four required
+  checks on the head commit, and the pull request stayed blocked until the held
+  `pull_request` run (46669448691) was approved and had passed. GitHub's documentation,
+  read on 2026-12-01, says both halves. On
+  [`GITHUB_TOKEN`](https://docs.github.com/en/actions/concepts/security/github_token):
+  "when a workflow using `GITHUB_TOKEN` creates or updates a pull request, the resulting
+  `pull_request` event creates workflow runs in an approval-required state". On
+  [required checks](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks),
+  of a `workflow_dispatch` run: "Even if the checks pass for the head commit, they do not
+  satisfy a required status check in a branch ruleset." `node-pin.yml` therefore no
+  longer dispatches, nor holds `actions: write`. `reports-sweep.yml` still does both.
+  Not adopted: opening the pull request with a personal or GitHub App token, which
+  GitHub offers as the way to avoid the approval, because it would be a stored
+  credential where there is none.
 - **Scope, stated because this record is cited for constraints it does not
   hold.** What lives here is repository-level write control: the ruleset, the
   Actions token policy, merge behaviour, the fetch host's deploy key, and the
