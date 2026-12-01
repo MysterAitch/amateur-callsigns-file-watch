@@ -48,12 +48,35 @@ import {
   errorMessage,
 } from './shared/utils.ts';
 import { DIRS } from './shared/constants.ts';
-import { cleanText } from './shared/clean-text.ts';
+import {
+  changedSilentlyAlert,
+  failureKind,
+  fallbackAlert,
+  gitAlert,
+  heldAlert,
+  localChangesAlert,
+  newDataAlert,
+  nodeAlert,
+  packagesAlert,
+  recoveredAlert,
+  runFailedAlert,
+  serviceFilesAlert,
+  storedTime,
+  thisHost,
+  type Alert,
+  type AlertContext,
+  type AlertKind,
+  type AlertPriority,
+  type GitAlertKind,
+} from './shared/alerts.ts';
+import { shortCommit } from './shared/checkout-commit.ts';
 import { fetchWindowAt, WINDOW_MIN } from './shared/fetch-schedule.ts';
-import { localTimeZone, STATE_FILE, WHAT_TO_DO } from './shared/host-deployment.ts';
-import { checkInstalledPackages } from './shared/installed-packages.ts';
-import { NODE_PIN_FILE, checkNodePin } from './shared/node-pin.ts';
+import { localTimeZone, STATE_FILE } from './shared/host-deployment.ts';
+import { checkInstalledPackages, countByMeaning, problemLines } from './shared/installed-packages.ts';
+import { checkNodePin } from './shared/node-pin.ts';
 import { FILES } from './sources/ofcom-amateur/constants.ts';
+
+const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 
 //
 // State
@@ -81,15 +104,21 @@ export interface NotifyState {
 
   // Drift notifications: fingerprints identify a specific drift state so we
   // re-notify when it changes (new commits touched the units) but not for the
-  // same state within 24h. Both fields clear when drift resolves.
+  // same state within 24h. FirstSeenAt is when that state was first met, and is
+  // absent where an earlier version recorded the rest. All clear when drift
+  // resolves.
   lastSystemdDriftNotifiedAt?: string;
   lastSystemdDriftFingerprint?: string;
+  lastSystemdDriftFirstSeenAt?: string;
   lastWorkingTreeDriftNotifiedAt?: string;
   lastWorkingTreeDriftFingerprint?: string;
+  lastWorkingTreeDriftFirstSeenAt?: string;
   lastDependencyDriftNotifiedAt?: string;
   lastDependencyDriftFingerprint?: string;
+  lastDependencyDriftFirstSeenAt?: string;
   lastNodeDriftNotifiedAt?: string;
   lastNodeDriftFingerprint?: string;
+  lastNodeDriftFirstSeenAt?: string;
 
   // Persistent git-operation failure notifications: same shape as drift
   // (fingerprint + timestamp), clears on next successful git op. Fires only
@@ -97,6 +126,7 @@ export interface NotifyState {
   // is suppressed by the fingerprint / 24h rate limit.
   lastGitFailureNotifiedAt?: string;
   lastGitFailureFingerprint?: string;
+  lastGitFailureFirstSeenAt?: string;
   lastGitFailureMessage?: string;
 
   // When the held-publication reminder last fired. Cleared once nothing is
@@ -146,19 +176,6 @@ function execErrorText(err: unknown): string {
   return errorMessage(err);
 }
 
-// Deployment layout on the LXC: the runner is checked out here and runs as this
-// service user. `su - <user>` starts a LOGIN shell, which resets the working
-// directory to the user's home - so any `cd` an operator needs MUST live inside
-// `-c`, never before `su` (there it applies to the calling shell and is
-// discarded, leaving git to run in the wrong directory). lxcServiceCommand
-// builds a copy-pasteable command that respects this.
-const LXC_REPO_DIR = '/opt/amateur-callsigns-file-watch';
-const LXC_SERVICE_USER = 'callsign-data-mirror';
-
-export function lxcServiceCommand(inner: string): string {
-  return `su -s /bin/bash - ${LXC_SERVICE_USER} -c 'cd ${LXC_REPO_DIR} && ${inner}'`;
-}
-
 // Surface the actionable line of a git failure. Git emits warnings (e.g.
 // "warning: fetch updated the current branch head" when a concurrent process
 // moves the ref mid-fetch) BEFORE the fatal/error line, so the first stderr
@@ -171,24 +188,35 @@ export function summariseGitError(stderr: string): string {
 }
 
 //
-// Notifications - ntfy client, soft-fail
+// Notifications - ntfy client, soft-fail. What they say is in shared/alerts.ts.
 //
-
-type NtfyPriority = 'low' | 'default' | 'high';
 
 // ntfy.sh's priority header takes a numeric value 1..5. We use 2/3/4 for our
 // three logical levels; 1 (min) and 5 (max) are reserved so we've got headroom
 // if we ever need "so low it's silent" or "so high it bypasses do-not-disturb".
-const NTFY_PRIORITY_HEADER: Record<NtfyPriority, string> = {
+const NTFY_PRIORITY_HEADER: Record<AlertPriority, string> = {
   low: '2',
   default: '3',
   high: '4',
 };
 
-async function ntfy(priority: NtfyPriority, title: string, body: string): Promise<void> {
+// An alert that cannot be written is sent with less in it: neither the alert nor
+// the tick is to be lost to its wording.
+function compose(kind: AlertKind, write: (context: AlertContext) => Alert): Alert {
+  const context: AlertContext = { now: new Date(), host: thisHost(), commit: null };
+  try {
+    return write({ ...context, commit: shortCommit(REPO_ROOT) });
+  } catch (err) {
+    logger.warn(`alert could not be written in full (${errorMessage(err)}); sending less.`);
+    return fallbackAlert(kind, context);
+  }
+}
+
+async function ntfy(kind: AlertKind, write: (context: AlertContext) => Alert): Promise<void> {
+  const { priority, title, body, link, actions } = compose(kind, write);
   const url = process.env.NTFY_TOPIC_URL;
   if (!url) {
-    logger.info(`[ntfy skipped - NTFY_TOPIC_URL not set] [${priority}] ${title}: ${body}`);
+    logger.info(`[ntfy skipped - NTFY_TOPIC_URL not set] [${priority}] ${title}: ${body.replaceAll('\n', ' ')}`);
     return;
   }
   try {
@@ -196,6 +224,8 @@ async function ntfy(priority: NtfyPriority, title: string, body: string): Promis
       headers: {
         'Title': title,
         'Priority': NTFY_PRIORITY_HEADER[priority],
+        'Click': link,
+        ...(actions === undefined ? {} : { 'Actions': actions }),
       },
       timeout: 15_000,
     });
@@ -242,7 +272,8 @@ async function healthchecksPing(): Promise<void> {
 //    operator installs it. The runner never installs: an
 //    unattended install would put new third-party code on the host unreviewed
 //    at the moment it arrives, and an install that failed mid-tick would leave
-//    the next tick with nothing to run on.
+//    the next tick with nothing to run on. Development packages are left out:
+//    the mirror runs none of them, so a difference there changes nothing.
 //
 // 4. Node drift: the Node running this differs from the exact version in
 //    .nvmrc, as it does from the tick that pulls a merged Node update until the
@@ -259,10 +290,21 @@ const SYSTEMD_UNIT_FILES = [
   'amateur-callsigns-mirror-notify-failure.service',
 ];
 
-interface DriftResult {
-  drifted: boolean;
+interface Drifted {
+  drifted: true;
   fingerprint: string;   // stable identifier for this specific drift state
-  summary: string;       // short human-readable description
+  // What an earlier version of this code called the same state.
+  previousFingerprint?: string;
+  // `seen` is when this state was first met, where that is known.
+  alert: (context: AlertContext, seen: Date | null) => Alert;
+}
+
+type DriftResult = { drifted: false; fingerprint: '' } | Drifted;
+
+const NO_DRIFT: DriftResult = { drifted: false, fingerprint: '' };
+
+function fingerprintOf(text: string): string {
+  return crypto.createHash('sha256').update(text).digest('hex').slice(0, 12);
 }
 
 // Compare the repo's docs/systemd/*.service files against the deployed copies
@@ -290,18 +332,14 @@ function detectSystemdDrift(): DriftResult | null {
     if (repoHash !== deployedHash) changed.push({ name, repoHash });
   }
 
-  if (changed.length === 0) {
-    return { drifted: false, fingerprint: '', summary: '' };
-  }
+  if (changed.length === 0) return NO_DRIFT;
 
   const sorted = changed.sort((a, b) => a.name.localeCompare(b.name));
-  const fingerprint = crypto
-    .createHash('sha256')
-    .update(sorted.map(x => `${x.name}:${x.repoHash}`).join('\n'))
-    .digest('hex')
-    .slice(0, 12);
-  const summary = sorted.map(x => x.name).join(', ');
-  return { drifted: true, fingerprint, summary };
+  return {
+    drifted: true,
+    fingerprint: fingerprintOf(sorted.map(x => `${x.name}:${x.repoHash}`).join('\n')),
+    alert: (context, seen) => serviceFilesAlert(context, sorted.map(x => x.name), seen),
+  };
 }
 
 // Detect any local unstaged changes in the checkout - things that would show
@@ -315,57 +353,69 @@ function detectWorkingTreeDrift(): DriftResult | null {
     const status = execFileSync('git', ['status', '--porcelain'], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-    if (status.length === 0) return { drifted: false, fingerprint: '', summary: '' };
+    });
 
     // Look ONLY at unstaged mods and untracked files. Staged changes are
     // ours (about to be committed by gitCommitAndPush) so skip anything with
     // an index-side status letter.
-    const lines = status.split('\n').filter(line => {
+    const ours = (text: string): string[] => text.split('\n').filter(line => {
       // status --porcelain format: XY <path>; X = index status, Y = worktree.
       // We care about Y being non-space or lines starting with `??` (untracked).
       return line.startsWith('??') || (line.length >= 2 && line[1] !== ' ');
     });
-    if (lines.length === 0) return { drifted: false, fingerprint: '', summary: '' };
+    // Whether to alert is decided on trimmed text, in which a first line of
+    // " M path" has lost its leading space and so is not counted. What the alert
+    // then says is read from the text as git wrote it.
+    const lines = ours(status.trim());
+    if (lines.length === 0) return NO_DRIFT;
 
-    const fingerprint = crypto
-      .createHash('sha256')
-      .update(lines.sort().join('\n'))
-      .digest('hex')
-      .slice(0, 12);
-    // Cap the summary in case a large number of files are in a bad state
-    const summary = lines.slice(0, 5).map(l => l.trim()).join('; ') +
-                    (lines.length > 5 ? ` ... (+${lines.length - 5} more)` : '');
-    return { drifted: true, fingerprint, summary };
+    const listed = ours(status);
+    const pathsOf = (chosen: string[]): string[] => chosen.map(line => line.slice(3));
+    return {
+      drifted: true,
+      fingerprint: fingerprintOf(lines.sort().join('\n')),
+      alert: (context, seen) => localChangesAlert(context, {
+        changed: pathsOf(listed.filter(line => !line.startsWith('??'))),
+        untracked: pathsOf(listed.filter(line => line.startsWith('??'))),
+      }, seen),
+    };
   } catch {
     // Not a git checkout, or git not available - no meaningful drift check.
     return null;
   }
 }
 
-// Compare the installed packages with package-lock.json. Returns null when that
-// cannot be judged (no readable lockfile), which leaves any earlier report of
-// drift standing rather than clearing it.
-export function detectDependencyDrift(repoDir: string = path.resolve(import.meta.dirname, '..')): DriftResult | null {
+// Compare the installed packages the mirror uses with package-lock.json.
+// Development packages are the status command's to show: a difference there is
+// not drift here, and changes nothing about a drift that is. Returns null when
+// this cannot be judged (no readable lockfile), which leaves any earlier report
+// of drift standing rather than clearing it.
+export function detectDependencyDrift(repoDir: string = REPO_ROOT): DriftResult | null {
   const check = checkInstalledPackages(repoDir);
   if (check.state === 'unknown') {
     logger.warn(`dependency drift not checked: ${check.reason}`);
     return null;
   }
-  if (check.state === 'match') return { drifted: false, fingerprint: '', summary: '' };
+  if (check.state === 'match') return NO_DRIFT;
 
-  const { problems } = check;
-  const fingerprint = crypto.createHash('sha256').update(problems.join('\n')).digest('hex').slice(0, 12);
-  const summary = `${problems.length} difference${problems.length === 1 ? '' : 's'}: ` +
-                  problems.slice(0, 5).map((problem) => cleanText(problem)).join('; ') +
-                  (problems.length > 5 ? ` ... (+${problems.length - 5} more)` : '');
-  return { drifted: true, fingerprint, summary };
+  const packages = check.differences.filter(({ development }) => !development);
+  if (check.install.length === 0 && packages.length === 0) return NO_DRIFT;
+  return {
+    drifted: true,
+    fingerprint: fingerprintOf(problemLines({ ...check, differences: packages }).join('\n')),
+    previousFingerprint: fingerprintOf(problemLines(check).join('\n')),
+    alert: (context, seen) => packagesAlert(context, {
+      install: check.install.map(({ kind }) => kind),
+      packages,
+      counts: countByMeaning(packages),
+    }, seen),
+  };
 }
 
 // Compare the Node running this with the pin. Returns null when that cannot be
 // judged, which leaves any earlier report standing rather than clearing it.
 export function detectNodeDrift(
-  repoDir: string = path.resolve(import.meta.dirname, '..'),
+  repoDir: string = REPO_ROOT,
   running: string = process.versions.node,
 ): DriftResult | null {
   const check = checkNodePin(repoDir, running);
@@ -373,15 +423,22 @@ export function detectNodeDrift(
     logger.warn(`Node drift not checked: ${check.reason}`);
     return null;
   }
-  if (check.state === 'match') return { drifted: false, fingerprint: '', summary: '' };
+  if (check.state === 'match') return NO_DRIFT;
 
-  const fingerprint = crypto.createHash('sha256').update(`${check.running} ${check.pin}`).digest('hex').slice(0, 12);
   return {
     drifted: true,
-    fingerprint,
-    summary: `Node is ${check.running}, ${check.direction} than the ${check.pin} in ${NODE_PIN_FILE}`,
+    fingerprint: fingerprintOf(`${check.running} ${check.pin}`),
+    alert: (context, seen) => nodeAlert(context, check, seen),
   };
 }
+
+// The kind of alert each git operation's failure sends. The operation's name is
+// also part of the stored fingerprint.
+const GIT_ALERTS = {
+  'git pull --ff-only': 'git-pull',
+  'git pull --rebase --autostash': 'git-rebase',
+  'git push': 'git-push',
+} as const satisfies Record<string, GitAlertKind>;
 
 // Handle a git operation outcome: if it failed, LOW-notify (rate-limited
 // per fingerprint of the failure message) so persistent SSH / network / auth
@@ -389,23 +446,20 @@ export function detectNodeDrift(
 // we were previously in a failure state, clear the state - resolution is
 // silent (no dedicated "recovered" ntfy for git; that pattern is reserved
 // for the main mirror-failure escalation ladder).
-async function handleGitOpOutcome(state: NotifyState, outcome: GitOpResult): Promise<void> {
+export async function handleGitOpOutcome(state: NotifyState, outcome: GitOpResult): Promise<void> {
   if (outcome.success) {
     if (state.lastGitFailureFingerprint) {
       logger.info('git operation recovered; clearing failure state.');
       state.lastGitFailureFingerprint = undefined;
       state.lastGitFailureNotifiedAt = undefined;
+      state.lastGitFailureFirstSeenAt = undefined;
       state.lastGitFailureMessage = undefined;
     }
     return;
   }
 
   const message = outcome.message ?? '(no error message)';
-  const fingerprint = crypto
-    .createHash('sha256')
-    .update(`${outcome.op}\n${message}`)
-    .digest('hex')
-    .slice(0, 12);
+  const fingerprint = fingerprintOf(`${outcome.op}\n${message}`);
 
   // Same decision shape as drift: notify if new fingerprint OR 24h has
   // passed since the last notify of this same fingerprint.
@@ -420,12 +474,10 @@ async function handleGitOpOutcome(state: NotifyState, outcome: GitOpResult): Pro
     return;
   }
 
-  await ntfy(
-    'low',
-    `Git operation failing: ${outcome.op}`,
-    `${message}. The runner continues with local state; investigate on the LXC ` +
-    `(${lxcServiceCommand(outcome.op)}).`,
-  );
+  if (state.lastGitFailureFingerprint !== fingerprint) state.lastGitFailureFirstSeenAt = new Date().toISOString();
+  const seen = storedTime(state.lastGitFailureFirstSeenAt);
+  const kind = GIT_ALERTS[outcome.op];
+  await ntfy(kind, (context) => gitAlert(context, kind, summariseGitError(message), seen));
   state.lastGitFailureFingerprint = fingerprint;
   state.lastGitFailureNotifiedAt = new Date().toISOString();
   state.lastGitFailureMessage = message;
@@ -443,9 +495,16 @@ export function shouldNotifyGitFailure(
     return { notify: true, reason: 'new or changed failure' };
   }
   if (!lastNotifiedAt) return { notify: true, reason: 'no prior notify recorded' };
-  const hoursAgo = (now.getTime() - new Date(lastNotifiedAt).getTime()) / 3_600_000;
+  const hoursAgo = hoursSince(lastNotifiedAt, now);
   if (hoursAgo >= 24) return { notify: true, reason: `${hoursAgo.toFixed(1)}h since last notify` };
   return { notify: false, reason: `same failure, notified ${hoursAgo.toFixed(1)}h ago (< 24h)` };
+}
+
+// A stored time that cannot be read is taken as long ago: it would otherwise
+// silence its alert for ever.
+function hoursSince(stored: string, now: Date): number {
+  const hours = (now.getTime() - new Date(stored).getTime()) / 3_600_000;
+  return Number.isNaN(hours) ? Number.POSITIVE_INFINITY : hours;
 }
 
 // Pure decision helper for drift-notification rate-limiting. Testable
@@ -453,7 +512,7 @@ export function shouldNotifyGitFailure(
 // state and the persisted last-notified state, decides whether to
 // notify now.
 export function shouldNotifyDrift(
-  drift: DriftResult,
+  drift: { drifted: boolean; fingerprint: string },
   lastFingerprint: string | undefined,
   lastNotifiedAt: string | undefined,
   now: Date,
@@ -463,47 +522,36 @@ export function shouldNotifyDrift(
     return { notify: true, reason: 'new or changed drift state' };
   }
   if (!lastNotifiedAt) return { notify: true, reason: 'no prior notify recorded' };
-  const hoursAgo = (now.getTime() - new Date(lastNotifiedAt).getTime()) / 3_600_000;
+  const hoursAgo = hoursSince(lastNotifiedAt, now);
   if (hoursAgo >= 24) return { notify: true, reason: `${hoursAgo.toFixed(1)}h since last notify` };
   return { notify: false, reason: `same drift, notified ${hoursAgo.toFixed(1)}h ago (< 24h)` };
 }
 
-// A summary quotes file names and versions from the host, so it is cleaned and
-// cut to this length before it reaches the log or a notification.
-const MAX_DRIFT_SUMMARY = 1000;
-
-// Where each kind of drift keeps its state, and what it tells the operator.
+// Where each kind of drift keeps its state, and the alert it sends.
 const DRIFT_KINDS = {
   'systemd': {
     fpField: 'lastSystemdDriftFingerprint',
     tsField: 'lastSystemdDriftNotifiedAt',
-    title: 'Systemd units on LXC differ from repo',
-    body: (summary: string) =>
-      `Files differ: ${summary}. ` +
-      `To reconcile, on the LXC as root: ` +
-      `sudo bash /opt/amateur-callsigns-file-watch/docs/setup/update-service.sh`,
+    seenField: 'lastSystemdDriftFirstSeenAt',
+    alert: 'service-files',
   },
   'working-tree': {
     fpField: 'lastWorkingTreeDriftFingerprint',
     tsField: 'lastWorkingTreeDriftNotifiedAt',
-    title: 'LXC has unstaged local changes',
-    body: (summary: string) =>
-      `Working tree has unstaged changes: ${summary}. ` +
-      `Investigate on the LXC: ${lxcServiceCommand('git status')}`,
+    seenField: 'lastWorkingTreeDriftFirstSeenAt',
+    alert: 'local-changes',
   },
   'dependencies': {
     fpField: 'lastDependencyDriftFingerprint',
     tsField: 'lastDependencyDriftNotifiedAt',
-    title: 'Installed packages on LXC differ from the lockfile',
-    body: (summary: string) =>
-      `${summary}. The mirror keeps running on what is installed. ${WHAT_TO_DO}`,
+    seenField: 'lastDependencyDriftFirstSeenAt',
+    alert: 'packages',
   },
   'node': {
     fpField: 'lastNodeDriftFingerprint',
     tsField: 'lastNodeDriftNotifiedAt',
-    title: 'Node on LXC differs from the pinned version',
-    body: (summary: string) =>
-      `${summary}. The mirror keeps running on what is installed. ${WHAT_TO_DO}`,
+    seenField: 'lastNodeDriftFirstSeenAt',
+    alert: 'node',
   },
 } as const;
 
@@ -514,7 +562,7 @@ export async function handleDrift(
   drift: DriftResult | null,
   kind: keyof typeof DRIFT_KINDS,
 ): Promise<void> {
-  const { fpField, tsField, title, body } = DRIFT_KINDS[kind];
+  const { fpField, tsField, seenField, alert } = DRIFT_KINDS[kind];
 
   if (!drift) return;   // check doesn't apply on this host
 
@@ -524,8 +572,14 @@ export async function handleDrift(
       logger.info(`${kind} drift resolved; clearing state.`);
       state[fpField] = undefined;
       state[tsField] = undefined;
+      state[seenField] = undefined;
     }
     return;
+  }
+
+  // The same state under an earlier version's name is not a new one.
+  if (drift.previousFingerprint !== undefined && state[fpField] === drift.previousFingerprint) {
+    state[fpField] = drift.fingerprint;
   }
 
   const decision = shouldNotifyDrift(drift, state[fpField], state[tsField], new Date());
@@ -534,7 +588,9 @@ export async function handleDrift(
     return;
   }
 
-  await ntfy('low', title, body(cleanText(drift.summary, MAX_DRIFT_SUMMARY)));
+  if (state[fpField] !== drift.fingerprint) state[seenField] = new Date().toISOString();
+  const seen = storedTime(state[seenField]);
+  await ntfy(alert, (context) => drift.alert(context, seen));
   state[fpField] = drift.fingerprint;
   state[tsField] = new Date().toISOString();
 }
@@ -561,7 +617,7 @@ interface GitResult {
 // exception message) so downstream code can compose notifications and
 // fingerprint the failure state.
 interface GitOpResult {
-  op: string;
+  op: keyof typeof GIT_ALERTS;
   success: boolean;
   message?: string;
 }
@@ -780,7 +836,7 @@ export function detectHeldPublications(): HeldPublications | null {
 
 type HeldReminderDecision =
   | { notify: false; reason: string }
-  | { notify: true; priority: NtfyPriority; reason: string };
+  | { notify: true; priority: AlertPriority; reason: string };
 
 export function decideHeldReminder(
   held: HeldPublications | null,
@@ -811,29 +867,7 @@ export function decideHeldReminder(
   };
 }
 
-function plural(n: number, unit: string): string {
-  return `${n} ${unit}${n === 1 ? '' : 's'}`;
-}
-
-export function composeHeldReminder(held: SomethingHeld, now: Date): { title: string; body: string } {
-  const totalHours = Math.floor((now.getTime() - held.oldestAuthoredAt.getTime()) / 3_600_000);
-  const days = Math.floor(totalHours / 24);
-  const hours = totalHours % 24;
-  const wait = hours === 0 ? plural(days, 'day') : `${plural(days, 'day')} ${plural(hours, 'hour')}`;
-
-  const title = held.count === 1
-    ? `Ofcom publication not on main after ${plural(days, 'day')}`
-    : `${held.count} Ofcom publications not on main, the oldest after ${plural(days, 'day')}`;
-  const lines = [
-    `"${held.oldestSubject}" was fetched ${wait} ago and has not reached main, so the site does not show it.`,
-    'Look at its data pull request: its checks may be failing, or auto-merge may never have been enabled.',
-  ];
-  if (held.count > 1) lines.push(`${held.count} publications are waiting; that one is the oldest.`);
-  lines.push(`This repeats every ${HELD_REMINDER_INTERVAL_HOURS} hours until the host's commits are on main.`);
-  return { title, body: lines.join('\n') };
-}
-
-async function handleHeldPublications(state: NotifyState, held: HeldPublications | null, now: Date): Promise<void> {
+export async function handleHeldPublications(state: NotifyState, held: HeldPublications | null, now: Date): Promise<void> {
   if (held !== null && !isSomethingHeld(held) && state.lastHeldPublicationRemindedAt) {
     logger.info('held publication reached main; clearing reminder state.');
     state.lastHeldPublicationRemindedAt = undefined;
@@ -845,8 +879,8 @@ async function handleHeldPublications(state: NotifyState, held: HeldPublications
     return;
   }
 
-  const message = composeHeldReminder(held, now);
-  await ntfy(decision.priority, message.title, message.body);
+  const { priority } = decision;
+  await ntfy('held', (context) => heldAlert({ ...context, now }, held, HELD_REMINDER_INTERVAL_HOURS, priority));
   state.lastHeldPublicationRemindedAt = now.toISOString();
 }
 
@@ -854,63 +888,51 @@ async function handleHeldPublications(state: NotifyState, held: HeldPublications
 // Failure handling and escalation
 //
 
-async function handleFailure(state: NotifyState, err: Error): Promise<void> {
+export async function handleFailure(state: NotifyState, err: Error): Promise<void> {
   state.consecutiveFailures += 1;
   state.lastErrorMessage = errorMessage(err);
   const failures = state.consecutiveFailures;
+  const kind = failureKind(failures);
 
-  const shouldNotifyAgain = (): boolean => {
-    if (!state.lastErrorNotifiedAt) return true;
-    const hoursAgo = (Date.now() - new Date(state.lastErrorNotifiedAt).getTime()) / 3_600_000;
-    return hoursAgo >= 24;
-  };
+  // Beyond the escalation ladder, a persistent failure reminds at most once/24h.
+  if (kind === 'run-still-failing' && state.lastErrorNotifiedAt && hoursSince(state.lastErrorNotifiedAt, new Date()) < 24) return;
 
-  if (failures === 1) {
-    await ntfy('low', 'Ofcom mirror hiccup', `Transient failure: ${errorMessage(err)}`);
-    state.lastErrorNotifiedAt = new Date().toISOString();
-  } else if (failures === 2) {
-    await ntfy('default', 'Ofcom mirror still failing', `Second consecutive failure: ${errorMessage(err)}`);
-    state.lastErrorNotifiedAt = new Date().toISOString();
-  } else if (failures === 3) {
-    await ntfy('high', 'Ofcom mirror broken', `Third consecutive failure - needs intervention: ${errorMessage(err)}`);
-    state.lastErrorNotifiedAt = new Date().toISOString();
-  } else if (shouldNotifyAgain()) {
-    // Persistent failure beyond the escalation ladder - remind at most once/24h.
-    await ntfy('high', 'Ofcom mirror still broken', `${failures} consecutive failures. Most recent: ${errorMessage(err)}`);
-    state.lastErrorNotifiedAt = new Date().toISOString();
-  }
+  const lastSuccess = storedTime(state.lastSuccessAt);
+  await ntfy(kind, (context) => runFailedAlert(context, { failures, reason: errorMessage(err), lastSuccess }));
+  state.lastErrorNotifiedAt = new Date().toISOString();
 }
 
-async function handleSuccess(state: NotifyState, result: ProcessResult, git: GitResult): Promise<void> {
-  const previouslyFailingCount = state.consecutiveFailures;
+export async function handleSuccess(state: NotifyState, result: ProcessResult, git: GitResult): Promise<void> {
+  const failures = state.consecutiveFailures;
+  const lastSuccess = storedTime(state.lastSuccessAt);
   state.consecutiveFailures = 0;
   state.lastSuccessAt = new Date().toISOString();
 
-  if (previouslyFailingCount > 0) {
-    await ntfy('high', 'Ofcom mirror recovered',
-      `Back online after ${previouslyFailingCount} consecutive failure${previouslyFailingCount === 1 ? '' : 's'}.`);
+  if (failures > 0) {
+    await ntfy('recovered', (context) => recoveredAlert(context, { failures, lastSuccess }));
   }
 
   if (result.wasNewArchiveEntry) {
-    const body = composeUpdateBody(result, git);
-    await ntfy('high', `Ofcom callsigns updated (${result.ofcomReportedUpdate ?? result.archiveKey})`, body);
+    const d = result.diffSummary;
+    await ntfy('new-data', (context) => newDataAlert(context, {
+      archiveKey: result.archiveKey,
+      ofcomDate: result.ofcomReportedUpdate,
+      records: result.recordCount,
+      changes: d?.previousArchiveKey === undefined ? undefined : {
+        since: d.previousArchiveKey,
+        added: d.added ?? 0,
+        removed: d.removed ?? 0,
+        changed: d.fieldChanged ?? 0,
+        examplesAdded: d.sampleAdded ?? [],
+      },
+      landing: git.pushed ? 'pushed' : git.committed ? 'push-failed' : 'not-committed',
+    }));
   }
 }
 
-function composeUpdateBody(result: ProcessResult, git: GitResult): string {
-  const lines: string[] = [];
-  lines.push(`Archive key: ${result.archiveKey}`);
-  lines.push(`Records: ${result.recordCount.toLocaleString('en-GB')}`);
-  const d = result.diffSummary;
-  if (d && d.previousArchiveKey) {
-    lines.push(`Diff vs ${d.previousArchiveKey}: ${d.added ?? 0} added, ${d.removed ?? 0} removed, ${d.fieldChanged ?? 0} field-changed`);
-    if (d.sampleAdded && d.sampleAdded.length > 0) lines.push(`Added examples: ${d.sampleAdded.join(', ')}`);
-    if (d.sampleRemoved && d.sampleRemoved.length > 0) lines.push(`Removed examples: ${d.sampleRemoved.join(', ')}`);
-  }
-  if (!git.pushed && git.committed) {
-    lines.push(`(Committed locally but push failed${git.pushError ? `: ${git.pushError}` : ''}.)`);
-  }
-  return lines.join('\n');
+export async function handleSilentChange(state: NotifyState, version: string | undefined): Promise<void> {
+  await ntfy('changed-silently', (context) => changedSilentlyAlert(context, version));
+  state.lastKnownVVerifiedAt = new Date().toISOString();
 }
 
 //
@@ -931,9 +953,7 @@ async function runTick(state: NotifyState, windowId: string): Promise<void> {
   // re-verifying at the next tick), then bail out of the tick without
   // touching git or invoking process.
   if (scrape.action === 'anomaly-detected') {
-    await ntfy('high', 'Ofcom cache-buster anomaly',
-      scrape.anomalyMessage ?? 'Ofcom republished content under an unchanged ?v= - manual review needed.');
-    state.lastKnownVVerifiedAt = new Date().toISOString();
+    await handleSilentChange(state, scrape.currentV);
     state.lastRunWindowId = windowId;
     return;
   }

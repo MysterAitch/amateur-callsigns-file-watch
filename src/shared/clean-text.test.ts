@@ -26,4 +26,8 @@ describe('cleanText', { tags: ['unit'] }, () => {
     expect(cleanText('x'.repeat(201))).toBe(`${'x'.repeat(200)}...`);
     expect(cleanText('abcdef', 3)).toBe('abc...');
   });
+
+  it('CleanText_WhenTheCutFallsInsideACharacter_LeavesNoHalfOfIt', () => {
+    expect(cleanText(`ab${String.fromCodePoint(0x1f4fb)}cd`, 3)).toBe('ab...');
+  });
 });

@@ -302,17 +302,30 @@ The script also drops down to the service user for the initial `git pull`, so ro
 
 ### 8. Check the host and install updates
 
-Logged in as root, `mirror` runs a command in the checkout as the service user. It is installed by the host's own configuration, root-owned and outside the checkout, and gives the command a terminal of its own and a cleared environment. On a host without it, paste the function from step 2. Root itself should not run git, npm, or node there.
+Come here from an alert? It leads to the heading for what it reports, below; do these first.
+
+1. **Which machine.** The alert's title ends with its name. The steps here are for that machine.
+2. **Log in to it as root**, the way you usually reach it: over SSH from a network it is on, or from the console of the machine that hosts it.
+3. **Run the status command**, and check that it shows what the alert said:
+
+   ```bash
+   mirror node src/host-status.ts
+   ```
+
+4. **Then follow the heading** the alert led to. Where one says no fetch window may be open, the status command says whether one is, and when the next opens.
+
+Logged in as root, `mirror` runs a command in the checkout as the service user. It is installed by the host's own configuration, root-owned and outside the checkout, and gives the command a terminal of its own and a cleared environment. On a host without it, paste the function from step 2. Root itself should not run git, npm, or node there. Two more that are safe at any time:
 
 ```bash
-mirror node src/host-status.ts    # the status command
 mirror git status -sb
 mirror npm ls
 ```
 
 **The status command** prints the checkout and commit, the fetch windows and the time zone they are in, the last tick and runs, Node and npm versions and whether that Node is the pinned one, and whether the installed packages match the lock and belong to the service user. It can be run at any time, including during a tick: it only reads files, so it never contacts Ofcom, notifies anybody, or writes anything, and it works with `node_modules` missing. It refuses to run as root. It states facts only: take commands for root from this page as published rather than from what the host prints or sends, because the service user can change the code that writes it. That user can change the facts it states, too.
 
-**Installing packages.** Dependency updates merged to `main` reach the checkout on the next tick, and nothing installs them. A LOW notification says when there is something to install. With no fetch window open (the status command says), one line at a time:
+#### Install packages
+
+Dependency updates merged to `main` reach the checkout on the next tick, and nothing installs them. A LOW notification says when a package the mirror uses is to be installed. Development packages, which the mirror does not use, send no notification: the status command counts them, and they are installed along with the rest. With no fetch window open (the status command says), one line at a time:
 
 ```bash
 systemctl stop amateur-callsigns-mirror.timer
@@ -332,7 +345,9 @@ mirror rm -rf .install-previous                       # once the new packages ar
 - "Directory not empty" from the first `mirror` line means `.install-previous` is left from an earlier install, and nothing was changed. Remove it as above, and try again. If there is no `node_modules` to set aside, run `mirror npm ci` alone.
 - If the login is lost part way: log in, and, if the status command says `node_modules` is missing or an install did not finish, `mirror rm -rf node_modules` and `mirror mv -T .install-previous node_modules`. Then start the timer.
 
-**Installing Node.** A LOW notification says when the running Node is older or newer than the version in `.nvmrc`. The host's configuration management installs the pinned version, with the timer stopped. By hand, with no fetch window open, and X.Y.Z being the version in `.nvmrc` on `main`, read on GitHub:
+#### Install Node
+
+A LOW notification says when the running Node is older or newer than the version in `.nvmrc`. The host's configuration management installs the pinned version, with the timer stopped, so there is normally nothing to do. The alert does not know whether the version is a security release: if it is, the pull request that pinned it has a comment saying so. By hand, with no fetch window open, and X.Y.Z being the version in `.nvmrc` on `main`, read on GitHub:
 
 ```bash
 systemctl stop amateur-callsigns-mirror.timer
@@ -351,7 +366,45 @@ mirror node src/host-status.ts
 
 If it does not say "loaded", install the version that was there before (`/var/log/apt/history.log` names it) in the same way, and start the timer either way.
 
-**The time zone.** The slots are read in the host's local time, so the status command warns when that is not Europe/London. To set it: `timedatectl set-timezone Europe/London`.
+#### Local changes in the checkout
+
+Something other than the mirror changed or added files. `mirror git status` lists them, and `mirror git diff` shows what changed. The usual causes are an edit made on the host and a fetch that stopped part way. Keep a copy of anything that matters before undoing it: a new directory under `archive/` is a publication that was never committed, and may be the only copy of it.
+
+#### Git is failing
+
+The status command shows the commit, and `mirror git status -sb` how far it is from GitHub's.
+
+- **Pull.** "Not possible to fast-forward" is expected while a publication waits to be merged and `main` has moved: merge its pull request, and it clears on the next tick. Anything about access or the key: `mirror ssh -T git@github.com` (step 3). Otherwise see whether it comes back tomorrow; it is tried on every tick.
+- **Rebase.** A rebase left part way shows in `mirror git status`, and `mirror git rebase --abort` undoes it.
+- **Push.** The publication is committed on the host and is not pushed again until the next one. To push it, with the date being the name of its directory under `archive/`:
+
+  ```bash
+  mirror git push origin HEAD:refs/heads/data/YYYY-MM-DD
+  ```
+
+#### A run is failing
+
+A run checks Ofcom's page, and downloads, checks, archives, commits, and pushes what is new. It is tried on every tick while a window is open, so three failures can come within a quarter of an hour. The alert gives the reason, and the status command the latest one. What the runner did at the time, as root:
+
+```bash
+journalctl -u amateur-callsigns-mirror.service --since today
+```
+
+- **A challenge page, or a file suspiciously small:** Ofcom's site refused the host, or sent something else. Open its page in a browser from the same network. If that works, wait for the next window.
+- **No link found, more than one, or missing columns:** Ofcom changed the page or the file, and the code needs changing to match. [Open an issue](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues).
+- **A record count regression:** the file has less than half the records of the one before, and was refused. Compare the two by hand.
+
+#### A publication is not live
+
+It was fetched and committed on the host, and is not on `main`. Look at the [open pull requests](https://github.com/MysterAitch/amateur-callsigns-file-watch/pulls) for a `data/` branch: a check may be failing, or auto-merge may never have been enabled. If there is no pull request, look for the branch; if there is no branch either, push it as under *Git is failing*.
+
+#### Ofcom changed its file silently
+
+The file's contents changed and its `?v=` number did not, so the mirror kept the last good file and refused the new one. It checks again each week and refuses again, until the number changes. Download the file from Ofcom's page, compare it with `latest-raw.csv`, and [open an issue](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues) with what differs: nothing accepts the new file automatically.
+
+#### The time zone
+
+The slots are read in the host's local time, so the status command warns when that is not Europe/London. To set it: `timedatectl set-timezone Europe/London`.
 
 Watch fires live, as root:
 
@@ -363,13 +416,28 @@ Every 5 minutes you should see either a "not within any scheduled window" skip (
 
 ### Notifications
 
-Priorities used by the orchestrator:
+Every alert's title ends "on" and the machine's name. Its text says what happened, what it means now, and what to do by when, and tapping it opens the page linked here. It gives no commands, because the service user can change what it says. LOW, DEFAULT, and HIGH are ntfy's priorities 2, 3, and 4.
 
-- **HIGH** (priority 4): new publication landed; runner recovered from a failure streak; runner has failed 3 consecutive times; ongoing failure re-notify (rate-limited to 24h); systemd-level failure (via the `OnFailure=` sibling unit — catches transpiler-startup crashes and hangs that the runner cannot notify itself about).
-- **DEFAULT** (priority 3): second consecutive failure.
-- **LOW** (priority 2): first consecutive failure (transient blip); systemd unit drift (repo units differ from deployed); working-tree drift (unstaged changes); dependency drift (installed packages differ from `package-lock.json`); Node drift (the running Node is not the version in `.nvmrc`); persistent git operation failure (pull, rebase, push).
+| Title | What it means | What to do | How urgent |
+|---|---|---|---|
+| New Ofcom data DATE | Ofcom published, and the host archived it. | Nothing, unless the text says it did not reach GitHub: [the pull requests](https://github.com/MysterAitch/amateur-callsigns-file-watch/pulls) | HIGH: news. |
+| Publication not live, day N | A publication has waited a day or more to be merged. | [Find its pull request](#a-publication-is-not-live) | DEFAULT, then HIGH: within two days, then today. Repeats. |
+| Ofcom file changed silently | The file changed and its version number did not; the change was refused. | [Compare the two](#ofcom-changed-its-file-silently) | HIGH: within the week. |
+| Mirror run failed once | One run failed. | Nothing yet; if it goes on, [find out why](#a-run-is-failing) | LOW: it is tried again. |
+| Mirror run failed twice | Two runs in a row failed. | Nothing yet; if it goes on, [find out why](#a-run-is-failing) | DEFAULT: it is tried again. |
+| Mirror run failed 3 times | Three runs in a row failed. | [Find out why](#a-run-is-failing) | HIGH: today. |
+| Mirror run still failing | It has gone on failing. At most daily. | [Find out why](#a-run-is-failing) | HIGH: today. |
+| Mirror working again | A run worked after one or more that failed. | Nothing; [what may have been wrong](#a-run-is-failing) | HIGH: news. |
+| Git pull failing | Changes merged on GitHub are not reaching the host. | [Look if it repeats](#git-is-failing) | LOW: tomorrow. |
+| Git rebase failing | A publication could not be put on top of the latest `main`. | [Look at the checkout](#git-is-failing) | LOW: today. |
+| Git push failing | A publication is saved on the host and is not on GitHub. | [Push it](#git-is-failing) | LOW: today. |
+| Package install needed | A package the mirror uses is not the one in `package-lock.json`, or an install is missing or unfinished. | [Install the packages](#install-packages) | LOW: when convenient, or before the next fetch if the text says the mirror may fail. |
+| Wrong Node version | The running Node is not the version in `.nvmrc`. | Nothing the first day; if it repeats, [install Node](#install-node) | LOW: tomorrow. |
+| Service files out of date | The systemd files on the host are not the ones in the repository. | [Reinstall them](#7-install-and-later-update-systemd-units) | LOW: when convenient. |
+| Unexpected local changes | Files in the checkout were changed or added by something else. | [Find out where they came from](#local-changes-in-the-checkout) | LOW: when convenient. |
+| Ofcom mirror systemd failure | A tick crashed or hung before it could say so itself. Sent by the `OnFailure=` sibling unit. | [Find out why](#a-run-is-failing) | HIGH: today. |
 
-A publication that has been fetched but has not reached `main` has its own repeating reminder: silent at first (the landing itself is announced at HIGH), then DEFAULT, then HIGH, repeating until the host's commits are on `main`. The waits are named constants beside `detectHeldPublications` in `src/scheduled-run.ts`.
+The waits before a publication's reminders are named constants beside `detectHeldPublications` in `src/scheduled-run.ts`. Differences in development packages send nothing: the mirror runs none of them, and the status command counts them.
 
 Drift and git-failure notifications are fingerprinted and rate-limited to at most one per 24h per unique state, and clear automatically when the underlying issue resolves.
 
