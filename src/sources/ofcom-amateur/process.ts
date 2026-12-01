@@ -38,6 +38,19 @@ interface CsvRecord {
 }
 
 /**
+ * The sorted derivative's bytes: a header row from the first record's keys, LF
+ * line endings, minimal quoting. No record_delimiter is passed, so the library
+ * default applies, under which a field holding a bare CR or LF is quoted; the
+ * committed derivative has no such field, so its bytes do not depend on that.
+ */
+export function renderSortedCsv(records: CsvRecord[]): string {
+  return stringify(records, {
+    header: true,
+    columns: Object.keys(records[0]),
+  });
+}
+
+/**
  * Given a raw CSV staged at FILES.originalRawCsvFile plus the sidecar download
  * metadata (URL, ?v=, Ofcom-reported date), materialise the archive entry
  * (raw.csv + raw-sorted.csv + meta.json) and refresh the repo-root `latest-*` pointers.
@@ -93,10 +106,7 @@ async function processStagedCsv(downloadMetadata: CsvDownloadMetadata | null): P
   const sortedRecords = [...records].sort((a, b) =>
     String(a[sortColumn] ?? '').toLowerCase().localeCompare(String(b[sortColumn] ?? '').toLowerCase())
   );
-  const sortedContent = stringify(sortedRecords, {
-    header: true,
-    columns: Object.keys(records[0]),
-  });
+  const sortedContent = renderSortedCsv(sortedRecords);
 
   // Idempotence check first (cheap - only hashes existing archive entries). If
   // the current content is already archived, short-circuit before the more
