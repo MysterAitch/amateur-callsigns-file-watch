@@ -147,6 +147,8 @@ export function recoverPackages(root: string, options: RecoveryOptions): number 
   }
   state.lastPackageInstallOutcome = 'failed';
   saveState(stateFile, state);
-  log(`Packages not installed (${outcome.failure}); the old packages were ${outcome.restored ? '' : 'not '}put back.`);
+  log(`Packages not installed (${outcome.failure}); ${outcome.restored
+    ? 'node_modules is as it was before the install'
+    : 'what was in node_modules before could not be put back'}.`);
   return EXIT_NOT_RECOVERED;
 }

@@ -53,6 +53,17 @@ const RESOLUTIONS_SHOWN = `
   } });
 `;
 
+// Every form of import a module can make, in either quote: from-imports and
+// re-exports (2), bare imports (4), and dynamic imports (6). One preceded by a
+// quote is inside a string, as the load check's text is, and is not an import.
+const IMPORT = /(?<![\w"'`.])(?:import|export)\s[^;]*?\bfrom\s*(["'])([^"']+)\1|(?<![\w"'`.])import\s*(["'])([^"']+)\3|(?<![\w"'`.])import\s*\(\s*(["'`])([^"'`]+)\5\s*\)/g;
+
+// A module's text without its comments, which describe imports in prose.
+function importsIn(file: string): string[] {
+  const code = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+  return [...code.matchAll(IMPORT)].map((match) => (match[6] === undefined ? match[2] ?? match[4] : `import(${match[6]})`));
+}
+
 // A package check that loads and then fails.
 const BROKEN_PACKAGE_CHECK = `
   export function checkInstalledPackages() { throw new Error('broken check'); }
@@ -86,6 +97,8 @@ interface TickOptions {
   npm?: FakeNpmMode;
   env?: Record<string, string>;
   showResolutions?: boolean;
+  // False for a checkout that finds packages only in its own node_modules.
+  realPackages?: boolean;
 }
 
 function tick(options: TickOptions = {}): { status: number | null; output: string; stdout: string; zone: string; state: Record<string, unknown> } {
@@ -102,7 +115,7 @@ function tick(options: TickOptions = {}): { status: number | null; output: strin
     process.execPath,
     [
       '--import', asDataUrl(NO_CONNECTIONS),
-      '--import', asDataUrl(PACKAGES_FROM_THE_REAL_INSTALL),
+      ...(options.realPackages === false ? [] : ['--import', asDataUrl(PACKAGES_FROM_THE_REAL_INSTALL)]),
       ...(options.showResolutions === true ? ['--import', asDataUrl(RESOLUTIONS_SHOWN)] : []),
       TIMER_FILE,
     ],
@@ -223,7 +236,7 @@ describe('a whole scheduled tick', { tags: ['unit'] }, () => {
     pullCodeNeedingANewPackage();
     const first = tick({ npm: 'fail' });
     expect(first.status, first.output).toBe(1);
-    expect(first.output).toContain('Packages not installed (npm-failed); the old packages were put back.');
+    expect(first.output).toContain('Packages not installed (npm-failed); node_modules is as it was before the install.');
     expect(installedVersion(path.join(checkout, 'node_modules/fake-new-pkg/package.json'))).toBeNull();
 
     const second = tick({ npm: 'install' });
@@ -443,16 +456,36 @@ describe('a whole scheduled tick', { tags: ['unit'] }, () => {
     expect(fs.readFileSync(path.join(REPO_ROOT, 'README.md'), 'utf8')).toContain(`mirror node -e "${documentedLoadCheck()}"`);
   });
 
-  // What lets the entry point start when the packages are what is broken. Its
-  // static imports are followed; the run itself is loaded dynamically, and
-  // separately.
+  // What lets the entry point start when the packages are what is broken, shown
+  // by effect: in a checkout with no node_modules at all, it must get as far as
+  // its own logging and recovery, which a package import anywhere beneath it
+  // would stop with ERR_MODULE_NOT_FOUND before either.
+  it('TimerEntryPoint_WithNoPackagesInstalledAtAll_StartsAndTriesToInstallThem', () => {
+    fs.rmSync(path.join(checkout, 'node_modules'), { recursive: true, force: true });
+    const run = tick({ npm: 'fail', realPackages: false });
+    expect(run.output).toMatch(/\[WARNING\] The run's code did not load: Error \[ERR_MODULE_NOT_FOUND\]: Cannot find package '[^']+' imported from .*src[\\/](?:scheduled-run|shared[\\/]load-env|sources)/);
+    expect(run.output).toContain('Installing the packages package-lock.json names');
+    expect(run.output).toContain('Packages not installed (npm-failed)');
+    expect(npmRuns()).toBe(1);
+    expect(run.status).toBe(1);
+  });
+
+  // The same, read from the source, so that a failure names the import. Every
+  // form: either quote, re-exports, and dynamic imports. The one dynamic import
+  // allowed is the entry point's own, of the run; text that is code for another
+  // process (the load check's) is not an import.
   it('TimerEntryPoint_BeforeLoadingTheRun_ImportsNothingButNodesOwnModules', () => {
     const modules = new Set<string>();
     const packages = new Set<string>();
+    const dynamic: string[] = [];
     const visit = (file: string): void => {
       if (modules.has(file)) return;
       modules.add(file);
-      for (const [, specifier] of fs.readFileSync(file, 'utf8').matchAll(/^(?!import type|export type)(?:import\s[^'";]*?from\s|import\s|export\s[^'";]*?from\s)'([^']+)'/gm)) {
+      for (const specifier of importsIn(file)) {
+        if (specifier.startsWith('import(')) {
+          dynamic.push(`${path.relative(REPO_ROOT, file).replaceAll('\\', '/')} ${specifier}`);
+          continue;
+        }
         if (specifier.startsWith('.')) visit(path.resolve(path.dirname(file), specifier));
         else if (!isBuiltin(specifier)) packages.add(specifier);
       }
@@ -463,6 +496,28 @@ describe('a whole scheduled tick', { tags: ['unit'] }, () => {
     ]));
     expect([...modules].some((file) => file.endsWith('scheduled-run.ts'))).toBe(false);
     expect([...packages]).toEqual([]);
+    // Distinct: the entry point names the run twice, once as a type.
+    expect([...new Set(dynamic)]).toEqual(['src/scheduled-tick.ts import(./scheduled-run.ts)']);
+  });
+
+  it('ImportScan_GivenEveryFormOfImport_FindsEachOne', () => {
+    const probe = fs.mkdtempSync(path.join(os.tmpdir(), 'import-scan-'));
+    try {
+      fs.writeFileSync(path.join(probe, 'entry.ts'), [
+        'import "double-quoted";',
+        "import { a } from 'single-quoted';",
+        'import {\n  b,\n} from "multi-line";',
+        "export * from 're-exported';",
+        "export { c } from \"named-re-export\";",
+        "const later = await import('dynamic');",
+        'const text = "import(\'inside-a-string\')";',
+        '// import these from \'a-comment\'',
+        '/* export them from "a-block-comment" */',
+      ].join('\n'));
+      expect(importsIn(path.join(probe, 'entry.ts'))).toEqual(['double-quoted', 'single-quoted', 'multi-line', 're-exported', 'named-re-export', 'import(dynamic)']);
+    } finally {
+      fs.rmSync(probe, { recursive: true, force: true });
+    }
   });
 
   it('Tick_OutsideEveryWindow_OpensNoConnection', () => {
