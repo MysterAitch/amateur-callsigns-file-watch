@@ -46,7 +46,8 @@ reports/                            <- generated golden-master reports (value ca
 site/                               <- v0 GitHub Pages surface (ADR 0003), now served under /v0/: lookup, per-callsign page, statistics, explore, compare, series, datasets (+ per-class pages), forbidden suffixes, fidelity/integrity, reports, glossary, about
   v1/                               <- redesigned root surface (#921, pre-launch/noindex until #462): lookup, per-callsign evidence, history (on-this-day + timeline), anatomy, glossary, raw-data
 src/
-  scheduled-run.ts                  <- Pattern-2 orchestrator; the systemd timer's ExecStart
+  scheduled-tick.ts                 <- the systemd timer's command (npm run scheduled): installs packages the run cannot load without, then starts it
+  scheduled-run.ts                  <- Pattern-2 orchestrator
   host-status.ts                    <- read-only status command for the fetch host
   shared/                           <- source-agnostic archive, utils, FOI converters + extractor
   sources/{key}/                    <- one directory per data source; ofcom-amateur is the first
@@ -351,7 +352,9 @@ Dependency updates merged to `main` reach the checkout on the next tick, and tha
 3. The mirror's code is loaded with them, as [the load check](docs/node-version.md#the-load-check) does. If it loads, the old packages are removed, and a LOW notification, "Packages installed", names what changed. If anything fails, the old packages are put back, and a HIGH one, "Package install failed", says what failed.
 4. The tick ends there either way, and the next one starts on whatever is installed.
 
-The same lock is tried once in six hours, however that went, and a failure for it is alerted again after a day. A newer lock is tried at once. Inside a fetch window it waits, and sends nothing, until the window closes.
+The same lock is tried once in six hours, however that went, and a failure for it is alerted again after a day, or at once if the old packages may not be in place. A newer lock is tried at once. Inside a fetch window it waits, and sends nothing, until the window closes.
+
+**When the code cannot start without the new packages.** The code that needs them is already checked out while the install waits for a window to close, or has failed. Then the next tick cannot load, and its entry point (`src/scheduled-tick.ts`, which uses only Node's own modules) installs them before anything else, in the same way and whatever the window. If that works, the tick after runs as usual, and sends "Packages installed". If it does not, or cannot be tried (the reasons below; the same lock tried within the hour), the tick fails: "Ofcom mirror systemd failure" arrives, and the log says why. It tries again within the hour by itself.
 
 It installs nothing, and "Package install needed" says why, while:
 
@@ -369,7 +372,7 @@ mirror mv -T node_modules .install-previous && {
     mirror npm ci --omit=dev </dev/null || { mirror rm -rf node_modules; mirror mv -T .install-previous node_modules; }; }
 # ^ sets the old packages aside, installs, and puts the old ones back if that fails
 mirror node -e "import('./src/scheduled-run.ts').then(() => console.log('loaded'))"
-# ^ must say loaded; if not, put the old packages back as in the last point below
+# ^ must say loaded; if not, put the old packages back: the last point below
 systemctl start amateur-callsigns-mirror.timer
 systemctl is-active amateur-callsigns-mirror.timer    # must say active
 mirror node src/host-status.ts
@@ -382,7 +385,7 @@ mirror rm -rf .install-previous                       # once the new packages ar
 - This also replaces packages left root-owned by an npm run as root, which the service user cannot change in place. The last line then fails, and as root it is `rm -rf --one-file-system -- /opt/amateur-callsigns-file-watch/.install-previous`.
 - "Directory not empty" from the first `mirror` line means `.install-previous` is left from an earlier install, and nothing was changed. Remove it as above, and try again. If there is no `node_modules` to set aside, run `mirror npm ci --omit=dev` alone.
 - A `.install-next` left behind is from an automatic install that was stopped part way, and holds nothing in use: the next automatic install removes it, and `mirror rm -rf .install-next` does too.
-- If the login is lost part way, or the load check does not say loaded: log in, and, if the status command says `node_modules` is missing or an install did not finish, `mirror rm -rf node_modules` and `mirror mv -T .install-previous node_modules`. Then start the timer.
+- **Putting the old packages back.** When the load check does not say loaded, or when the login was lost part way and the status command says `node_modules` is missing or an install did not finish: `mirror rm -rf node_modules` and `mirror mv -T .install-previous node_modules`, then start the timer. (Log in again first if the login was lost.)
 
 #### Install Node
 

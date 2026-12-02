@@ -4,7 +4,7 @@ import os from 'os';
 import * as path from 'path';
 import axios from 'axios';
 import { handlePackages, UNIT_TIMEOUT_MS, type NotifyState, type PackageStep } from './scheduled-run.ts';
-import { SET_ASIDE } from './shared/host-deployment.ts';
+import { SET_ASIDE, STAGING } from './shared/host-deployment.ts';
 import { logger } from './shared/utils.ts';
 import { installedVersion as versionIn, readNpmCalls, writeFakeNpm, type FakeNpmMode } from './testing/fake-npm.ts';
 
@@ -149,7 +149,7 @@ describe('a tick installing the packages merged on GitHub', { tags: ['unit'] }, 
     expect(sent[0].title).toBe('Package install failed on mirror-one');
     expect(sent[0].click).toBe(`${README}#install-packages`);
     expect(sent[0].body).toMatch(/^An automatic install of the packages merged on GitHub failed: the installer ended with exit code 1\.\n/);
-    expect(sent[0].body).toContain('The packages it had before were put back, and the mirror still runs on them.');
+    expect(sent[0].body).toContain('The packages it had before were put back. Where the mirror\'s code needs the new ones, the next run tries again before it starts; otherwise it runs on these.');
     expect(sent[0].body).not.toMatch(/rm -rf|--force|example|_logs|callsign-data-mirror|notarget|ETARGET/);
     expect(state.lastPackageInstallOutcome).toBe('failed');
   });
@@ -219,6 +219,81 @@ describe('a tick installing the packages merged on GitHub', { tags: ['unit'] }, 
     expect(sent[0].body).toMatch(/^An automatic install of the packages merged on GitHub failed: it was stopped part way, before it could say how it ended\.\n/);
     expect(left.lastPackageInstallOutcome).toBe('failed');
   });
+
+  // An install that ended as installed and still leaves a difference (here, made
+  // by hand after it) is not tried again on every tick, and says why at LOW.
+  it('PackageInstall_WhenAnInstallSucceededAndThePackagesStillDiffer_DoesNotTryAgainForSixHours', async () => {
+    const state: NotifyState = { consecutiveFailures: 0 };
+    await handlePackages(state, step('install'));
+    writeIn('node_modules/fake-pkg/package.json', { name: 'fake-pkg', version: '1.0.0', type: 'module', main: 'index.js' });
+    at(OUTSIDE_A_WINDOW.getTime() + 5 * 60_000);
+    expect(await handlePackages(state, step('install'))).toBe(false);
+    expect(npmRuns()).toBe(1);
+    expect(sent.map(({ title }) => title)).toEqual(['Packages installed on mirror-one', 'Package install needed on mirror-one']);
+    expect(sent[1].body).toMatch(/It was not installed automatically: the same lockfile was installed automatically at .*, and is tried again after /);
+  });
+
+  // Stopped after the install worked and before the state was saved: a good
+  // install, which is not reported as put back.
+  it('PackageInstall_WhenTheLastTickStoppedAfterItsInstallWorked_SendsNothingAndRecordsItInstalled', async () => {
+    await handlePackages({ consecutiveFailures: 0 }, step('install'));
+    const left = saved[0];
+    sent = [];
+    at(OUTSIDE_A_WINDOW.getTime() + 5 * 60_000);
+    expect(await handlePackages(left, step('install'))).toBe(false);
+    expect(sent).toEqual([]);
+    expect(left.lastPackageInstallOutcome).toBe('installed');
+    expect(npmRuns()).toBe(1);
+  });
+
+  // A worse outcome than the one alerted is sent, whatever the daily limit.
+  it('PackageInstall_WhenALaterFailureMayHaveLostTheOldPackages_AlertsWithinTheDay', async () => {
+    const state: NotifyState = { consecutiveFailures: 0 };
+    await handlePackages(state, step('fail'));
+    // A later try of the same lockfile stopped part way, after the swap.
+    state.lastPackageInstallOutcome = undefined;
+    state.lastPackageInstallStartedAt = new Date(OUTSIDE_A_WINDOW.getTime() + 6 * HOUR).toISOString();
+    writeIn(`${SET_ASIDE}/fake-pkg/package.json`, { version: '1.0.0' });
+    at(OUTSIDE_A_WINDOW.getTime() + 6 * HOUR + 5 * 60_000);
+    await handlePackages(state, step('install'));
+    expect(sent.map(({ priority }) => priority)).toEqual(['4', '4', '2']);
+    expect(sent[1].body).toContain('Whether the packages it had before are still in place is not known here');
+  });
+
+  // As old packages left root-owned by an npm run as root are, to the service user.
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'PackageInstall_WhenTheOldPackagesCannotBeRemoved_SaysSoAndThatLaterUpdatesWaitForThem',
+    async () => {
+      fs.chmodSync(path.join(root, 'node_modules/fake-pkg'), 0o555);
+      try {
+        expect(await handlePackages({ consecutiveFailures: 0 }, step('install'))).toBe(true);
+        expect(sent[0].title).toBe('Packages installed on mirror-one');
+        expect(sent[0].body).toContain('Until the old packages are removed, it installs no later update by itself.');
+        expect(sent[0].body).not.toContain('Nothing to do.');
+      } finally {
+        fs.chmodSync(path.join(root, SET_ASIDE, 'fake-pkg'), 0o755);
+      }
+    },
+  );
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'PackageInstall_WhenAnInterruptedInstallsStagingCannotBeRemoved_StillReportsTheInterruption',
+    async () => {
+      await handlePackages({ consecutiveFailures: 0 }, step('fail'));
+      const left = { ...saved[0] };
+      sent = [];
+      writeIn(`${STAGING}/locked/file`, 'x');
+      fs.chmodSync(path.join(root, STAGING, 'locked'), 0o555);
+      try {
+        at(OUTSIDE_A_WINDOW.getTime() + 5 * 60_000);
+        await handlePackages(left, step('install'));
+        expect(sent).toHaveLength(1);
+        expect(sent[0].body).toContain('it was stopped part way');
+      } finally {
+        fs.chmodSync(path.join(root, STAGING, 'locked'), 0o755);
+      }
+    },
+  );
 
   it('PackageInstall_WhenTheStateCannotBeSavedBeforehand_InstallsNothing', async () => {
     const warn = vi.spyOn(logger, 'warn');

@@ -54,7 +54,9 @@ no tick running:
 node -e "import('./src/scheduled-run.ts').then(() => console.log('loaded'))"
 ```
 
-It loads every module and package the timer's command loads, and does nothing with them:
+It loads every module and package the timer's command loads (that command,
+`src/scheduled-tick.ts`, adds only modules that import nothing but Node's own), and does
+nothing with them:
 it contacts nobody, starts no process, and creates or changes no file, ignored files
 included. Everything loaded if, and only if, it exits 0 and prints the one line `loaded`.
 Both are needed: a module that cannot load gives a non-zero exit, but Node exits 0 when a

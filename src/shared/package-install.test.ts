@@ -76,7 +76,7 @@ afterEach(() => {
 describe('installing packages on the fetch host', { tags: ['unit'] }, () => {
   it('PackageInstall_WhenNpmSucceedsAndTheCodeLoads_ReplacesThePackagesAndLeavesNothingBehind', () => {
     const outcome = installPackages(root, options('install'));
-    expect(outcome).toEqual({ installed: true });
+    expect(outcome).toEqual({ installed: true, setAsideLeft: false });
     expect(installedVersion('fake-pkg')).toBe('2.0.0');
     expect(fs.existsSync(path.join(root, SET_ASIDE))).toBe(false);
     expect(fs.existsSync(path.join(root, STAGING))).toBe(false);
@@ -165,7 +165,7 @@ describe('installing packages on the fetch host', { tags: ['unit'] }, () => {
   it('PackageInstall_WhenAnEarlierAttemptLeftItsStagingBehind_StartsAfreshAndInstalls', () => {
     writeIn(`${STAGING}/node_modules/stale/package.json`, { version: '0.0.1' });
     const outcome = installPackages(root, options('install'));
-    expect(outcome).toEqual({ installed: true });
+    expect(outcome).toEqual({ installed: true, setAsideLeft: false });
     expect(installedVersion('stale')).toBeNull();
     expect(fs.existsSync(path.join(root, STAGING))).toBe(false);
   });
@@ -178,7 +178,7 @@ describe('installing packages on the fetch host', { tags: ['unit'] }, () => {
       fs.chmodSync(locked, 0o555);
       try {
         const outcome = installPackages(root, options('install'));
-        expect(outcome).toEqual({ installed: true });
+        expect(outcome).toEqual({ installed: true, setAsideLeft: true });
         expect(installedVersion('fake-pkg')).toBe('2.0.0');
         expect(fs.existsSync(path.join(root, SET_ASIDE, 'fake-pkg', 'package.json'))).toBe(true);
       } finally {
@@ -186,6 +186,21 @@ describe('installing packages on the fetch host', { tags: ['unit'] }, () => {
       }
     },
   );
+
+  // A load check that cannot start (no Node there, no memory, no processes left)
+  // has shown nothing: the new packages must not stay unchecked.
+  it('PackageInstall_WhenTheLoadCheckCannotStart_PutsTheOldOnesBackAndSaysSo', () => {
+    const before = tree();
+    const outcome = installPackages(root, options('install', { node: path.join(work, 'no-such-node') }));
+    expect(outcome).toMatchObject({ installed: false, failure: 'load-did-not-start', restored: true });
+    expect(tree()).toEqual(before);
+    expect(fs.existsSync(path.join(root, SET_ASIDE))).toBe(false);
+    expect(fs.existsSync(path.join(root, STAGING))).toBe(false);
+  });
+
+  it('PackageInstall_WhenTheOldPackagesAreRemoved_SaysNoneWereLeftSetAside', () => {
+    expect(installPackages(root, options('install'))).toEqual({ installed: true, setAsideLeft: false });
+  });
 
   it('PackageInstall_WhenNpmCannotBeStarted_LeavesTheOldPackages', () => {
     const before = tree();

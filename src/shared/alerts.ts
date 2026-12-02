@@ -520,7 +520,8 @@ export function packagesAlert(context: AlertContext, problem: PackageProblem, se
 }
 
 // The scheduled run installed the packages merged on GitHub itself.
-export function packagesInstalledAlert(context: AlertContext, problem: PackageProblem): Alert {
+// `setAsideLeft`: the packages it replaced could not all be removed.
+export function packagesInstalledAlert(context: AlertContext, problem: PackageProblem, setAsideLeft = false): Alert {
   const packages = problem.packages.filter(({ kind }) => kind !== 'leftover');
   const leftovers = problem.packages.filter(({ kind }) => kind === 'leftover');
   const happened = packages.length === 0
@@ -534,10 +535,13 @@ export function packagesInstalledAlert(context: AlertContext, problem: PackagePr
   if (leftovers.length > 0) {
     happened.push(`${plural(leftovers.length, 'package')} left over from an earlier install ${leftovers.length === 1 ? 'was' : 'were'} removed: ${listed(leftovers, ', ')}.`);
   }
+  if (setAsideLeft) happened.push('The packages they replaced could not all be removed, and are still set aside.');
   return write('packages-installed', context, {
     happened,
-    effect: 'The mirror runs on them from its next run, and loaded with them before this was sent. Whether this was a security matter is not known here.',
-    action: ['Nothing to do.'],
+    effect: `The mirror runs on them from its next run, and loaded with them before this was sent.${setAsideLeft
+      ? ' Until the old packages are removed, it installs no later update by itself.'
+      : ''} Whether this was a security matter is not known here.`,
+    action: [setAsideLeft ? 'Look when convenient, and remove the old packages as the steps say.' : 'Nothing to do.'],
   });
 }
 
@@ -562,7 +566,9 @@ function whyNotInstalled({ kind, exitCode }: InstallFailed): string {
     case 'npm-timed-out': return 'the installer did not finish in time, and was stopped';
     case 'incomplete': return 'what it installed did not match the lockfile';
     case 'swap-failed': return 'the new packages could not be moved into place';
+    case 'load-did-not-start': return 'the check that the mirror\'s code loads with the new packages could not be started';
     case 'load-failed': return 'the mirror\'s code did not load with the new packages';
+    case 'unexpected': return 'an error that the install does not expect, which the log of the run gives';
     case 'load-timed-out': return 'the mirror\'s code did not finish loading with the new packages in time';
     case 'interrupted': return 'it was stopped part way, before it could say how it ended';
   }
@@ -573,7 +579,7 @@ function whyNotInstalled({ kind, exitCode }: InstallFailed): string {
 export function packageInstallFailedAlert(context: AlertContext, problem: PackageProblem, failed: InstallFailed): Alert {
   const packages = problem.packages.filter(({ kind }) => kind !== 'leftover');
   const effect = {
-    true: 'The packages it had before were put back, and the mirror still runs on them.',
+    true: 'The packages it had before were put back. Where the mirror\'s code needs the new ones, the next run tries again before it starts; otherwise it runs on these.',
     false: 'The packages it had before could not be put back, and the next run may not start.',
     null: 'Whether the packages it had before are still in place is not known here: the status command says.',
   }[String(failed.restored) as 'true' | 'false' | 'null'];

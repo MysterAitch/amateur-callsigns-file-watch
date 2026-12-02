@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach } from 'vitest';
 import { execFileSync, spawnSync } from 'child_process';
+import { isBuiltin } from 'module';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -16,22 +17,36 @@ import { installedVersion, readNpmCalls, writeFakeNpm, type FakeNpmMode } from '
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const NO_CONNECTIONS = 'import net from "node:net"; net.Socket.prototype.connect = () => { throw new Error("CONNECTION ATTEMPTED"); };';
 // The copy resolves packages from the real install. Its own node_modules is the
-// scenario's, and holds manifests only.
+// scenario's, and holds manifests only, except for a package the real install
+// does not have: that is found in the copy's own, or not at all.
 const PACKAGES_FROM_THE_REAL_INSTALL = `
   import { registerHooks } from 'node:module';
+  import { existsSync } from 'node:fs';
   const parentURL = ${JSON.stringify(pathToFileURL(path.join(REPO_ROOT, 'package.json')).href)};
-  registerHooks({ resolve: (specifier, context, next) =>
-    /^[a-z@]/.test(specifier) && !specifier.includes(':') && context.parentURL?.includes('/src/') && !context.parentURL.includes('/node_modules/')
+  const installed = (name) => existsSync(new URL('node_modules/' + name + '/package.json', parentURL));
+  registerHooks({ resolve: (specifier, context, next) => {
+    const name = specifier.split('/').slice(0, specifier.startsWith('@') ? 2 : 1).join('/');
+    return /^[a-z@]/.test(specifier) && !specifier.includes(':') && context.parentURL?.includes('/src/') && !context.parentURL.includes('/node_modules/') && installed(name)
       ? next(specifier, { ...context, parentURL })
-      : next(specifier, context) });
+      : next(specifier, context);
+  } });
 `;
+
+// The file the timer's command runs, as package.json says.
+const TIMER_FILE = ((): string => {
+  const manifest: unknown = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
+  const command = (manifest as { scripts?: Record<string, unknown> }).scripts?.scheduled;
+  const file = typeof command === 'string' ? /^node (\S+)$/.exec(command)?.[1] : undefined;
+  if (file === undefined) throw new Error('package.json gives no "scheduled" script of the form node <file>');
+  return file;
+})();
 
 // Every package the run itself resolves, as a line of its output, in order with
 // its log. The load check, a process of its own, is not the run.
 const RESOLUTIONS_SHOWN = `
   import { registerHooks } from 'node:module';
   registerHooks({ resolve: (specifier, context, next) => {
-    if (/^[a-z@]/.test(specifier) && !specifier.startsWith('node:') && process.argv[1]?.endsWith('scheduled-run.ts')) {
+    if (/^[a-z@]/.test(specifier) && !specifier.startsWith('node:') && process.argv[1]?.endsWith(${JSON.stringify(TIMER_FILE.split('/').pop())})) {
       process.stdout.write('RESOLVED ' + specifier + '\\n');
     }
     return next(specifier, context);
@@ -89,7 +104,7 @@ function tick(options: TickOptions = {}): { status: number | null; output: strin
       '--import', asDataUrl(NO_CONNECTIONS),
       '--import', asDataUrl(PACKAGES_FROM_THE_REAL_INSTALL),
       ...(options.showResolutions === true ? ['--import', asDataUrl(RESOLUTIONS_SHOWN)] : []),
-      'src/scheduled-run.ts',
+      TIMER_FILE,
     ],
     {
       cwd: checkout,
@@ -108,7 +123,7 @@ const installedAxios = (): string | null => installedVersion(path.join(checkout,
 
 beforeAll(() => {
   template = fs.mkdtempSync(path.join(os.tmpdir(), 'tick-template-'));
-  for (const part of ['src/scheduled-run.ts', 'src/shared', 'src/sources', 'src/v2']) {
+  for (const part of ['src/scheduled-run.ts', 'src/scheduled-tick.ts', 'src/shared', 'src/sources', 'src/v2']) {
     fs.cpSync(path.join(REPO_ROOT, part), path.join(template, part), {
       recursive: true,
       filter: (source) => !source.endsWith('.test.ts'),
@@ -174,6 +189,55 @@ describe('a whole scheduled tick', { tags: ['unit'] }, () => {
     expect(installedAxios()).toBe('1.0.0');
     expect(run.state.lastPackageInstallOutcome).toBe('failed');
     expect(run.state.consecutiveFailures).toBe(0);
+  });
+
+  // What an install that was put off (a fetch window), failed, or was never tried
+  // (a pull by hand) leaves behind: code that needs a package that is not there.
+  // Every tick then fails at its first import, before the run can install it.
+  function pullCodeNeedingANewPackage(): void {
+    writeIn('package-lock.json', { packages: { 'node_modules/axios': { version: '1.0.0' }, 'node_modules/fake-new-pkg': { version: '1.0.0' } } });
+    const scrape = path.join(checkout, 'src/sources/ofcom-amateur/scrape.ts');
+    // After its first line, which may be a #! line and must stay first.
+    const [first, ...rest] = fs.readFileSync(scrape, 'utf8').split('\n');
+    fs.writeFileSync(scrape, [first, "import 'fake-new-pkg';", ...rest].join('\n'));
+  }
+
+  it('Tick_WhenPulledCodeNeedsAPackageNotYetInstalled_InstallsItBeforeTheRunAndTheNextTickRunsAndSaysSo', () => {
+    pullCodeNeedingANewPackage();
+    const first = tick({ npm: 'install' });
+    expect(first.output).toContain('The run\'s code did not load');
+    expect(first.output).toContain('Packages installed, and the run\'s code loaded with them: the next tick runs on them.');
+    expect(first.status, first.output).toBe(0);
+    expect(installedVersion(path.join(checkout, 'node_modules/fake-new-pkg/package.json'))).toBe('1.0.0');
+    expect(first.state.lastPackageInstallOutcome).toBe('installed');
+
+    const second = tick({ npm: 'install' });
+    expect(second.status, second.output).toBe(0);
+    expect(second.output).toContain(`[low] Packages installed on ${thisHost()}: 1 package the mirror uses was installed to match the one merged on GitHub: 1 missing. fake-new-pkg missing (1.0.0 wanted).`);
+    expect(second.output).toContain('Packages match package-lock.json: nothing to install.');
+    expect(npmRuns()).toBe(1);
+    expect(second.state.lastPackageInstallUnreported).toBeUndefined();
+  });
+
+  it('Tick_WhenPulledCodeNeedsAPackageAndTheInstallFails_ExitsNonZeroForTheUnitsAlertAndTriesAgainWithinTheHour', () => {
+    pullCodeNeedingANewPackage();
+    const first = tick({ npm: 'fail' });
+    expect(first.status, first.output).toBe(1);
+    expect(first.output).toContain('Packages not installed (npm-failed); the old packages were put back.');
+    expect(installedVersion(path.join(checkout, 'node_modules/fake-new-pkg/package.json'))).toBeNull();
+
+    const second = tick({ npm: 'install' });
+    expect(second.status).toBe(1);
+    expect(second.output).toMatch(/Packages not installed: the same lockfile was tried at .*, and is tried again after 1 hour\./);
+    expect(npmRuns()).toBe(1);
+  });
+
+  it('Tick_WhenTheRunCannotLoadAndItsPackagesMatch_ExitsNonZeroWithoutInstalling', () => {
+    writeIn('src/sources/ofcom-amateur/scrape.ts', 'export const runScrape = ;');
+    const run = tick({ npm: 'install' });
+    expect(run.status).toBe(1);
+    expect(run.output).toContain('Its packages match package-lock.json, so a package install cannot put this right.');
+    expect(npmRuns()).toBe(0);
   });
 
   // The run's packages are all loaded before its first line runs. What a send
@@ -370,11 +434,35 @@ describe('a whole scheduled tick', { tags: ['unit'] }, () => {
     }
   });
 
+  // The timer runs an entry point that loads the run and nothing else with a
+  // package in it, so loading the run is loading everything the timer loads.
   it('LoadCheck_LoadsTheFileTheTimerRuns', () => {
-    const manifest: unknown = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
-    expect(manifest).toHaveProperty(['scripts', 'scheduled'], 'node src/scheduled-run.ts');
+    expect(TIMER_FILE).toBe('src/scheduled-tick.ts');
+    expect(fs.readFileSync(path.join(REPO_ROOT, TIMER_FILE), 'utf8')).toContain("await import('./scheduled-run.ts')");
     expect(documentedLoadCheck()).toBe("import('./src/scheduled-run.ts').then(() => console.log('loaded'))");
     expect(fs.readFileSync(path.join(REPO_ROOT, 'README.md'), 'utf8')).toContain(`mirror node -e "${documentedLoadCheck()}"`);
+  });
+
+  // What lets the entry point start when the packages are what is broken. Its
+  // static imports are followed; the run itself is loaded dynamically, and
+  // separately.
+  it('TimerEntryPoint_BeforeLoadingTheRun_ImportsNothingButNodesOwnModules', () => {
+    const modules = new Set<string>();
+    const packages = new Set<string>();
+    const visit = (file: string): void => {
+      if (modules.has(file)) return;
+      modules.add(file);
+      for (const [, specifier] of fs.readFileSync(file, 'utf8').matchAll(/^(?!import type|export type)(?:import\s[^'";]*?from\s|import\s|export\s[^'";]*?from\s)'([^']+)'/gm)) {
+        if (specifier.startsWith('.')) visit(path.resolve(path.dirname(file), specifier));
+        else if (!isBuiltin(specifier)) packages.add(specifier);
+      }
+    };
+    visit(path.join(REPO_ROOT, TIMER_FILE));
+    expect([...modules].map((file) => path.relative(REPO_ROOT, file).replaceAll('\\', '/')).sort()).toEqual(expect.arrayContaining([
+      'src/scheduled-tick.ts', 'src/shared/package-install.ts', 'src/shared/package-recovery.ts',
+    ]));
+    expect([...modules].some((file) => file.endsWith('scheduled-run.ts'))).toBe(false);
+    expect([...packages]).toEqual([]);
   });
 
   it('Tick_OutsideEveryWindow_OpensNoConnection', () => {
