@@ -2,6 +2,7 @@ import os from 'os';
 import { cleanText } from './clean-text.ts';
 import { fetchWindowAt, nextFetchWindow } from './fetch-schedule.ts';
 import { REQUIRED_TIME_ZONE, formatTime } from './host-deployment.ts';
+import type { InstallFailure } from './package-install.ts';
 
 // Every notification the scheduled run sends, written to be read on a phone by
 // somebody with nothing else in front of them. On 2026-12-01 an alert listed five
@@ -53,6 +54,16 @@ export const ALERTS = {
   'packages': {
     title: 'Package install needed',
     priority: 'low',
+    link: readme('install-packages'),
+  },
+  'packages-installed': {
+    title: 'Packages installed',
+    priority: 'low',
+    link: readme('install-packages'),
+  },
+  'package-install-failed': {
+    title: 'Package install failed',
+    priority: 'high',
     link: readme('install-packages'),
   },
   'node': {
@@ -444,6 +455,8 @@ export interface PackageProblem {
   packages: ReadonlyArray<{ kind: 'version' | 'missing' | 'leftover' | 'unreadable' | 'archive'; name: string; installed?: string; wanted?: string }>;
   // The counts by meaning, as words, of all but the leftovers.
   counts: string;
+  // Why the scheduled run did not install them itself, where it did not.
+  notInstalled?: string;
 }
 
 function describePackage({ kind, name, installed, wanted }: PackageProblem['packages'][number]): string {
@@ -489,6 +502,7 @@ export function packagesAlert(context: AlertContext, problem: PackageProblem, se
       `and the mirror may still load ${leftovers.length === 1 ? 'it' : 'them'}: ${listed(leftovers, ', ')}.`,
     );
   }
+  if (problem.notInstalled !== undefined) happened.push(`It was not installed automatically: ${problem.notInstalled}.`);
 
   const mayFail = install.length > 0 || packages.some(({ kind }) => kind === 'missing' || kind === 'unreadable');
   return write('packages', context, {
@@ -502,6 +516,84 @@ export function packagesAlert(context: AlertContext, problem: PackageProblem, se
       notDuringAFetch(context.now),
     ],
     since: firstSeen(seen),
+  });
+}
+
+// The scheduled run installed the packages merged on GitHub itself.
+// `setAsideLeft`: the packages it replaced could not all be removed.
+export function packagesInstalledAlert(context: AlertContext, problem: PackageProblem, setAsideLeft = false): Alert {
+  const packages = problem.packages.filter(({ kind }) => kind !== 'leftover');
+  const leftovers = problem.packages.filter(({ kind }) => kind === 'leftover');
+  const happened = packages.length === 0
+    ? ['The packages the mirror uses were installed again, to match the ones merged on GitHub.']
+    : [
+        packages.length === 1
+          ? `1 package the mirror uses was installed to match the one merged on GitHub: ${problem.counts}.`
+          : `${packages.length} packages the mirror uses were installed to match the ones merged on GitHub: ${problem.counts}.`,
+        `${listed(packages, '; ')}.`,
+      ];
+  if (leftovers.length > 0) {
+    happened.push(`${plural(leftovers.length, 'package')} left over from an earlier install ${leftovers.length === 1 ? 'was' : 'were'} removed: ${listed(leftovers, ', ')}.`);
+  }
+  if (setAsideLeft) happened.push('The packages they replaced could not all be removed, and are still set aside.');
+  return write('packages-installed', context, {
+    happened,
+    effect: `The mirror runs on them from its next run, and loaded with them before this was sent.${setAsideLeft
+      ? ' Until the old packages are removed, it installs no later update by itself.'
+      : ''} Whether this was a security matter is not known here.`,
+    action: [setAsideLeft ? 'Look when convenient, and remove the old packages as the steps say.' : 'Nothing to do.'],
+  });
+}
+
+// How an automatic install ended, where it did not install.
+export type InstallFailureKind = InstallFailure | 'interrupted';
+
+export interface InstallFailed {
+  kind: InstallFailureKind;
+  exitCode?: number | null;
+  // Whether the packages the run had before are in place: null where that is
+  // not known.
+  restored: boolean | null;
+  // When it is next tried with the same lockfile.
+  nextTry: Date;
+}
+
+function whyNotInstalled({ kind, exitCode }: InstallFailed): string {
+  switch (kind) {
+    case 'set-aside-present': return 'packages set aside by an earlier install were found';
+    case 'npm-did-not-start': return 'the installer could not be started';
+    case 'npm-failed': return typeof exitCode === 'number' ? `the installer ended with exit code ${exitCode}` : 'the installer was stopped';
+    case 'npm-timed-out': return 'the installer did not finish in time, and was stopped';
+    case 'incomplete': return 'what it installed did not match the lockfile';
+    case 'swap-failed': return 'the new packages could not be moved into place';
+    case 'load-did-not-start': return 'the check that the mirror\'s code loads with the new packages could not be started';
+    case 'load-failed': return 'the mirror\'s code did not load with the new packages';
+    case 'unexpected': return 'an error that the install does not expect, which the log of the run gives';
+    case 'load-timed-out': return 'the mirror\'s code did not finish loading with the new packages in time';
+    case 'interrupted': return 'it was stopped part way, before it could say how it ended';
+  }
+}
+
+// Nothing that the installer printed is quoted: it gives commands and links, and
+// the log has it.
+export function packageInstallFailedAlert(context: AlertContext, problem: PackageProblem, failed: InstallFailed): Alert {
+  const packages = problem.packages.filter(({ kind }) => kind !== 'leftover');
+  const effect = {
+    true: 'The packages it had before were put back. Where the mirror\'s code needs the new ones, the next run tries again before it starts; otherwise it runs on these.',
+    false: 'The packages it had before could not be put back, and the next run may not start.',
+    null: 'Whether the packages it had before are still in place is not known here: the status command says.',
+  }[String(failed.restored) as 'true' | 'false' | 'null'];
+  return write('package-install-failed', context, {
+    happened: [
+      `An automatic install of the packages merged on GitHub failed: ${whyNotInstalled(failed)}.`,
+      ...(packages.length === 0 ? [] : [`It was to change ${listed(packages, '; ')}.`]),
+    ],
+    effect: `${effect} Whether this is a security matter is not known here.`,
+    action: [
+      failed.restored === true ? 'Look today: the log of the run says why.' : 'Look today, before the next fetch window.',
+      `It tries again by itself after ${alertTime(failed.nextTry)}, or sooner once a newer lockfile is merged.`,
+      notDuringAFetch(context.now),
+    ],
   });
 }
 

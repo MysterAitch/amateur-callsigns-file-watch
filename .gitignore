@@ -8,8 +8,10 @@ ofcom_page.html
 # Scheduled-run state (per-host; not shared)
 .notify-state.json
 
-# Where an install on the fetch host sets the old packages aside (README)
+# Where an install on the fetch host sets the old packages aside (README), and
+# where the scheduled run's own install works (src/shared/package-install.ts)
 /.install-previous/
+/.install-next/
 
 # Vitest coverage output (local + CI runs; never committed)
 coverage/

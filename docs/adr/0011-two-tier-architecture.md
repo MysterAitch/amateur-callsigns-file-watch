@@ -75,6 +75,43 @@ ADR states it.
   ([`docs/node-version.md`](../node-version.md)). Tier one's job and credentials are
   unchanged, the drift checks on every tick remain, and the N>=2 question above is
   not answered by this.
+- **Update (2026-12-02)**: the host installs its own packages. A tick that finds the
+  packages the mirror uses differ from `package-lock.json` installs them, outside the
+  fetch windows and only while Node is the pinned version: npm with no package
+  scripts and no development packages, beside the packages in use, swapped in only
+  if the mirror's code then loads, and put back with a HIGH alert if not
+  (`src/shared/package-install.ts`; the README, *Install packages*). The install
+  can be put off (a fetch window), fail, or never be tried (a pull by hand), while
+  the code that needs the new packages is already checked out; every later tick
+  would then fail at its first import, before the run could install anything. So
+  the timer's command is an entry point that imports only Node's own modules
+  (`src/scheduled-tick.ts`). It loads the run, and where the run cannot load and
+  its packages differ from the lockfile, it installs them first, whatever the
+  window, under the same rules otherwise (`src/shared/package-recovery.ts`). The
+  load check is unchanged: it still loads `src/scheduled-run.ts`, which is all the
+  entry point loads that has a package in it. Node stays with configuration
+  management. This reverses the rule of issue #1129, item 2, that the host only
+  alerts. Rejected, and why:
+  - *Alert only, and a person installs* (that rule). Every dependency merge needed
+    somebody on the host, and a merged security fix did not run until then. Its
+    stated reasons were that an unattended install runs third-party code unreviewed
+    as it arrives, and that one failing mid-tick leaves nothing to run on. On the
+    first: a lockfile reaches `main` through a pull request whose four required
+    checks passed; no approving review is required, and an administrator can bypass
+    both (ADR 0002). That is the gate the run's own code passes, which the host
+    already ran on the tick after a merge, and install scripts are off (ADR 0012).
+    The second is what the staging, the load check, and the entry point answer.
+  - *Installing in place*, as the README's steps by hand do. A tick killed while npm
+    runs (the unit's 300-second limit, a restart) would leave a half-written
+    `node_modules` that no later tick can load to repair, and the systemd failure
+    alert would then fire on every tick.
+  - *Packages before code*: not fast-forwarding while a pulled lockfile cannot be
+    installed, or installing from the incoming lockfile before fast-forwarding. It
+    covers only the run's own pull, not a pull by hand or by
+    `docs/setup/update-service.sh`. While an install kept failing, it would also hold
+    back every code change, the fix for the failure included. And its load check
+    could only run the old code against the new packages, which fails, and so holds
+    forever, whenever a package the old code imports is removed.
 - If a future source can be fetched from a datacenter IP (for example, an
   archive replay fronted by a CDN), it can run entirely in tier two, and the
   residential host stays scoped to the sources that genuinely require it.

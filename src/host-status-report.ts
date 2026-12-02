@@ -11,17 +11,12 @@ import * as path from 'path';
 import { describeCommit, readText } from './shared/checkout-commit.ts';
 import { cleanText as clean } from './shared/clean-text.ts';
 import { SCHEDULED_HHMM, WINDOW_MIN, fetchWindowAt, nextFetchWindow } from './shared/fetch-schedule.ts';
-import { REQUIRED_TIME_ZONE, SERVICE_USER, STATE_FILE, WHAT_TO_DO, formatTime, localTimeZone } from './shared/host-deployment.ts';
+import { REQUIRED_TIME_ZONE, SERVICE_USER, SET_ASIDE, STAGING, STATE_FILE, WHAT_TO_DO, formatTime, localTimeZone } from './shared/host-deployment.ts';
 import { checkInstalledPackages, countByMeaning, problemLines } from './shared/installed-packages.ts';
 import { isPlainObject } from './shared/json-shape.ts';
 import { NODE_PIN_FILE, checkNodePin } from './shared/node-pin.ts';
 
 const PROBLEMS_SHOWN = 10;
-
-// Where the README's install steps put the old packages meanwhile. In the
-// checkout because the service user can rename them there even when they are
-// root's, and ignored by git so that they are not taken for local changes.
-const SET_ASIDE = '.install-previous';
 
 // Three of the timer's five-minute ticks, and allowance for one that fetches.
 const TICK_OVERDUE_MIN = 20;
@@ -328,9 +323,23 @@ export function ownerLines(root: string, users: Users): string[] {
   return lines;
 }
 
-// What an install left behind.
-function setAsideLines(root: string): string[] {
-  return fs.existsSync(path.join(root, SET_ASIDE)) ? [`  Note       ${SET_ASIDE} holds old packages set aside by an install`] : [];
+// How the scheduled run's last install ended, and what an install left behind.
+function installLines(root: string, zone: string): string[] {
+  const lines: string[] = [];
+  const state = readObject(path.join(root, STATE_FILE));
+  const started = typeof state?.lastPackageInstallStartedAt === 'string' ? new Date(state.lastPackageInstallStartedAt) : null;
+  if (started !== null && !Number.isNaN(started.getTime())) {
+    const outcome = state?.lastPackageInstallOutcome;
+    const how = outcome === 'installed' ? 'installed' : outcome === 'failed' ? 'failed' : 'did not finish, or is running now';
+    lines.push(`  Automatic  the last install started ${timeInBothZones(started, zone)}: ${how}`);
+  }
+  if (fs.existsSync(path.join(root, SET_ASIDE))) {
+    lines.push(`  Note       ${SET_ASIDE} holds old packages set aside by an install; the scheduled run installs nothing while it is there`);
+  }
+  if (fs.existsSync(path.join(root, STAGING))) {
+    lines.push(`  Note       ${STAGING} holds an automatic install that is running or was stopped part way`);
+  }
+  return lines;
 }
 
 export function renderHostStatus(root: string, now: Date, zones: ZoneFacts): string {
@@ -354,7 +363,7 @@ export function renderHostStatus(root: string, now: Date, zones: ZoneFacts): str
     'Packages',
     ...packageLines(root),
     ...ownerLines(root, users),
-    ...setAsideLines(root),
+    ...installLines(root, zones.zone),
     '',
     WHAT_TO_DO,
     '',

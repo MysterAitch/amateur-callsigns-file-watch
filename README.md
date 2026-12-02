@@ -13,7 +13,7 @@ The project's logical pieces:
 
 - **Scrape**: fetch Ofcom's opendata index, locate the current amateur CSV link (its filename rotates with a `?v=` cache-buster), download the CSV to a temp path, and content-validate it before promoting into place. Includes a `?v=` fast-path that skips the ~11 MB download when the cache-buster hasn't changed, with periodic re-verification. See [`src/sources/ofcom-amateur/scrape.ts`](src/sources/ofcom-amateur/scrape.ts).
 - **Process**: parse the raw CSV, compute the sorted view (for git-diff readability), compute a semantic diff against the previous archive entry, and materialise a new `archive/{ofcom-open-data-date}/` directory with `raw.csv` + `meta.json`. Also refreshes the repo-root `latest-*` pointers. Includes a record-count regression guard that refuses to archive suspiciously-shrunken publications. See [`src/sources/ofcom-amateur/process.ts`](src/sources/ofcom-amateur/process.ts).
-- **Scheduled orchestrator**: the entry point a periodic timer invokes. Decides whether to run scrape+process this tick (schedule policy lives in code), commits any new archive entry and pushes it to a `data/*` branch, and sends notifications. Soft-fails all external services. See [`src/scheduled-run.ts`](src/scheduled-run.ts).
+- **Scheduled orchestrator**: what a periodic timer runs, through its entry point [`src/scheduled-tick.ts`](src/scheduled-tick.ts), which installs the packages first where the orchestrator cannot load without them. Decides whether to run scrape+process this tick (schedule policy lives in code), commits any new archive entry and pushes it to a `data/*` branch, and sends notifications. Soft-fails all external services. See [`src/scheduled-run.ts`](src/scheduled-run.ts).
 - **Data sweep** ([ADR 0009](docs/adr/0009-data-landing-via-branches-and-sweep.md)): a scheduled GitHub Actions workflow that discovers pushed `data/*` branches, opens a pull request for each, and enables auto-merge (merge-commit) when the diff is confined to data paths, which waits until a person approves the CI run GitHub holds on it ([ADR 0002](docs/adr/0002-repo-level-write-controls.md), update of 2026-12-01). Nothing lands on `main` without a PR; the fetch host's deploy key can only push branches. See [`.github/workflows/data-sweep.yml`](.github/workflows/data-sweep.yml).
 - **Read-only CI**: every PR must pass `tests` (typecheck + unit tests) and `data-validation` — for the open-data lane: archive-entry completeness, size + sha256 byte integrity against each entry's `meta.json`, CSV parseability, latest-pointer consistency; for the FOI lane: meta shape and vocabularies, referential integrity (converter bindings, derivation references, entry cross-links) and the same full byte integrity (every declared file hash-verified on every run). Also runnable locally via `npm run validate:data`. Both are required status checks on `main`, so the sweep's auto-merge only completes on green, once a person has approved the held run ([ADR 0002](docs/adr/0002-repo-level-write-controls.md), update of 2026-12-01). See [`.github/workflows/cicd.yaml`](.github/workflows/cicd.yaml), [`src/ci/validate-foi.ts`](src/ci/validate-foi.ts), and [ADR 0002](docs/adr/0002-repo-level-write-controls.md) for the repository-level write controls this slots into (and [ADR 0012](docs/adr/0012-supply-chain-posture.md) for the read-only, minimal-dependency posture CI holds to). The verification and Pages deploy now share one pipeline with a layered, content-addressed build cache — see [ADR 0019](docs/adr/0019-layered-build-cache-and-unified-cicd.md).
 - **Canonical schema, folded from the ledger**: every consumer reads each publication's derived views (`normalised.csv`, `components.csv`, `stats.json`) — one canonical schema (stable columns, ISO-ordered dates) regardless of Ofcom's per-publication header drift — through a single switch: the committed copies under `archive/{key}/` are a frozen equivalence baseline, and the same bytes fold from the raw-keyed claim ledger at build time (proven byte-identical, entry by entry, by a full-corpus parity gate). A new publication needs no derivation step at all: its authored header binding is detected from its own header row and its derived views exist in the ledger projection the moment it lands. Authored binding registry: [`src/sources/ofcom-amateur/normalise.ts`](src/sources/ofcom-amateur/normalise.ts); projection: [`src/v2/build-builder-projection.ts`](src/v2/build-builder-projection.ts).
@@ -46,7 +46,8 @@ reports/                            <- generated golden-master reports (value ca
 site/                               <- v0 GitHub Pages surface (ADR 0003), now served under /v0/: lookup, per-callsign page, statistics, explore, compare, series, datasets (+ per-class pages), forbidden suffixes, fidelity/integrity, reports, glossary, about
   v1/                               <- redesigned root surface (#921, pre-launch/noindex until #462): lookup, per-callsign evidence, history (on-this-day + timeline), anatomy, glossary, raw-data
 src/
-  scheduled-run.ts                  <- Pattern-2 orchestrator; the systemd timer's ExecStart
+  scheduled-tick.ts                 <- the systemd timer's command (npm run scheduled): installs packages the run cannot load without, then starts it
+  scheduled-run.ts                  <- Pattern-2 orchestrator
   host-status.ts                    <- read-only status command for the fetch host
   shared/                           <- source-agnostic archive, utils, FOI converters + extractor
   sources/{key}/                    <- one directory per data source; ofcom-amateur is the first
@@ -242,10 +243,10 @@ The first invocation adds github.com to the mirror user's `~/.ssh/known_hosts`; 
 
 ```bash
 mirror git clone git@github.com:YOUR-GH-USER/amateur-callsigns-file-watch.git .
-mirror npm ci
+mirror npm ci --omit=dev
 ```
 
-`npm ci` even the first time: the lock already lists every platform's optional packages, and the host has no way to commit a change to it. The tests have already passed in CI on the same lock, and the full suite is too heavy for this container.
+`npm ci` even the first time: the lock already lists every platform's optional packages, and the host has no way to commit a change to it. `--omit=dev` because the mirror runs no development package, and the scheduled run installs the same set when the lock changes. The tests have already passed in CI on the same lock, and the full suite is too heavy for this container.
 
 ### 5. Populate `.env`
 
@@ -300,7 +301,7 @@ bash /opt/amateur-callsigns-file-watch/docs/setup/update-service.sh
 bash /opt/amateur-callsigns-file-watch/docs/setup/update-service.sh
 ```
 
-Root runs it from a checkout the service user can write to. It also pulls, and where that pull itself changes the lockfile it runs `npm install`, with the timer running: install packages first, as in the next section, and run it when there is nothing to install.
+Root runs it from a checkout the service user can write to. It also pulls, and where that pull itself changes the lockfile it runs `npm install`, with the timer running: let a tick install the packages first ([Install packages](#install-packages)), and run it when there is nothing to install.
 
 The script also drops down to the service user for the initial `git pull`, so root's git state stays clean of the "dubious ownership" warning that would otherwise fire on a user-owned repo.
 
@@ -318,7 +319,7 @@ Come here from an alert? It leads to the heading for what it reports, below; do 
 
    | Alert | Where to look |
    |---|---|
-   | Package install needed | Packages |
+   | Package install needed, Packages installed, or Package install failed | Packages |
    | Wrong Node version | Versions, the line "Node pin" |
    | Mirror run failed (any), still failing, or working again | Last runs: the failures, the latest reason, and the last success |
    | Ofcom mirror systemd failure | Last runs: when a tick last finished |
@@ -333,8 +334,10 @@ Logged in as root, `mirror` runs a command in the checkout as the service user. 
 
 ```bash
 mirror git status -sb
-mirror npm ls
+mirror npm ls --omit=dev
 ```
+
+`--omit=dev` because development packages are not installed there: without it, `npm ls` reports each of them as missing, and fails.
 
 **The status command** prints the checkout and commit, the fetch windows and the time zone they are in, the last tick and runs, Node and npm versions and whether that Node is the pinned one, and whether the installed packages match the lock and belong to the service user. It can be run at any time, including during a tick: it only reads files, so it never contacts Ofcom, notifies anybody, or writes anything, and it works with `node_modules` missing. It refuses to run as root. It states facts only: take commands for root from this page as published rather than from what the host prints or sends, because the service user can change the code that writes it. That user can change the facts it states, too.
 
@@ -342,15 +345,34 @@ mirror npm ls
 
 First: [which machine, how to log in, and the status command](#8-check-the-host-and-install-updates).
 
-Dependency updates merged to `main` reach the checkout on the next tick, and nothing installs them. A LOW notification says when a package the mirror uses is to be installed. Development packages, which the mirror does not use, send no notification: the status command counts them, and they are installed along with the rest. With no fetch window open (the status command says), one line at a time:
+Dependency updates merged to `main` reach the checkout on the next tick, and that tick installs them itself, outside the fetch windows. Only the packages the mirror uses are installed: development packages are left out, and a difference in them alone installs nothing and sends nothing (the status command counts them). How it goes:
+
+1. npm installs beside the packages in use, with no package's scripts run, in a directory of its own in the checkout (`.install-next`).
+2. Only if npm finishes in time, and what it installed matches the lock, are the new packages swapped in. The old ones are set aside as `.install-previous` meanwhile.
+3. The mirror's code is loaded with them, as [the load check](docs/node-version.md#the-load-check) does. If it loads, the old packages are removed, and a LOW notification, "Packages installed", names what changed. If anything fails, the old packages are put back, and a HIGH one, "Package install failed", says what failed.
+4. The tick ends there either way, and the next one starts on whatever is installed.
+
+The same lock is tried once in six hours, however that went, and a failure for it is alerted again after a day, or at once if the old packages may not be in place. A newer lock is tried at once. Inside a fetch window it waits, and sends nothing, until the window closes.
+
+**When the code cannot start without the new packages.** The code that needs them is already checked out while the install waits for a window to close, or has failed. Then the next tick cannot load, and its entry point (`src/scheduled-tick.ts`, which uses only Node's own modules) installs them before anything else, in the same way and whatever the window. If that works, the tick after runs as usual, and sends "Packages installed". If it does not, or cannot be tried (the reasons below; the same lock tried within the hour), the tick fails: "Ofcom mirror systemd failure" arrives, and the log says why. It tries again within the hour by itself.
+
+It installs nothing, and "Package install needed" says why, while:
+
+- **the running Node is not the version in `.nvmrc`.** The packages follow once [Node is installed](#install-node).
+- **`.install-previous` is there**, left by an install by hand, or by one that was stopped part way. The status command says so. It is not the run's to judge which copy works: remove it, or put it back, as below.
+- **npm cannot be found** beside the Node that runs the tick.
+
+**By hand**, when an automatic install failed or cannot run. The host's own configuration may provide a root-owned command that does the same; where it does, use that. Otherwise, with no fetch window open (the status command says), one line at a time:
 
 ```bash
 systemctl stop amateur-callsigns-mirror.timer
 systemctl show -p ActiveState --value amateur-callsigns-mirror.service
 # ^ repeat until it says inactive or failed: no tick may be running
 mirror mv -T node_modules .install-previous && {
-    mirror npm ci </dev/null || { mirror rm -rf node_modules; mirror mv -T .install-previous node_modules; }; }
+    mirror npm ci --omit=dev </dev/null || { mirror rm -rf node_modules; mirror mv -T .install-previous node_modules; }; }
 # ^ sets the old packages aside, installs, and puts the old ones back if that fails
+mirror node -e "import('./src/scheduled-run.ts').then(() => console.log('loaded'))"
+# ^ must say loaded; if not, put the old packages back: the last point below
 systemctl start amateur-callsigns-mirror.timer
 systemctl is-active amateur-callsigns-mirror.timer    # must say active
 mirror node src/host-status.ts
@@ -358,9 +380,18 @@ mirror rm -rf .install-previous                       # once the new packages ar
 ```
 
 - **Always start the timer again, even if `npm ci` failed.** Until it is started, nothing is fetched.
+- The timer must be stopped, and no tick running, because a tick may be installing too: only one install may use `node_modules` at a time.
+- While `.install-previous` is there, the scheduled run installs nothing: the last line is what lets it install the next update.
 - This also replaces packages left root-owned by an npm run as root, which the service user cannot change in place. The last line then fails, and as root it is `rm -rf --one-file-system -- /opt/amateur-callsigns-file-watch/.install-previous`.
-- "Directory not empty" from the first `mirror` line means `.install-previous` is left from an earlier install, and nothing was changed. Remove it as above, and try again. If there is no `node_modules` to set aside, run `mirror npm ci` alone.
-- If the login is lost part way: log in, and, if the status command says `node_modules` is missing or an install did not finish, `mirror rm -rf node_modules` and `mirror mv -T .install-previous node_modules`. Then start the timer.
+- "Directory not empty" from the first `mirror` line means `.install-previous` is left from an earlier install, and nothing was changed. Remove it as above, and try again. If there is no `node_modules` to set aside, run `mirror npm ci --omit=dev` alone.
+- A `.install-next` left behind is from an automatic install that was stopped part way, and holds nothing in use: the next automatic install removes it, and `mirror rm -rf .install-next` does too.
+- **Putting the old packages back.** When the load check does not say loaded, or when the login was lost part way and the status command says `node_modules` is missing or an install did not finish, then as one line:
+
+  ```bash
+  mirror test -d .install-previous && { mirror rm -rf node_modules; mirror mv -T .install-previous node_modules; }
+  ```
+
+  Then start the timer. (Log in again first if the login was lost.) It does nothing where there is no `.install-previous`, as after an `npm ci` that failed: that line has already put the old packages back. If the load check then still does not say loaded, the old packages do not suit the code that was pulled, which needs the new ones: the install has to succeed. npm's own output says why it failed; once that is put right (often the network or the registry), install again.
 
 #### Install Node
 
@@ -539,7 +570,9 @@ Every alert's title ends "on" and the machine's name. Except for the last row, i
 | Git pull failing | Changes merged on GitHub are not reaching the host. | [Look if it repeats](#git-is-failing) | LOW: tomorrow. |
 | Git rebase failing | A publication could not be put on top of the latest `main`. | [Put it right](#git-is-failing) | LOW: today, or as the text says. |
 | Git push failing | A publication is saved on the host and is not on GitHub. | [Push it](#git-is-failing) | LOW: today. |
-| Package install needed | A package the mirror uses is not the one in `package-lock.json`, or an install is missing or unfinished. | [Install the packages](#install-packages) | LOW: when convenient, or before the next fetch if the text says the mirror may fail. |
+| Package install needed | A package the mirror uses is not the one in `package-lock.json`, or an install is missing or unfinished, and the run did not install it itself: the text says why. | [Install the packages](#install-packages) | LOW: when convenient, or before the next fetch if the text says the mirror may fail. |
+| Packages installed | The run installed the packages merged on GitHub itself, and its code loaded with them. | Nothing; [how it installs](#install-packages) | LOW: news. |
+| Package install failed | The run's own install of the packages merged on GitHub failed. The packages it had were put back, unless the text says not. | [Find out why, or install by hand](#install-packages) | HIGH: today. |
 | Wrong Node version | The running Node is not the version in `.nvmrc`. | Nothing the first day; if it repeats, [install Node](#install-node) | LOW: tomorrow. |
 | Service files out of date | The systemd files on the host are not the ones in the repository. | [Reinstall them](#7-install-and-later-update-systemd-units) | LOW: when convenient. |
 | Unexpected local changes | Files in the checkout were changed or added by something else. | [Find out where they came from](#local-changes-in-the-checkout) | LOW: when convenient, or today if any is under `archive/`. |

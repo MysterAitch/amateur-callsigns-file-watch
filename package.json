@@ -8,7 +8,7 @@
     "pull": "node src/sources/ofcom-amateur/scrape.ts",
     "process": "node src/sources/ofcom-amateur/process.ts",
     "migrate-archive": "node src/sources/ofcom-amateur/migrate-archive.ts",
-    "scheduled": "node src/scheduled-run.ts",
+    "scheduled": "node src/scheduled-tick.ts",
     "setup:duckdb": "node src/tools/setup-duckdb.ts",
     "serve:site": "node src/tools/serve-site.ts",
     "test": "vitest run",
