@@ -170,6 +170,23 @@ describe('installing packages on the fetch host', { tags: ['unit'] }, () => {
     expect(fs.existsSync(path.join(root, STAGING))).toBe(false);
   });
 
+  // As old packages left root-owned by an npm run as root are, to the service user.
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'PackageInstall_WhenTheOldPackagesCannotAllBeRemoved_StillCountsAsInstalledAndLeavesThemSetAside',
+    () => {
+      const locked = path.join(root, 'node_modules', 'fake-pkg');
+      fs.chmodSync(locked, 0o555);
+      try {
+        const outcome = installPackages(root, options('install'));
+        expect(outcome).toEqual({ installed: true });
+        expect(installedVersion('fake-pkg')).toBe('2.0.0');
+        expect(fs.existsSync(path.join(root, SET_ASIDE, 'fake-pkg', 'package.json'))).toBe(true);
+      } finally {
+        if (fs.existsSync(path.join(root, SET_ASIDE, 'fake-pkg'))) fs.chmodSync(path.join(root, SET_ASIDE, 'fake-pkg'), 0o755);
+      }
+    },
+  );
+
   it('PackageInstall_WhenNpmCannotBeStarted_LeavesTheOldPackages', () => {
     const before = tree();
     const outcome = installPackages(root, options('install', { npm: { command: path.join(work, 'no-such-npm'), args: [] } }));

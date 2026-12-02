@@ -222,10 +222,16 @@ describe('a tick installing the packages merged on GitHub', { tags: ['unit'] }, 
 
   it('PackageInstall_WhenTheStateCannotBeSavedBeforehand_InstallsNothing', async () => {
     const warn = vi.spyOn(logger, 'warn');
-    expect(await handlePackages({ consecutiveFailures: 0 }, step('install', { persist: () => Promise.resolve(false) }))).toBe(false);
+    const state: NotifyState = { consecutiveFailures: 0 };
+    expect(await handlePackages(state, step('install', { persist: () => Promise.resolve(false) }))).toBe(false);
     expect(npmRuns()).toBe(0);
     expect(installedVersion()).toBe('1.0.0');
     expect(warn.mock.calls.flat().join(' ')).toMatch(/not installed: the state could not be saved first/);
+    // Saved at the end of the tick, it must not read as an install cut short.
+    expect(state).toEqual({ consecutiveFailures: 0 });
+    at(OUTSIDE_A_WINDOW.getTime() + 5 * 60_000);
+    expect(await handlePackages(state, step('install'))).toBe(true);
+    expect(sent.map(({ priority }) => priority)).toEqual(['2']);
   });
 
   it('PackageInstall_WhenOldPackagesAreStillSetAside_InstallsNothingTouchesNeitherAndSaysWhyAtLow', async () => {

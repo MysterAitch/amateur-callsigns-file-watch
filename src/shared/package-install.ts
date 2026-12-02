@@ -140,7 +140,16 @@ export function installPackages(root: string, options: InstallOptions): InstallO
       killSignal: 'SIGKILL',
     });
     if (load.status === 0 && LOADED.test(load.stdout)) {
-      if (hadPackages) remove(setAside);
+      // Old packages the service user cannot remove (root's, from an npm run as
+      // root) do not undo an install that worked: they stay, and are reported
+      // as set aside.
+      if (hadPackages) {
+        try {
+          remove(setAside);
+        } catch (err) {
+          options.log(`the old packages could not all be removed from ${SET_ASIDE}: ${String(err)}`);
+        }
+      }
       return { installed: true };
     }
 

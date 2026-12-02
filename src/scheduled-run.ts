@@ -763,11 +763,20 @@ export async function handlePackages(state: NotifyState, given: PackageStep = {}
     return false;
   }
 
+  const before = {
+    lastPackageInstallKey: state.lastPackageInstallKey,
+    lastPackageInstallStartedAt: state.lastPackageInstallStartedAt,
+    lastPackageInstallOutcome: state.lastPackageInstallOutcome,
+    lastPackageInstallAlertedAt: state.lastPackageInstallAlertedAt,
+  };
   if (state.lastPackageInstallKey !== key) state.lastPackageInstallAlertedAt = undefined;
   state.lastPackageInstallKey = key;
   state.lastPackageInstallStartedAt = now.toISOString();
   state.lastPackageInstallOutcome = undefined;
   if (!(await persist(state))) {
+    // Put back, so that a save at the end of this tick does not record an
+    // install started and never finished, which the next tick would report.
+    Object.assign(state, before);
     logger.warn('Packages not installed: the state could not be saved first, so an install cut short could not be told from one never tried.');
     return false;
   }
