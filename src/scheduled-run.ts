@@ -72,6 +72,8 @@ import {
   type AlertPriority,
   type ArchiveChanges,
   type ChangedFile,
+  type CheckoutOperation,
+  type CheckoutProblem,
   type GitAlertKind,
   type NewData,
 } from './shared/alerts.ts';
@@ -189,8 +191,10 @@ function execErrorText(err: unknown): string {
 // moves the ref mid-fetch) BEFORE the fatal/error line, so the first stderr
 // line is often a benign warning that masks the real cause. Prefer the first
 // fatal:/error: line; fall back to the last non-empty line.
+// git's "hint:" lines are advice, often a command, and not the right one for
+// whoever reads an alert: they are never the line chosen.
 export function summariseGitError(stderr: string): string {
-  const lines = stderr.split('\n').map((line) => line.trim()).filter(Boolean);
+  const lines = stderr.split('\n').map((line) => line.trim()).filter((line) => line !== '' && !/^hint:/i.test(line));
   const fatal = lines.find((line) => /^(fatal|error):/i.test(line));
   return fatal ?? lines[lines.length - 1] ?? '(no error message)';
 }
@@ -361,36 +365,62 @@ const GIT_READ_TIMEOUT_MS = 15_000;
 // 1 MiB, which a directory of long names passes.
 const GIT_READ_MAX_BYTES = 32 * 1024 * 1024;
 
-// Asks git, changing nothing. Throws where git cannot say.
-function readGit(...args: string[]): string {
-  return execFileSync('git', args, {
+// Asks git, changing nothing: not even the index's record of file times, which
+// takes a lock that a read cut short by its timeout could leave behind. Throws
+// where git cannot say.
+function readGitWithin(timeoutMs: number, ...args: string[]): string {
+  return execFileSync('git', ['--no-optional-locks', ...args], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
-    timeout: GIT_READ_TIMEOUT_MS,
+    timeout: timeoutMs,
     maxBuffer: GIT_READ_MAX_BYTES,
   });
+}
+
+function readGit(...args: string[]): string {
+  return readGitWithin(GIT_READ_TIMEOUT_MS, ...args);
 }
 
 const MAIN_REF = 'refs/heads/main';
 
 // Where git keeps a rebase that is not finished, and then everything else it
-// keeps while an operation is.
+// keeps while an operation is, by what it is called. `sequencer` is all that is
+// left between two picks of a series of cherry-picks or reverts.
 const REBASE_STATE = ['rebase-merge', 'rebase-apply'];
-const OPERATION_STATE = [...REBASE_STATE, 'MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'BISECT_LOG'];
+const OPERATION_STATE: ReadonlyArray<readonly [path: string, operation: CheckoutOperation]> = [
+  ...REBASE_STATE.map((name) => [name, 'rebase'] as const),
+  ['MERGE_HEAD', 'merge'],
+  ['CHERRY_PICK_HEAD', 'cherry-pick'],
+  ['REVERT_HEAD', 'revert'],
+  ['sequencer', 'cherry-pick or revert'],
+  ['BISECT_LOG', 'bisection'],
+];
 
 function gitPath(name: string): string {
   return readGit('rev-parse', '--git-path', name).trim();
 }
 
-// Is the checkout on main, with no operation unfinished? Where git cannot say, it
-// is taken not to be.
-function isOnMainAtRest(): boolean {
+// Where the checkout is not on main with nothing unfinished: what it is instead,
+// or `unknown` where git cannot say.
+function checkoutProblem(): CheckoutProblem | null {
   try {
-    return readGit('symbolic-ref', '--quiet', 'HEAD').trim() === MAIN_REF
-      && !OPERATION_STATE.some((name) => fsSync.existsSync(gitPath(name)));
-  } catch {
-    return false;
+    const head = execFileSync('git', ['symbolic-ref', '--quiet', 'HEAD'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: GIT_READ_TIMEOUT_MS,
+    }).trim();
+    const unfinished = OPERATION_STATE.find(([name]) => fsSync.existsSync(gitPath(name)));
+    if (unfinished !== undefined) return { kind: 'unfinished', operation: unfinished[1] };
+    return head === MAIN_REF ? null : { kind: 'elsewhere' };
+  } catch (err) {
+    // symbolic-ref says "no branch" by exiting 1 and printing nothing.
+    if (err !== null && typeof err === 'object' && 'status' in err && err.status === 1) return { kind: 'elsewhere' };
+    return { kind: 'unknown' };
   }
+}
+
+function isOnMainAtRest(): boolean {
+  return checkoutProblem() === null;
 }
 
 function mainCommit(): string | null {
@@ -442,15 +472,15 @@ function isPushed(branch: string, commit: string): boolean {
 
 // Every file that is not as committed, each untracked one by itself: git gives a
 // new directory as one line unless asked. Throws where git cannot say.
-function changedFiles(...under: string[]): ChangedFile[] {
-  return readGit('status', '--porcelain', '--untracked-files=all', '--no-renames', '-z', '--', ...under)
+function changedFiles(under: readonly string[] = [], timeoutMs: number = GIT_READ_TIMEOUT_MS): ChangedFile[] {
+  return readGitWithin(timeoutMs, 'status', '--porcelain', '--untracked-files=all', '--no-renames', '-z', '--', ...under)
     .split('\0').filter(Boolean).map((entry) => ({ code: entry.slice(0, 2), file: entry.slice(3) }));
 }
 
 // The same, or null where git cannot say: too many to read, too slow, or no git.
 function changedFilesIfKnown(...under: string[]): ChangedFile[] | null {
   try {
-    return changedFiles(...under);
+    return changedFiles(under);
   } catch (err) {
     logger.warn(`changed files could not be listed (${errorMessage(err)}).`);
     return null;
@@ -468,15 +498,19 @@ function uncommittedArchiveFiles(): ArchiveChanges | null {
 // so persistent unstaged mods usually mean either someone edited on the LXC
 // by hand OR the auto-pull's --autostash had to stash something before
 // rebasing. Either way, worth a nudge.
-export function detectWorkingTreeDrift(): DriftResult | null {
+//
+// Also where the checkout is not on main, or something there is unfinished: the
+// next publication would not be committed then, and this says so beforehand.
+export function detectWorkingTreeDrift(timeoutMs: number = GIT_READ_TIMEOUT_MS): DriftResult | null {
   let files: ChangedFile[];
   try {
-    files = changedFiles();
+    files = changedFiles([], timeoutMs);
   } catch (err) {
     logger.warn(`changed files could not be listed (${errorMessage(err)}).`);
-    if (err instanceof Error && 'code' in err && err.code === 'ENOBUFS') {
-      // More than can be read is still a change, and one to report.
-      return { drifted: true, fingerprint: fingerprintOf('too many to list'), alert: (context, seen) => localChangesAlert(context, null, seen) };
+    // More than can be read, or slower than is waited for, is still a change, and
+    // one to report.
+    if (err instanceof Error && 'code' in err && (err.code === 'ENOBUFS' || err.code === 'ETIMEDOUT')) {
+      return { drifted: true, fingerprint: fingerprintOf('not listed'), alert: (context, seen) => localChangesAlert(context, null, seen, null) };
     }
     // Not a git checkout, or git not available - no meaningful drift check.
     return null;
@@ -486,11 +520,15 @@ export function detectWorkingTreeDrift(): DriftResult | null {
   // ours (about to be committed by gitCommitAndPush) so skip anything with
   // only an index-side status letter.
   const drifted = files.filter(({ code }) => code === '??' || code[1] !== ' ');
-  if (drifted.length === 0) return NO_DRIFT;
+  const checkout = checkoutProblem();
+  if (drifted.length === 0 && checkout === null) return NO_DRIFT;
   return {
     drifted: true,
-    fingerprint: fingerprintOf(drifted.map(({ code, file }) => `${code} ${file}`).sort().join('\n')),
-    alert: (context, seen) => localChangesAlert(context, files, seen),
+    fingerprint: fingerprintOf([
+      ...(checkout === null ? [] : [JSON.stringify(checkout)]),
+      ...drifted.map(({ code, file }) => `${code} ${file}`).sort(),
+    ].join('\n')),
+    alert: (context, seen) => localChangesAlert(context, files, seen, checkout),
   };
 }
 
@@ -722,9 +760,12 @@ interface GitResult {
   // Whether that rebase conflicted and was put back, so that the publication is
   // pushed as committed, and its pull request conflicts.
   conflicted?: boolean;
-  // Whether the checkout was not, after the commit, on main with the publication
-  // in it, so that nothing was pushed.
+  // Whether the checkout was not, after the commit, on main with nothing
+  // unfinished, so that nothing was pushed.
   stoppedPartWay?: boolean;
+  // Whether main was there, and did not hold the entry as committed, so that
+  // nothing was pushed.
+  entryDiffers?: boolean;
 }
 
 // Result of a single git operation. `op` names the operation for
@@ -889,11 +930,19 @@ export function gitCommitAndPush(message: string, archiveKey: string): GitResult
     if (!isOnMainAtRest()) result.conflicted = abortOwnRebase(commit);
   }
 
-  // Whatever happened above, only the publication is pushed, and only by name.
+  // Whatever happened above, main is pushed by name, and only where it holds
+  // the entry as committed. That is not to say main holds nothing else: an
+  // operator's commit not yet on GitHub goes with it, as it always has.
   const pushing = mainCommit();
-  if (!isOnMainAtRest() || pushing === null || entry === null || entryOnMain(archiveKey) !== entry) {
-    logger.warn('the checkout is not on main, or main does not hold the publication as committed; nothing is pushed.');
+  if (!isOnMainAtRest() || pushing === null) {
+    logger.warn('the checkout is not on main, or something there is unfinished; nothing is pushed.');
     result.stoppedPartWay = true;
+    result.conflicted = false;
+    return result;
+  }
+  if (entry === null || entryOnMain(archiveKey) !== entry) {
+    logger.warn('main does not hold the publication as it was committed; nothing is pushed.');
+    result.entryDiffers = true;
     result.conflicted = false;
     return result;
   }
@@ -1098,7 +1147,9 @@ export async function handleSuccess(
         examplesAdded: d.sampleAdded ?? [],
       },
     };
-    const stuck = git.stoppedPartWay ? 'stopped-part-way' : git.pushed ? null : git.committed ? 'not-sent' : 'not-committed';
+    const stuck = git.stoppedPartWay ? 'stopped-part-way'
+      : git.entryDiffers ? 'not-as-committed'
+        : git.pushed ? null : git.committed ? 'not-sent' : 'not-committed';
     if (stuck === null) await ntfy('new-data', (context) => newDataAlert(context, data, git.conflicted === true));
     else await ntfy('stuck-data', (context) => stuckDataAlert(context, data, stuck));
   }
@@ -1113,7 +1164,7 @@ export async function handleSilentChange(state: NotifyState, version: string | u
 // The tick itself
 //
 
-async function runTick(state: NotifyState, windowId: string): Promise<void> {
+export async function runTick(state: NotifyState, windowId: string): Promise<void> {
   const scrape = await runScrape({
     lastKnownV: state.lastKnownV,
     lastKnownVContentHash: state.lastKnownVContentHash,
@@ -1153,7 +1204,9 @@ async function runTick(state: NotifyState, windowId: string): Promise<void> {
         conflicted: git.conflicted,
       });
     }
-    if (!git.pushed && git.committed) {
+    // A push the runner chose not to make did not fail, and has no message: the
+    // rebase above, or the stuck publication, says why.
+    if (!git.pushed && git.committed && !git.stoppedPartWay && !git.entryDiffers) {
       await handleGitOpOutcome(state, {
         op: 'git push',
         success: false,

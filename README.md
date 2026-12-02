@@ -391,12 +391,33 @@ First: [which machine, how to log in, and the status command](#8-check-the-host-
 
 Files differ from what is committed. `mirror git status` lists them, and `mirror git --no-pager diff --stat` which changed. The usual causes are an edit made on the host and a run that stopped part way. Undo nothing new under `archive/`: a new directory there, untracked or staged, is a publication that was never committed, and may be the only copy of it. A file there that was committed and has been changed or deleted is another matter: the next publication would carry that, so find out how it came about before one does.
 
-**A publication that was never committed.** The runner commits nothing while the checkout is not on `main`, or while a rebase, a merge, or the like there is unfinished. If `mirror git status` says so, whoever began it finishes or abandons it first, and `mirror git checkout main` if need be: the entry's files are untracked, and neither removes them. Otherwise find out why the commit failed (the alert about the run gave the reason), and put that right first. The steps below remove nothing. With the date being the name of its directory under `archive/`, one line at a time:
+**Something unfinished in git, or not on `main`.** The runner commits nothing then: a commit would go into somebody's rebase, merge, cherry-pick, revert, or bisection, or onto no branch. An ordinary tick reports it, before a publication depends on it. `mirror git status` says what it is, and how to finish or abandon it. If it is somebody's, it is theirs to do. To abandon it, the one of `mirror git rebase --abort`, `mirror git merge --abort`, `mirror git cherry-pick --abort`, `mirror git revert --abort`, or `mirror git bisect reset` that it names. Abandoning puts back the files a run writes beside the archive; the steps for a publication that was never committed, below, build them again.
+
+To finish it, or to go back to `main`, git first wants those files as committed, since a run wrote over them. Abandoning loses nothing: the archive entry is untracked, and the steps below build them again from it. If git says one of them is unmerged, abandon the operation instead.
+
+```bash
+mirror git restore -- amateur-callsigns-raw.csv latest-raw.csv latest-raw-sorted.csv latest.json latest-raw-sorted.json latest-meta.json metadata-download-info.json
+mirror git status --short      # the first column says nothing about any of them
+```
+
+Then finish it, or `mirror git checkout main`.
+
+Only where the first line says `## main` and abandoning it fails, as it does where git's record of a rebase is left with nothing in it, is the record all that is left: remove it, changing nothing else, with the second line. (`mirror git cherry-pick --quit` does the same for a cherry-pick or revert.)
+
+```bash
+mirror git status -sb          # the first line must be ## main...
+mirror git rebase --quit
+```
+
+**A publication that was never committed.** Find out first why it was not (the alert about the run gave the reason), and put that right: if `mirror git status` says something is unfinished or not on `main`, as above. The steps below remove nothing. Where a run was refused, or something was abandoned since, the files a run writes beside the archive may be of another publication, so they are built again from the entry. With the date being the name of its directory under `archive/` (the newest, if there is more than one: add the others to the same commit), one line at a time:
 
 ```bash
 systemctl stop amateur-callsigns-mirror.timer
 systemctl show -p ActiveState --value amateur-callsigns-mirror.service
 # ^ repeat until it says inactive or failed: no tick may be running
+mirror cp archive/YYYY-MM-DD/raw.csv amateur-callsigns-raw.csv
+mirror node -e "const fs = require('fs'); const m = JSON.parse(fs.readFileSync('archive/YYYY-MM-DD/meta.json', 'utf8')); fs.writeFileSync('metadata-download-info.json', JSON.stringify({ url: m.sourceUrl, linkText: m.linkText, ofcomReportedLastUpdate: m.ofcomReportedUpdate }, null, 2) + '\n')"
+mirror npm run process         # must say the content is already archived at archive/YYYY-MM-DD
 mirror git add archive/YYYY-MM-DD amateur-callsigns-raw.csv latest-raw.csv latest-raw-sorted.csv latest.json latest-raw-sorted.json latest-meta.json metadata-download-info.json
 mirror git status --short      # nothing else may be staged: the first column is for what is
 mirror git commit -m "Update amateur callsigns CSV (recovered YYYY-MM-DD)"
@@ -429,7 +450,17 @@ mirror git --no-pager log -1 --stat       # must list archive/YYYY-MM-DD
 mirror git push origin main:refs/heads/data/YYYY-MM-DD-recovered
 ```
 
-**A rebase that stopped part way.** The publication is committed on the host's `main`, the checkout is somewhere else, and nothing was sent. The runner puts back a rebase of its own that conflicts, so this is one it could not put back, or somebody else's. If it is somebody's, they finish it first. If git says its index is locked, and no git is running, remove the `index.lock` it names. If `mirror git status` names no rebase, leave out the first `mirror` line, and `mirror git checkout main` instead. One line at a time:
+**Main does not hold it as committed.** The pull before the push worked, and the archive entry on `main` is then not the one the run committed: GitHub's `main` already held files under that name. Nothing was sent. Compare the two, with the date being the name of the directory:
+
+```bash
+mirror git --no-pager log -2 --format=%H%x20%s -- archive/YYYY-MM-DD    # the run's commit, and GitHub's
+mirror git --no-pager diff HEAD~1 HEAD --stat -- archive/YYYY-MM-DD
+mirror git push origin main:refs/heads/data/YYYY-MM-DD
+```
+
+The last line sends `main` as it is, with both. Send it only if what GitHub's `main` held is to stay; otherwise [open an issue](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues) with what differs.
+
+**A rebase that stopped part way.** The publication is committed on the host's `main`, the checkout is somewhere else, and nothing was sent. The runner puts back a rebase of its own that stops, so this is one it could not put back, or somebody else's. If it is somebody's, they finish it first. If git says its index is locked, and no git is running, remove the `index.lock` it names. If `mirror git status` names no rebase, leave out the first `mirror` line, and `mirror git checkout main` instead. One line at a time:
 
 ```bash
 systemctl stop amateur-callsigns-mirror.timer
@@ -443,7 +474,7 @@ systemctl start amateur-callsigns-mirror.timer
 systemctl is-active amateur-callsigns-mirror.timer    # must say active
 ```
 
-If a step fails, start the timer again all the same.
+If a step fails, start the timer again all the same. Putting the rebase back also puts back the files a run writes beside the archive: if `mirror git status` then shows a directory under `archive/` that is not committed, a later run was refused meanwhile, and that publication is sent by the steps for one that was never committed.
 
 **A publication that conflicts.** It is on GitHub as it was committed, or is sent by the steps above. The sweep opens its pull request, usually within hours, and GitHub says that it conflicts. Settle that in an ordinary clone, not on the host: check out the branch, merge `main` into it, keep the newer publication's `latest-*` files, `amateur-callsigns-raw.csv`, and `metadata-download-info.json`, and push. Merge `main` in; do not rebase the branch, because the host can only move on once its own commit is on `main`.
 
@@ -466,6 +497,7 @@ journalctl -u amateur-callsigns-mirror.service --since today
 A run archived a publication that is not known to be on GitHub. First: [which machine, how to log in, and the status command](#8-check-the-host-and-install-updates). Then by what the alert says:
 
 - **Git stopped part way:** "A rebase that stopped part way", under [Git is failing](#git-is-failing).
+- **Main does not hold it as it was committed:** "Main does not hold it as committed", under [Git is failing](#git-is-failing).
 - **It could not be sent:** "Push", under [Git is failing](#git-is-failing).
 - **It was not committed:** "A publication that was never committed", under [Local changes in the checkout](#local-changes-in-the-checkout).
 

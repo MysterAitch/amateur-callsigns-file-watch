@@ -371,14 +371,49 @@ function aboutArchive({ added, changed }: ArchiveChanges): string | null {
   return sentences.length === 0 ? null : sentences.join(' ');
 }
 
-// `files` is null where git could not list them.
-export function localChangesAlert(context: AlertContext, files: readonly ChangedFile[] | null, seen: Date | null): Alert {
+export type CheckoutOperation = 'rebase' | 'merge' | 'cherry-pick' | 'revert' | 'cherry-pick or revert' | 'bisection';
+
+// Where the checkout is not on main with nothing unfinished.
+export type CheckoutProblem =
+  | { kind: 'elsewhere' }
+  | { kind: 'unfinished'; operation: CheckoutOperation }
+  | { kind: 'unknown' };
+
+function aboutCheckout(problem: CheckoutProblem): string {
+  switch (problem.kind) {
+    case 'elsewhere': return 'The checkout is not on the main branch.';
+    case 'unfinished': return `The checkout has an unfinished ${problem.operation}.`;
+    case 'unknown': return 'The checkout\'s branch could not be read.';
+  }
+}
+
+// `files` is null where git could not list them, and `checkout` says what is
+// wrong with where it is, if anything.
+export function localChangesAlert(
+  context: AlertContext,
+  files: readonly ChangedFile[] | null,
+  seen: Date | null,
+  checkout: CheckoutProblem | null,
+): Alert {
   const lookToday = ['Look today, and keep a copy before changing anything.'];
   if (files === null) {
     return write('local-changes', context, {
       happened: ['The files that are not as merged on GitHub could not be listed.'],
       effect: 'Some may be under archive, and may be the only copy of a publication.',
       action: lookToday,
+      since: firstSeen(seen),
+    });
+  }
+  const shownFiles = files.filter(({ code }) => code === '??' || code[1] !== ' ');
+  if (checkout !== null) {
+    const archive = aboutArchive(archiveChanges(files));
+    return write('local-changes', context, {
+      happened: [
+        aboutCheckout(checkout),
+        ...(shownFiles.length === 0 ? [] : [`${plural(files.length, 'file')} in it ${files.length === 1 ? 'is' : 'are'} not as committed.`]),
+      ],
+      effect: `The next publication would not be committed.${archive === null ? '' : ` ${archive}`}`,
+      action: ['Look today, before a publication needs it. Keep a copy of anything under archive before changing anything.'],
       since: firstSeen(seen),
     });
   }
@@ -590,9 +625,14 @@ export interface NewData {
 }
 
 // What has to be done about a publication that is not on GitHub.
-export type Stuck = 'stopped-part-way' | 'not-sent' | 'not-committed';
+export type Stuck = 'stopped-part-way' | 'not-as-committed' | 'not-sent' | 'not-committed';
 
 const STUCK_WORDING: Record<Stuck, { problem: string; effect: string; action: string }> = {
+  'not-as-committed': {
+    problem: 'A new Ofcom publication is not on GitHub: main does not hold it as it was committed.',
+    effect: 'GitHub\'s main already held files under its name. Nothing was sent, and the site does not show it.',
+    action: 'Look today: decide which is to stay. Nothing does so by itself.',
+  },
   'stopped-part-way': {
     problem: 'A new Ofcom publication is not on GitHub: git stopped part way.',
     effect: 'It is saved in git on the host, and the site does not show it.',

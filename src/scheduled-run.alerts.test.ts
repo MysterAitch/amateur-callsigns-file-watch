@@ -115,7 +115,7 @@ const SEND: Record<AlertKind, (texts: Texts) => Promise<void>> = {
       ...Array.from({ length: 400 }, () => ({ code: ' M', file: texts.file })),
       { code: '??', file: texts.file },
       { code: 'A ', file: texts.file },
-    ], seen),
+    ], seen, null),
   }, 'working-tree'),
   'packages': (texts) => handleDrift(working(), {
     drifted: true,
@@ -386,15 +386,25 @@ describe('every alert, as it reaches a phone', { tags: ['unit'] }, () => {
   });
 
   it('LocalChanges_WhenTheyCannotBeListed_SayThatAndAskForALookToday', async () => {
-    await handleDrift(working(), { drifted: true, fingerprint: 'f', alert: (context, seen) => localChangesAlert(context, null, seen) }, 'working-tree');
+    await handleDrift(working(), { drifted: true, fingerprint: 'f', alert: (context, seen) => localChangesAlert(context, null, seen, null) }, 'working-tree');
     holdsToTheStandard(sent[0], 'local-changes', 'mirror-one');
     expect(sent[0].body).toMatch(/^The files that are not as merged on GitHub could not be listed\.\n/);
     expect(sent[0].body).toContain('Look today');
   });
 
+  it.each([
+    [{ kind: 'elsewhere' } as const, 'The checkout is not on the main branch.'],
+    [{ kind: 'unfinished', operation: 'cherry-pick or revert' } as const, 'The checkout has an unfinished cherry-pick or revert.'],
+    [{ kind: 'unknown' } as const, 'The checkout\'s branch could not be read.'],
+  ])('LocalChanges_WhenTheCheckoutIsNotReadyForAPublication_SaySoFirst %j', async (checkout, first) => {
+    await handleDrift(working(), { drifted: true, fingerprint: 'f', alert: (context, seen) => localChangesAlert(context, [{ code: '??', file: 'archive/2026-07-06/raw.csv' }], seen, checkout) }, 'working-tree');
+    holdsToTheStandard(sent[0], 'local-changes', 'mirror-one');
+    expect(sent[0].body.split('\n').slice(0, 3)).toEqual([first, '1 file in it is not as committed.', 'The next publication would not be committed. 1 file under archive is not committed, and may be the only copy of a publication.']);
+  });
+
   it('LocalChanges_WhenACommittedArchiveFileIsChangedOrDeleted_GiveTheRightReason', async () => {
     const files = [{ code: ' D', file: 'archive/2026-06-23/raw.csv' }, { code: 'M ', file: 'archive/2026-06-23/meta.json' }];
-    await handleDrift(working(), { drifted: true, fingerprint: 'f', alert: (context, seen) => localChangesAlert(context, files, seen) }, 'working-tree');
+    await handleDrift(working(), { drifted: true, fingerprint: 'f', alert: (context, seen) => localChangesAlert(context, files, seen, null) }, 'working-tree');
     expect(sent[0].body).toContain('2 files already committed under archive are changed or deleted, and the next publication would carry that.');
     expect(sent[0].body).not.toContain('only copy');
     expect(sent[0].body).toContain('Look today');
