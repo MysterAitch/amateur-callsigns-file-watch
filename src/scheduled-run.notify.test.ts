@@ -36,6 +36,12 @@ describe('summariseGitError', { tags: ['unit'] }, () => {
     expect(summariseGitError(stderr)).toBe('warning: fetch updated the current branch head.');
   });
 
+  // git's advice is commands, and not always the right ones.
+  it('SummariseGitError_WhenItEndsInAdvice_GivesTheReasonAndNotTheAdvice', () => {
+    expect(summariseGitError('Could not apply 1234567... an update\nhint: Resolve all conflicts manually\nhint: run "git rebase --continue"\n')).toBe('Could not apply 1234567... an update');
+    expect(summariseGitError('hint: run "git rebase --abort"\n')).toBe('(no error message)');
+  });
+
   it('SummariseGitError_WhenEmpty_ReturnsPlaceholder', () => {
     expect(summariseGitError('')).toBe('(no error message)');
     expect(summariseGitError('   \n  \n')).toBe('(no error message)');
