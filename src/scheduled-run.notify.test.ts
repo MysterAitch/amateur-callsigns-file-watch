@@ -1,39 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import {
-  composeHeldReminder,
-  decideHeldReminder,
-  lxcServiceCommand,
-  summariseGitError,
-} from './scheduled-run.ts';
+import { decideHeldReminder, summariseGitError } from './scheduled-run.ts';
+import { heldAlert } from './shared/alerts.ts';
 
 // Test names follow Subject_Scenario_Outcome per project convention.
 //
-// These cover the two failure-notification helpers: the operator-facing
-// command an alert tells you to run, and the message an alert shows for a
-// failed git op. Both were wrong for the 2026-07-10 concurrent-pull race -
-// the suggested command ran git in the wrong directory, and the message
-// surfaced a benign warning instead of the real cause.
-
-describe('lxcServiceCommand', { tags: ['unit'] }, () => {
-  it('LxcServiceCommand_WhenBuildingInvestigationCommand_PutsCdInsideLoginShell', () => {
-    const command = lxcServiceCommand('git status');
-
-    // `su - <user>` is a login shell that resets cwd to the user's home, so the
-    // cd must be inside -c. A cd placed before `su` would run in the caller's
-    // shell and be discarded, leaving git in the wrong directory.
-    expect(command).toBe(
-      "su -s /bin/bash - callsign-data-mirror -c 'cd /opt/amateur-callsigns-file-watch && git status'",
-    );
-  });
-
-  it('LxcServiceCommand_WhenBuildingInvestigationCommand_DoesNotCdBeforeSu', () => {
-    const command = lxcServiceCommand('git pull --ff-only');
-
-    // Regression guard for the original bug: the cd must not sit ahead of `su`.
-    expect(command.startsWith('cd ')).toBe(false);
-    expect(command.indexOf('cd /opt')).toBeGreaterThan(command.indexOf(' -c '));
-  });
-});
+// These cover the line of git's output an alert shows for a failed git op, which
+// for the 2026-07-10 concurrent-pull race was a benign warning instead of the
+// real cause, and the reminder for a publication that is not live.
 
 describe('summariseGitError', { tags: ['unit'] }, () => {
   it('SummariseGitError_WhenStderrLeadsWithWarnings_SurfacesTheFatalLine', () => {
@@ -61,6 +34,12 @@ describe('summariseGitError', { tags: ['unit'] }, () => {
     const stderr = 'warning: fetch updated the current branch head.\n\n';
 
     expect(summariseGitError(stderr)).toBe('warning: fetch updated the current branch head.');
+  });
+
+  // git's advice is commands, and not always the right ones.
+  it('SummariseGitError_WhenItEndsInAdvice_GivesTheReasonAndNotTheAdvice', () => {
+    expect(summariseGitError('Could not apply 1234567... an update\nhint: Resolve all conflicts manually\nhint: run "git rebase --continue"\n')).toBe('Could not apply 1234567... an update');
+    expect(summariseGitError('hint: run "git rebase --abort"\n')).toBe('(no error message)');
   });
 
   it('SummariseGitError_WhenEmpty_ReturnsPlaceholder', () => {
@@ -142,38 +121,37 @@ describe('decideHeldReminder', { tags: ['unit'] }, () => {
   });
 });
 
-describe('composeHeldReminder', { tags: ['unit'] }, () => {
+describe('the reminder for a publication that is not live', { tags: ['unit'] }, () => {
   const authoredAt = new Date('2026-09-22T16:00:00Z');
-  const hoursAfter = (hours: number): Date => new Date(authoredAt.getTime() + hours * 3_600_000);
-
-  it('HeldReminderMessage_WhenOnePublicationHeldThreeDays_NamesItAndTheWait', () => {
-    const message = composeHeldReminder(
-      { count: 1, oldestSubject: 'Update amateur callsigns CSV (Ofcom updated: 2026-09-22)', oldestAuthoredAt: authoredAt },
-      hoursAfter(75),
+  const reminder = (held: { count: number; oldestSubject: string }, hours: number): { title: string; body: string } =>
+    heldAlert(
+      { now: new Date(authoredAt.getTime() + hours * 3_600_000), host: 'mirror-one', commit: '0123456' },
+      { ...held, oldestAuthoredAt: authoredAt },
+      24,
+      'default',
     );
 
-    expect(message.title).toBe('Ofcom publication not on main after 3 days');
+  it('HeldReminderMessage_WhenOnePublicationHeldThreeDays_NamesItAndTheWait', () => {
+    const message = reminder({ count: 1, oldestSubject: 'Update amateur callsigns CSV (Ofcom updated: 2026-09-22)' }, 75);
+
+    expect(message.title).toBe('Publication not live, day 3 on mirror-one');
+    expect(message.body).toMatch(/^An Ofcom publication is not on the main branch, 3 days 3 hours after it was fetched\.\n/);
     expect(message.body).toContain('"Update amateur callsigns CSV (Ofcom updated: 2026-09-22)"');
-    expect(message.body).toContain('3 days 3 hours');
+    expect(message.body).toMatch(/Fetched Tue 22 Sept? 17:00 BST\./);
   });
 
   it('HeldReminderMessage_WhenHeldJustOverOneDay_UsesTheSingular', () => {
-    const message = composeHeldReminder(
-      { count: 1, oldestSubject: 'a publication', oldestAuthoredAt: authoredAt },
-      hoursAfter(25),
-    );
+    const message = reminder({ count: 1, oldestSubject: 'a publication' }, 25);
 
-    expect(message.title).toBe('Ofcom publication not on main after 1 day');
+    expect(message.title).toBe('Publication not live, day 1 on mirror-one');
     expect(message.body).toContain('1 day 1 hour');
   });
 
   it('HeldReminderMessage_WhenSeveralAreHeld_SaysHowManyAndNamesTheOldest', () => {
-    const message = composeHeldReminder(
-      { count: 3, oldestSubject: 'the oldest publication', oldestAuthoredAt: authoredAt },
-      hoursAfter(240),
-    );
+    const message = reminder({ count: 3, oldestSubject: 'the oldest publication' }, 240);
 
-    expect(message.title).toBe('3 Ofcom publications not on main, the oldest after 10 days');
+    expect(message.title).toBe('Publication not live, day 10 on mirror-one');
+    expect(message.body).toMatch(/^3 Ofcom publications are not on the main branch, the oldest 10 days after it was fetched\.\n/);
     expect(message.body).toContain('"the oldest publication"');
   });
 });

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { checkInstalledPackages } from './installed-packages.ts';
+import { checkInstalledPackages, problemLines, type PackageDifference } from './installed-packages.ts';
 
 // Each case builds a checkout whose difference from its lockfile is known
 // before the check runs: `lock` is what package-lock.json asks for, `installed`
@@ -64,7 +64,12 @@ const PLATFORM_OPTIONAL = {
 function problems(): readonly string[] {
   const check = checkInstalledPackages(root);
   if (check.state !== 'differs') throw new Error(`expected a difference, got ${JSON.stringify(check)}`);
-  return check.problems;
+  return problemLines(check);
+}
+
+function differences(): readonly PackageDifference[] {
+  const check = checkInstalledPackages(root);
+  return check.state === 'differs' ? check.differences : [];
 }
 
 describe('checkInstalledPackages', { tags: ['unit'] }, () => {
@@ -246,7 +251,22 @@ describe('checkInstalledPackages', { tags: ['unit'] }, () => {
 
   it('InstalledPackages_InTheRealLockfile_AllHaveUsableNamesAndVersions', () => {
     fs.copyFileSync(path.resolve(import.meta.dirname, '..', '..', 'package-lock.json'), path.join(root, 'package-lock.json'));
-    expect(checkInstalledPackages(root)).toEqual({ state: 'differs', problems: ['node_modules is missing'] });
+    expect(problems()).toEqual(['node_modules is missing']);
+  });
+
+  // With an empty node_modules, every package the lockfile requires is missing,
+  // so each one's kind shows.
+  it('InstalledPackages_InTheRealLockfile_TellTheMirrorsOwnPackagesFromDevelopmentOnes', () => {
+    fs.copyFileSync(path.resolve(import.meta.dirname, '..', '..', 'package-lock.json'), path.join(root, 'package-lock.json'));
+    const manifest: unknown = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '..', '..', 'package.json'), 'utf8'));
+    const { dependencies, devDependencies } = manifest as Record<'dependencies' | 'devDependencies', Record<string, string>>;
+    // One development package present, so that this is not an install without any.
+    writeJson('node_modules/vitest/package.json', { version: '0.0.0' });
+    const found = new Map(differences().map(({ name, development }) => [name, development]));
+    for (const name of Object.keys(dependencies)) expect(found.get(name), name).toBe(false);
+    // parse5 is asked for by both, so the mirror runs it.
+    for (const name of Object.keys(devDependencies)) expect(found.get(name), name).toBe(name !== 'parse5');
+    expect([...found.values()].filter((development) => !development).length).toBeGreaterThan(50);
   });
 
   // A real npm install on the CI platform. Not run elsewhere, where a checkout

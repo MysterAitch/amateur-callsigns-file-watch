@@ -14,8 +14,8 @@ The project's logical pieces:
 - **Scrape**: fetch Ofcom's opendata index, locate the current amateur CSV link (its filename rotates with a `?v=` cache-buster), download the CSV to a temp path, and content-validate it before promoting into place. Includes a `?v=` fast-path that skips the ~11 MB download when the cache-buster hasn't changed, with periodic re-verification. See [`src/sources/ofcom-amateur/scrape.ts`](src/sources/ofcom-amateur/scrape.ts).
 - **Process**: parse the raw CSV, compute the sorted view (for git-diff readability), compute a semantic diff against the previous archive entry, and materialise a new `archive/{ofcom-open-data-date}/` directory with `raw.csv` + `meta.json`. Also refreshes the repo-root `latest-*` pointers. Includes a record-count regression guard that refuses to archive suspiciously-shrunken publications. See [`src/sources/ofcom-amateur/process.ts`](src/sources/ofcom-amateur/process.ts).
 - **Scheduled orchestrator**: the entry point a periodic timer invokes. Decides whether to run scrape+process this tick (schedule policy lives in code), commits any new archive entry and pushes it to a `data/*` branch, and sends notifications. Soft-fails all external services. See [`src/scheduled-run.ts`](src/scheduled-run.ts).
-- **Data sweep** ([ADR 0009](docs/adr/0009-data-landing-via-branches-and-sweep.md)): a scheduled GitHub Actions workflow that discovers pushed `data/*` branches, opens a pull request for each, and enables auto-merge (merge-commit) when the diff is confined to data paths. Nothing lands on `main` without a PR; the fetch host's deploy key can only push branches. See [`.github/workflows/data-sweep.yml`](.github/workflows/data-sweep.yml).
-- **Read-only CI**: every PR must pass `tests` (typecheck + unit tests) and `data-validation` — for the open-data lane: archive-entry completeness, size + sha256 byte integrity against each entry's `meta.json`, CSV parseability, latest-pointer consistency; for the FOI lane: meta shape and vocabularies, referential integrity (converter bindings, derivation references, entry cross-links) and the same full byte integrity (every declared file hash-verified on every run). Also runnable locally via `npm run validate:data`. Both are required status checks on `main`, so the sweep's auto-merge only completes on green. See [`.github/workflows/cicd.yaml`](.github/workflows/cicd.yaml), [`src/ci/validate-foi.ts`](src/ci/validate-foi.ts), and [ADR 0002](docs/adr/0002-repo-level-write-controls.md) for the repository-level write controls this slots into (and [ADR 0012](docs/adr/0012-supply-chain-posture.md) for the read-only, minimal-dependency posture CI holds to). The verification and Pages deploy now share one pipeline with a layered, content-addressed build cache — see [ADR 0019](docs/adr/0019-layered-build-cache-and-unified-cicd.md).
+- **Data sweep** ([ADR 0009](docs/adr/0009-data-landing-via-branches-and-sweep.md)): a scheduled GitHub Actions workflow that discovers pushed `data/*` branches, opens a pull request for each, and enables auto-merge (merge-commit) when the diff is confined to data paths, which waits until a person approves the CI run GitHub holds on it ([ADR 0002](docs/adr/0002-repo-level-write-controls.md), update of 2026-12-01). Nothing lands on `main` without a PR; the fetch host's deploy key can only push branches. See [`.github/workflows/data-sweep.yml`](.github/workflows/data-sweep.yml).
+- **Read-only CI**: every PR must pass `tests` (typecheck + unit tests) and `data-validation` — for the open-data lane: archive-entry completeness, size + sha256 byte integrity against each entry's `meta.json`, CSV parseability, latest-pointer consistency; for the FOI lane: meta shape and vocabularies, referential integrity (converter bindings, derivation references, entry cross-links) and the same full byte integrity (every declared file hash-verified on every run). Also runnable locally via `npm run validate:data`. Both are required status checks on `main`, so the sweep's auto-merge only completes on green, once a person has approved the held run ([ADR 0002](docs/adr/0002-repo-level-write-controls.md), update of 2026-12-01). See [`.github/workflows/cicd.yaml`](.github/workflows/cicd.yaml), [`src/ci/validate-foi.ts`](src/ci/validate-foi.ts), and [ADR 0002](docs/adr/0002-repo-level-write-controls.md) for the repository-level write controls this slots into (and [ADR 0012](docs/adr/0012-supply-chain-posture.md) for the read-only, minimal-dependency posture CI holds to). The verification and Pages deploy now share one pipeline with a layered, content-addressed build cache — see [ADR 0019](docs/adr/0019-layered-build-cache-and-unified-cicd.md).
 - **Canonical schema, folded from the ledger**: every consumer reads each publication's derived views (`normalised.csv`, `components.csv`, `stats.json`) — one canonical schema (stable columns, ISO-ordered dates) regardless of Ofcom's per-publication header drift — through a single switch: the committed copies under `archive/{key}/` are a frozen equivalence baseline, and the same bytes fold from the raw-keyed claim ledger at build time (proven byte-identical, entry by entry, by a full-corpus parity gate). A new publication needs no derivation step at all: its authored header binding is detected from its own header row and its derived views exist in the ledger projection the moment it lands. Authored binding registry: [`src/sources/ofcom-amateur/normalise.ts`](src/sources/ofcom-amateur/normalise.ts); projection: [`src/v2/build-builder-projection.ts`](src/v2/build-builder-projection.ts).
 - **Report sweep**: a daily workflow regenerates the committed standing reports under [`reports/`](reports/) from the ledger projection. Byte-identical output is a no-op; changes become an always-human-reviewed PR whose cross-report diff is the review artefact (golden-master semantics, ADR 0001). Coverage (per-entry derived-view state) lives on a rolling dashboard issue. Sweep: [`src/ci/report-sweep.ts`](src/ci/report-sweep.ts) (`npm run reports:sweep`).
 - **FOI derivation chain**: raw disclosure files → mechanical extraction (`src/shared/xlsx-extract.ts`, a dependency-free workbook reader; PDF tables are transcribed into committed `raw-extract-*.md` files) → deterministic converters (`src/shared/foi-normalise.ts`, authored per-entry bindings in each `meta.json`) → `normalised--*.csv` in the published per-class schemas ([`docs/foi-schemas.md`](docs/foi-schemas.md)). Every arrow is re-derived and byte-compared on every CI run: per-entry golden-master tests plus a whole-lane verification over every FOI entry (`src/ci/foi-verification.ts`, issue #447 - the retired daily sweep converted to a per-PR gate).
@@ -286,7 +286,11 @@ Confirm the ping landed by refreshing the check's page in Healthchecks — shoul
 
 ### 7. Install (and later update) systemd units
 
+Here from an alert? First: [which machine, how to log in, and the status command](#8-check-the-host-and-install-updates).
+
 Use the bundled bootstrap script, which is idempotent — safe to run repeatedly. It only copies units that actually differ, only reloads systemd if something changed, only restarts the timer if a unit file changed, and verifies units via `systemd-analyze verify` before finishing. As root:
+
+Run it with no fetch window open (the status command says): it can restart the timer, and it pulls.
 
 ```bash
 # First install (script auto-enables timer)
@@ -302,17 +306,43 @@ The script also drops down to the service user for the initial `git pull`, so ro
 
 ### 8. Check the host and install updates
 
-Logged in as root, `mirror` runs a command in the checkout as the service user. It is installed by the host's own configuration, root-owned and outside the checkout, and gives the command a terminal of its own and a cleared environment. On a host without it, paste the function from step 2. Root itself should not run git, npm, or node there.
+Come here from an alert? It leads to the heading for what it reports, below; do these first.
+
+1. **Which machine.** The alert's title ends with its name. The steps here are for that machine.
+2. **Log in to it as root**, the way you usually reach it: over SSH from a network it is on, or from the console of the machine that hosts it. If it then says `mirror: command not found`, paste [the `mirror` function](#2-basic-system-setup-inside-the-lxc-as-root).
+3. **Run the status command**, and compare what it says with the alert:
+
+   ```bash
+   mirror node src/host-status.ts
+   ```
+
+   | Alert | Where to look |
+   |---|---|
+   | Package install needed | Packages |
+   | Wrong Node version | Versions, the line "Node pin" |
+   | Mirror run failed (any), still failing, or working again | Last runs: the failures, the latest reason, and the last success |
+   | Ofcom mirror systemd failure | Last runs: when a tick last finished |
+   | Git pull, rebase, or push failing | Not shown, but for the commit: `mirror git status -sb` |
+   | Unexpected local changes | Not shown: `mirror git status` |
+   | Service files out of date | Not shown |
+   | New Ofcom data, Publication stuck, Publication not live, Ofcom file changed silently | Not shown |
+
+4. **Then follow the heading** the alert led to. Where one says no fetch window may be open, the status command says whether one is, and when the next opens.
+
+Logged in as root, `mirror` runs a command in the checkout as the service user. It is installed by the host's own configuration, root-owned and outside the checkout, and gives the command a terminal of its own and a cleared environment. On a host without it, paste [the function from section 2](#2-basic-system-setup-inside-the-lxc-as-root). Root itself should not run git, npm, or node there. Two more that are safe at any time:
 
 ```bash
-mirror node src/host-status.ts    # the status command
 mirror git status -sb
 mirror npm ls
 ```
 
 **The status command** prints the checkout and commit, the fetch windows and the time zone they are in, the last tick and runs, Node and npm versions and whether that Node is the pinned one, and whether the installed packages match the lock and belong to the service user. It can be run at any time, including during a tick: it only reads files, so it never contacts Ofcom, notifies anybody, or writes anything, and it works with `node_modules` missing. It refuses to run as root. It states facts only: take commands for root from this page as published rather than from what the host prints or sends, because the service user can change the code that writes it. That user can change the facts it states, too.
 
-**Installing packages.** Dependency updates merged to `main` reach the checkout on the next tick, and nothing installs them. A LOW notification says when there is something to install. With no fetch window open (the status command says), one line at a time:
+#### Install packages
+
+First: [which machine, how to log in, and the status command](#8-check-the-host-and-install-updates).
+
+Dependency updates merged to `main` reach the checkout on the next tick, and nothing installs them. A LOW notification says when a package the mirror uses is to be installed. Development packages, which the mirror does not use, send no notification: the status command counts them, and they are installed along with the rest. With no fetch window open (the status command says), one line at a time:
 
 ```bash
 systemctl stop amateur-callsigns-mirror.timer
@@ -332,7 +362,11 @@ mirror rm -rf .install-previous                       # once the new packages ar
 - "Directory not empty" from the first `mirror` line means `.install-previous` is left from an earlier install, and nothing was changed. Remove it as above, and try again. If there is no `node_modules` to set aside, run `mirror npm ci` alone.
 - If the login is lost part way: log in, and, if the status command says `node_modules` is missing or an install did not finish, `mirror rm -rf node_modules` and `mirror mv -T .install-previous node_modules`. Then start the timer.
 
-**Installing Node.** A LOW notification says when the running Node is older or newer than the version in `.nvmrc`. The host's configuration management installs the pinned version, with the timer stopped. By hand, with no fetch window open, and X.Y.Z being the version in `.nvmrc` on `main`, read on GitHub:
+#### Install Node
+
+First: [which machine, how to log in, and the status command](#8-check-the-host-and-install-updates).
+
+A LOW notification says when the running Node is older or newer than the version in `.nvmrc`. The host's configuration management installs the pinned version, with the timer stopped, so there is normally nothing to do. The alert does not know whether the version is a security release: if it is, the pull request that pinned it has a comment saying so. By hand, with no fetch window open, and X.Y.Z being the version in `.nvmrc` on `main`, read on GitHub:
 
 ```bash
 systemctl stop amateur-callsigns-mirror.timer
@@ -351,7 +385,133 @@ mirror node src/host-status.ts
 
 If it does not say "loaded", install the version that was there before (`/var/log/apt/history.log` names it) in the same way, and start the timer either way.
 
-**The time zone.** The slots are read in the host's local time, so the status command warns when that is not Europe/London. To set it: `timedatectl set-timezone Europe/London`.
+#### Local changes in the checkout
+
+First: [which machine, how to log in, and the status command](#8-check-the-host-and-install-updates).
+
+Files differ from what is committed. `mirror git status` lists them, and `mirror git --no-pager diff --stat` which changed. The usual causes are an edit made on the host and a run that stopped part way. Undo nothing new under `archive/`: a new directory there, untracked or staged, is a publication that was never committed, and may be the only copy of it. A file there that was committed and has been changed or deleted is another matter: the next publication would carry that, so find out how it came about before one does.
+
+**Something unfinished in git, or not on `main`.** The runner commits nothing then: a commit would go into somebody's rebase, merge, cherry-pick, revert, or bisection, or onto no branch. An ordinary tick reports it, before a publication depends on it. `mirror git status` says what it is, and how to finish or abandon it. If it is somebody's, it is theirs to do. To abandon it, the one of `mirror git rebase --abort`, `mirror git merge --abort`, `mirror git cherry-pick --abort`, `mirror git revert --abort`, or `mirror git bisect reset` that it names. Abandoning puts back the files a run writes beside the archive; the steps for a publication that was never committed, below, build them again.
+
+To finish it, or to go back to `main`, git first wants those files as committed, since a run wrote over them. Abandoning loses nothing: the archive entry is untracked, and the steps below build them again from it. If git says one of them is unmerged, abandon the operation instead.
+
+```bash
+mirror git restore -- amateur-callsigns-raw.csv latest-raw.csv latest-raw-sorted.csv latest.json latest-raw-sorted.json latest-meta.json metadata-download-info.json
+mirror git status --short      # the first column says nothing about any of them
+```
+
+Then finish it, or `mirror git checkout main`.
+
+Only where the first line says `## main` and abandoning it fails, as it does where git's record of a rebase is left with nothing in it, is the record all that is left: remove it, changing nothing else, with the second line. (`mirror git cherry-pick --quit` does the same for a cherry-pick or revert.)
+
+```bash
+mirror git status -sb          # the first line must be ## main...
+mirror git rebase --quit
+```
+
+**A publication that was never committed.** Find out first why it was not (the alert about the run gave the reason), and put that right: if `mirror git status` says something is unfinished or not on `main`, as above. The steps below remove nothing. Where a run was refused, or something was abandoned since, the files a run writes beside the archive may be of another publication, so they are built again from the entry. With the date being the name of its directory under `archive/` (the newest, if there is more than one: add the others to the same commit), one line at a time:
+
+```bash
+systemctl stop amateur-callsigns-mirror.timer
+systemctl show -p ActiveState --value amateur-callsigns-mirror.service
+# ^ repeat until it says inactive or failed: no tick may be running
+mirror cp archive/YYYY-MM-DD/raw.csv amateur-callsigns-raw.csv
+mirror node -e "const fs = require('fs'); const m = JSON.parse(fs.readFileSync('archive/YYYY-MM-DD/meta.json', 'utf8')); fs.writeFileSync('metadata-download-info.json', JSON.stringify({ url: m.sourceUrl, linkText: m.linkText, ofcomReportedLastUpdate: m.ofcomReportedUpdate }, null, 2) + '\n')"
+mirror npm run process         # must say the content is already archived at archive/YYYY-MM-DD
+mirror git add archive/YYYY-MM-DD amateur-callsigns-raw.csv latest-raw.csv latest-raw-sorted.csv latest.json latest-raw-sorted.json latest-meta.json metadata-download-info.json
+mirror git status --short      # nothing else may be staged: the first column is for what is
+mirror git commit -m "Update amateur callsigns CSV (recovered YYYY-MM-DD)"
+mirror git push origin main:refs/heads/data/YYYY-MM-DD
+systemctl start amateur-callsigns-mirror.timer
+systemctl is-active amateur-callsigns-mirror.timer    # must say active
+```
+
+The sweep opens a pull request for it, usually within hours, and [its checks wait for approval](#a-publication-is-not-live). If a step fails, start the timer again all the same.
+
+#### Git is failing
+
+First: [which machine, how to log in, and the status command](#8-check-the-host-and-install-updates).
+
+The status command shows the commit, and `mirror git status -sb` how far it is from GitHub's.
+
+- **Pull.** "Not possible to fast-forward" is expected while a publication waits to be merged and `main` has moved: merge its pull request, and it clears on the next tick. Anything about access or the key: `mirror ssh -T git@github.com` (step 3). Otherwise see whether it comes back tomorrow; it is tried on every tick.
+- **Rebase.** If the alert says a publication conflicts, settle its pull request as below. If it says nothing was sent, or `mirror git status` says a rebase is in progress, the steps for one that stopped part way. Otherwise the publication was sent without the latest changes, or another alert says not.
+- **Push.** The publication is committed on the host and is not pushed again until the next one. With `mirror git status -sb` saying `## main...` and "ahead", and the date being the name of its directory under `archive/`:
+
+  ```bash
+  mirror git push origin main:refs/heads/data/YYYY-MM-DD
+  ```
+
+**A branch of that name that holds something else.** Then the push is refused, as it should be. Force nothing, and use another name:
+
+```bash
+mirror git status -sb          # must say ## main...origin/main, and ahead
+mirror git --no-pager log -1 --stat       # must list archive/YYYY-MM-DD
+mirror git push origin main:refs/heads/data/YYYY-MM-DD-recovered
+```
+
+**Main does not hold it as committed.** The pull before the push worked, and the archive entry on `main` is then not the one the run committed: GitHub's `main` already held files under that name. Nothing was sent. Compare the two, with the date being the name of the directory:
+
+```bash
+mirror git --no-pager log -2 --format=%H%x20%s -- archive/YYYY-MM-DD    # the run's commit, and GitHub's
+mirror git --no-pager diff HEAD~1 HEAD --stat -- archive/YYYY-MM-DD
+mirror git push origin main:refs/heads/data/YYYY-MM-DD
+```
+
+The last line sends `main` as it is, with both. Send it only if what GitHub's `main` held is to stay; otherwise [open an issue](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues) with what differs.
+
+**A rebase that stopped part way.** The publication is committed on the host's `main`, the checkout is somewhere else, and nothing was sent. The runner puts back a rebase of its own that stops, so this is one it could not put back, or somebody else's. If it is somebody's, they finish it first. If git says its index is locked, and no git is running, remove the `index.lock` it names. If `mirror git status` names no rebase, leave out the first `mirror` line, and `mirror git checkout main` instead. One line at a time:
+
+```bash
+systemctl stop amateur-callsigns-mirror.timer
+systemctl show -p ActiveState --value amateur-callsigns-mirror.service
+# ^ repeat until it says inactive or failed: no tick may be running
+mirror git rebase --abort
+mirror git status -sb          # must say ## main...origin/main, and ahead
+mirror git --no-pager log -1 --stat       # must list archive/YYYY-MM-DD
+mirror git push origin main:refs/heads/data/YYYY-MM-DD
+systemctl start amateur-callsigns-mirror.timer
+systemctl is-active amateur-callsigns-mirror.timer    # must say active
+```
+
+If a step fails, start the timer again all the same. Putting the rebase back also puts back the files a run writes beside the archive: if `mirror git status` then shows a directory under `archive/` that is not committed, a later run was refused meanwhile, and that publication is sent by the steps for one that was never committed.
+
+**A publication that conflicts.** It is on GitHub as it was committed, or is sent by the steps above. The sweep opens its pull request, usually within hours, and GitHub says that it conflicts. Settle that in an ordinary clone, not on the host: check out the branch, merge `main` into it, keep the newer publication's `latest-*` files, `amateur-callsigns-raw.csv`, and `metadata-download-info.json`, and push. Merge `main` in; do not rebase the branch, because the host can only move on once its own commit is on `main`.
+
+#### A run is failing
+
+First: [which machine, how to log in, and the status command](#8-check-the-host-and-install-updates).
+
+A run checks Ofcom's page, and downloads, checks, archives, commits, and pushes what is new. It is tried on every tick while a window is open, so three failures can come within a quarter of an hour. The alert gives the reason, and the status command the latest one. What the runner did at the time, as root:
+
+```bash
+journalctl -u amateur-callsigns-mirror.service --since today
+```
+
+- **A challenge page, or a file suspiciously small:** Ofcom's site refused the host, or sent something else. Open its page in a browser from the same network. If that works, wait for the next window.
+- **No link found, more than one, or missing columns:** Ofcom changed the page or the file, and the code needs changing to match. [Open an issue](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues).
+- **A record count regression:** the file has less than half the records of the one before, and was refused. Compare the two by hand.
+
+#### A publication is stuck
+
+A run archived a publication that is not known to be on GitHub. First: [which machine, how to log in, and the status command](#8-check-the-host-and-install-updates). Then by what the alert says:
+
+- **Git stopped part way:** "A rebase that stopped part way", under [Git is failing](#git-is-failing).
+- **Main does not hold it as it was committed:** "Main does not hold it as committed", under [Git is failing](#git-is-failing).
+- **It could not be sent:** "Push", under [Git is failing](#git-is-failing).
+- **It was not committed:** "A publication that was never committed", under [Local changes in the checkout](#local-changes-in-the-checkout).
+
+#### A publication is not live
+
+It was fetched and committed on the host, and is not on `main`. Look at the [open pull requests](https://github.com/MysterAitch/amateur-callsigns-file-watch/pulls) for a `data/` branch. **First look for a run waiting for approval**, and choose **Approve workflows to run**: GitHub documents that it holds the checks of a pull request a workflow opened until somebody does, and has been seen to ([ADR 0002](docs/adr/0002-repo-level-write-controls.md), update of 2026-12-01; not shown for every one). A run that waits more than 30 days is marked as failed, and then has to be run again. Otherwise a check may have failed, or auto-merge may never have been enabled. If there is no pull request, the sweep may not have opened it yet (it is asked to run every 15 minutes, and its twelve runs up to 1 December 2026 were 5 to 13 hours apart), or the publication was never pushed: if there is no `data/` branch with its date either, push it as under [Git is failing](#git-is-failing).
+
+#### Ofcom changed its file silently
+
+The file's contents changed and its `?v=` number did not, so the mirror kept the last good file and refused the new one. It checks again each week and refuses again, until the number changes. Download the file from Ofcom's page, compare it with `latest-raw.csv`, and [open an issue](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues) with what differs: nothing accepts the new file automatically.
+
+#### The time zone
+
+The slots are read in the host's local time, so the status command warns when that is not Europe/London. To set it: `timedatectl set-timezone Europe/London`.
 
 Watch fires live, as root:
 
@@ -363,13 +523,29 @@ Every 5 minutes you should see either a "not within any scheduled window" skip (
 
 ### Notifications
 
-Priorities used by the orchestrator:
+Every alert's title ends "on" and the machine's name. Except for the last row, its text says what happened, what it means now, and what to do by when, and tapping it opens the page linked here, or another of these pages where the text says something went wrong. It gives no commands, because the service user can change what it says. The last row's alert is a systemd unit's own: it has no link, and it names a command to look at the log with. LOW, DEFAULT, and HIGH are ntfy's priorities 2, 3, and 4.
 
-- **HIGH** (priority 4): new publication landed; runner recovered from a failure streak; runner has failed 3 consecutive times; ongoing failure re-notify (rate-limited to 24h); systemd-level failure (via the `OnFailure=` sibling unit — catches transpiler-startup crashes and hangs that the runner cannot notify itself about).
-- **DEFAULT** (priority 3): second consecutive failure.
-- **LOW** (priority 2): first consecutive failure (transient blip); systemd unit drift (repo units differ from deployed); working-tree drift (unstaged changes); dependency drift (installed packages differ from `package-lock.json`); Node drift (the running Node is not the version in `.nvmrc`); persistent git operation failure (pull, rebase, push).
+| Title | What it means | What to do | How urgent |
+|---|---|---|---|
+| New Ofcom data DATE | Ofcom published, and it is on GitHub. The site does not show it yet. | Open [its pull request](https://github.com/MysterAitch/amateur-callsigns-file-watch/pulls) when it appears, and choose "Approve workflows to run"; if the text says it conflicts, [settle that](#git-is-failing) | HIGH: news, and nothing urgent, or within the week if it conflicts. |
+| Publication stuck DATE | Ofcom published, and it is not known to be on GitHub. | [Put it right](#a-publication-is-stuck) | HIGH: today. |
+| Publication not live, day N | A publication is not on `main` a day or more after it was fetched: its pull request may be waiting for approval, or it was never pushed. | [Find where it stopped](#a-publication-is-not-live) | DEFAULT, then HIGH: within two days, then today. Repeats. |
+| Ofcom file changed silently | The file changed and its version number did not; the change was refused. | [Compare the two](#ofcom-changed-its-file-silently) | HIGH: within the week. |
+| Mirror run failed once | One run failed. | Nothing yet; if it goes on, [find out why](#a-run-is-failing) | LOW: it is tried again. |
+| Mirror run failed twice | Two runs in a row failed. | Nothing yet; if it goes on, [find out why](#a-run-is-failing) | DEFAULT: it is tried again. |
+| Mirror run failed 3 times | Three runs in a row failed. | [Find out why](#a-run-is-failing) | HIGH: today. |
+| Mirror run still failing | It has gone on failing. At most daily. | [Find out why](#a-run-is-failing) | HIGH: today. |
+| Mirror working again | A run worked after one or more that failed. | Nothing, unless the text says a publication may not have reached GitHub; [what may have been wrong](#a-run-is-failing) | HIGH: news, or today if it says so. |
+| Git pull failing | Changes merged on GitHub are not reaching the host. | [Look if it repeats](#git-is-failing) | LOW: tomorrow. |
+| Git rebase failing | A publication could not be put on top of the latest `main`. | [Put it right](#git-is-failing) | LOW: today, or as the text says. |
+| Git push failing | A publication is saved on the host and is not on GitHub. | [Push it](#git-is-failing) | LOW: today. |
+| Package install needed | A package the mirror uses is not the one in `package-lock.json`, or an install is missing or unfinished. | [Install the packages](#install-packages) | LOW: when convenient, or before the next fetch if the text says the mirror may fail. |
+| Wrong Node version | The running Node is not the version in `.nvmrc`. | Nothing the first day; if it repeats, [install Node](#install-node) | LOW: tomorrow. |
+| Service files out of date | The systemd files on the host are not the ones in the repository. | [Reinstall them](#7-install-and-later-update-systemd-units) | LOW: when convenient. |
+| Unexpected local changes | Files in the checkout were changed or added by something else. | [Find out where they came from](#local-changes-in-the-checkout) | LOW: when convenient, or today if any is under `archive/`. |
+| Ofcom mirror systemd failure | A tick crashed or hung before it could say so itself. Sent by the `OnFailure=` sibling unit. | [Find out why](#a-run-is-failing) | HIGH: today. |
 
-A publication that has been fetched but has not reached `main` has its own repeating reminder: silent at first (the landing itself is announced at HIGH), then DEFAULT, then HIGH, repeating until the host's commits are on `main`. The waits are named constants beside `detectHeldPublications` in `src/scheduled-run.ts`.
+The waits before a publication's reminders are named constants beside `detectHeldPublications` in `src/scheduled-run.ts`. Differences in development packages send nothing: the mirror runs none of them, and the status command counts them.
 
 Drift and git-failure notifications are fingerprinted and rate-limited to at most one per 24h per unique state, and clear automatically when the underlying issue resolves.
 

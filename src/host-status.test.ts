@@ -6,7 +6,8 @@ import * as path from 'path';
 import { pathToFileURL } from 'url';
 import { SCHEDULED_HHMM, WINDOW_MIN } from './shared/fetch-schedule.ts';
 import { WHAT_TO_DO, localTimeZone } from './shared/host-deployment.ts';
-import { describeCommit, ownerLines, parseUsers, renderHostStatus, satisfiesMinimum, timeInBothZones, wrongOwners } from './host-status-report.ts';
+import { describeCommit, shortCommit } from './shared/checkout-commit.ts';
+import { ownerLines, parseUsers, renderHostStatus, satisfiesMinimum, timeInBothZones, wrongOwners } from './host-status-report.ts';
 
 // Each scenario is a constructed checkout whose answer is known in advance. The
 // command itself is run from a copy that holds the source files and nothing
@@ -30,7 +31,7 @@ function writeJson(relative: string, value: unknown): void {
 }
 
 function copySource(): void {
-  for (const file of ['src/host-status.ts', 'src/host-status-report.ts', 'src/shared/clean-text.ts', 'src/shared/fetch-schedule.ts', 'src/shared/host-deployment.ts', 'src/shared/installed-packages.ts', 'src/shared/json-shape.ts', 'src/shared/node-pin.ts']) {
+  for (const file of ['src/host-status.ts', 'src/host-status-report.ts', 'src/shared/checkout-commit.ts', 'src/shared/clean-text.ts', 'src/shared/fetch-schedule.ts', 'src/shared/host-deployment.ts', 'src/shared/installed-packages.ts', 'src/shared/json-shape.ts', 'src/shared/node-pin.ts']) {
     write(file, fs.readFileSync(path.join(REPO_ROOT, file), 'utf8'));
   }
 }
@@ -277,6 +278,28 @@ describe('what the status report says', { tags: ['unit'] }, () => {
     expect(report).not.toContain('package-10');
     expect(report).toContain('and 15 more');
   });
+
+  it('StatusReport_WhenOnlyDevelopmentPackagesDiffer_CountsThemInOneLineWithoutWarning', () => {
+    const axios = { 'node_modules/axios': { version: '1.20.0' } };
+    const dev = (version: string): unknown => ({ version, dev: true });
+    writeJson('package-lock.json', { packages: { ...axios, 'node_modules/vitest': dev('5.0.0'), 'node_modules/eslint': dev('10.0.0'), 'node_modules/tinybench': dev('6.0.0') } });
+    writeJson('node_modules/vitest/package.json', { version: '4.0.0' });
+    writeJson('node_modules/eslint/package.json', { version: '10.0.0' });
+    writeJson('node_modules/.package-lock.json', { packages: { ...axios, 'node_modules/vitest': dev('4.0.0'), 'node_modules/eslint': dev('10.0.0'), 'node_modules/left-a': dev('1.0.0'), 'node_modules/left-b': dev('1.0.0') } });
+    const report = status();
+    expect(report).toContain('  Installed  every package the mirror uses matches package-lock.json\n');
+    expect(report).toContain('  Note       4 development packages differ, which the mirror does not use: 1 at another version, 1 missing, 2 left over\n');
+    expect(report).not.toMatch(/WARNING +\d+ difference/);
+    expect(report).not.toContain('left-a');
+  });
+
+  it('StatusReport_WhenBothKindsDiffer_WarnsOfTheMirrorsOwnAndCountsTheOthers', () => {
+    writeJson('package-lock.json', { packages: { 'node_modules/axios': { version: '1.21.0' }, 'node_modules/vitest': { version: '5.0.0', dev: true } } });
+    writeJson('node_modules/vitest/package.json', { version: '4.0.0' });
+    const report = status();
+    expect(report).toContain('WARNING    1 difference between the installed packages and package-lock.json\n             axios is 1.20.0, the lockfile has 1.21.0\n');
+    expect(report).toContain('Note       1 development package differs, which the mirror does not use: 1 at another version');
+  });
 });
 
 describe('the times the status report shows', { tags: ['unit'] }, () => {
@@ -380,6 +403,12 @@ describe('the commit the status report shows', { tags: ['unit'] }, () => {
     expect(describeCommit(root)).toBe('unknown (unrecognised HEAD)');
     fs.rmSync(path.join(root, '.git'), { recursive: true });
     expect(describeCommit(root)).toBe('unknown (not a git checkout)');
+  });
+
+  it('Commit_ForAnAlert_IsShortenedOrLeftOut', () => {
+    expect(shortCommit(root)).toBe('0123456');
+    write('.git/HEAD', 'ref: refs/heads/unborn\n');
+    expect(shortCommit(root)).toBeNull();
   });
 
   it('Commit_InThisCheckout_IsTheOneGitReports', () => {
