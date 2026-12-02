@@ -12,6 +12,8 @@ import {
   handleHeldPublications,
   handleSilentChange,
   handleSuccess,
+  sendPackageInstallFailed,
+  sendPackagesInstalled,
   type NotifyState,
 } from './scheduled-run.ts';
 import { ALERTS, fallbackAlert, hostLabel, localChangesAlert, packagesAlert, serviceFilesAlert, unlinked, type AlertKind } from './shared/alerts.ts';
@@ -126,6 +128,19 @@ const SEND: Record<AlertKind, (texts: Texts) => Promise<void>> = {
       counts: '400 at another version',
     }, seen),
   }, 'dependencies'),
+  'packages-installed': (texts) => sendPackagesInstalled({
+    install: [],
+    packages: [
+      ...Array.from({ length: 400 }, () => ({ kind: 'version' as const, name: texts.pkg, installed: '1.20.0', wanted: '1.21.0' })),
+      { kind: 'leftover' as const, name: texts.pkg },
+    ],
+    counts: '400 at another version',
+  }),
+  'package-install-failed': (texts) => sendPackageInstallFailed({
+    install: ['unfinished'],
+    packages: Array.from({ length: 400 }, () => ({ kind: 'version' as const, name: texts.pkg, installed: '1.20.0', wanted: '1.21.0' })),
+    counts: '400 at another version',
+  }, { kind: 'npm-failed', exitCode: 1, restored: true, nextTry: new Date('2026-12-01T18:30:00Z') }),
   'node': () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'alerts-'));
     fs.writeFileSync(path.join(root, '.nvmrc'), '26.14.0\n');

@@ -256,7 +256,9 @@ describe('development packages on a scheduled tick', { tags: ['unit'] }, () => {
   });
 
   // What makes silence about a development package safe. Every module the run
-  // loads is followed, and every package any of them imports looked up.
+  // loads is followed, and every package any of them imports looked up. An
+  // import inside a string (the load check's own text) is code for another
+  // process, and is not followed.
   it('ScheduledRun_InEveryModuleItLoads_ImportsNoDevelopmentPackage', () => {
     const repoRoot = path.resolve(import.meta.dirname, '..');
     const lockfile: unknown = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package-lock.json'), 'utf8'));
@@ -266,7 +268,7 @@ describe('development packages on a scheduled tick', { tags: ['unit'] }, () => {
     const visit = (file: string): void => {
       if (modules.has(file)) return;
       modules.add(file);
-      for (const [, specifier] of fs.readFileSync(file, 'utf8').matchAll(/^(?! *\/?[/*]|import type|export type)(?:.*\bfrom |import |.*\bimport\()'([^']+)'/gm)) {
+      for (const [, specifier] of fs.readFileSync(file, 'utf8').matchAll(/^(?! *\/?[/*]|import type|export type)(?:.*\bfrom |import |.*(?<!["`])\bimport\()'([^']+)'/gm)) {
         if (specifier.startsWith('.')) visit(path.resolve(path.dirname(file), specifier));
         else if (!isBuiltin(specifier)) imported.add(specifier.split('/').slice(0, specifier.startsWith('@') ? 2 : 1).join('/'));
       }

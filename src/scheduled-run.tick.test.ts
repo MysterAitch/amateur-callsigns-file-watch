@@ -5,6 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
 import { thisHost } from './shared/alerts.ts';
+import { installedVersion, readNpmCalls, writeFakeNpm, type FakeNpmMode } from './testing/fake-npm.ts';
 
 // The real runner, started as systemd starts it, from a copy of its source in a
 // checkout whose packages and lockfile the scenario chooses. Two things keep it
@@ -25,6 +26,18 @@ const PACKAGES_FROM_THE_REAL_INSTALL = `
       : next(specifier, context) });
 `;
 
+// Every package the run itself resolves, as a line of its output, in order with
+// its log. The load check, a process of its own, is not the run.
+const RESOLUTIONS_SHOWN = `
+  import { registerHooks } from 'node:module';
+  registerHooks({ resolve: (specifier, context, next) => {
+    if (/^[a-z@]/.test(specifier) && !specifier.startsWith('node:') && process.argv[1]?.endsWith('scheduled-run.ts')) {
+      process.stdout.write('RESOLVED ' + specifier + '\\n');
+    }
+    return next(specifier, context);
+  } });
+`;
+
 // A package check that loads and then fails.
 const BROKEN_PACKAGE_CHECK = `
   export function checkInstalledPackages() { throw new Error('broken check'); }
@@ -43,6 +56,10 @@ function zoneWhereItIsSix(utcHour: number): string {
 
 let template: string;
 let checkout: string;
+// Where the npm the tick is given lives, and records its calls. Never the real
+// one: the tick runs where it is six in the morning, outside every window, so a
+// difference in packages is installed.
+let npmDir: string;
 
 function writeIn(relative: string, value: unknown): void {
   const file = path.join(checkout, relative);
@@ -50,19 +67,44 @@ function writeIn(relative: string, value: unknown): void {
   fs.writeFileSync(file, typeof value === 'string' ? value : JSON.stringify(value));
 }
 
-function tick(): { status: number | null; output: string; zone: string; state: Record<string, unknown> } {
+interface TickOptions {
+  npm?: FakeNpmMode;
+  env?: Record<string, string>;
+  showResolutions?: boolean;
+}
+
+function tick(options: TickOptions = {}): { status: number | null; output: string; stdout: string; zone: string; state: Record<string, unknown> } {
   const zone = zoneWhereItIsSix(new Date().getUTCHours());
-  // A git hook's environment would point the copy's git at another repository.
-  const git = Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined]));
+  // A git hook's environment would point the copy's git at another repository,
+  // and the npm that started these tests would be the one the tick installs with.
+  // Windows keeps the case a variable was set in, and its first spelling wins:
+  // NPM_EXECPATH, left in, outranks the npm_execpath given below, and the real npm
+  // was run here once that way.
+  const inherited = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_') && !/^npm_/i.test(name)));
+  // As `npm run` names itself to the script it starts.
+  const npm = writeFakeNpm(npmDir, options.npm ?? 'manifests', path.join(npmDir, 'calls.jsonl'), 'npm-cli.js');
   const run = spawnSync(
     process.execPath,
-    ['--import', asDataUrl(NO_CONNECTIONS), '--import', asDataUrl(PACKAGES_FROM_THE_REAL_INSTALL), 'src/scheduled-run.ts'],
-    { cwd: checkout, encoding: 'utf8', timeout: 120_000, env: { ...process.env, ...git, TZ: zone, NTFY_TOPIC_URL: '', HEALTHCHECKS_PING_URL: '' } },
+    [
+      '--import', asDataUrl(NO_CONNECTIONS),
+      '--import', asDataUrl(PACKAGES_FROM_THE_REAL_INSTALL),
+      ...(options.showResolutions === true ? ['--import', asDataUrl(RESOLUTIONS_SHOWN)] : []),
+      'src/scheduled-run.ts',
+    ],
+    {
+      cwd: checkout,
+      encoding: 'utf8',
+      timeout: 120_000,
+      env: { ...inherited, TZ: zone, NTFY_TOPIC_URL: '', HEALTHCHECKS_PING_URL: '', npm_execpath: npm, ...options.env },
+    },
   );
   const stateFile = path.join(checkout, '.notify-state.json');
   const state: unknown = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf8')) : {};
-  return { status: run.status, output: run.stdout + run.stderr, zone, state: state as Record<string, unknown> };
+  return { status: run.status, output: run.stdout + run.stderr, stdout: run.stdout, zone, state: state as Record<string, unknown> };
 }
+
+const npmRuns = (): number => readNpmCalls(path.join(npmDir, 'calls.jsonl')).length;
+const installedAxios = (): string | null => installedVersion(path.join(checkout, 'node_modules/axios/package.json'));
 
 beforeAll(() => {
   template = fs.mkdtempSync(path.join(os.tmpdir(), 'tick-template-'));
@@ -79,6 +121,7 @@ afterAll(() => {
 });
 
 beforeEach(() => {
+  npmDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tick-npm-'));
   checkout = fs.mkdtempSync(path.join(os.tmpdir(), 'tick-'));
   fs.cpSync(template, checkout, { recursive: true });
   writeIn('package.json', { type: 'module' });
@@ -91,6 +134,7 @@ beforeEach(() => {
 
 afterEach(() => {
   fs.rmSync(checkout, { recursive: true, force: true });
+  fs.rmSync(npmDir, { recursive: true, force: true });
 });
 
 describe('a whole scheduled tick', { tags: ['unit'] }, () => {
@@ -103,19 +147,54 @@ describe('a whole scheduled tick', { tags: ['unit'] }, () => {
     }
   });
 
-  it('Tick_WhenAMergedUpdateIsNotInstalled_ReportsItAndRemembersHavingDoneSo', () => {
+  it('Tick_WhenAMergedUpdateIsNotInstalled_InstallsItSaysSoAndEndsThere', () => {
     writeIn('package-lock.json', { packages: { 'node_modules/axios': { version: '1.0.1' } } });
-    const run = tick();
+    const run = tick({ env: { DEBUG: 'true' } });
     expect(run.status, run.output).toBe(0);
     expect(run.output).toContain(
-      `[low] Package install needed on ${thisHost()}: 1 package the mirror uses differs from the one merged on GitHub: 1 at another version. axios from 1.0.0 to 1.0.1.`,
+      `[low] Packages installed on ${thisHost()}: 1 package the mirror uses was installed to match the one merged on GitHub: 1 at another version. axios from 1.0.0 to 1.0.1.`,
     );
-    expect(run.state.lastDependencyDriftFingerprint).toMatch(/^[0-9a-f]{12}$/);
-    expect(run.state.lastDependencyDriftFirstSeenAt).toMatch(/^\d{4}-\d\d-\d\dT/);
-    expect(fs.readFileSync(path.join(checkout, 'node_modules/axios/package.json'), 'utf8')).toContain('1.0.0');
+    expect(installedAxios()).toBe('1.0.1');
+    expect(npmRuns()).toBe(1);
+    expect(run.state.lastPackageInstallOutcome).toBe('installed');
+    // Ended: an ordinary tick goes on to say why it does not fetch.
+    expect(run.output).not.toContain('Not running this tick');
 
-    const second = tick();
-    expect(second.output).not.toContain('Package install needed');
+    const second = tick({ env: { DEBUG: 'true' } });
+    expect(second.output).toContain('Packages match package-lock.json: nothing to install.');
+    expect(second.output).toContain('Not running this tick: not within any scheduled window');
+    expect(npmRuns()).toBe(1);
+  });
+
+  it('Tick_WhenTheInstallFails_KeepsTheOldPackagesAndSaysSoAtHigh', () => {
+    writeIn('package-lock.json', { packages: { 'node_modules/axios': { version: '1.0.1' } } });
+    const run = tick({ npm: 'fail' });
+    expect(run.status, run.output).toBe(0);
+    expect(run.output).toContain(`[high] Package install failed on ${thisHost()}: An automatic install of the packages merged on GitHub failed: the installer ended with exit code 1.`);
+    expect(installedAxios()).toBe('1.0.0');
+    expect(run.state.lastPackageInstallOutcome).toBe('failed');
+    expect(run.state.consecutiveFailures).toBe(0);
+  });
+
+  // The run's packages are all loaded before its first line runs. What a send
+  // or a ping would load later, it would load from the new packages, or from
+  // none: so nothing may be.
+  it('Tick_AfterItsPackagesAreReplaced_LoadsNoPackageAtAll', () => {
+    writeIn('package-lock.json', { packages: { 'node_modules/axios': { version: '1.0.1' } } });
+    const run = tick({
+      showResolutions: true,
+      // Sent, as far as a connection, which then fails.
+      env: { NTFY_TOPIC_URL: 'http://127.0.0.1:9/topic', HEALTHCHECKS_PING_URL: 'http://127.0.0.1:9/ping' },
+    });
+    expect(run.status, run.output).toBe(0);
+    const lines = run.stdout.split('\n');
+    const installing = lines.findIndex((line) => line.includes('Packages differ from package-lock.json: installing'));
+    expect(installing, run.output).toBeGreaterThan(0);
+    expect(lines.slice(0, installing).filter((line) => line.startsWith('RESOLVED ')).length).toBeGreaterThan(5);
+    expect(lines.slice(installing).filter((line) => line.startsWith('RESOLVED '))).toEqual([]);
+    expect(run.output).toContain('ntfy send failed (CONNECTION ATTEMPTED)');
+    expect(run.output).toContain('healthchecks ping failed (CONNECTION ATTEMPTED)');
+    expect(installedAxios()).toBe('1.0.1');
   });
 
   it('Tick_WhenPackagesMatch_ReportsNoDependencyDrift', () => {

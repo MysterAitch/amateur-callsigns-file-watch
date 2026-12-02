@@ -28,7 +28,9 @@ installs Node on the host, which reads the file and shares no code with it.
   checks to merge. An administrator can bypass that, and the runs are there to see. On
   a pull request the automation opened, those checks run only once a person approves
   them (the README, *Node and npm versions*).
-- **Merging installs nothing**, and a checkout never installs Node.
+- **Merging installs no Node**, and a checkout never installs Node. The scheduled run
+  installs merged packages itself (the README, *Install packages*), and only while the
+  Node running is the one in this file.
 
 ## What cannot
 
@@ -59,7 +61,9 @@ Both are needed: a module that cannot load gives a non-zero exit, but Node exits
 module waits for ever as it loads. It does not prove that a fetch works, and it says nothing about
 whether this Node is the pinned one: `node --version` does that.
 
-`src/scheduled-run.tick.test.ts` runs it exactly as written here.
+`src/scheduled-run.tick.test.ts` runs it exactly as written here. The scheduled run runs
+it too, after installing packages and before keeping them, from `LOAD_CHECK` in
+`src/shared/package-install.ts`, which a test holds to this text.
 
 ## What fails if this stops being true
 

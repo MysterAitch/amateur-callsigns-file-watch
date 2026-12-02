@@ -1,0 +1,5 @@
+npm error code ETARGET
+npm error notarget No matching version found for fake-pkg@2.0.0.
+npm error To fix this, run: rm -rf node_modules && npm install --force
+npm error See https://npm.example.invalid/help/notarget for more.
+npm error A complete log of this run can be found in: /home/callsign-data-mirror/.npm/_logs/debug-0.log

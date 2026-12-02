@@ -238,6 +238,25 @@ describe('what the status report says', { tags: ['unit'] }, () => {
     expect(status()).toContain('Installed  match package-lock.json');
   });
 
+  it('StatusReport_WhenOldPackagesAreSetAside_SaysTheScheduledRunInstallsNothingMeanwhile', () => {
+    writeJson('.install-previous/left-behind/package.json', { version: '1.0.0' });
+    expect(status()).toContain('the scheduled run installs nothing while it is there');
+  });
+
+  it('StatusReport_AfterAnAutomaticInstall_SaysWhenItStartedAndHowItEnded', () => {
+    expect(status()).not.toContain('Automatic');
+    for (const [outcome, said] of [['installed', 'installed'], ['failed', 'failed'], [undefined, 'did not finish, or is running now']] as const) {
+      writeJson('.notify-state.json', { consecutiveFailures: 0, lastPackageInstallStartedAt: '2026-11-29T11:00:00Z', lastPackageInstallOutcome: outcome });
+      expect(status(), String(outcome)).toMatch(new RegExp(`Automatic  the last install started .*29 Nov 2026 11:00 GMT.*: ${said}\\n`));
+    }
+  });
+
+  it('StatusReport_WhenAnAutomaticInstallLeftItsWorkBehind_SaysSo', () => {
+    expect(status()).not.toContain('.install-next');
+    writeJson('.install-next/node_modules/partial/package.json', { version: '1.0.0' });
+    expect(status()).toContain('.install-next holds an automatic install that is running or was stopped part way');
+  });
+
   it('StatusReport_WhenNodeIsOlderThanRequired_WarnsAndOtherwiseDoesNot', () => {
     expect(status()).not.toContain('TOO OLD');
     writeJson('package.json', { engines: { node: '>=999.0.0' } });

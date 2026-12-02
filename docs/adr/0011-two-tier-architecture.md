@@ -75,6 +75,30 @@ ADR states it.
   ([`docs/node-version.md`](../node-version.md)). Tier one's job and credentials are
   unchanged, the drift checks on every tick remain, and the N>=2 question above is
   not answered by this.
+- **Update (2026-12-02)**: the host installs its own packages. A tick that finds the
+  packages the mirror uses differ from `package-lock.json` installs them, outside the
+  fetch windows and only while Node is the pinned version: npm with no package
+  scripts and no development packages, beside the packages in use, swapped in only
+  if the mirror's code then loads, and put back with a HIGH alert if not
+  (`src/shared/package-install.ts`; the README, *Install packages*). Node stays with
+  configuration management. This reverses the rule of issue #1129, item 2, that the
+  host only alerts. Rejected, and why:
+  - *Alert only, and a person installs* (that rule). Every dependency merge needed
+    somebody on the host, and a merged security fix did not run until then. Its
+    stated reasons were that an unattended install runs third-party code unreviewed
+    as it arrives, and that one failing mid-tick leaves nothing to run on. The first
+    no longer holds for what reaches the host: a lockfile is on `main` only through
+    a reviewed pull request whose checks ran on it, install scripts are off (ADR
+    0012), and the host already ran merged code on the next tick. The second is what
+    the staging and the load check answer.
+  - *Installing in place*, as the README's steps by hand do. A tick killed while npm
+    runs (the unit's 300-second limit, a restart) would leave a half-written
+    `node_modules` that no later tick can load to repair, and the systemd failure
+    alert would then fire on every tick.
+  - *A dependency-free entry point that repairs before loading anything.* It would
+    change the timer's command and the load check that the host's configuration
+    management relies on ([`docs/node-version.md`](../node-version.md)), for a case
+    staging already makes rare. Not ruled out if that case is seen.
 - If a future source can be fetched from a datacenter IP (for example, an
   archive replay fronted by a CDN), it can run entirely in tier two, and the
   residential host stays scoped to the sources that genuinely require it.

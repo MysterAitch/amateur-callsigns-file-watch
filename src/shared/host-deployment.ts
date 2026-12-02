@@ -7,6 +7,17 @@ export const STATE_FILE = '.notify-state.json';
 // The nologin user that owns the checkout and runs the timer's ticks.
 export const SERVICE_USER = 'callsign-data-mirror';
 
+// Where an install sets the old packages aside, the scheduled run's own
+// (package-install.ts) and the README's by hand alike. In the checkout because
+// the service user can rename them there even when they are root's, and ignored
+// by git so that they are not taken for local changes. Never removed by the run
+// unless its own install put it there and the new packages have loaded.
+export const SET_ASIDE = '.install-previous';
+
+// Where the scheduled run's own install has npm work, with its cache. Removed
+// before and after each install: nothing else uses the name.
+export const STAGING = '.install-next';
+
 // Where to read what to do on the host: the README section with this heading.
 // The status report and the alerts (alerts.ts) give no command themselves, because
 // an operator there is root, the service user can change this code, and so its

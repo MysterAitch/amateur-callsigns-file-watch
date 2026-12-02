@@ -58,8 +58,11 @@ import {
   heldAlert,
   localChangesAlert,
   newDataAlert,
+  alertTime,
   nodeAlert,
+  packageInstallFailedAlert,
   packagesAlert,
+  packagesInstalledAlert,
   recoveredAlert,
   runFailedAlert,
   serviceFilesAlert,
@@ -75,13 +78,16 @@ import {
   type CheckoutOperation,
   type CheckoutProblem,
   type GitAlertKind,
+  type InstallFailed,
   type NewData,
+  type PackageProblem,
 } from './shared/alerts.ts';
 import { shortCommit } from './shared/checkout-commit.ts';
 import { fetchWindowAt, WINDOW_MIN } from './shared/fetch-schedule.ts';
-import { localTimeZone, STATE_FILE } from './shared/host-deployment.ts';
+import { localTimeZone, SET_ASIDE, STAGING, STATE_FILE } from './shared/host-deployment.ts';
 import { checkInstalledPackages, countByMeaning, problemLines } from './shared/installed-packages.ts';
 import { checkNodePin } from './shared/node-pin.ts';
+import { installPackages, type InstallOptions, type InstallOutcome } from './shared/package-install.ts';
 import { FILES } from './sources/ofcom-amateur/constants.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
@@ -129,6 +135,15 @@ export interface NotifyState {
   lastNodeDriftNotifiedAt?: string;
   lastNodeDriftFingerprint?: string;
   lastNodeDriftFirstSeenAt?: string;
+
+  // The last automatic package install: what it installed (the lockfile and the
+  // Node, as one fingerprint), when it started, and how it ended. Saved before npm
+  // starts, so an outcome that is absent means a tick stopped part way through
+  // one. AlertedAt is the last failure alert for that same fingerprint.
+  lastPackageInstallKey?: string;
+  lastPackageInstallStartedAt?: string;
+  lastPackageInstallOutcome?: 'installed' | 'failed';
+  lastPackageInstallAlertedAt?: string;
 
   // Persistent git-operation failure notifications: same shape as drift
   // (fingerprint + timestamp), clears on next successful git op. Fires only
@@ -285,19 +300,18 @@ async function healthchecksPing(): Promise<void> {
 //    (rare but shouldn't happen in normal operation).
 //
 // 3. Dependency drift: the installed packages differ from package-lock.json,
-//    as they do from the tick that pulls a merged dependency update until an
-//    operator installs it. The runner never installs: an
-//    unattended install would put new third-party code on the host unreviewed
-//    at the moment it arrives, and an install that failed mid-tick would leave
-//    the next tick with nothing to run on. Development packages are left out:
-//    the mirror runs none of them, so a difference there changes nothing.
+//    as they do from the tick that pulls a merged dependency update. The run
+//    installs them itself where it can (handlePackages), and reports here only
+//    where it will not. Development packages are left out: the mirror runs none
+//    of them, so a difference there changes nothing.
 //
 // 4. Node drift: the Node running this differs from the exact version in
 //    .nvmrc, as it does from the tick that pulls a merged Node update until the
 //    host's configuration management installs it.
 //
 // All are informational, LOW priority, rate-limited to at most one notify
-// per 24h per distinct drift state.
+// per 24h per distinct drift state. An automatic install's own notices are
+// handlePackages'.
 //
 
 const SYSTEMD_DEPLOYED_DIR = '/etc/systemd/system';
@@ -314,6 +328,8 @@ interface Drifted {
   previousFingerprint?: string;
   // `seen` is when this state was first met, where that is known.
   alert: (context: AlertContext, seen: Date | null) => Alert;
+  // For packages: what differs, as the alerts describe it.
+  problem?: PackageProblem;
 }
 
 type DriftResult = { drifted: false; fingerprint: '' } | Drifted;
@@ -547,16 +563,242 @@ export function detectDependencyDrift(repoDir: string = REPO_ROOT): DriftResult 
 
   const packages = check.differences.filter(({ development }) => !development);
   if (check.install.length === 0 && packages.length === 0) return NO_DRIFT;
+  const problem: PackageProblem = {
+    install: check.install.map(({ kind }) => kind),
+    packages,
+    counts: countByMeaning(packages.filter(({ kind }) => kind !== 'leftover')),
+  };
   return {
     drifted: true,
     fingerprint: fingerprintOf(problemLines({ ...check, differences: packages }).join('\n')),
     previousFingerprint: fingerprintOf(problemLines(check).join('\n')),
-    alert: (context, seen) => packagesAlert(context, {
-      install: check.install.map(({ kind }) => kind),
-      packages,
-      counts: countByMeaning(packages.filter(({ kind }) => kind !== 'leftover')),
-    }, seen),
+    alert: (context, seen) => packagesAlert(context, problem, seen),
+    problem,
   };
+}
+
+//
+// Installing packages. Reverses the earlier rule that the run never installs
+// (issue #1129, item 2), which held that an unattended install puts third-party
+// code on the host unreviewed as it arrives, and that one failing mid-tick
+// leaves the next tick nothing to run on. The first is no longer true of what
+// reaches here: a lockfile is on main only through a reviewed pull request whose
+// checks ran on it, and npm runs no package's scripts (ADR 0012). The host was
+// already running merged code unreviewed on the tick after a merge; leaving its
+// packages behind kept merged security fixes from running until somebody
+// installed them by hand. The second is answered by installing beside the
+// packages in use and swapping only what has been shown to load
+// (shared/package-install.ts).
+//
+// Node itself stays the host's configuration management's to install: a
+// mismatched Node installs nothing here, and the Node drift alert says so.
+//
+
+// The unit's TimeoutStartSec (docs/systemd/amateur-callsigns-mirror.service),
+// past which systemd kills the tick, npm included.
+export const UNIT_TIMEOUT_MS = 300_000;
+// What the install's own steps may take, and what is kept back after them for
+// putting the old packages back, the alert, and the state.
+const NPM_MAX_MS = 150_000;
+const NPM_MIN_MS = 60_000;
+const LOAD_CHECK_MS = 30_000;
+const AFTER_INSTALL_MS = 60_000;
+// One try per lockfile (and Node) in this many hours, however it ended. Keyed on
+// tries rather than failures: an install that succeeds and still leaves the
+// packages differing would otherwise run on every tick.
+const INSTALL_RETRY_HOURS = 6;
+// A failure for the same lockfile is alerted again at most this often.
+const INSTALL_REALERT_HOURS = 24;
+
+const NOTHING_KNOWN: PackageProblem = { install: [], packages: [], counts: '' };
+
+// The npm that started this tick (`npm run` names its own script in
+// npm_execpath), else the one installed beside this Node. Null where there is
+// neither.
+export function npmInvocation(): InstallOptions['npm'] | null {
+  const besideNode = path.dirname(process.execPath);
+  const candidates = [
+    process.env.npm_execpath,
+    path.join(besideNode, '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    path.join(besideNode, 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+  ];
+  for (const candidate of candidates) {
+    if (candidate !== undefined && path.basename(candidate) === 'npm-cli.js' && fsSync.existsSync(candidate)) {
+      return { command: process.execPath, args: [candidate] };
+    }
+  }
+  return null;
+}
+
+// What an install installs: the lockfile, with the Node that would run npm.
+function installKey(root: string, running: string): string {
+  return fingerprintOf(`${fsSync.readFileSync(path.join(root, 'package-lock.json'), 'utf8')}\n${running}`);
+}
+
+// What the scheduled tick is given, where a test gives something else.
+export interface PackageStep {
+  root?: string;
+  // The Node version running.
+  running?: string;
+  npm?: InstallOptions['npm'] | null;
+  // How long this tick has run.
+  elapsedMs?: number;
+  limits?: { npmMs?: number; loadMs?: number };
+  nodeArgs?: readonly string[];
+  // Saves the state, and says whether it was saved.
+  persist?: (state: NotifyState) => Promise<boolean>;
+}
+
+type NotNow = { install: false; reason: string; alert: boolean };
+
+// Whether to install now, and if not, why not and whether to say so. Where the
+// reason is one that waiting removes (a window, the time left, a retry not yet
+// due after a failure already alerted), nothing is sent.
+function installDecision(
+  state: NotifyState,
+  step: Required<Pick<PackageStep, 'root' | 'running' | 'elapsedMs'>> & { npm: InstallOptions['npm'] | null },
+  key: string,
+  now: Date,
+): NotNow | { install: true; npmMs: number; npm: InstallOptions['npm'] } {
+  const window = fetchWindowAt(now);
+  if (window !== null) return { install: false, reason: `a fetch window is open until ${window.closesAt.toISOString()}`, alert: false };
+
+  let node: ReturnType<typeof checkNodePin>['state'];
+  try {
+    node = checkNodePin(step.root, step.running).state;
+  } catch (err) {
+    logger.warn(`Node pin not read for the package install (${errorMessage(err)}).`);
+    node = 'unknown';
+  }
+  if (node !== 'match') {
+    return { install: false, reason: node === 'unknown' ? 'the Node version merged on GitHub could not be read' : 'the Node running is not the version merged on GitHub', alert: true };
+  }
+  if (fsSync.existsSync(path.join(step.root, SET_ASIDE))) {
+    return { install: false, reason: 'packages set aside by an earlier install are still there', alert: true };
+  }
+  const npm = step.npm;
+  if (npm === null) return { install: false, reason: 'the installer could not be found', alert: true };
+
+  const startedAt = storedTime(state.lastPackageInstallStartedAt);
+  if (state.lastPackageInstallKey === key && startedAt !== null && hoursSince(startedAt.toISOString(), now) < INSTALL_RETRY_HOURS) {
+    const next = alertTime(new Date(startedAt.getTime() + INSTALL_RETRY_HOURS * 3_600_000));
+    return state.lastPackageInstallOutcome === 'installed'
+      ? { install: false, reason: `the same lockfile was installed automatically at ${alertTime(startedAt)}, and is tried again after ${next}`, alert: true }
+      : { install: false, reason: `the same lockfile failed to install at ${alertTime(startedAt)}, and is tried again after ${next}`, alert: false };
+  }
+
+  const npmMs = Math.min(NPM_MAX_MS, UNIT_TIMEOUT_MS - AFTER_INSTALL_MS - LOAD_CHECK_MS - step.elapsedMs);
+  if (npmMs < NPM_MIN_MS) return { install: false, reason: 'too little of this tick is left', alert: false };
+  return { install: true, npmMs, npm };
+}
+
+function shouldAlertInstallFailure(state: NotifyState, now: Date): boolean {
+  return state.lastPackageInstallAlertedAt === undefined || hoursSince(state.lastPackageInstallAlertedAt, now) >= INSTALL_REALERT_HOURS;
+}
+
+export async function sendPackagesInstalled(problem: PackageProblem): Promise<void> {
+  await ntfy('packages-installed', (context) => packagesInstalledAlert(context, problem));
+}
+
+export async function sendPackageInstallFailed(problem: PackageProblem, failed: InstallFailed): Promise<void> {
+  await ntfy('package-install-failed', (context) => packageInstallFailedAlert(context, problem, failed));
+}
+
+async function reportInstallFailure(state: NotifyState, now: Date, problem: PackageProblem, failed: Omit<InstallFailed, 'nextTry'>): Promise<void> {
+  state.lastPackageInstallOutcome = 'failed';
+  if (!shouldAlertInstallFailure(state, now)) {
+    logger.info(`package install failure (${failed.kind}) already alerted within ${INSTALL_REALERT_HOURS} hours.`);
+    return;
+  }
+  const started = storedTime(state.lastPackageInstallStartedAt) ?? now;
+  await sendPackageInstallFailed(problem, { ...failed, nextTry: new Date(started.getTime() + INSTALL_RETRY_HOURS * 3_600_000) });
+  state.lastPackageInstallAlertedAt = new Date().toISOString();
+}
+
+// A tick stopped part way through an install (the unit's timeout, the host
+// restarting) saved that it had started and nothing after. Its staging is
+// removed: nothing else uses it.
+async function reportInterruptedInstall(state: NotifyState, root: string, now: Date): Promise<void> {
+  if (state.lastPackageInstallStartedAt === undefined || state.lastPackageInstallOutcome !== undefined) return;
+  logger.warn('The last package install did not finish: the tick running it was stopped part way.');
+  fsSync.rmSync(path.join(root, STAGING), { recursive: true, force: true });
+  // With nothing set aside, node_modules was never replaced. With it, this tick
+  // loaded, so what is there loads, and the operator decides between the two.
+  const restored = fsSync.existsSync(path.join(root, SET_ASIDE)) ? null : true;
+  await reportInstallFailure(state, now, NOTHING_KNOWN, { kind: 'interrupted', restored });
+}
+
+// Install the packages merged on GitHub where they are not the ones installed.
+// True where an install was tried, whatever came of it: the tick then ends, so
+// the next one starts on whatever is installed, and nothing more is loaded by a
+// process whose node_modules has been replaced.
+export async function handlePackages(state: NotifyState, given: PackageStep = {}): Promise<boolean> {
+  const step = {
+    root: given.root ?? REPO_ROOT,
+    running: given.running ?? process.versions.node,
+    npm: given.npm === undefined ? npmInvocation() : given.npm,
+    elapsedMs: given.elapsedMs ?? process.uptime() * 1000,
+  };
+  const persist = given.persist ?? ((current: NotifyState) => saveJsonFile(STATE_FILE, current));
+  const now = new Date();
+
+  await reportInterruptedInstall(state, step.root, now);
+
+  const drift = detectDependencyDrift(step.root);
+  if (drift === null) return false;
+  if (!drift.drifted) {
+    logger.info('Packages match package-lock.json: nothing to install.');
+    await handleDrift(state, drift, 'dependencies');
+    return false;
+  }
+  const problem = drift.problem ?? NOTHING_KNOWN;
+
+  const key = installKey(step.root, step.running);
+  const decision = installDecision(state, step, key, now);
+  if (!decision.install) {
+    logger.info(`Packages differ from package-lock.json, and are not installed now: ${decision.reason}.`);
+    if (decision.alert) {
+      await handleDrift(state, { ...drift, alert: (context, seen) => packagesAlert(context, { ...problem, notInstalled: decision.reason }, seen) }, 'dependencies');
+    }
+    return false;
+  }
+
+  if (state.lastPackageInstallKey !== key) state.lastPackageInstallAlertedAt = undefined;
+  state.lastPackageInstallKey = key;
+  state.lastPackageInstallStartedAt = now.toISOString();
+  state.lastPackageInstallOutcome = undefined;
+  if (!(await persist(state))) {
+    logger.warn('Packages not installed: the state could not be saved first, so an install cut short could not be told from one never tried.');
+    return false;
+  }
+
+  logger.info(`Packages differ from package-lock.json: installing (${problem.counts || 'the install is incomplete'}) with ${[decision.npm.command, ...decision.npm.args].join(' ')}. This tick ends after it.`);
+  let outcome: InstallOutcome;
+  try {
+    outcome = installPackages(step.root, {
+      npm: decision.npm,
+      npmTimeoutMs: given.limits?.npmMs ?? decision.npmMs,
+      loadTimeoutMs: given.limits?.loadMs ?? LOAD_CHECK_MS,
+      nodeArgs: given.nodeArgs ?? process.execArgv,
+      log: (line) => logger.info(line),
+    });
+  } catch (err) {
+    logger.error(`package install stopped part way: ${errorMessage(err)}`);
+    await reportInstallFailure(state, now, problem, { kind: 'swap-failed', restored: null });
+    return true;
+  }
+
+  if (outcome.installed) {
+    logger.info('Packages installed, and the run\'s code loaded with them.');    state.lastPackageInstallOutcome = 'installed';
+    state.lastPackageInstallAlertedAt = undefined;
+    state.lastDependencyDriftFingerprint = undefined;
+    state.lastDependencyDriftNotifiedAt = undefined;
+    state.lastDependencyDriftFirstSeenAt = undefined;
+    await sendPackagesInstalled(problem);
+    return true;
+  }
+  await reportInstallFailure(state, now, problem, { kind: outcome.failure, exitCode: outcome.exitCode, restored: outcome.restored });
+  return true;
 }
 
 // Compare the Node running this with the pin. Returns null when that cannot be
@@ -1286,9 +1528,13 @@ async function main(): Promise<void> {
 
   // In its own try, so that neither it nor the checks above can cost the other.
   // After the pull for the same reason they are: this is the tick that brings a
-  // changed lockfile.
+  // changed lockfile. A tick that tries an install ends with it.
   try {
-    await handleDrift(state, detectDependencyDrift(), 'dependencies');
+    if (await handlePackages(state)) {
+      await healthchecksPing();
+      await saveState(state);
+      return;
+    }
   } catch (err) {
     logger.warn(`dependency drift check failed (${errorMessage(err)}); continuing.`);
   }
