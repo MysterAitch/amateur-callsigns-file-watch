@@ -391,7 +391,7 @@ mirror rm -rf .install-previous                       # once the new packages ar
   mirror test -d .install-previous && { mirror rm -rf node_modules; mirror mv -T .install-previous node_modules; }
   ```
 
-  Then start the timer. (Log in again first if the login was lost.) It does nothing where there is no `.install-previous`, as after an `npm ci` that failed: that line has already put the old packages back. If the load check then still does not say loaded, the old packages are what failed it, and installing again will not help.
+  Then start the timer. (Log in again first if the login was lost.) It does nothing where there is no `.install-previous`, as after an `npm ci` that failed: that line has already put the old packages back. If the load check then still does not say loaded, the old packages do not suit the code that was pulled, which needs the new ones: the install has to succeed. npm's own output says why it failed; once that is put right (often the network or the registry), install again.
 
 #### Install Node
 
