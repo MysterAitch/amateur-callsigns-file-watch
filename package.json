@@ -45,7 +45,7 @@
     "@vitest/coverage-istanbul": "^5.1.2",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.10.0",
-    "globals": "^17.14.0",
+    "globals": "^17.15.0",
     "js-yaml": "^5.4.1",
     "parse5": "^8.0.1",
     "sql.js-httpvfs": "^0.8.12",
