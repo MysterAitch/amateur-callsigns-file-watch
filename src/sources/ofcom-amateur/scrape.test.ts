@@ -181,6 +181,30 @@ describe('findCsvLink selector scoping', { tags: ['unit'] }, () => {
     expect(() => findCsvLink(documentWith(partial)))
       .toThrow(/No amateur callsign CSV link found/);
   });
+
+  it('FindCsvLink_WhenExternalScriptsAndStylesheetsPrecedeTheLink_TheWholePageIsParsedBeforeTheSearch', () => {
+    // The scrape searches the document the moment the JSDOM constructor returns.
+    // jsdom 31 pauses parsing at a blocking script until its resource is ready,
+    // and can then return a partly parsed document.
+    // The scrape loads no resources and runs no scripts, so nothing must pause:
+    // a link after an external script, a stylesheet and an inline script is found,
+    // and so is the marker that closes the body.
+    const page = [
+      '<!DOCTYPE html><html><head>',
+      '<link rel="stylesheet" href="https://example.com/site.css">',
+      '<script src="https://example.com/blocking.js"></script>',
+      '</head><body>',
+      '<script src="https://example.com/in-body.js"></script>',
+      '<script>window.inline = true;</script>',
+      `<table><tr><td>${AMATEUR_LINK}</td><td>22 September 2026</td></tr></table>`,
+      '<p id="last-element">end</p>',
+      '</body></html>',
+    ].join('\n');
+    const document = new JSDOM(page).window.document;
+
+    expect(document.getElementById('last-element')?.textContent).toBe('end');
+    expect(findCsvLink(document).href).toContain('amateur-callsign-list.csv?v=123');
+  });
 });
 
 describe('verifyAmateurCsv size window', { tags: ['unit'] }, () => {

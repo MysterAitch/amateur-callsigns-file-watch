@@ -191,8 +191,12 @@ describe('v1 el() foundation — the platform serialiser', { tags: ['ui'] }, () 
     expect(serialise(el('span', null, '</span><b>&'))).toBe('<span>&lt;/span&gt;&lt;b&gt;&amp;</span>');
   });
 
-  it('Serialise_AttributeValues_QuoteAndAmpersandEncoded', () => {
-    expect(serialise(el('span', { title: '"quoted" & <tagged>' }))).toBe('<span title="&quot;quoted&quot; &amp; <tagged>"></span>');
+  it('Serialise_AttributeValues_QuoteAmpersandAndAngleBracketsEncoded', () => {
+    // The HTML fragment serialisation algorithm escapes `<` and `>` in attribute
+    // values as well as `"` and `&`.
+    // A serialiser that leaves them raw (jsdom before 31) is an older reading of the spec,
+    // and its output differs from a browser's for the same tree.
+    expect(serialise(el('span', { title: '"quoted" & <tagged>' }))).toBe('<span title="&quot;quoted&quot; &amp; &lt;tagged&gt;"></span>');
   });
 
   it('Serialise_SmuggledRawtextNodeInTheTree_RefusedAsDefenceInDepth', () => {
@@ -318,12 +322,12 @@ describe('v1 el() foundation — the platform serialiser', { tags: ['ui'] }, () 
   it('Serialise_AttributeValueContainingQuotes_IsAlwaysDoubleQuotedAndEscaped', () => {
     // Pins the invariant that makes the retired apostrophe-escaping inert by
     // construction: an attribute value is ALWAYS wrapped in double quotes with
-    // the double-quote and ampersand entity-encoded, so a value carrying quotes
-    // or an apostrophe cannot break out of its quoting. A future serialiser
-    // change must not silently invalidate this.
+    // the double-quote, ampersand and angle brackets entity-encoded, so a value
+    // carrying quotes or an apostrophe cannot break out of its quoting. A future
+    // serialiser change must not silently invalidate this.
     const value = `he said "hi" — it's fine & <ok>`;
     const html = serialise(el('span', { title: value }));
-    expect(html).toBe(`<span title="he said &quot;hi&quot; — it's fine &amp; <ok>"></span>`);
+    expect(html).toBe(`<span title="he said &quot;hi&quot; — it's fine &amp; &lt;ok&gt;"></span>`);
     // Parsed-DOM proof: one element, one attribute, value round-trips intact —
     // no attribute broke out of the double-quoted value.
     const reparsed = new DOMParser().parseFromString(html, 'text/html').body.firstElementChild;
