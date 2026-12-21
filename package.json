@@ -41,7 +41,7 @@
     "@playwright/test": "^1.66.1",
     "@types/js-yaml": "^4.0.9",
     "@types/jsdom": "^30.0.0",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-istanbul": "^5.1.2",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
