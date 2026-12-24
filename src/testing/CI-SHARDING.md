@@ -83,6 +83,22 @@ applies the floor to the merged whole. The directory is named explicitly because
 `--merge-reports` reads vitest's own default blob directory, not ours, and fails. Completeness is asserted on the **unsliced** counts, so a
 shard with an empty slice is a valid no-op.
 
+## How the shards come back together in the report
+
+All the shards of a file report the **same** file, and the merge tells files apart
+by path, project, and blob label only. So each shard sets `VITEST_BLOB_LABEL`
+(`shard-<i>-of-<N>`). Without it the merge keeps the shard that started last and
+lists that one shard's results once per shard: the other shards' tests, times, and
+failure names are gone from the merged report, though each shard still gates as its
+own job. `cicd-workflow-structure.test.ts` fails if the label is dropped.
+
+With the label, `merged-results.json` lists the file once per shard. The run
+summary (`src/ci/ci-summary.ts`, `foldShards`) folds those into one file: a test
+counts once per distinct name (the fixed cases run in every shard), failed if any
+shard failed it, and the file's time is its shards' spans added up. The expected
+number of shards is read from `sharded-tests.json`, so a shard that reported
+nothing is announced as missing and never passed off as the whole file.
+
 ## How to change it
 
 - **Add a source** → nothing to do. It joins the corpus at runtime; each shard just

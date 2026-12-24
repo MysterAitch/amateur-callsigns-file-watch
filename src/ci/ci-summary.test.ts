@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { renderSummary, currentBaseline } from './ci-summary.ts';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { renderSummary, currentBaseline, readShardedTests } from './ci-summary.ts';
 
 const results = {
   numTotalTests: 100,
@@ -256,8 +259,9 @@ const plainBaseline = { sha: 'abcdef0123456789', tests: { total: 100, passed: 97
 
 function timedBaseline(files: Record<string, number>) {
   const byFile = Object.fromEntries(Object.entries(files).map(([file, ms]) => [inRepo(file), ms]));
-  // totalMs is deliberately not the sum: a real record counts a sharded file
-  // once per shard there, so a renderer that trusts it reports a false change.
+  // totalMs is deliberately not the sum: records exist in which it counts one
+  // shard of a sharded file once per shard, so a renderer that trusts it
+  // reports a false change.
   return { ...plainBaseline, durations: { totalMs: 9_999_999, byFile } };
 }
 
@@ -271,21 +275,6 @@ describe('the CI run summary test durations', { tags: ['unit'] }, () => {
     expect(md).toContain('| vs `abcdef01` | +28.5s | ±0 |');
     expect(md).toContain('| `src/a.test.ts` | 1m 30s | +30.0s |');
     expect(md).toContain('| `src/b.test.ts` | 30.0s | −1.5s |');
-  });
-
-  it('SuiteDuration_WhenAFileRanInShards_LeavesItOutOfTheTotalAndSaysItsTimeIsOneShards', () => {
-    // The merged report's shape for a file split four ways: one shard's result
-    // repeated four times, the other three shards' times lost. Neither 40s nor
-    // 160s is the file's cost, and the baseline may hold a different shard.
-    const shard = ['src/sharded.test.ts', 40_000] as const;
-    const md = renderSummary(
-      timedResults([shard, shard, ['src/whole.test.ts', 10_000], shard, shard]), coverage,
-      timedBaseline({ 'src/sharded.test.ts': 70_000, 'src/whole.test.ts': 8_000 }), ROOT,
-    );
-    expect(md).toContain('| this run | 10.0s | 1 |');
-    expect(md).toContain('| vs `abcdef01` | +2.0s | ±0 |');
-    expect(md).toContain('Left out of the total: `src/sharded.test.ts` (4 shards)');
-    expect(md).toContain('| `src/sharded.test.ts` | 40.0s (one of 4 shards) | not comparable |');
   });
 
   it('SuiteDuration_WithoutBaseline_ShowsThisRunAndSaysThereIsNothingToCompare', () => {
@@ -338,6 +327,235 @@ describe('the CI run summary test durations', { tags: ['unit'] }, () => {
     expect(md).toContain('| `src/carry.test.ts` | 2m 0s | ≈0s |');
     expect(md).toContain('| `src/minute.test.ts` | 1m 0s | ±0 |');
     expect(md).toContain('| `src/instant.test.ts` | under 0.1s | ±0 |');
+  });
+});
+
+// A file run in four shards, beside one run whole. The known answers:
+//
+//   shard 1: FIXED, only(1), SECOND_IN_SHARD_1, SHARED    10s
+//   shard 2: FIXED, only(2)                               20s
+//   shard 3: FIXED, only(3), SHARED                       30s
+//   shard 4: FIXED, only(4)                               45s
+//
+// 11 results, 7 distinct tests (FIXED in every shard, SHARED in two, five in one
+// shard each), 105s = 1m 45s. The whole file adds 2 tests and 8s: 9 tests, 1m 53s.
+const SHARDED = 'src/sharded.test.ts';
+const WHOLE = 'src/whole.test.ts';
+const DECLARED = [{ file: SHARDED, shards: 4 }];
+const FIXED = 'Normaliser_OnTheDeclaredAxes_CanonicalisesEqual';
+const SHARED = 'Corpus_SourceWhoseTitleAnotherShares_Reconstructs';
+const SECOND_IN_SHARD_1 = 'Corpus_SecondSourceOnlyInShard1_Reconstructs';
+const only = (shard: number): string => `Corpus_SourceOnlyInShard${shard}_Reconstructs`;
+const SHARD_CASES = [[FIXED, only(1), SECOND_IN_SHARD_1, SHARED], [FIXED, only(2)], [FIXED, only(3), SHARED], [FIXED, only(4)]];
+const SHARD_MS = [10_000, 20_000, 30_000, 45_000];
+const WHOLE_CASES = ['Whole_WhenRun_Passes', 'Whole_WhenRunAgain_Passes'];
+const SHARD_NUMBERS = [1, 2, 3, 4];
+
+type Statuses = Record<string, string>;
+
+function entry(file: string, cases: readonly string[], startTime: number, ms: number, statuses: Statuses = {}) {
+  const assertionResults = cases.map((fullName) => ({ fullName, status: statuses[fullName] ?? 'passed' }));
+  return { name: inRepo(file), status: assertionResults.some((a) => a.status === 'failed') ? 'failed' : 'passed', assertionResults, startTime, endTime: startTime + ms };
+}
+
+// One shard's entry as the merge reports it. `statuses` overrides a test's
+// status in this shard alone.
+const shardEntry = (shard: number, statuses: Statuses = {}) => entry(SHARDED, SHARD_CASES[shard - 1], 1_000 * shard, SHARD_MS[shard - 1], statuses);
+
+// A merged report over the given entries, with the totals the test runner
+// writes: every listed result counted, repeats included.
+function mergedOf(entries: readonly ReturnType<typeof entry>[]) {
+  const all = entries.flatMap((e) => e.assertionResults);
+  const count = (status: string): number => all.filter((a) => a.status === status).length;
+  return {
+    numTotalTests: all.length, numPassedTests: count('passed'), numFailedTests: count('failed'),
+    numPendingTests: count('skipped'), numTodoTests: count('todo'), testResults: [...entries],
+  };
+}
+
+// The four shards plus the whole file. `perShard` gives a shard's status overrides.
+function shardedRun(perShard: Record<number, Statuses> = {}, wholeStatuses: Statuses = {}) {
+  return mergedOf([...SHARD_NUMBERS.map((shard) => shardEntry(shard, perShard[shard])), entry(WHOLE, WHOLE_CASES, 500, 8_000, wholeStatuses)]);
+}
+
+const withoutShard = (missing: number) =>
+  mergedOf([...SHARD_NUMBERS.filter((shard) => shard !== missing).map((shard) => shardEntry(shard)), entry(WHOLE, WHOLE_CASES, 500, 8_000)]);
+
+const summaryOf = (run: ReturnType<typeof mergedOf>, baseline?: Parameters<typeof renderSummary>[2], sharded = DECLARED): string =>
+  renderSummary(run, coverage, baseline, ROOT, sharded);
+
+describe('the CI run summary for a test file run in shards', { tags: ['unit'] }, () => {
+  it('ShardedFile_WhenEveryShardReports_CountsEachDistinctTestOnce', () => {
+    const md = summaryOf(shardedRun());
+    expect(md).toContain('| 9 | 9 | 0 | 0 |');
+    expect(md).toContain('`src/sharded.test.ts` ran in 4 shards: 11 results, 7 distinct tests.');
+    expect(md).not.toContain('Shard results incomplete');
+  });
+
+  it.each(SHARD_NUMBERS)('ShardedFile_WhenATestOnlyShard%iRunsFails_NamesItUnderFailed', (shard) => {
+    const md = summaryOf(shardedRun({ [shard]: { [only(shard)]: 'failed' } }));
+    expect(md).toContain('### Failed');
+    expect(md).toContain(`- \`${only(shard)}\` (${inRepo(SHARDED)})`);
+    expect(md).toContain('| 9 | 8 | 1 | 0 |');
+  });
+
+  it.each(SHARD_NUMBERS)('ShardedFile_WhenATestEveryShardRunsFailsInShard%iOnly_ReportsItFailedOnceAndInHowManyShards', (shard) => {
+    const md = summaryOf(shardedRun({ [shard]: { [FIXED]: 'failed' } }));
+    expect(md).toContain(`- \`${FIXED}\` (${inRepo(SHARDED)}) - failed in 1 of the 4 shards that ran it`);
+    expect(md).toContain('| 9 | 8 | 1 | 0 |');
+  });
+
+  it('ShardedFile_WhenATestFailsInBothShardsThatRanIt_SaysTwoOfTwo', () => {
+    const md = summaryOf(shardedRun({ 1: { [SHARED]: 'failed' }, 3: { [SHARED]: 'failed' } }));
+    expect(md).toContain(`- \`${SHARED}\` (${inRepo(SHARDED)}) - failed in 2 of the 2 shards that ran it`);
+    expect(md).toContain('| 9 | 8 | 1 | 0 |');
+  });
+
+  it('ShardedFile_WhenATestIsSkippedInOneShardAndPassesInAnother_CountsItPassed', () => {
+    const md = summaryOf(shardedRun({ 1: { [SHARED]: 'skipped' } }));
+    expect(md).toContain('| 9 | 9 | 0 | 0 |');
+  });
+
+  it('ShardedFile_WhenATestIsSkippedInEveryShardThatRanIt_CountsItSkippedOnce', () => {
+    const md = summaryOf(shardedRun({ 1: { [SHARED]: 'skipped' }, 3: { [SHARED]: 'skipped' } }));
+    expect(md).toContain('| 9 | 8 | 0 | 1 |');
+  });
+
+  it('ShardedFile_WhenEveryShardReports_ShowsTheSumOfItsShardsAndCountsItInTheTotal', () => {
+    const md = summaryOf(shardedRun());
+    expect(md).toContain('| this run | 1m 53s | 2 |');
+    expect(md).toContain('| `src/sharded.test.ts` | 1m 45s (sum of 4 shards) |');
+    expect(md).not.toContain('Left out of the total');
+  });
+
+  it.each(SHARD_NUMBERS)('ShardedFile_WhenShard%iReportIsMissing_SaysThreeOfFourAndNeverShowsAWholeFile', (missing) => {
+    const md = summaryOf(withoutShard(missing));
+    expect(md).toContain('> **Shard results incomplete.** `src/sharded.test.ts` has results from 3 of its 4 shards.');
+    expect(md).toContain(`| \`src/sharded.test.ts\` | ${['1m 35s', '1m 25s', '1m 15s', '1m 0s'][missing - 1]} (3 of 4 shards) |`);
+    expect(md).not.toContain('sum of 4 shards');
+    expect(md).not.toContain('ran in 4 shards');
+    // The warning comes before the first figure a reader could take as whole.
+    expect(md.indexOf('Shard results incomplete')).toBeLessThan(md.indexOf('| total |'));
+  });
+
+  it('ShardedFile_WhenTheMergedReportRepeatsOneShardFourTimes_SaysOneOfFourAndCountsItOnce', () => {
+    // What a merge gives when the shards share one identity: the last shard's
+    // result under every entry. Four entries are not four shards.
+    const repeated = shardEntry(2);
+    const md = summaryOf(mergedOf([repeated, repeated, entry(WHOLE, WHOLE_CASES, 500, 8_000), repeated, repeated]));
+    expect(md).toContain('`src/sharded.test.ts` has results from 1 of its 4 shards.');
+    expect(md).toContain('The merged report lists it 4 times, and 3 of those repeat another entry exactly.');
+    expect(md).toContain('| 4 | 4 | 0 | 0 |');
+    expect(md).toContain('| `src/sharded.test.ts` | 20.0s (1 of 4 shards) |');
+    expect(md).toContain('| this run | 28.0s | 2 |');
+  });
+
+  it('ShardedFile_WhenNoShardReports_SaysNoneOfFour', () => {
+    const md = summaryOf(mergedOf([entry(WHOLE, WHOLE_CASES, 500, 8_000)]));
+    expect(md).toContain('> **Shard results incomplete.** `src/sharded.test.ts` has results from none of its 4 shards.');
+    expect(md).toContain('| 2 | 2 | 0 | 0 |');
+  });
+
+  it('ShardedFile_WhenMoreShardsReportThanAreDeclared_SaysTheCountsDisagree', () => {
+    const md = summaryOf(shardedRun(), undefined, [{ file: SHARDED, shards: 3 }]);
+    expect(md).toContain('> **Shard results incomplete.** `src/sharded.test.ts` has results from 4 shards, where 3 are declared.');
+  });
+
+  it('ShardedFile_WhenListedTwiceWithNoDeclaration_IsStillFoldedAndCountedOnce', () => {
+    const md = summaryOf(mergedOf([shardEntry(2), shardEntry(4)]), undefined, []);
+    expect(md).toContain('| 3 | 3 | 0 | 0 |');
+    expect(md).toContain('`src/sharded.test.ts` ran in 2 shards: 4 results, 3 distinct tests.');
+    expect(md).toContain('| `src/sharded.test.ts` | 1m 5s (sum of 2 shards) |');
+  });
+
+  it('UnshardedFile_BesideAShardedOne_KeepsItsOwnCountTimeAndFailure', () => {
+    const md = summaryOf(shardedRun({}, { [WHOLE_CASES[1]]: 'failed' }));
+    expect(md).toContain(`- \`${WHOLE_CASES[1]}\` (${inRepo(WHOLE)})\n`);
+    expect(md).toContain('| `src/whole.test.ts` | 8.0s |\n');
+    expect(md).toContain('| 9 | 8 | 1 | 0 |');
+    // The same file with no sharded file in the run renders the same row and list entry.
+    const alone = summaryOf(mergedOf([entry(WHOLE, WHOLE_CASES, 500, 8_000, { [WHOLE_CASES[1]]: 'failed' })]), undefined, []);
+    expect(alone).toContain(`- \`${WHOLE_CASES[1]}\` (${inRepo(WHOLE)})\n`);
+    expect(alone).toContain('| `src/whole.test.ts` | 8.0s |\n');
+  });
+
+  it('CurrentBaseline_WithAShardedFile_RecordsDistinctTestsSummedTimeAndTheShardsPresent', () => {
+    const b = currentBaseline(shardedRun({ 3: { [FIXED]: 'failed' } }), coverage, 'deadbeef', { sharded: DECLARED, root: ROOT });
+    expect(b?.tests).toEqual({ total: 9, passed: 8, failed: 1, skipped: 0 });
+    expect(Object.keys(b?.cases ?? {})).toHaveLength(9);
+    expect(b?.cases?.[`${inRepo(SHARDED)}::${FIXED}`]).toBe('failed');
+    expect(b?.durations).toEqual({ totalMs: 113_000, byFile: { [inRepo(SHARDED)]: 105_000, [inRepo(WHOLE)]: 8_000 } });
+    expect(b?.shards).toEqual({ [inRepo(SHARDED)]: { present: 4, expected: 4 } });
+  });
+
+  it('CurrentBaseline_WhenAShardIsMissing_RecordsThreeOfFour', () => {
+    const b = currentBaseline(withoutShard(4), coverage, 'deadbeef', { sharded: DECLARED, root: ROOT });
+    expect(b?.shards).toEqual({ [inRepo(SHARDED)]: { present: 3, expected: 4 } });
+  });
+
+  it('Comparison_WhenTheBaselineRecordsEveryShard_ComparesTheFileLikeForLike', () => {
+    // Baseline: the same run with shard 4 ten seconds quicker and only(4) absent.
+    const before = mergedOf([shardEntry(1), shardEntry(2), shardEntry(3), entry(SHARDED, [FIXED], 4_000, 35_000), entry(WHOLE, WHOLE_CASES, 500, 8_000)]);
+    const baseline = currentBaseline(before, coverage, 'abcdef0123456789', { sharded: DECLARED, root: ROOT });
+    const md = summaryOf(shardedRun(), baseline);
+    expect(md).toContain('| vs `abcdef01` | +1 | +1 | ±0 | ±0 |');
+    expect(md).toContain('### Tests added (1) / removed (0)');
+    expect(md).toContain(`- \`${only(4)}\``);
+    expect(md).toContain('| vs `abcdef01` | +10.0s | ±0 |');
+    expect(md).toContain('| `src/sharded.test.ts` | 1m 45s (sum of 4 shards) | +10.0s |');
+    expect(md).not.toContain('not like for like');
+  });
+
+  it('Comparison_WhenTheBaselineHoldsOneShardOnly_LeavesTheFileOutRatherThanReportingFalseAdditions', () => {
+    // A baseline written from a merged report that kept shard 2 alone, four times.
+    const repeated = shardEntry(2);
+    const baseline = currentBaseline(mergedOf([repeated, repeated, repeated, repeated, entry(WHOLE, WHOLE_CASES, 500, 8_000)]), coverage, 'abcdef0123456789', { root: ROOT });
+    const md = summaryOf(shardedRun(), baseline);
+    expect(md).not.toContain('### Tests added');
+    expect(md).toContain('`src/sharded.test.ts` is not like for like with the baseline, which does not record all of its shards.');
+    expect(md).toContain('| `src/sharded.test.ts` | 1m 45s (sum of 4 shards) | not comparable |');
+    expect(md).toContain('| vs `abcdef01` | ±0 | ±0 |');
+  });
+
+  it('ShardDeclarations_FromTheRepositorysOwnFile_AreReadAsDeclared', () => {
+    const declaredHere = readShardedTests('src/testing/sharded-tests.json');
+    expect(declaredHere).toEqual(JSON.parse(fs.readFileSync('src/testing/sharded-tests.json', 'utf8')));
+    expect(declaredHere?.length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['IsNotAList', '{"file":"src/a.test.ts","shards":4}'],
+    ['HasAnEntryWithNoShardCount', '[{"file":"src/a.test.ts"}]'],
+    ['HasAShardCountBelowOne', '[{"file":"src/a.test.ts","shards":0}]'],
+    ['IsNotJson', '[{"file":'],
+  ])('ShardDeclarations_WhenTheFile%s_AreUnreadableRatherThanEmpty', (_label, content) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sharded-tests-'));
+    try {
+      const file = path.join(dir, 'sharded-tests.json');
+      fs.writeFileSync(file, content);
+      expect(readShardedTests(file)).toBeUndefined();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('ShardDeclarations_WhenTheFileIsAbsent_AreUnreadableRatherThanEmpty', () => {
+    expect(readShardedTests(path.join(os.tmpdir(), 'no-such-directory-for-sharded-tests', 'sharded-tests.json'))).toBeUndefined();
+  });
+
+  it('Summary_WhenShardDeclarationsAreUnreadable_SaysAnAbsentShardCannotBeDetectedAndStillFolds', () => {
+    const md = renderSummary(shardedRun(), coverage, undefined, ROOT, 'unreadable');
+    expect(md).toContain('> **Shard declarations unreadable**');
+    expect(md).toContain('| 9 | 9 | 0 | 0 |');
+  });
+
+  it('Comparison_WhenThisRunIsMissingAShard_DoesNotListThatShardsTestsAsRemoved', () => {
+    const baseline = currentBaseline(shardedRun(), coverage, 'abcdef0123456789', { sharded: DECLARED, root: ROOT });
+    const md = summaryOf(withoutShard(4), baseline);
+    expect(md).not.toContain('### Tests added');
+    expect(md).not.toContain(only(4));
+    expect(md).toContain('`src/sharded.test.ts` is not like for like with the baseline: this run is missing shards.');
+    expect(md).toContain('(3 of 4 shards) | not comparable |');
   });
 });
 
