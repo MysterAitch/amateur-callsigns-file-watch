@@ -1358,12 +1358,23 @@ describe('a publication kept and not processed', { tags: ['unit'] }, () => {
     expect(remoteBranches()).toEqual([keptBranch(REFUSED)]);
   });
 
-  it('OrdinaryFailure_OfProcessing_IsStillAFailureAndIsTriedAgain', async () => {
+  it('OrdinaryFailure_OfProcessing_IsTriedAgainOnEveryTickOfTheWindowDownloadingEachTime', async () => {
     // Only a kept publication ends the window. Anything else intake throws is
-    // a failure of the run, as before.
+    // a failure of the run, tried again by every tick: this is what a refusal
+    // did while it was thrown as an ordinary error. Known answer for the seven
+    // ticks of one window: seven runs and seven downloads.
     vi.mocked(runProcess).mockRejectedValue(new Error('Record count regression'));
-    await expect(runTick(state, '2026-12-24T10:00')).rejects.toThrow('Record count regression');
-    expect(state.lastRunWindowId).toBeUndefined();
+    let runs = 0;
+    for (let minute = -15; minute <= 15; minute += 5) {
+      const now = new Date(Date.parse('2026-12-24T10:00:00Z') + minute * 60_000);
+      vi.setSystemTime(now);
+      const decision = shouldRunNow(state, now);
+      if (decision.action === 'skip' || decision.windowId === undefined) continue;
+      runs += 1;
+      await runTick(state, decision.windowId).catch((err: unknown) => handleFailure(state, err instanceof Error ? err : new Error(String(err))));
+    }
+    expect({ runs, downloads, failures: state.consecutiveFailures }).toEqual({ runs: 7, downloads: 7, failures: 7 });
+    expect(sent.map(({ title }) => title).slice(0, 3)).toEqual(['Mirror run failed once', 'Mirror run failed twice', 'Mirror run failed 3 times']);
     expect(state.keptPublication).toBeUndefined();
   });
 });
