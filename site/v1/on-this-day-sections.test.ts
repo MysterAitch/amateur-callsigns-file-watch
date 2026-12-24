@@ -13,6 +13,7 @@ import {
   todayMonthDay,
 } from './on-this-day-sections.js';
 import { V1_COPY } from './copy.js';
+import { expectPinnedMarkup } from '../../src/testing/pinned-markup.ts';
 
 // The v1 on-this-day calendar (issues #932, #965): the event-time calendar of
 // dated licensing callouts, stamped into the served HTML at build time, with
@@ -109,6 +110,23 @@ describe('v1 on-this-day — the no-JS baseline', { tags: ['ui'] }, () => {
     const slot = serveStatic(makeData()).querySelector('#today-slot');
     expect(slot).not.toBeNull();
     expect(norm(slot?.textContent)).toBe('');
+  });
+
+  it('OnThisDayCalendar_AsServed_IsByteForByteItsPinnedMarkup', () => {
+    expectPinnedMarkup('on-this-day-served', serveStatic(makeData()).outerHTML);
+  });
+
+  it('OnThisDayCalendar_AsServedWithNoEntries_IsByteForByteItsPinnedMarkup', () => {
+    expectPinnedMarkup('on-this-day-served-empty', serveStatic(makeData({ entries: [], count: 0, days: 0 })).outerHTML);
+  });
+
+  it('TodaySignpost_OnADayWithEntriesAndOnADayWithout_IsByteForByteItsPinnedMarkup', () => {
+    const withEntries = serveStatic(makeData());
+    enhanceToday(withEntries, new Date(2024, 9, 18));
+    expectPinnedMarkup('on-this-day-today-with-entries', withEntries.querySelector('#today-slot')?.outerHTML ?? '');
+    const without = serveStatic(makeData());
+    enhanceToday(without, new Date(2024, 6, 1));
+    expectPinnedMarkup('on-this-day-today-without-entries', without.querySelector('#today-slot')?.outerHTML ?? '');
   });
 });
 

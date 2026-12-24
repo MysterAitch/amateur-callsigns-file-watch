@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { inlineTerm, termCue, wireTermPopovers } from './glossary.js';
+import { inlineTerm, termCue, provenanceChip, wireTermPopovers } from './glossary.js';
+import { expectPinnedMarkup } from '../../src/testing/pinned-markup.ts';
 
 // Glossary popovers dismissed from the keyboard must leave the reader where
 // they were. A popover closed with Escape while focus was inside it hides the
@@ -23,6 +24,27 @@ function mountParagraph(): { term: HTMLDetailsElement, other: HTMLDetailsElement
 const pressEscape = (): void => {
   document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 };
+
+// The three popover forms are built into both the browser pages and the static
+// HTML the build stamps, so their serialised form is pinned byte for byte.
+describe('glossary popovers - the markup of each form', { tags: ['ui'] }, () => {
+  it('InlineTerm_WithItsOwnLabel_IsByteForByteItsPinnedMarkup', () => {
+    expectPinnedMarkup('glossary-inline-term', inlineTerm('vintage', '2024-06-23').outerHTML);
+  });
+
+  it('InlineTerm_WithNoLabel_ShowsTheRegistryTermAsItsWord', () => {
+    const term = inlineTerm('vintage');
+    expect(term.querySelector('summary')?.textContent).toBe(term.querySelector('.pl')?.textContent);
+  });
+
+  it('TermCue_ForATermAlreadyWrittenOut_IsByteForByteItsPinnedMarkup', () => {
+    expectPinnedMarkup('glossary-term-cue', termCue('eventTime').outerHTML);
+  });
+
+  it('ProvenanceChip_ForADerivedValue_IsByteForByteItsPinnedMarkup', () => {
+    expectPinnedMarkup('glossary-provenance-chip', provenanceChip('derived').outerHTML);
+  });
+});
 
 describe('glossary popovers - dismissing from the keyboard', { tags: ['ui'] }, () => {
   beforeEach(() => { document.body.replaceChildren(); });
