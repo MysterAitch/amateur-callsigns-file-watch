@@ -46,6 +46,15 @@ flow.
    `.github/**`, or any other code path falls to ordinary human review — the
    allowlist is what lets data land unattended while code cannot.
 
+   *(Amended 2026-12-24.)* The allowlist now lives in
+   `.github/scripts/data-sweep-allowlist.sh`, and also admits `reports/` and
+   `docs/dataset-status.md`, which the sweep regenerates onto a publication's
+   branch before opening its pull request. That script says why each kind of
+   path is safe to admit; the decision and what it rejected are the amendment
+   of the same date to [ADR 0021](0021-frozen-derived-baseline.md). Item 2's
+   "never executes pushed content" still holds for code. The sweep does now
+   *read* a data-only publication's bytes, in a job that cannot write.
+
 4. **Merge-commit only; data PRs are never squashed or rebased.** The pushed
    data commit stays on the fetch host's local `main`. When the PR lands as a
    *merge commit*, that commit becomes one of the merge's parents, so the host's

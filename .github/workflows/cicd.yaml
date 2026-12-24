@@ -671,7 +671,7 @@ jobs:
       - id: closure
         uses: ./.github/actions/closure-hash
         with:
-          paths: archive reference-data src/ci/column-drift.ts src/ci/cross-dataset-invariants.ts src/ci/curiosity-index.ts src/ci/data-quality-fold.ts src/ci/event-time-coherency.ts src/ci/explainer-links.ts src/ci/field-source-roles.ts src/ci/foi-unkeyable-fold.ts src/ci/forbidden-suffix-history.ts src/ci/policy-invariants.ts src/ci/quality-report-fold.ts src/ci/render/html.ts src/ci/report-sweep-pool.ts src/ci/report-sweep.ts src/ci/reprocessing-stratification.ts src/ci/sequence-analytics.ts src/ci/state-at-t.ts src/ci/survival-cohort.ts src/ci/sweep-trace.ts src/ci/timezone-rendering.ts src/ci/value-catalogue-fold.ts src/ci/value-catalogue.ts src/v2 src/shared src/sources package-lock.json .nvmrc .github/actions/setup-duckdb/action.yml
+          paths: archive reference-data src/ci/column-drift.ts src/ci/cross-dataset-invariants.ts src/ci/curiosity-index.ts src/ci/data-quality-fold.ts src/ci/event-time-coherency.ts src/ci/explainer-links.ts src/ci/field-source-roles.ts src/ci/foi-unkeyable-fold.ts src/ci/forbidden-suffix-history.ts src/ci/policy-invariants.ts src/ci/quality-report-fold.ts src/ci/render/html.ts src/ci/report-sweep-pool.ts src/ci/report-sweep.ts src/ci/reprocessing-stratification.ts src/ci/sequence-analytics.ts src/ci/state-at-t.ts src/ci/survival-cohort.ts src/ci/sweep-trace.ts src/ci/timezone-rendering.ts src/ci/value-catalogue-fold.ts src/ci/value-catalogue.ts src/v2 src/shared src/sources package-lock.json .nvmrc .github/actions/setup-duckdb/action.yml .github/scripts/regenerate-reports.sh
       - id: reports-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -685,15 +685,6 @@ jobs:
       # restores the regeneration and never invokes the sweep, so it needs no CLI.
       - if: steps.reports-cache.outputs.cache-hit != 'true'
         uses: ./.github/actions/setup-duckdb
-      # Build the shared claim-ledger Parquet ONCE (issue #403), mirroring the
-      # scheduled report sweep (reports-sweep.yml). Without it, every fold in the
-      # regeneration below (foldPrefixDistribution and its siblings) re-materialises
-      # the multi-GB ledger on demand - each fold spilling to DuckDB's .tmp, which a
-      # disk-pressured runner truncates, so the subsequent spill read fails (#987).
-      # One shared Parquet, read via CLAIMS_PARQUET, replaces every re-materialisation
-      # with a single read_parquet - a data-access-path change only, proven byte-
-      # identical to the on-demand ledger fold by report-fold-parquet-equivalence.test.ts.
-      # Gated on the same cache miss as the sweep, and needs the DuckDB CLI above.
       # ADR 0023's fourth decision - diagnostics must survive the failure they
       # describe - applied to the job it was learned on. #987 was unexplainable
       # for three rounds because a killed regeneration uploaded nothing, and the
@@ -701,11 +692,11 @@ jobs:
       # workflow, so production kept the failure mode and lost the evidence.
       # Sampling costs one `sleep 2` loop; the post-mortem runs on failure too.
       #
-      # STARTS BEFORE THE PARQUET BUILD, deliberately. That step writes and then
-      # deletes the 12.7 GiB ledger intermediate, which is the largest thing this
-      # job puts on disk; a sampler started after it reports a trough for a peak
-      # it never saw. An earlier round made exactly that mistake and had to be
-      # re-run to correct it.
+      # STARTS BEFORE THE REGENERATION, deliberately. Its Parquet build writes and
+      # then deletes the 12.7 GiB ledger intermediate, which is the largest thing
+      # this job puts on disk; a sampler started after it reports a trough for a
+      # peak it never saw. An earlier round made exactly that mistake and had to
+      # be re-run to correct it.
       - name: Start resource sampler (cache miss)
         if: steps.reports-cache.outputs.cache-hit != 'true'
         run: |
@@ -714,9 +705,6 @@ jobs:
           nohup bash .github/scripts/sample-resources.sh \
             > .diagnostics/resource-samples.tsv 2> .diagnostics/sampler-errors.txt &
           echo $! > .diagnostics/sampler.pid
-      - name: Build shared claim-ledger Parquet (cache miss)
-        if: steps.reports-cache.outputs.cache-hit != 'true'
-        run: node src/v2/build-ledger-db.ts "$RUNNER_TEMP/claims.parquet" --parquet-only
       - name: Regenerate reports (cache miss) and snapshot for the cache
         if: steps.reports-cache.outputs.cache-hit != 'true'
         env:
@@ -725,24 +713,17 @@ jobs:
           SWEEP_TRACE_FILE: .diagnostics/sweep-trace.jsonl
           # True peak RSS per fold child, which interval sampling cannot see.
           FOLD_RUSAGE_DIR: .diagnostics
+          PERF: '1'
+          PERF_JSON: .perf-reports/report-sweep.json
         run: |
           set -euo pipefail
-          # Golden regeneration flows FROM THE LEDGER PROJECTION (issue #629):
-          # the report lane's derived-file reads (per-entry stats, components,
-          # the register the invariants fold) resolve into the projection
-          # built here - the SAME input path the scheduled report sweep runs,
-          # so this gate proves pre-merge exactly what the schedule will do.
-          # For the frozen committed baseline the projection is byte-identical
-          # to the committed files (the parity gate), and a publication newer
-          # than the baseline exists only in the projection - reading it here
-          # is what keeps this drift gate honest the day one lands.
-          #
-          # CLAIMS_PARQUET points the ledger folds at the single Parquet built
-          # above instead of re-materialising the ledger per fold (issue #403,
-          # #987): same fold SQL, same source claims, one shared read_parquet.
-          node src/v2/build-builder-projection.ts "$RUNNER_TEMP/builder-projection"
+          # The regeneration itself - the shared Parquet, the ledger
+          # projection, and the report sweep over an emptied reports/ - is
+          # one script, shared with data-sweep.yml, which commits its result
+          # for a new publication so that this job then finds nothing to
+          # report. What each stage is for is written there.
           mkdir -p .perf-reports
-          PERF=1 PERF_JSON=.perf-reports/report-sweep.json CLAIMS_PARQUET="$RUNNER_TEMP/claims.parquet" BUILDER_PROJECTION_DIR="$RUNNER_TEMP/builder-projection" npm run reports:sweep
+          bash .github/scripts/regenerate-reports.sh
           rm -rf .golden-cache/reports
           mkdir -p .golden-cache
           cp -r reports .golden-cache/reports
@@ -795,9 +776,15 @@ jobs:
           # for a follow-up commit to land BEFORE this job fails: CI surfaces the
           # fresh goldens and the verify pipeline never writes to the repo itself
           # (ADR 0012 read-only posture; issue #581).
-          if ! git diff --quiet -- reports/; then
+          #
+          # `git status`, not `git diff`: a report the regeneration wrote that
+          # was never committed is untracked, and `git diff` does not list
+          # untracked files. With the regeneration starting from an emptied
+          # reports/, a committed file it does not write shows as deleted.
+          if [ -n "$(git status --porcelain --untracked-files=all -- reports/)" ]; then
             echo "drifted=true" >> "$GITHUB_OUTPUT"
             echo "::error::Committed golden-master reports under reports/ are stale. The regenerated reports are attached as the 'regenerated-goldens' artifact - download it ('gh run download --name regenerated-goldens') and commit it over reports/, or regenerate locally with 'npm run setup:duckdb' then 'node src/ci/report-sweep.ts --build-projection'. Drift below:"
+            git status --porcelain --untracked-files=all -- reports/
             git --no-pager diff -- reports/
           else
             echo "drifted=false" >> "$GITHUB_OUTPUT"

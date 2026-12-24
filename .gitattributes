@@ -78,3 +78,10 @@ reference-data/forbidden-suffix-rationale.csv  text eol=lf
 # a serialised render, so a checkout that smudged the line ending to CRLF would
 # fail every pin on Windows - pin LF.
 src/testing/pinned-markup/**  text eol=lf
+
+# Shell scripts the workflows run: bash reads a CRLF line ending as part of
+# the line, so a checkout that smudged one cannot run it. The executed-step
+# tests copy data-sweep-allowlist.sh out of the working tree and run it; from
+# a CRLF checkout mounted into a Linux container, every branch it judged came
+# back as "not data" - pin LF.
+.github/scripts/*.sh  text eol=lf

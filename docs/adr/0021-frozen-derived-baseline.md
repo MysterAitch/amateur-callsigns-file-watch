@@ -132,3 +132,99 @@ the publication sat unmerged for two months.
   entry's derived views runs only where a projection is supplied, and no test
   job supplies one; the golden-master job holds those reports instead. Each
   such test says so where it is gated. Both points are tracked on issue #1091.
+  *(The first point is decided by the amendment below.)*
+
+## Amendment (2026-12-24): data waits for reports
+
+The publication of 24 December 2026 was the first to arrive with the addendum
+above in place. Its pull request (#1196) failed `golden-master`, eleven heavy
+test jobs and one shard of the fast tests, none of them because the data was
+wrong: the committed reports under `reports/` no longer matched a fresh
+regeneration, and `docs/dataset-status.md` listed one entry too few. A person
+committed the regenerated reports from the failed run's artefact, regenerated
+the status file, and the pull request merged. Those two outputs were the whole
+of what was needed that day.
+
+This record's consequences said "the auto-merge lane never waits on a
+derivation". With `golden-master` a required check that was never true of the
+reports, and issue #1091 asked which of the two should give way.
+
+- **Decision: data waits for reports.** The data sweep regenerates `reports/`
+  and `docs/dataset-status.md` for a publication and commits them to its
+  `data/*` branch, one commit per output, **before** it opens the pull request.
+  The sentence quoted above is withdrawn for those two outputs. Decision 3 is
+  otherwise unchanged: nothing derived per entry is committed, and the fetch
+  lane and validation are untouched. The data sweep is no longer untouched.
+- **Where it runs.** In the sweep, on GitHub's runners, from `main`'s code and
+  the repository's pinned toolchain, over `main`'s tree with the publication
+  merged in - the tree the pull request's checks will see. The regeneration is
+  one script (`.github/scripts/regenerate-reports.sh`) that the `golden-master`
+  job runs too, so the bytes committed and the bytes they are compared with
+  have one producer.
+- **Why before the pull request and not after.** GitHub holds the checks of a
+  pull request that a workflow's own token opens until a person approves them
+  ([ADR 0002](0002-repo-level-write-controls.md), update of 2026-12-01). A
+  branch that this token pushed and then opened has been measured: #1138's
+  held run was approved once and covered the pushed commit. What a later push
+  by the same token to an already-open pull request gets - another held run,
+  or none - has not been measured here, and the design does not depend on it.
+- **What keeps the generated paths honest.** The sweep's allowlist now admits
+  `reports/` and `docs/dataset-status.md`, so a branch carrying them can still
+  auto-merge. Neither is trusted for who committed it, since a commit's author
+  is whatever its pusher says. Each is held by a required check that
+  regenerates from the merged tree and compares bytes: `golden-master` for the
+  whole `reports/` tree, and `dataset-status.test.ts`, inside `tests`, for the
+  status file. `golden-master` was tightened in the same change so that the
+  comparison sees a stray file and an uncommitted one: it regenerates into an
+  emptied directory and compares with `git status`. The allowlist admits a
+  path only as a plain file: a symbolic link on a path the sweep or a
+  generator reads or writes would send that read or write wherever it points.
+- **Rejected: reports follow data.** The comparison would have to tolerate
+  "behind by exactly the publications not yet processed", which makes a
+  required check pass on a known-stale tree and leaves `main` red or excused
+  until a second pull request lands. That second pull request is opened by a
+  workflow token too, so it costs a second approval, and until it merges the
+  published reports omit the newest publication.
+- **Rejected: regenerating on the fetch host.** The reports must come from
+  `main`'s code on the pinned toolchain. The host's Node version is its own
+  configuration, the regeneration writes about 13 GB at its peak, and
+  [ADR 0001](0001-post-fetch-processing-in-repo.md) already declined processing
+  on the host: a fault in a generator must never endanger the fetch loop.
+- **Rejected: a stored personal or app token**, which GitHub offers as the way
+  to avoid the approval. It would be a standing credential that can reach
+  `main` where today there is none; ADR 0002 declined it for the same reason.
+  One approval per publication is accepted instead, and the pull request's own
+  text now says what to press.
+- **Rejected: opening the pull request first and pushing the generated files
+  to it.** It rests on the unmeasured behaviour above, and at best costs a
+  second approval.
+- **Rejected: pushing a merge of `main` into the data branch**, which is what
+  was done by hand on the day. A merge carries whatever `main` changed since
+  the branch left it, workflow files included, and the per-publication commit
+  the fetch host made stops being the branch's only data commit. The sweep
+  commits the generated paths alone, on top of the fetch host's commit.
+- **Rejected: recognising the sweep's commits by author**, for the reason given
+  above. A branch is judged by the paths it changes, and its generated files
+  by comparing them with a regeneration.
+
+**What this does not settle.**
+
+- One approval per publication remains. "Lands without anyone touching it" is
+  not reached, and is not reachable with the workflow's own token.
+- An open pull request is not regenerated for again. When `main` changes what
+  the reports are made from, the sweep says so once on the pull request; the
+  way out is to close it and let the next sweep regenerate and reopen.
+- The generated files are committed on the publication's own commit, not on
+  `main`. Where `main` changed the same files after the branch left it - a
+  report sweep merged, an earlier publication landed - merging the branch
+  would not give the regenerated bytes, and the sweep holds the branch for a
+  person instead of pushing.
+- The allowlist is judged on every sweep, for an open pull request too, and
+  auto-merge is withdrawn when a branch stops passing it. Auto-merge is
+  enabled only on the commit that was judged. A push that lands after that
+  and merges between two sweeps is still not judged: the required checks are
+  then the only thing between it and `main`.
+- None of this has run against GitHub. The sweep's steps are executed in tests
+  against real git repositories with a stand-in for the generators and for
+  `gh`; whether the token may update an existing `data/*` branch, and the
+  whole path with a real publication, wait for the first one.
