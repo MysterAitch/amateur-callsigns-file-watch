@@ -6,6 +6,8 @@
  *  - .vitest-reports/merged-results.json — vitest's json reporter over the
  *    merged blob reports (test totals, per-file results, failure names)
  *  - coverage/coverage-summary.json — istanbul json-summary totals
+ *  - src/testing/sharded-tests.json — which test files run in shards, and in
+ *    how many; the merged report lists such a file once per shard (`foldShards`)
  *  - .ci-baseline/baseline.json (optional) — the previous main run's totals,
  *    downloaded by the workflow; when present the summary shows signed DELTAS
  *    beside every figure, because the change is more informative than the raw
@@ -21,7 +23,17 @@ import * as fs from 'fs';
 import { parseJsonObject } from '../shared/json-shape.ts';
 
 interface AssertionResult { fullName: string; status: string }
-interface FileResult { name: string; status: string; assertionResults: AssertionResult[]; startTime?: number; endTime?: number }
+interface FileResult {
+  name: string;
+  status: string;
+  assertionResults: AssertionResult[];
+  startTime?: number;
+  endTime?: number;
+  // Only on a file folded from several shards: its shards' spans added up.
+  testTimeMs?: number;
+}
+// One entry of src/testing/sharded-tests.json.
+export interface ShardedTestFile { file: string; shards: number }
 interface MergedResults {
   numTotalTests: number;
   numPassedTests: number;
@@ -55,9 +67,13 @@ export interface Baseline {
   recordedAt?: string;
   runId?: string;
   // Test time per file. A file's span runs from its first test starting to its
-  // last test ending, so `beforeAll` setup is NOT in it. For a file sharded
-  // across jobs neither field is its cost: see `shardCounts`.
+  // last test ending, so `beforeAll` setup is NOT in it. A file run in shards
+  // holds the sum of the shards that reported: whole only if `shards` says so.
   durations?: { totalMs: number; byFile: Record<string, number> };
+  // Per file run in shards: how many shards this record holds against how many
+  // the file has. Absent for a file means its figures here are not known to
+  // be whole, and a comparison must not treat them as whole (`notLikeForLike`).
+  shards?: Record<string, { present: number; expected: number }>;
   // Per-directory coverage as [covered, total] pairs per metric — pairs, not
   // percentages, so directories aggregate exactly (per-directory movers).
   coverageByDir?: Record<string, DirectoryCoverage>;
@@ -73,6 +89,26 @@ type DirectoryCoverage = Record<(typeof METRICS)[number], CoveragePair>;
 function readJson<T>(file: string): T | undefined {
   try {
     return parseJsonObject(fs.readFileSync(file, 'utf8'), file) as T;
+  } catch {
+    return undefined;
+  }
+}
+
+// The declared shard counts, or undefined when the declaration is missing or
+// not a list of { file, shards } entries. Never a throw, for the same reason
+// as `readJson`.
+export function readShardedTests(file: string): ShardedTestFile[] | undefined {
+  try {
+    const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!Array.isArray(parsed)) return undefined;
+    const entries: ShardedTestFile[] = [];
+    for (const entry of parsed as unknown[]) {
+      if (typeof entry !== 'object' || entry === null) return undefined;
+      const { file: testFile, shards } = entry as { file?: unknown; shards?: unknown };
+      if (typeof testFile !== 'string' || typeof shards !== 'number' || !Number.isInteger(shards) || shards < 1) return undefined;
+      entries.push({ file: testFile, shards });
+    }
+    return entries;
   } catch {
     return undefined;
   }
@@ -117,8 +153,10 @@ function fileDurations(results: MergedResults): { totalMs: number; byFile: Recor
   const byFile: Record<string, number> = {};
   let totalMs = 0;
   for (const f of results.testResults) {
-    if (f.startTime === undefined || f.endTime === undefined) continue;
-    const ms = Math.round(f.endTime - f.startTime);
+    const span = f.startTime === undefined || f.endTime === undefined ? undefined : f.endTime - f.startTime;
+    const time = f.testTimeMs ?? span;
+    if (time === undefined) continue;
+    const ms = Math.round(time);
     byFile[f.name] = ms;
     totalMs += ms;
   }
@@ -129,6 +167,134 @@ function fileDurations(results: MergedResults): { totalMs: number; byFile: Recor
 function repoRelative(file: string, root: string): string {
   const normalisedRoot = root.replace(/\\/g, '/').replace(/\/$/, '') + '/';
   return file.replace(/\\/g, '/').replace(normalisedRoot, '');
+}
+
+// What became of one file that runs in shards.
+interface ShardFold {
+  file: string; // repository-relative
+  name: string; // as the merged report names it
+  expected: number; // shards declared; with no declaration, the entries listed
+  present: number; // distinct shard results found
+  listed: number; // entries in the merged report, exact repeats included
+  results: number; // tests over the present shards, counted once per shard
+  distinct: number; // distinct test names over the present shards
+  // Per test name: the shards that ran it, and those that failed it.
+  runs: Map<string, { ran: number; failed: number }>;
+}
+
+type TotalField = 'numPassedTests' | 'numFailedTests' | 'numPendingTests' | 'numTodoTests';
+// The total a test's status counts towards, as the test runner's json reporter counts it.
+function totalField(status: string): TotalField {
+  if (status === 'passed') return 'numPassedTests';
+  if (status === 'failed') return 'numFailedTests';
+  return status === 'todo' ? 'numTodoTests' : 'numPendingTests';
+}
+
+// A test that several shards ran takes the status that most needs attention:
+// failed anywhere is failed, then passed anywhere is passed.
+const statusRank = (status: string): number => status === 'failed' ? 2 : status === 'passed' ? 1 : 0;
+
+// Fold a file that ran in shards into one entry, and correct the totals.
+//
+// Each shard is a separate job running the same file on its own slice, so the
+// merged report lists the file once per shard: the cases every shard runs
+// appear in each, and each shard's own cases in one. Left as listed, a test
+// would be counted once per shard that ran it and the file's time read from
+// one entry. Folded: a test counts once per distinct name, and the file's time
+// is its shards' spans added up.
+//
+// The shard count comes from the declaration, never from the entries found,
+// so an absent shard shows as fewer present than expected. Entries that match
+// exactly (same span, same tests, same statuses) are ONE shard's result: a
+// merge whose shard reports share a file identity keeps the latest-starting
+// shard and lists it under every entry. Measured on run 51600262457
+// (2026-12-24): four entries of 60 tests and 59.3s, for shards of 61, 60, 60,
+// and 60 tests taking 100.3s, 59.3s, 58.8s, and 68.8s. The `heavy-shard` job
+// labels each shard's report to keep them apart; counting such repeats as
+// shards would show a quarter of the work as the whole.
+function foldShards(results: MergedResults, sharded: readonly ShardedTestFile[], root: string): { results: MergedResults; folds: ShardFold[] } {
+  const declared = new Map(sharded.map((s) => [s.file.replace(/\\/g, '/'), s.shards]));
+  const groups = new Map<string, FileResult[]>();
+  for (const entry of results.testResults) {
+    const file = repoRelative(entry.name, root);
+    groups.set(file, [...(groups.get(file) ?? []), entry]);
+  }
+
+  const folded: MergedResults = { ...results, testResults: [] };
+  const folds: ShardFold[] = [];
+  for (const [file, entries] of groups) {
+    const expected = declared.get(file);
+    if (entries.length === 1 && expected === undefined) {
+      folded.testResults.push(entries[0]);
+      continue;
+    }
+    const identity = (e: FileResult): string => JSON.stringify([e.startTime, e.endTime, e.assertionResults.map((a) => [a.fullName, a.status])]);
+    const shards = [...new Map(entries.map((e) => [identity(e), e])).values()];
+
+    const statuses = new Map<string, string>();
+    const runs: ShardFold['runs'] = new Map();
+    for (const shard of shards) {
+      const inShard = new Map<string, string>();
+      for (const { fullName, status } of shard.assertionResults) {
+        const seen = inShard.get(fullName);
+        if (seen === undefined || statusRank(status) > statusRank(seen)) inShard.set(fullName, status);
+      }
+      for (const [fullName, status] of inShard) {
+        const overall = statuses.get(fullName);
+        if (overall === undefined || statusRank(status) > statusRank(overall)) statuses.set(fullName, status);
+        const run = runs.get(fullName) ?? { ran: 0, failed: 0 };
+        runs.set(fullName, { ran: run.ran + 1, failed: run.failed + (status === 'failed' ? 1 : 0) });
+      }
+    }
+
+    for (const { status } of entries.flatMap((e) => e.assertionResults)) {
+      folded[totalField(status)] -= 1;
+      folded.numTotalTests -= 1;
+    }
+    for (const status of statuses.values()) {
+      folded[totalField(status)] += 1;
+      folded.numTotalTests += 1;
+    }
+
+    const spans = shards.flatMap((s) => s.startTime === undefined || s.endTime === undefined ? [] : [s.endTime - s.startTime]);
+    folded.testResults.push({
+      name: entries[0].name,
+      status: entries.some((e) => e.status === 'failed') ? 'failed' : 'passed',
+      assertionResults: [...statuses].map(([fullName, status]) => ({ fullName, status })),
+      testTimeMs: spans.length === 0 ? undefined : sumOf(spans),
+    });
+    folds.push({
+      file, name: entries[0].name, expected: expected ?? entries.length, present: shards.length, listed: entries.length,
+      results: sumOf(shards.map((s) => s.assertionResults.length)), distinct: statuses.size, runs,
+    });
+  }
+  for (const [file, expected] of declared) {
+    if (!groups.has(file)) folds.push({ file, name: file, expected, present: 0, listed: 0, results: 0, distinct: 0, runs: new Map() });
+  }
+  return { results: folded, folds };
+}
+
+const isWhole = (shards: { present: number; expected: number }): boolean => shards.present === shards.expected;
+
+// Sharded files whose figures in this run and the baseline do not cover the
+// same work, with the reason: a run missing shards, or a baseline that does
+// not record every shard (one written from a report holding a single shard
+// has no record at all). Comparing them would list a shard's tests as added
+// or removed and show its time as a change, when neither moved.
+function notLikeForLike(folds: readonly ShardFold[], baseline: Baseline | undefined, root: string): Map<string, string> {
+  const reasons = new Map<string, string>();
+  if (baseline === undefined) return reasons;
+  const recorded = new Map(Object.entries(baseline.shards ?? {}).map(([file, shards]) => [repoRelative(file, root), shards]));
+  for (const fold of folds) {
+    const before = recorded.get(fold.file);
+    if (fold.present < fold.expected) reasons.set(fold.file, ': this run is missing shards.');
+    else if (fold.present > fold.expected) reasons.set(fold.file, ': this run has more shards than are declared.');
+    else if (before === undefined || !isWhole(before)) reasons.set(fold.file, ', which does not record all of its shards.');
+  }
+  for (const [file, before] of recorded) {
+    if (!isWhole(before) && !reasons.has(file)) reasons.set(file, ', which does not record all of its shards.');
+  }
+  return reasons;
 }
 
 // Roll the json-summary's per-file entries up to their first two path
@@ -149,10 +315,11 @@ function coverageByDirectory(coverage: CoverageSummary, root: string): Baseline[
   return Object.keys(rollup).length === 0 ? undefined : rollup;
 }
 
-export interface BaselineContext { recordedAt?: string; runId?: string; root?: string }
+export interface BaselineContext { recordedAt?: string; runId?: string; root?: string; sharded?: readonly ShardedTestFile[] }
 
-export function currentBaseline(results: MergedResults | undefined, coverage: CoverageSummary | undefined, sha: string, context: BaselineContext = {}): Baseline | undefined {
-  if (results === undefined) return undefined;
+export function currentBaseline(merged: MergedResults | undefined, coverage: CoverageSummary | undefined, sha: string, context: BaselineContext = {}): Baseline | undefined {
+  if (merged === undefined) return undefined;
+  const { results, folds } = foldShards(merged, context.sharded ?? [], context.root ?? process.cwd());
   return {
     sha,
     tests: {
@@ -171,6 +338,7 @@ export function currentBaseline(results: MergedResults | undefined, coverage: Co
     recordedAt: context.recordedAt,
     runId: context.runId,
     durations: fileDurations(results),
+    shards: folds.length === 0 ? undefined : Object.fromEntries(folds.map((fold) => [fold.name, { present: fold.present, expected: fold.expected }])),
     coverageByDir: coverage === undefined ? undefined : coverageByDirectory(coverage, context.root ?? process.cwd()),
   };
 }
@@ -192,11 +360,13 @@ function caseList(keys: readonly string[], cap: number): string[] {
 // baseline carries per-test records. A skipped→passed (or passed→skipped)
 // change is reported under transitions too: silently un-skipped or newly
 // skipped tests are exactly the kind of drift worth a glance.
-function caseComparison(current: Record<string, string>, baseline: Record<string, string>): string[] {
+// `compared` says whether a test-case key takes part: a file that is not like
+// for like with the baseline is left out on both sides.
+function caseComparison(current: Record<string, string>, baseline: Record<string, string>, compared: (key: string) => boolean): string[] {
   const lines: string[] = [];
-  const added = Object.keys(current).filter((k) => !(k in baseline)).sort();
-  const removed = Object.keys(baseline).filter((k) => !(k in current)).sort();
-  const common = Object.keys(current).filter((k) => k in baseline);
+  const added = Object.keys(current).filter((k) => !(k in baseline) && compared(k)).sort();
+  const removed = Object.keys(baseline).filter((k) => !(k in current) && compared(k)).sort();
+  const common = Object.keys(current).filter((k) => k in baseline && compared(k));
   const newlyFailing = common.filter((k) => current[k] === 'failed' && baseline[k] !== 'failed').sort();
   const newlyFixed = common.filter((k) => current[k] === 'passed' && baseline[k] === 'failed').sort();
   const newlySkipped = common.filter((k) => (current[k] === 'skipped' || current[k] === 'pending' || current[k] === 'todo') && baseline[k] === 'passed').sort();
@@ -254,22 +424,10 @@ function timesByFile(durations: Baseline['durations'], root: string): Map<string
 
 const sumOf = (values: Iterable<number>): number => [...values].reduce((sum, value) => sum + value, 0);
 
-// Files the merged report lists more than once, with how many times: those are
-// the files sharded across jobs. Shards run different cases, but the merge
-// repeats ONE shard's result in every entry and loses the others' times, so the
-// file's cost can be neither read nor added up from this report. Measured on run
-// 51600262457 (2026-12-24): four entries of 59.3s for shards that took 68.8s,
-// 58.8s, 59.3s, and 100.3s. Which shard survives can differ between runs.
-function shardCounts(results: MergedResults, root: string): Map<string, number> {
-  const entries = new Map<string, number>();
-  for (const { name } of results.testResults) {
-    const file = repoRelative(name, root);
-    entries.set(file, (entries.get(file) ?? 0) + 1);
-  }
-  return new Map([...entries].filter(([, count]) => count > 1));
-}
-
-function durationSection(results: MergedResults, baseline: Baseline | undefined, root: string): string[] {
+// `results` is the folded view, `folds` its sharded files, and `unlike` the
+// files `notLikeForLike` names. The change against the baseline is worked out
+// over the other files only; this run's own total counts every file.
+function durationSection(results: MergedResults, folds: readonly ShardFold[], unlike: ReadonlyMap<string, string>, baseline: Baseline | undefined, root: string): string[] {
   const lines = ['', '## Test duration', ''];
   const current = timesByFile(fileDurations(results), root);
   if (current === undefined) {
@@ -277,29 +435,27 @@ function durationSection(results: MergedResults, baseline: Baseline | undefined,
     return lines;
   }
   const previous = timesByFile(baseline?.durations, root);
-  const shards = shardCounts(results, root);
-  const whole = [...current].filter(([file]) => !shards.has(file));
-  const total = sumOf(whole.map(([, ms]) => ms));
+  const shards = new Map(folds.map((fold) => [fold.file, fold]));
 
   lines.push('| | test time | test files |', '|---|---:|---:|');
-  lines.push(`| this run | ${formatDuration(total)} | ${whole.length} |`);
+  lines.push(`| this run | ${formatDuration(sumOf(current.values()))} | ${current.size} |`);
   if (baseline !== undefined && previous !== undefined) {
-    const previousWhole = [...previous].filter(([file]) => !shards.has(file));
-    lines.push(`| vs \`${baseline.sha.slice(0, 8)}\` | ${durationDelta(total, sumOf(previousWhole.map(([, ms]) => ms)))} | ${countDelta(whole.length, previousWhole.length)} |`);
-    const added = whole.filter(([file]) => !previous.has(file)).map(([, ms]) => ms);
-    const removed = previousWhole.filter(([file]) => !current.has(file)).map(([, ms]) => ms);
+    const alike = [...current].filter(([file]) => !unlike.has(file));
+    const previousAlike = [...previous].filter(([file]) => !unlike.has(file));
+    lines.push(`| vs \`${baseline.sha.slice(0, 8)}\` | ${durationDelta(sumOf(alike.map(([, ms]) => ms)), sumOf(previousAlike.map(([, ms]) => ms)))} | ${countDelta(alike.length, previousAlike.length)} |`);
+    const added = alike.filter(([file]) => !previous.has(file)).map(([, ms]) => ms);
+    const removed = previousAlike.filter(([file]) => !current.has(file)).map(([, ms]) => ms);
     const part = (times: number[]): string => times.length === 0 ? '0' : `${times.length} (${formatDuration(sumOf(times))})`;
     if (added.length + removed.length > 0) {
       lines.push('', `Test files only in this run: ${part(added)}. Only in the baseline: ${part(removed)}.`);
     }
+    if (unlike.size > 0) {
+      lines.push('', `Left out of the change: ${[...unlike.keys()].map((file) => `\`${file}\``).join(', ')} (not like for like with the baseline).`);
+    }
   } else {
     lines.push('', baseline === undefined ? '_No baseline to compare durations against._' : '_The baseline records no test durations; no comparison is possible._');
   }
-  if (shards.size > 0) {
-    const listed = [...shards].map(([file, count]) => `\`${file}\` (${count} shards)`).join(', ');
-    lines.push('', `Left out of the total: ${listed}. The merged report keeps only one shard's times.`);
-  }
-  lines.push('', '_Summed over files, each from its first test starting to its last ending. `beforeAll` setup is not counted, and files run in parallel, so this is not how long the run took. Runner speed and cache state also move it._');
+  lines.push('', '_Summed over files, each from its first test starting to its last ending; a file run in shards counts each shard\'s span. `beforeAll` setup is not counted, and files run in parallel, so this is not how long the run took. Runner speed and cache state also move it._');
 
   const slowest = [...current].sort(([fileA, a], [fileB, b]) => b - a || (fileA < fileB ? -1 : 1)).slice(0, SLOWEST_FILES_LISTED);
   lines.push('', `### Slowest test files (${slowest.length} of ${current.size})`, '');
@@ -307,9 +463,10 @@ function durationSection(results: MergedResults, baseline: Baseline | undefined,
   lines.push(`| test file | test time |${versus}`, `|---|---:|${versus === '' ? '' : '---:|'}`);
   for (const [file, ms] of slowest) {
     const before = previous?.get(file);
-    const shardCount = shards.get(file);
-    const time = formatDuration(ms) + (shardCount === undefined ? '' : ` (one of ${shardCount} shards)`);
-    const change = before === undefined ? 'not in baseline' : shardCount === undefined ? durationDelta(ms, before) : 'not comparable';
+    const fold = shards.get(file);
+    const label = fold === undefined ? '' : isWhole(fold) ? ` (sum of ${fold.present} shards)` : ` (${fold.present} of ${fold.expected} shards)`;
+    const time = formatDuration(ms) + label;
+    const change = unlike.has(file) ? 'not comparable' : before === undefined ? 'not in baseline' : durationDelta(ms, before);
     lines.push(`| \`${file}\` | ${time} |${previous === undefined ? '' : ` ${change} |`}`);
   }
   return lines;
@@ -362,12 +519,35 @@ function coverageMovers(current: Baseline['coverageByDir'], baseline: Baseline |
   return lines;
 }
 
-export function renderSummary(results: MergedResults | undefined, coverage: CoverageSummary | undefined, baseline?: Baseline, root: string = process.cwd()): string {
+// A warning per sharded file whose shards are not all present, worded so the
+// figures that follow cannot be read as the whole file's.
+function incompleteShardWarnings(folds: readonly ShardFold[]): string[] {
+  return folds.filter((fold) => !isWhole(fold)).flatMap((fold) => {
+    const found = fold.present > fold.expected
+      ? `has results from ${fold.present} shards, where ${fold.expected} are declared.`
+      : `has results from ${fold.present === 0 ? 'none' : fold.present} of its ${fold.expected} shards.`;
+    const covers = fold.present === 0 ? ' None of its tests, failures, or time appear below.'
+      : fold.present < fold.expected ? ` Its tests, failures, and time below cover ${fold.present === 1 ? 'that one' : `those ${fold.present}`} only.`
+        : '';
+    const repeats = fold.listed > fold.present ? ` The merged report lists it ${fold.listed} times, and ${fold.listed - fold.present} of those repeat another entry exactly.` : '';
+    return [`> **Shard results incomplete.** \`${fold.file}\` ${found}${covers}${repeats}`, ''];
+  });
+}
+
+// `sharded` is the declared shard count per file; 'unreadable' when the
+// declaration could not be read, which leaves an absent shard undetectable.
+export function renderSummary(merged: MergedResults | undefined, coverage: CoverageSummary | undefined, baseline?: Baseline, root: string = process.cwd(), sharded: readonly ShardedTestFile[] | 'unreadable' = []): string {
   const lines: string[] = ['## Test results', ''];
 
-  if (results === undefined) {
+  if (merged === undefined) {
     lines.push('Merged test results unavailable (no readable `merged-results.json`).');
   } else {
+    const { results, folds } = foldShards(merged, sharded === 'unreadable' ? [] : sharded, root);
+    const unlike = notLikeForLike(folds, baseline, root);
+    if (sharded === 'unreadable') {
+      lines.push('> **Shard declarations unreadable** (`src/testing/sharded-tests.json`). A test file listed more than once is still folded, but a shard with no results at all cannot be detected.', '');
+    }
+    lines.push(...incompleteShardWarnings(folds));
     const skipped = results.numPendingTests + results.numTodoTests;
     if (baseline === undefined) {
       lines.push('| total | passed | failed | skipped |');
@@ -380,24 +560,35 @@ export function renderSummary(results: MergedResults | undefined, coverage: Cove
       lines.push('|---|---:|---:|---:|---:|');
       lines.push(`| this run | ${results.numTotalTests} | ${results.numPassedTests} | ${results.numFailedTests} | ${skipped} |`);
       lines.push(`| vs \`${baseline.sha.slice(0, 8)}\` | ${countDelta(results.numTotalTests, b.total)} | ${countDelta(results.numPassedTests, b.passed)} | ${countDelta(results.numFailedTests, b.failed)} | ${countDelta(skipped, b.skipped)} |`);
+    }
+    for (const fold of folds.filter(isWhole)) {
+      lines.push('', `\`${fold.file}\` ran in ${fold.present} shards: ${fold.results} results, ${fold.distinct} distinct tests. A test that several shards ran is counted once, and as failed if any of them failed it.`);
+    }
+    if (baseline !== undefined) {
+      for (const [file, reason] of unlike) {
+        lines.push('', `\`${file}\` is not like for like with the baseline${reason} Its tests are left out of the lists of tests added, removed, and changed, and its time out of the change in test time. The count changes above still include it.`);
+      }
       if (baseline.cases !== undefined) {
-        lines.push(...caseComparison(caseStatuses(results), baseline.cases));
+        const compared = (key: string): boolean => !unlike.has(repoRelative(key.slice(0, Math.max(0, key.indexOf('::'))), root));
+        lines.push(...caseComparison(caseStatuses(results), baseline.cases, compared));
       } else {
         lines.push('', '_The baseline predates per-test records; name-level differences are unavailable for this comparison._');
       }
     }
+    const shardRuns = new Map(folds.map((fold) => [fold.name, fold.runs]));
     const failures = results.testResults
-      .flatMap((f) => f.assertionResults.filter((a) => a.status === 'failed').map((a) => ({ file: f.name, test: a.fullName })));
+      .flatMap((f) => f.assertionResults.filter((a) => a.status === 'failed').map((a) => ({ file: f.name, test: a.fullName, run: shardRuns.get(f.name)?.get(a.fullName) })));
     if (failures.length > 0) {
       lines.push('', '### Failed');
       for (const f of failures.slice(0, MAX_FAILURES_LISTED)) {
-        lines.push(`- \`${f.test}\` (${f.file})`);
+        const inShards = f.run === undefined || f.run.ran < 2 ? '' : ` - failed in ${f.run.failed} of the ${f.run.ran} shards that ran it`;
+        lines.push(`- \`${f.test}\` (${f.file})${inShards}`);
       }
       if (failures.length > MAX_FAILURES_LISTED) {
         lines.push(`- … and ${failures.length - MAX_FAILURES_LISTED} more`);
       }
     }
-    lines.push(...durationSection(results, baseline, root));
+    lines.push(...durationSection(results, folds, unlike, baseline, root));
   }
 
   lines.push('', '## Coverage (merged)', '');
@@ -428,6 +619,7 @@ export function renderSummary(results: MergedResults | undefined, coverage: Cove
 if (process.argv[1] !== undefined && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/').split('/').pop() ?? '')) {
   const results = readJson<MergedResults>('.vitest-reports/merged-results.json');
   const coverage = readJson<CoverageSummary>('coverage/coverage-summary.json');
+  const sharded = readShardedTests('src/testing/sharded-tests.json');
   const flagIndex = process.argv.indexOf('--write-baseline');
   if (flagIndex >= 0) {
     const dest = process.argv[flagIndex + 1];
@@ -435,11 +627,12 @@ if (process.argv[1] !== undefined && import.meta.url.endsWith(process.argv[1].re
     const record = currentBaseline(results, coverage, process.env.GITHUB_SHA ?? 'unknown', {
       recordedAt: new Date().toISOString(),
       runId: process.env.GITHUB_RUN_ID,
+      sharded,
     });
     if (record === undefined) throw new Error('cannot write a baseline: merged results are unavailable');
     fs.writeFileSync(dest, JSON.stringify(record, null, 2) + '\n');
   } else {
     const baseline = readJson<Baseline>('.ci-baseline/baseline.json');
-    process.stdout.write(renderSummary(results, coverage, baseline));
+    process.stdout.write(renderSummary(results, coverage, baseline, process.cwd(), sharded ?? 'unreadable'));
   }
 }

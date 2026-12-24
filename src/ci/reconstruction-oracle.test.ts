@@ -244,17 +244,24 @@ describe('CSV-lane sources reconstruct byte-identically modulo cosmetics from th
     expect(fullAll.length).toBeGreaterThan(csvAll.length);
   });
 
-  it.each(csvShard)(
-    'committed CSV corpus: $family/$jsonlStem reconstructs byte-identically modulo cosmetics',
-    (resolved) => {
+  // The source is named through `%s`, not `$family/$jsonlStem`: a `$` value is
+  // cut at 40 characters, and many stems share their first 40 (one request's
+  // sheets), so the cut title named several sources at once. Measured on run
+  // 51600262457 (2026-12-24): 109 per-source cases under 90 titles.
+  const named = (sources: readonly ResolvedLedgerSource[]): [string, ResolvedLedgerSource][] =>
+    sources.map((resolved) => [`${resolved.family}/${resolved.jsonlStem}`, resolved]);
+
+  it.each(named(csvShard))(
+    'committed CSV corpus: %s reconstructs byte-identically modulo cosmetics',
+    (_source, resolved) => {
       const result = reconstructionResultFor(resolved.load());
       expect(result.ok, result.detail).toBe(true);
     },
   );
 
-  it.each(fullShard)(
-    'full corpus: $family/$jsonlStem reconstructs byte-identically modulo cosmetics',
-    (resolved) => {
+  it.each(named(fullShard))(
+    'full corpus: %s reconstructs byte-identically modulo cosmetics',
+    (_source, resolved) => {
       const result = reconstructionResultFor(resolved.load());
       expect(result.ok, result.detail).toBe(true);
     },

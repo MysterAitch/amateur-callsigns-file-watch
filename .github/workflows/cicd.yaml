@@ -255,6 +255,9 @@ jobs:
           HEAVY_FILE: ${{ matrix.file }}
           JOB_INDEX: ${{ strategy.job-index }}
           RECON_SHARD: ${{ matrix.shard }}/${{ matrix.total }}
+          # Keeps this shard's results apart from its siblings' in the merged
+          # report: src/testing/CI-SHARDING.md, "How the shards come back together".
+          VITEST_BLOB_LABEL: shard-${{ matrix.shard }}-of-${{ matrix.total }}
           COVERAGE_SKIP_THRESHOLDS: '1'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
