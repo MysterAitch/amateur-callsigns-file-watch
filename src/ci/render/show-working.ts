@@ -26,7 +26,7 @@
  */
 
 import { execFileSync } from 'child_process';
-import { escapeHtml, externalLink } from './html.ts';
+import { escapeHtml, externalLink, linkTargetAttribute } from './html.ts';
 import { SOURCE_REPO_URL, SOURCE_PERMALINK_RULE } from '../../v2/source-link.ts';
 import {
   permalinkForProvenance,
@@ -150,7 +150,7 @@ export function examineTrail(hops: readonly ExamineHop[], options: { lead?: stri
   const parts = hops.map(hop => {
     const link = hop.external === true
       ? externalLink(hop.href, hop.label)
-      : `<a href="${escapeHtml(hop.href)}">${escapeHtml(hop.label)}</a>`;
+      : `<a href="${linkTargetAttribute(hop.href)}">${escapeHtml(hop.label)}</a>`;
     return hop.note === undefined ? link : `${link} <span class="examine-note">${escapeHtml(hop.note)}</span>`;
   });
   const leadHtml = lead === '' ? '' : `<span class="examine-lead">${escapeHtml(lead)}:</span> `;
