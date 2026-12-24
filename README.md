@@ -138,7 +138,7 @@ No npm version is required anywhere: **use the npm that comes with that Node**, 
 
 ## Automation
 
-The orchestrator is designed to be invoked frequently by a boring, always-on timer (every 5 minutes by default). A pure decision function `shouldRunNow(state, now)` inside the orchestrator decides whether that particular tick actually touches Ofcom. Current policy: 4× per day at 03:00, 10:00, 14:00, and 18:00 London time, whatever zone the host is in, with a ±15-min window and per-window deduplication. **All schedule policy lives in code: the slots and the window in `src/shared/fetch-schedule.ts`, the decision in `src/scheduled-run.ts`.** The systemd timer is just "wake me up every 5 minutes; forget everything else."
+The orchestrator is designed to be invoked frequently by a boring, always-on timer (every 5 minutes by default). A pure decision function `shouldRunNow(state, now)` inside the orchestrator decides whether that particular tick actually touches Ofcom. Current policy: 4× per day at 03:00, 10:00, 14:00, and 18:00 London time, whatever zone the host is in, with a ±15-min window and per-window deduplication. **All schedule policy lives in code: each source's slots and window in `src/shared/fetch-schedule.ts`, the decision in `src/scheduled-run.ts`.** The systemd timer is just "wake me up every 5 minutes; forget everything else."
 
 ### Prerequisites
 

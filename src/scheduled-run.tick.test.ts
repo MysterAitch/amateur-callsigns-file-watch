@@ -229,6 +229,25 @@ describe('a whole scheduled tick', { tags: ['unit'] }, () => {
     }
   });
 
+  // The runner, its installs, and its alerts all read the one table of policies.
+  it('Tick_WhenItsSourceDeclaresOtherSlots_FetchesAndHoldsBackInstallsInThoseAndNotTheUsualOnes', () => {
+    const schedule = path.join(checkout, 'src/shared/fetch-schedule.ts');
+    const usual = "'ofcom-amateur-callsigns': DEFAULT_FETCH_POLICY";
+    const source = fs.readFileSync(schedule, 'utf8');
+    expect(source).toContain(usual);
+    fs.writeFileSync(schedule, source.replace(usual, "'ofcom-amateur-callsigns': { slots: ['07:00'], windowMin: 15 }"));
+    const at = (moment: string): ReturnType<typeof tick> => tick({ env: { DEBUG: 'true' }, clockMovedBy: Date.parse(moment) - Date.now() });
+
+    expect(at('2026-12-01T03:00:00Z').output).toContain('Not running this tick: not within any scheduled window');
+    writeIn('package-lock.json', { packages: { 'node_modules/axios': { version: '1.0.1' } } });
+    const inItsOwn = at('2026-12-01T07:00:00Z');
+    expect(inItsOwn.output).toContain('Running this tick: within 15min of window 2026-12-01T07:00');
+    expect(inItsOwn.output).toContain('CONNECTION ATTEMPTED');
+    expect(npmRuns()).toBe(0);
+    at('2026-12-01T14:00:00Z');
+    expect(npmRuns()).toBe(1);
+  });
+
   // A host that stops pulling can never receive the fix, so whatever keeps a tick
   // from deciding whether to fetch must not keep it from pulling.
   it('Tick_WhenLondonsTimeCannotBeRead_PullsTheWaitingUpdateAndThenFailsSayingWhy', () => {
