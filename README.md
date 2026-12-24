@@ -339,7 +339,7 @@ mirror npm ls --omit=dev
 
 `--omit=dev` because development packages are not installed there: without it, `npm ls` reports each of them as missing, and fails.
 
-**The status command** prints the checkout and commit, the fetch windows and the time zone they are in, the last tick and runs, Node and npm versions and whether that Node is the pinned one, and whether the installed packages match the lock and belong to the service user. It can be run at any time, including during a tick: it only reads files, so it never contacts Ofcom, notifies anybody, or writes anything, and it works with `node_modules` missing. It refuses to run as root. It states facts only: take commands for root from this page as published rather than from what the host prints or sends, because the service user can change the code that writes it. That user can change the facts it states, too.
+**The status command** prints the checkout and commit, the fetch windows and the time zone the runner is in, the last tick and runs, Node and npm versions and whether that Node is the pinned one, and whether the installed packages match the lock and belong to the service user. It can be run at any time, including during a tick: it only reads files, so it never contacts Ofcom, notifies anybody, or writes anything, and it works with `node_modules` missing. It refuses to run as root. It states facts only: take commands for root from this page as published rather than from what the host prints or sends, because the service user can change the code that writes it. That user can change the facts it states, too.
 
 #### Install packages
 

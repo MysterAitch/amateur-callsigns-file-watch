@@ -165,9 +165,9 @@ describe('fetch windows where the clocks cannot be read', { tags: ['unit'] }, ()
     expect(inZone('UTC', `
       Intl.DateTimeFormat.prototype.formatToParts = () => [];
       let outcome;
-      try { outcome = fetchWindowAt(new Date('2026-12-01T14:00:00Z')); } catch { outcome = 'threw'; }
+      try { outcome = fetchWindowAt(new Date('2026-12-01T14:00:00Z')); } catch (err) { outcome = err.message; }
       console.log(JSON.stringify(outcome));
-    `)).toBe('threw');
+    `)).toBe('The time in Europe/London cannot be read, so whether to fetch cannot be decided');
   });
 });
 

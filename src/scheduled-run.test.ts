@@ -191,10 +191,12 @@ describe('fetching across the pull that moves the slots to London time', { tags:
     return fetched;
   }
 
-  // What each possible moment of the pull costs, for the days around `day`.
-  function outcomes(day: string): Array<{ pulledAt: string; missed: string[]; repeated: string[] }> {
+  // What each possible moment of the pull costs, for the days around `day`. The
+  // timer starts a tick up to 15 seconds late (RandomizedDelaySec), and a tick due
+  // as a window closes then comes after it.
+  function outcomes(day: string, lateMs: number): Array<{ pulledAt: string; missed: string[]; repeated: string[] }> {
     const start = Date.parse(`${day}T00:00:00Z`) - 24 * 3_600_000;
-    const all = Array.from({ length: 3 * 24 * 12 }, (_, i) => start + i * TICK_MS);
+    const all = Array.from({ length: 3 * 24 * 12 }, (_, i) => start + i * TICK_MS + lateMs);
     const dates = [0, 1, 2].map((i) => new Date(start + i * 24 * 3_600_000).toISOString().slice(0, 10));
     const wanted = dates.flatMap((date) => SLOTS.map((slot) => `${date}T${slot}`));
     // Only a tick in a window under one rule or the other can fetch.
@@ -210,8 +212,8 @@ describe('fetching across the pull that moves the slots to London time', { tags:
   }
 
   it('SlotsMovedToLondonTime_WhenPulledAtAnyTickOfAWinterDay_FetchesInEveryWindowOnce', () => {
-    for (const day of ['2026-12-24', '2027-02-14']) {
-      const all = outcomes(day);
+    for (const [day, lateMs] of [['2026-12-24', 0], ['2026-12-24', 10_000], ['2027-02-14', 10_000]] as const) {
+      const all = outcomes(day, lateMs);
       expect(all).toHaveLength(288);
       expect(all.filter(({ missed, repeated }) => missed.length + repeated.length > 0)).toEqual([]);
     }
@@ -219,14 +221,17 @@ describe('fetching across the pull that moves the slots to London time', { tags:
 
   // Each slot comes an hour earlier than the host had it. One is lost where the
   // pull falls between the end of its new window and the start of its old one.
-  it('SlotsMovedToLondonTime_WhenPulledInSummer_NeverRepeatsAndMissesOneSlotOnlyInTheHalfHourBeforeItsOldWindow', () => {
-    const all = outcomes('2026-07-01');
-    expect(all).toHaveLength(288);
-    expect(all.filter(({ repeated }) => repeated.length > 0)).toEqual([]);
-    expect(all.filter(({ missed }) => missed.length > 0)).toEqual(SLOTS.flatMap((slot) => {
-      const before = String(Number(slot.slice(0, 2)) - 1).padStart(2, '0');
-      return ['15', '20', '25', '30', '35', '40'].map((minute) => ({ pulledAt: `${before}:${minute}`, missed: [`2026-07-01T${slot}`], repeated: [] }));
-    }));
+  it('SlotsMovedToLondonTime_WhenPulledInSummer_NeverRepeatsAndMissesOneSlotOnlyJustBeforeItsOldWindow', () => {
+    const minutes = ['15', '20', '25', '30', '35', '40'];
+    for (const [lateMs, missedAt] of [[0, minutes], [10_000, ['10', ...minutes]]] as const) {
+      const all = outcomes('2026-07-01', lateMs);
+      expect(all).toHaveLength(288);
+      expect(all.filter(({ repeated }) => repeated.length > 0)).toEqual([]);
+      expect(all.filter(({ missed }) => missed.length > 0), `${lateMs} ms late`).toEqual(SLOTS.flatMap((slot) => {
+        const before = String(Number(slot.slice(0, 2)) - 1).padStart(2, '0');
+        return missedAt.map((minute) => ({ pulledAt: `${before}:${minute}`, missed: [`2026-07-01T${slot}`], repeated: [] }));
+      }));
+    }
   });
 });
 
