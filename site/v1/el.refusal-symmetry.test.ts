@@ -8,9 +8,15 @@ import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
 // layer exists because a node can reach a tree without passing through el().
 // The two layers are only worth having if they refuse the same elements: one
 // refused at construction but not at serialisation is a hole exactly where the
-// defence in depth was meant to be. Both are derived from one exported set, and
-// these tests hold each layer to that set tag by tag, so the property is
-// asserted rather than read off the source.
+// defence in depth was meant to be. Both layers read one private table in
+// el.js; the exported set is that table's union, read by neither layer and
+// published so that these tests can hold each layer to it tag by tag - the
+// property asserted rather than read off the source.
+//
+// What is compared is el(tag) against serialise(): the TAG el() is asked to
+// build. el() does not inspect a prebuilt node handed to it as a child, so
+// nothing here says the two layers agree about children. The elements made
+// outside el() below carry unprefixed names.
 
 const FOREIGN_NAMESPACES: Readonly<Record<string, string>> = {
   svg: 'http://www.w3.org/2000/svg',

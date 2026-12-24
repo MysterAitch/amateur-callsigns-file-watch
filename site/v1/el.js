@@ -307,7 +307,8 @@ function flattenChildren(tag, children, out) {
  * Why an attribute NAME is refused, or null when it is permitted. The single
  * source both layers read: construction refuses the name outright, and the
  * serialise-time re-check refuses a node carrying it — so, exactly as with
- * REFUSED_ELEMENTS, there is no second list to keep in step.
+ * the refused-element table (REFUSED_ELEMENT_CATEGORIES), there is no second
+ * list to keep in step.
  * @param {string} name
  * @returns {string | null}
  */
@@ -383,11 +384,15 @@ export function el(tag, attrs = null, ...children) {
  * hand-rolled escaper (ADR 0022 rejected that as the highest-risk code to get
  * subtly wrong).
  *
- * Defence in depth for a tree NOT built purely by el() (a hand-created node
- * appended via appendChild, ordinary future childNodes work): the whole tree is
- * walked and asserted to contain ONLY elements and text nodes, and no element
- * from any construction-refused category. Two hazards this closes that a live
- * el() tree never carries:
+ * The only layer that inspects what a tree HOLDS. el() checks the tag it is
+ * asked to build, but takes any prebuilt DOM node as a child without looking
+ * inside it - an element made elsewhere, a comment, a fragment carrying
+ * either - and appendChild reaches a tree without passing through el() at all.
+ * So a tree returned by el() can carry both hazards below, and nothing but
+ * this walk refuses them: the whole tree is asserted to contain ONLY elements
+ * and text nodes, and no element from any construction-refused category. A
+ * tree that is mounted in a page and never serialised is not checked.
+ * The two hazards:
  *   - a comment / processing-instruction / CDATA node, whose data the serialiser
  *     emits between its delimiters with NO markup escaping — a comment crafted to
  *     close early would re-introduce a live element (and an event handler) on
