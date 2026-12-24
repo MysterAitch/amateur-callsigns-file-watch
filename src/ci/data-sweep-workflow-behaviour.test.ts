@@ -114,6 +114,26 @@ describe.skipIf(!RUNS_HERE)('data sweep step, executed', { tags: ['unit'] }, () 
     expect(callLines().find((l) => l.startsWith('pr edit'))).toBe(`pr edit ${PR_URL} --add-assignee the-owner`);
   });
 
+  // The steps a publication still needs from a person are met only at the
+  // moment it lands, months apart, so the pull request itself carries them.
+  it('DataBranch_WhenOpenedAsAPullRequest_TellsItsReaderEveryStepThatStillNeedsAPerson', () => {
+    pushDataBranch('2026-07-06');
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(0);
+    const created = callLines().find((l) => l.startsWith('pr create')) ?? '';
+    expect(created).toContain('Approve the workflow run');
+    expect(created).toContain('regenerated-goldens');
+    expect(created).toContain('npm run dataset:status');
+    expect(created).toContain('run the CI/CD workflow on main by hand');
+    expect(created).toContain('the site is not published until then');
+    // In the order a person meets them: the publish step is after the merge.
+    const order = ['Approve the workflow run', 'regenerated-goldens', 'npm run dataset:status', 'After it merges', 'run the CI/CD workflow on main by hand']
+      .map((step) => created.indexOf(step));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
   it('DataBranch_WhenCreateReportsFailureButThePullRequestExists_IsStillFinished', () => {
     // 22 September 2026, sweep run 35754290502: HTTP 502 from the create call,
     // and the pull request was there all the same.
