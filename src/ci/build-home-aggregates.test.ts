@@ -222,6 +222,20 @@ describe('Home-page aggregate pre-rendering', { tags: ['unit'] }, () => {
     expect(html).toContain(absentMarker());
   });
 
+  it('CallsignQuality_RealArchive_ListsEveryDetectorOnceInTheReadersOrder', () => {
+    // The compiler requires every detector to have a label but says nothing
+    // about their order, which is the order a reader sees.
+    const rowHeaders = [...renderCallsignQualityHtml().matchAll(/<th scope="row">([^<]*)<\/th>/g)].map(m => m[1]);
+    expect(rowHeaders).toEqual([
+      'Spreadsheet-date-shaped (e.g. 20-Apr)',
+      'Encoding failure (U+FFFD present)',
+      'Whitespace or invisible character present',
+      'Duplicate once junk is stripped',
+      'Lower-case letter present',
+      'Empty callsign',
+    ]);
+  });
+
   it('InjectHomeAggregates_StatisticsPage_ReplacesEveryPlaceholder', () => {
     const scratch = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'home-agg-')), 'statistics.html');
     fs.copyFileSync(path.join('site', 'statistics.html'), scratch);

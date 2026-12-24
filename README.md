@@ -542,7 +542,7 @@ The file's contents changed and its `?v=` number did not, so the mirror kept the
 
 #### The time zone
 
-The slots are on London time whatever zone the host is in. The status command still warns when that is not Europe/London, because `journalctl` then shows other times than the slots'. To set it: `timedatectl set-timezone Europe/London`.
+The slots are on London time whatever zone the host is in. The status command still warns when that is not Europe/London, for two reasons: `journalctl` shows the host's times, which can differ from the slots' (on a UTC host, by an hour, during summer time only); and where Ofcom's page gives no date for the file, the mirror records the host's own date. To set it: `timedatectl set-timezone Europe/London`.
 
 Watch fires live, as root:
 

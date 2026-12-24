@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
-import { findStaleRegisterRows, findUnmatchedIngestedRows, REGISTER_FILE } from './register-crosscheck.ts';
+import { EXPECTED_FOI_SECTIONS, findFoiSectionGaps, findStaleRegisterRows, findUnmatchedIngestedRows, REGISTER_FILE } from './register-crosscheck.ts';
+import { assertNonEmpty } from '../testing/non-vacuity.ts';
 
 // Test names follow Subject_Scenario_Outcome per project convention.
 //
@@ -265,5 +266,63 @@ describe('Source-register cross-check', { tags: ['unit'] }, () => {
     // mode, just discovered from the opposite direction.
     const unmatched = findUnmatchedIngestedRows(fs.readFileSync(REGISTER_FILE, 'utf8'));
     expect(unmatched.map(r => r.firstCell)).toEqual([]);
+  });
+
+  // --- Whether the ingested check looked at anything (issue #1121) ----------
+
+  // The live register with one piece of text replaced. Refuses a replacement
+  // that changes nothing, so a scenario below cannot quietly become the
+  // untouched register.
+  const liveRegisterWith = (from: string | RegExp, to: string): string => {
+    const live = fs.readFileSync(REGISTER_FILE, 'utf8');
+    const changed = live.replace(from, to);
+    if (changed === live) throw new Error(`the live register does not contain ${String(from)}`);
+    return changed;
+  };
+
+  it('RegisterCrosscheck_LiveRegister_EveryExpectedFoiSectionIsChecked', () => {
+    expect(findFoiSectionGaps(fs.readFileSync(REGISTER_FILE, 'utf8'))).toEqual([]);
+  });
+
+  for (const section of assertNonEmpty(EXPECTED_FOI_SECTIONS, 'expected FOI sections')) {
+    it(`RegisterCrosscheck_SectionReworded_IsNamedAsNotFound: ${section}`, () => {
+      const reworded = liveRegisterWith(`## ${section}`, `## ${section.replaceAll('FOI', 'Disclosure')}`);
+      expect(findFoiSectionGaps(reworded)).toEqual([{ section, gap: 'not-found' }]);
+    });
+  }
+
+  it('RegisterCrosscheck_EveryFoiHeadingReworded_NamesAllOfThemWhereTheRowCheckSeesNothing', () => {
+    const reworded = liveRegisterWith(/^(## .*)FOI/gm, '$1Disclosure');
+    // The hole: with no FOI heading left, the row check has nothing to flag.
+    expect(findUnmatchedIngestedRows(reworded)).toEqual([]);
+    expect(findFoiSectionGaps(reworded)).toEqual(
+      EXPECTED_FOI_SECTIONS.map(section => ({ section, gap: 'not-found' })),
+    );
+  });
+
+  it('RegisterCrosscheck_EmptyRegister_NamesEveryExpectedSection', () => {
+    expect(findFoiSectionGaps('').map(g => g.section)).toEqual([...EXPECTED_FOI_SECTIONS]);
+  });
+
+  it('RegisterCrosscheck_SectionKeptButItsTableRowsGone_IsNamedAsHavingNoRows', () => {
+    // A header and its separator alone are not rows: nothing was checked.
+    const [first, ...others] = EXPECTED_FOI_SECTIONS;
+    const table = ['| source | date | status | notes |', '|---|---|---|---|'];
+    const row = '| A pending thing | 2028-01-01 | pending-fetch | not yet fetched |';
+    const synthetic = [
+      `## ${first}`, '', ...table, '',
+      ...others.flatMap(section => [`## ${section}`, '', ...table, row, '']),
+    ].join('\n');
+    expect(findFoiSectionGaps(synthetic)).toEqual([{ section: first, gap: 'no-rows' }]);
+  });
+
+  it('RegisterCrosscheck_NewFoiSectionNotYetExpected_IsNamedSoItsLaterLossWouldBeNoticed', () => {
+    const extended = `${fs.readFileSync(REGISTER_FILE, 'utf8')}\n## FOI datasets on paper\n\nNone yet.\n`;
+    expect(findFoiSectionGaps(extended)).toEqual([{ section: 'FOI datasets on paper', gap: 'not-expected' }]);
+  });
+
+  it('RegisterCrosscheck_LiveRegisterWithCrlfLineEndings_StillFindsEveryExpectedSection', () => {
+    const crlf = fs.readFileSync(REGISTER_FILE, 'utf8').replace(/\r?\n/g, '\r\n');
+    expect(findFoiSectionGaps(crlf)).toEqual([]);
   });
 });

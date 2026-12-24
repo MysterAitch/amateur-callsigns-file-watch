@@ -1546,7 +1546,6 @@ function buildCommitMessage(result: ProcessResult): string {
 async function main(): Promise<void> {
   const state = await loadState();
   const now = new Date();
-  const decision = shouldRunNow(state, now, FETCH_POLICIES[OFCOM_AMATEUR_SOURCE_KEY]);
   state.lastTickTimeZone = localTimeZone();
 
   // Fast-forward pull on EVERY tick (including skips) - not only when work
@@ -1556,6 +1555,10 @@ async function main(): Promise<void> {
   // local commits).
   const pullOutcome = tryFastForwardPull();
   await handleGitOpOutcome(state, pullOutcome);
+
+  // After the pull, because this throws where London's time cannot be read: a
+  // tick that ended here without pulling could never receive the fix.
+  const decision = shouldRunNow(state, now, FETCH_POLICIES[OFCOM_AMATEUR_SOURCE_KEY]);
 
   // Drift checks run on EVERY tick (including skips) because they're the
   // signal that "the host is running a version of the systemd config that

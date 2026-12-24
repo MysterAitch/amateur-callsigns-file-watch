@@ -81,6 +81,17 @@ const clockMovedBy = (ms: number): string => `
     get: (target, key) => (key === 'now' ? () => target.now() + ${ms} : Reflect.get(target, key)),
   });
 `;
+// Two ways for London's time to be out of reach: Intl answers with nothing that
+// can be read, or refuses the zone.
+const LONDON_TIME_UNREADABLE = 'Intl.DateTimeFormat.prototype.formatToParts = () => [];';
+const LONDON_ZONE_REFUSED = `
+  Intl.DateTimeFormat = new Proxy(Intl.DateTimeFormat, {
+    construct: (target, args, newTarget) => {
+      if (args[1]?.timeZone === 'Europe/London') throw new RangeError('Invalid time zone specified: Europe/London');
+      return Reflect.construct(target, args, newTarget);
+    },
+  });
+`;
 // One amount for the whole file, so that a second tick comes after the first.
 const TO_SIX_IN_THE_MORNING = Date.parse('2026-12-01T06:00:00Z') - Date.now();
 
@@ -105,15 +116,40 @@ interface TickOptions {
   realPackages?: boolean;
   // How far to move the tick's clock, in place of to six in the morning.
   clockMovedBy?: number;
+  // Code to run in the tick's process before its own.
+  preload?: string;
+}
+
+// A git hook's environment would point the copy's git at another repository,
+// and the npm that started these tests would be the one the tick installs with.
+// Windows keeps the case a variable was set in, and its first spelling wins:
+// NPM_EXECPATH, left in, outranks the npm_execpath a tick is given, and the real
+// npm was run here once that way.
+const inheritedEnv = (): NodeJS.ProcessEnv =>
+  Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_') && !/^npm_/i.test(name)));
+
+const gitInCheckout = (...args: string[]): string =>
+  execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@test.invalid', ...args], { cwd: checkout, encoding: 'utf8', stdio: 'pipe', env: inheritedEnv() }).trim();
+
+// Leaves the checkout one commit behind its origin, and returns that commit.
+function mergeAnUpdateTheHostHasNotPulled(): string {
+  // Beside the fake npm, to be removed with it.
+  const origin = path.join(npmDir, 'origin.git');
+  execFileSync('git', ['init', '-q', '--bare', origin], { env: inheritedEnv() });
+  gitInCheckout('add', '-A');
+  gitInCheckout('commit', '-q', '-m', 'what the host runs');
+  gitInCheckout('branch', '-M', 'main');
+  gitInCheckout('remote', 'add', 'origin', origin);
+  writeIn('update.txt', 'merged since\n');
+  gitInCheckout('add', 'update.txt');
+  gitInCheckout('commit', '-q', '-m', 'the update');
+  gitInCheckout('push', '-q', '-u', 'origin', 'main');
+  const update = gitInCheckout('rev-parse', 'HEAD');
+  gitInCheckout('reset', '-q', '--hard', 'HEAD~1');
+  return update;
 }
 
 function tick(options: TickOptions = {}): { status: number | null; output: string; stdout: string; state: Record<string, unknown> } {
-  // A git hook's environment would point the copy's git at another repository,
-  // and the npm that started these tests would be the one the tick installs with.
-  // Windows keeps the case a variable was set in, and its first spelling wins:
-  // NPM_EXECPATH, left in, outranks the npm_execpath given below, and the real npm
-  // was run here once that way.
-  const inherited = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_') && !/^npm_/i.test(name)));
   // As `npm run` names itself to the script it starts.
   const npm = writeFakeNpm(npmDir, options.npm ?? 'manifests', path.join(npmDir, 'calls.jsonl'), 'npm-cli.js');
   const run = spawnSync(
@@ -123,13 +159,14 @@ function tick(options: TickOptions = {}): { status: number | null; output: strin
       '--import', asDataUrl(clockMovedBy(options.clockMovedBy ?? TO_SIX_IN_THE_MORNING)),
       ...(options.realPackages === false ? [] : ['--import', asDataUrl(PACKAGES_FROM_THE_REAL_INSTALL)]),
       ...(options.showResolutions === true ? ['--import', asDataUrl(RESOLUTIONS_SHOWN)] : []),
+      ...(options.preload === undefined ? [] : ['--import', asDataUrl(options.preload)]),
       TIMER_FILE,
     ],
     {
       cwd: checkout,
       encoding: 'utf8',
       timeout: 120_000,
-      env: { ...inherited, NTFY_TOPIC_URL: '', HEALTHCHECKS_PING_URL: '', npm_execpath: npm, ...options.env },
+      env: { ...inheritedEnv(), NTFY_TOPIC_URL: '', HEALTHCHECKS_PING_URL: '', npm_execpath: npm, ...options.env },
     },
   );
   const stateFile = path.join(checkout, '.notify-state.json');
@@ -209,6 +246,25 @@ describe('a whole scheduled tick', { tags: ['unit'] }, () => {
     expect(npmRuns()).toBe(0);
     at('2026-12-01T14:00:00Z');
     expect(npmRuns()).toBe(1);
+  });
+
+  // A host that stops pulling can never receive the fix, so whatever keeps a tick
+  // from deciding whether to fetch must not keep it from pulling.
+  it('Tick_WhenLondonsTimeCannotBeRead_PullsTheWaitingUpdateAndThenFailsSayingWhy', () => {
+    const update = mergeAnUpdateTheHostHasNotPulled();
+    const run = tick({ preload: LONDON_TIME_UNREADABLE });
+    expect(run.output).toContain('The time in Europe/London cannot be read, so whether to fetch cannot be decided');
+    expect(run.status).toBe(1);
+    expect(gitInCheckout('rev-parse', 'HEAD')).toBe(update);
+    expect(run.output).not.toContain('CONNECTION ATTEMPTED');
+  });
+
+  it('Tick_WhenTheLondonZoneIsRefused_PullsTheWaitingUpdateAndThenFailsSayingWhy', () => {
+    const update = mergeAnUpdateTheHostHasNotPulled();
+    const run = tick({ preload: LONDON_ZONE_REFUSED });
+    expect(run.output).toContain("The run's code did not load: RangeError: Invalid time zone specified: Europe/London");
+    expect(run.status).toBe(1);
+    expect(gitInCheckout('rev-parse', 'HEAD')).toBe(update);
   });
 
   it('Tick_WhenAMergedUpdateIsNotInstalled_InstallsItSaysSoAndEndsThere', () => {

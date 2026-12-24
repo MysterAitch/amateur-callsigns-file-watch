@@ -27,10 +27,13 @@
  * `pending` row that matches something: both mean the register's claimed
  * status disagrees with the archive.
  *
+ * A third check (#1121) asks whether the second one looked at every section
+ * it should have: see EXPECTED_FOI_SECTIONS.
+ *
  * Output drives register-tidying commits; run via
- * `node src/ci/register-crosscheck.ts` (exit code 1 when stale or unmatched
- * rows exist, so it can double as a local pre-tidy check - it is NOT wired
- * into CI).
+ * `node src/ci/register-crosscheck.ts` (exit code 1 when any check finds
+ * something). CI does not run this script; it runs the same checks over the
+ * live register through register-crosscheck.test.ts.
  */
 
 import * as fs from 'fs';
@@ -164,6 +167,54 @@ export function findStaleRegisterRows(registerMarkdown: string, foiDir: string =
 // column-position assumption.
 const FOI_SECTION_HEADING = /^##\s+.*FOI.*$/i;
 
+// The FOI sections the register is expected to hold, by exact heading text.
+// Choosing sections by a word in the heading means a reworded heading takes
+// its rows out of the check with nothing left to flag, so the sections are
+// also expected by name. Rewording, adding or retiring one is an edit here.
+export const EXPECTED_FOI_SECTIONS = [
+  'FOI datasets — register snapshots',
+  'FOI datasets — attribute addenda (join by callsign/prefix/suffix)',
+  'FOI responses that are records, not datasets',
+] as const;
+
+export interface FoiSectionGap {
+  section: string;
+  // not-found: no heading reads exactly this. no-rows: the heading is there
+  // with no table row under it. not-expected: an FOI heading missing from
+  // EXPECTED_FOI_SECTIONS, whose later loss nothing would notice.
+  gap: 'not-found' | 'no-rows' | 'not-expected';
+}
+
+// Where findUnmatchedIngestedRows would check less than the whole register.
+// Separate from it because that function also takes fragments of a register,
+// for which missing sections are not a fault.
+export function findFoiSectionGaps(registerMarkdown: string): FoiSectionGap[] {
+  const rowsBySection = new Map<string, number>();
+  const lines = registerMarkdown.split(/\r?\n/);
+  let section: string | undefined;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^##\s+/.test(line)) {
+      section = FOI_SECTION_HEADING.test(line) ? line.replace(/^##\s+/, '').trim() : undefined;
+      if (section !== undefined) rowsBySection.set(section, rowsBySection.get(section) ?? 0);
+      continue;
+    }
+    const isDataRow = line.startsWith('|') && !isSeparatorRow(line) && !isSeparatorRow(lines[i + 1] ?? '');
+    if (section !== undefined && isDataRow) rowsBySection.set(section, (rowsBySection.get(section) ?? 0) + 1);
+  }
+  const gaps: FoiSectionGap[] = [];
+  for (const expected of EXPECTED_FOI_SECTIONS) {
+    const rows = rowsBySection.get(expected);
+    if (rows === undefined) gaps.push({ section: expected, gap: 'not-found' });
+    else if (rows === 0) gaps.push({ section: expected, gap: 'no-rows' });
+  }
+  const expectedSections = new Set<string>(EXPECTED_FOI_SECTIONS);
+  for (const found of rowsBySection.keys()) {
+    if (!expectedSections.has(found)) gaps.push({ section: found, gap: 'not-expected' });
+  }
+  return gaps;
+}
+
 export function findUnmatchedIngestedRows(registerMarkdown: string, foiDir: string = FOI_ARCHIVE_DIR): UnmatchedIngestedRow[] {
   const entries = ingestedEntries(foiDir);
   const unmatched: UnmatchedIngestedRow[] = [];
@@ -240,6 +291,7 @@ export function findUnmatchedIngestedRows(registerMarkdown: string, foiDir: stri
 function main(): void {
   const registerMarkdown = fs.readFileSync(REGISTER_FILE, 'utf8');
   const stale = findStaleRegisterRows(registerMarkdown);
+  const gaps = findFoiSectionGaps(registerMarkdown);
   const unmatched = findUnmatchedIngestedRows(registerMarkdown);
 
   if (stale.length === 0) {
@@ -251,8 +303,15 @@ function main(): void {
     }
   }
 
+  if (gaps.length > 0) {
+    console.log(`source-register.md: ${gaps.length} FOI section(s) differ from the expected list, so the ingested check does not cover what it should:`);
+    for (const { section, gap } of gaps) {
+      console.log(`  ${gap}: "${section}"`);
+    }
+  }
+
   if (unmatched.length === 0) {
-    console.log('source-register.md: every ingested row in an FOI section matches a known archive entry.');
+    console.log('source-register.md: every ingested row in the FOI sections found matches a known archive entry.');
   } else {
     console.log(`source-register.md: ${unmatched.length} row(s) claim ingested but match no archive entry by any axis:`);
     for (const row of unmatched) {
@@ -260,7 +319,7 @@ function main(): void {
     }
   }
 
-  if (stale.length > 0 || unmatched.length > 0) {
+  if (stale.length > 0 || gaps.length > 0 || unmatched.length > 0) {
     process.exitCode = 1;
   }
 }

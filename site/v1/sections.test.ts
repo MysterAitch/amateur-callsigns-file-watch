@@ -45,6 +45,7 @@ import { EVENT_TIME_GLOSS, ASSERTION_TIME_GLOSS, V1_COPY } from './copy.js';
 // can never drift from a hand-maintained list.
 import { htmlPagesWithChip } from '../../src/ci/build-v1-chip.ts';
 import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
+import { expectPinnedMarkup } from '../../src/testing/pinned-markup.ts';
 // The shared pure data functions, reused by injection (the exact functions the
 // deployed v1 orchestrator loads at runtime from the site root). Importing them
 // here proves the reuse contract end to end over a fixture shard.
@@ -518,6 +519,25 @@ describe('v1 home M2 fact against the archived registers', { tags: ['data-validi
     }
     assertNonEmpty(found, 'M2 rows across the archived registers');
     expect(found.filter(f => !f.endsWith(' Reserved'))).toEqual([]);
+  });
+});
+
+// The home page's script builds every section in the browser, and the build
+// stamps only two of them, so most of what it emits appears in no build output.
+describe('v1 home - the markup of the whole page', { tags: ['ui'] }, () => {
+  it('HomePage_BeforeTheManifestArrives_IsByteForByteItsPinnedMarkup', () => {
+    const root = document.createElement('div');
+    renderHomeSections(root, defaultHomeModel());
+    expectPinnedMarkup('home-default', root.innerHTML);
+  });
+
+  it('HomePage_OnceTheManifestArrives_IsByteForByteItsPinnedMarkup', () => {
+    // The enhanced render: publication marks, cited milestones, and the
+    // milestone caption with its previous and next controls.
+    const root = document.createElement('div');
+    renderHomeSections(root, enhanceHomeModel(defaultHomeModel(), holdingsFixture()));
+    expect(root.querySelectorAll('.spandial.enhanced')).toHaveLength(1);
+    expectPinnedMarkup('home-enhanced', root.innerHTML);
   });
 });
 

@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { JSDOM } from 'jsdom';
+import { assertNonEmpty } from '../testing/non-vacuity.ts';
 import {
   buildRootDiscovery,
   rootDiscoveryUrls,
@@ -17,9 +19,32 @@ import {
 
 const BASE = 'https://example.test/mirror';
 
-function build(): { dir: string; sitemap: string; robots: string } {
+const V1_DIR = path.join('site', 'v1');
+
+function htmlPagesIn(dir: string): string[] {
+  return assertNonEmpty(fs.readdirSync(dir).filter(name => name.endsWith('.html')).sort(), `the pages in ${dir}`);
+}
+
+// A deploy root holding the committed v1 pages, as the deploy's copy step leaves it.
+function deployRoot(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'root-discovery-'));
-  buildRootDiscovery(dir, BASE);
+  for (const page of htmlPagesIn(V1_DIR)) fs.copyFileSync(path.join(V1_DIR, page), path.join(dir, page));
+  return dir;
+}
+
+// Every robots directive a served page carries, read from the parsed document.
+function robotsDirectives(dir: string, page: string): (string | null)[] {
+  const { document } = new JSDOM(fs.readFileSync(path.join(dir, page), 'utf8')).window;
+  return [...document.querySelectorAll('head > meta[name="robots"]')].map(meta => meta.getAttribute('content'));
+}
+
+function pagesServedWith(dir: string, directive: string): string[] {
+  return htmlPagesIn(dir).filter(page => robotsDirectives(dir, page).join() === directive);
+}
+
+function build(indexable?: boolean): { dir: string; sitemap: string; robots: string } {
+  const dir = deployRoot();
+  buildRootDiscovery(dir, BASE, indexable);
   return {
     dir,
     sitemap: fs.readFileSync(path.join(dir, 'sitemap.xml'), 'utf8'),
@@ -32,7 +57,6 @@ describe('root discovery files', { tags: ['unit'] }, () => {
     const urls = rootDiscoveryUrls(BASE);
     expect(urls).toEqual([
       'https://example.test/mirror/',
-      'https://example.test/mirror/callsign.html',
       'https://example.test/mirror/on-this-day.html',
       'https://example.test/mirror/timeline.html',
       'https://example.test/mirror/how-to-get-the-raw-data.html',
@@ -75,8 +99,8 @@ describe('root discovery files', { tags: ['unit'] }, () => {
   });
 
   it('SiteIndexable_IsFalsePreLaunch_SoTheDefaultBuildWithholdsTheSite', () => {
-    // The default (flag-driven) build reflects the pre-launch posture, and the
-    // sitemap is still written — ready to be advertised the moment the flag flips.
+    // Launching is a decision (issue #462), so the flag's value is pinned here and
+    // the flip edits this line with it. The sitemap is still written pre-launch.
     expect(SITE_INDEXABLE).toBe(false);
     const { dir, robots } = build();
     expect(robots).toBe('User-agent: *\nDisallow: /\n');
@@ -96,5 +120,63 @@ describe('root discovery files', { tags: ['unit'] }, () => {
     const b = build();
     expect(fs.readFileSync(path.join(a.dir, 'sitemap.xml')).equals(fs.readFileSync(path.join(b.dir, 'sitemap.xml')))).toBe(true);
     expect(fs.readFileSync(path.join(a.dir, 'robots.txt')).equals(fs.readFileSync(path.join(b.dir, 'robots.txt')))).toBe(true);
+  });
+});
+
+describe('per-page indexability', { tags: ['unit'] }, () => {
+  it('ServedPages_BeforeLaunch_AreByteIdenticalToTheCommittedPagesAndAllNoindex', () => {
+    const { dir } = build(false);
+    for (const page of htmlPagesIn(V1_DIR)) {
+      expect(robotsDirectives(dir, page), page).toEqual(['noindex']);
+      expect(fs.readFileSync(path.join(dir, page)).equals(fs.readFileSync(path.join(V1_DIR, page))), page).toBe(true);
+    }
+  });
+
+  it('ServedPages_AtLaunch_OnlyTheNotFoundAndLookupPagesStayNoindex', () => {
+    const { dir } = build(true);
+    expect(pagesServedWith(dir, 'noindex')).toEqual(['404.html', 'callsign.html']);
+    expect(pagesServedWith(dir, 'index')).toEqual(htmlPagesIn(V1_DIR).filter(page => page !== '404.html' && page !== 'callsign.html'));
+  });
+
+  it('RootSitemap_AtLaunch_ListsExactlyThePagesServedAsIndexable', () => {
+    // A sitemap entry whose page says noindex gives a crawler two opposite answers.
+    const { dir, sitemap } = build(true);
+    const listed = [...sitemap.matchAll(/<loc>https:\/\/example\.test\/mirror\/([^<]*)<\/loc>/g)]
+      .map(([, file]) => (file === '' ? 'index.html' : file));
+    expect(listed.sort()).toEqual(assertNonEmpty(pagesServedWith(dir, 'index'), 'indexable pages'));
+  });
+
+  it('LaunchBuild_RunAgainOverItsOwnOutput_ChangesNothing', () => {
+    const { dir } = build(true);
+    const first = htmlPagesIn(dir).map(page => fs.readFileSync(path.join(dir, page), 'utf8'));
+    buildRootDiscovery(dir, BASE, true);
+    expect(htmlPagesIn(dir).map(page => fs.readFileSync(path.join(dir, page), 'utf8'))).toEqual(first);
+  });
+
+  it('Build_WhenAPageHasNoDeclaredIntent_FailsNamingThePageAndWritesNothing', () => {
+    const dir = deployRoot();
+    fs.copyFileSync(path.join(dir, 'glossary.html'), path.join(dir, 'newly-added.html'));
+    expect(() => buildRootDiscovery(dir, BASE, true)).toThrow(/newly-added\.html/);
+    expect(fs.existsSync(path.join(dir, 'sitemap.xml'))).toBe(false);
+    expect(pagesServedWith(dir, 'index')).toEqual([]);
+  });
+
+  it('Build_WhenADeclaredPageDoesNotExist_FailsNamingThePage', () => {
+    const dir = deployRoot();
+    fs.rmSync(path.join(dir, 'timeline.html'));
+    expect(() => buildRootDiscovery(dir, BASE, true)).toThrow(/timeline\.html/);
+  });
+
+  it.each([
+    ['NoRobotsMeta', ''],
+    ['TwoRobotsMetas', '<meta name="robots" content="noindex">\n<meta name="robots" content="noindex">'],
+    ['AnUnrecognisedDirective', '<meta name="robots" content="none">'],
+  ])('Build_WhenAPageCarries%s_FailsNamingThePageAndWritesNothing', (_scenario, replacement) => {
+    const dir = deployRoot();
+    const file = path.join(dir, 'glossary.html');
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('<meta name="robots" content="noindex">', replacement));
+    expect(() => buildRootDiscovery(dir, BASE, true)).toThrow(/glossary\.html/);
+    expect(fs.existsSync(path.join(dir, 'sitemap.xml'))).toBe(false);
+    expect(pagesServedWith(dir, 'index')).toEqual([]);
   });
 });
