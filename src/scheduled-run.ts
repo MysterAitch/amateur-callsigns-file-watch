@@ -30,6 +30,7 @@
  */
 
 import * as fsSync from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { execFileSync } from 'child_process';
 import axios from 'axios';
@@ -64,6 +65,7 @@ import {
   packageInstallFailedAlert,
   packagesAlert,
   packagesInstalledAlert,
+  publicationKeptAlert,
   recoveredAlert,
   runFailedAlert,
   serviceFilesAlert,
@@ -97,6 +99,14 @@ import {
   type InstallOutcome,
 } from './shared/package-install.ts';
 import { FILES, OFCOM_AMATEUR_SOURCE_KEY } from './sources/ofcom-amateur/constants.ts';
+import {
+  KEPT_BRANCH_DIR,
+  KEPT_RAW_NAME,
+  KEPT_RECORD_NAME,
+  keptName,
+  PublicationKept,
+  type KeptPublicationRecord,
+} from './sources/ofcom-amateur/kept-publication.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -168,6 +178,23 @@ export interface NotifyState {
   // When the held-publication reminder last fired. Cleared once nothing is
   // held, so the next publication's first reminder is not delayed by this one.
   lastHeldPublicationRemindedAt?: string;
+
+  // The publication intake last refused and kept (kept-publication.ts), until
+  // a publication is processed. It is what makes the refusal said once: the
+  // same bytes refused again are recognised by their hash.
+  keptPublication?: {
+    sha256: string;
+    reason: 'none' | 'several';
+    keptAt: string;
+    // Where the host's copy is, relative to the checkout.
+    directory: string;
+    // Whether its branch is on GitHub. Where it is not, each run tries again.
+    sent: boolean;
+    // The checkout's commit when it was last judged: the publication is judged
+    // again once the processing rules differ from that commit's.
+    judgedByCommit: string | null;
+    remindedAt?: string;
+  };
 }
 
 async function loadState(): Promise<NotifyState> {
@@ -1435,6 +1462,7 @@ export async function handleSuccess(
         examplesAdded: d.sampleAdded ?? [],
         ...(columns === undefined ? {} : { columns }),
       },
+      ...(result.callsignColumnIdentifiedBy === 'values' ? { callsignColumnFoundByValues: true } : {}),
     };
     const stuck = git.stoppedPartWay ? 'stopped-part-way'
       : git.entryDiffers ? 'not-as-committed'
@@ -1450,11 +1478,175 @@ export async function handleSilentChange(state: NotifyState, version: string | u
 }
 
 //
+// A publication kept and not processed
+//
+// Intake refuses a publication whose callsign column cannot be determined, and
+// keeps its bytes on the host (kept-publication.ts). What follows here is the
+// run's part: the bytes go to GitHub, a person is told once, and the window is
+// done. As first built the refusal was a failure of the run, so the window was
+// never marked as run and every tick of every window downloaded the 13 MB file
+// and failed again: seven times a window, 28 a day, climbing the failure
+// alerts, with the only copy of the refused bytes in a staging file that the
+// next download overwrites.
+//
+
+// Where the rules that decide whether a publication can be processed live. A
+// kept publication is judged again when this differs from what judged it.
+const PROCESSING_RULES_PATH = 'src/sources/ofcom-amateur';
+const KEPT_REMINDER_HOURS = 24;
+
+export function keptBranchName(sha256: string): string {
+  return dataBranchName(`kept-${keptName(sha256)}`);
+}
+
+// Sends the kept copy to GitHub on a branch of its own, and says whether
+// GitHub has that branch.
+//
+// The commit is built beside the checkout and not in it: on top of main as
+// GitHub has it, from the two kept files alone, through an index of its own.
+// The host's main does not move. A commit on the host's main would never
+// merge by itself, and until a person merged it the tick's fast-forward pull
+// would fail as soon as GitHub's main moved - so the host could not receive
+// the very rules the publication waits for - and every later publication's
+// branch would carry the kept file with it.
+//
+// The bytes are stored without git's line-ending conversion, so the branch
+// holds the download exactly. Never forced: a branch of that name that already
+// exists is left as it is, and is taken to hold the publication, since its
+// name is the publication's own hash.
+export function sendKeptPublication(kept: PublicationKept): boolean {
+  const branch = keptBranchName(kept.record.sha256);
+  const scratch = fsSync.mkdtempSync(path.join(os.tmpdir(), 'kept-publication-'));
+  try {
+    if (readGit('ls-remote', 'origin', `refs/heads/${branch}`).trim() !== '') return true;
+    const run = (env: NodeJS.ProcessEnv, ...args: string[]): string =>
+      execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env }).trim();
+    const env: NodeJS.ProcessEnv = { ...process.env, GIT_INDEX_FILE: path.join(scratch, 'index') };
+    const author = process.env.GIT_AUTHOR_NAME;
+    const email = process.env.GIT_AUTHOR_EMAIL;
+    if (author) env.GIT_AUTHOR_NAME = env.GIT_COMMITTER_NAME = author;
+    if (email) env.GIT_AUTHOR_EMAIL = env.GIT_COMMITTER_EMAIL = email;
+
+    let base: string;
+    try {
+      base = readGit('rev-parse', '--verify', '--quiet', 'refs/remotes/origin/main^{commit}').trim();
+    } catch {
+      base = readGit('rev-parse', '--verify', '--quiet', `${MAIN_REF}^{commit}`).trim();
+    }
+    run(env, 'read-tree', base);
+    for (const name of [KEPT_RAW_NAME, KEPT_RECORD_NAME]) {
+      const blob = run(env, 'hash-object', '-w', '--no-filters', '--', path.join(kept.directory, name));
+      run(env, 'update-index', '--add', '--cacheinfo', `100644,${blob},${KEPT_BRANCH_DIR}/${keptName(kept.record.sha256)}/${name}`);
+    }
+    const tree = run(env, 'write-tree');
+    const message = `Keep a publication that was not processed (sha256 ${kept.record.sha256})\n\n${kept.record.detail}`;
+    const commit = run(env, 'commit-tree', tree, '-p', base, '-m', message);
+    try {
+      run(env, 'push', 'origin', `${commit}:refs/heads/${branch}`);
+      return true;
+    } catch (err) {
+      if (isPushed(branch, commit)) return true;
+      throw err;
+    }
+  } catch (err) {
+    logger.warn(`the kept publication could not be sent (${summariseGitError(execErrorText(err))}); it is on the host, and is tried again.`);
+    return false;
+  } finally {
+    fsSync.rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+// Puts the staged download and its sidecar back as committed: the last
+// publication that was processed. Both are tracked, so a refused download
+// left in place would be reported on every tick as an unexpected local
+// change, and would be re-read by the next run as if it were new.
+function restoreStagedDownload(): void {
+  try {
+    execFileSync('git', ['checkout', '--', FILES.originalRawCsvFile, FILES.downloadMetadataFile], { stdio: 'pipe' });
+  } catch (err) {
+    logger.warn(`the staged download could not be put back as committed (${summariseGitError(execErrorText(err))}).`);
+  }
+}
+
+function headCommit(): string | null {
+  try {
+    return readGit('rev-parse', '--verify', '--quiet', 'HEAD').trim();
+  } catch {
+    return null;
+  }
+}
+
+// Whether the processing rules differ from those at `commit`. Not known is
+// "no": a download on every run is what this exists to prevent.
+function processingRulesChangedSince(commit: string | null): boolean {
+  if (commit === null) return false;
+  try {
+    execFileSync('git', ['--no-optional-locks', 'diff', '--quiet', commit, 'HEAD', '--', PROCESSING_RULES_PATH], { stdio: 'ignore', timeout: GIT_READ_TIMEOUT_MS });
+    return false;
+  } catch (err) {
+    return err !== null && typeof err === 'object' && 'status' in err && err.status === 1;
+  }
+}
+
+// Records a refusal and says it, once for the same bytes: refused again (under
+// a new version number, or by new rules that still do not fit), they are
+// recognised by their hash and nothing more is said.
+export async function handleKeptPublication(
+  state: NotifyState,
+  kept: PublicationKept,
+  send: (kept: PublicationKept) => boolean = sendKeptPublication,
+): Promise<void> {
+  const { sha256, reason } = kept.record;
+  const known = state.keptPublication?.sha256 === sha256 ? state.keptPublication : undefined;
+  const sent = known?.sent === true || send(kept);
+  state.keptPublication = {
+    sha256,
+    reason,
+    keptAt: known?.keptAt ?? kept.record.keptAt,
+    directory: kept.directory,
+    sent,
+    judgedByCommit: headCommit(),
+    ...(known?.remindedAt === undefined ? {} : { remindedAt: known.remindedAt }),
+  };
+  if (known !== undefined) {
+    logger.info('the publication refused is the one already kept; nothing more is said.');
+    return;
+  }
+  const keptAt = storedTime(kept.record.keptAt);
+  await ntfy('publication-kept', (context) => publicationKeptAlert(context, { reason, sent, keptAt, repeating: false }));
+}
+
+// While a kept publication is outstanding, at the start of each run: sends it
+// if it has not been sent, and reminds once a day.
+async function attendToKeptPublication(state: NotifyState, now: Date): Promise<void> {
+  const kept = state.keptPublication;
+  if (kept === undefined) return;
+  if (!kept.sent) {
+    const record = await loadJsonFile<KeptPublicationRecord>(path.join(kept.directory, KEPT_RECORD_NAME));
+    if (record === null) logger.warn('the kept publication has no record on the host; it cannot be sent.');
+    else kept.sent = sendKeptPublication(new PublicationKept(record, kept.directory));
+  }
+  if (hoursSince(kept.remindedAt ?? kept.keptAt, now) < KEPT_REMINDER_HOURS) return;
+  kept.remindedAt = now.toISOString();
+  const { reason, sent } = kept;
+  const keptAt = storedTime(kept.keptAt);
+  await ntfy('publication-kept', (context) => publicationKeptAlert({ ...context, now }, { reason, sent, keptAt, repeating: true }), 'default');
+}
+
+//
 // The tick itself
 //
 
 export async function runTick(state: NotifyState, windowId: string): Promise<void> {
-  const scrape = await runScrape({
+  await attendToKeptPublication(state, new Date());
+
+  // A kept publication is not downloaded again while its version number stands,
+  // which is what the version state below does for any publication. It is
+  // downloaded and judged once more when the processing rules have changed
+  // since it was judged: the version state is withheld from that one scrape.
+  const judgeAgain = state.keptPublication !== undefined && processingRulesChangedSince(state.keptPublication.judgedByCommit);
+  if (judgeAgain) logger.info('the processing rules have changed since a publication was kept; it is downloaded and judged again.');
+  const scrape = await runScrape(judgeAgain ? {} : {
     lastKnownV: state.lastKnownV,
     lastKnownVContentHash: state.lastKnownVContentHash,
     lastKnownVVerifiedAt: state.lastKnownVVerifiedAt,
@@ -1472,7 +1664,30 @@ export async function runTick(state: NotifyState, windowId: string): Promise<voi
     return;
   }
 
-  const result = await runProcess();
+  let result: ProcessResult;
+  try {
+    result = await runProcess();
+  } catch (err) {
+    if (!(err instanceof PublicationKept)) throw err;
+    // An outcome of the run, not a failure of it: the window is done, the
+    // version is recorded so that the file is not downloaded again, and the
+    // failure count is left alone.
+    restoreStagedDownload();
+    await handleKeptPublication(state, err);
+    updateVersionState(state, scrape);
+    state.lastRunWindowId = windowId;
+    return;
+  }
+
+  if (state.keptPublication !== undefined) {
+    if (result.wasNewArchiveEntry) {
+      logger.info('a publication was processed; the one kept before it is no longer outstanding.');
+      state.keptPublication = undefined;
+    } else {
+      // The scrape rewrote the sidecar for the version that was refused.
+      restoreStagedDownload();
+    }
+  }
 
   let git: GitResult = { committed: false, pushed: false };
   if (result.wasNewArchiveEntry) {

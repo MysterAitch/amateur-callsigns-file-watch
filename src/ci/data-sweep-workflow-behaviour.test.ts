@@ -390,6 +390,28 @@ describe.skipIf(!RUNS_HERE)('data sweep step, executed', { tags: ['unit'] }, () 
     expect(calls()).toEqual(['pr list', 'pr create', 'pr comment']);
   });
 
+  // A publication the fetch host kept and did not process arrives on a data
+  // branch that adds its two kept files and nothing else (sendKeptPublication
+  // in scheduled-run.ts). It must reach a person and must never merge by
+  // itself: that its path is outside the allowlist is the whole of what stops
+  // it.
+  it('DataBranch_WhenItHoldsOnlyAKeptPublication_IsOpenedForReviewAndNeverAutoMerged', () => {
+    const kept = path.join(host, 'kept-publications', 'abababababab');
+    fs.mkdirSync(kept, { recursive: true });
+    fs.writeFileSync(path.join(kept, 'raw.csv'), 'a refused publication\r\n');
+    fs.writeFileSync(path.join(kept, 'refusal.json'), '{}\n');
+    git(host, 'add', '-A');
+    git(host, 'commit', '-m', 'Keep a publication that was not processed');
+    git(host, 'push', 'origin', 'HEAD:refs/heads/data/kept-abababababab');
+    gh.setTip(git(host, 'rev-parse', 'HEAD'));
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(0);
+    expect(calls()).toEqual(['pr list', 'pr create', 'pr comment']);
+    expect(callLines().some((line) => line.startsWith('pr merge'))).toBe(false);
+  });
+
   it('DataBranch_WhenAutoMergeCannotBeWithdrawn_IsMadeADraftSoItCannotMergeAndTheJobFails', () => {
     pushDataBranch('2026-07-06', 'src/smuggled.ts');
     openPullRequest({ autoMerge: true, assignees: ['the-owner'] });

@@ -10,6 +10,7 @@ import {
   handleFailure,
   handleGitOpOutcome,
   handleHeldPublications,
+  handleKeptPublication,
   handleSilentChange,
   handleSuccess,
   sendPackageInstallFailed,
@@ -19,6 +20,7 @@ import {
 import { ALERTS, fallbackAlert, hostLabel, localChangesAlert, packagesAlert, serviceFilesAlert, unlinked, type AlertKind } from './shared/alerts.ts';
 import { cleanText } from './shared/clean-text.ts';
 import { logger } from './shared/utils.ts';
+import { PublicationKept } from './sources/ofcom-amateur/kept-publication.ts';
 import { assertNonEmpty } from './testing/non-vacuity.ts';
 
 // What the reader of a phone gets, for every alert the scheduled run can send:
@@ -102,6 +104,19 @@ const result = (texts: Texts, wasNewArchiveEntry: boolean): Parameters<typeof ha
   diffSummary: { previousArchiveKey: '2026-06-23', currentRecordCount: 102_345, added: 1200, removed: 7, fieldChanged: 41, sampleAdded: Array<string>(50).fill(texts.callsign) },
 });
 
+// A publication intake refused, as intake reports it.
+const keptPublication = (reason: 'none' | 'several', detail = 'The callsign column could not be determined.'): PublicationKept =>
+  new PublicationKept({
+    schemaVersion: 1,
+    sha256: 'ab'.repeat(32),
+    sizeBytes: 13_000_000,
+    reason,
+    detail,
+    keptAt: '2026-12-01T12:30:00Z',
+    recordCount: 158_000,
+    columnNames: ['a', 'b'],
+  }, '.kept-publications/abababababab');
+
 // By kind, so that a kind added without being held to the standard does not
 // compile.
 const SEND: Record<AlertKind, (texts: Texts) => Promise<void>> = {
@@ -160,6 +175,7 @@ const SEND: Record<AlertKind, (texts: Texts) => Promise<void>> = {
   'new-data': (texts) => handleSuccess(working(), result(texts, true), { committed: true, pushed: true }),
   'stuck-data': (texts) => handleSuccess(working(), result(texts, true), { committed: true, pushed: true, rebaseFailed: true, stoppedPartWay: true }),
   'changed-silently': (texts) => handleSilentChange(working(), texts.version),
+  'publication-kept': (texts) => handleKeptPublication(working(), keptPublication('several', texts.error), () => true),
 };
 
 const KINDS = Object.keys(SEND) as AlertKind[];
@@ -629,6 +645,67 @@ describe('what particular alerts say', { tags: ['unit'] }, () => {
     holdsToTheStandard(sent[0], 'new-data', 'mirror-one');
     expect(sent[0].body).not.toMatch(/columns\.test|2J/);
     expect(columnLines()).toEqual(['The file gained 1 column: 3 more records differ only in that.']);
+  });
+
+  it('NewData_WhenItsCallsignColumnWasFoundByItsValues_SaysSoAndThatItsShapeIsNew', async () => {
+    await handleSuccess(working(), { ...result(ORDINARY, true), callsignColumnIdentifiedBy: 'values' }, { committed: true, pushed: true });
+    holdsToTheStandard(sent[0], 'new-data', 'mirror-one');
+    expect(sent[0].body.split('\n')).toContain('No column title was recognised: the callsign column was found by its values. Look that the figures are sensible.');
+  });
+
+  it('NewData_WhenItsCallsignColumnWasFoundByItsTitle_SaysNothingAboutHowItWasFound', async () => {
+    await handleSuccess(working(), { ...result(ORDINARY, true), callsignColumnIdentifiedBy: 'title' }, { committed: true, pushed: true });
+    expect(sent[0].body).not.toMatch(/by its values/);
+  });
+
+  // A publication whose callsign column could not be determined: kept, not
+  // processed, and said once. The whole text is held, because it is what a
+  // person acts on months after anybody last read the code.
+  it('KeptPublication_WhenNoCallsignColumnCouldBeDetermined_SaysKeptNotProcessedWhyWhereAndWhatIsNeeded', async () => {
+    await handleKeptPublication(working(), keptPublication('none'), () => true);
+    holdsToTheStandard(sent[0], 'publication-kept', 'mirror-one');
+    expect(sent[0].priority).toBe('4');
+    expect(sent[0].title).toBe('Publication kept, not processed on mirror-one');
+    expect(sent[0].body.split('\n')).toEqual([
+      'Ofcom published a file that was kept and not processed.',
+      'No callsign column could be determined in it.',
+      'The file is whole on GitHub, on a branch of its own, and on the host.',
+      'The archive and the site still hold the last good data.',
+      'Look within the week: new processing rules are needed for this file. It is not downloaded again until the file or the rules change.',
+      'Kept Tue 1 Dec 12:30 GMT.',
+      expect.stringMatching(/^Machine: mirror-one\. Commit: [0-9a-f]{7}\. Sent Tue 1 Dec 12:30 GMT\.$/),
+      'Tap for the steps on GitHub.',
+    ]);
+  });
+
+  it('KeptPublication_WhenMoreThanOneColumnCouldBeTheCallsignColumn_SaysThat', async () => {
+    await handleKeptPublication(working(), keptPublication('several'), () => true);
+    holdsToTheStandard(sent[0], 'publication-kept', 'mirror-one');
+    expect(sent[0].body.split('\n')[1]).toBe('More than one of its columns could be the callsign column, and nothing says which.');
+  });
+
+  it('KeptPublication_WhenItCouldNotBeSentToGitHub_SaysItIsOnTheHostOnly', async () => {
+    const state = working();
+    await handleKeptPublication(state, keptPublication('none'), () => false);
+    holdsToTheStandard(sent[0], 'publication-kept', 'mirror-one');
+    expect(sent[0].body.split('\n')[2]).toBe('The file is whole on the host only: sending it to GitHub failed, and is tried again.');
+    expect(state.keptPublication).toMatchObject({ sent: false });
+  });
+
+  it('KeptPublication_WhenTheSameBytesAreRefusedAgain_SaysNothingMore', async () => {
+    const state = working();
+    await handleKeptPublication(state, keptPublication('none'), () => true);
+    await handleKeptPublication(state, keptPublication('none'), () => { throw new Error('sent a second time'); });
+    expect(sent).toHaveLength(1);
+  });
+
+  it('KeptPublication_WhenTheDetailIsHostile_QuotesNoneOfIt', async () => {
+    // The alert is written from the reason alone. The detail is in the log and
+    // in the kept record.
+    const kept = keptPublication('none', `see https://columns.test/x${String.fromCharCode(27)}[2J`);
+    await handleKeptPublication(working(), kept, () => true);
+    holdsToTheStandard(sent[0], 'publication-kept', 'mirror-one');
+    expect(sent[0].body).not.toMatch(/columns\.test|2J/);
   });
 
   // GitHub holds the checks of a pull request a workflow opened (ADR 0002, update

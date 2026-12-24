@@ -171,6 +171,8 @@ export interface ProcessResult {
   recordCount: number;
   diffSummary?: DiffSummary;
   ofcomReportedUpdate?: string;
+  // How the callsign column was found, where this run read the publication.
+  callsignColumnIdentifiedBy?: 'title' | 'values';
 }
 
 // meta.json for one archive/{key}/ entry. schemaVersion lets us evolve the shape
@@ -219,6 +221,11 @@ export interface ArchiveMeta {
   // rendering) binds its variant here. Verified against the actual headers at
   // conversion time - a wrong binding fails as loudly as an unknown shape.
   converter?: { script?: string; variant?: string };
+  // Present only where intake recognised no column title and found the
+  // callsign column by its values instead (callsign-column.ts): the header it
+  // took, as published. The shape of such a publication is new, so the entry
+  // says how it was read.
+  callsignColumn?: { name: string; identifiedBy: 'values' };
   // The publication's own URL on the publisher's site (the FOI lane's
   // vocabulary): for recovered-from-web-archive entries this is the ORIGINAL
   // Ofcom URL the archive captured, while witnesses[] carries the capture.

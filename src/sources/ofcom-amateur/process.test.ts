@@ -2,6 +2,9 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { createHash } from 'crypto';
+import { validateArchiveEntry } from '../../ci/validate-data.ts';
+import { KEPT_LOCAL_DIR, PublicationKept, type KeptPublicationRecord } from './kept-publication.ts';
 import { runProcess } from './process.ts';
 import { FILES } from './constants.ts';
 import { loadJsonFile, type ArchiveMeta } from '../../shared/utils.ts';
@@ -68,6 +71,9 @@ describe('intake of a publication whose columns differ from the previous one', {
     };
     expect(await storedSummary('2026-09-22')).toEqual(expected);
     expect(result.diffSummary).toEqual(expected);
+    // The entry as intake wrote it, column fields and all, is one the
+    // repository's own data check accepts.
+    expect(validateArchiveEntry('2026-09-22')).toEqual([]);
   });
 
   it('Intake_WhenThePublicationReordersItsColumns_StoresEveryRecordAsUnchanged', async () => {
@@ -89,30 +95,94 @@ describe('intake of a publication whose columns differ from the previous one', {
     });
   });
 
-  it('Intake_WhenThePublicationHasNoRecognisedCallsignColumn_RefusesBeforeAnythingIsWritten', async () => {
+  const SAME_FOUR = { unchanged: 4, columnSetChangedOnly: 0, fieldChanged: 0, added: 0, removed: 0 };
+
+  // The download check passes any header that contains "callsign" in any
+  // case, so each of these spellings reaches intake. Known answer for each:
+  // the same four records.
+  it.each([
+    ['callsign', 'title'],
+    ['Callsign ', 'title'],
+    ['Callsign__c', 'values'],
+  ] as const)('Intake_WhenTheCallsignColumnIsTitled "%s"_ReadsTheSameFourRecordsFindingItByIts %s', async (title, identifiedBy) => {
     stage([
-      'SomethingNew,Product__c,Status',
-      'G0AAA,Full,Allocated',
-      'G0BBB,Full,Allocated',
-      'G0CCC,Full,Allocated',
-      'G0DDD,Full,Allocated',
+      `Product__c,${title},Status`,
+      'Full,G0AAA,Allocated',
+      'Full,G0BBB,Allocated',
+      'Full,G0CCC,Allocated',
+      'Full,G0DDD,Allocated',
     ]);
-    await expect(runProcess()).rejects.toThrow(/no recognised callsign column in the current publication/);
-    // No entry, whole or partial, and no pointer to one.
-    expect(fs.readdirSync('archive')).toEqual([PREVIOUS_KEY]);
-    expect(fs.readdirSync(path.join('archive', PREVIOUS_KEY))).toEqual(['raw.csv']);
+    const result = await runProcess();
+    expect(result).toMatchObject({ wasNewArchiveEntry: true, callsignColumnIdentifiedBy: identifiedBy });
+    // The callsign column is the same column under another spelling, so the
+    // column set is reported as having changed and no value as having.
+    expect(await storedSummary('2026-09-22')).toMatchObject({ ...SAME_FOUR, unchanged: 0, columnSetChangedOnly: 4 });
+    const meta = await loadJsonFile<ArchiveMeta>(path.join('archive', '2026-09-22', 'meta.json'));
+    expect(meta?.callsignColumn).toEqual(identifiedBy === 'values' ? { name: title, identifiedBy: 'values' } : undefined);
+    expect(validateArchiveEntry('2026-09-22')).toEqual([]);
+  });
+
+  // What a refusal must leave: the archive and every pointer as they were, and
+  // the refused bytes whole in the kept directory with their hash.
+  async function expectKeptAndNothingArchived(archiveBefore: string[], reason: 'none' | 'several'): Promise<void> {
+    const staged = fs.readFileSync(FILES.originalRawCsvFile);
+    const sha256 = createHash('sha256').update(staged).digest('hex');
+    const outcome = await runProcess().then(() => null, (err: unknown) => err);
+    expect(outcome).toBeInstanceOf(PublicationKept);
+    if (!(outcome instanceof PublicationKept)) return;
+    const directory = path.join(KEPT_LOCAL_DIR, sha256.slice(0, 12));
+    expect(outcome.directory).toBe(directory);
+    expect(outcome.record).toMatchObject({ sha256, sizeBytes: staged.length, reason });
+    expect(fs.readFileSync(path.join(directory, 'raw.csv')).equals(staged)).toBe(true);
+    expect(await loadJsonFile<KeptPublicationRecord>(path.join(directory, 'refusal.json'))).toEqual(outcome.record);
+
+    expect(fs.existsSync('archive') ? fs.readdirSync('archive') : []).toEqual(archiveBefore);
     for (const pointer of [FILES.latestRawCsv, FILES.latestMeta, FILES.latestRawSortedCsv, FILES.latestJson, FILES.latestRawSortedJson]) {
       expect(fs.existsSync(pointer), pointer).toBe(false);
     }
+  }
+
+  it('Intake_WhenTwoColumnsHoldCallsignsAndNoTitleIsKnown_KeepsTheBytesAndArchivesNothing', async () => {
+    stage([
+      'Callsign__c,Previous_Callsign__c,Status',
+      'G0AAA,G0BBB,Allocated',
+      'G0BBB,,Allocated',
+      'G0CCC,,Allocated',
+      'G0DDD,,Allocated',
+    ]);
+    await expectKeptAndNothingArchived([PREVIOUS_KEY], 'several');
   });
 
-  it('Intake_WhenItIsTheFirstPublicationAndHasNoRecognisedCallsignColumn_IsStillArchived', async () => {
-    // With nothing to compare against there is nothing to mismatch, and raw
-    // acceptance does not wait on being able to process a file.
+  it('Intake_WhenTwoColumnTitlesAreKnown_KeepsTheBytesAndArchivesNothing', async () => {
+    stage([
+      'Value,Callsign,Status',
+      'G0BBB,G0AAA,Allocated',
+      'G0AAA,G0BBB,Allocated',
+    ]);
+    await expectKeptAndNothingArchived([PREVIOUS_KEY], 'several');
+  });
+
+  it('Intake_WhenNoColumnHoldsCallsigns_KeepsTheBytesAndArchivesNothing', async () => {
+    stage([
+      'Callsign_Reference,Status',
+      'not-one-1,Allocated',
+      'not-one-2,Allocated',
+    ]);
+    await expectKeptAndNothingArchived([PREVIOUS_KEY], 'none');
+  });
+
+  it('Intake_WhenItIsTheFirstPublicationAndItsCallsignColumnCannotBeDetermined_IsKeptAndNotArchived', async () => {
+    // The sorted file is sorted on the callsign column whether or not there is
+    // a previous publication, so a first one is held to the same rule.
     fs.rmSync('archive', { recursive: true, force: true });
-    stage(['SomethingNew,Product__c', 'G0AAA,Full']);
-    const result = await runProcess();
-    expect(result.wasNewArchiveEntry).toBe(true);
-    expect(await storedSummary('2026-09-22')).toEqual({ currentRecordCount: 1 });
+    stage(['Callsign_Reference,Product__c', 'not-one-1,Full']);
+    await expectKeptAndNothingArchived([], 'none');
+  });
+
+  it('Intake_WhenTheSameRefusedBytesArriveAgain_KeepsOneCopyUnderTheSameName', async () => {
+    stage(['Callsign_Reference,Status', 'not-one-1,Allocated']);
+    await expectKeptAndNothingArchived([PREVIOUS_KEY], 'none');
+    await expectKeptAndNothingArchived([PREVIOUS_KEY], 'none');
+    expect(fs.readdirSync(KEPT_LOCAL_DIR)).toHaveLength(1);
   });
 });
