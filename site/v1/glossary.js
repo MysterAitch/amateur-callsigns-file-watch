@@ -17,21 +17,7 @@
 // authored here.
 
 import { V1_COPY } from './copy.js';
-import { renderDocument } from './el.js';
-
-/**
- * The render document comes from the el() foundation rather than the global
- * `document`, so a popover built into build-time static HTML and one built in
- * the browser are the same construction. This helper folds into el() under
- * issue #966.
- * @param {string} tag @param {string | null} [cls] @param {string | null} [txt]
- */
-const el = (tag, cls, txt) => {
-  const node = renderDocument().createElement(tag);
-  if (cls) node.className = cls;
-  if (txt != null) node.textContent = txt;
-  return node;
-};
+import { el } from './el.js';
 
 /** @typedef {keyof typeof V1_COPY.glossary} GlossaryKey */
 
@@ -57,13 +43,15 @@ export function glossaryAnchorId(key) {
  */
 function buildPop(key) {
   const entry = V1_COPY.glossary[key];
-  const pop = el('div', 'pop');
+  const pop = el('div', { class: 'pop' });
   pop.setAttribute('role', 'tooltip');
-  pop.appendChild(el('span', 'pl', entry.term));
+  pop.appendChild(el('span', { class: 'pl' }, entry.term));
   pop.append(entry.def);
-  const more = el('a', 'pop-more', V1_COPY.glossaryPage.popMore);
-  more.setAttribute('href', `glossary.html#${glossaryAnchorId(key)}`);
-  more.setAttribute('aria-label', `${V1_COPY.glossaryPage.popMore} of ${entry.term}, on the glossary page`);
+  const more = el('a', {
+    class: 'pop-more',
+    href: `glossary.html#${glossaryAnchorId(key)}`,
+    'aria-label': `${V1_COPY.glossaryPage.popMore} of ${entry.term}, on the glossary page`,
+  }, V1_COPY.glossaryPage.popMore);
   pop.appendChild(more);
   return pop;
 }
@@ -79,7 +67,7 @@ function buildPop(key) {
  */
 export function inlineTerm(key, label) {
   const entry = V1_COPY.glossary[key];
-  const details = /** @type {HTMLDetailsElement} */ (el('details', 'term'));
+  const details = /** @type {HTMLDetailsElement} */ (el('details', { class: 'term' }));
   const summary = el('summary', null, label ?? entry.term);
   summary.setAttribute('aria-label', `${label ?? entry.term} – glossary definition`);
   details.appendChild(summary);
@@ -97,7 +85,7 @@ export function inlineTerm(key, label) {
  */
 export function termCue(key) {
   const entry = V1_COPY.glossary[key];
-  const details = /** @type {HTMLDetailsElement} */ (el('details', 'term cue'));
+  const details = /** @type {HTMLDetailsElement} */ (el('details', { class: 'term cue' }));
   const summary = el('summary', null, '?');
   summary.setAttribute('aria-label', `${entry.term} – glossary definition`);
   details.appendChild(summary);
@@ -115,10 +103,10 @@ export function termCue(key) {
  * @returns {HTMLDetailsElement}
  */
 export function provenanceChip(kind) {
-  const details = /** @type {HTMLDetailsElement} */ (el('details', 'term prov-term'));
-  const summary = el('summary', 'prov-summary');
+  const details = /** @type {HTMLDetailsElement} */ (el('details', { class: 'term prov-term' }));
+  const summary = el('summary', { class: 'prov-summary' });
   summary.setAttribute('aria-label', `${kind} – glossary definition`);
-  summary.appendChild(el('span', 'tb', kind));
+  summary.appendChild(el('span', { class: 'tb' }, kind));
   details.appendChild(summary);
   details.appendChild(buildPop(kind));
   return details;

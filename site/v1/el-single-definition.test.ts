@@ -19,10 +19,6 @@ const V1 = path.join('site', 'v1');
 // the test below fails if one is listed that no longer needs to be.
 const AWAITING_MIGRATION: readonly string[] = [
   'callsign-sections.js',
-  'glossary-sections.js',
-  'glossary.js',
-  'home-sections.js',
-  'shell.js',
 ];
 
 const DEFINES_EL = /^\s*(?:export\s+)?(?:(?:const|let|var)\s+el\s*=|function\s+el\s*\()/m;
