@@ -34,7 +34,7 @@ const DATA_QUALITY_PATH = 'reports/data-quality.md';
 // known without it: which detectors the fold and the report carry, in which
 // order, and that leaving one out or misspelling it is refused by the type check.
 
-describe('data-quality rollup — detector lists', { tags: ['unit'] }, () => {
+describe('data-quality rollup - detector lists', { tags: ['unit'] }, () => {
   // Two publications' worth of the four query results, as DuckDB returns them
   // (ascending by date, then object, then token). The newer one trips every
   // detector, with eight whitespace offenders against the example cap of five;
