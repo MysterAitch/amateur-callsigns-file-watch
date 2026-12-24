@@ -90,31 +90,65 @@ const CONTEXT_HAZARD_ELEMENTS = new Set(['base', 'embed', 'object']);
 // the serialiser emits, so children appended the ordinary way land in the
 // child-node list and are SILENTLY DROPPED from the output. No v1 surface uses
 // a template; refused, so "children vanished" can never happen unnoticed.
-const STRUCTURAL_HAZARD_ELEMENTS = new Set(['template']);
-
-// The union every construction-refusing category contributes to. Construction
-// refuses each category below with its own message; serialise() re-checks THIS
-// union across the whole tree (defence in depth), so the two layers are derived
-// from the same source and can never fall out of step — a tag added to any
-// category set above is refused at BOTH construction and serialisation, with no
-// second list to keep in sync.
-const REFUSED_ELEMENTS = new Set([
-  ...RAWTEXT_ELEMENTS, ...FOREIGN_CONTENT_ROOTS, ...CONTEXT_HAZARD_ELEMENTS, ...STRUCTURAL_HAZARD_ELEMENTS,
-]);
+const CONTENT_FRAGMENT_ELEMENTS = new Set(['template']);
 
 /**
- * Why a given tag is refused, naming the category it belongs to — so both the
- * construction guards and the serialise-time re-check speak from the same
- * categorisation. Every tag passed here is in REFUSED_ELEMENTS.
- * @param {string} tag  lowercase tag name
- * @returns {string}
+ * One refused category: the tags in it, why a tree holding one is refused at
+ * serialisation, and what construction says when asked to build one.
+ * @typedef {object} RefusedElementCategory
+ * @property {ReadonlySet<string>} tags
+ * @property {string} why  completes "refusing a tree containing <tag> — "
+ * @property {(tag: string) => string} refusal  completes "el(): "
  */
-function refusalReason(tag) {
-  if (RAWTEXT_ELEMENTS.has(tag)) return 'a rawtext element (script/style/…) whose text serialises unescaped';
-  if (FOREIGN_CONTENT_ROOTS.has(tag)) return 'foreign content (svg/math) needing namespace-aware serialisation';
-  if (CONTEXT_HAZARD_ELEMENTS.has(tag)) return 'a context-hazard element (base/embed/object) that redefines the page trust context';
-  if (STRUCTURAL_HAZARD_ELEMENTS.has(tag)) return 'a structural-hazard element (template) whose content fragment serialises apart from its child-node list';
-  return 'a construction-refused element';
+
+// THE refusal table: every category of element this module will neither build
+// nor serialise, each beside the reason it exists. Construction, the
+// serialise-time re-check and the exported union below are all derived from
+// this one array, so a new category is ONE entry here and is refused at both
+// layers with its own wording — there is no second list, and no chain of
+// per-category tests, for it to be left out of. A tag belongs to the first
+// category that lists it.
+/** @type {ReadonlyArray<RefusedElementCategory>} */
+const REFUSED_ELEMENT_CATEGORIES = [
+  {
+    tags: RAWTEXT_ELEMENTS,
+    why: 'a rawtext element (script/style/…) whose text serialises unescaped',
+    refusal: (tag) => `refusing rawtext element <${tag}> — its children serialise unescaped, so hostile text would become live markup`,
+  },
+  {
+    tags: FOREIGN_CONTENT_ROOTS,
+    why: 'foreign content (svg/math) needing namespace-aware serialisation',
+    refusal: (tag) => `<${tag}> is foreign content and needs its own namespace context (createElementNS); not supported by the HTML path`,
+  },
+  {
+    tags: CONTEXT_HAZARD_ELEMENTS,
+    why: 'a context-hazard element (base/embed/object) that redefines the page trust context',
+    refusal: (tag) => `refusing <${tag}> — it redefines the page's URL or active-content context and has no v1 use`,
+  },
+  {
+    tags: CONTENT_FRAGMENT_ELEMENTS,
+    why: 'a structural-hazard element (template) whose content fragment serialises apart from its child-node list',
+    refusal: (tag) => `refusing <${tag}> — its children live in a separate content fragment that serialises apart from the child-node list, so appended children would be silently dropped`,
+  },
+];
+
+/**
+ * Every tag this module refuses: the union of the table above. Exported so that
+ * "construction and serialisation refuse the same elements" is a property a
+ * test asserts against this one set, rather than one held by reading both
+ * layers and finding them alike.
+ * @type {ReadonlySet<string>}
+ */
+export const REFUSED_ELEMENTS = new Set(REFUSED_ELEMENT_CATEGORIES.flatMap((category) => [...category.tags]));
+
+/**
+ * The category a tag is refused under, or null when it is not refused. The one
+ * lookup both layers make.
+ * @param {string} tag  lowercase tag name
+ * @returns {RefusedElementCategory | null}
+ */
+function refusedCategoryOf(tag) {
+  return REFUSED_ELEMENT_CATEGORIES.find((category) => category.tags.has(tag)) ?? null;
 }
 
 // The HTML void elements: no children, and serialised with no closing tag.
@@ -319,18 +353,8 @@ export function el(tag, attrs = null, ...children) {
   if (typeof tag !== 'string' || !TAG_NAME_PATTERN.test(tag)) {
     throw new Error(`el(): invalid tag name ${JSON.stringify(tag)} — lowercase HTML element names only`);
   }
-  if (RAWTEXT_ELEMENTS.has(tag)) {
-    throw new Error(`el(): refusing rawtext element <${tag}> — its children serialise unescaped, so hostile text would become live markup`);
-  }
-  if (FOREIGN_CONTENT_ROOTS.has(tag)) {
-    throw new Error(`el(): <${tag}> is foreign content and needs its own namespace context (createElementNS); not supported by the HTML path`);
-  }
-  if (CONTEXT_HAZARD_ELEMENTS.has(tag)) {
-    throw new Error(`el(): refusing <${tag}> — it redefines the page's URL or active-content context and has no v1 use`);
-  }
-  if (STRUCTURAL_HAZARD_ELEMENTS.has(tag)) {
-    throw new Error(`el(): refusing <${tag}> — its children live in a separate content fragment that serialises apart from the child-node list, so appended children would be silently dropped`);
-  }
+  const refused = refusedCategoryOf(tag);
+  if (refused !== null) throw new Error(`el(): ${refused.refusal(tag)}`);
   if (attrs !== null && (typeof attrs !== 'object' || Array.isArray(attrs) || isDomNode(attrs))) {
     throw new Error(`el(): <${tag}> attrs must be a plain object or null — got ${typeof attrs}; pass null when the element has attributes to skip`);
   }
@@ -369,9 +393,9 @@ export function el(tag, attrs = null, ...children) {
  *     close early would re-introduce a live element (and an event handler) on
  *     browser reparse; refused because only elements and text are permitted;
  *   - a construction-refused element (rawtext, foreign-content, context-hazard
- *     such as <base>, structural-hazard such as <template>) — refused from the
- *     SAME REFUSED_ELEMENTS the construction guards derive from, so serialise can
- *     never fall behind what construction rejects.
+ *     such as <base>, content-fragment such as <template>) — refused through
+ *     the SAME refusal table construction reads, so serialise can never fall
+ *     behind what construction rejects.
  * @param {Element} node
  * @returns {string}
  */
@@ -388,6 +412,12 @@ export function serialise(node) {
 // reads as intent rather than magic numbers.
 const ELEMENT_NODE = 1;
 const TEXT_NODE = 3;
+
+// The node types a serialisable tree may hold: an allowlist of two. Anything
+// else - a comment, a processing instruction, a CDATA section, or a type this
+// list has never heard of - is refused because it is not on it, never because
+// somebody remembered to name it.
+const PERMITTED_NODE_TYPES = new Set([ELEMENT_NODE, TEXT_NODE]);
 
 /**
  * Re-apply the construction-time attribute guards to an element as it actually
@@ -430,16 +460,17 @@ function assertSerialisableTree(root) {
   const stack = [root];
   while (stack.length > 0) {
     const current = /** @type {Element} */ (stack.pop());
-    if (REFUSED_ELEMENTS.has(current.nodeName.toLowerCase())) {
-      throw new Error(`serialise(): refusing a tree containing <${current.nodeName.toLowerCase()}> — ${refusalReason(current.nodeName.toLowerCase())}`);
+    const currentTag = current.nodeName.toLowerCase();
+    const refused = refusedCategoryOf(currentTag);
+    if (refused !== null) {
+      throw new Error(`serialise(): refusing a tree containing <${currentTag}> — ${refused.why}`);
     }
     assertAttributesGuarded(current);
-    const currentTag = current.nodeName.toLowerCase();
     for (const child of current.childNodes) {
-      if (child.nodeType === TEXT_NODE) continue; // text is entity-escaped by the serialiser
-      if (child.nodeType !== ELEMENT_NODE) {
+      if (!PERMITTED_NODE_TYPES.has(child.nodeType)) {
         throw new Error('serialise(): refusing a tree containing a non-element, non-text node (comment/processing-instruction/CDATA) — its data would serialise with no markup escaping, so a smuggled comment could re-introduce live markup on reparse');
       }
+      if (child.nodeType === TEXT_NODE) continue; // text is entity-escaped by the serialiser
       const refusal = paragraphNestingRefusal(currentTag, child.nodeName.toLowerCase());
       if (refusal !== null) {
         throw new Error(`serialise(): refusing a tree with ${refusal}`);
