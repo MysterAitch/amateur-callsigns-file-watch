@@ -138,7 +138,7 @@ No npm version is required anywhere: **use the npm that comes with that Node**, 
 
 ## Automation
 
-The orchestrator is designed to be invoked frequently by a boring, always-on timer (every 5 minutes by default). A pure decision function `shouldRunNow(state, now)` inside the orchestrator decides whether that particular tick actually touches Ofcom. Current policy: 4× per day at 03:00, 10:00, 14:00, 18:00 local, with a ±15-min window and per-window deduplication. **All schedule policy lives in code: the slots and the window in `src/shared/fetch-schedule.ts`, the decision in `src/scheduled-run.ts`.** The systemd timer is just "wake me up every 5 minutes; forget everything else."
+The orchestrator is designed to be invoked frequently by a boring, always-on timer (every 5 minutes by default). A pure decision function `shouldRunNow(state, now)` inside the orchestrator decides whether that particular tick actually touches Ofcom. Current policy: 4× per day at 03:00, 10:00, 14:00, and 18:00 London time, whatever zone the host is in, with a ±15-min window and per-window deduplication. **All schedule policy lives in code: the slots and the window in `src/shared/fetch-schedule.ts`, the decision in `src/scheduled-run.ts`.** The systemd timer is just "wake me up every 5 minutes; forget everything else."
 
 ### Prerequisites
 
@@ -170,8 +170,8 @@ Every command from here on is typed as root. Those that begin with `mirror`, def
 apt update && apt upgrade -y
 apt install -y curl git ca-certificates gnupg nano
 
-# Timezone - so the scheduled local-time slots honour BST/GMT automatically.
-# Required: the slots are read in the host's local time.
+# Timezone - so that the host's log shows the times the fetch slots are given in.
+# The slots themselves are on London time whatever this is set to.
 timedatectl set-timezone Europe/London
 
 # Node 26 from NodeSource - Debian 13's default repos ship Node 20/22.
@@ -542,7 +542,7 @@ The file's contents changed and its `?v=` number did not, so the mirror kept the
 
 #### The time zone
 
-The slots are read in the host's local time, so the status command warns when that is not Europe/London. To set it: `timedatectl set-timezone Europe/London`.
+The slots are on London time whatever zone the host is in. The status command still warns when that is not Europe/London, because `journalctl` then shows other times than the slots'. To set it: `timedatectl set-timezone Europe/London`.
 
 Watch fires live, as root:
 

@@ -99,8 +99,8 @@ export function wrongOwners(
 // Time
 //
 
-// Local time with its zone and, where local is not the zone the schedule is
-// written for, the time there as well.
+// Local time with its zone and, where local is not the zone the slots are in,
+// the time there as well.
 export function timeInBothZones(date: Date, zone: string): string {
   if (Number.isNaN(date.getTime())) return 'an unreadable time';
   let local: string;
@@ -120,7 +120,7 @@ export interface ZoneFacts {
 }
 
 // Switches this process to the zone the runner's last tick recorded, so that the
-// schedule below is the runner's own. Must come before any local time is read.
+// times below are the runner's own. Must come before any local time is read.
 export function adoptRunnerZone(root: string): ZoneFacts {
   const shellZone = localTimeZone();
   const recorded = readObject(path.join(root, STATE_FILE))?.lastTickTimeZone;
@@ -146,7 +146,7 @@ function fetchWindowLines(now: Date, zones: ZoneFacts): string[] {
   ];
   if (zone !== REQUIRED_TIME_ZONE) {
     lines.push(
-      `  WARNING    the schedule is written for ${REQUIRED_TIME_ZONE}; in ${clean(zone)} the slots fall at other times in London`,
+      `  WARNING    the runner should be on ${REQUIRED_TIME_ZONE}, not ${clean(zone)}; the slots stay on London time either way`,
     );
   }
   if (recordedByRunner && zone !== shellZone) {
@@ -155,15 +155,7 @@ function fetchWindowLines(now: Date, zones: ZoneFacts): string[] {
     lines.push("  Note       the service's zone can differ from this shell's.");
   }
 
-  lines.push(`  Slots      ${SCHEDULED_HHMM.join(', ')} local, each open ${WINDOW_MIN} minutes either side`);
-  if (zone !== REQUIRED_TIME_ZONE) {
-    const inLondon = SCHEDULED_HHMM.map((hhmm) => {
-      const [h, m] = hhmm.split(':').map(Number);
-      return formatTime(new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m), REQUIRED_TIME_ZONE)
-        .split(' ').slice(-2).join(' ');
-    });
-    lines.push(`             today in London: ${inLondon.join(', ')}`);
-  }
+  lines.push(`  Slots      ${SCHEDULED_HHMM.join(', ')} in London, each open ${WINDOW_MIN} minutes either side`);
 
   const open = fetchWindowAt(now);
   lines.push(`  Now        ${show(now)}: ${open === null ? 'no window open' : `WINDOW OPEN for ${open.windowId}`}`);

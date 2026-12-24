@@ -22,9 +22,9 @@ interface Sent {
 }
 
 const README = 'https://github.com/MysterAitch/amateur-callsigns-file-watch/blob/main/README.md';
-// Local times: the fetch windows are read in the host's own zone.
-const OUTSIDE_A_WINDOW = new Date(2026, 11, 1, 12, 30);
-const INSIDE_A_WINDOW = new Date(2026, 11, 1, 14, 5);
+// In winter, when London's clocks show UTC.
+const OUTSIDE_A_WINDOW = new Date('2026-12-01T12:30:00Z');
+const INSIDE_A_WINDOW = new Date('2026-12-01T14:05:00Z');
 const HOUR = 3_600_000;
 
 let work: string;
@@ -135,7 +135,7 @@ describe('a tick installing the packages merged on GitHub', { tags: ['unit'] }, 
     at(INSIDE_A_WINDOW);
     const state: NotifyState = { consecutiveFailures: 0 };
     await handlePackages(state, step('install'));
-    at(new Date(2026, 11, 1, 14, 20));
+    at(new Date('2026-12-01T14:20:00Z'));
     expect(await handlePackages(state, step('install'))).toBe(true);
     expect(installedVersion()).toBe('2.0.0');
   });

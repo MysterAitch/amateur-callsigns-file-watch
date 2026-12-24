@@ -334,17 +334,19 @@ describe('the times the status report shows', { tags: ['unit'] }, () => {
     expect(report).toContain('opens Wed 1 Jul 2026 13:45 BST');
     expect(report).toContain('closes Wed 1 Jul 2026 14:15 BST');
     expect(report).toContain("this shell's zone is UTC");
-    expect(report).not.toContain('WARNING    the schedule');
+    expect(report).not.toContain('WARNING    the runner should be on');
   });
 
-  it('StatusReport_WhenTheRunnerIsOnUtcInSummer_WarnsAndShowsTheSlotsAnHourLateInLondon', () => {
+  // 13:45 UTC is the moment the 2026-09-22 publication was committed, by a host on
+  // UTC whose slots were read in its own zone and so came an hour late.
+  it('StatusReport_WhenTheRunnerIsOnUtcInSummer_WarnsAndShowsTheSlotsOnLondonTime', () => {
     recordZone('UTC');
     const report = statusInZone('Europe/London', '2026-09-22T13:45:31Z');
-    expect(report).toContain('WARNING    the schedule is written for Europe/London; in UTC');
-    expect(report).toContain('today in London: 04:00 BST, 11:00 BST, 15:00 BST, 19:00 BST');
-    // The moment the 2026-09-22 publication was committed: open in UTC only.
-    expect(report).toContain('WINDOW OPEN for 2026-09-22T14:00');
-    expect(report).toMatch(/Tue 22 Sept? 2026 13:45 UTC \(London: Tue 22 Sept? 2026 14:45 BST\)/);
+    expect(report).toContain('WARNING    the runner should be on Europe/London, not UTC; the slots stay on London time either way');
+    expect(report).toContain('Slots      03:00, 10:00, 14:00, 18:00 in London');
+    expect(report).toMatch(/Tue 22 Sept? 2026 13:45 UTC \(London: Tue 22 Sept? 2026 14:45 BST\): no window open/);
+    expect(report).toMatch(/opens Tue 22 Sept? 2026 16:45 UTC \(London: Tue 22 Sept? 2026 17:45 BST\)/);
+    expect(statusInZone('Europe/London', '2026-09-22T13:00:00Z')).toContain('WINDOW OPEN for 2026-09-22T14:00');
   });
 
   it('StatusReport_AtThatMomentOnLondonTime_HasNoWindowOpen', () => {
@@ -355,8 +357,8 @@ describe('the times the status report shows', { tags: ['unit'] }, () => {
   it('StatusReport_WhenTheRunnerIsOnUtcInWinter_StillWarnsThoughTheTimesAgree', () => {
     recordZone('UTC');
     const report = statusInZone('UTC', '2026-11-29T12:00:00Z');
-    expect(report).toContain('WARNING    the schedule is written for Europe/London');
-    expect(report).toContain('today in London: 03:00 GMT');
+    expect(report).toContain('WARNING    the runner should be on Europe/London, not UTC');
+    expect(report).toContain('opens Sun 29 Nov 2026 13:45 UTC (London: Sun 29 Nov 2026 13:45 GMT)');
   });
 
   it('StatusReport_WhenNoTickHasRecordedAZone_UsesTheShellsAndSaysItCanDiffer', () => {

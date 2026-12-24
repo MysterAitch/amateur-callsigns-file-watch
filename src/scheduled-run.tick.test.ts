@@ -10,9 +10,9 @@ import { installedVersion, readNpmCalls, writeFakeNpm, type FakeNpmMode } from '
 
 // The real runner, started as systemd starts it, from a copy of its source in a
 // checkout whose packages and lockfile the scenario chooses. Two things keep it
-// from contacting anybody. It runs in a zone where the time is always six in the
-// morning, hours from any slot, so it does not fetch. And every connection it
-// tries to open throws, whatever the zone.
+// from contacting anybody. Its clock is set to six in the morning in London, hours
+// from any slot, so it does not fetch. And every connection it tries to open
+// throws, whatever the time.
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const NO_CONNECTIONS = 'import net from "node:net"; net.Socket.prototype.connect = () => { throw new Error("CONNECTION ATTEMPTED"); };';
@@ -73,18 +73,22 @@ const BROKEN_PACKAGE_CHECK = `
 
 const asDataUrl = (code: string): string => `data:text/javascript,${encodeURIComponent(code)}`;
 
-// Etc/GMT+N is N hours BEHIND UTC, and Etc/GMT+0 is called UTC.
-function zoneWhereItIsSix(utcHour: number): string {
-  const behind = (utcHour - 6 + 24) % 24;
-  if (behind === 0) return 'UTC';
-  return behind <= 12 ? `Etc/GMT+${behind}` : `Etc/GMT-${24 - behind}`;
-}
+// Sets the clock of the process it is loaded in going from another moment. Setting
+// the zone would not do: the slots are on London's clocks whatever the zone.
+const clockMovedBy = (ms: number): string => `
+  globalThis.Date = new Proxy(Date, {
+    construct: (target, args, newTarget) => Reflect.construct(target, args.length === 0 ? [target.now() + ${ms}] : args, newTarget),
+    get: (target, key) => (key === 'now' ? () => target.now() + ${ms} : Reflect.get(target, key)),
+  });
+`;
+// One amount for the whole file, so that a second tick comes after the first.
+const TO_SIX_IN_THE_MORNING = Date.parse('2026-12-01T06:00:00Z') - Date.now();
 
 let template: string;
 let checkout: string;
 // Where the npm the tick is given lives, and records its calls. Never the real
-// one: the tick runs where it is six in the morning, outside every window, so a
-// difference in packages is installed.
+// one: the tick runs at six in the morning, outside every window, so a difference
+// in packages is installed.
 let npmDir: string;
 
 function writeIn(relative: string, value: unknown): void {
@@ -99,10 +103,11 @@ interface TickOptions {
   showResolutions?: boolean;
   // False for a checkout that finds packages only in its own node_modules.
   realPackages?: boolean;
+  // How far to move the tick's clock, in place of to six in the morning.
+  clockMovedBy?: number;
 }
 
-function tick(options: TickOptions = {}): { status: number | null; output: string; stdout: string; zone: string; state: Record<string, unknown> } {
-  const zone = zoneWhereItIsSix(new Date().getUTCHours());
+function tick(options: TickOptions = {}): { status: number | null; output: string; stdout: string; state: Record<string, unknown> } {
   // A git hook's environment would point the copy's git at another repository,
   // and the npm that started these tests would be the one the tick installs with.
   // Windows keeps the case a variable was set in, and its first spelling wins:
@@ -115,6 +120,7 @@ function tick(options: TickOptions = {}): { status: number | null; output: strin
     process.execPath,
     [
       '--import', asDataUrl(NO_CONNECTIONS),
+      '--import', asDataUrl(clockMovedBy(options.clockMovedBy ?? TO_SIX_IN_THE_MORNING)),
       ...(options.realPackages === false ? [] : ['--import', asDataUrl(PACKAGES_FROM_THE_REAL_INSTALL)]),
       ...(options.showResolutions === true ? ['--import', asDataUrl(RESOLUTIONS_SHOWN)] : []),
       TIMER_FILE,
@@ -123,12 +129,12 @@ function tick(options: TickOptions = {}): { status: number | null; output: strin
       cwd: checkout,
       encoding: 'utf8',
       timeout: 120_000,
-      env: { ...inherited, TZ: zone, NTFY_TOPIC_URL: '', HEALTHCHECKS_PING_URL: '', npm_execpath: npm, ...options.env },
+      env: { ...inherited, NTFY_TOPIC_URL: '', HEALTHCHECKS_PING_URL: '', npm_execpath: npm, ...options.env },
     },
   );
   const stateFile = path.join(checkout, '.notify-state.json');
   const state: unknown = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf8')) : {};
-  return { status: run.status, output: run.stdout + run.stderr, stdout: run.stdout, zone, state: state as Record<string, unknown> };
+  return { status: run.status, output: run.stdout + run.stderr, stdout: run.stdout, state: state as Record<string, unknown> };
 }
 
 const npmRuns = (): number => readNpmCalls(path.join(npmDir, 'calls.jsonl')).length;
@@ -166,12 +172,23 @@ afterEach(() => {
 });
 
 describe('a whole scheduled tick', { tags: ['unit'] }, () => {
-  it('TestZone_AtEveryHourOfTheDay_IsSixInTheMorningUnderItsOwnName', () => {
-    for (let hour = 0; hour < 24; hour += 1) {
-      const zone = zoneWhereItIsSix(hour);
-      const format = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hourCycle: 'h23' });
-      expect(format.resolvedOptions().timeZone, String(hour)).toBe(zone);
-      expect(format.format(new Date(Date.UTC(2026, 10, 29, hour, 30))), String(hour)).toBe('06');
+  // The runner whole, at the moments that matter for the publication of 22
+  // September 2026: a host on UTC fetched it at 13:45, which is no slot's time in
+  // London. That a tick within a window does try to connect is also what shows the
+  // other ticks here are kept from it by their clock.
+  it('Tick_OnAHostInAnyZone_TriesToFetchAtLondonsTwoInTheAfternoonAndNotAtTheHostsOwn', () => {
+    for (const TZ of ['UTC', 'Europe/London', 'Pacific/Auckland']) {
+      const at = (moment: string): ReturnType<typeof tick> => tick({ env: { TZ, DEBUG: 'true' }, clockMovedBy: Date.parse(moment) - Date.now() });
+      const anHourLate = at('2026-09-22T13:45:31Z');
+      expect(anHourLate.state.lastTickTimeZone).toBe(TZ);
+      expect(anHourLate.output, TZ).toContain('Not running this tick: not within any scheduled window');
+      expect(anHourLate.output, TZ).not.toContain('CONNECTION ATTEMPTED');
+
+      const inTheWindow = at('2026-09-22T13:00:00Z');
+      expect(inTheWindow.output, TZ).toContain('Running this tick: within 15min of window 2026-09-22T14:00');
+      expect(inTheWindow.output, TZ).toContain('CONNECTION ATTEMPTED');
+      expect(inTheWindow.state.consecutiveFailures).toBe(1);
+      fs.rmSync(path.join(checkout, '.notify-state.json'));
     }
   });
 
@@ -301,8 +318,7 @@ describe('a whole scheduled tick', { tags: ['unit'] }, () => {
   });
 
   it('Tick_Always_RecordsTheZoneItsOwnProcessUses', () => {
-    const run = tick();
-    expect(run.state.lastTickTimeZone).toBe(run.zone);
+    for (const TZ of ['UTC', 'America/St_Johns']) expect(tick({ env: { TZ } }).state.lastTickTimeZone).toBe(TZ);
   });
 
   it('Tick_WhenTheDependencyCheckItselfBreaks_FinishesAndSavesItsState', () => {
