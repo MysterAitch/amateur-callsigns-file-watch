@@ -1,0 +1,57 @@
+{
+  "about": "Shard 2 runs two extra tests that share the name Duplicate_Name_Fails, and both fail; its job exits 1. Known answer: 18 results over the four shards, 12 distinct tests, 2 failed.",
+  "shardLabels": [
+    {"name":"/runner/repo/src/mini-sharded.test.ts","label":"shard-1-of-4","tests":4},
+    {"name":"/runner/repo/src/mini-sharded.test.ts","label":"shard-2-of-4","tests":6},
+    {"name":"/runner/repo/src/mini-sharded.test.ts","label":"shard-3-of-4","tests":4},
+    {"name":"/runner/repo/src/mini-sharded.test.ts","label":"shard-4-of-4","tests":4},
+    {"name":"/runner/repo/src/mini-whole.test.ts","label":null,"tests":3}
+  ],
+  "mergedResults": {
+    "numTotalTestSuites": 10,
+    "numPassedTestSuites": 8,
+    "numFailedTestSuites": 2,
+    "numPendingTestSuites": 0,
+    "numTotalTests": 21,
+    "numPassedTests": 19,
+    "numFailedTests": 2,
+    "numPendingTests": 0,
+    "numTodoTests": 0,
+    "snapshot": {"added":0,"failure":false,"filesAdded":0,"filesRemoved":0,"filesRemovedList":[],"filesUnmatched":0,"filesUpdated":0,"matched":0,"total":0,"unchecked":0,"uncheckedKeysByFile":[],"unmatched":0,"updated":0,"didUpdate":false},
+    "startTime": 1798152882084,
+    "success": false,
+    "testResults": [
+      {"startTime":1798152756867,"endTime":1798152756871.3083,"status":"passed","message":"","name":"/runner/repo/src/mini-sharded.test.ts", "assertionResults": [
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Fixed_One_Holds","status":"passed","title":"Fixed_One_Holds","duration":3.0032999999999674,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Fixed_Two_Holds","status":"passed","title":"Fixed_Two_Holds","duration":0.3482000000000198,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Source_s0_Reconstructs","status":"passed","title":"Source_s0_Reconstructs","duration":0.3082999999999174,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Source_s4_Reconstructs","status":"passed","title":"Source_s4_Reconstructs","duration":0.23249999999995907,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]}
+      ]},
+      {"startTime":1798152767856,"endTime":1798152767871.1323,"status":"failed","message":"","name":"/runner/repo/src/mini-sharded.test.ts", "assertionResults": [
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Fixed_One_Holds","status":"passed","title":"Fixed_One_Holds","duration":3.035099999999943,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Fixed_Two_Holds","status":"passed","title":"Fixed_Two_Holds","duration":0.3386999999999034,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Source_s1_Reconstructs","status":"passed","title":"Source_s1_Reconstructs","duration":0.3127000000000635,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Source_s5_Reconstructs","status":"passed","title":"Source_s5_Reconstructs","duration":0.2665000000000646,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Duplicate_Name_Fails","status":"failed","title":"Duplicate_Name_Fails","duration":9.38250000000005,"failureMessages":["AssertionError: expected 1 to be 2 // Object.is equality"],"meta":{},"tags":[],"benchmarks":[]},
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Duplicate_Name_Fails","status":"failed","title":"Duplicate_Name_Fails","duration":1.1322999999999865,"failureMessages":["AssertionError: expected 3 to be 4 // Object.is equality"],"meta":{},"tags":[],"benchmarks":[]}
+      ]},
+      {"startTime":1798152790600,"endTime":1798152790603.37,"status":"passed","message":"","name":"/runner/repo/src/mini-sharded.test.ts", "assertionResults": [
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Fixed_One_Holds","status":"passed","title":"Fixed_One_Holds","duration":2.9488000000000056,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Fixed_Two_Holds","status":"passed","title":"Fixed_Two_Holds","duration":0.37009999999997945,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Source_s2_Reconstructs","status":"passed","title":"Source_s2_Reconstructs","duration":0.31389999999998963,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Source_s6_Reconstructs","status":"passed","title":"Source_s6_Reconstructs","duration":0.28779999999994743,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]}
+      ]},
+      {"startTime":1798152820568,"endTime":1798152820572.3352,"status":"passed","message":"","name":"/runner/repo/src/mini-sharded.test.ts", "assertionResults": [
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Fixed_One_Holds","status":"passed","title":"Fixed_One_Holds","duration":3.1766999999999825,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Fixed_Two_Holds","status":"passed","title":"Fixed_Two_Holds","duration":0.40059999999994034,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Source_s3_Reconstructs","status":"passed","title":"Source_s3_Reconstructs","duration":0.3351000000000113,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Source_s7_Reconstructs","status":"passed","title":"Source_s7_Reconstructs","duration":0.24699999999984357,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]}
+      ]},
+      {"startTime":1798152858395,"endTime":1798152858398.3894,"status":"passed","message":"","name":"/runner/repo/src/mini-whole.test.ts", "assertionResults": [
+        {"ancestorTitles":["mini whole"],"fullName":"mini whole Whole_One_Passes","status":"passed","title":"Whole_One_Passes","duration":3.158300000000054,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},
+        {"ancestorTitles":["mini whole"],"fullName":"mini whole Whole_Two_Passes","status":"passed","title":"Whole_Two_Passes","duration":0.3894999999997708,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},
+        {"ancestorTitles":["mini whole"],"fullName":"mini whole Whole_Three_Passes","status":"passed","title":"Whole_Three_Passes","duration":0.2636999999999716,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]}
+      ]}
+    ]
+  }
+}
