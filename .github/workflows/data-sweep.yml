@@ -115,10 +115,29 @@ jobs:
             # Allowlist mirrors the paths gitCommitAndPush stages (and the
             # archive tree). Anything outside it means the branch is not a
             # pure data publication and must not auto-merge.
-            changed="$(git diff --name-only "$main_ref...$ref")"
+            # --no-renames: read as a rename, a source file moved under
+            # archive/ lists only its archive path, and the deletion of the
+            # source file goes unjudged.
+            changed="$(git diff --no-renames --name-only "$main_ref...$ref")"
             echo "Changes on $branch:"
-            echo "$changed"
+            # Indented: a path is the branch's to choose, and a line that
+            # BEGINS with two colons is read by the runner as a command.
+            while IFS= read -r p; do printf '  %s\n' "$p"; done <<< "$changed"
             data_only=true
+            # The list above is measured from the branch's merge base with
+            # main. A merge commit on the branch can give it two, and then the
+            # list describes whichever git picked, not what merging the branch
+            # does to main: a branch built that way listed one archive file
+            # and reverted a change on main when merged. The fetch host
+            # rebases and never merges, so neither is a plain publication.
+            if [ -n "$(git rev-list --merges "$main_ref..$ref" --)" ]; then
+              echo "::warning::$branch holds a merge commit; not a plain publication."
+              data_only=false
+            fi
+            if [ "$(git merge-base --all "$main_ref" "$ref" | wc -l)" -ne 1 ]; then
+              echo "::warning::$branch does not have exactly one merge base with main."
+              data_only=false
+            fi
             while IFS= read -r p; do
               [ -z "$p" ] && continue
               case "$p" in
