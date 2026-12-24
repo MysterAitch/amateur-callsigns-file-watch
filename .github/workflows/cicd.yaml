@@ -579,7 +579,10 @@ jobs:
           # parity suite; #448 owns any re-home of the validators.
           keys=""
           if [ -n "${GITHUB_BASE_REF:-}" ]; then
-            keys="$(git diff --name-only "origin/$GITHUB_BASE_REF"...HEAD -- 'archive/' | cut -d/ -f2 | sort -u)"
+            # The base is named in full: a short name such as origin/main is
+            # read as a tag first, and a tag of that name on this pull
+            # request's own tip would leave no entries to parse deeply.
+            keys="$(git diff --name-only "refs/remotes/origin/$GITHUB_BASE_REF"...HEAD -- 'archive/' | cut -d/ -f2 | sort -u)"
           fi
           # shellcheck disable=SC2086 # archive keys are date-shaped, never contain spaces
           node src/ci/validate-data.ts $keys

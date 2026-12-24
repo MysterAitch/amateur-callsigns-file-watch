@@ -207,6 +207,62 @@ describe.skipIf(!RUNS_HERE)('data sweep step, executed', { tags: ['unit'] }, () 
     expect(callLines().find((l) => l.startsWith('pr comment'))).toContain('needs human review');
   });
 
+  // Whoever can push a data branch can push a tag, and git reads a short name
+  // as a tag before it reads it as a remote branch. The job's checkout fetches
+  // tags, so a tag can stand in for main, or for the data branch, in any
+  // command given the short name.
+  function pushTag(name: string, commit: string): void {
+    git(host, 'push', 'origin', `${commit}:refs/tags/${name}`);
+    git(runner, 'fetch', '--quiet', '--tags', 'origin');
+  }
+
+  // Known answer: the branch is two commits ahead of main, the first adding
+  // source code. A tag named like main sits on that first commit, so measured
+  // from the tag the branch adds only data.
+  it('DataBranch_WhenATagNamedLikeMainHidesItsNonDataCommit_IsStillOpenedForReviewAndNeverAutoMerged', () => {
+    fs.mkdirSync(path.join(host, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(host, 'src', 'smuggled.ts'), 'not data\n');
+    git(host, 'add', '-A');
+    git(host, 'commit', '-m', 'not a publication');
+    const hidden = git(host, 'rev-parse', 'HEAD');
+    pushDataBranch('2026-07-06');
+    pushTag('origin/main', hidden);
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(0);
+    expect(calls()).toEqual(['pr list', 'pr create', 'pr comment']);
+    expect(callLines().find((l) => l.startsWith('pr comment'))).toContain('needs human review');
+  });
+
+  // Known answer: the branch is one data commit ahead of main. A tag named
+  // like main sits on the branch tip, so measured from the tag it is not ahead
+  // at all, which is how a merged leftover looks.
+  it('DataBranch_WhenATagNamedLikeMainSitsOnItsTip_IsNotDeletedAsALeftover', () => {
+    pushDataBranch('2026-07-06');
+    pushTag('origin/main', gh.tip());
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(0);
+    expect(git(host, 'ls-remote', '--heads', 'origin', 'data/2026-07-06')).toContain(gh.tip());
+    expect(calls()).toEqual(['pr list', 'pr create', ...FINISHING_CALLS]);
+  });
+
+  // Known answer: one data-only branch. A tag carrying the branch's own short
+  // name makes git print a longer short name for the branch, so a branch name
+  // cut from it would be wrong.
+  it('DataBranch_WhenATagCarriesItsShortName_IsStillOpenedUnderItsOwnBranchName', () => {
+    pushDataBranch('2026-07-06');
+    pushTag('origin/data/2026-07-06', git(host, 'rev-parse', 'origin/main'));
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(0);
+    expect(callLines().find((l) => l.startsWith('pr create'))).toContain('--head data/2026-07-06 ');
+    expect(calls()).toEqual(['pr list', 'pr create', ...FINISHING_CALLS]);
+  });
+
   it('DataBranch_WhenANonDataPullRequestWasNeverSetUp_GetsItsReviewCommentAndNoAutoMerge', () => {
     pushDataBranch('2026-07-06', 'src/smuggled.ts');
     openPullRequest({});

@@ -57,13 +57,27 @@ jobs:
           set -euo pipefail
           git fetch origin '+refs/heads/data/*:refs/remotes/origin/data/*' || true
 
-          for ref in $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/data/*'); do
-            branch="${ref#origin/}"
+          # EVERY ref below is named in full (refs/remotes/origin/...), never
+          # by a short name such as origin/main. Git reads a short name as a
+          # tag before it reads it as a remote branch, this checkout fetches
+          # tags, and the key that pushes data branches can push tags. With
+          # short names, a tag called origin/main placed on a branch's own
+          # earlier commit hid that commit from the data-only judgement, and
+          # one placed on its tip had the branch deleted as a leftover.
+          main_ref="refs/remotes/origin/main"
+          for ref in $(git for-each-ref --format='%(refname)' 'refs/remotes/origin/data/*'); do
+            branch="${ref#refs/remotes/origin/}"
 
             # Fully merged (or empty) branches are leftovers - clean them up.
-            if [ -z "$(git rev-list "origin/main..$ref" -- 2>/dev/null)" ]; then
+            # An unreadable answer is not "nothing ahead": only a rev-list
+            # that succeeded and printed nothing marks a leftover.
+            if ! ahead="$(git rev-list "$main_ref..$ref" --)"; then
+              echo "::error::Could not compare $branch with main; leaving it alone."
+              exit 1
+            fi
+            if [ -z "$ahead" ]; then
               echo "::notice::$branch is fully merged into main; deleting."
-              git push origin --delete "$branch" || true
+              git push origin --delete "refs/heads/$branch" || true
               continue
             fi
 
@@ -100,7 +114,7 @@ jobs:
             # Allowlist mirrors the paths gitCommitAndPush stages (and the
             # archive tree). Anything outside it means the branch is not a
             # pure data publication and must not auto-merge.
-            changed="$(git diff --name-only "origin/main...$ref")"
+            changed="$(git diff --name-only "$main_ref...$ref")"
             echo "Changes on $branch:"
             echo "$changed"
             data_only=true
