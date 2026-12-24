@@ -197,24 +197,136 @@ describe.skipIf(!RUNS_HERE)('data sweep step, executed', { tags: ['unit'] }, () 
 
   // What a real publication gains after it is opened: the regenerated reports
   // and the status file, committed by hand, and main merged in to bring it up
-  // to date. CI holds both generated paths to a fresh regeneration, so none of
-  // this ends auto-merge.
-  it('DataBranch_WhenItsAutoMergingPullRequestGainsTheRegeneratedFiles_KeepsAutoMerge', () => {
-    pushDataBranch('2026-07-06');
-    fs.mkdirSync(path.join(host, 'reports', 'deep'), { recursive: true });
+  // to date. None of that ends auto-merge; what the sweep accepts under the
+  // generated paths, and why, is stated in the workflow.
+
+  // Main as a real one stands: reports and the status file already tracked,
+  // with an entry report for the publication already held.
+  function seedGeneratedFilesOnMain(): void {
+    fs.mkdirSync(path.join(host, 'reports', 'entries'), { recursive: true });
     fs.mkdirSync(path.join(host, 'docs'), { recursive: true });
-    fs.writeFileSync(path.join(host, 'reports', 'deep', 'summary.md'), 'regenerated\n');
-    fs.writeFileSync(path.join(host, 'docs', 'dataset-status.md'), 'regenerated\n');
+    fs.writeFileSync(path.join(host, 'archive', '2026-01-01', 'meta.json'), '{}\n');
+    fs.writeFileSync(path.join(host, 'reports', 'summary.md'), 'as of the first publication\n');
+    fs.writeFileSync(path.join(host, 'reports', 'entries', '2026-01-01.md'), 'entry\n');
+    fs.writeFileSync(path.join(host, 'docs', 'dataset-status.md'), 'one entry\n');
+    git(host, 'add', '-A');
+    git(host, 'commit', '-m', 'generated files on main');
+    git(host, 'push', 'origin', 'main');
+  }
+
+  // A data branch for 2026-07-06 with an auto-merging pull request, then one
+  // more commit made by `change` and pushed, as a person committing the
+  // regenerated files would.
+  function autoMergingBranchThenPushed(change: () => void): void {
+    seedGeneratedFilesOnMain();
+    pushDataBranch('2026-07-06');
+    fs.writeFileSync(path.join(host, 'archive', '2026-07-06', 'meta.json'), '{}\n');
+    change();
     git(host, 'add', '-A');
     git(host, 'commit', '-m', 'reports: regenerate');
     git(host, 'push', 'origin', 'HEAD:refs/heads/data/2026-07-06');
     gh.setTip(git(host, 'rev-parse', 'HEAD'));
     openPullRequest({ autoMerge: true, assignees: ['the-owner'] });
+  }
+
+  function expectLeftAlone(): void {
+    const run = runSweep();
+    expect(run.status, run.output).toBe(0);
+    expect(calls()).toEqual(['pr list']);
+  }
+
+  function expectAutoMergeWithdrawn(): void {
+    const run = runSweep();
+    expect(run.status, run.output).toBe(0);
+    expect(calls()).toEqual(['pr list', 'pr merge', 'pr comment']);
+    expect(callLines().find((l) => l.startsWith('pr merge'))).toBe(`pr merge --disable-auto ${PR_URL}`);
+  }
+
+  // Known answer, the shape of the 24 December 2026 publication: existing
+  // reports and the status file modified, and one file added, the entry report
+  // of the publication this branch adds.
+  it('DataBranch_WhenItsAutoMergingPullRequestGainsTheRegeneratedFiles_KeepsAutoMerge', () => {
+    autoMergingBranchThenPushed(() => {
+      fs.writeFileSync(path.join(host, 'reports', 'summary.md'), 'as of the second publication\n');
+      fs.writeFileSync(path.join(host, 'reports', 'entries', '2026-01-01.md'), 'entry, now with a successor\n');
+      fs.writeFileSync(path.join(host, 'reports', 'entries', '2026-07-06.md'), 'entry\n');
+      fs.writeFileSync(path.join(host, 'docs', 'dataset-status.md'), 'two entries\n');
+    });
+
+    expectLeftAlone();
+  });
+
+  // The build's report check compares tracked files with what regeneration
+  // writes, so it cannot see a file regeneration never writes. Each of these
+  // would pass that check; the sweep is what refuses them.
+  it.each([
+    ['a report no regeneration writes', (): void => fs.writeFileSync(path.join(host, 'reports', 'extra.md'), 'not generated\n')],
+    ['an entry report for a publication already on main', (): void => fs.writeFileSync(path.join(host, 'reports', 'entries', '2026-01-01--0a.md'), 'not generated\n')],
+    ['an entry report for a publication that is not held', (): void => fs.writeFileSync(path.join(host, 'reports', 'entries', '2026-07-07.md'), 'not generated\n')],
+    ['an entry report under a name that is not a publication key', (): void => fs.writeFileSync(path.join(host, 'reports', 'entries', 'notes.md'), 'not generated\n')],
+    ['a report deleted', (): void => fs.rmSync(path.join(host, 'reports', 'summary.md'))],
+    ['a report made executable', (): void => fs.chmodSync(path.join(host, 'reports', 'summary.md'), 0o755)],
+    ['a report replaced by a link', (): void => {
+      fs.rmSync(path.join(host, 'reports', 'summary.md'));
+      fs.symlinkSync('../archive/2026-01-01/raw.csv', path.join(host, 'reports', 'summary.md'));
+    }],
+    ['a second file beside the status file', (): void => fs.writeFileSync(path.join(host, 'docs', 'other.md'), 'not generated\n')],
+  ])('DataBranch_WhenItsAutoMergingPullRequestGains_%s_HasAutoMergeWithdrawn', (_what, change) => {
+    autoMergingBranchThenPushed(change);
+
+    expectAutoMergeWithdrawn();
+  });
+
+  // Known answer: two branches. The first has no history in common with main,
+  // so it cannot be compared with it at all; the second is an auto-merging
+  // pull request that no longer passes. The second must still be held.
+  it('DataBranch_WhenAnEarlierBranchSharesNoHistoryWithMain_IsStillHeldInTheSameSweep', () => {
+    git(host, 'checkout', '--quiet', '--orphan', 'unrelated');
+    git(host, 'rm', '--quiet', '-rf', '.');
+    fs.writeFileSync(path.join(host, 'alone.txt'), 'no parent\n');
+    git(host, 'add', '-A');
+    git(host, 'commit', '--quiet', '-m', 'unrelated history');
+    git(host, 'push', 'origin', 'HEAD:refs/heads/data/2026-01-02');
+    git(host, 'checkout', '--quiet', '-B', 'main', 'origin/main');
+    pushDataBranch('2026-07-06', 'src/smuggled.ts');
+    openPullRequest({ autoMerge: true, assignees: ['the-owner'] });
+
+    runSweep();
+
+    expect(callLines()).toContain(`pr merge --disable-auto ${PR_URL}`);
+  });
+
+  // Known answer: the first branch's pull request cannot be created, which
+  // ends the handling of that branch with an error.
+  it('DataBranch_WhenAnEarlierBranchsPullRequestCannotBeCreated_IsStillHeldInTheSameSweep', () => {
+    git(host, 'checkout', '--quiet', '-B', 'earlier', 'origin/main');
+    fs.mkdirSync(path.join(host, 'archive', '2026-01-02'), { recursive: true });
+    fs.writeFileSync(path.join(host, 'archive', '2026-01-02', 'raw.csv'), 'earlier\n');
+    git(host, 'add', '-A');
+    git(host, 'commit', '-m', 'Update amateur callsigns CSV (2026-01-02)');
+    git(host, 'push', 'origin', 'HEAD:refs/heads/data/2026-01-02');
+    git(host, 'checkout', '--quiet', '-B', 'main', 'origin/main');
+    pushDataBranch('2026-07-06', 'src/smuggled.ts');
+    openPullRequest({ autoMerge: true, assignees: ['the-owner'] });
+    flag('create-fails');
 
     const run = runSweep();
 
-    expect(run.status, run.output).toBe(0);
-    expect(calls()).toEqual(['pr list']);
+    expect(run.status, run.output).toBe(1);
+    expect(callLines()).toContain(`pr merge --disable-auto ${PR_URL}`);
+  });
+
+  // Made a draft by an earlier sweep because auto-merge could not be turned
+  // off. Turning it off is tried again every sweep; the comment is not.
+  it('DataBranch_WhenAlreadyMadeADraftAndAutoMergeStillCannotBeWithdrawn_RetriesWithoutCommentingAgain', () => {
+    pushDataBranch('2026-07-06', 'src/smuggled.ts');
+    gh.openPullRequest({ autoMerge: true, assignees: ['the-owner'], draft: true, head: gh.tip() });
+    flag('disable-auto-fails');
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(1);
+    expect(calls()).toEqual(['pr list', 'pr merge']);
   });
 
   // Known answer: main gains a source file after the branch was cut, and the

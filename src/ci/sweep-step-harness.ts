@@ -126,6 +126,7 @@ esac
 
 export interface OpenPullRequest {
   autoMerge?: boolean;
+  draft?: boolean;
   assignees?: string[];
   comments?: string[];
   // Someone else's branch of the same name, which a lookup by head name
@@ -224,6 +225,7 @@ export class GhStandIn {
       headRefName: fields.headName ?? '',
       headRefOid: fields.head,
       autoMergeRequest: fields.autoMerge === true ? { mergeMethod: 'MERGE' } : null,
+      isDraft: fields.draft === true,
       assignees: (fields.assignees ?? []).map((login) => ({ login })),
       comments: (fields.comments ?? []).map((body) => ({ body })),
       title: fields.title ?? '',
