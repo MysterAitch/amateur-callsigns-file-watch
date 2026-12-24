@@ -72,6 +72,7 @@ Witnessed by (one row per dataset × event kind whose dates cluster in this wind
 | `licence-version-last-modified` | opendata | `2026-01-14` | 2026-01-14 | 2025-10-11 → 2025-10-30 | 89,792 | 96,155 | 93.4% | 2025-10-11 (78.3%), 2025-10-30 (10.9%) |
 | `licence-version-last-modified` | opendata | `2026-06-23` | 2026-06-23 | 2025-10-11 → 2025-10-30 | 90,189 | 105,332 | 85.6% | 2025-10-11 (72.5%), 2025-10-30 (10.5%) |
 | `licence-version-last-modified` | opendata | `2026-09-22` | 2026-09-22 | 2025-10-11 → 2025-10-30 | 85,604 | 105,319 | 81.3% | 2025-10-11 (68.7%), 2025-10-30 (10.3%) |
+| `licence-version-last-modified` | opendata | `2026-12-24` | 2026-12-24 | 2025-10-11 → 2025-10-30 | 78,359 | 105,889 | 74.0% | 2025-10-11 (63.4%), 2025-10-30 (8.6%) |
 
 ## Cross-vintage classification totals
 
@@ -86,12 +87,12 @@ kind is a non-observation, never "nothing happened".
 | `licence-original-start` | corroborated | 103,052 |
 | `licence-original-start` | revised-backward | 1 |
 | `licence-original-start` | revised-forward | 120 |
-| `licence-version-last-modified` | corroborated | 284,255 |
-| `licence-version-last-modified` | expected-progression | 18,979 |
+| `licence-version-last-modified` | corroborated | 380,195 |
+| `licence-version-last-modified` | expected-progression | 27,809 |
 | `licence-version-last-modified` | revised-backward | 5 |
-| `licence-version-original-start` | corroborated | 491,405 |
+| `licence-version-original-start` | corroborated | 596,171 |
 | `licence-version-original-start` | revised-backward | 41 |
-| `licence-version-original-start` | revised-forward | 502 |
+| `licence-version-original-start` | revised-forward | 512 |
 | `record-created` | corroborated | 478,182 |
 | `record-created` | revised-backward | 3 |
 | `record-created` | revised-forward | 3 |
@@ -190,14 +191,16 @@ exactly the revision material classified above.
 |---|---:|---:|---:|
 | `licence-issued` | 2 | 103,901 | 0 |
 | `licence-original-start` | 2 | 103,052 | 121 |
-| `licence-version-last-modified` | 2 | 3,267 | 646 |
-| `licence-version-last-modified` | 3 | 9,130 | 1,861 |
-| `licence-version-last-modified` | 4 | 78,112 | 14,336 |
-| `licence-version-original-start` | 2 | 6,195 | 3 |
-| `licence-version-original-start` | 3 | 2,383 | 32 |
-| `licence-version-original-start` | 4 | 12,089 | 25 |
-| `licence-version-original-start` | 5 | 9,884 | 93 |
-| `licence-version-original-start` | 6 | 80,568 | 366 |
+| `licence-version-last-modified` | 2 | 2,429 | 477 |
+| `licence-version-last-modified` | 3 | 1,889 | 524 |
+| `licence-version-last-modified` | 4 | 8,248 | 2,495 |
+| `licence-version-last-modified` | 5 | 71,437 | 20,575 |
+| `licence-version-original-start` | 2 | 5,222 | 2 |
+| `licence-version-original-start` | 3 | 2,435 | 30 |
+| `licence-version-original-start` | 4 | 3,175 | 15 |
+| `licence-version-original-start` | 5 | 10,930 | 58 |
+| `licence-version-original-start` | 6 | 9,824 | 56 |
+| `licence-version-original-start` | 7 | 80,240 | 368 |
 | `record-created` | 2 | 283 | 0 |
 | `record-created` | 3 | 3,340 | 0 |
 | `record-created` | 4 | 145,294 | 1 |

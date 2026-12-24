@@ -49,9 +49,9 @@ bookkeeping stamp, so this is "ever observed in a snapshot"). Dated
 allocation evidence is far sparser, and unevenly so — every figure states the
 dated coverage of the series it rests on.
 
-- Parsed core/2-format slots across all series: 163,242
-- …with allocation-time dated evidence: 126,464 (77.5%)
-- Dated-evidence ceiling (latest allocation day dating any series): 2026-09-09 — the boundary every rate and projection sits behind; allocation-dating columns are carried by disclosures of a bounded vintage range, so later issuance is largely undated here.
+- Parsed core/2-format slots across all series: 164,239
+- …with allocation-time dated evidence: 127,548 (77.7%)
+- Dated-evidence ceiling (latest allocation day dating any series): 2026-12-16 — the boundary every rate and projection sits behind; allocation-dating columns are carried by disclosures of a bounded vintage range, so later issuance is largely undated here.
 
 ## Per-series summary
 
@@ -64,25 +64,25 @@ slots as a share of the span between the first and last suffix.
 
 | series | level | status | population | dated | coverage | suffix range | fill | ρ | adjacent-monotonic |
 |---|---|---|---:|---:|---:|---|---:|---:|---:|
-| `M3` | Foundation | currently-issuing | 16,695 | 12,623 | 75.6% | `AAA`–`ZZZ` | 95.0% | 0.569 | 63.1% |
-| `M6` | Foundation | currently-issuing | 14,831 | 14,766 | 99.6% | `CB`–`ZZZ` | 81.5% | 0.246 | 58.7% |
-| `G0` | Full | currently-issuing | 14,233 | 10,396 | 73.0% | `DX`–`ZZZ` | 78.4% | 0.727 | 82.6% |
-| `G4` | Full | currently-issuing | 14,103 | 10,923 | 77.5% | `AL`–`ZZZ` | 77.3% | 0.594 | 73.2% |
-| `M7` | Foundation | currently-issuing | 14,081 | 13,958 | 99.1% | `AP`–`ZAK` | 80.1% | 0.273 | 59.1% |
+| `M3` | Foundation | currently-issuing | 16,695 | 12,650 | 75.8% | `AAA`–`ZZZ` | 95.0% | 0.564 | 63.0% |
+| `M6` | Foundation | currently-issuing | 14,904 | 14,839 | 99.6% | `CB`–`ZZZ` | 81.9% | 0.253 | 58.7% |
+| `M7` | Foundation | currently-issuing | 14,647 | 14,526 | 99.2% | `AP`–`ZAK` | 83.4% | 0.312 | 59.3% |
+| `G0` | Full | currently-issuing | 14,240 | 10,409 | 73.1% | `DX`–`ZZZ` | 78.5% | 0.725 | 82.5% |
+| `G4` | Full | currently-issuing | 14,115 | 10,941 | 77.5% | `AL`–`ZZZ` | 77.4% | 0.592 | 73.1% |
 | `20` | Intermediate | formerly-issued | 13,882 | 13,287 | 95.7% | `DR`–`ZZZ` | 76.5% | 0.150 | 56.7% |
-| `M0` | Full | currently-issuing | 13,103 | 11,425 | 87.2% | `BB`–`ZZZ` | 71.9% | 0.459 | 60.9% |
-| `G7` | Full | currently-issuing | 12,804 | 6,770 | 52.9% | `DX`–`ZZZ` | 70.5% | 0.578 | 75.6% |
-| `G3` | Full | currently-issuing | 9,358 | 6,643 | 71.0% | `AB`–`ZZZ` | 51.3% | -0.042 | 56.2% |
-| `G1` | Full | currently-issuing | 9,320 | 5,909 | 63.4% | `H`–`ZZY` | 51.0% | 0.464 | 74.1% |
-| `G6` | Full | currently-issuing | 8,416 | 5,820 | 69.2% | `AD`–`ZZZ` | 46.1% | 0.314 | 65.7% |
-| `G8` | Full | currently-issuing | 7,546 | 5,716 | 75.7% | `AA`–`ZZZ` | 41.3% | 0.271 | 60.4% |
-| `21` | Intermediate | formerly-issued | 6,210 | 2,137 | 34.4% | `GW`–`ZPR` | 34.9% | 0.559 | 73.2% |
-| `M1` | Full | currently-issuing | 4,584 | 2,780 | 60.6% | `KE`–`ZZY` | 25.5% | 0.663 | 74.8% |
-| `M9` | Intermediate | currently-issuing | 1,075 | 1,075 | 100.0% | `ACO`–`YZT` | 6.4% | 0.097 | 53.0% |
-| `M8` | Intermediate | currently-issuing | 931 | 931 | 100.0% | `PS`–`ZBW` | 5.4% | 0.184 | 55.7% |
-| `M5` | Full | currently-issuing | 924 | 482 | 52.2% | `AA`–`ZZZ` | 5.1% | 0.365 | 58.2% |
+| `M0` | Full | currently-issuing | 13,133 | 11,458 | 87.2% | `BB`–`ZZZ` | 72.1% | 0.457 | 60.8% |
+| `G7` | Full | currently-issuing | 12,807 | 6,786 | 53.0% | `DX`–`ZZZ` | 70.6% | 0.575 | 75.5% |
+| `G3` | Full | currently-issuing | 9,374 | 6,664 | 71.1% | `AB`–`ZZZ` | 51.4% | -0.045 | 56.1% |
+| `G1` | Full | currently-issuing | 9,329 | 5,927 | 63.5% | `H`–`ZZY` | 51.1% | 0.461 | 73.9% |
+| `G6` | Full | currently-issuing | 8,424 | 5,835 | 69.3% | `AD`–`ZZZ` | 46.2% | 0.311 | 65.6% |
+| `G8` | Full | currently-issuing | 7,552 | 5,725 | 75.8% | `AA`–`ZZZ` | 41.4% | 0.270 | 60.4% |
+| `21` | Intermediate | formerly-issued | 6,210 | 2,139 | 34.4% | `GW`–`ZPR` | 34.9% | 0.557 | 73.2% |
+| `M1` | Full | currently-issuing | 4,599 | 2,799 | 60.9% | `KE`–`ZZY` | 25.6% | 0.663 | 74.6% |
+| `M9` | Intermediate | currently-issuing | 1,203 | 1,203 | 100.0% | `ACO`–`YZT` | 7.1% | 0.090 | 52.4% |
+| `M8` | Intermediate | currently-issuing | 1,019 | 1,019 | 100.0% | `PS`–`ZBW` | 5.9% | 0.186 | 55.7% |
+| `M5` | Full | currently-issuing | 938 | 496 | 52.9% | `AA`–`ZZZ` | 5.1% | 0.367 | 58.2% |
 | `G2` | Full | formerly-issued | 599 | 320 | 53.4% | `AA`–`XYL` | 3.6% | -0.446 | 51.1% |
-| `G5` | Full | currently-issuing | 546 | 503 | 92.1% | `AT`–`YZI` | 3.1% | 0.321 | 48.6% |
+| `G5` | Full | currently-issuing | 568 | 525 | 92.4% | `AT`–`YZI` | 3.2% | 0.313 | 49.0% |
 | `M2` ⚠ | — | — | 1 | 0 | 0.0% | `IBX` | 100.0% | — | — |
 
 ⚠ series absent from `reference-data/prefix-formats.csv` — an unexpected primary locator is a finding in its own right.
@@ -107,25 +107,25 @@ order, not callsign-issuance order; the firm-issued share column is the flag.
 
 | series | dated slots | ρ | adjacent-monotonic | firm-issued share | reading |
 |---|---:|---:|---:|---:|---|
-| `M3` | 12,623 | 0.569 | 63.1% | 99.2% | weakly sequential |
-| `M6` | 14,766 | 0.246 | 58.7% | 99.2% | no clear order |
-| `G0` | 10,396 | 0.727 | 82.6% | 97.4% | broadly sequential |
-| `G4` | 10,923 | 0.594 | 73.2% | 97.3% | weakly sequential |
-| `M7` | 13,958 | 0.273 | 59.1% | 9.7% | no clear order |
+| `M3` | 12,650 | 0.564 | 63.0% | 99.0% | weakly sequential |
+| `M6` | 14,839 | 0.253 | 58.7% | 98.7% | no clear order |
+| `M7` | 14,526 | 0.312 | 59.3% | 9.3% | no clear order |
+| `G0` | 10,409 | 0.725 | 82.5% | 97.3% | broadly sequential |
+| `G4` | 10,941 | 0.592 | 73.1% | 97.2% | weakly sequential |
 | `20` | 13,287 | 0.150 | 56.7% | 78.5% | no clear order |
-| `M0` | 11,425 | 0.459 | 60.9% | 84.3% | weakly sequential |
-| `G7` | 6,770 | 0.578 | 75.6% | 96.1% | weakly sequential |
-| `G3` | 6,643 | -0.042 | 56.2% | 94.5% | no clear order |
-| `G1` | 5,909 | 0.464 | 74.1% | 94.0% | weakly sequential |
-| `G6` | 5,820 | 0.314 | 65.7% | 94.9% | no clear order |
-| `G8` | 5,716 | 0.271 | 60.4% | 94.8% | no clear order |
-| `21` | 2,137 | 0.559 | 73.2% | 92.0% | weakly sequential |
-| `M1` | 2,780 | 0.663 | 74.8% | 92.6% | weakly sequential |
-| `M9` | 1,075 | 0.097 | 53.0% | 0.0% | no clear order |
-| `M8` | 931 | 0.184 | 55.7% | 0.0% | no clear order |
-| `M5` | 482 | 0.365 | 58.2% | 73.0% | no clear order |
+| `M0` | 11,458 | 0.457 | 60.8% | 84.1% | weakly sequential |
+| `G7` | 6,786 | 0.575 | 75.5% | 95.8% | weakly sequential |
+| `G3` | 6,664 | -0.045 | 56.1% | 94.2% | no clear order |
+| `G1` | 5,927 | 0.461 | 73.9% | 93.8% | weakly sequential |
+| `G6` | 5,835 | 0.311 | 65.6% | 94.7% | no clear order |
+| `G8` | 5,725 | 0.270 | 60.4% | 94.7% | no clear order |
+| `21` | 2,139 | 0.557 | 73.2% | 91.9% | weakly sequential |
+| `M1` | 2,799 | 0.663 | 74.6% | 92.0% | weakly sequential |
+| `M9` | 1,203 | 0.090 | 52.4% | 0.0% | no clear order |
+| `M8` | 1,019 | 0.186 | 55.7% | 0.0% | no clear order |
+| `M5` | 496 | 0.367 | 58.2% | 71.0% | no clear order |
 | `G2` | 320 | -0.446 | 51.1% | 91.6% | reverse-ordered |
-| `G5` | 503 | 0.321 | 48.6% | 15.9% | no clear order |
+| `G5` | 525 | 0.313 | 49.0% | 15.2% | no clear order |
 
 ## Per-series detail
 
@@ -148,7 +148,7 @@ presence and is unaffected either way.
 
 ### `M3` — Foundation (currently-issuing)
 
-Population 16,695 slots, 12,623 dated (75.6% coverage: 12,527 firm-issued, 96 earliest-surviving only). Suffix range `AAA`–`ZZZ` (3-letter); span 17,576, fill 95.0%, largest unallocated run 343. Dated allocations 2002-01-01 → 2026-09-08.
+Population 16,695 slots, 12,650 dated (75.8% coverage: 12,527 firm-issued, 123 earliest-surviving only). Suffix range `AAA`–`ZZZ` (3-letter); span 17,576, fill 95.0%, largest unallocated run 343. Dated allocations 2002-01-01 → 2026-12-15.
 
 Dated issuance-rate curve (allocations per calendar year — [derived], sparse where the allocation-dating disclosures are sparse):
 
@@ -162,7 +162,7 @@ Dated issuance-rate curve (allocations per calendar year — [derived], sparse w
 | 2007 | 1,715 |
 | 2008 | 823 |
 | 2009 | 286 |
-| 2010 | 116 |
+| 2010 | 117 |
 | 2011 | 26 |
 | 2012 | 16 |
 | 2013 | 16 |
@@ -174,22 +174,22 @@ Dated issuance-rate curve (allocations per calendar year — [derived], sparse w
 | 2019 | 8 |
 | 2020 | 10 |
 | 2021 | 5 |
-| 2022 | 6 |
-| 2023 | 8 |
+| 2022 | 7 |
+| 2023 | 9 |
 | 2024 | 9 |
 | 2025 | 22 |
-| 2026 | 26 |
+| 2026 | 50 |
 
 Naive exhaustion projection ([inferred], extrapolation not prediction):
 
 - Current issuing suffix length: 3 letters — theoretical capacity 17,576 (26^3). Up to 1,466 suffixes of that length are forbidden for NEW issuance (many are long-standing allocations already counted in the population), further shrinking the usable remainder.
 - Slots observed at that length (snapshot presence): 16,695 — 95.0% of the space full; remaining under the model: 881.
-- Flat rate: 19.0 dated allocations/year (57 dated over 2024–2026).
-- **Naive projection: ~95.0% full with only 881 slots left — effectively exhausted; the remainder (much of it forbidden or unpopular suffixes) trickles out at 19.0/year.** Ofcom’s response to a full series is a new prefix (e.g. the M8/M9 intermediate series introduced October 2025).
+- Flat rate: 27.0 dated allocations/year (81 dated over 2024–2026).
+- **Naive projection: ~95.0% full with only 881 slots left — effectively exhausted; the remainder (much of it forbidden or unpopular suffixes) trickles out at 27.0/year.** Ofcom’s response to a full series is a new prefix (e.g. the M8/M9 intermediate series introduced October 2025).
 
 ### `M6` — Foundation (currently-issuing)
 
-Population 14,831 slots, 14,766 dated (99.6% coverage: 14,646 firm-issued, 120 earliest-surviving only). Suffix range `CB`–`ZZZ` (2, 3-letter); span 18,199, fill 81.5%, largest unallocated run 539. Dated allocations 2002-03-30 → 2026-09-05.
+Population 14,904 slots, 14,839 dated (99.6% coverage: 14,646 firm-issued, 193 earliest-surviving only). Suffix range `CB`–`ZZZ` (2, 3-letter); span 18,199, fill 81.9%, largest unallocated run 539. Dated allocations 2002-03-30 → 2026-12-16.
 
 Dated issuance-rate curve (allocations per calendar year — [derived], sparse where the allocation-dating disclosures are sparse):
 
@@ -209,21 +209,57 @@ Dated issuance-rate curve (allocations per calendar year — [derived], sparse w
 | 2018 | 953 |
 | 2019 | 1 |
 | 2020 | 3 |
-| 2021 | 1 |
+| 2021 | 2 |
 | 2024 | 2 |
 | 2025 | 25 |
-| 2026 | 81 |
+| 2026 | 153 |
 
 Naive exhaustion projection ([inferred], extrapolation not prediction):
 
 - Current issuing suffix length: 3 letters — theoretical capacity 17,576 (26^3). Up to 1,466 suffixes of that length are forbidden for NEW issuance (many are long-standing allocations already counted in the population), further shrinking the usable remainder.
-- Slots observed at that length (snapshot presence): 14,826 — 84.4% of the space full; remaining under the model: 2,750.
-- Flat rate: 36.0 dated allocations/year (108 dated over 2024–2026).
-- **Naive projection: ~76.4 years of capacity at that rate — a nominal run-out near 2102.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).
+- Slots observed at that length (snapshot presence): 14,899 — 84.8% of the space full; remaining under the model: 2,677.
+- Flat rate: 60.0 dated allocations/year (180 dated over 2024–2026).
+- **Naive projection: ~44.6 years of capacity at that rate — a nominal run-out near 2071.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).
+
+### `M7` — Foundation (currently-issuing)
+
+Population 14,647 slots, 14,526 dated (99.2% coverage: 1,357 firm-issued, 13,169 earliest-surviving only). Suffix range `AP`–`ZAK` (2, 3-letter); span 17,572, fill 83.4%, largest unallocated run 461. Dated allocations 2002-09-04 → 2026-12-16.
+
+Dated issuance-rate curve (allocations per calendar year — [derived], sparse where the allocation-dating disclosures are sparse):
+
+| year | dated allocations |
+|---|---:|
+| 2002 | 1 |
+| 2003 | 1 |
+| 2006 | 1 |
+| 2007 | 2 |
+| 2008 | 2 |
+| 2009 | 1 |
+| 2010 | 1 |
+| 2013 | 2 |
+| 2014 | 6 |
+| 2015 | 2 |
+| 2016 | 2 |
+| 2018 | 427 |
+| 2019 | 1,365 |
+| 2020 | 2,731 |
+| 2021 | 1,971 |
+| 2022 | 1,384 |
+| 2023 | 1,296 |
+| 2024 | 1,889 |
+| 2025 | 1,762 |
+| 2026 | 1,680 |
+
+Naive exhaustion projection ([inferred], extrapolation not prediction):
+
+- Current issuing suffix length: 3 letters — theoretical capacity 17,576 (26^3). Up to 1,466 suffixes of that length are forbidden for NEW issuance (many are long-standing allocations already counted in the population), further shrinking the usable remainder.
+- Slots observed at that length (snapshot presence): 14,644 — 83.3% of the space full; remaining under the model: 2,932.
+- Flat rate: 1777.0 dated allocations/year (5,331 dated over 2024–2026).
+- **Naive projection: ~1.6 years of capacity at that rate — a nominal run-out near 2028.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).
 
 ### `G0` — Full (currently-issuing)
 
-Population 14,233 slots, 10,396 dated (73.0% coverage: 10,126 firm-issued, 270 earliest-surviving only). Suffix range `DX`–`ZZZ` (2, 3-letter); span 18,151, fill 78.4%, largest unallocated run 676. Dated allocations 1970-08-27 → 2026-08-19.
+Population 14,240 slots, 10,409 dated (73.1% coverage: 10,126 firm-issued, 283 earliest-surviving only). Suffix range `DX`–`ZZZ` (2, 3-letter); span 18,151, fill 78.5%, largest unallocated run 676. Dated allocations 1970-08-27 → 2026-12-14.
 
 Dated issuance-rate curve (allocations per calendar year — [derived], sparse where the allocation-dating disclosures are sparse):
 
@@ -264,28 +300,28 @@ Dated issuance-rate curve (allocations per calendar year — [derived], sparse w
 | 2013 | 52 |
 | 2014 | 46 |
 | 2015 | 42 |
-| 2016 | 49 |
+| 2016 | 50 |
 | 2017 | 35 |
 | 2018 | 37 |
 | 2019 | 32 |
 | 2020 | 47 |
-| 2021 | 28 |
+| 2021 | 29 |
 | 2022 | 17 |
 | 2023 | 24 |
 | 2024 | 29 |
 | 2025 | 39 |
-| 2026 | 25 |
+| 2026 | 36 |
 
 Naive exhaustion projection ([inferred], extrapolation not prediction):
 
 - Current issuing suffix length: 3 letters — theoretical capacity 17,576 (26^3). Up to 1,466 suffixes of that length are forbidden for NEW issuance (many are long-standing allocations already counted in the population), further shrinking the usable remainder.
-- Slots observed at that length (snapshot presence): 14,231 — 81.0% of the space full; remaining under the model: 3,345.
-- Flat rate: 31.0 dated allocations/year (93 dated over 2024–2026).
-- **Naive projection: ~107.9 years of capacity at that rate — a nominal run-out near 2134.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).
+- Slots observed at that length (snapshot presence): 14,238 — 81.0% of the space full; remaining under the model: 3,338.
+- Flat rate: 34.7 dated allocations/year (104 dated over 2024–2026).
+- **Naive projection: ~96.3 years of capacity at that rate — a nominal run-out near 2122.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).
 
 ### `G4` — Full (currently-issuing)
 
-Population 14,103 slots, 10,923 dated (77.5% coverage: 10,630 firm-issued, 293 earliest-surviving only). Suffix range `AL`–`ZZZ` (2, 3-letter); span 18,241, fill 77.3%, largest unallocated run 677. Dated allocations 1903-05-03 → 2026-09-09.
+Population 14,115 slots, 10,941 dated (77.5% coverage: 10,630 firm-issued, 311 earliest-surviving only). Suffix range `AL`–`ZZZ` (2, 3-letter); span 18,241, fill 77.4%, largest unallocated run 677. Dated allocations 1903-05-03 → 2026-12-15.
 
 Dated issuance-rate curve (allocations per calendar year — [derived], sparse where the allocation-dating disclosures are sparse):
 
@@ -316,15 +352,15 @@ Dated issuance-rate curve (allocations per calendar year — [derived], sparse w
 | 1977 | 986 |
 | 1978 | 370 |
 | 1979 | 410 |
-| 1980 | 617 |
-| 1981 | 857 |
+| 1980 | 618 |
+| 1981 | 858 |
 | 1982 | 1,056 |
 | 1983 | 2,070 |
 | 1984 | 1,619 |
 | 1985 | 28 |
-| 1986 | 44 |
+| 1986 | 45 |
 | 1987 | 54 |
-| 1988 | 38 |
+| 1988 | 39 |
 | 1989 | 70 |
 | 1990 | 54 |
 | 1991 | 60 |
@@ -338,13 +374,13 @@ Dated issuance-rate curve (allocations per calendar year — [derived], sparse w
 | 1999 | 17 |
 | 2000 | 23 |
 | 2001 | 16 |
-| 2002 | 29 |
+| 2002 | 30 |
 | 2003 | 36 |
 | 2004 | 42 |
 | 2005 | 44 |
 | 2006 | 36 |
-| 2007 | 125 |
-| 2008 | 81 |
+| 2007 | 126 |
+| 2008 | 82 |
 | 2009 | 73 |
 | 2010 | 60 |
 | 2011 | 70 |
@@ -357,55 +393,19 @@ Dated issuance-rate curve (allocations per calendar year — [derived], sparse w
 | 2018 | 32 |
 | 2019 | 29 |
 | 2020 | 50 |
-| 2021 | 37 |
+| 2021 | 38 |
 | 2022 | 30 |
 | 2023 | 24 |
 | 2024 | 26 |
 | 2025 | 26 |
-| 2026 | 22 |
+| 2026 | 32 |
 
 Naive exhaustion projection ([inferred], extrapolation not prediction):
 
 - Current issuing suffix length: 3 letters — theoretical capacity 17,576 (26^3). Up to 1,466 suffixes of that length are forbidden for NEW issuance (many are long-standing allocations already counted in the population), further shrinking the usable remainder.
-- Slots observed at that length (snapshot presence): 14,046 — 79.9% of the space full; remaining under the model: 3,530.
-- Flat rate: 24.7 dated allocations/year (74 dated over 2024–2026).
-- **Naive projection: ~143.1 years of capacity at that rate — a nominal run-out near 2169.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).
-
-### `M7` — Foundation (currently-issuing)
-
-Population 14,081 slots, 13,958 dated (99.1% coverage: 1,357 firm-issued, 12,601 earliest-surviving only). Suffix range `AP`–`ZAK` (2, 3-letter); span 17,572, fill 80.1%, largest unallocated run 461. Dated allocations 2002-09-04 → 2026-09-09.
-
-Dated issuance-rate curve (allocations per calendar year — [derived], sparse where the allocation-dating disclosures are sparse):
-
-| year | dated allocations |
-|---|---:|
-| 2002 | 1 |
-| 2003 | 1 |
-| 2006 | 1 |
-| 2007 | 1 |
-| 2008 | 2 |
-| 2009 | 1 |
-| 2010 | 1 |
-| 2013 | 1 |
-| 2014 | 6 |
-| 2015 | 2 |
-| 2016 | 2 |
-| 2018 | 427 |
-| 2019 | 1,365 |
-| 2020 | 2,731 |
-| 2021 | 1,970 |
-| 2022 | 1,384 |
-| 2023 | 1,296 |
-| 2024 | 1,889 |
-| 2025 | 1,761 |
-| 2026 | 1,116 |
-
-Naive exhaustion projection ([inferred], extrapolation not prediction):
-
-- Current issuing suffix length: 3 letters — theoretical capacity 17,576 (26^3). Up to 1,466 suffixes of that length are forbidden for NEW issuance (many are long-standing allocations already counted in the population), further shrinking the usable remainder.
-- Slots observed at that length (snapshot presence): 14,078 — 80.1% of the space full; remaining under the model: 3,498.
-- Flat rate: 1588.7 dated allocations/year (4,766 dated over 2024–2026).
-- **Naive projection: ~2.2 years of capacity at that rate — a nominal run-out near 2028.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).
+- Slots observed at that length (snapshot presence): 14,058 — 80.0% of the space full; remaining under the model: 3,518.
+- Flat rate: 28.0 dated allocations/year (84 dated over 2024–2026).
+- **Naive projection: ~125.6 years of capacity at that rate — a nominal run-out near 2152.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).
 
 ### `20` — Intermediate (formerly-issued)
 
@@ -456,7 +456,7 @@ Naive exhaustion projection: not applicable — the series is not currently issu
 
 ### `M0` — Full (currently-issuing)
 
-Population 13,103 slots, 11,425 dated (87.2% coverage: 9,635 firm-issued, 1,790 earliest-surviving only). Suffix range `BB`–`ZZZ` (2, 3-letter); span 18,225, fill 71.9%, largest unallocated run 553. Dated allocations 1991-08-19 → 2026-09-05.
+Population 13,133 slots, 11,458 dated (87.2% coverage: 9,635 firm-issued, 1,823 earliest-surviving only). Suffix range `BB`–`ZZZ` (2, 3-letter); span 18,225, fill 72.1%, largest unallocated run 553. Dated allocations 1991-08-19 → 2026-12-14.
 
 Dated issuance-rate curve (allocations per calendar year — [derived], sparse where the allocation-dating disclosures are sparse):
 
@@ -494,18 +494,18 @@ Dated issuance-rate curve (allocations per calendar year — [derived], sparse w
 | 2023 | 207 |
 | 2024 | 223 |
 | 2025 | 203 |
-| 2026 | 68 |
+| 2026 | 101 |
 
 Naive exhaustion projection ([inferred], extrapolation not prediction):
 
 - Current issuing suffix length: 3 letters — theoretical capacity 17,576 (26^3). Up to 1,466 suffixes of that length are forbidden for NEW issuance (many are long-standing allocations already counted in the population), further shrinking the usable remainder.
-- Slots observed at that length (snapshot presence): 13,094 — 74.5% of the space full; remaining under the model: 4,482.
-- Flat rate: 164.7 dated allocations/year (494 dated over 2024–2026).
-- **Naive projection: ~27.2 years of capacity at that rate — a nominal run-out near 2053.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).
+- Slots observed at that length (snapshot presence): 13,124 — 74.7% of the space full; remaining under the model: 4,452.
+- Flat rate: 175.7 dated allocations/year (527 dated over 2024–2026).
+- **Naive projection: ~25.3 years of capacity at that rate — a nominal run-out near 2051.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).
 
 ### `G7` — Full (currently-issuing)
 
-Population 12,804 slots, 6,770 dated (52.9% coverage: 6,503 firm-issued, 267 earliest-surviving only). Suffix range `DX`–`ZZZ` (2, 3-letter); span 18,151, fill 70.5%, largest unallocated run 676. Dated allocations 1980-11-01 → 2026-09-07.
+Population 12,807 slots, 6,786 dated (53.0% coverage: 6,503 firm-issued, 283 earliest-surviving only). Suffix range `DX`–`ZZZ` (2, 3-letter); span 18,151, fill 70.6%, largest unallocated run 676. Dated allocations 1980-11-01 → 2026-12-14.
 
 Dated issuance-rate curve (allocations per calendar year — [derived], sparse where the allocation-dating disclosures are sparse):
 
@@ -552,18 +552,18 @@ Dated issuance-rate curve (allocations per calendar year — [derived], sparse w
 | 2023 | 24 |
 | 2024 | 31 |
 | 2025 | 30 |
-| 2026 | 19 |
+| 2026 | 35 |
 
 Naive exhaustion projection ([inferred], extrapolation not prediction):
 
 - Current issuing suffix length: 3 letters — theoretical capacity 17,576 (26^3). Up to 1,466 suffixes of that length are forbidden for NEW issuance (many are long-standing allocations already counted in the population), further shrinking the usable remainder.
-- Slots observed at that length (snapshot presence): 12,801 — 72.8% of the space full; remaining under the model: 4,775.
-- Flat rate: 26.7 dated allocations/year (80 dated over 2024–2026).
-- **Naive projection: ~179.1 years of capacity at that rate — a nominal run-out near 2205.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).
+- Slots observed at that length (snapshot presence): 12,804 — 72.8% of the space full; remaining under the model: 4,772.
+- Flat rate: 32.0 dated allocations/year (96 dated over 2024–2026).
+- **Naive projection: ~149.1 years of capacity at that rate — a nominal run-out near 2175.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).
 
 ### `G3` — Full (currently-issuing)
 
-Population 9,358 slots, 6,643 dated (71.0% coverage: 6,275 firm-issued, 368 earliest-surviving only). Suffix range `AB`–`ZZZ` (2, 3-letter); span 18,251, fill 51.3%, largest unallocated run 676. Dated allocations 1920-03-03 → 2026-09-05.
+Population 9,374 slots, 6,664 dated (71.1% coverage: 6,275 firm-issued, 389 earliest-surviving only). Suffix range `AB`–`ZZZ` (2, 3-letter); span 18,251, fill 51.4%, largest unallocated run 676. Dated allocations 1920-03-03 → 2026-12-10.
 
 Dated issuance-rate curve (allocations per calendar year — [derived], sparse where the allocation-dating disclosures are sparse):
 
@@ -605,7 +605,7 @@ Dated issuance-rate curve (allocations per calendar year — [derived], sparse w
 | 1974 | 12 |
 | 1975 | 9 |
 | 1976 | 22 |
-| 1977 | 1,612 |
+| 1977 | 1,613 |
 | 1978 | 36 |
 | 1979 | 42 |
 | 1980 | 57 |
@@ -621,9 +621,9 @@ Dated issuance-rate curve (allocations per calendar year — [derived], sparse w
 | 1990 | 44 |
 | 1991 | 51 |
 | 1992 | 40 |
-| 1993 | 35 |
+| 1993 | 36 |
 | 1994 | 31 |
-| 1995 | 16 |
+| 1995 | 17 |
 | 1996 | 25 |
 | 1997 | 19 |
 | 1998 | 16 |
@@ -647,25 +647,25 @@ Dated issuance-rate curve (allocations per calendar year — [derived], sparse w
 | 2016 | 29 |
 | 2017 | 26 |
 | 2018 | 26 |
-| 2019 | 22 |
+| 2019 | 23 |
 | 2020 | 16 |
 | 2021 | 24 |
-| 2022 | 18 |
+| 2022 | 20 |
 | 2023 | 20 |
 | 2024 | 23 |
 | 2025 | 44 |
-| 2026 | 40 |
+| 2026 | 55 |
 
 Naive exhaustion projection ([inferred], extrapolation not prediction):
 
 - Current issuing suffix length: 3 letters — theoretical capacity 17,576 (26^3). Up to 1,466 suffixes of that length are forbidden for NEW issuance (many are long-standing allocations already counted in the population), further shrinking the usable remainder.
-- Slots observed at that length (snapshot presence): 9,284 — 52.8% of the space full; remaining under the model: 8,292.
-- Flat rate: 35.7 dated allocations/year (107 dated over 2024–2026).
-- **Naive projection: ~232.5 years of capacity at that rate — a nominal run-out near 2258.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).
+- Slots observed at that length (snapshot presence): 9,300 — 52.9% of the space full; remaining under the model: 8,276.
+- Flat rate: 40.7 dated allocations/year (122 dated over 2024–2026).
+- **Naive projection: ~203.5 years of capacity at that rate — a nominal run-out near 2230.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).
 
 ### `G1` — Full (currently-issuing)
 
-Population 9,320 slots, 5,909 dated (63.4% coverage: 5,557 firm-issued, 352 earliest-surviving only). Suffix range `H`–`ZZY` (1, 2, 3-letter); span 18,270, fill 51.0%, largest unallocated run 676. Dated allocations 1965-07-16 → 2026-09-09.
+Population 9,329 slots, 5,927 dated (63.5% coverage: 5,557 firm-issued, 370 earliest-surviving only). Suffix range `H`–`ZZY` (1, 2, 3-letter); span 18,270, fill 51.1%, largest unallocated run 676. Dated allocations 1965-07-16 → 2026-12-10.
 
 Dated issuance-rate curve (allocations per calendar year — [derived], sparse where the allocation-dating disclosures are sparse):
 
@@ -674,7 +674,7 @@ Dated issuance-rate curve (allocations per calendar year — [derived], sparse w
 | 1965 | 1 |
 | 1982 | 5 |
 | 1983 | 457 |
-| 1984 | 1,258 |
+| 1984 | 1,259 |
 | 1985 | 994 |
 | 1986 | 792 |
 | 1987 | 666 |
@@ -708,7 +708,7 @@ Dated issuance-rate curve (allocations per calendar year — [derived], sparse w
 | 2015 | 51 |
 | 2016 | 53 |
 | 2017 | 33 |
-| 2018 | 47 |
+| 2018 | 48 |
 | 2019 | 43 |
 | 2020 | 58 |
 | 2021 | 46 |
@@ -716,18 +716,18 @@ Dated issuance-rate curve (allocations per calendar year — [derived], sparse w
 | 2023 | 32 |
 | 2024 | 37 |
 | 2025 | 39 |
-| 2026 | 29 |
+| 2026 | 45 |
 
 Naive exhaustion projection ([inferred], extrapolation not prediction):
 
 - Current issuing suffix length: 3 letters — theoretical capacity 17,576 (26^3). Up to 1,466 suffixes of that length are forbidden for NEW issuance (many are long-standing allocations already counted in the population), further shrinking the usable remainder.
-- Slots observed at that length (snapshot presence): 9,315 — 53.0% of the space full; remaining under the model: 8,261.
-- Flat rate: 35.0 dated allocations/year (105 dated over 2024–2026).
-- **Naive projection: ~236.0 years of capacity at that rate — a nominal run-out near 2262.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).
+- Slots observed at that length (snapshot presence): 9,324 — 53.0% of the space full; remaining under the model: 8,252.
+- Flat rate: 40.3 dated allocations/year (121 dated over 2024–2026).
+- **Naive projection: ~204.6 years of capacity at that rate — a nominal run-out near 2231.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).
 
 ### `G6` — Full (currently-issuing)
 
-Population 8,416 slots, 5,820 dated (69.2% coverage: 5,524 firm-issued, 296 earliest-surviving only). Suffix range `AD`–`ZZZ` (2, 3-letter); span 18,249, fill 46.1%, largest unallocated run 679. Dated allocations 1904-02-16 → 2026-09-09.
+Population 8,424 slots, 5,835 dated (69.3% coverage: 5,524 firm-issued, 311 earliest-surviving only). Suffix range `AD`–`ZZZ` (2, 3-letter); span 18,249, fill 46.2%, largest unallocated run 679. Dated allocations 1904-02-16 → 2026-12-10.
 
 Dated issuance-rate curve (allocations per calendar year — [derived], sparse where the allocation-dating disclosures are sparse):
 
@@ -753,7 +753,7 @@ Dated issuance-rate curve (allocations per calendar year — [derived], sparse w
 | 1987 | 47 |
 | 1988 | 47 |
 | 1989 | 51 |
-| 1990 | 62 |
+| 1990 | 63 |
 | 1991 | 68 |
 | 1992 | 56 |
 | 1993 | 68 |
@@ -773,34 +773,34 @@ Dated issuance-rate curve (allocations per calendar year — [derived], sparse w
 | 2007 | 111 |
 | 2008 | 88 |
 | 2009 | 60 |
-| 2010 | 66 |
+| 2010 | 67 |
 | 2011 | 56 |
 | 2012 | 47 |
 | 2013 | 44 |
 | 2014 | 54 |
 | 2015 | 55 |
-| 2016 | 65 |
+| 2016 | 66 |
 | 2017 | 42 |
 | 2018 | 57 |
 | 2019 | 48 |
 | 2020 | 53 |
 | 2021 | 46 |
-| 2022 | 38 |
+| 2022 | 39 |
 | 2023 | 23 |
 | 2024 | 34 |
 | 2025 | 27 |
-| 2026 | 26 |
+| 2026 | 37 |
 
 Naive exhaustion projection ([inferred], extrapolation not prediction):
 
 - Current issuing suffix length: 3 letters — theoretical capacity 17,576 (26^3). Up to 1,466 suffixes of that length are forbidden for NEW issuance (many are long-standing allocations already counted in the population), further shrinking the usable remainder.
-- Slots observed at that length (snapshot presence): 8,357 — 47.5% of the space full; remaining under the model: 9,219.
-- Flat rate: 29.0 dated allocations/year (87 dated over 2024–2026).
-- **Naive projection: ~317.9 years of capacity at that rate — a nominal run-out near 2344.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).
+- Slots observed at that length (snapshot presence): 8,365 — 47.6% of the space full; remaining under the model: 9,211.
+- Flat rate: 32.7 dated allocations/year (98 dated over 2024–2026).
+- **Naive projection: ~282.0 years of capacity at that rate — a nominal run-out near 2308.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).
 
 ### `G8` — Full (currently-issuing)
 
-Population 7,546 slots, 5,716 dated (75.7% coverage: 5,421 firm-issued, 295 earliest-surviving only). Suffix range `AA`–`ZZZ` (2, 3-letter); span 18,252, fill 41.3%, largest unallocated run 678. Dated allocations 1904-02-04 → 2026-09-04.
+Population 7,552 slots, 5,725 dated (75.8% coverage: 5,421 firm-issued, 304 earliest-surviving only). Suffix range `AA`–`ZZZ` (2, 3-letter); span 18,252, fill 41.4%, largest unallocated run 678. Dated allocations 1904-02-04 → 2026-12-14.
 
 Dated issuance-rate curve (allocations per calendar year — [derived], sparse where the allocation-dating disclosures are sparse):
 
@@ -873,18 +873,18 @@ Dated issuance-rate curve (allocations per calendar year — [derived], sparse w
 | 2023 | 34 |
 | 2024 | 43 |
 | 2025 | 27 |
-| 2026 | 32 |
+| 2026 | 41 |
 
 Naive exhaustion projection ([inferred], extrapolation not prediction):
 
 - Current issuing suffix length: 3 letters — theoretical capacity 17,576 (26^3). Up to 1,466 suffixes of that length are forbidden for NEW issuance (many are long-standing allocations already counted in the population), further shrinking the usable remainder.
-- Slots observed at that length (snapshot presence): 7,485 — 42.6% of the space full; remaining under the model: 10,091.
-- Flat rate: 34.0 dated allocations/year (102 dated over 2024–2026).
-- **Naive projection: ~296.8 years of capacity at that rate — a nominal run-out near 2323.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).
+- Slots observed at that length (snapshot presence): 7,491 — 42.6% of the space full; remaining under the model: 10,085.
+- Flat rate: 37.0 dated allocations/year (111 dated over 2024–2026).
+- **Naive projection: ~272.6 years of capacity at that rate — a nominal run-out near 2299.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).
 
 ### `21` — Intermediate (formerly-issued)
 
-Population 6,210 slots, 2,137 dated (34.4% coverage: 1,965 firm-issued, 172 earliest-surviving only). Suffix range `GW`–`ZPR` (2, 3-letter); span 17,806, fill 34.9%, largest unallocated run 685. Dated allocations 1955-10-23 → 2026-07-08.
+Population 6,210 slots, 2,139 dated (34.4% coverage: 1,965 firm-issued, 174 earliest-surviving only). Suffix range `GW`–`ZPR` (2, 3-letter); span 17,806, fill 34.9%, largest unallocated run 685. Dated allocations 1955-10-23 → 2026-11-23.
 
 Dated issuance-rate curve (allocations per calendar year — [derived], sparse where the allocation-dating disclosures are sparse):
 
@@ -926,13 +926,13 @@ Dated issuance-rate curve (allocations per calendar year — [derived], sparse w
 | 2023 | 16 |
 | 2024 | 20 |
 | 2025 | 21 |
-| 2026 | 2 |
+| 2026 | 4 |
 
 Naive exhaustion projection: not applicable — the series is not currently issuing.
 
 ### `M1` — Full (currently-issuing)
 
-Population 4,584 slots, 2,780 dated (60.6% coverage: 2,575 firm-issued, 205 earliest-surviving only). Suffix range `KE`–`ZZY` (2, 3-letter); span 17,987, fill 25.5%, largest unallocated run 725. Dated allocations 1992-08-08 → 2026-09-08.
+Population 4,599 slots, 2,799 dated (60.9% coverage: 2,575 firm-issued, 224 earliest-surviving only). Suffix range `KE`–`ZZY` (2, 3-letter); span 17,987, fill 25.6%, largest unallocated run 725. Dated allocations 1992-08-08 → 2026-12-10.
 
 Dated issuance-rate curve (allocations per calendar year — [derived], sparse where the allocation-dating disclosures are sparse):
 
@@ -969,18 +969,18 @@ Dated issuance-rate curve (allocations per calendar year — [derived], sparse w
 | 2023 | 13 |
 | 2024 | 29 |
 | 2025 | 33 |
-| 2026 | 54 |
+| 2026 | 73 |
 
 Naive exhaustion projection ([inferred], extrapolation not prediction):
 
 - Current issuing suffix length: 3 letters — theoretical capacity 17,576 (26^3). Up to 1,466 suffixes of that length are forbidden for NEW issuance (many are long-standing allocations already counted in the population), further shrinking the usable remainder.
-- Slots observed at that length (snapshot presence): 4,583 — 26.1% of the space full; remaining under the model: 12,993.
-- Flat rate: 38.7 dated allocations/year (116 dated over 2024–2026).
-- **Naive projection: ~336.0 years of capacity at that rate — a nominal run-out near 2362.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).
+- Slots observed at that length (snapshot presence): 4,598 — 26.2% of the space full; remaining under the model: 12,978.
+- Flat rate: 45.0 dated allocations/year (135 dated over 2024–2026).
+- **Naive projection: ~288.4 years of capacity at that rate — a nominal run-out near 2314.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).
 
 ### `M9` — Intermediate (currently-issuing)
 
-Population 1,075 slots, 1,075 dated (100.0% coverage: 0 firm-issued, 1,075 earliest-surviving only). Suffix range `ACO`–`YZT` (3-letter); span 16,828, fill 6.4%, largest unallocated run 691. Dated allocations 1991-07-26 → 2026-09-09.
+Population 1,203 slots, 1,203 dated (100.0% coverage: 0 firm-issued, 1,203 earliest-surviving only). Suffix range `ACO`–`YZT` (3-letter); span 16,828, fill 7.1%, largest unallocated run 691. Dated allocations 1991-07-26 → 2026-12-16.
 
 Dated issuance-rate curve (allocations per calendar year — [derived], sparse where the allocation-dating disclosures are sparse):
 
@@ -988,44 +988,89 @@ Dated issuance-rate curve (allocations per calendar year — [derived], sparse w
 |---|---:|
 | 1991 | 2 |
 | 1992 | 4 |
-| 1993 | 5 |
+| 1993 | 6 |
 | 1994 | 5 |
 | 1995 | 6 |
 | 1996 | 4 |
 | 1997 | 3 |
-| 1998 | 7 |
+| 1998 | 9 |
 | 1999 | 5 |
 | 2000 | 10 |
 | 2001 | 5 |
 | 2002 | 7 |
 | 2003 | 11 |
-| 2004 | 10 |
-| 2005 | 15 |
-| 2006 | 14 |
+| 2004 | 11 |
+| 2005 | 17 |
+| 2006 | 15 |
 | 2007 | 18 |
-| 2008 | 16 |
-| 2009 | 22 |
-| 2010 | 18 |
-| 2011 | 20 |
-| 2012 | 10 |
-| 2013 | 30 |
-| 2014 | 34 |
-| 2015 | 29 |
+| 2008 | 20 |
+| 2009 | 23 |
+| 2010 | 19 |
+| 2011 | 23 |
+| 2012 | 11 |
+| 2013 | 33 |
+| 2014 | 36 |
+| 2015 | 31 |
 | 2016 | 24 |
-| 2017 | 22 |
+| 2017 | 26 |
 | 2018 | 40 |
-| 2019 | 57 |
-| 2020 | 58 |
-| 2021 | 49 |
-| 2022 | 45 |
-| 2023 | 51 |
-| 2024 | 77 |
-| 2025 | 141 |
-| 2026 | 201 |
+| 2019 | 59 |
+| 2020 | 60 |
+| 2021 | 51 |
+| 2022 | 48 |
+| 2023 | 52 |
+| 2024 | 81 |
+| 2025 | 144 |
+| 2026 | 284 |
 
 Naive exhaustion projection ([inferred], extrapolation not prediction):
 
 - Current issuing suffix length: 3 letters — theoretical capacity 17,576 (26^3). Up to 1,466 suffixes of that length are forbidden for NEW issuance (many are long-standing allocations already counted in the population), further shrinking the usable remainder.
-- Slots observed at that length (snapshot presence): 1,075 — 6.1% of the space full; remaining under the model: 16,501.
-- Flat rate: 139.7 dated allocations/year (419 dated over 2024–2026).
-- **Naive projection: ~118.1 years of capacity at that rate — a nominal run-out near 2144.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).
+- Slots observed at that length (snapshot presence): 1,203 — 6.8% of the space full; remaining under the model: 16,373.
+- Flat rate: 169.7 dated allocations/year (509 dated over 2024–2026).
+- **Naive projection: ~96.5 years of capacity at that rate — a nominal run-out near 2123.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).
+
+### `M8` — Intermediate (currently-issuing)
+
+Population 1,019 slots, 1,019 dated (100.0% coverage: 0 firm-issued, 1,019 earliest-surviving only). Suffix range `PS`–`ZBW` (2, 3-letter); span 17,217, fill 5.9%, largest unallocated run 686. Dated allocations 1996-04-26 → 2026-12-15.
+
+Dated issuance-rate curve (allocations per calendar year — [derived], sparse where the allocation-dating disclosures are sparse):
+
+| year | dated allocations |
+|---|---:|
+| 1996 | 1 |
+| 1997 | 1 |
+| 2000 | 3 |
+| 2001 | 1 |
+| 2002 | 2 |
+| 2003 | 3 |
+| 2004 | 17 |
+| 2005 | 26 |
+| 2006 | 19 |
+| 2007 | 25 |
+| 2008 | 27 |
+| 2009 | 29 |
+| 2010 | 32 |
+| 2011 | 31 |
+| 2012 | 25 |
+| 2013 | 28 |
+| 2014 | 39 |
+| 2015 | 57 |
+| 2016 | 47 |
+| 2017 | 54 |
+| 2018 | 61 |
+| 2019 | 78 |
+| 2020 | 56 |
+| 2021 | 66 |
+| 2022 | 46 |
+| 2023 | 38 |
+| 2024 | 48 |
+| 2025 | 64 |
+| 2026 | 95 |
+
+Naive exhaustion projection ([inferred], extrapolation not prediction):
+
+- Current issuing suffix length: 3 letters — theoretical capacity 17,576 (26^3). Up to 1,466 suffixes of that length are forbidden for NEW issuance (many are long-standing allocations already counted in the population), further shrinking the usable remainder.
+- Slots observed at that length (snapshot presence): 1,018 — 5.8% of the space full; remaining under the model: 16,558.
+- Flat rate: 69.0 dated allocations/year (207 dated over 2024–2026).
+- **Naive projection: ~240.0 years of capacity at that rate — a nominal run-out near 2266.** Extrapolation, not prediction: it holds the flat rate fixed, ignores forbidden-suffix scatter and non-sequential issuance, and runs off dated evidence ending 2026 (the register has issued callsigns since, uncounted here).

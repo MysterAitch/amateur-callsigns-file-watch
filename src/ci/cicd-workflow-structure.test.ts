@@ -371,6 +371,15 @@ describe('cicd.yaml structure', { tags: ['unit'] }, () => {
     expect(block, 'the root discovery build step is missing').toContain(
       'node src/ci/build-root-discovery.ts _site https://mysteraitch.github.io/amateur-callsigns-file-watch',
     );
+    // The step also stamps each page's robots meta, so it needs the pages in
+    // place, and stamping after the upload would leave every page noindex.
+    const discovery = block.indexOf('node src/ci/build-root-discovery.ts');
+    const pages = block.indexOf('cp site/v1/*.html');
+    expect(pages, 'the v1 copy step is missing').toBeGreaterThan(-1);
+    expect(discovery, 'root discovery runs before the v1 pages reach the root').toBeGreaterThan(pages);
+    const upload = block.indexOf('actions/upload-pages-artifact@');
+    expect(upload, 'the Pages upload step is missing').toBeGreaterThan(-1);
+    expect(discovery, 'root discovery runs after the site has been uploaded').toBeLessThan(upload);
   });
 
   it('BuildCaches_UseTheTestExcludingClosureHash_NotBareHashFiles', () => {

@@ -16,6 +16,7 @@ import {
 } from './timeline-sections.js';
 import { V1_COPY } from './copy.js';
 import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
+import { expectPinnedMarkup } from '../../src/testing/pinned-markup.ts';
 
 // The v1 timeline (issues #932, #965): the event-time histograms, cumulative
 // table and year scrubber. Event time leads — each bar counts dated events the
@@ -201,6 +202,20 @@ describe('v1 timeline — the no-JS baseline', { tags: ['ui'] }, () => {
     const enhanced = serveEnhanced(makeData());
     expect(enhanced.querySelector('#timeline-scrubber input[type=range]')).not.toBeNull();
     expect(enhanced.querySelector('#tl-readout')?.innerHTML).toBe(servedReadout);
+  });
+
+  it('Timeline_AsServed_IsByteForByteItsPinnedMarkup', () => {
+    expectPinnedMarkup('timeline-served', serveStatic(makeData()).outerHTML);
+  });
+
+  it('Timeline_AsServedWithAnEmptyCorpus_IsByteForByteItsPinnedMarkup', () => {
+    expectPinnedMarkup('timeline-served-empty', serveStatic(makeData({ kinds: [], buckets: [], histograms: {}, totals: {}, caveats: [] })).outerHTML);
+  });
+
+  it('Timeline_AfterItsScriptRuns_IsByteForByteItsPinnedMarkup', () => {
+    // The slider and its readout are built only in the browser, so the build's
+    // comparison of served pages never sees them.
+    expectPinnedMarkup('timeline-enhanced', serveEnhanced(makeData()).outerHTML);
   });
 });
 

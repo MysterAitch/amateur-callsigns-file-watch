@@ -14,6 +14,7 @@ import { V1_COPY } from './copy.js';
 import { RECORD_FACTS } from './record-facts.js';
 import { neutraliseDisallowedScheme } from './safe-url.js';
 import * as chip from './chip.js';
+import { el } from './el.js';
 
 // ---------------------------------------------------------------------------
 // SHARED-MODULE DEPLOY BASE, in one place.
@@ -25,21 +26,6 @@ import * as chip from './chip.js';
 // v1 pages sit at. This constant is that base ('' = the page's own directory);
 // the tests override it to point at a fixture tree.
 export const SHARED_MODULE_BASE = '';
-
-// ---------------------------------------------------------------------------
-// DOM helpers (the page-module idiom: textContent everywhere; never innerHTML).
-
-/**
- * @param {string} tag
- * @param {string | null} [cls]
- * @param {string | null} [txt]
- */
-const el = (tag, cls, txt) => {
-  const node = document.createElement(tag);
-  if (cls) node.className = cls;
-  if (txt != null) node.textContent = txt;
-  return node;
-};
 
 // The journeys the v1 surface offers, in order — every one a page v1 serves at
 // the root. Unmigrated destinations are deliberately absent.
@@ -80,13 +66,13 @@ function journeys() {
  * @returns {HTMLElement}
  */
 export function renderSiteBar(currentJourney, facts = RECORD_FACTS) {
-  const bar = el('header', 'sitebar');
+  const bar = el('header', { class: 'sitebar' });
   bar.setAttribute('role', 'banner');
-  const wrap = el('div', 'wrap');
+  const wrap = el('div', { class: 'wrap' });
 
   // Identity strip.
-  const top = el('div', 'topbar');
-  top.appendChild(el('span', 'id', V1_COPY.brand.id));
+  const top = el('div', { class: 'topbar' });
+  top.appendChild(el('span', { class: 'id' }, V1_COPY.brand.id));
   top.appendChild(el('span', null, V1_COPY.brand.tagline));
   if (facts !== null) {
     top.appendChild(chip.renderStatic(facts));
@@ -94,11 +80,11 @@ export function renderSiteBar(currentJourney, facts = RECORD_FACTS) {
   wrap.appendChild(top);
 
   // Journey nav (only the migrated journeys).
-  const nav = el('nav', 'journeys');
+  const nav = el('nav', { class: 'journeys' });
   nav.setAttribute('aria-label', 'Journeys');
   const list = journeys();
   list.forEach((jr, i) => {
-    if (i > 0) nav.appendChild(el('span', 'sep', '·'));
+    if (i > 0) nav.appendChild(el('span', { class: 'sep' }, '·'));
     const a = el('a', null, jr.label);
     a.setAttribute('href', neutraliseDisallowedScheme(jr.href));
     if (jr.id === currentJourney) a.setAttribute('aria-current', 'page');
@@ -118,10 +104,10 @@ export function renderSiteBar(currentJourney, facts = RECORD_FACTS) {
  * @returns {HTMLElement}
  */
 export function renderBreadcrumb(crumbs) {
-  const nav = el('nav', 'crumbs');
+  const nav = el('nav', { class: 'crumbs' });
   nav.setAttribute('aria-label', 'Breadcrumb');
   crumbs.forEach((crumb, i) => {
-    if (i > 0) nav.appendChild(el('span', 'arw', '→'));
+    if (i > 0) nav.appendChild(el('span', { class: 'arw' }, '→'));
     const last = i === crumbs.length - 1;
     if (crumb.href !== undefined && !last) {
       const a = el('a', null, crumb.label);
@@ -139,10 +125,10 @@ export function renderBreadcrumb(crumbs) {
 
 /** @returns {HTMLElement} */
 export function renderFooter() {
-  const foot = el('footer', 'sitefoot');
+  const foot = el('footer', { class: 'sitefoot' });
   foot.setAttribute('role', 'contentinfo');
-  const wrap = el('div', 'wrap');
-  const prov = el('p', 'foot-prov');
+  const wrap = el('div', { class: 'wrap' });
+  const prov = el('p', { class: 'foot-prov' });
   prov.append(`${V1_COPY.brand.id} · ${V1_COPY.brand.tagline}`);
   prov.appendChild(el('br'));
   prov.append(`${V1_COPY.footer.provenance} · ${V1_COPY.footer.notAffiliated}`);
