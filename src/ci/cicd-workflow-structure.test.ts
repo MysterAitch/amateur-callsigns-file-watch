@@ -80,6 +80,16 @@ function importClosure(entryFile: string): string[] {
   return [...seen].map(f => path.relative(process.cwd(), f).split(path.sep).join('/')).sort();
 }
 
+// What golden-master runs to regenerate the reports: the script it shares with
+// the data sweep (data-sweep-workflow-structure.test.ts holds the sharing).
+// Throws where the job no longer calls it, so a test reading the script cannot
+// pass over a job that has stopped using it.
+function goldenMasterRegeneration(): string {
+  const call = 'bash .github/scripts/regenerate-reports.sh';
+  if (!jobBlock(workflow(), 'golden-master').includes(call)) throw new Error(`golden-master no longer runs "${call}"`);
+  return fs.readFileSync(path.join(process.cwd(), '.github', 'scripts', 'regenerate-reports.sh'), 'utf8').replace(/\r\n/g, '\n');
+}
+
 // The space-separated closure-hash `paths:` list declared inside a job block.
 function closurePathsIn(block: string): string[] {
   const m = block.match(/uses: \.\/\.github\/actions\/closure-hash\n\s+with:\n\s+paths: ([^\n]+)/);
@@ -248,7 +258,7 @@ describe('cicd.yaml structure', { tags: ['unit'] }, () => {
     // derived entry files from the ledger projection - the same input path
     // the scheduled report sweep runs, and the only complete one once a
     // publication newer than the frozen committed baseline exists.
-    const block = jobBlock(workflow(), 'golden-master');
+    const block = goldenMasterRegeneration();
     const projectionBuild = block.indexOf('node src/v2/build-builder-projection.ts "$RUNNER_TEMP/builder-projection"');
     const sweep = block.indexOf('BUILDER_PROJECTION_DIR="$RUNNER_TEMP/builder-projection" npm run reports:sweep');
     expect(projectionBuild, 'golden-master no longer builds the projection before the report sweep').toBeGreaterThan(-1);
@@ -265,12 +275,32 @@ describe('cicd.yaml structure', { tags: ['unit'] }, () => {
     // Parquet before the sweep, and set CLAIMS_PARQUET on the sweep so the folds
     // consult it (deployClaimsSource) instead of re-materialising per fold. Losing
     // either half reinstates the spill exhaustion on every dependency-bump cache miss.
-    const block = jobBlock(workflow(), 'golden-master');
+    const block = goldenMasterRegeneration();
     const parquetBuild = block.indexOf('node src/v2/build-ledger-db.ts "$RUNNER_TEMP/claims.parquet" --parquet-only');
     const sweep = block.indexOf('CLAIMS_PARQUET="$RUNNER_TEMP/claims.parquet" BUILDER_PROJECTION_DIR="$RUNNER_TEMP/builder-projection" npm run reports:sweep');
     expect(parquetBuild, 'golden-master no longer builds the shared claim-ledger Parquet before the sweep - folds would re-materialise the ledger and spill (#987)').toBeGreaterThan(-1);
     expect(sweep, 'golden-master runs the report sweep without CLAIMS_PARQUET - the folds would re-materialise the multi-GB ledger per fold instead of reading the shared Parquet (#987)').toBeGreaterThan(-1);
     expect(sweep, 'the shared Parquet is built AFTER the sweep that must read it').toBeGreaterThan(parquetBuild);
+  });
+
+  it('GoldenMaster_ComparesTheWholeReportsTree_SoAStrayOrUncommittedReportIsDrift', () => {
+    // reports/ is a path the data sweep may auto-merge (issue #1091), and this
+    // comparison is what makes that safe, so it has to see every difference.
+    // `git diff` alone lists no untracked file - a report the regeneration
+    // wrote that nobody committed - and a regeneration written over the
+    // committed tree leaves in place a committed file it does not write. The
+    // regeneration therefore starts from an emptied reports/ and the result
+    // is compared with `git status`.
+    const block = jobBlock(workflow(), 'golden-master');
+    const regeneration = goldenMasterRegeneration();
+    const emptied = regeneration.indexOf('\nrm -rf reports\n');
+    expect(emptied, 'the regeneration no longer starts from an emptied reports/').toBeGreaterThan(-1);
+    expect(regeneration.indexOf('npm run reports:sweep'), 'reports/ is emptied after the sweep has written it').toBeGreaterThan(emptied);
+    expect(block, 'the drift check no longer sees untracked reports').toContain('if [ -n "$(git status --porcelain --untracked-files=all -- reports/)" ]; then');
+    expect(block, 'the drift check is decided by git diff, which lists no untracked file').not.toMatch(/if ! git diff --quiet -- reports\//);
+    // A change to the script changes what is regenerated, so it is part of
+    // what the regeneration cache is keyed on.
+    expect(closurePathsIn(block), 'the regeneration script is not in the golden-master cache key').toContain('.github/scripts/regenerate-reports.sh');
   });
 
   it('DataValidation_StaysOnTheCommittedArchive_NoProjectionSwitch', () => {
