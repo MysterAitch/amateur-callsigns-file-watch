@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { ESLint } from 'eslint';
 
 // The asserted-JSON.parse ban, exercised rather than read.
@@ -27,6 +27,10 @@ const TREES = [
 const REPORTED_LINES = [1, 2];
 
 async function bannedLines(filePath: string): Promise<number[]> {
+  // With CI set, the parser assumes one lint run over files on disk,
+  // and for a `project`-configured tree (site/) it lints the file's disk contents and ignores the text given.
+  // The site case then reported nothing in CI while passing on a workstation.
+  vi.stubEnv('TSESTREE_SINGLE_RUN', 'false');
   const eslint = new ESLint();
   const [result] = await eslint.lintText(SAMPLE, { filePath });
   if (result === undefined) throw new Error(`eslint returned no result for ${filePath}`);
@@ -39,6 +43,10 @@ async function bannedLines(filePath: string): Promise<number[]> {
 }
 
 describe('Lint configuration', { tags: ['unit'] }, () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   for (const { tree, filePath } of TREES) {
     it(`AssertedJsonParse_InAFileUnder_${tree}_IsReportedInBothSyntaxesAndTheAnnotatedFormIsNot`, async () => {
       expect(await bannedLines(filePath)).toEqual(REPORTED_LINES);
