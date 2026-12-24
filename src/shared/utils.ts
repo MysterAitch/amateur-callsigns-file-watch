@@ -100,7 +100,12 @@ export interface ArchivedFileMeta {
 // lacked included, counted as `fieldChanged`: the entry of 22 September 2026,
 // the first after a column was added, stores 0 unchanged and 158,054
 // fieldChanged where 6,259 records had a value altered. A summary with it uses
-// the definitions above. `unchanged` means the same in both generations.
+// the definitions above. `unchanged` is "nothing differs" in both, with two
+// things the earlier generation got wrong besides: it read a header spelt with
+// a byte-order mark in one file and without in the other as two columns (the
+// June 2026 file's first header carries the mark and September's does not),
+// and for a callsign listed more than once it compared only the last row of
+// each file.
 //
 // `columnsAdded` and `columnsRemoved` name the columns the current publication
 // has and the previous lacks, and the reverse, without any byte-order mark. A
