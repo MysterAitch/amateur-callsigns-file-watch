@@ -21,7 +21,8 @@ on:
     # A schedule of every 15 minutes was never honoured: about 30 runs a day
     # at best (July 2026), then from 27 August 2026 a step down, reaching
     # under 3 a day by December, with gaps of up to ten hours.
-    # A publication pushed on 24 December 2026 waited over six hours for a run.
+    # A publication pushed on 24 December 2026 waited 5 hours 41 minutes, and
+    # the run that ended the wait was started by hand, not by this schedule.
     # GitHub's documentation says schedules are delayed and can be dropped
     # under load, names the start of each hour as a busy time, and advises
     # another minute; it says nothing of a quiet repository being run less.
@@ -116,9 +117,28 @@ jobs:
 
             if [ -z "$pr_url" ]; then
               title="$(git log -1 --format=%s "$ref")"
+              # The body lists every step a publication still needs from a
+              # person. They are met months apart and nothing else on the
+              # pull request says they exist: on 24 December 2026 each one was
+              # found by its failure, and the site went unpublished after the
+              # merge until the build was started by hand (issue #1091).
+              body="$(printf '%s\n' \
+                "Automated data publication (branch \`$branch\`), opened by the scheduled data sweep. Merge method is merge-commit so the fetcher's per-publication commit messages are preserved on main." \
+                "" \
+                "## Steps that need a person" \
+                "" \
+                "Before it can merge:" \
+                "" \
+                "1. **Approve the workflow run.** A pull request opened by a workflow has its checks held until someone approves them; the button is on this pull request." \
+                "2. **Commit the regenerated reports.** A new publication changes the reports under \`reports/\`, so \`golden-master\` fails first time. Its run attaches them as the \`regenerated-goldens\` artifact: commit that, unedited, to this branch." \
+                "3. **Commit the dataset status file.** Run \`npm run dataset:status\` on this branch and commit \`docs/dataset-status.md\`." \
+                "" \
+                "After it merges:" \
+                "" \
+                "4. **Publish the site:** run the CI/CD workflow on main by hand (Actions, CI/CD, Run workflow, branch \`main\`). A merge made by auto-merge starts no build, so the site is not published until then.")"
               if pr_url="$(gh pr create --head "$branch" --base main \
                 --title "$title" \
-                --body "Automated data publication (branch \`$branch\`), opened by the scheduled data sweep. Merge method is merge-commit so the fetcher's per-publication commit messages are preserved on main.")"; then
+                --body "$body")"; then
                 echo "Opened $pr_url"
               else
                 # A failed create is not proof that nothing was created, so
