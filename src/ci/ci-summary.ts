@@ -55,9 +55,8 @@ export interface Baseline {
   recordedAt?: string;
   runId?: string;
   // Test time per file. A file's span runs from its first test starting to its
-  // last test ending, so `beforeAll` setup is NOT in it. `totalMs` adds a file
-  // once per merged report entry, and a file sharded across jobs has one entry
-  // per shard; compare runs on the sum of `byFile`, which holds each file once.
+  // last test ending, so `beforeAll` setup is NOT in it. For a file sharded
+  // across jobs neither field is its cost: see `shardCounts`.
   durations?: { totalMs: number; byFile: Record<string, number> };
   // Per-directory coverage as [covered, total] pairs per metric — pairs, not
   // percentages, so directories aggregate exactly (per-directory movers).
@@ -255,6 +254,21 @@ function timesByFile(durations: Baseline['durations'], root: string): Map<string
 
 const sumOf = (values: Iterable<number>): number => [...values].reduce((sum, value) => sum + value, 0);
 
+// Files the merged report lists more than once, with how many times: those are
+// the files sharded across jobs. Shards run different cases, but the merge
+// repeats ONE shard's result in every entry and loses the others' times, so the
+// file's cost can be neither read nor added up from this report. Measured on run
+// 51600262457 (2026-12-24): four entries of 59.3s for shards that took 68.8s,
+// 58.8s, 59.3s, and 100.3s. Which shard survives can differ between runs.
+function shardCounts(results: MergedResults, root: string): Map<string, number> {
+  const entries = new Map<string, number>();
+  for (const { name } of results.testResults) {
+    const file = repoRelative(name, root);
+    entries.set(file, (entries.get(file) ?? 0) + 1);
+  }
+  return new Map([...entries].filter(([, count]) => count > 1));
+}
+
 function durationSection(results: MergedResults, baseline: Baseline | undefined, root: string): string[] {
   const lines = ['', '## Test duration', ''];
   const current = timesByFile(fileDurations(results), root);
@@ -263,20 +277,27 @@ function durationSection(results: MergedResults, baseline: Baseline | undefined,
     return lines;
   }
   const previous = timesByFile(baseline?.durations, root);
-  const total = sumOf(current.values());
+  const shards = shardCounts(results, root);
+  const whole = [...current].filter(([file]) => !shards.has(file));
+  const total = sumOf(whole.map(([, ms]) => ms));
 
   lines.push('| | test time | test files |', '|---|---:|---:|');
-  lines.push(`| this run | ${formatDuration(total)} | ${current.size} |`);
+  lines.push(`| this run | ${formatDuration(total)} | ${whole.length} |`);
   if (baseline !== undefined && previous !== undefined) {
-    lines.push(`| vs \`${baseline.sha.slice(0, 8)}\` | ${durationDelta(total, sumOf(previous.values()))} | ${countDelta(current.size, previous.size)} |`);
-    const added = [...current].filter(([file]) => !previous.has(file)).map(([, ms]) => ms);
-    const removed = [...previous].filter(([file]) => !current.has(file)).map(([, ms]) => ms);
+    const previousWhole = [...previous].filter(([file]) => !shards.has(file));
+    lines.push(`| vs \`${baseline.sha.slice(0, 8)}\` | ${durationDelta(total, sumOf(previousWhole.map(([, ms]) => ms)))} | ${countDelta(whole.length, previousWhole.length)} |`);
+    const added = whole.filter(([file]) => !previous.has(file)).map(([, ms]) => ms);
+    const removed = previousWhole.filter(([file]) => !current.has(file)).map(([, ms]) => ms);
     const part = (times: number[]): string => times.length === 0 ? '0' : `${times.length} (${formatDuration(sumOf(times))})`;
     if (added.length + removed.length > 0) {
       lines.push('', `Test files only in this run: ${part(added)}. Only in the baseline: ${part(removed)}.`);
     }
   } else {
     lines.push('', baseline === undefined ? '_No baseline to compare durations against._' : '_The baseline records no test durations; no comparison is possible._');
+  }
+  if (shards.size > 0) {
+    const listed = [...shards].map(([file, count]) => `\`${file}\` (${count} shards)`).join(', ');
+    lines.push('', `Left out of the total: ${listed}. The merged report keeps only one shard's times.`);
   }
   lines.push('', '_Summed over files, each from its first test starting to its last ending. `beforeAll` setup is not counted, and files run in parallel, so this is not how long the run took. Runner speed and cache state also move it._');
 
@@ -286,8 +307,10 @@ function durationSection(results: MergedResults, baseline: Baseline | undefined,
   lines.push(`| test file | test time |${versus}`, `|---|---:|${versus === '' ? '' : '---:|'}`);
   for (const [file, ms] of slowest) {
     const before = previous?.get(file);
-    const change = previous === undefined ? '' : ` ${before === undefined ? 'not in baseline' : durationDelta(ms, before)} |`;
-    lines.push(`| \`${file}\` | ${formatDuration(ms)} |${change}`);
+    const shardCount = shards.get(file);
+    const time = formatDuration(ms) + (shardCount === undefined ? '' : ` (one of ${shardCount} shards)`);
+    const change = before === undefined ? 'not in baseline' : shardCount === undefined ? durationDelta(ms, before) : 'not comparable';
+    lines.push(`| \`${file}\` | ${time} |${previous === undefined ? '' : ` ${change} |`}`);
   }
   return lines;
 }

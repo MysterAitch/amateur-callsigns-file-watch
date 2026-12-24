@@ -273,11 +273,19 @@ describe('the CI run summary test durations', { tags: ['unit'] }, () => {
     expect(md).toContain('| `src/b.test.ts` | 30.0s | −1.5s |');
   });
 
-  it('SuiteDuration_WhenAShardedFileIsReportedOncePerShard_CountsItOnce', () => {
+  it('SuiteDuration_WhenAFileRanInShards_LeavesItOutOfTheTotalAndSaysItsTimeIsOneShards', () => {
+    // The merged report's shape for a file split four ways: one shard's result
+    // repeated four times, the other three shards' times lost. Neither 40s nor
+    // 160s is the file's cost, and the baseline may hold a different shard.
     const shard = ['src/sharded.test.ts', 40_000] as const;
-    const md = renderSummary(timedResults([shard, shard, shard, shard]), coverage, timedBaseline({ 'src/sharded.test.ts': 40_000 }), ROOT);
-    expect(md).toContain('| this run | 40.0s | 1 |');
-    expect(md).toContain('| vs `abcdef01` | ±0 | ±0 |');
+    const md = renderSummary(
+      timedResults([shard, shard, ['src/whole.test.ts', 10_000], shard, shard]), coverage,
+      timedBaseline({ 'src/sharded.test.ts': 70_000, 'src/whole.test.ts': 8_000 }), ROOT,
+    );
+    expect(md).toContain('| this run | 10.0s | 1 |');
+    expect(md).toContain('| vs `abcdef01` | +2.0s | ±0 |');
+    expect(md).toContain('Left out of the total: `src/sharded.test.ts` (4 shards)');
+    expect(md).toContain('| `src/sharded.test.ts` | 40.0s (one of 4 shards) | not comparable |');
   });
 
   it('SuiteDuration_WithoutBaseline_ShowsThisRunAndSaysThereIsNothingToCompare', () => {
