@@ -1,17 +1,33 @@
 // @ts-check
-// v1 URL SCHEME ALLOWLIST (issue #969): the browser twin of
-// passesSchemeAllowlist / neutraliseDisallowedScheme in src/ci/render/html.ts,
-// kept in lockstep with that TypeScript source of truth. URL-typed values that
-// reach an href/src are validated by PARSING (the WHATWG URL parser the browser
-// itself applies — it strips tabs, newlines and leading control characters and
-// lower-cases the scheme) and then ALLOWLISTING the scheme. Allowlisting, not
-// denylisting, is what makes this obfuscation-proof: a mangled `java\tscript:`
-// either parses to the javascript scheme (not on the allowlist) or fails to
-// parse as an absolute URL. Relative references (path / query / fragment) are
-// ordinary same-site navigation and pass; a protocol-relative `//host` inherits
-// the page scheme and is refused. The allowed absolute schemes are http, https
-// and mailto (none can execute script), so a hostile javascript:/data:/vbscript:
-// href is neutralised to the inert '#'.
+// v1 URL SCHEME ALLOWLIST (issue #969): the copy the pages ship of
+// passesSchemeAllowlist / neutraliseDisallowedScheme in src/ci/render/html.ts.
+// The two copies are held to each other over the link-target corpus
+// (src/testing/link-target-corpus.ts) by src/ci/render/html.test.ts.
+//
+// A URL-typed value reaching an href/src is judged by what the URL PARSER
+// MAKES OF IT - the parser the browser itself applies - and never by the look
+// of its text. A value passes in exactly two cases:
+//
+//   - it writes its own scheme, and that scheme is http, https, or mailto
+//     (none can execute script), so javascript:/data:/vbscript: and every
+//     other scheme is refused however it is cased or padded;
+//   - it writes no scheme, and resolves within the origin of the page that
+//     carries it: a path, query, or fragment on this site.
+//
+// Everything else is refused and becomes the inert '#': a value that writes no
+// scheme yet resolves to another host (the `//host` form and each of its
+// spellings, which borrow the page's scheme to leave the site), and a value
+// the parser cannot read at all.
+//
+// The text is not inspected because the parser rewrites it first: it strips
+// leading and trailing C0 controls and spaces, deletes tab, line feed, and
+// carriage return from anywhere, and reads a backslash as a slash. A test for
+// a leading pair of slashes, run on the trimmed text, was passed by fifteen
+// spellings in the link-target corpus that a browser resolves to another host
+// - a tab between the slashes, a U+0001 in front of them - because trim() and
+// the parser remove different characters (issue #1204). Any check on the text
+// has to reproduce that rewriting exactly; asking the parser for its answer
+// cannot disagree with it.
 //
 // WHAT THIS ESTABLISHES, AND WHAT IT DOES NOT (issue #990). These functions are
 // named for their MECHANISM — a scheme allowlist — and not for a verdict about
@@ -22,41 +38,64 @@
 //     does an authority carrying credentials. Anything needing a trusted
 //     destination — an outbound redirect target, say — needs its own host check
 //     ON TOP of this one; this is not that check.
-//   - a relative reference passes by DEFAULT, not by verification. It has no
-//     parseable absolute scheme, so there is no scheme to refuse; the pass is a
-//     deliberate default-allow for ordinary same-site navigation rather than a
-//     positive finding about the value.
+//   - a value with no scheme is cleared as far as the ORIGIN, and no further.
+//     It stays on this site; which page of the site it reaches, and whether
+//     that page exists, is not looked at.
 //
 // So a `true` result means "this value will not execute script by virtue of its
-// scheme" — no more. Callers must not read it as a general safety verdict.
+// scheme, and leaves the site only if it names where it is going" — no more.
+// Callers must not read it as a general safety verdict.
 
 const ALLOWED_URL_SCHEMES = new Set(['http:', 'https:', 'mailto:']);
 
+// Stand-ins for the page that carries the value: two, on different hosts and
+// under both schemes the site is served on. A value with no scheme must land
+// on the origin of EACH. One stand-in would be passed by a value that names
+// that stand-in's own host, which is still a value that names a host.
+const STAND_IN_PAGES = ['https://page-one.invalid/section/page.html', 'http://page-two.invalid/section/page.html'];
+
 /**
- * Whether the value's scheme, if it has a parseable one, is on the allowlist.
- * NOT a judgement that the URL is safe: the destination is unchecked, and a
- * relative reference passes by default-allow (see the note at the top).
+ * @param {string} value
+ * @param {string} [base]
+ * @returns {URL | null} null where the parser refuses the value
+ */
+function parseOrNull(value, base) {
+  try {
+    return new URL(value, base);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * @param {string} value
+ * @returns {boolean}
+ */
+function parsesToAnAllowedSchemeOrThePageOrigin(value) {
+  const withOwnScheme = parseOrNull(value);
+  if (withOwnScheme !== null) return ALLOWED_URL_SCHEMES.has(withOwnScheme.protocol);
+  return STAND_IN_PAGES.every((page) => {
+    const resolved = parseOrNull(value, page);
+    return resolved !== null && resolved.origin === new URL(page).origin;
+  });
+}
+
+/**
+ * Whether the value names an allowed scheme or, naming none, stays on the
+ * origin of its page. NOT a judgement that the URL is safe (see the note at
+ * the top).
  * @param {string} url
  * @returns {boolean}
  */
 export function passesSchemeAllowlist(url) {
-  // Normalise backslashes to forward slashes as a browser does before resolving
-  // a URL, so `/\host` or `\\host` - which a browser treats as the
-  // protocol-relative `//host` (an open-redirect vector) - cannot masquerade as
-  // an ordinary relative path and slip through as "relative".
-  const raw = String(url).trim().replace(/\\/g, '/');
-  if (raw === '') return true; // an empty href/src is inert, not a scheme vector
-  if (raw.startsWith('//')) return false; // protocol-relative: inherits page scheme
-  let parsed = null;
-  try {
-    parsed = new URL(raw);
-  } catch {
-    parsed = null;
-  }
-  // No parseable absolute scheme => a relative reference: ordinary same-site
-  // navigation, allowed by default rather than positively verified.
-  if (parsed === null) return true;
-  return ALLOWED_URL_SCHEMES.has(parsed.protocol);
+  const value = String(url);
+  // The value as given is the one the attribute stores and the browser
+  // parses. Its trimmed form is judged as well because trim() also removes
+  // characters the parser keeps (no-break space, byte-order mark, line
+  // separator), and a reader that trims first - the build's scan of its own
+  // output does - would otherwise meet a `//host` or a script scheme in a
+  // value this guard had passed.
+  return parsesToAnAllowedSchemeOrThePageOrigin(value) && parsesToAnAllowedSchemeOrThePageOrigin(value.trim());
 }
 
 /**
