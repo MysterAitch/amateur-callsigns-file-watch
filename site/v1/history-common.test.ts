@@ -52,6 +52,20 @@ describe('v1 history - shared helpers as served', { tags: ['ui'] }, () => {
     expectPinnedMarkup('history-link-markup-in-label', a.outerHTML);
   });
 
+  it('Link_WhoseDestinationWouldRunScript_IsNeutralisedToAnInertFragment', () => {
+    // The destination meets the same scheme allowlist as every other URL the
+    // v1 surface writes; obfuscating the scheme does not carry it through.
+    for (const destination of ['javascript:alert(1)', ' JaVaScRiPt:alert(1)', 'java\tscript:alert(1)', 'data:text/html,x', '//elsewhere.example/', '\\\\elsewhere.example/']) {
+      expect(link(destination, 'label').getAttribute('href'), JSON.stringify(destination)).toBe('#');
+    }
+  });
+
+  it('Link_WhoseDestinationIsSameSiteOrHttps_IsCarriedVerbatim', () => {
+    for (const destination of ['callsign.html?c=M7ABC', '#d-10-18', 'glossary.html#event-time', 'https://example.org/a?b=c', '']) {
+      expect(link(destination, 'label').getAttribute('href'), JSON.stringify(destination)).toBe(destination);
+    }
+  });
+
   it('CalmNote_GivenText_IsOneNoteParagraph', () => {
     expectPinnedMarkup('history-calm-note', calmNote('The record could not be loaded.').outerHTML);
   });

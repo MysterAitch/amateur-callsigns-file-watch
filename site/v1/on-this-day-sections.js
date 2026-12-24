@@ -20,7 +20,8 @@
 // of entries standing in the static DOM.
 
 import { V1_COPY } from './copy.js';
-import { el, link, fill, ledeWithCue, assertedByFold, caveatLinks, explainer, calmNote } from './history-common.js';
+import { el } from './el.js';
+import { link, fill, ledeWithCue, assertedByFold, caveatLinks, explainer, calmNote } from './history-common.js';
 import { wireTermPopovers } from './glossary.js';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
@@ -110,13 +111,13 @@ export function parseOnThisDay(parsed) {
  */
 function entryLine(entry, data, legend) {
   const copy = V1_COPY.history.onThisDay;
-  const evt = el('div', 'evt');
-  const ttl = el('div', 'ttl');
+  const evt = el('div', { class: 'evt' });
+  const ttl = el('div', { class: 'ttl' });
   const lead = entry.event === 'first-start' ? copy.leadStart : copy.leadCancellation;
   ttl.append(`${entry.year} – ${lead} for a ${entry.series}-series callsign`);
   evt.appendChild(ttl);
 
-  const body = el('p', 'dsc');
+  const body = el('p', { class: 'dsc' });
   // Each callsign leads to its own lookup page, the record behind the entry.
   entry.callsigns.forEach((cs, i) => {
     if (i > 0) body.append(' ');
@@ -132,7 +133,7 @@ function entryLine(entry, data, legend) {
   // Carried licence history (issues #915/#918): the more interesting reading,
   // never a hedge on the date.
   if (entry.predatesSeriesIntroduction && entry.seriesIntroduced !== '') {
-    evt.appendChild(el('p', 'dsc hx-carried', fill(copy.carriedHistory, { series: entry.series, month: introductionLabel(entry.seriesIntroduced) })));
+    evt.appendChild(el('p', { class: 'dsc hx-carried' }, fill(copy.carriedHistory, { series: entry.series, month: introductionLabel(entry.seriesIntroduced) })));
   }
 
   // The assertion-time provenance, one affordance away.
@@ -161,7 +162,7 @@ function introductionLabel(iso) {
  */
 export function renderStatic(data) {
   const copy = V1_COPY.history.onThisDay;
-  const surface = el('section', 'surface');
+  const surface = el('section', { class: 'surface' });
   surface.setAttribute('data-component', COMPONENT);
   surface.appendChild(ledeWithCue(copy.lede));
   surface.appendChild(calmNote(copy.enhanceNote));
@@ -178,7 +179,7 @@ export function renderStatic(data) {
     [copy.explainerCarriedHistory, copy.explainerUnparsedSeries, copy.explainerFurtherWorking]));
 
   if (data.entries.length === 0) {
-    surface.appendChild(el('p', 'note', copy.empty));
+    surface.appendChild(el('p', { class: 'note' }, copy.empty));
     return surface;
   }
 
@@ -191,32 +192,32 @@ export function renderStatic(data) {
     else list.push(entry);
   }
 
-  const calendar = el('div', 'otd-calendar');
+  const calendar = el('div', { class: 'otd-calendar' });
   for (let month = 1; month <= 12; month += 1) {
     const mm = String(month).padStart(2, '0');
     const monthDays = [...byMonthDay.keys()].filter((md) => md.startsWith(`${mm}-`)).sort();
     if (monthDays.length === 0) continue;
-    const h2 = el('h2', 'otd-month', MONTH_NAMES[month - 1]);
+    const h2 = el('h2', { class: 'otd-month' }, MONTH_NAMES[month - 1]);
     h2.id = `m-${mm}`;
     calendar.appendChild(h2);
     for (const monthDay of monthDays) {
       const dayEntries = byMonthDay.get(monthDay) ?? [];
-      const tl = el('div', 'tl');
+      const tl = el('div', { class: 'tl' });
       // The day key rides as an attribute VALUE, so the enhancement matches on
       // it by comparison rather than by building a selector out of data.
       tl.setAttribute('data-day', monthDay);
-      const when = el('div', 'when', dayHeading(monthDay));
+      const when = el('div', { class: 'when' }, dayHeading(monthDay));
       when.id = dayAnchor(monthDay);
       when.appendChild(el('small', null, 'event'));
       tl.appendChild(when);
-      const track = el('div', 'track');
+      const track = el('div', { class: 'track' });
       for (const entry of dayEntries) track.appendChild(entryLine(entry, data, legend));
       tl.appendChild(track);
       calendar.appendChild(tl);
     }
   }
   surface.appendChild(calendar);
-  surface.appendChild(el('p', 'note otd-count', fill(copy.countFoot, { count: data.count, days: data.days })));
+  surface.appendChild(el('p', { class: 'note otd-count' }, fill(copy.countFoot, { count: data.count, days: data.days })));
   return surface;
 }
 
@@ -278,7 +279,7 @@ export function enhanceToday(root, now = new Date()) {
   const human = dayHeading(monthDay);
   const entries = renderedEntriesOnDay(root, monthDay);
 
-  const callout = el('p', 'callout otd-today-note');
+  const callout = el('p', { class: 'callout otd-today-note' });
   if (entries > 0) {
     callout.append(`${fill(copy.todayLead, { day: human })} – `);
     const a = link(`#${dayAnchor(monthDay)}`, fill(copy.todayEntriesLink, { count: `${entries} ${entries === 1 ? 'entry' : 'entries'}` }));
