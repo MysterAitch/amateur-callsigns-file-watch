@@ -68,7 +68,7 @@ import {
   deployClaimsSource,
   type ClaimsSource,
 } from '../v2/report-fold.ts';
-import { markUnprintables } from '../shared/stats.ts';
+import { markUnprintables, type CallsignQuality } from '../shared/stats.ts';
 import { loadReferenceData, type ReferenceData } from '../sources/ofcom-amateur/components.ts';
 
 // One defect detector's folded figures, shaped exactly as the legacy
@@ -90,7 +90,7 @@ export interface DetectorResult {
 export interface DataQualityFold {
   dates: string[];
   recordCounts: Map<string, number>;
-  detectors: Map<string, Map<string, DetectorResult>>;
+  detectors: Map<DetectorKey, Map<string, DetectorResult>>;
   flags: Map<string, Map<string, number>>;
   parseStatuses: Map<string, Map<string, number>>;
 }
@@ -104,36 +104,37 @@ const EXAMPLE_CAP = 5;
 // from the @listed anchor.
 const EMPTY_STATUS = 'empty';
 
-// The defect-detector matrix rows whose count and offender tokens fold from a
-// single T1 `flag` object, keyed by the legacy detector key (shared/stats.ts's
-// CallsignQuality field names, the renderer's row keys) -> the flag object. The
-// `lowercaseBearing` -> `lowercase` mapping is the classified superset subtlety
-// documented in the module header. The sixth detector, `emptyCallsign`, folds
-// from the recovered `empty` parse-status instead (its sole token is the blank
-// subject), so it is handled separately rather than listed here.
-export const DETECTOR_FLAG_SOURCES: ReadonlyMap<string, string> = new Map([
-  ['excelDateShaped', 'excel-date-shape'],
-  ['encodingFailure', 'encoding-failure'],
-  ['whitespaceBearing', 'whitespace'],
-  ['postNormalisationDuplicates', 'stripped-collision'],
-  ['lowercaseBearing', 'lowercase'],
-]);
+// A detector's key: a CallsignQuality field name (shared/stats.ts), which is
+// also the renderer's row key.
+export type DetectorKey = keyof CallsignQuality;
 
-// The detector key whose figures fold from the recovered `empty` parse-status.
-export const EMPTY_DETECTOR_KEY = 'emptyCallsign';
+// Where one detector's count and offender tokens fold from: a single T1 `flag`
+// object, or the recovered `empty` parse-status (whose sole token is the blank
+// subject).
+export type DetectorSource = { flag: string } | { parseStatus: typeof EMPTY_STATUS };
 
-// Every detector key the matrix renders, in the legacy row order — the five
-// flag-backed rows interleaved with the recovered empty row, matching
-// writeQualityRollup's detector list so the folded and legacy matrices are
-// row-for-row identical.
-export const DETECTOR_KEYS: readonly string[] = [
-  'excelDateShaped',
-  'encodingFailure',
-  'whitespaceBearing',
-  'postNormalisationDuplicates',
-  'emptyCallsign',
-  'lowercaseBearing',
-];
+// Every detector the matrix carries and where it folds from. A Record over
+// every detector, not a list of keys beside a map of some of them, so a
+// detector added to CallsignQuality does not compile until its source is named
+// here, and a misspelt key does not compile at all. The key order is the
+// legacy row order, with the recovered empty row before the lower-case one.
+// The `lowercaseBearing` -> `lowercase` mapping is the classified superset
+// subtlety documented in the module header.
+export const DETECTOR_SOURCES: Readonly<Record<DetectorKey, DetectorSource>> = {
+  excelDateShaped: { flag: 'excel-date-shape' },
+  encodingFailure: { flag: 'encoding-failure' },
+  whitespaceBearing: { flag: 'whitespace' },
+  postNormalisationDuplicates: { flag: 'stripped-collision' },
+  emptyCallsign: { parseStatus: EMPTY_STATUS },
+  lowercaseBearing: { flag: 'lowercase' },
+};
+
+// Object.entries widens a Record's keys to string; the Record's own type is
+// what guarantees each key is a DetectorKey.
+const DETECTOR_SOURCE_ENTRIES = Object.entries(DETECTOR_SOURCES) as [DetectorKey, DetectorSource][];
+
+// The flag objects the flag-backed detectors fold from, in row order.
+const DETECTOR_FLAGS: readonly string[] = DETECTOR_SOURCE_ENTRIES.flatMap(([, source]) => 'flag' in source ? [source.flag] : []);
 
 // A DuckDB comma-separated list of single-quoted string literals.
 function sqlStringList(values: readonly string[]): string {
@@ -235,7 +236,7 @@ function examplesFrom(rawSubjects: readonly string[]): string[] {
 // legacy column order), the per-detector matrix (five flag-backed rows plus the
 // recovered empty row, every date populated so a zero renders `0` not `—`), the
 // flag registry and the parse-status table (empty recovered from the anchors).
-function assemble(
+export function assembleDataQualityFold(
   recordsRows: readonly RecordsRow[],
   flagRows: readonly AggregateRow[],
   statusRows: readonly AggregateRow[],
@@ -278,21 +279,21 @@ function assemble(
     offendersByDateFlag.set(key, list);
   }
 
-  const detectors = new Map<string, Map<string, DetectorResult>>();
-  for (const detectorKey of DETECTOR_KEYS) detectors.set(detectorKey, new Map());
-  for (const date of dates) {
-    for (const [detectorKey, flag] of DETECTOR_FLAG_SOURCES) {
-      const count = flags.get(flag)?.get(date) ?? 0;
-      const offenders = offendersByDateFlag.get(offenderKey(date, flag)) ?? [];
-      detectors.get(detectorKey)?.set(date, { count, examples: examplesFrom(offenders) });
-    }
-    // The empty detector: its count is the recovered empty-token count and its
-    // sole offending token is the blank subject (markUnprintables('') === '').
+  const flagBacked = (date: string, flag: string): DetectorResult => {
+    const count = flags.get(flag)?.get(date) ?? 0;
+    const offenders = offendersByDateFlag.get(offenderKey(date, flag)) ?? [];
+    return { count, examples: examplesFrom(offenders) };
+  };
+  // The empty detector: its count is the recovered empty-token count and its
+  // sole offending token is the blank subject (markUnprintables('') === '').
+  const emptyBacked = (date: string): DetectorResult => {
     const emptyCount = empties.get(date) ?? 0;
-    detectors.get(EMPTY_DETECTOR_KEY)?.set(date, {
-      count: emptyCount,
-      examples: emptyCount > 0 ? examplesFrom(['']) : [],
-    });
+    return { count: emptyCount, examples: emptyCount > 0 ? examplesFrom(['']) : [] };
+  };
+
+  const detectors = new Map<DetectorKey, Map<string, DetectorResult>>();
+  for (const [detectorKey, source] of DETECTOR_SOURCE_ENTRIES) {
+    detectors.set(detectorKey, new Map(dates.map(date => [date, 'flag' in source ? flagBacked(date, source.flag) : emptyBacked(date)])));
   }
 
   return { dates, recordCounts, detectors, flags, parseStatuses };
@@ -304,12 +305,11 @@ export function foldDataQuality(source: string | ClaimsSource): DataQualityFold 
   if (!claimsSourcePresent(claims)) {
     return { dates: [], recordCounts: new Map(), detectors: new Map(), flags: new Map(), parseStatuses: new Map() };
   }
-  const detectorFlags = [...DETECTOR_FLAG_SOURCES.values()];
   const recordsRows = foldQuery<RecordsRow>(recordsSql(claims));
   const flagRows = foldQuery<AggregateRow>(aggregateSql(claims, FLAG_PREDICATE));
   const statusRows = foldQuery<AggregateRow>(aggregateSql(claims, PARSE_STATUS_PREDICATE));
-  const offenderRows = foldQuery<OffenderRow>(offendersSql(claims, detectorFlags));
-  return assemble(recordsRows, flagRows, statusRows, offenderRows);
+  const offenderRows = foldQuery<OffenderRow>(offendersSql(claims, DETECTOR_FLAGS));
+  return assembleDataQualityFold(recordsRows, flagRows, statusRows, offenderRows);
 }
 
 // Build the data-quality fold from ONE claims source. A caller holding a ledger
