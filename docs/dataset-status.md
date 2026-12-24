@@ -9,7 +9,7 @@ This documents **what exists**. Whether each derivation still *verifies* is the
 (daily sweeps); intake that has not reached the archive yet is tracked in
 [`source-register.md`](source-register.md).
 
-## Open-data lane (10 entries)
+## Open-data lane (11 entries)
 
 | entry | raw | meta | normalised | components |
 |---|---|---|---|---|
@@ -23,6 +23,7 @@ This documents **what exists**. Whether each derivation still *verifies* is the
 | 2026-01-14 | — | ✔ | ✔ | ✔ |
 | 2026-06-23 | ✔ | ✔ | ✔ | ✔ |
 | 2026-09-22 | ✔ | ✔ | — | — |
+| 2026-12-24 | ✔ | ✔ | — | — |
 
 ## FOI lane (53 entries)
 
