@@ -1,5 +1,19 @@
 import { describe, it, expect } from 'vitest';
-import { publicationComparisonCounts } from './build-dataset-pages.ts';
+import { publicationComparisonCounts, recomputedComparisonNote } from './build-dataset-pages.ts';
+
+describe('the note beside a recomputed comparison', { tags: ['unit'] }, () => {
+  const diff = { previousArchiveKey: '2026-06-23', previousRecordCount: 158_318, unchanged: 0, fieldChanged: 6_259, added: 5_288, removed: 264 };
+
+  it('ComparisonNote_WhenTheFiguresWereRecomputed_SaysSoWhyAndWhatTheStoredSummaryGives', () => {
+    expect(recomputedComparisonNote({ diff, recomputed: true, storedChanged: 158_054 })).toBe(
+      ' <small>These figures were recomputed from the two raw files when this page was built. The summary stored in <a href="meta.json">meta.json</a> predates counting column changes apart (it gives 158,054 changed), and is kept as it was written.</small>',
+    );
+  });
+
+  it('ComparisonNote_WhenTheFiguresAreTheStoredOnes_IsEmpty', () => {
+    expect(recomputedComparisonNote({ diff, recomputed: false })).toBe('');
+  });
+});
 
 // What a publication's page says changed since the previous one, from the
 // summary stored at intake. A summary stored before column changes were counted

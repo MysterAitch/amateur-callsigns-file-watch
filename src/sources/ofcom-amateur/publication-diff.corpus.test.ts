@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import { parse } from 'csv-parse/sync';
+import { comparisonToShow } from '../../ci/publication-comparison.ts';
 import { buildDiffSummary, listArchiveKeys } from '../../shared/archive.ts';
 import { loadJsonFile, type ArchiveMeta } from '../../shared/utils.ts';
 import { assertNonEmpty } from '../../testing/non-vacuity.ts';
@@ -87,6 +88,29 @@ describe('publication comparison - archived publications', { tags: ['data-validi
     });
     const diff = buildDiffSummary(swapped, june, '2026-06-23', { callsignColumnFor });
     expect(diff).toMatchObject({ unchanged: 158_318, columnSetChangedOnly: 0, fieldChanged: 0, added: 0, removed: 0, columnsAdded: [], columnsRemoved: [] });
+  });
+
+  // What the two pages show. September's stored summary predates the column
+  // counts and its header is not June's, so its page shows figures recomputed
+  // at build time; December's header is September's, so its stored summary is
+  // right and is shown as it is.
+  it('PublicationPage_ForSeptember2026_ShowsTheRecomputedComparisonInPlaceOfTheStoredOne', async () => {
+    const stored = await storedSummary('2026-09-22');
+    expect(stored).toMatchObject({ unchanged: 0, fieldChanged: 158_054 });
+    expect(comparisonToShow(path.join(REPO_ROOT, 'archive'), '2026-09-22', stored)).toEqual({
+      diff: {
+        previousArchiveKey: '2026-06-23', previousRecordCount: 158_318,
+        unchanged: 0, columnSetChangedOnly: 151_795, fieldChanged: 6_259, added: 5_288, removed: 264,
+        columnsAdded: ['Licence_Version.Licence_Issued_Date__c'], columnsRemoved: [],
+      },
+      recomputed: true,
+      storedChanged: 158_054,
+    });
+  });
+
+  it('PublicationPage_ForDecember2026_ShowsTheStoredComparison', async () => {
+    const stored = await storedSummary('2026-12-24');
+    expect(comparisonToShow(path.join(REPO_ROOT, 'archive'), '2026-12-24', stored)).toEqual({ diff: stored, recomputed: false });
   });
 
   // The value check is only ever the judge of a file whose title is unknown,

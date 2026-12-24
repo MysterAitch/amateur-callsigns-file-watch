@@ -53,6 +53,7 @@ import { parseCallsign, cleanedCallsign, loadReferenceData, UNPARSEABLE_CALLSIGN
 import { time, perfReport } from '../shared/perf.ts';
 import { parseCsvCached } from '../shared/parse-cache.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
+import { comparisonToShow, type PublicationComparison, type ShownComparison } from './publication-comparison.ts';
 import {
   REPO_URL,
   escapeHtml,
@@ -900,7 +901,10 @@ function atAGlanceOpenData(key: string, previousKey: string | undefined, stats: 
     const unparseableSql = `SELECT callsign, status, product FROM register_history WHERE dataset = '${key}' AND parse_status = 'unparseable' ORDER BY callsign`;
     notable.push(`<li><a href="#" data-browser-sql="${escapeHtml(unparseableSql)}"><b>${unparseable.toLocaleString('en-GB')}</b> callsign${unparseable === 1 ? '' : 's'} could not be parsed as a UK callsign</a> — an observation of what the source published, not a verdict; see ${fidelityNudge(3, { section: 'flag-unparseable-callsign', label: 'what this means', about: 'the unparseable-callsign flag (an observation, not a verdict)' })}.</li>`);
   }
-  const diff = meta.diffSummary;
+  // Not always the stored summary, and absent for one that only counts
+  // records: comparisonToShow says which and why.
+  const shown = time('dataset-pages:publication-comparison', () => comparisonToShow(DIRS.archive, key, meta.diffSummary));
+  const diff = shown?.diff;
   if (diff !== undefined && diff.previousArchiveKey === key && previousKey !== undefined) {
     // A self-referential diffSummary records FETCH lineage (a later fetch of
     // this same publication matched the archived copy byte for byte), not
@@ -908,8 +912,8 @@ function atAGlanceOpenData(key: string, previousKey: string | undefined, stats: 
     // ("byte-identical ... Compare with <previous>") the caption read as a
     // false byte-identical claim against the PREVIOUS publication (#893).
     notable.push(`<li class="rel"><b>Re-fetch:</b> a later fetch of this publication returned the archived file byte for byte — the source file is stable at Ofcom. For what changed since the previous publication, see the comparison with <a href="../${escapeHtml(previousKey)}/index.html">${humanDate(previousKey)}</a> above.</li>`);
-  } else if (diff !== undefined) {
-    notable.push(`<li class="rel"><b>vs <a href="../${escapeHtml(diff.previousArchiveKey)}/index.html">${humanDate(diff.previousArchiveKey)}</a>:</b> ${publicationComparisonCounts(diff)}</li>`);
+  } else if (shown !== undefined && diff !== undefined) {
+    notable.push(`<li class="rel"><b>vs <a href="../${escapeHtml(diff.previousArchiveKey)}/index.html">${humanDate(diff.previousArchiveKey)}</a>:</b> ${publicationComparisonCounts(diff)}${recomputedComparisonNote(shown)}</li>`);
   }
 
   const publishedIso = meta.ofcomReportedUpdateIso ?? key;
@@ -1282,19 +1286,15 @@ interface OpenDataStats {
   callsignQuality: Record<string, { count: number; examples: string[] }>;
 }
 
-// The stored summary as this page reads it; what each count means is on
-// DiffSummary (src/shared/utils.ts). The column fields are absent from every
-// summary stored before they existed, so they stay optional here.
-interface OpenDataDiffSummary {
-  previousArchiveKey: string;
-  previousRecordCount: number;
-  unchanged: number;
-  fieldChanged: number;
-  added: number;
-  removed: number;
-  columnSetChangedOnly?: number;
-  columnsAdded?: string[];
-  columnsRemoved?: string[];
+type OpenDataDiffSummary = PublicationComparison;
+
+// Said beside figures that were recomputed when the page was built
+// (comparisonToShow says when that is), so that a reader who opens meta.json
+// and finds other figures knows which to believe and why.
+export function recomputedComparisonNote(shown: ShownComparison): string {
+  if (!shown.recomputed) return '';
+  const stored = shown.storedChanged === undefined ? '' : ` (it gives ${shown.storedChanged.toLocaleString('en-GB')} changed)`;
+  return ` <small>These figures were recomputed from the two raw files when this page was built. The summary stored in <a href="meta.json">meta.json</a> predates counting column changes apart${stored}, and is kept as it was written.</small>`;
 }
 
 // What changed since the previous publication, as the page states it. Records
