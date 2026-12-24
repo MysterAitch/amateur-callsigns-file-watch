@@ -2,9 +2,11 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import { parse } from 'csv-parse/sync';
-import { buildDiffSummary } from '../../shared/archive.ts';
+import { buildDiffSummary, listArchiveKeys } from '../../shared/archive.ts';
 import { loadJsonFile, type ArchiveMeta } from '../../shared/utils.ts';
-import { callsignColumnFor } from './normalise.ts';
+import { assertNonEmpty } from '../../testing/non-vacuity.ts';
+import { resolveCallsignColumn } from './callsign-column.ts';
+import { callsignColumnFor, callsignColumnsByTitle } from './normalise.ts';
 
 // The comparison between publications, held to known answers on the archived
 // files themselves. Each entry is read by its own key: a raw file is immutable
@@ -85,5 +87,37 @@ describe('publication comparison - archived publications', { tags: ['data-validi
     });
     const diff = buildDiffSummary(swapped, june, '2026-06-23', { callsignColumnFor });
     expect(diff).toMatchObject({ unchanged: 158_318, columnSetChangedOnly: 0, fieldChanged: 0, added: 0, removed: 0, columnsAdded: [], columnsRemoved: [] });
+  });
+
+  // The value check is only ever the judge of a file whose title is unknown,
+  // and no archived file is one. So each real file is also given to it with
+  // its title hidden: the rule must find the column a person would.
+  const hidden = (records: Row[], column: string): Row[] =>
+    records.map(record => Object.fromEntries(Object.entries(record).map(([name, value]) => [name === column ? 'Hidden' : name, value])));
+
+  it.each([
+    ['2026-06-23', '\uFEFFCallsign'],
+    ['2026-09-22', 'Callsign'],
+    ['2026-12-24', 'Callsign'],
+  ])('CallsignColumn_OfThe%sPublication_IsFoundByItsTitleAndByItsValuesAlone', (key, column) => {
+    const records = { '2026-06-23': june, '2026-09-22': september, '2026-12-24': december }[key] ?? [];
+    expect(resolveCallsignColumn(Object.keys(records[0]), records)).toEqual({ column, identifiedBy: 'title' });
+    const untitled = hidden(records, column);
+    expect(resolveCallsignColumn(Object.keys(untitled[0]), untitled)).toEqual({ column: 'Hidden', identifiedBy: 'values' });
+  });
+
+  it('CallsignColumn_OfEveryArchivedPublication_IsKnownByExactlyOneTitle', async () => {
+    // From each entry's recorded header, so no file is parsed. An entry kept
+    // as a workbook records its columns under its extract, not under raw.csv.
+    const keys = assertNonEmpty(listArchiveKeys(), 'archive keys');
+    const withRawCsv: string[] = [];
+    for (const key of keys) {
+      const meta = await loadJsonFile<ArchiveMeta>(path.join(REPO_ROOT, 'archive', key, 'meta.json'));
+      const names = meta?.files['raw.csv']?.columnNames;
+      if (names === undefined) continue;
+      withRawCsv.push(key);
+      expect(callsignColumnsByTitle(names), key).toHaveLength(1);
+    }
+    expect(withRawCsv.length).toBeGreaterThanOrEqual(10);
   });
 });

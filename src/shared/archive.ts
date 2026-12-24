@@ -204,11 +204,12 @@ interface CsvRecord {
 }
 
 export interface DiffSummaryOptions {
-  // Finds the callsign column among one publication's headers, by name, and
-  // returns it as that publication spells it; undefined when none is known.
-  // Supplied by the source family that owns the header names, so this module
-  // knows no publisher's.
-  callsignColumnFor: (headers: readonly string[]) => string | undefined;
+  // Finds the callsign column of one publication and returns it as that
+  // publication spells it; undefined (or a throw of its own) when it cannot
+  // be determined. Supplied by the source family that owns the header names
+  // and the shape of a callsign, so this module knows no publisher's. It is
+  // given the records as well as the headers, for a finder that reads values.
+  callsignColumnFor: (headers: readonly string[], records: CsvRecord[]) => string | undefined;
   // How many added and removed callsigns to keep as examples.
   sampleSize?: number;
 }
@@ -228,7 +229,8 @@ interface KeyedPublication {
 // 213 of them) and keeping only the last row seen would compare an arbitrary
 // one of them.
 //
-// The callsign column is found by NAME and there is no fallback to position.
+// The callsign column is whatever the caller's finder determines, and there is
+// no fallback to position.
 // Matching on the first column took the licence class for the callsign when
 // the first two columns of a real publication were swapped: 158,318 records
 // reported as removed and 6 as added, with nothing to stop the run because the
@@ -240,7 +242,7 @@ function keyPublication(records: CsvRecord[], which: string, callsignColumnFor: 
   // No records means no header was seen, and there is nothing to key.
   if (records.length === 0) return { headers: [], rowsByCallsign };
   const headers = Object.keys(records[0]);
-  const callsignColumn = callsignColumnFor(headers);
+  const callsignColumn = callsignColumnFor(headers, records);
   if (callsignColumn === undefined) {
     throw new Error(
       `Cannot compare publications: no recognised callsign column in the ${which} among [${headers.map(columnName).join(', ')}]. ` +
