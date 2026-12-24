@@ -24,8 +24,8 @@ export const STAGING = '.install-next';
 // text is no place for root to take commands from. The README is read on GitHub.
 export const WHAT_TO_DO = 'What to do: the README section "Check the host and install updates", read on GitHub.';
 
-// The zone the schedule is written for. The slots are read in the runner's own
-// local time, so a host set to anything else fetches at other times than these.
+// The zone the fetch slots are in (fetch-schedule.ts), and the one the host should
+// be set to so that its own log shows the same times.
 export const REQUIRED_TIME_ZONE = 'Europe/London';
 
 // A moment as a person reads it, in a named zone and saying which: "Tue 1 Dec
@@ -38,9 +38,8 @@ export function formatTime(date: Date, timeZone: string): string {
   }).format(date).replaceAll(',', '');
 }
 
-// The zone this process reads local time in: its TZ if set, else the host's.
-// On 2026-09-22 a publication was fetched at 13:45 UTC during summer time, which
-// is the 14:00 slot only in UTC, so the runner's zone cannot be assumed.
+// The zone this process reads local time in: its TZ if set, else the host's. Not
+// to be assumed: in September 2026, during summer time, the fetch host was on UTC.
 //
 // Never throws: a tick must not fail for want of a label.
 export function localTimeZone(): string {

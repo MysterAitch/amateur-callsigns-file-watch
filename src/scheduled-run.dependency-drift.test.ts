@@ -96,11 +96,11 @@ describe('dependency drift on a scheduled tick', { tags: ['unit'] }, () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     lockAxiosAt('1.21.0');
     installAxiosAt('1.20.0');
-    vi.setSystemTime(new Date('2026-12-01T12:30:00'));
+    vi.setSystemTime(new Date('2026-12-01T12:30:00Z'));
     await tick({ consecutiveFailures: 0 });
     expect(sent[0].body).toMatch(/Nothing urgent: install when convenient\. Not while a fetch window is open: the first after this was sent is \w{3} \d+ \w{3,4} \d\d:45 \S+ to \d\d:15 \w+\./);
 
-    vi.setSystemTime(new Date('2026-12-01T14:05:00'));
+    vi.setSystemTime(new Date('2026-12-01T14:05:00Z'));
     await tick({ consecutiveFailures: 0 });
     expect(sent[1].body).toMatch(/A fetch window is open until \w{3} \d+ \w{3,4} \d\d:15 \w+: wait until it closes\./);
     expect(sent[1].body).toContain('Whether this is a security matter is not known here.');

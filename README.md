@@ -138,7 +138,7 @@ No npm version is required anywhere: **use the npm that comes with that Node**, 
 
 ## Automation
 
-The orchestrator is designed to be invoked frequently by a boring, always-on timer (every 5 minutes by default). A pure decision function `shouldRunNow(state, now)` inside the orchestrator decides whether that particular tick actually touches Ofcom. Current policy: 4× per day at 03:00, 10:00, 14:00, 18:00 local, with a ±15-min window and per-window deduplication. **All schedule policy lives in code: the slots and the window in `src/shared/fetch-schedule.ts`, the decision in `src/scheduled-run.ts`.** The systemd timer is just "wake me up every 5 minutes; forget everything else."
+The orchestrator is designed to be invoked frequently by a boring, always-on timer (every 5 minutes by default). A pure decision function `shouldRunNow(state, now)` inside the orchestrator decides whether that particular tick actually touches Ofcom. Current policy: 4× per day at 03:00, 10:00, 14:00, and 18:00 London time, whatever zone the host is in, with a ±15-min window and per-window deduplication. **All schedule policy lives in code: the slots and the window in `src/shared/fetch-schedule.ts`, the decision in `src/scheduled-run.ts`.** The systemd timer is just "wake me up every 5 minutes; forget everything else."
 
 ### Prerequisites
 
@@ -170,8 +170,8 @@ Every command from here on is typed as root. Those that begin with `mirror`, def
 apt update && apt upgrade -y
 apt install -y curl git ca-certificates gnupg nano
 
-# Timezone - so the scheduled local-time slots honour BST/GMT automatically.
-# Required: the slots are read in the host's local time.
+# Timezone - so that the host's log shows the times the fetch slots are given in.
+# The slots themselves are on London time whatever this is set to.
 timedatectl set-timezone Europe/London
 
 # Node 26 from NodeSource - Debian 13's default repos ship Node 20/22.
@@ -339,7 +339,7 @@ mirror npm ls --omit=dev
 
 `--omit=dev` because development packages are not installed there: without it, `npm ls` reports each of them as missing, and fails.
 
-**The status command** prints the checkout and commit, the fetch windows and the time zone they are in, the last tick and runs, Node and npm versions and whether that Node is the pinned one, and whether the installed packages match the lock and belong to the service user. It can be run at any time, including during a tick: it only reads files, so it never contacts Ofcom, notifies anybody, or writes anything, and it works with `node_modules` missing. It refuses to run as root. It states facts only: take commands for root from this page as published rather than from what the host prints or sends, because the service user can change the code that writes it. That user can change the facts it states, too.
+**The status command** prints the checkout and commit, the fetch windows and the time zone the runner is in, the last tick and runs, Node and npm versions and whether that Node is the pinned one, and whether the installed packages match the lock and belong to the service user. It can be run at any time, including during a tick: it only reads files, so it never contacts Ofcom, notifies anybody, or writes anything, and it works with `node_modules` missing. It refuses to run as root. It states facts only: take commands for root from this page as published rather than from what the host prints or sends, because the service user can change the code that writes it. That user can change the facts it states, too.
 
 #### Install packages
 
@@ -542,7 +542,7 @@ The file's contents changed and its `?v=` number did not, so the mirror kept the
 
 #### The time zone
 
-The slots are read in the host's local time, so the status command warns when that is not Europe/London. To set it: `timedatectl set-timezone Europe/London`.
+The slots are on London time whatever zone the host is in. The status command still warns when that is not Europe/London, for two reasons: `journalctl` shows the host's times, which can differ from the slots' (on a UTC host, by an hour, during summer time only); and where Ofcom's page gives no date for the file, the mirror records the host's own date. To set it: `timedatectl set-timezone Europe/London`.
 
 Watch fires live, as root:
 

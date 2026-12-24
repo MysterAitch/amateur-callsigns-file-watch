@@ -41,7 +41,7 @@ let sent: Sent[];
 beforeEach(() => {
   sent = [];
   vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(new Date('2026-12-01T12:30:00'));
+  vi.setSystemTime(new Date('2026-12-01T12:30:00Z'));
   vi.stubEnv('NTFY_TOPIC_URL', 'https://ntfy.example.com/topic');
   vi.spyOn(os, 'hostname').mockReturnValue('mirror-one');
   vi.spyOn(axios, 'post').mockImplementation((_url, body, config) => {
@@ -490,7 +490,7 @@ describe('what particular alerts say', { tags: ['unit'] }, () => {
   });
 
   it('RunFailure_WithinAWindow_SaysWhenItTriesAgain', async () => {
-    vi.setSystemTime(new Date('2026-12-01T18:02:00'));
+    vi.setSystemTime(new Date('2026-12-01T18:02:00Z'));
     await SEND['run-failed-once'](ORDINARY);
     expect(sent[0].priority).toBe('2');
     expect(sent[0].body).toMatch(/Nothing to do yet: you are told if it fails again\. It tries again by itself every 5 minutes until \w{3} \d+ \w{3,4} \d\d:15 \S+, then from \w{3} \d+ \w{3,4} \d\d:45 \S+\./);
@@ -498,7 +498,7 @@ describe('what particular alerts say', { tags: ['unit'] }, () => {
   });
 
   it('RunFailure_OnTheLastTickOfAWindow_PromisesNothingBeforeTheNextWindow', async () => {
-    vi.setSystemTime(new Date('2026-12-01T18:14:00'));
+    vi.setSystemTime(new Date('2026-12-01T18:14:00Z'));
     await SEND['run-failed-once'](ORDINARY);
     expect(sent[0].body).toMatch(/It tries again by itself from \w{3} \d+ \w{3,4} \d\d:45 \S+\./);
     expect(sent[0].body).not.toContain('every 5 minutes');
