@@ -3,9 +3,6 @@
  * the repository URL, HTML escaping, and the leave-the-site external-link
  * affordance. Kept dependency-free so any sibling render module can import
  * these without a cycle.
- *
- * No behaviour of its own - these are the same helpers the dataset-pages build
- * has always emitted, so the generated HTML is byte-for-byte unchanged.
  */
 
 export const REPO_URL = 'https://github.com/MysterAitch/amateur-callsigns-file-watch';
@@ -90,10 +87,10 @@ export function neutraliseDisallowedScheme(url: string): string {
 // difference; escaping text that is already escaped only yields a link that is
 // visibly wrong, never one that was not judged.
 //
-// A carriage return and a NUL are the two characters markup cannot carry
-// unchanged (an HTML parser turns them into a line feed and U+FFFD), so a
-// value holding either cannot be published as the value that was judged and
-// becomes the inert '#'.
+// A carriage return and a NUL are the two characters escapeHtml leaves as
+// themselves that an HTML parser does not: written raw, they are read back as
+// a line feed and U+FFFD. A value holding either would not be published as the
+// value that was judged, so it becomes the inert '#'.
 const CARRIAGE_RETURN = String.fromCharCode(13);
 const NUL = String.fromCharCode(0);
 

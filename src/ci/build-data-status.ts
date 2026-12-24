@@ -47,7 +47,7 @@ import {
   listFoiEntryKeys,
   readFoiEntryMeta,
 } from '../shared/foi-archive.ts';
-import { escapeHtml, monthYear, dateTime, datasetLabel, tableCaption, glossaryCue, glossaryTerm, zeroCell } from './site-render.ts';
+import { escapeHtml, linkTargetAttribute, monthYear, dateTime, datasetLabel, tableCaption, glossaryCue, glossaryTerm, zeroCell } from './site-render.ts';
 import { rationaleSourceLink } from './build-forbidden-section.ts';
 import { computeDatasetAnomalyFlags, renderPublishedObservation, anomalyMetricsChecked, type DatasetAnomalyFlag, type AnomalyMetricsChecked } from './dataset-anomaly-flags.ts';
 import { fidelityHref } from './render/fidelity.ts';
@@ -783,7 +783,7 @@ export function renderKnownAbsent(items: KnownAbsent[]): string {
 export function renderSeriesGaps(series: Series[]): string {
   const blocks = series.map((sv) => {
     const timeline = sv.vintages
-      .map(v => `<a class="vpill" href="${v.href}" title="${escapeHtml(v.key)}">${humaniseVintage(v.vintage)}</a>`)
+      .map(v => `<a class="vpill" href="${linkTargetAttribute(v.href)}" title="${escapeHtml(v.key)}">${humaniseVintage(v.vintage)}</a>`)
       .join(' ');
     const gapNotes = sv.gaps.length === 0
       ? ''
