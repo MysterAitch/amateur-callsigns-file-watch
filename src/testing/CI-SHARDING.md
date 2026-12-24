@@ -112,9 +112,11 @@ nothing is announced as missing and never passed off as the whole file.
 
 ## Observability
 
-- Each source is its **own `it.each` case** (`$family/$jsonlStem`), so a failing run
-  names exactly which file(s) failed, independently, each with **its own duration** —
-  use those timings to spot slow sources.
+- Each source is its **own `it.each` case**, titled with its whole `family/jsonlStem`,
+  so a failing run names exactly which file(s) failed, independently, each with
+  **its own duration** — use those timings to spot slow sources. The title is passed
+  through `%s`: a `$name` placeholder is cut at 40 characters, which made one title
+  stand for several sources.
 - Each shard logs its slice: `[recon] shard 2/4: committed-CSV 8/31, full-corpus
   11/44 source(s) this run`.
 
