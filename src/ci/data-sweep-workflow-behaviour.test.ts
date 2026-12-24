@@ -195,6 +195,89 @@ describe.skipIf(!RUNS_HERE)('data sweep step, executed', { tags: ['unit'] }, () 
     expect(callLines().find((l) => l.startsWith('pr comment'))).toContain('auto-merge has been turned off');
   });
 
+  // What a real publication gains after it is opened: the regenerated reports
+  // and the status file, committed by hand, and main merged in to bring it up
+  // to date. CI holds both generated paths to a fresh regeneration, so none of
+  // this ends auto-merge.
+  it('DataBranch_WhenItsAutoMergingPullRequestGainsTheRegeneratedFiles_KeepsAutoMerge', () => {
+    pushDataBranch('2026-07-06');
+    fs.mkdirSync(path.join(host, 'reports', 'deep'), { recursive: true });
+    fs.mkdirSync(path.join(host, 'docs'), { recursive: true });
+    fs.writeFileSync(path.join(host, 'reports', 'deep', 'summary.md'), 'regenerated\n');
+    fs.writeFileSync(path.join(host, 'docs', 'dataset-status.md'), 'regenerated\n');
+    git(host, 'add', '-A');
+    git(host, 'commit', '-m', 'reports: regenerate');
+    git(host, 'push', 'origin', 'HEAD:refs/heads/data/2026-07-06');
+    gh.setTip(git(host, 'rev-parse', 'HEAD'));
+    openPullRequest({ autoMerge: true, assignees: ['the-owner'] });
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(0);
+    expect(calls()).toEqual(['pr list']);
+  });
+
+  // Known answer: main gains a source file after the branch was cut, and the
+  // branch merges main in. Merging the branch then changes only data on main.
+  it('DataBranch_WhenItsAutoMergingPullRequestIsBroughtUpToDateWithMain_KeepsAutoMerge', () => {
+    pushDataBranch('2026-07-06');
+    const dataTip = git(host, 'rev-parse', 'HEAD');
+    git(host, 'checkout', '--quiet', '-B', 'main', 'origin/main');
+    fs.mkdirSync(path.join(host, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(host, 'src', 'reviewed.ts'), 'landed on main by review\n');
+    git(host, 'add', '-A');
+    git(host, 'commit', '-m', 'a reviewed change on main');
+    git(host, 'push', 'origin', 'main');
+    git(host, 'checkout', '--quiet', '--detach', dataTip);
+    git(host, 'merge', '--quiet', '--no-ff', '-m', 'Merge main into the data branch', 'main');
+    git(host, 'push', 'origin', 'HEAD:refs/heads/data/2026-07-06');
+    gh.setTip(git(host, 'rev-parse', 'HEAD'));
+    openPullRequest({ autoMerge: true, assignees: ['the-owner'] });
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(0);
+    expect(calls()).toEqual(['pr list']);
+  });
+
+  // Known answer: as above, but the branch's merge quietly drops the file main
+  // had gained. The branch's own commits list only data; merging it would take
+  // the reviewed file off main.
+  it('DataBranch_WhenItsUpdateFromMainUndoesAChangeOnMain_HasAutoMergeWithdrawn', () => {
+    pushDataBranch('2026-07-06');
+    const dataTip = git(host, 'rev-parse', 'HEAD');
+    git(host, 'checkout', '--quiet', '-B', 'main', 'origin/main');
+    fs.mkdirSync(path.join(host, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(host, 'src', 'reviewed.ts'), 'landed on main by review\n');
+    git(host, 'add', '-A');
+    git(host, 'commit', '-m', 'a reviewed change on main');
+    git(host, 'push', 'origin', 'main');
+    git(host, 'checkout', '--quiet', '--detach', dataTip);
+    git(host, 'merge', '--quiet', '--no-ff', '--no-commit', 'main');
+    git(host, 'rm', '--quiet', '-f', 'src/reviewed.ts');
+    git(host, 'commit', '--quiet', '-m', 'Merge main into the data branch');
+    git(host, 'push', 'origin', 'HEAD:refs/heads/data/2026-07-06');
+    gh.setTip(git(host, 'rev-parse', 'HEAD'));
+    openPullRequest({ autoMerge: true, assignees: ['the-owner'] });
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(0);
+    expect(calls()).toEqual(['pr list', 'pr merge', 'pr comment']);
+    expect(callLines().find((l) => l.startsWith('pr merge'))).toBe(`pr merge --disable-auto ${PR_URL}`);
+  });
+
+  // The wider list is for a pull request already judged once as a plain
+  // publication. A branch that ARRIVES with reports is not one.
+  it('DataBranch_WhenNewAndItAlreadyCarriesReports_IsOpenedForReviewAndNeverAutoMerged', () => {
+    pushDataBranch('2026-07-06', 'reports/deep/summary.md');
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(0);
+    expect(calls()).toEqual(['pr list', 'pr create', 'pr comment']);
+  });
+
   it('DataBranch_WhenAutoMergeCannotBeWithdrawn_IsMadeADraftSoItCannotMergeAndTheJobFails', () => {
     pushDataBranch('2026-07-06', 'src/smuggled.ts');
     openPullRequest({ autoMerge: true, assignees: ['the-owner'] });

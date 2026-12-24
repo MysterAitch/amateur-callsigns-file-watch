@@ -160,8 +160,42 @@ jobs:
             # This narrows the gap to the time between two sweeps; it does not
             # close it. A push that lands and passes its checks inside that
             # time merges unjudged.
+            #
+            # A pull request already judged once as a plain publication is
+            # held to a second, wider judgement, because a real publication
+            # then gains two things by hand: the regenerated reports and the
+            # status file (CI holds both to a fresh regeneration), and main
+            # merged in to bring it up to date. So this one does not refuse a
+            # merge commit, and does not read the branch's own commits. It
+            # asks what merging the branch would DO to main: main is merged
+            # with the tip here, and the paths that differ from main are
+            # judged. A merge that quietly drops or alters something main
+            # gained shows up as a path, whatever the commits list. A branch
+            # that ARRIVES with reports is still judged by the list above.
+            still_ok="$data_only"
+            if [ "$set_up" = "true" ] && [ "$data_only" = false ]; then
+              still_ok=true
+              if [ "$(git merge-base --all "$main_ref" "$ref" | wc -l)" -ne 1 ]; then
+                still_ok=false
+              elif ! merged="$(git merge-tree --write-tree "$main_ref" "$ref" 2>/dev/null)"; then
+                echo "::warning::$branch does not merge cleanly into main."
+                still_ok=false
+              else
+                while IFS= read -r q; do
+                  [ -z "$q" ] && continue
+                  case "$q" in
+                    archive/*) ;;
+                    latest-raw.csv|latest-raw-sorted.csv|latest.json|latest-raw-sorted.json|latest-meta.json) ;;
+                    amateur-callsigns-raw.csv|metadata-download-info.json) ;;
+                    reports/*|docs/dataset-status.md) ;;
+                    *) still_ok=false ;;
+                  esac
+                done <<< "$(git diff --no-renames --name-only "$main_ref" "$merged")"
+              fi
+            fi
+
             if [ "$set_up" = "true" ]; then
-              if [ "$auto_merging" = "true" ] && [ "$data_only" = false ]; then
+              if [ "$auto_merging" = "true" ] && [ "$still_ok" = false ]; then
                 held=true
                 if gh pr merge --disable-auto "$pr_url"; then
                   echo "::warning::$pr_url no longer passes as a plain publication; auto-merge turned off."
@@ -174,7 +208,7 @@ jobs:
                   held=false
                 fi
                 if [ "$held" = true ]; then
-                  gh pr comment "$pr_url" --body "This branch no longer passes as a plain data publication (it touches a path outside the data allowlist, holds a merge commit, or has no single merge base with main), so auto-merge has been turned off. It needs a person to review and merge it." || failed=1
+                  gh pr comment "$pr_url" --body "Merging this branch would now change something on main other than data, the regenerated reports, and the dataset status file (or it no longer merges cleanly), so auto-merge has been turned off. It needs a person to review and merge it." || failed=1
                 fi
               else
                 echo "PR already open for $branch."
