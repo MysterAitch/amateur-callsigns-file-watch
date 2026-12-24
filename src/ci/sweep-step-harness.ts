@@ -44,7 +44,9 @@ export function git(cwd: string, ...args: string[]): string {
 //   tip                          the commit a pull request created here points at
 //   create-fails-after-creating  `pr create` creates the pull request, then exits 1
 //   create-fails                 `pr create` exits 1 and creates nothing
-//   merge-fails                  `pr merge` exits 1
+//   merge-fails                  `pr merge` exits 1 (other than --disable-auto)
+//   disable-auto-fails           `pr merge --disable-auto` exits 1
+//   draft-fails                  `pr ready` exits 1
 //   closed.json                  what `gh pr list --state closed` returns
 //   assign-fails                 `pr edit --add-assignee` exits 1
 //   text-edit-fails              `pr edit --title` exits 1
@@ -89,7 +91,13 @@ case "$1 $2" in
     fi
     echo "${PR_URL}"
     ;;
-  "pr merge") if [ -f "$GH_STUB_DIR/merge-fails" ]; then exit 1; fi ;;
+  "pr merge")
+    case " $* " in
+      *" --disable-auto "*) if [ -f "$GH_STUB_DIR/disable-auto-fails" ]; then exit 1; fi ;;
+      *) if [ -f "$GH_STUB_DIR/merge-fails" ]; then exit 1; fi ;;
+    esac
+    ;;
+  "pr ready") if [ -f "$GH_STUB_DIR/draft-fails" ]; then exit 1; fi ;;
   "pr edit")
     case " $* " in *" --add-assignee "*) if [ -f "$GH_STUB_DIR/assign-fails" ]; then exit 1; fi ;; esac
     if [ -n "$title" ]; then

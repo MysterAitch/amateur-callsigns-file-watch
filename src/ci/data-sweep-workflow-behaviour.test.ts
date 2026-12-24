@@ -180,6 +180,75 @@ describe.skipIf(!RUNS_HERE)('data sweep step, executed', { tags: ['unit'] }, () 
     expect(calls()).toEqual(['pr list']);
   });
 
+  // The judgement is repeated on every sweep, not made once. Auto-merge was
+  // enabled on a branch that was data-only when judged; the key that pushed it
+  // can push again, and the pull request follows the branch.
+  it('DataBranch_WhenItsAutoMergingPullRequestNowTouchesANonDataPath_HasAutoMergeWithdrawnAndSaysWhy', () => {
+    pushDataBranch('2026-07-06', 'src/smuggled.ts');
+    openPullRequest({ autoMerge: true, assignees: ['the-owner'] });
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(0);
+    expect(calls()).toEqual(['pr list', 'pr merge', 'pr comment']);
+    expect(callLines().find((l) => l.startsWith('pr merge'))).toBe(`pr merge --disable-auto ${PR_URL}`);
+    expect(callLines().find((l) => l.startsWith('pr comment'))).toContain('auto-merge has been turned off');
+  });
+
+  it('DataBranch_WhenAutoMergeCannotBeWithdrawn_IsMadeADraftSoItCannotMergeAndTheJobFails', () => {
+    pushDataBranch('2026-07-06', 'src/smuggled.ts');
+    openPullRequest({ autoMerge: true, assignees: ['the-owner'] });
+    flag('disable-auto-fails');
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(1);
+    expect(calls()).toEqual(['pr list', 'pr merge', 'pr ready', 'pr comment']);
+    expect(callLines().find((l) => l.startsWith('pr ready'))).toBe(`pr ready --undo ${PR_URL}`);
+    expect(run.output).toContain('could not be turned off');
+  });
+
+  it('DataBranch_WhenAutoMergeCanNeitherBeWithdrawnNorThePullRequestMadeADraft_FailsTheJobNamingIt', () => {
+    pushDataBranch('2026-07-06', 'src/smuggled.ts');
+    openPullRequest({ autoMerge: true, assignees: ['the-owner'] });
+    flag('disable-auto-fails');
+    flag('draft-fails');
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(1);
+    expect(run.output).toContain(`${PR_URL} can still merge`);
+  });
+
+  // One branch's failure must not leave a later branch unjudged.
+  it('DataBranch_WhenAnEarlierBranchCouldNotBeHeld_IsStillJudgedInTheSameSweep', () => {
+    pushDataBranch('2026-07-06', 'src/smuggled.ts');
+    openPullRequest({ autoMerge: true, assignees: ['the-owner'] });
+    flag('disable-auto-fails');
+    git(host, 'checkout', '--quiet', '-B', 'later', 'origin/main');
+    fs.mkdirSync(path.join(host, 'archive', '2026-08-01'), { recursive: true });
+    fs.writeFileSync(path.join(host, 'archive', '2026-08-01', 'raw.csv'), 'later\n');
+    git(host, 'add', '-A');
+    git(host, 'commit', '-m', 'Update amateur callsigns CSV (2026-08-01)');
+    git(host, 'push', 'origin', 'HEAD:refs/heads/data/2026-08-01');
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(1);
+    expect(callLines().filter((l) => l.startsWith('pr list --head data/2026-08-01'))).toHaveLength(1);
+  });
+
+  // Withdrawn once, then left: the comment is not repeated every hour.
+  it('DataBranch_WhenItsNonDataPullRequestHasNoAutoMerge_IsNotActedOnAgain', () => {
+    pushDataBranch('2026-07-06', 'src/smuggled.ts');
+    openPullRequest({ comments: ['auto-merge has been turned off'] });
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(0);
+    expect(calls()).toEqual(['pr list']);
+  });
+
   it('DataBranch_WhenAPersonTurnedAutoMergeOff_IsNotTurnedBackOn', () => {
     // The assignee marks a pull request the sweep finished once. Someone who
     // then holds it by disabling auto-merge must not be overridden.

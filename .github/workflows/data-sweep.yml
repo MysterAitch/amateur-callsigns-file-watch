@@ -66,6 +66,7 @@ jobs:
           # earlier commit hid that commit from the data-only judgement, and
           # one placed on its tip had the branch deleted as a leftover.
           main_ref="refs/remotes/origin/main"
+          failed=0
           for ref in $(git for-each-ref --format='%(refname)' 'refs/remotes/origin/data/*'); do
             branch="${ref#refs/remotes/origin/}"
 
@@ -101,15 +102,12 @@ jobs:
             own_pr='map(select((.isCrossRepository | not) and .headRefOid == "'"$tip"'")) | .[0] // empty'
             existing="$(gh pr list --head "$branch" --state open \
               --json url,isCrossRepository,headRefOid,autoMergeRequest,assignees,comments \
-              --jq "$own_pr"' | [.url, ((.autoMergeRequest != null) or ((.assignees | length) > 0) or ((.comments | length) > 0))] | @tsv')"
+              --jq "$own_pr"' | [.url, ((.autoMergeRequest != null) or ((.assignees | length) > 0) or ((.comments | length) > 0)), (.autoMergeRequest != null)] | @tsv')"
             pr_url=""
+            set_up=false
+            auto_merging=false
             if [ -n "$existing" ]; then
-              pr_url="${existing%%$'\t'*}"
-              if [ "${existing##*$'\t'}" = "true" ]; then
-                echo "PR already open for $branch."
-                continue
-              fi
-              echo "::warning::$pr_url is open but was never set up; finishing it now."
+              IFS=$'\t' read -r pr_url set_up auto_merging <<< "$existing"
             fi
 
             # Allowlist mirrors the paths gitCommitAndPush stages (and the
@@ -147,6 +145,45 @@ jobs:
                 *) data_only=false ;;
               esac
             done <<< "$changed"
+
+            # The judgement above is repeated on EVERY sweep, for a pull
+            # request already set up as much as for a new one. It used to be
+            # made once: after auto-merge was enabled, a later sweep saw
+            # "already open" and looked no further, while the key that pushed
+            # the branch could push to it again and the pull request followed.
+            # So a pull request that is auto-merging a branch which no longer
+            # passes has auto-merge turned off. If that cannot be done it is
+            # made a draft, which cannot merge; if neither can be done the job
+            # fails naming it. One branch's failure is recorded and the loop
+            # goes on, so it never leaves a later branch unjudged.
+            #
+            # This narrows the gap to the time between two sweeps; it does not
+            # close it. A push that lands and passes its checks inside that
+            # time merges unjudged.
+            if [ "$set_up" = "true" ]; then
+              if [ "$auto_merging" = "true" ] && [ "$data_only" = false ]; then
+                held=true
+                if gh pr merge --disable-auto "$pr_url"; then
+                  echo "::warning::$pr_url no longer passes as a plain publication; auto-merge turned off."
+                elif gh pr ready --undo "$pr_url"; then
+                  echo "::error::Auto-merge on $pr_url could not be turned off; it has been made a draft instead."
+                  failed=1
+                else
+                  echo "::error::Auto-merge on $pr_url could not be turned off and it could not be made a draft: $pr_url can still merge."
+                  failed=1
+                  held=false
+                fi
+                if [ "$held" = true ]; then
+                  gh pr comment "$pr_url" --body "This branch no longer passes as a plain data publication (it touches a path outside the data allowlist, holds a merge commit, or has no single merge base with main), so auto-merge has been turned off. It needs a person to review and merge it." || failed=1
+                fi
+              else
+                echo "PR already open for $branch."
+              fi
+              continue
+            fi
+            if [ -n "$pr_url" ]; then
+              echo "::warning::$pr_url is open but was never set up; finishing it now."
+            fi
 
             if [ -z "$pr_url" ]; then
               title="$(git log -1 --format=%s "$ref")"
@@ -227,3 +264,8 @@ jobs:
               gh pr comment "$pr_url" --body "Diff touches non-data paths - auto-merge NOT enabled. This needs human review."
             fi
           done
+
+          if [ "$failed" -ne 0 ]; then
+            echo "::error::At least one pull request could not be held; see the errors above."
+            exit 1
+          fi
