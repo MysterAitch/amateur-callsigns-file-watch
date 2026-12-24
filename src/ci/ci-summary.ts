@@ -51,19 +51,22 @@ export interface Baseline {
   coverage?: { lines: number; statements: number; functions: number; branches: number };
   // `file::fullName` -> final status ('passed' | 'failed' | 'skipped' | …).
   cases?: Record<string, string>;
-  // Fields below are COLLECTED now, RENDERED later: the artefact series must
-  // hold the history before duration/slowest/movers/trend features can show
-  // it, so recording deliberately precedes any consumer.
   // When and where this baseline was recorded (trend axis + API cross-ref).
   recordedAt?: string;
   runId?: string;
-  // Wall-clock test time: the whole merged run and each file's share
-  // (duration-delta and slowest-files features).
+  // Test time per file. A file's span runs from its first test starting to its
+  // last test ending, so `beforeAll` setup is NOT in it. `totalMs` adds a file
+  // once per merged report entry, and a file sharded across jobs has one entry
+  // per shard; compare runs on the sum of `byFile`, which holds each file once.
   durations?: { totalMs: number; byFile: Record<string, number> };
   // Per-directory coverage as [covered, total] pairs per metric — pairs, not
   // percentages, so directories aggregate exactly (per-directory movers).
-  coverageByDir?: Record<string, { lines: [number, number]; statements: [number, number]; functions: [number, number]; branches: [number, number] }>;
+  coverageByDir?: Record<string, DirectoryCoverage>;
 }
+
+const METRICS = ['lines', 'statements', 'functions', 'branches'] as const;
+type CoveragePair = [covered: number, total: number];
+type DirectoryCoverage = Record<(typeof METRICS)[number], CoveragePair>;
 
 // Malformed JSON and a malformed top-level shape (a string, an array) both
 // degrade to "unavailable" here, matching this module's rule that a
@@ -123,19 +126,23 @@ function fileDurations(results: MergedResults): { totalMs: number; byFile: Recor
   return { totalMs, byFile };
 }
 
+// The report tools name files by absolute path; strip the repository root.
+function repoRelative(file: string, root: string): string {
+  const normalisedRoot = root.replace(/\\/g, '/').replace(/\/$/, '') + '/';
+  return file.replace(/\\/g, '/').replace(normalisedRoot, '');
+}
+
 // Roll the json-summary's per-file entries up to their first two path
-// segments (e.g. `src/ci`, `site`), stripping the absolute-root prefix.
+// segments (e.g. `src/ci`, `site`).
 // [covered, total] pairs aggregate exactly; percentages would not.
 function coverageByDirectory(coverage: CoverageSummary, root: string): Baseline['coverageByDir'] {
   const rollup: NonNullable<Baseline['coverageByDir']> = {};
-  const normalisedRoot = root.replace(/\\/g, '/').replace(/\/$/, '') + '/';
   for (const [file, metrics] of Object.entries(coverage)) {
     if (file === 'total') continue;
-    const rel = file.replace(/\\/g, '/').replace(normalisedRoot, '');
-    const dirSegments = rel.split('/').slice(0, -1);
+    const dirSegments = repoRelative(file, root).split('/').slice(0, -1);
     const dir = dirSegments.length === 0 ? '.' : dirSegments.slice(0, 2).join('/');
     const cell = (rollup[dir] ??= { lines: [0, 0], statements: [0, 0], functions: [0, 0], branches: [0, 0] });
-    for (const metric of ['lines', 'statements', 'functions', 'branches'] as const) {
+    for (const metric of METRICS) {
       cell[metric][0] += metrics[metric].covered ?? 0;
       cell[metric][1] += metrics[metric].total ?? 0;
     }
@@ -219,7 +226,120 @@ function caseComparison(current: Record<string, string>, baseline: Record<string
   return lines;
 }
 
-export function renderSummary(results: MergedResults | undefined, coverage: CoverageSummary | undefined, baseline?: Baseline): string {
+const SLOWEST_FILES_LISTED = 10;
+
+// "43.9s" below a minute, "4m 1s" from there up. The switch happens where
+// one-decimal rounding would otherwise print "60.0s".
+function formatDuration(ms: number): string {
+  if (ms < 50) return 'under 0.1s';
+  if (ms < 59_950) return `${(ms / 1000).toFixed(1)}s`;
+  const seconds = Math.round(ms / 1000);
+  return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+}
+
+// A signed time delta. "±0" is reserved for exactly equal; a change too small
+// to show at this precision reads "≈0s".
+function durationDelta(current: number, previous: number): string {
+  const d = current - previous;
+  if (d === 0) return '±0';
+  if (Math.abs(d) < 50) return '≈0s';
+  return `${d > 0 ? '+' : '−'}${formatDuration(Math.abs(d))}`;
+}
+
+// A run's test time per repository-relative file, or undefined when it
+// recorded none: an empty record is an absence, not a suite that took no time.
+function timesByFile(durations: Baseline['durations'], root: string): Map<string, number> | undefined {
+  const times = new Map(Object.entries(durations?.byFile ?? {}).map(([file, ms]) => [repoRelative(file, root), ms]));
+  return times.size === 0 ? undefined : times;
+}
+
+const sumOf = (values: Iterable<number>): number => [...values].reduce((sum, value) => sum + value, 0);
+
+function durationSection(results: MergedResults, baseline: Baseline | undefined, root: string): string[] {
+  const lines = ['', '## Test duration', ''];
+  const current = timesByFile(fileDurations(results), root);
+  if (current === undefined) {
+    lines.push('Test durations unavailable (the merged results carry no timings).');
+    return lines;
+  }
+  const previous = timesByFile(baseline?.durations, root);
+  const total = sumOf(current.values());
+
+  lines.push('| | test time | test files |', '|---|---:|---:|');
+  lines.push(`| this run | ${formatDuration(total)} | ${current.size} |`);
+  if (baseline !== undefined && previous !== undefined) {
+    lines.push(`| vs \`${baseline.sha.slice(0, 8)}\` | ${durationDelta(total, sumOf(previous.values()))} | ${countDelta(current.size, previous.size)} |`);
+    const added = [...current].filter(([file]) => !previous.has(file)).map(([, ms]) => ms);
+    const removed = [...previous].filter(([file]) => !current.has(file)).map(([, ms]) => ms);
+    const part = (times: number[]): string => times.length === 0 ? '0' : `${times.length} (${formatDuration(sumOf(times))})`;
+    if (added.length + removed.length > 0) {
+      lines.push('', `Test files only in this run: ${part(added)}. Only in the baseline: ${part(removed)}.`);
+    }
+  } else {
+    lines.push('', baseline === undefined ? '_No baseline to compare durations against._' : '_The baseline records no test durations; no comparison is possible._');
+  }
+  lines.push('', '_Summed over files, each from its first test starting to its last ending. `beforeAll` setup is not counted, and files run in parallel, so this is not how long the run took. Runner speed and cache state also move it._');
+
+  const slowest = [...current].sort(([fileA, a], [fileB, b]) => b - a || (fileA < fileB ? -1 : 1)).slice(0, SLOWEST_FILES_LISTED);
+  lines.push('', `### Slowest test files (${slowest.length} of ${current.size})`, '');
+  const versus = previous === undefined ? '' : ` vs \`${baseline?.sha.slice(0, 8)}\` |`;
+  lines.push(`| test file | test time |${versus}`, `|---|---:|${versus === '' ? '' : '---:|'}`);
+  for (const [file, ms] of slowest) {
+    const before = previous?.get(file);
+    const change = previous === undefined ? '' : ` ${before === undefined ? 'not in baseline' : durationDelta(ms, before)} |`;
+    lines.push(`| \`${file}\` | ${formatDuration(ms)} |${change}`);
+  }
+  return lines;
+}
+
+const NO_COVERAGE: DirectoryCoverage = { lines: [0, 0], statements: [0, 0], functions: [0, 0], branches: [0, 0] };
+
+// Attribute the total's move to directories. With the total going from C0/N0
+// to C1/N1, a directory going from c0/n0 to c1/n1 accounts for
+//   ((c1 - c0) - (C0/N0) * (n1 - n0)) / N1
+// These add up to exactly C1/N1 - C0/N0, and a directory whose counts did not
+// change accounts for exactly zero. A directory that grows at an unchanged
+// percentage still moves the total, which comparing its own percentages hides.
+function coverageMovers(current: Baseline['coverageByDir'], baseline: Baseline | undefined): string[] {
+  const lines = ['', '### Coverage movers by directory', ''];
+  if (current === undefined) return [...lines, '_This run\'s report has no per-directory coverage._'];
+  if (baseline === undefined) return [...lines, '_No baseline to compare per-directory coverage against._'];
+  const previous = baseline.coverageByDir;
+  if (previous === undefined) return [...lines, '_The baseline records no per-directory coverage; no comparison is possible._'];
+
+  const totalOf = (dirs: Record<string, DirectoryCoverage>, metric: (typeof METRICS)[number]): CoveragePair =>
+    [sumOf(Object.values(dirs).map((d) => d[metric][0])), sumOf(Object.values(dirs).map((d) => d[metric][1]))];
+  const totals = METRICS.map((metric) => ({ metric, before: totalOf(previous, metric), after: totalOf(current, metric) }));
+  const showPair = ([covered, total]: CoveragePair): string => total === 0 ? 'none' : `${covered}/${total}`;
+
+  const rows = [...new Set([...Object.keys(current), ...Object.keys(previous)])].map((dir) => {
+    let largestMove = 0;
+    let changed = false;
+    const cells = totals.map(({ metric, before, after }) => {
+      const was = (previous[dir] ?? NO_COVERAGE)[metric];
+      const now = (current[dir] ?? NO_COVERAGE)[metric];
+      if (was[0] === now[0] && was[1] === now[1]) return '—';
+      changed = true;
+      let move = 'no rate';
+      if (before[1] > 0 && after[1] > 0) {
+        const points = 100 * ((now[0] - was[0]) - (before[0] / before[1]) * (now[1] - was[1])) / after[1];
+        largestMove = Math.max(largestMove, Math.abs(points));
+        move = Math.abs(points) < 0.005 ? '≈0pp' : pctDelta(points, 0);
+      }
+      return `${move}<br>${showPair(was)} → ${showPair(now)}`;
+    });
+    const presence = !(dir in previous) ? ' (not in baseline)' : !(dir in current) ? ' (only in baseline)' : '';
+    return { dir, changed, largestMove, line: `| \`${dir}\`${presence} | ${cells.join(' | ')} |` };
+  }).filter((row) => row.changed)
+    .sort((a, b) => b.largestMove - a.largestMove || (a.dir < b.dir ? -1 : 1));
+
+  if (rows.length === 0) return [...lines, '_No directory\'s coverage counts changed._'];
+  lines.push('| directory | lines | statements | functions | branches |', '|---|---:|---:|---:|---:|', ...rows.map((row) => row.line));
+  lines.push('', '_Each figure is the part of the total\'s move that the directory accounts for, with its covered/total counts before and after. Directories with unchanged counts are left out._');
+  return lines;
+}
+
+export function renderSummary(results: MergedResults | undefined, coverage: CoverageSummary | undefined, baseline?: Baseline, root: string = process.cwd()): string {
   const lines: string[] = ['## Test results', ''];
 
   if (results === undefined) {
@@ -254,6 +374,7 @@ export function renderSummary(results: MergedResults | undefined, coverage: Cove
         lines.push(`- … and ${failures.length - MAX_FAILURES_LISTED} more`);
       }
     }
+    lines.push(...durationSection(results, baseline, root));
   }
 
   lines.push('', '## Coverage (merged)', '');
@@ -272,6 +393,7 @@ export function renderSummary(results: MergedResults | undefined, coverage: Cove
       lines.push(`| this run | ${t.lines.pct}% | ${t.statements.pct}% | ${t.functions.pct}% | ${t.branches.pct}% |`);
       lines.push(`| vs \`${baseline.sha.slice(0, 8)}\` | ${pctDelta(t.lines.pct, bc.lines)} | ${pctDelta(t.statements.pct, bc.statements)} | ${pctDelta(t.functions.pct, bc.functions)} | ${pctDelta(t.branches.pct, bc.branches)} |`);
     }
+    lines.push(...coverageMovers(coverageByDirectory(coverage, root), baseline));
   }
   lines.push('');
   return lines.join('\n');
