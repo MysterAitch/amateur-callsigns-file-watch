@@ -1,21 +1,20 @@
 #!/usr/bin/env node
 
 /**
- * Root discovery files for the v1 launch (issue #921): a slim sitemap.xml at
- * the deploy root listing the v1 pages that now own the root (see
- * ROOT_DISCOVERY_PATHS below), plus a robots.txt that points crawlers at it.
+ * What the deploy root tells a crawler (issues #921, #1038): a slim sitemap.xml
+ * of the v1 pages, a robots.txt that points at it, and the robots meta of each
+ * page. All three follow from PAGE_INDEXABILITY and SITE_INDEXABLE below.
  *
  * The preserved previous version keeps its own, fuller sitemap at
  * /v0/sitemap.xml (built by build-dataset-pages.ts and left untouched); this
- * root sitemap is deliberately just the v1 pages listed in
- * ROOT_DISCOVERY_PATHS, so a crawler that reads the root discovers the new
- * front door rather than the redirect stubs mirroring every old deep link.
+ * root sitemap is deliberately v1 pages only, so a crawler that reads the root
+ * discovers the new front door rather than every old deep link.
  *
- * Pure and deterministic: the URL set is fixed and the output carries no build
- * clock, so two builds over the same base URL are byte-identical.
+ * Deterministic: the output is a function of the pages, the base URL and the
+ * flag, with no build clock, and a second run over its own output is a no-op.
  *
  * Usage: node src/ci/build-root-discovery.ts <siteDir> [baseUrl]
- *   siteDir  the deploy root the files are written into (e.g. _site)
+ *   siteDir  the deploy root (e.g. _site), already holding the v1 pages
  *   baseUrl  the absolute site root (default the production Pages root)
  */
 
@@ -24,27 +23,49 @@ import * as path from 'path';
 
 const DEFAULT_BASE_URL = 'https://mysteraitch.github.io/amateur-callsigns-file-watch';
 
-// Whether the site may be indexed and crawled — the single source of truth.
-// Pre-launch the mirror is deliberately withheld from crawlers EVERYWHERE (the
-// legacy tree included), not just discouraged: robots.txt disallows all and the
-// sitemap is written but never advertised, and the v1 pages carry a noindex
-// meta. The first web-archive capture is a deliberate launch-milestone event
-// (see the change-history / v1.0 milestone): flip this one constant to true at
-// that point and the discovery files AND the pages' robots meta switch to their
-// indexable state together. Keeping it a single flag is what stops the launch
-// flip from half-applying — the guarding tests assert both states off it.
+// Whether the site has launched to crawlers. The first web-archive capture is a
+// deliberate launch-milestone event (issue #462): flip this one constant to true
+// at that point, and robots.txt and the robots meta of every page withheld only
+// for launch switch together. Which pages those are is PAGE_INDEXABILITY's
+// question, not this flag's.
 export const SITE_INDEXABLE = false;
 
-// The v1 pages that own the deploy root. The home page is listed as the
-// directory root (a clean canonical URL), the others by filename. A page joins
-// this set when it enters the v1 navigation, so a nav-advertised page is always
-// in the crawlable universe.
-export const ROOT_DISCOVERY_PATHS = ['', 'callsign.html', 'on-this-day.html', 'timeline.html', 'how-to-get-the-raw-data.html', 'glossary.html', 'anatomy.html'] as const;
+// Why a page is, or is not, offered to crawlers:
+//   always-noindex        never a destination in its own right, whatever it holds
+//   no-indexable-content  the served HTML holds nothing worth indexing; moving a
+//                         page out of here is a deliberate reclassification, made
+//                         when it gains real static content
+//   withheld-pre-launch   real content, held back only until SITE_INDEXABLE
+export type IndexabilityIntent = 'always-noindex' | 'no-indexable-content' | 'withheld-pre-launch';
 
-// The absolute URLs the root sitemap advertises, for a given site base.
+// Every page at the deploy root, in sitemap order. A page is judged as SERVED:
+// the committed history pages are placeholders, and carry their content only
+// once build-v1-history-static.ts has stamped it.
+const PAGE_INDEXABILITY: ReadonlyMap<string, IndexabilityIntent> = new Map([
+  ['index.html', 'withheld-pre-launch'],
+  // Query-driven: without ?c= it is a form, and one static file answers every ?c=.
+  ['callsign.html', 'no-indexable-content'],
+  ['on-this-day.html', 'withheld-pre-launch'],
+  ['timeline.html', 'withheld-pre-launch'],
+  ['how-to-get-the-raw-data.html', 'withheld-pre-launch'],
+  ['glossary.html', 'withheld-pre-launch'],
+  ['anatomy.html', 'withheld-pre-launch'],
+  ['404.html', 'always-noindex'],
+]);
+
+function isIndexable(intent: IndexabilityIntent, siteIndexable: boolean): boolean {
+  return siteIndexable && intent === 'withheld-pre-launch';
+}
+
+// The absolute URLs the root sitemap advertises, for a given site base: the
+// pages that are indexable at launch. It is the same list before launch, when
+// robots.txt does not advertise it. The home page is listed as the directory
+// root (a clean canonical URL), the others by filename.
 export function rootDiscoveryUrls(baseUrl: string): string[] {
   const root = baseUrl.replace(/\/+$/, '');
-  return ROOT_DISCOVERY_PATHS.map(rel => (rel === '' ? `${root}/` : `${root}/${rel}`));
+  return [...PAGE_INDEXABILITY]
+    .filter(([, intent]) => isIndexable(intent, true))
+    .map(([page]) => (page === 'index.html' ? `${root}/` : `${root}/${page}`));
 }
 
 export function renderRootSitemap(baseUrl: string): string {
@@ -64,11 +85,45 @@ export function renderRobots(baseUrl: string, indexable: boolean = SITE_INDEXABL
   return `User-agent: *\nAllow: /\nSitemap: ${root}/sitemap.xml\n`;
 }
 
-export function buildRootDiscovery(siteDir: string, baseUrl: string = DEFAULT_BASE_URL): void {
-  fs.mkdirSync(siteDir, { recursive: true });
+// The declaration and the deploy root must name the same pages: an undeclared
+// page would ship with whatever meta it happened to carry, and a declared page
+// that is absent would put a dead URL in the sitemap.
+function assertEveryPageDeclared(siteDir: string): void {
+  const served = fs.readdirSync(siteDir).filter(name => name.endsWith('.html'));
+  const undeclared = served.filter(page => !PAGE_INDEXABILITY.has(page));
+  if (undeclared.length > 0) {
+    throw new Error(`build-root-discovery: no indexability intent declared for ${undeclared.join(', ')} - add each to PAGE_INDEXABILITY`);
+  }
+  const missing = [...PAGE_INDEXABILITY.keys()].filter(page => !served.includes(page));
+  if (missing.length > 0) {
+    throw new Error(`build-root-discovery: PAGE_INDEXABILITY declares ${missing.join(', ')}, not found in ${siteDir}`);
+  }
+}
+
+const ROBOTS_META_RE = /<meta name="robots" content="([^"]*)">/g;
+
+// The committed pages all carry noindex, so a page this step never reached is
+// withheld rather than exposed.
+function stampRobotsMeta(page: string, html: string, indexable: boolean): string {
+  const directives = [...html.matchAll(ROBOTS_META_RE)].map(([, directive]) => directive);
+  if (directives.length !== 1 || !['noindex', 'index'].includes(directives[0])) {
+    throw new Error(`build-root-discovery: ${page} must carry exactly one robots meta, saying noindex or index; found [${directives.join(' | ')}]`);
+  }
+  return html.replace(ROBOTS_META_RE, `<meta name="robots" content="${indexable ? 'index' : 'noindex'}">`);
+}
+
+// Nothing is written until every page has been checked, so a refusal never
+// leaves a half-switched root behind.
+export function buildRootDiscovery(siteDir: string, baseUrl: string = DEFAULT_BASE_URL, siteIndexable: boolean = SITE_INDEXABLE): void {
+  assertEveryPageDeclared(siteDir);
+  const pages = [...PAGE_INDEXABILITY].map(([page, intent]) => {
+    const file = path.join(siteDir, page);
+    return { file, html: stampRobotsMeta(page, fs.readFileSync(file, 'utf8'), isIndexable(intent, siteIndexable)) };
+  });
+  for (const { file, html } of pages) fs.writeFileSync(file, html);
   fs.writeFileSync(path.join(siteDir, 'sitemap.xml'), renderRootSitemap(baseUrl));
-  fs.writeFileSync(path.join(siteDir, 'robots.txt'), renderRobots(baseUrl));
-  console.log(`root discovery: wrote sitemap.xml (${ROOT_DISCOVERY_PATHS.length} URLs) and robots.txt into ${siteDir}`);
+  fs.writeFileSync(path.join(siteDir, 'robots.txt'), renderRobots(baseUrl, siteIndexable));
+  console.log(`root discovery: wrote sitemap.xml (${rootDiscoveryUrls(baseUrl).length} URLs), robots.txt and the robots meta of ${pages.length} pages into ${siteDir}`);
 }
 
 if (import.meta.main) {
