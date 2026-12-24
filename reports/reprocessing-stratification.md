@@ -15,8 +15,8 @@ correspondence names these runs — that absence is stated, not filled in.
 
 _Corpus assertion ceiling: 2025-06-04 (the latest snapshot carrying the touch signal; this report carries no build-time date)._
 
-The ceiling is NOT the newest snapshot held. Five newer snapshots
-of at least 10,000 subjects (2025-09-11, 2025-11-11, 2026-01-14, 2026-06-23, 2026-09-22; 146,169–163,198 subjects each)
+The ceiling is NOT the newest snapshot held. Six newer snapshots
+of at least 10,000 subjects (2025-09-11, 2025-11-11, 2026-01-14, 2026-06-23, 2026-09-22, 2026-12-24; 146,169–163,198 subjects each)
 are absent because they carry no `record-last-modified` touch signal at all.
 When this was first found, the open-data lane had stopped populating
 `created_date` / `last_modified_date` after 2025-06-04 (the columns are present

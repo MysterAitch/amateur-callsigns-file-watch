@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "sourceKey": "ofcom-amateur-callsigns",
+  "provenance": "live",
+  "intendedCoverage": {
+    "complete": true
+  },
+  "fetchedAt": "2026-12-24T09:45:28.403Z",
+  "files": {
+    "raw.csv": {
+      "bytes": 13137214,
+      "sha256": "e3e01b8cec3dcb01726a59c843aa28a546c79b79e234d0c38109b52c48c68375",
+      "format": "csv",
+      "columnCount": 7,
+      "columnNames": [
+        "Callsign",
+        "Product__c",
+        "Status",
+        "Type__c",
+        "Licence_Version.LastModifiedDate",
+        "Licence_Version.Licence_Issued_Date__c",
+        "Licence_Version.Original_start_date__c"
+      ],
+      "recordCount": 159654
+    }
+  },
+  "diffSummary": {
+    "currentRecordCount": 159654,
+    "previousArchiveKey": "2026-09-22",
+    "previousRecordCount": 163342,
+    "unchanged": 149174,
+    "fieldChanged": 9431,
+    "added": 1049,
+    "removed": 4737,
+    "sampleAdded": [
+      "G2FTR",
+      "G2RCR",
+      "G2SAW",
+      "G2CU",
+      "G2OO"
+    ],
+    "sampleRemoved": [
+      "M/KNIZ",
+      "M7DZW",
+      "20ONZ",
+      "20FFZ",
+      "M7ADZ"
+    ]
+  },
+  "sourceUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/manage-your-licence/amateur/amateur-callsign-list.csv?v=431161",
+  "ofcomReportedUpdate": "24 December 2026",
+  "ofcomReportedUpdateIso": "2026-12-24",
+  "linkText": "Amateur radio call signs",
+  "sourceVersionParam": "431161"
+}
