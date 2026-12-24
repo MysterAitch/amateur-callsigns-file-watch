@@ -430,6 +430,18 @@ export function renderCallsignTaxonomyHtml(): string {
     + `<details><summary>Full taxonomy (${distinct.toLocaleString('en-GB')} shapes)</summary>${fullTable}</details>`;
 }
 
+// A Record over every detector, not a list of pairs, so a detector added to
+// CallsignQuality does not compile until it has a label here and therefore a
+// row on the statistics page. The key order is the row order.
+const DETECTOR_LABELS: Record<keyof CallsignQuality, string> = {
+  excelDateShaped: 'Spreadsheet-date-shaped (e.g. 20-Apr)',
+  encodingFailure: 'Encoding failure (U+FFFD present)',
+  whitespaceBearing: 'Whitespace or invisible character present',
+  postNormalisationDuplicates: 'Duplicate once junk is stripped',
+  lowercaseBearing: 'Lower-case letter present',
+  emptyCallsign: 'Empty callsign',
+};
+
 // Callsign quality detectors of the latest publication: each heuristic
 // detector's hit count and up to five example values (spaces and invisibles
 // marked at derivation time as {U+XXXX}, then translated to their friendly
@@ -438,14 +450,7 @@ export function renderCallsignTaxonomyHtml(): string {
 export function renderCallsignQualityHtml(): string {
   const { stats } = newestStats();
   const q = stats.callsignQuality;
-  const detectors: [keyof CallsignQuality, string][] = [
-    ['excelDateShaped', 'Spreadsheet-date-shaped (e.g. 20-Apr)'],
-    ['encodingFailure', 'Encoding failure (U+FFFD present)'],
-    ['whitespaceBearing', 'Whitespace or invisible character present'],
-    ['postNormalisationDuplicates', 'Duplicate once junk is stripped'],
-    ['lowercaseBearing', 'Lower-case letter present'],
-    ['emptyCallsign', 'Empty callsign'],
-  ];
+  const detectors = Object.entries(DETECTOR_LABELS) as [keyof CallsignQuality, string][];
   const rows: (string | number)[][] = detectors.map(([detectorKey, label]) => {
     const result = q[detectorKey];
     // Detector examples come from stats.json with their {U+XXXX} markers

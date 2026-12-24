@@ -9,30 +9,16 @@
 
 import { inlineTerm, termCue } from './glossary.js';
 import { V1_COPY, CAVEAT_GLOSSARY_TERMS } from './copy.js';
-import { renderDocument } from './el.js';
+import { el } from './el.js';
 import { bracketedDate } from './publication-name.js';
 
 /**
- * The render document comes from the el() foundation rather than the global
- * `document`, so this module renders identically in the browser and in the Node
- * build (where a jsdom backend is supplied). This helper folds into el() under
- * issue #966; the document resolution is shared already so the two contexts can
- * never diverge in the meantime.
- * @param {string} tag @param {string | null} [cls] @param {string | null} [txt]
+ * A link. The destination goes through el() as an attribute, so it meets the
+ * foundation's scheme allowlist rather than landing verbatim; an empty or
+ * absent class leaves no class attribute behind.
+ * @param {string} href @param {string} label @param {string | null} [cls]
  */
-export const el = (tag, cls, txt) => {
-  const node = renderDocument().createElement(tag);
-  if (cls) node.className = cls;
-  if (txt != null) node.textContent = txt;
-  return node;
-};
-
-/** @param {string} href @param {string} label @param {string | null} [cls] */
-export const link = (href, label, cls) => {
-  const a = el('a', cls ?? null, label);
-  a.setAttribute('href', href);
-  return a;
-};
+export const link = (href, label, cls) => el('a', { class: cls || null, href }, label);
 
 /**
  * Fill {placeholder} tokens in a copy template. Every value is coerced to a
@@ -73,9 +59,9 @@ export function ledeWithCue(ledeText) {
   // A <div>, not a <p>: the cue is a <details>, whose start tag would implicitly
   // END an open paragraph — so as static HTML the cue and everything after it
   // would reparse as siblings of the lede rather than as part of it.
-  const p = el('div', 'note hx-lede');
+  const p = el('div', { class: 'note hx-lede' });
   p.append(ledeText);
-  const ax = el('span', 'ax hx-ax');
+  const ax = el('span', { class: 'ax hx-ax' });
   ax.append('event-time');
   ax.appendChild(termCue('eventTime'));
   p.append(' ');
@@ -94,7 +80,7 @@ export function ledeWithCue(ledeText) {
  * @returns {HTMLElement}
  */
 export function assertedByFold(datasets, foldLabelTemplate) {
-  const details = el('details', 'evt-assert');
+  const details = el('details', { class: 'evt-assert' });
   const n = datasets.length;
   const label = fill(foldLabelTemplate, { count: n, publication: n === 1 ? 'publication' : 'publications' });
   details.appendChild(el('summary', null, label));
@@ -131,7 +117,7 @@ export function assertedByFold(datasets, foldLabelTemplate) {
  */
 export function caveatLinks(caveatIds, legend, explainerHref, caveatsLabel) {
   if (caveatIds.length === 0) return null;
-  const span = el('span', 'hx-caveats');
+  const span = el('span', { class: 'hx-caveats' });
   span.append(caveatsLabel);
   caveatIds.forEach((id, i) => {
     if (i > 0) span.append('; ');
@@ -179,11 +165,11 @@ export function caveatTermCue(caveatId) {
  * @returns {HTMLElement}
  */
 export function explainer(explainerId, labelText, leadText, caveats, backgroundBullets = []) {
-  const details = el('details', 'hx-explainer');
+  const details = el('details', { class: 'hx-explainer' });
   details.id = explainerId;
   details.appendChild(el('summary', null, labelText));
-  const body = el('div', 'b');
-  body.appendChild(el('p', 'note', leadText));
+  const body = el('div', { class: 'b' });
+  body.appendChild(el('p', { class: 'note' }, leadText));
   const ul = el('ul');
   for (const c of caveats) {
     const li = el('li');
@@ -210,5 +196,5 @@ export function explainer(explainerId, labelText, leadText, caveats, backgroundB
  * @returns {HTMLElement}
  */
 export function calmNote(text) {
-  return el('p', 'note hx-note', text);
+  return el('p', { class: 'note hx-note' }, text);
 }

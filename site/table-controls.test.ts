@@ -509,7 +509,7 @@ describe('sort — header links', { tags: ['ui'] }, () => {
     // The link is untouched, and the sort button is a separate node beside it.
     expect(link?.getAttribute('href')).toBe('datasets/foo.html');
     expect(link?.contains(button)).toBe(false);
-    expect(button.contains(link as Node)).toBe(false);
+    expect(button.contains(link)).toBe(false);
     // Activating the sort button sorts; it never navigates the link.
     button.click();
     expect(th.getAttribute('aria-sort')).toBe('ascending');

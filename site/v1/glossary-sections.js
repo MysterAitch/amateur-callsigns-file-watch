@@ -15,18 +15,7 @@
 
 import { V1_COPY } from './copy.js';
 import { glossaryAnchorId } from './glossary.js';
-
-/**
- * @param {string} tag
- * @param {string | null} [cls]
- * @param {string | null} [txt]
- */
-const el = (tag, cls, txt) => {
-  const node = document.createElement(tag);
-  if (cls) node.className = cls;
-  if (txt != null) node.textContent = txt;
-  return node;
-};
+import { el } from './el.js';
 
 /** @typedef {keyof typeof V1_COPY.glossary} GlossaryKey */
 
@@ -87,10 +76,10 @@ assertGroupsCoverRegistry();
  * @param {GlossaryGroup} group
  */
 function mountGroup(host, group) {
-  const surface = el('section', 'surface');
+  const surface = el('section', { class: 'surface' });
   // A heading, so a heading-list reader gets the page's outline of groups.
-  surface.appendChild(el('h2', 'lbl', group.label));
-  const dl = el('dl', 'gloss');
+  surface.appendChild(el('h2', { class: 'lbl' }, group.label));
+  const dl = el('dl', { class: 'gloss' });
   for (const key of group.keys) {
     const entry = V1_COPY.glossary[key];
     const dt = el('dt', null, entry.term);
