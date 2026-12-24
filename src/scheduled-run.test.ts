@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { buildCommitMessage, shouldRunNow, shouldNotifyDrift, shouldNotifyGitFailure } from './scheduled-run.ts';
-import { fetchWindowAt } from './shared/fetch-schedule.ts';
+import { buildCommitMessage, shouldRunNow, shouldNotifyDrift, shouldNotifyGitFailure, type NotifyState } from './scheduled-run.ts';
+import { FETCH_POLICIES, fetchWindowAt, type FetchPolicy } from './shared/fetch-schedule.ts';
+import { OFCOM_AMATEUR_SOURCE_KEY } from './sources/ofcom-amateur/constants.ts';
 
 // Test names follow Subject_Scenario_Outcome per project convention. The
 // scheduled-run decision function is pure - state and a Date in, decision out -
@@ -114,6 +115,52 @@ describe('shouldRunNow', { tags: ['unit'] }, () => {
   });
 });
 
+describe('fetching each source by its own policy', { tags: ['unit'] }, () => {
+  const TICK_MS = 5 * 60_000;
+  const DAILY_AT_SEVEN: FetchPolicy = { slots: ['07:00'], windowMin: 10 };
+  // Shares one slot with the default, so that the same window id is due for both.
+  const TWICE: FetchPolicy = { slots: ['10:00', '21:30'], windowMin: 15 };
+
+  // Every window each source runs in over 1 and 2 December 2026, each keeping its
+  // own last window. Every tick asks about all of them, as one host would.
+  function runs(policies: Record<string, FetchPolicy | undefined>): Record<string, string[]> {
+    const start = Date.parse('2026-12-01T00:00:00Z');
+    const sources = Object.entries(policies).map(([name, policy]) => ({ name, policy, state: { consecutiveFailures: 0 } as NotifyState, ran: [] as string[] }));
+    for (let now = start; now < start + 2 * 24 * 3_600_000; now += TICK_MS) {
+      for (const { policy, state, ran } of sources) {
+        const { action, windowId } = shouldRunNow(state, new Date(now), policy);
+        if (action !== 'run' || windowId === undefined) continue;
+        state.lastRunWindowId = windowId;
+        ran.push(windowId);
+      }
+    }
+    return Object.fromEntries(sources.map(({ name, ran }) => [name, ran]));
+  }
+
+  const onBothDays = (...slots: string[]): string[] => ['2026-12-01', '2026-12-02'].flatMap((day) => slots.map((slot) => `${day}T${slot}`));
+
+  it('FetchPolicies_WhenTwoSourcesDiffer_EachRunsInItsOwnWindowsOnce', () => {
+    expect(runs({ usual: undefined, daily: DAILY_AT_SEVEN, twice: TWICE })).toEqual({
+      usual: onBothDays('03:00', '10:00', '14:00', '18:00'),
+      daily: onBothDays('07:00'),
+      twice: onBothDays('10:00', '21:30'),
+    });
+  });
+
+  it('FetchPolicy_WhenItsWindowIsNarrower_SkipsWhereTheUsualWidthWouldRun', () => {
+    const elevenMinutesPast = new Date('2026-12-01T07:11:00Z');
+    const state: NotifyState = { consecutiveFailures: 0 };
+    expect(shouldRunNow(state, elevenMinutesPast, DAILY_AT_SEVEN).action).toBe('skip');
+    expect(shouldRunNow(state, elevenMinutesPast, { ...DAILY_AT_SEVEN, windowMin: 15 })).toEqual({
+      action: 'run', reason: 'within 15min of window 2026-12-01T07:00', windowId: '2026-12-01T07:00',
+    });
+  });
+
+  it('FetchPolicy_OfTheOfcomSource_IsTheOneItHadWhenThereWasOnlyOne', () => {
+    expect(FETCH_POLICIES[OFCOM_AMATEUR_SOURCE_KEY]).toEqual({ slots: ['03:00', '10:00', '14:00', '18:00'], windowMin: 15 });
+  });
+});
+
 // The host pulls this code between two ticks, and its stored lastRunWindowId was
 // made by the code before: slots on the host's own clocks. On a host kept on
 // London time those are the same slots (fetch-schedule.test.ts compares them), so
@@ -132,7 +179,7 @@ describe('fetching across the pull that moves the slots to London time', { tags:
     return slot === undefined ? null : `${date}T${slot}`;
   }
 
-  const windowInLondon = (now: number): string | null => fetchWindowAt(new Date(now), SLOTS, 15)?.windowId ?? null;
+  const windowInLondon = (now: number): string | null => fetchWindowAt(new Date(now), [{ slots: SLOTS, windowMin: 15 }])?.windowId ?? null;
 
   // The windows fetched in on three days, the pull being made by the tick at
   // `pulledAt` on the second.
