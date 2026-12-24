@@ -18,8 +18,8 @@
  *
  * ADR 0011 records why this host stays a minimal downloader, and ADR 0009 the
  * branch push it hands off through. Notable rules:
- *  - "Ofcom-touching" cadence is SCHEDULED_HHMM, give or take WINDOW_MIN (both
- *    in shared/fetch-schedule.ts, with their rationale). The systemd timer
+ *  - "Ofcom-touching" cadence is the source's policy in FETCH_POLICIES
+ *    (shared/fetch-schedule.ts, with its rationale). The systemd timer
  *    fires every 5 min; the shouldRunNow gate decides whether a given tick
  *    actually does anything.
  *  - Failure escalation: LOW on the first consecutive failure, DEFAULT on
@@ -83,7 +83,7 @@ import {
   type PackageProblem,
 } from './shared/alerts.ts';
 import { shortCommit } from './shared/checkout-commit.ts';
-import { fetchWindowAt, WINDOW_MIN } from './shared/fetch-schedule.ts';
+import { DEFAULT_FETCH_POLICY, FETCH_POLICIES, fetchWindowAt, type FetchPolicy } from './shared/fetch-schedule.ts';
 import { localTimeZone, SET_ASIDE, STAGING, STATE_FILE } from './shared/host-deployment.ts';
 import { checkInstalledPackages, problemLines } from './shared/installed-packages.ts';
 import { checkNodePin } from './shared/node-pin.ts';
@@ -95,7 +95,7 @@ import {
   type InstallOptions,
   type InstallOutcome,
 } from './shared/package-install.ts';
-import { FILES } from './sources/ofcom-amateur/constants.ts';
+import { FILES, OFCOM_AMATEUR_SOURCE_KEY } from './sources/ofcom-amateur/constants.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -110,7 +110,7 @@ export interface NotifyState {
   // Whether git was what failed in any run of the current failure streak.
   gitFailedInStreak?: boolean;
   lastSuccessAt?: string;
-  // Which scheduled window did we most recently execute for? Format is
+  // Which of the Ofcom source's windows did we most recently execute for? Format is
   // `${YYYY-MM-DD}T${HH:MM}`. Prevents multiple wake-ups within the same window
   // from all running the full pipeline.
   lastRunWindowId?: string;
@@ -179,8 +179,9 @@ async function saveState(state: NotifyState): Promise<void> {
 }
 
 //
-// shouldRunNow - the whole schedule policy in one pure function. The slots
-// (SCHEDULED_HHMM) and the window width are in shared/fetch-schedule.ts.
+// shouldRunNow - whether one source is due, in one pure function. Each source's
+// slots and window width are in shared/fetch-schedule.ts. The state is that
+// source's own: a window id does not say whose window it is.
 //
 
 interface RunDecision {
@@ -189,15 +190,15 @@ interface RunDecision {
   windowId?: string;
 }
 
-export function shouldRunNow(state: NotifyState, now: Date): RunDecision {
-  const window = fetchWindowAt(now);
+export function shouldRunNow(state: NotifyState, now: Date, policy: FetchPolicy = DEFAULT_FETCH_POLICY): RunDecision {
+  const window = fetchWindowAt(now, [policy]);
   if (window === null) return { action: 'skip', reason: 'not within any scheduled window' };
 
   const { windowId } = window;
   if (state.lastRunWindowId === windowId) {
     return { action: 'skip', reason: `already ran in window ${windowId}` };
   }
-  return { action: 'run', reason: `within ${WINDOW_MIN}min of window ${windowId}`, windowId };
+  return { action: 'run', reason: `within ${policy.windowMin}min of window ${windowId}`, windowId };
 }
 
 // execSync failures carry the child process's stderr, which is far more
@@ -1545,7 +1546,7 @@ function buildCommitMessage(result: ProcessResult): string {
 async function main(): Promise<void> {
   const state = await loadState();
   const now = new Date();
-  const decision = shouldRunNow(state, now);
+  const decision = shouldRunNow(state, now, FETCH_POLICIES[OFCOM_AMATEUR_SOURCE_KEY]);
   state.lastTickTimeZone = localTimeZone();
 
   // Fast-forward pull on EVERY tick (including skips) - not only when work

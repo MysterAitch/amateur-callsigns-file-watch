@@ -10,7 +10,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { describeCommit, readText } from './shared/checkout-commit.ts';
 import { cleanText as clean } from './shared/clean-text.ts';
-import { SCHEDULED_HHMM, WINDOW_MIN, fetchWindowAt, nextFetchWindow } from './shared/fetch-schedule.ts';
+import { FETCH_POLICIES, fetchWindowAt, nextFetchWindow } from './shared/fetch-schedule.ts';
 import { REQUIRED_TIME_ZONE, SERVICE_USER, SET_ASIDE, STAGING, STATE_FILE, WHAT_TO_DO, formatTime, localTimeZone } from './shared/host-deployment.ts';
 import { checkInstalledPackages, countByMeaning, problemLines } from './shared/installed-packages.ts';
 import { isPlainObject } from './shared/json-shape.ts';
@@ -155,7 +155,9 @@ function fetchWindowLines(now: Date, zones: ZoneFacts): string[] {
     lines.push("  Note       the service's zone can differ from this shell's.");
   }
 
-  lines.push(`  Slots      ${SCHEDULED_HHMM.join(', ')} in London, each open ${WINDOW_MIN} minutes either side`);
+  for (const { slots, windowMin } of Object.values(FETCH_POLICIES)) {
+    lines.push(`  Slots      ${slots.join(', ')} in London, each open ${windowMin} minutes either side`);
+  }
 
   const open = fetchWindowAt(now);
   lines.push(`  Now        ${show(now)}: ${open === null ? 'no window open' : `WINDOW OPEN for ${open.windowId}`}`);

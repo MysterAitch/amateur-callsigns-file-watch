@@ -25,6 +25,24 @@ export const SCHEDULED_HHMM: readonly string[] = ['03:00', '10:00', '14:00', '18
 // slots. 15 min is comfortable for a 5-min-tick systemd timer.
 export const WINDOW_MIN = 15;
 
+// When one source is fetched: every day, in a window of `windowMin` minutes
+// either side of each of `slots`.
+export interface FetchPolicy {
+  slots: readonly string[];
+  windowMin: number;
+}
+
+export const DEFAULT_FETCH_POLICY: FetchPolicy = { slots: SCHEDULED_HHMM, windowMin: WINDOW_MIN };
+
+// Every source the scheduled run fetches, by its source key. A source that needs
+// fewer visits than the default declares its own here, and not beside its code,
+// because a package install and the alerts keep clear of every source's windows.
+export const FETCH_POLICIES = {
+  'ofcom-amateur-callsigns': DEFAULT_FETCH_POLICY,
+} satisfies Record<string, FetchPolicy>;
+
+const EVERY_POLICY: readonly FetchPolicy[] = Object.values(FETCH_POLICIES);
+
 export interface FetchWindow {
   // `${YYYY-MM-DD}T${HH:MM}` of the slot itself, which is not always the date
   // the window opens or closes on.
@@ -78,32 +96,23 @@ function windowOnDay(today: number, dayOffset: number, hhmm: string, windowMin: 
   };
 }
 
-// The window `now` falls in, or null. Yesterday's and tomorrow's slots count
-// too: a slot within WINDOW_MIN of midnight has a window on both dates.
-export function fetchWindowAt(
-  now: Date,
-  slots: readonly string[] = SCHEDULED_HHMM,
-  windowMin: number = WINDOW_MIN,
-): FetchWindow | null {
+// The windows of `policies` on the days `dayOffsets` from today.
+function windowsAround(now: Date, dayOffsets: readonly number[], policies: readonly FetchPolicy[]): FetchWindow[] {
   const today = wallTimeAt(now.getTime());
-  for (const hhmm of slots) {
-    for (const dayOffset of [0, -1, 1]) {
-      const window = windowOnDay(today, dayOffset, hhmm, windowMin);
-      if (now >= window.opensAt && now <= window.closesAt) return window;
-    }
-  }
-  return null;
+  return policies.flatMap(({ slots, windowMin }) =>
+    slots.flatMap((hhmm) => dayOffsets.map((dayOffset) => windowOnDay(today, dayOffset, hhmm, windowMin))));
 }
 
-// The first window that has not opened yet.
-export function nextFetchWindow(
-  now: Date,
-  slots: readonly string[] = SCHEDULED_HHMM,
-  windowMin: number = WINDOW_MIN,
-): FetchWindow {
-  const today = wallTimeAt(now.getTime());
-  return slots
-    .flatMap((hhmm) => [0, 1, 2].map((dayOffset) => windowOnDay(today, dayOffset, hhmm, windowMin)))
+// The window `now` falls in, of any source's or of the policies given, or null.
+// Yesterday's and tomorrow's slots count too: a slot close to midnight has a
+// window on both dates.
+export function fetchWindowAt(now: Date, policies: readonly FetchPolicy[] = EVERY_POLICY): FetchWindow | null {
+  return windowsAround(now, [0, -1, 1], policies).find(({ opensAt, closesAt }) => now >= opensAt && now <= closesAt) ?? null;
+}
+
+// The first window that has not opened yet, of any source's or of the policies given.
+export function nextFetchWindow(now: Date, policies: readonly FetchPolicy[] = EVERY_POLICY): FetchWindow {
+  return windowsAround(now, [0, 1, 2], policies)
     .filter((window) => window.opensAt > now)
     .reduce((a, b) => (b.opensAt < a.opensAt ? b : a));
 }

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'child_process';
 import * as path from 'path';
-import { SCHEDULED_HHMM, WINDOW_MIN, fetchWindowAt, nextFetchWindow, type FetchWindow } from './fetch-schedule.ts';
+import { SCHEDULED_HHMM, WINDOW_MIN, fetchWindowAt, nextFetchWindow, type FetchPolicy, type FetchWindow } from './fetch-schedule.ts';
 
 const MODULE_URL = new URL('./fetch-schedule.ts', import.meta.url).href;
 const MINUTE = 60_000;
@@ -10,6 +10,8 @@ const DAY = 24 * HOUR;
 const TICK = 5 * MINUTE;
 
 const pad = (n: number): string => String(n).padStart(2, '0');
+
+const dailyAt = (hhmm: string): FetchPolicy[] => [{ slots: [hhmm], windowMin: 15 }];
 
 // Runs `body` in a process whose own zone is `zone`: the only arrangement that
 // sets a zone everywhere. Each case also reads back an offset, so a platform that
@@ -80,17 +82,17 @@ describe('fetchWindowAt', { tags: ['unit'] }, () => {
   });
 
   it('FetchWindow_WhenASlotIsJustAfterMidnight_OpensTheEveningBeforeUnderTheSlotsOwnDate', () => {
-    const window = fetchWindowAt(new Date('2026-07-04T23:55:00+01:00'), ['00:05'], 15);
+    const window = fetchWindowAt(new Date('2026-07-04T23:55:00+01:00'), dailyAt('00:05'));
     expect(window?.windowId).toBe('2026-07-05T00:05');
     expect(window?.opensAt).toEqual(new Date('2026-07-04T23:50:00+01:00'));
-    expect(fetchWindowAt(new Date('2026-07-05T00:20:00+01:00'), ['00:05'], 15)?.windowId).toBe('2026-07-05T00:05');
+    expect(fetchWindowAt(new Date('2026-07-05T00:20:00+01:00'), dailyAt('00:05'))?.windowId).toBe('2026-07-05T00:05');
   });
 
   it('FetchWindow_WhenASlotIsJustBeforeMidnight_StaysOpenIntoTheNextDayUnderTheSlotsOwnDate', () => {
-    const window = fetchWindowAt(new Date('2027-01-01T00:05:00Z'), ['23:55'], 15);
+    const window = fetchWindowAt(new Date('2027-01-01T00:05:00Z'), dailyAt('23:55'));
     expect(window?.windowId).toBe('2026-12-31T23:55');
     expect(window?.closesAt).toEqual(new Date('2027-01-01T00:10:00Z'));
-    expect(fetchWindowAt(new Date('2027-01-01T00:11:00Z'), ['23:55'], 15)).toBeNull();
+    expect(fetchWindowAt(new Date('2027-01-01T00:11:00Z'), dailyAt('23:55'))).toBeNull();
   });
 });
 
@@ -108,13 +110,31 @@ describe('nextFetchWindow', { tags: ['unit'] }, () => {
   });
 
   it('NextWindow_WhenItOpensBeforeMidnight_IsFoundTheEveningBefore', () => {
-    const next = nextFetchWindow(new Date('2026-07-04T12:00:00+01:00'), ['00:05'], 15);
+    const next = nextFetchWindow(new Date('2026-07-04T12:00:00+01:00'), dailyAt('00:05'));
     expect(next.windowId).toBe('2026-07-05T00:05');
     expect(next.opensAt).toEqual(new Date('2026-07-04T23:50:00+01:00'));
   });
 });
 
-describe('fetch windows whatever the host zone', { tags: ['unit'] }, () => {
+describe('fetch windows of several policies', { tags: ['unit'] }, () => {
+  const policies: FetchPolicy[] = [{ slots: ['10:00', '18:00'], windowMin: 15 }, { slots: ['07:00', '12:00'], windowMin: 5 }];
+
+  // What keeps a package install out of every source's windows, not only the first's.
+  it('FetchWindow_WhenOnlyOnePolicyHasOneOpen_IsThatOne', () => {
+    expect(fetchWindowAt(new Date('2026-12-01T07:04:00Z'), policies)?.windowId).toBe('2026-12-01T07:00');
+    expect(fetchWindowAt(new Date('2026-12-01T10:14:00Z'), policies)?.windowId).toBe('2026-12-01T10:00');
+    // Within fifteen minutes of 07:00, but not within that policy's five.
+    expect(fetchWindowAt(new Date('2026-12-01T07:06:00Z'), policies)).toBeNull();
+  });
+
+  it('NextWindow_WhenPoliciesInterleave_IsTheEarliestOfAny', () => {
+    const next: string[] = [];
+    for (let at = new Date('2026-12-01T00:00:00Z'); next.length < 5; at = nextFetchWindow(at, policies).opensAt) next.push(nextFetchWindow(at, policies).windowId);
+    expect(next).toEqual(['2026-12-01T07:00', '2026-12-01T10:00', '2026-12-01T12:00', '2026-12-01T18:00', '2026-12-02T07:00']);
+  });
+});
+
+describe('fetch windows whatever the host zone',{ tags: ['unit'] }, () => {
   // The 2026-09-22 publication was fetched at 13:45 UTC, 14:45 in London, by a
   // host on UTC that took its own 14:00 for the slot.
   it('FetchWindow_WhateverZoneTheHostIsIn_IsOpenAtLondonsTwoInTheAfternoonAndNotAnHourLater', () => {
@@ -278,13 +298,13 @@ describe('fetch windows across a clock change', { tags: ['unit'] }, () => {
 
   it('FetchWindow_WhenTheSlotsHourIsRepeated_OpensOnceOnTheFirstPass', () => {
     // 01:30 happens at 00:30Z (BST) and again at 01:30Z (GMT).
-    const at = (time: string): string | null => fetchWindowAt(new Date(time), ['01:30'], 15)?.windowId ?? null;
+    const at = (time: string): string | null => fetchWindowAt(new Date(time), dailyAt('01:30'))?.windowId ?? null;
     expect([at('2026-10-25T00:30:00Z'), at('2026-10-25T01:30:00Z')]).toEqual(['2026-10-25T01:30', null]);
   });
 
   it('FetchWindow_WhenTheSlotsHourIsSkipped_StillOpensOnceThatDay', () => {
     // 01:30 does not exist on 29 March 2026; the slot falls at 02:30 BST, 01:30Z.
-    const at = (time: string): string | null => fetchWindowAt(new Date(time), ['01:30'], 15)?.windowId ?? null;
+    const at = (time: string): string | null => fetchWindowAt(new Date(time), dailyAt('01:30'))?.windowId ?? null;
     expect([at('2026-03-29T00:30:00Z'), at('2026-03-29T01:30:00Z')]).toEqual([null, '2026-03-29T01:30']);
   });
 });
