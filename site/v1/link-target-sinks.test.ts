@@ -76,6 +76,10 @@ function attributeAssignments(): string[] {
 // address, none of which touch an attribute.
 const PROPERTY_OR_NAVIGATION = /\.(?:href|src|action|formAction|cite|data|poster|srcset|srcdoc|innerHTML|outerHTML)\s*=(?!=)|\blocation\s*=(?!=)|\blocation\.(?:assign|replace)\(|\bwindow\.open\(|\.navigate\(|\.(?:pushState|replaceState)\(|\.insertAdjacentHTML\(|\bdocument\.write\(/;
 
+// Markup held as text: an API that parses a string into nodes, or a navigable
+// attribute spelt inside a string.
+const MARKUP_TEXT = /\bDOMParser\b|\.createContextualFragment\(|\.setHTMLUnsafe\(|\.parseHTMLUnsafe\(|\bsrcdoc\b|\b(?:href|src|action|formaction|srcset|poster|cite)\s*=\s*(?:\\?["']|\$\{)/;
+
 function propertyAssignmentsAndNavigations(): string[] {
   return v1Modules().flatMap(name => codeLines(name)
     .filter(({ text }) => PROPERTY_OR_NAVIGATION.test(text))
@@ -124,6 +128,22 @@ describe('v1 modules - where a link target is assigned', { tags: ['unit'] }, () 
     }
     for (const source of ['if (a.href === target) return;', 'const href = link.href;', 'const { location } = view;', "const params = new URLSearchParams(window.location.search);"]) {
       expect(PROPERTY_OR_NAVIGATION.test(source), source).toBe(false);
+    }
+  });
+
+  it('MarkupText_AcrossTheV1Modules_IsNeverParsedIntoAPageAndNeverSpellsALinkTarget', () => {
+    // A link target written inside a string of markup is assigned by whoever
+    // parses the string, past el() altogether. No module parses markup, and
+    // none holds a navigable attribute spelt inside a string.
+    const found = v1Modules().flatMap(name => codeLines(name)
+      .filter(({ text }) => MARKUP_TEXT.test(text))
+      .map(({ text }) => `${name}: ${text.trim()}`));
+    expect(found).toEqual([]);
+    for (const source of ['const doc = new DOMParser().parseFromString(text, "text/html");', 'range.createContextualFragment(markup);', 'frame.srcdoc = page;', "const html = '<a href=\"' + target + '\">';", 'const html = `<img src=${url}>`;', "template.setHTMLUnsafe(markup);"]) {
+      expect(MARKUP_TEXT.test(source), source).toBe(true);
+    }
+    for (const source of ["el('a', { class: cls || null, href }, label);", 'return element.outerHTML;', "const href = `callsign.html?c=${encodeURIComponent(cs)}`;"]) {
+      expect(MARKUP_TEXT.test(source), source).toBe(false);
     }
   });
 

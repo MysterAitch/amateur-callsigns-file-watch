@@ -11,10 +11,13 @@ import { assertNonEmpty } from '../testing/non-vacuity.ts';
 // Page builders outside the shared render helpers that write a link target
 // from a value they are handed, judged from the reader's side as the helpers
 // are in render/link-targets.test.ts: the markup is parsed as a page, and what
-// is asserted is the link the browser holds. Covered here are the builders
-// whose render function takes its data as an argument; the ones that read the
-// archive themselves have no seam to hand a hostile value through, and rest on
-// the helper they call and on the scan of the assembled site.
+// is asserted is the link the browser holds. Covered here are two builders
+// whose render function takes its data as an argument; the on-this-day page is
+// covered the same way in its own test file. The withheld-suffix page takes
+// its history as an argument too and is not probed. The home aggregates and
+// the inter-dataset statistics read the archive themselves, so a hostile value
+// cannot be handed to them; they rest on the helper they call and on the scan
+// of the assembled site.
 // Test names follow Subject_Scenario_Outcome.
 
 interface Probe {
