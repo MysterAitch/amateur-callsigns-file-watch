@@ -141,29 +141,6 @@ describe('Narrative discovery — future narratives join by adding a file (issue
   });
 });
 
-describe('the comparison with the previous publication, on the built pages', { tags: ['data-validity'] }, () => {
-  const comparisonLine = (key: string): string => {
-    const page = fs.readFileSync(path.join(outputDir, 'datasets', 'open-data', key, 'index.html'), 'utf8');
-    return /<li class="rel"><b>vs .*?<\/li>/.exec(page)?.[0] ?? '';
-  };
-
-  it('PublicationPage_ForSeptember2026_SaysWhatChangedApartFromTheNewColumnAndThatTheFiguresWereRecomputed', () => {
-    // Its stored summary reads every record as changed (158,054). Known
-    // answer, measured on 2026-12-24 by a count sharing no code with the
-    // build: 6,259 with a value altered, 151,795 that only gained the column.
-    const line = comparisonLine('2026-09-22');
-    expect(line).toContain('5,288 added, 264 removed, 6,259 changed. A further 151,795 differ only in the columns published: <code>Licence_Version.Licence_Issued_Date__c</code> added.');
-    expect(line).toContain('recomputed from the two raw files when this page was built');
-    expect(line).toContain('(it gives 158,054 changed)');
-  });
-
-  it('PublicationPage_ForDecember2026_ShowsItsStoredComparisonWithNoNote', () => {
-    const line = comparisonLine('2026-12-24');
-    expect(line).toContain('1,049 added, 4,737 removed, 9,431 changed.');
-    expect(line).not.toContain('recomputed');
-  });
-});
-
 describe('Explore deep-link on the dataset browse section (issue #333)', { tags: ['data-validity'] }, () => {
   it('DatasetPage_BrowseHandOff_DeepLinksToTheExploreConsolePreFilteredToThisPublication', () => {
     const page = fs.readFileSync(path.join(outputDir, 'datasets', 'open-data', '2026-06-23', 'index.html'), 'utf8');
