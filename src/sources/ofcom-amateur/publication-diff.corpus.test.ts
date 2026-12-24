@@ -1,0 +1,89 @@
+import { describe, it, expect, beforeAll } from 'vitest';
+import * as fs from 'fs';
+import * as path from 'path';
+import { parse } from 'csv-parse/sync';
+import { buildDiffSummary } from '../../shared/archive.ts';
+import { loadJsonFile, type ArchiveMeta } from '../../shared/utils.ts';
+import { callsignColumnFor } from './normalise.ts';
+
+// The comparison between publications, held to known answers on the archived
+// files themselves. Each entry is read by its own key: a raw file is immutable
+// once archived, so a later publication cannot move these figures.
+//
+// The figures were measured on 2026-12-24 by a separate count that shares no
+// code with buildDiffSummary (group each file by its callsign column, compare
+// the columns both files have), before they were asserted here.
+
+const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
+
+type Row = Record<string, string>;
+
+// Parsed as intake parses it, byte-order mark kept.
+function rawRecords(key: string): Row[] {
+  const content = fs.readFileSync(path.join(REPO_ROOT, 'archive', key, 'raw.csv'), 'utf8');
+  return parse(content, { columns: true, skip_empty_lines: true }) as Row[];
+}
+
+async function storedSummary(key: string): Promise<ArchiveMeta['diffSummary']> {
+  return (await loadJsonFile<ArchiveMeta>(path.join(REPO_ROOT, 'archive', key, 'meta.json')))?.diffSummary;
+}
+
+describe('publication comparison - archived publications', { tags: ['data-validity'] }, () => {
+  let june: Row[];
+  let september: Row[];
+  let december: Row[];
+
+  beforeAll(() => {
+    june = rawRecords('2026-06-23');
+    september = rawRecords('2026-09-22');
+    december = rawRecords('2026-12-24');
+  });
+
+  it('PublicationComparison_WhenSeptember2026AddedAColumn_SeparatesTheRecordsThatOnlyGainedItFromThoseWhoseValuesChanged', () => {
+    // September added the licence issued date. Its first header also lost the
+    // byte-order mark June's carried, which is not a column change.
+    const diff = buildDiffSummary(september, june, '2026-06-23', { callsignColumnFor });
+    expect(diff).toMatchObject({
+      currentRecordCount: 163_342,
+      previousRecordCount: 158_318,
+      unchanged: 0,
+      columnSetChangedOnly: 151_795,
+      fieldChanged: 6_259,
+      added: 5_288,
+      removed: 264,
+      columnsAdded: ['Licence_Version.Licence_Issued_Date__c'],
+      columnsRemoved: [],
+    });
+    // Neither file lists a callsign twice, so the counts account for every row.
+    expect((diff.unchanged ?? 0) + (diff.columnSetChangedOnly ?? 0) + (diff.fieldChanged ?? 0) + (diff.added ?? 0)).toBe(163_342);
+    expect((diff.unchanged ?? 0) + (diff.columnSetChangedOnly ?? 0) + (diff.fieldChanged ?? 0) + (diff.removed ?? 0)).toBe(158_318);
+  });
+
+  it('PublicationComparison_WhenDecember2026KeptTheSameColumns_AgreesWithTheSummaryStoredAtIntake', async () => {
+    const diff = buildDiffSummary(december, september, '2026-09-22', { callsignColumnFor });
+    expect(diff).toMatchObject({
+      unchanged: 149_174,
+      columnSetChangedOnly: 0,
+      fieldChanged: 9_431,
+      added: 1_049,
+      removed: 4_737,
+      columnsAdded: [],
+      columnsRemoved: [],
+    });
+    // The stored summary predates the separate column count: with the columns
+    // the same, its figures and these mean the same thing.
+    expect(await storedSummary('2026-12-24')).toMatchObject({ unchanged: diff.unchanged, fieldChanged: diff.fieldChanged, added: diff.added, removed: diff.removed });
+  });
+
+  it('PublicationComparison_WhenARealPublicationHasItsFirstTwoColumnsSwapped_EveryRecordIsUnchanged', () => {
+    // Matching on the first column reported 0 unchanged, 6 added, and 158,318
+    // removed for this input, and nothing stopped the run: the row count was
+    // the same.
+    const swapped = june.map((record) => {
+      const [first, second, ...rest] = Object.entries(record);
+      return Object.fromEntries([second, first, ...rest]);
+    });
+    const diff = buildDiffSummary(swapped, june, '2026-06-23', { callsignColumnFor });
+    expect(diff).toMatchObject({ unchanged: 158_318, columnSetChangedOnly: 0, fieldChanged: 0, added: 0, removed: 0, columnsAdded: [], columnsRemoved: [] });
+  });
+});

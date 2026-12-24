@@ -584,6 +584,53 @@ describe('what particular alerts say', { tags: ['unit'] }, () => {
     }
   });
 
+  // A publication that adds a column changes every record. The alert keeps the
+  // records whose values changed apart from those that differ only in that, so
+  // neither figure hides the other.
+  const withColumns = (columns: { columnSetChangedOnly?: number; columnsAdded?: string[]; columnsRemoved?: string[] }): Parameters<typeof handleSuccess>[1] => {
+    const ordinary = result(ORDINARY, true);
+    return { ...ordinary, diffSummary: { currentRecordCount: 102_345, ...ordinary.diffSummary, ...columns } };
+  };
+  const columnLines = (): string[] => sent[0].body.split('\n').filter((line) => /column/.test(line));
+
+  it('NewData_WhenThePublicationGainedAColumn_SaysHowManyRecordsDifferOnlyInThat', async () => {
+    await handleSuccess(working(), withColumns({ columnSetChangedOnly: 151_795, columnsAdded: [ORDINARY.callsign], columnsRemoved: [] }), { committed: true, pushed: true });
+    holdsToTheStandard(sent[0], 'new-data', 'mirror-one');
+    const lines = sent[0].body.split('\n');
+    const since = lines.indexOf('Since 2026-06-23: 1,200 added, 7 removed, 41 changed.');
+    expect(since).toBeGreaterThan(0);
+    expect(lines[since + 1]).toBe('The file gained 1 column: 151,795 more records differ only in that.');
+  });
+
+  it('NewData_WhenThePublicationLostOrBothGainedAndLostColumns_SaysWhich', async () => {
+    await handleSuccess(working(), withColumns({ columnSetChangedOnly: 9, columnsAdded: [], columnsRemoved: ['a', 'b'] }), { committed: true, pushed: true });
+    expect(columnLines()).toEqual(['The file lost 2 columns: 9 more records differ only in that.']);
+    sent = [];
+    await handleSuccess(working(), withColumns({ columnSetChangedOnly: 1, columnsAdded: ['c'], columnsRemoved: ['a', 'b'] }), { committed: true, pushed: true });
+    expect(columnLines()).toEqual(['The file gained 1 column and lost 2 columns: 1 more record differs only in that.']);
+  });
+
+  it('NewData_WhenTheColumnsAreThePreviousOnes_SaysNothingAboutColumns', async () => {
+    await handleSuccess(working(), withColumns({ columnSetChangedOnly: 0, columnsAdded: [], columnsRemoved: [] }), { committed: true, pushed: true });
+    expect(columnLines()).toEqual([]);
+    expect(sent[0].body).toContain('Since 2026-06-23: 1,200 added, 7 removed, 41 changed.');
+  });
+
+  it('NewData_WhenTheColumnsOfAnEmptyPublicationAreNotKnown_SaysNothingAboutColumns', async () => {
+    await handleSuccess(working(), withColumns({ columnSetChangedOnly: 0 }), { committed: true, pushed: true });
+    expect(columnLines()).toEqual([]);
+  });
+
+  it('NewData_WhenAColumnNameIsHostile_QuotesNoneOfIt', async () => {
+    // Column names are the publisher's text. The alert counts them and never
+    // shows them.
+    const name = `see https://columns.test/x${String.fromCharCode(27)}[2J`;
+    await handleSuccess(working(), withColumns({ columnSetChangedOnly: 3, columnsAdded: [name], columnsRemoved: [] }), { committed: true, pushed: true });
+    holdsToTheStandard(sent[0], 'new-data', 'mirror-one');
+    expect(sent[0].body).not.toMatch(/columns\.test|2J/);
+    expect(columnLines()).toEqual(['The file gained 1 column: 3 more records differ only in that.']);
+  });
+
   // GitHub holds the checks of a pull request a workflow opened (ADR 0002, update
   // of 2026-12-01), so a publication does not land without anybody.
   it('NewData_WhenOnGitHub_AsksForTheApprovalItWaitsFor', async () => {

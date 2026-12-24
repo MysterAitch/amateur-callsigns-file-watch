@@ -909,7 +909,7 @@ function atAGlanceOpenData(key: string, previousKey: string | undefined, stats: 
     // false byte-identical claim against the PREVIOUS publication (#893).
     notable.push(`<li class="rel"><b>Re-fetch:</b> a later fetch of this publication returned the archived file byte for byte — the source file is stable at Ofcom. For what changed since the previous publication, see the comparison with <a href="../${escapeHtml(previousKey)}/index.html">${humanDate(previousKey)}</a> above.</li>`);
   } else if (diff !== undefined) {
-    notable.push(`<li class="rel"><b>vs <a href="../${escapeHtml(diff.previousArchiveKey)}/index.html">${humanDate(diff.previousArchiveKey)}</a>:</b> ${diff.added.toLocaleString('en-GB')} added, ${diff.removed.toLocaleString('en-GB')} removed, ${diff.fieldChanged.toLocaleString('en-GB')} changed.</li>`);
+    notable.push(`<li class="rel"><b>vs <a href="../${escapeHtml(diff.previousArchiveKey)}/index.html">${humanDate(diff.previousArchiveKey)}</a>:</b> ${publicationComparisonCounts(diff)}</li>`);
   }
 
   const publishedIso = meta.ofcomReportedUpdateIso ?? key;
@@ -1282,6 +1282,9 @@ interface OpenDataStats {
   callsignQuality: Record<string, { count: number; examples: string[] }>;
 }
 
+// The stored summary as this page reads it; what each count means is on
+// DiffSummary (src/shared/utils.ts). The column fields are absent from every
+// summary stored before they existed, so they stay optional here.
 interface OpenDataDiffSummary {
   previousArchiveKey: string;
   previousRecordCount: number;
@@ -1289,6 +1292,26 @@ interface OpenDataDiffSummary {
   fieldChanged: number;
   added: number;
   removed: number;
+  columnSetChangedOnly?: number;
+  columnsAdded?: string[];
+  columnsRemoved?: string[];
+}
+
+// What changed since the previous publication, as the page states it. Records
+// with a value altered are "changed"; where the publication's columns are not
+// the previous one's, the records that differ in that alone are counted apart
+// and the columns named, so neither figure hides the other. Column names are
+// the publisher's text and are escaped. A summary with no column fields reads
+// exactly as it did before they existed.
+export function publicationComparisonCounts(diff: OpenDataDiffSummary): string {
+  const count = (n: number): string => n.toLocaleString('en-GB');
+  const counts = `${count(diff.added)} added, ${count(diff.removed)} removed, ${count(diff.fieldChanged)} changed.`;
+  const named = (columns: string[] | undefined, what: string): string[] =>
+    columns === undefined || columns.length === 0 ? [] : [`${columns.map(name => `<code>${escapeHtml(name)}</code>`).join(', ')} ${what}`];
+  const columns = [...named(diff.columnsAdded, 'added'), ...named(diff.columnsRemoved, 'removed')];
+  if (columns.length === 0) return counts;
+  const only = diff.columnSetChangedOnly ?? 0;
+  return `${counts} A further ${count(only)} ${only === 1 ? 'differs' : 'differ'} only in the columns published: ${columns.join('; ')}.`;
 }
 
 // A lean per-publication summary for the dataset-navigation sidebar - the

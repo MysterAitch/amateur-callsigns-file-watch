@@ -713,7 +713,15 @@ export interface NewData {
   archiveKey: string;
   ofcomDate?: string;
   records: number;
-  changes?: { since: string; added: number; removed: number; changed: number; examplesAdded: readonly string[] };
+  // `changed` counts records with a value altered in a column both publications
+  // have. `columns` is given where the publication's columns are not the
+  // previous one's: how many it gained and lost, and how many records differ in
+  // that alone. Counts only - a column name is the publisher's text, and nothing
+  // here needs to show it.
+  changes?: {
+    since: string; added: number; removed: number; changed: number; examplesAdded: readonly string[];
+    columns?: { gained: number; lost: number; recordsDifferingOnlyInThat: number };
+  };
 }
 
 // What has to be done about a publication that is not on GitHub.
@@ -790,8 +798,19 @@ function newDataLines(data: NewData): string[] {
   const count = (n: number): string => n.toLocaleString('en-GB');
   const lines = [`Ofcom published new callsign data${data.ofcomDate === undefined ? '' : `, which it dates ${quoted(data.ofcomDate, 40)}`}: ${count(data.records)} records.`];
   if (data.changes !== undefined) {
-    const { since, added, removed, changed, examplesAdded } = data.changes;
+    const { since, added, removed, changed, examplesAdded, columns } = data.changes;
     lines.push(`Since ${quoted(since, 40)}: ${count(added)} added, ${count(removed)} removed, ${count(changed)} changed.`);
+    // A new column changes every record. Folded into "changed" it once made a
+    // publication read as 158,054 changed records where 6,259 had a value
+    // altered, so the two are said apart.
+    if (columns !== undefined) {
+      const moved = [
+        ...(columns.gained > 0 ? [`gained ${plural(columns.gained, 'column')}`] : []),
+        ...(columns.lost > 0 ? [`lost ${plural(columns.lost, 'column')}`] : []),
+      ].join(' and ');
+      const only = columns.recordsDifferingOnlyInThat;
+      lines.push(`The file ${moved}: ${count(only)} more ${only === 1 ? 'record differs' : 'records differ'} only in that.`);
+    }
     if (examplesAdded.length > 0) {
       lines.push(`Added, for example: ${examplesAdded.slice(0, 3).map((callsign) => quoted(callsign, 20)).join(', ')}.`);
     }

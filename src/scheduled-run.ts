@@ -43,6 +43,7 @@ import {
   loadJsonFile,
   saveJsonFile,
   calculateFileHash,
+  type DiffSummary,
   type ProcessResult,
   type ScrapeResult,
   errorMessage,
@@ -1420,6 +1421,7 @@ export async function handleSuccess(
 
   if (result.wasNewArchiveEntry) {
     const d = result.diffSummary;
+    const columns = d === undefined ? undefined : columnChange(d);
     const data: NewData = {
       archiveKey: result.archiveKey,
       ofcomDate: result.ofcomReportedUpdate,
@@ -1430,6 +1432,7 @@ export async function handleSuccess(
         removed: d.removed ?? 0,
         changed: d.fieldChanged ?? 0,
         examplesAdded: d.sampleAdded ?? [],
+        ...(columns === undefined ? {} : { columns }),
       },
     };
     const stuck = git.stoppedPartWay ? 'stopped-part-way'
@@ -1527,13 +1530,28 @@ function updateVersionState(state: NotifyState, scrape: ScrapeResult): void {
   // its own timestamp bump so we don't loop on re-verifying).
 }
 
-function buildCommitMessage(result: ProcessResult): string {
+// How a publication's columns differ from the previous one's, as counts, or
+// undefined where they do not differ or are not known. The names stay in the
+// entry's meta.json: they are the publisher's text, and neither a phone alert
+// nor a commit message needs to carry it.
+function columnChange(d: DiffSummary): { gained: number; lost: number; recordsDifferingOnlyInThat: number } | undefined {
+  const gained = d.columnsAdded?.length ?? 0;
+  const lost = d.columnsRemoved?.length ?? 0;
+  if (gained === 0 && lost === 0) return undefined;
+  return { gained, lost, recordsDifferingOnlyInThat: d.columnSetChangedOnly ?? 0 };
+}
+
+export function buildCommitMessage(result: ProcessResult): string {
   const dateStr = result.ofcomReportedUpdate ?? result.archiveKey;
   const parts = [`Update amateur callsigns CSV (Ofcom updated: ${dateStr})`];
   const d = result.diffSummary;
-  if (d && d.previousArchiveKey && (d.added || d.removed || d.fieldChanged)) {
+  const columns = d === undefined ? undefined : columnChange(d);
+  if (d && d.previousArchiveKey && (d.added || d.removed || d.fieldChanged || columns !== undefined)) {
     parts.push('');
-    parts.push(`vs archive/${d.previousArchiveKey}/: ${d.added ?? 0} added, ${d.removed ?? 0} removed, ${d.fieldChanged ?? 0} field-changed`);
+    parts.push(
+      `vs archive/${d.previousArchiveKey}/: ${d.added ?? 0} added, ${d.removed ?? 0} removed, ${d.fieldChanged ?? 0} field-changed` +
+      (columns === undefined ? '' : `, ${columns.recordsDifferingOnlyInThat} changed only by the column set (${columns.gained} added, ${columns.lost} removed)`),
+    );
   }
   return parts.join('\n');
 }

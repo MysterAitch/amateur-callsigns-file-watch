@@ -152,12 +152,17 @@ async function processStagedCsv(downloadMetadata: CsvDownloadMetadata | null): P
     }
   }
 
-  // Diff summary vs the previous archive entry (if any). Semantic diff (added /
-  // removed / fieldChanged), tolerant of sort-order differences between publications.
+  // Diff summary vs the previous archive entry (if any); what its counts mean is
+  // on DiffSummary. It throws where either publication has no recognised
+  // callsign column, and it runs BEFORE anything is written, so a publication
+  // that cannot be compared leaves no entry and no pointer behind - the run
+  // fails and says why, where the sorted derivative above only warns. A first
+  // publication, with nothing to compare against, is not held to that.
   const diffSummary = buildDiffSummary(
     records,
     previous ? previous.records : null,
     previous ? previous.key : undefined,
+    { callsignColumnFor },
   );
 
   // Determine the archive directory name. Prefer Ofcom's own publication date
@@ -217,8 +222,9 @@ async function processStagedCsv(downloadMetadata: CsvDownloadMetadata | null): P
     const d = diffSummary;
     logger.info(
       `Diff vs archive/${d.previousArchiveKey}/: ` +
-      `${d.unchanged ?? 0} unchanged, ${d.fieldChanged ?? 0} field-changed, ` +
-      `${d.added ?? 0} added, ${d.removed ?? 0} removed`
+      `${d.unchanged ?? 0} unchanged, ${d.columnSetChangedOnly ?? 0} changed only by the column set, ` +
+      `${d.fieldChanged ?? 0} field-changed, ${d.added ?? 0} added, ${d.removed ?? 0} removed; ` +
+      `columns added [${(d.columnsAdded ?? []).join(', ')}], removed [${(d.columnsRemoved ?? []).join(', ')}]`
     );
   } else {
     logger.info('No previous archive entry to diff against; this is the first live entry (or the migration seeded this one).');

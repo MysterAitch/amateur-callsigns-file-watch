@@ -1,0 +1,53 @@
+import { describe, it, expect } from 'vitest';
+import { publicationComparisonCounts } from './build-dataset-pages.ts';
+
+// What a publication's page says changed since the previous one, from the
+// summary stored at intake. A summary stored before column changes were counted
+// apart has no column fields, and must read as it always did.
+
+describe('the comparison line of a publication page', { tags: ['unit'] }, () => {
+  const stored = { previousArchiveKey: '2026-06-23', previousRecordCount: 158_318 };
+
+  it('ComparisonLine_WhenTheSummaryPredatesTheColumnCounts_ReadsAsItDidBefore', () => {
+    // The shape of every summary stored up to and including 24 December 2026.
+    expect(publicationComparisonCounts({ ...stored, unchanged: 149_174, fieldChanged: 9_431, added: 1_049, removed: 4_737 }))
+      .toBe('1,049 added, 4,737 removed, 9,431 changed.');
+  });
+
+  it('ComparisonLine_WhenTheColumnsAreThePreviousOnes_SaysNothingAboutColumns', () => {
+    expect(publicationComparisonCounts({ ...stored, unchanged: 149_174, columnSetChangedOnly: 0, fieldChanged: 9_431, added: 1_049, removed: 4_737, columnsAdded: [], columnsRemoved: [] }))
+      .toBe('1,049 added, 4,737 removed, 9,431 changed.');
+  });
+
+  it('ComparisonLine_WhenAColumnWasAdded_SaysHowManyRecordsDifferOnlyInThatAndNamesIt', () => {
+    expect(publicationComparisonCounts({
+      ...stored, unchanged: 0, columnSetChangedOnly: 151_795, fieldChanged: 6_259, added: 5_288, removed: 264,
+      columnsAdded: ['Licence_Version.Licence_Issued_Date__c'], columnsRemoved: [],
+    })).toBe('5,288 added, 264 removed, 6,259 changed. A further 151,795 differ only in the columns published: <code>Licence_Version.Licence_Issued_Date__c</code> added.');
+  });
+
+  it('ComparisonLine_WhenColumnsWereAddedAndRemoved_NamesBoth', () => {
+    expect(publicationComparisonCounts({
+      ...stored, unchanged: 0, columnSetChangedOnly: 2, fieldChanged: 1, added: 0, removed: 0,
+      columnsAdded: ['Status', 'Issued'], columnsRemoved: ['Status__c'],
+    })).toBe('0 added, 0 removed, 1 changed. A further 2 differ only in the columns published: <code>Status</code>, <code>Issued</code> added; <code>Status__c</code> removed.');
+  });
+
+  it('ComparisonLine_WhenAColumnWasRemoved_NamesIt', () => {
+    expect(publicationComparisonCounts({
+      ...stored, unchanged: 0, columnSetChangedOnly: 1, fieldChanged: 0, added: 0, removed: 0,
+      columnsAdded: [], columnsRemoved: ['Type__c'],
+    })).toBe('0 added, 0 removed, 0 changed. A further 1 differs only in the columns published: <code>Type__c</code> removed.');
+  });
+
+  it('ComparisonLine_WhenAColumnNameCarriesMarkup_ShowsItAsText', () => {
+    // A column name is the publisher's text and lands in the page's HTML.
+    const line = publicationComparisonCounts({
+      ...stored, unchanged: 0, columnSetChangedOnly: 1, fieldChanged: 0, added: 0, removed: 0,
+      columnsAdded: ['<img src=x onerror=alert(1)>&"\''], columnsRemoved: [],
+    });
+    expect(line).not.toMatch(/<img/);
+    expect(line).toContain('<code>&lt;img src=x onerror=alert(1)&gt;&amp;');
+    expect(line.replace(/<\/?code>/g, '')).not.toMatch(/[<>"']/);
+  });
+});
