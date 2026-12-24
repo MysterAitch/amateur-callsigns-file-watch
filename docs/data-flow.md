@@ -37,12 +37,13 @@ flowchart TD
     end
     FETCH -->|"SSH deploy key<br/>push to data/* branch<br/>(cannot touch main)"| BRANCH["data/{key} branch on origin"]
 
-    BRANCH -->|"hourly cron"| SWEEP["data-sweep.yml<br/>open one PR per branch"]
+    BRANCH -->|"hourly cron"| SWEEP["data-sweep.yml<br/>one PR per branch"]
     SWEEP -->|"diff is data-only?"| GATE{"Path allowlist"}
-    GATE -->|"yes"| AUTOMERGE["Enable auto-merge<br/>(--auto --merge)"]
-    GATE -->|"no (touches src/**, .github/**, …)"| REVIEW["Comment: needs human review<br/>— auto-merge NOT enabled"]
+    GATE -->|"yes"| REGEN["Regenerate reports/ and<br/>docs/dataset-status.md,<br/>commit them to the branch"]
+    REGEN -->|"then open the PR"| AUTOMERGE["Enable auto-merge<br/>(--auto --merge)"]
+    GATE -->|"no (touches src/**, .github/**, …)"| REVIEW["Open the PR, nothing executed.<br/>Comment: needs human review<br/>— auto-merge NOT enabled"]
 
-    AUTOMERGE -->|"waits on required checks"| CI["cicd.yaml verify jobs"]
+    AUTOMERGE -->|"a person approves the held run;<br/>waits on required checks"| CI["cicd.yaml verify jobs"]
     REVIEW -->|"waits on human + checks"| CI
 
     CI -->|"green + merge-commit"| MAIN["main"]
@@ -58,7 +59,7 @@ flowchart TD
     classDef gate fill:#fbeee2,stroke:#c98a3f;
     classDef merge fill:#dff5e1,stroke:#3f7d55;
     class FETCH host
-    class GATE,SWEEP,NORM gate
+    class GATE,SWEEP,NORM,REGEN gate
     class MAIN,AUTOMERGE merge
 ```
 
@@ -71,13 +72,17 @@ Ofcom / web-archive
 Fetch host (LXC)  ──push data/{key}──►  data/* branch on origin
       │                                        │
       │                      hourly cron  ┌────▼──────────────┐
-      │                                   │  data-sweep.yml   │  opens 1 PR/branch
+      │                                   │  data-sweep.yml   │  1 PR/branch
       │                                   └────┬──────────────┘
-      │                          data-only? ───┴─── no ──► comment "needs review"
+      │                          data-only? ───┴─── no ──► open PR, comment "needs review"
       │                              │ yes
       │                              ▼
-      │                       enable auto-merge
+      │              regenerate reports/ + dataset status,
+      │              commit them to the branch, open the PR
       │                              │
+      │                              ▼
+      │                       enable auto-merge
+      │                              │  (a person approves the held run)
       │                    ┌─────────▼──────────┐
       └───────────────────►│   cicd.yaml verify │  tests · data-validation ·
                            │  (contents: read)  │  golden-master · reconstruction
@@ -115,37 +120,58 @@ maintainer commits the entry and pushes it to a `data/*` branch (or lands it via
 a reviewed `ingest/*` branch for bundles that also carry converter code — see
 below).
 
-### 2. Data sweep — open a PR and gate auto-merge (`data-sweep.yml`)
+### 2. Data sweep — regenerate, open a PR, and gate auto-merge (`data-sweep.yml`)
 
 - **Trigger:** an hourly cron, plus `workflow_dispatch`. The exact minute, and
   why GitHub may run it less often than asked, are in the `on:` block of
   `.github/workflows/data-sweep.yml`. Schedule-triggered, never
   push-triggered, so it only ever runs reviewed code from `main` and branch
-  content can influence *what* merges but never *what executes*
-  (`data-sweep.yml:10-15`).
-- **Permissions:** `contents: write`, `pull-requests: write`, `issues: write`
-  (`data-sweep.yml:23-29` — the last is solely for the landings digest below).
-- **What it does** (`data-sweep.yml:39-128`): discovers `data/*` branches; deletes
-  any that are already fully merged or empty; opens one merge-commit PR per
-  remaining branch; classifies the branch's diff against a **path allowlist**
-  (`archive/*`, the `latest-*` pointer set, `amateur-callsigns-raw.csv`,
-  `metadata-download-info.json` — `data-sweep.yml:70-75`).
-- **Gate — the allowlist decides the path:**
+  content can influence *what* merges but never *what executes* (the
+  workflow's header comment).
+- **Permissions:** none at the workflow level; each of its three jobs declares
+  its own. `plan` and `regenerate` are read-only. Only `sweep` can write:
+  `contents: write`, `pull-requests: write`, `issues: write` (the last solely
+  for the landings digest below). The header comment says what each job may
+  do, and `data-sweep-workflow-structure.test.ts` holds the split.
+- **What it does:** discovers `data/*` branches; deletes any that are already
+  fully merged or empty; classifies each remaining branch's diff against a
+  **path allowlist** (`.github/scripts/data-sweep-allowlist.sh`, the one place
+  it is written: what the fetch host stages, plus `reports/` and
+  `docs/dataset-status.md`); and opens one merge-commit PR per branch.
+- **Regeneration (data waits for reports,
+  [ADR 0021](adr/0021-frozen-derived-baseline.md), amendment of 2026-12-24):**
+  a publication makes the committed reports and the dataset status file stale,
+  and required checks compare both with a fresh regeneration. For a data-only
+  branch with no pull request yet, the sweep regenerates both from `main`'s
+  code over `main`'s tree with the publication merged in, and commits them to
+  the branch — one commit for `reports/`, one for the status file — **before**
+  opening the pull request. It opens a data-only pull request only at a commit
+  it has confirmed holds those files; when the regeneration fails, or `main`
+  changed the same files after the branch left it, no pull request is opened
+  and the run fails. A branch that is not data-only has nothing executed for
+  it.
+- **Gate — the allowlist decides the path, on every sweep:**
   - **Data-only diff:** enables auto-merge with `gh pr merge --auto --merge
     --delete-branch`, which waits for required checks, and so for a person to
     approve the held run that gives them
     ([ADR 0002](adr/0002-repo-level-write-controls.md), update of 2026-12-01). If enabling auto-merge
     fails for any reason, the sweep fails **closed** (#648): it comments that the
     PR is parked for attention and fails the job (`exit 1`) rather than merging
-    past a possibly-still-pending check — there is no direct-merge fallback
-    (`data-sweep.yml:88-96`).
+    past a possibly-still-pending check — there is no direct-merge fallback.
   - **Diff touches any non-data path:** posts a comment that auto-merge is **not**
-    enabled and the PR needs human review (`data-sweep.yml:125-127`).
+    enabled and the PR needs human review.
+  - **An open PR whose branch gains a non-data path after auto-merge was
+    enabled:** auto-merge is withdrawn, the PR is commented on, and the run
+    fails. This happens at the next sweep, so a push that merges between two
+    sweeps is not caught by it.
+  - **An open PR whose reports `main` has since overtaken:** the sweep does not
+    regenerate for a branch that already has a pull request. It says so once
+    on the pull request, with the way out (close it; the next sweep
+    regenerates and opens a new one).
 - **Landing visibility (Option A, #583/#588):** the moment auto-merge is
   successfully enabled on a data-only PR (which may complete the merge
   immediately, if checks are already green, or leave it pending), the sweep
-  adds two purely additive signals — neither can affect whether or what merges
-  (`data-sweep.yml:98-124`):
+  adds two purely additive signals — neither can affect whether or what merges:
   - assigns the PR (`gh pr edit --add-assignee`, resolved from the
     repository's own owner field rather than a hardcoded login), so it
     surfaces for a look whether or not it has finished merging yet;
@@ -156,10 +182,14 @@ below).
     coverage dashboard (`reports-sweep.yml`).
 - **Governing ADR:** [ADR 0009](adr/0009-data-landing-via-branches-and-sweep.md)
   (the landing flow), [ADR 0001](adr/0001-post-fetch-processing-in-repo.md)
-  (schedule-not-push, PR-only writeback).
-- **Human in the loop:** **no** human reviews a data-only publication before it
-  merges, but a person approves the CI run GitHub holds on the PR
-  ([ADR 0002](adr/0002-repo-level-write-controls.md), update of 2026-12-01), and it
+  (schedule-not-push, PR-only writeback),
+  [ADR 0021](adr/0021-frozen-derived-baseline.md) (amendment of 2026-12-24:
+  data waits for reports).
+- **Human in the loop:** **yes, once per publication.** No human reviews a
+  data-only publication before it merges, but a person must approve the CI
+  run GitHub holds on the PR
+  ([ADR 0002](adr/0002-repo-level-write-controls.md), update of 2026-12-01);
+  nothing merges until that is pressed, and the PR's own text says so. It
   then lands on green checks alone; it is no longer silent: the PR
   is assigned and logged on the rolling digest as soon as auto-merge is
   enabled, so the notification exists independently of exactly when the merge
@@ -193,7 +223,8 @@ below).
 **Maintainer bulk ingestion is out of scope for this sweep.** Batches that bundle
 converter code plus regenerated golden masters can never be "data-only", so they
 use the `ingest/*` branch prefix, which the sweep deliberately ignores; they land
-via their own reviewed consolidation PRs (`data-sweep.yml:5-8`).
+via their own reviewed consolidation PRs (the scope note at the top of
+`data-sweep.yml`).
 
 ### 3. Verify pipeline (`cicd.yaml`)
 
@@ -341,7 +372,7 @@ approve its held CI run before it can merge. The contract is
 | Stage | Workflow / actor | Trigger | Gate / check | Governing ADR | Human? |
 |---|---|---|---|---|---|
 | Fetch + sanity-gate | Fetch host (LXC) | Upstream change | Sanity-gate; provenance-only acceptance | 0001, 0010, 0011 | No |
-| Open PR + gate auto-merge | `data-sweep.yml` | cron 15 min | Data-path allowlist; fails closed if auto-merge can't be enabled; PR assigned + logged on the rolling digest once auto-merge is enabled | 0009, 0001 | Only to approve the held run (ADR 0002) before merge (data-only, clean; notified once auto-merge is on) / Yes (else, or parked on failure) |
+| Regenerate + open PR + gate auto-merge | `data-sweep.yml` | cron hourly | Data-path allowlist, judged on every sweep; reports and dataset status regenerated onto the branch before the PR opens; fails closed if they cannot be, or if auto-merge can't be enabled; PR assigned + logged on the rolling digest once auto-merge is enabled | 0009, 0001, 0021 | Only to approve the held run (ADR 0002) before merge (data-only, clean; notified once auto-merge is on) / Yes (else, or parked on failure) |
 | Verify | `cicd.yaml` | Every PR + push to main | `tests`, `data-validation`, `golden-master`, `workflow-audit` (all required, ADR 0002), plus reconstruction | 0019, 0012 | To approve the run of a PR a workflow opened (ADR 0002) |
 | Merge | GitHub ruleset | Checks green | No direct/force push, merge-commit only, required checks | 0002, 0009 | Depends on PR class |
 | Deploy | `cicd.yaml` `deploy` | Push to main | Post-deploy smoke / console / functionality | 0003, 0013, 0019, 0020 | No |
@@ -356,6 +387,8 @@ Only three automated credentials can affect the repository, and none can write
 2. `data-sweep.yml` / `reports-sweep.yml` / `pr-dataset-labels.yml` / `node-pin.yml` per-run tokens —
    open PRs and (for the data sweep) merge PRs whose diff the allowlist confirms
    is data-only; land on `main` only through the reviewed, ruleset-gated PR.
+   The data sweep's token also commits regenerated reports and the dataset
+   status file to `data/*` branches, from a job that runs git and `gh` only.
 3. The `deploy` job token — `pages: write` + `id-token: write` only; publishes
    the site, cannot write repository contents.
 

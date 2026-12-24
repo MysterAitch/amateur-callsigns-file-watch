@@ -189,9 +189,9 @@ the #431 programme.
     </tr>
     <tr>
       <td><a href="0021-frozen-derived-baseline.md">ADR 0021</a></td>
-      <td>Freeze the committed derived baseline; the ledger projection is the derivation lane (the #446 retirement)</td>
-      <td>A consumer that can only read committed files needing derived views for a <em>post</em>-freeze entry, or a deliberate derivation-semantics change that makes the fold rightly diverge from the frozen files — either reopens sweep-versus-projection. Removing the baseline itself is explicitly a separate decision (ADR 0013's retention stands)</td>
-      <td>accepted</td>
+      <td>Freeze the committed derived baseline; the ledger projection is the derivation lane (the #446 retirement). Amended 2026-12-24: data waits for reports — the data sweep regenerates <code>reports/</code> and the dataset status file onto a publication's branch before opening its pull request</td>
+      <td>A consumer that can only read committed files needing derived views for a <em>post</em>-freeze entry, or a deliberate derivation-semantics change that makes the fold rightly diverge from the frozen files — either reopens sweep-versus-projection. Removing the baseline itself is explicitly a separate decision (ADR 0013's retention stands). For the amendment: a measurement showing that a push by the workflow's own token to an open pull request gets its checks run, or a decision to accept a stored credential, reopens where the regeneration sits</td>
+      <td>accepted (amended 2026-12-24)</td>
       <td>2026-07-17</td>
     </tr>
     <tr>
