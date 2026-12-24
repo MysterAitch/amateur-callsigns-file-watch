@@ -63,6 +63,13 @@ function makeData(overrides = {}) {
 }
 
 /** The page as SERVED: the static render alone, with no enhancement run over it. */
+// The encoded readout payload as its raw array, so a test can corrupt one field of it.
+function encodedPayload(data: ReturnType<typeof makeData>): unknown[] {
+  const parsed: unknown = JSON.parse(encodeReadoutData(data as never));
+  if (!Array.isArray(parsed)) throw new Error('the encoded readout payload is not an array');
+  return parsed as unknown[];
+}
+
 function serveStatic(data: ReturnType<typeof makeData>): HTMLElement {
   const root = document.createElement('div');
   root.id = 'history-host';
@@ -223,7 +230,7 @@ describe('v1 timeline — embedded readout data', { tags: ['unit'] }, () => {
     // scrubber, because the served readout beneath is intact and correct.
     const data = makeData();
     const corrupt = (mutate: (buckets: unknown[][]) => void): string => {
-      const decoded = JSON.parse(encodeReadoutData(data as never)) as unknown[];
+      const decoded = encodedPayload(data);
       mutate(decoded[4] as unknown[][]);
       return JSON.stringify(decoded);
     };
@@ -235,7 +242,7 @@ describe('v1 timeline — embedded readout data', { tags: ['unit'] }, () => {
 
   it('EmbeddedReadoutData_WhenACitationIndexNamesNoPublication_DropsItRatherThanGuessing', () => {
     const data = makeData();
-    const decoded = JSON.parse(encodeReadoutData(data as never)) as unknown[];
+    const decoded = encodedPayload(data);
     (decoded[4] as unknown[][])[0][5] = [0, 99];
     const out = decodeReadoutData(JSON.stringify(decoded));
     expect(out?.buckets[0]?.datasetIdxs).toEqual([0]);

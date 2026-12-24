@@ -5,17 +5,6 @@
 import tseslint from 'typescript-eslint';
 import globals from 'globals';
 
-// The rules shared between the node-side pipeline (src/) and the browser
-// runtime (site/): both are type-checked (the latter via checkJs + JSDoc,
-// #530) so the same type-aware rules apply to both equally.
-const sharedTypeAwareRules = {
-  // any is forbidden (issue #40): caught values are unknown, narrowed via
-  // errorMessage()/type guards. A legitimately unavoidable any needs a
-  // single-line disable pragma with a justification comment.
-  '@typescript-eslint/no-explicit-any': 'error',
-  '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true, allowBoolean: true }],
-};
-
 // Parse-safety boundary (#812): `JSON.parse(...) as SomeType` lets tsc and
 // type-aware lint both stay silent while a null/string/array reaches a field
 // access downstream and throws unlocated - the assertion tells the compiler
@@ -42,6 +31,21 @@ const noAssertedJsonParseRules = [
   },
 ];
 
+// The rules shared between the node-side pipeline (src/) and the browser
+// runtime (site/): both are type-checked (the latter via checkJs + JSDoc,
+// #530) so the same rules apply to both equally.
+const sharedTypeAwareRules = {
+  // any is forbidden (issue #40): caught values are unknown, narrowed via
+  // errorMessage()/type guards. A legitimately unavoidable any needs a
+  // single-line disable pragma with a justification comment.
+  '@typescript-eslint/no-explicit-any': 'error',
+  '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true, allowBoolean: true }],
+  // Shared, not per-tree: applied to src/ alone it left two assertions in a
+  // site/ test unreported while lint stayed green (lint-config.test.ts).
+  // A JSDoc cast in a .js file is neither selector's node and is not covered.
+  'no-restricted-syntax': ['error', ...noAssertedJsonParseRules],
+};
+
 export default tseslint.config(
   {
     ignores: ['dist/', 'node_modules/', 'archive/', 'docs/', '*.mjs'],
@@ -61,7 +65,6 @@ export default tseslint.config(
       ...sharedTypeAwareRules,
       // Disagrees with tsc about csv-parse assertion necessity - tsc wins.
       '@typescript-eslint/no-unnecessary-type-assertion': 'off',
-      'no-restricted-syntax': ['error', ...noAssertedJsonParseRules],
     },
   },
   {
