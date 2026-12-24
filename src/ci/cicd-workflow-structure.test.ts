@@ -424,6 +424,22 @@ describe('cicd.yaml structure', { tags: ['unit'] }, () => {
     ).toEqual([]);
   });
 
+  it('HeavyShardReports_EachCarryTheirShardInTheBlobLabel_SoTheMergeKeepsEveryShard', () => {
+    // #1188: an unlabelled shard report is merged over its sibling shards, and
+    // the merged report then shows one shard as the whole file. Why, and what
+    // was measured: `foldShards` in ci-summary.ts and src/testing/CI-SHARDING.md.
+    const doc = yaml.load(fs.readFileSync(WORKFLOW, 'utf8')) as {
+      jobs?: Record<string, { steps?: { run?: string; env?: Record<string, unknown> }[] }>;
+    };
+    const reporting = assertNonEmpty(
+      (doc.jobs?.['heavy-shard']?.steps ?? []).filter(step => typeof step.run === 'string' && step.run.includes('--reporter=blob')),
+      'heavy-shard steps that write a blob report',
+    );
+    for (const step of reporting) {
+      expect(String(step.env?.VITEST_BLOB_LABEL), 'a shard report with no per-shard label is merged over its sibling shards').toContain('${{ matrix.shard }}');
+    }
+  });
+
   it('GoldenMasterClosurePaths_CoverTheReportSweepImportGraph_SoNarrowingCannotSilentlyOvercache', () => {
     // The golden cache key hashes the report sweep's DECLARED input closure. That
     // closure was narrowed off the whole src/ci directory to report-sweep.ts's

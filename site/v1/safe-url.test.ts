@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { JSDOM } from 'jsdom';
 import { passesSchemeAllowlist, neutraliseDisallowedScheme } from './safe-url.js';
+import { LINK_TARGET_CORPUS } from '../../src/testing/link-target-corpus.ts';
+import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
 
 // The browser twin of src/ci/render/html.ts's URL allowlist (issue #969). It
 // must neutralise the same obfuscated scheme vectors by PARSING, not string
@@ -56,10 +60,61 @@ describe('v1 safe-url scheme allowlist (JS)', { tags: ['unit'] }, () => {
     }
   });
 
-  it('PassesSchemeAllowlist_AValueWithNoParseableScheme_PassesByDefaultAllowRatherThanVerification', () => {
-    // A relative reference has no scheme to refuse, so it is allowed by default
-    // for ordinary same-site navigation. Nothing positive is established about
-    // the value — which is why a true result is not a safety verdict.
+  it('PassesSchemeAllowlist_AValueWithNoScheme_PassesOnStayingWithinThePageOrigin_WithNoCheckOfWhereOnTheSite', () => {
+    // A value that writes no scheme is cleared as far as the origin and no
+    // further: it stays on this site, and nothing is established about which
+    // page it reaches or whether that page exists — which is why a true result
+    // is not a safety verdict.
     expect(passesSchemeAllowlist('not a url at all')).toBe(true);
+    expect(passesSchemeAllowlist('/no/such/page.html')).toBe(true);
+  });
+});
+
+// The guard against the link-target corpus, whose answers say what a browser
+// does with each value and are confirmed in two parsers by the corpus's own
+// test. The guard never sees how an answer was reached: it is handed the value
+// and held to the verdict recorded beside it.
+describe('v1 safe-url against the link-target corpus (JS)', { tags: ['unit'] }, () => {
+  for (const entry of LINK_TARGET_CORPUS) {
+    if (entry.verdict === 'refuse') {
+      it(`NeutraliseDisallowedScheme_WhenABrowserReadsTheValueAs_${entry.outcome}_NeutralisesToHash [${entry.name}]`, () => {
+        expect(passesSchemeAllowlist(entry.value)).toBe(false);
+        expect(neutraliseDisallowedScheme(entry.value)).toBe('#');
+      });
+    } else {
+      it(`NeutraliseDisallowedScheme_WhenABrowserReadsTheValueAs_${entry.outcome}_KeepsTheValueUnchanged [${entry.name}]`, () => {
+        expect(passesSchemeAllowlist(entry.value)).toBe(true);
+        expect(neutraliseDisallowedScheme(entry.value)).toBe(entry.value);
+      });
+    }
+  }
+
+  it('PassesSchemeAllowlist_WhenTheValueIsNotAString_JudgesItsStringForm', () => {
+    // el() hands over String(value); a caller that does not is judged the same
+    // way rather than throwing on a missing method.
+    // @ts-expect-error -- deliberately the wrong type
+    expect(passesSchemeAllowlist(null)).toBe(true); // the relative path "null"
+    // @ts-expect-error -- deliberately the wrong type
+    expect(passesSchemeAllowlist(42)).toBe(true);
+  });
+
+  // Every link the committed pages already carry is an ordinary one, so the
+  // guard must allow each: a stricter guard that refused any of them would
+  // blank a working link.
+  it('PassesSchemeAllowlist_OverEveryLinkInTheCommittedV1Pages_AllowsEachOne', () => {
+    const directory = new URL('./', import.meta.url);
+    const pages = assertNonEmpty(readdirSync(directory).filter(name => name.endsWith('.html')), 'committed v1 pages');
+    const links: { page: string; value: string }[] = [];
+    for (const page of pages) {
+      const { document } = new JSDOM(readFileSync(new URL(page, directory), 'utf8')).window;
+      for (const node of document.querySelectorAll('[href], [src], [cite]')) {
+        for (const name of ['href', 'src', 'cite']) {
+          const value = node.getAttribute(name);
+          if (value !== null) links.push({ page, value });
+        }
+      }
+    }
+    const refused = assertNonEmpty(links, 'links in the committed v1 pages').filter(link => !passesSchemeAllowlist(link.value));
+    expect(refused).toEqual([]);
   });
 });

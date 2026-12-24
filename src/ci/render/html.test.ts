@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { escapeHtml, passesSchemeAllowlist, neutraliseDisallowedScheme, externalLink } from './html.ts';
+import { passesSchemeAllowlist as shippedPassesSchemeAllowlist } from '../../../site/v1/safe-url.js';
+import { LINK_TARGET_CORPUS } from '../../testing/link-target-corpus.ts';
+import { assertNonEmpty } from '../../testing/non-vacuity.ts';
 
 // The lowest-level render helpers carry two security contracts (issues #966,
 // #969): escapeHtml neutralises every HTML metacharacter that could break out
@@ -88,5 +91,34 @@ describe('externalLink href neutralisation', { tags: ['unit'] }, () => {
   it('ExternalLink_WhenHrefIsHttps_IsPreservedVerbatim', () => {
     const html = externalLink('https://web.archive.org/web/x?a=1&amp;b=2', 'archived copy');
     expect(html).toContain('href="https://web.archive.org/web/x?a=1&amp;b=2"');
+  });
+});
+
+// The guard against the link-target corpus, whose answers say what a browser
+// does with each value and are confirmed in two parsers by the corpus's own
+// test.
+describe('neutraliseDisallowedScheme against the link-target corpus', { tags: ['unit'] }, () => {
+  for (const entry of LINK_TARGET_CORPUS) {
+    if (entry.verdict === 'refuse') {
+      it(`NeutraliseDisallowedScheme_WhenABrowserReadsTheValueAs_${entry.outcome}_NeutralisesToHash [${entry.name}]`, () => {
+        expect(passesSchemeAllowlist(entry.value)).toBe(false);
+        expect(neutraliseDisallowedScheme(entry.value)).toBe('#');
+      });
+    } else {
+      it(`NeutraliseDisallowedScheme_WhenABrowserReadsTheValueAs_${entry.outcome}_KeepsTheValueUnchanged [${entry.name}]`, () => {
+        expect(passesSchemeAllowlist(entry.value)).toBe(true);
+        expect(neutraliseDisallowedScheme(entry.value)).toBe(entry.value);
+      });
+    }
+  }
+
+  // The build's guard and the one the pages ship are two copies of one rule.
+  // Held to each other here over every corpus value, so that a change to one
+  // copy alone fails rather than drifting.
+  it('PassesSchemeAllowlist_BuildCopyAndShippedCopy_AgreeOnEveryCorpusValue', () => {
+    const disagreements = assertNonEmpty(LINK_TARGET_CORPUS, 'link-target corpus')
+      .filter(entry => passesSchemeAllowlist(entry.value) !== shippedPassesSchemeAllowlist(entry.value))
+      .map(entry => entry.name);
+    expect(disagreements).toEqual([]);
   });
 });
