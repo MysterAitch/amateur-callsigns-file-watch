@@ -128,16 +128,18 @@ below).
   push-triggered, so it only ever runs reviewed code from `main` and branch
   content can influence *what* merges but never *what executes* (the
   workflow's header comment).
-- **Permissions:** none at the workflow level; each of its three jobs declares
-  its own. `plan` and `regenerate` are read-only. Only `sweep` can write:
+- **Permissions:** none at the workflow level; each of its four jobs declares
+  its own. `plan` and `regenerate` are read-only. `guard` may edit pull
+  requests and nothing else. Only `sweep` can write to the repository:
   `contents: write`, `pull-requests: write`, `issues: write` (the last solely
   for the landings digest below). The header comment says what each job may
   do, and `data-sweep-workflow-structure.test.ts` holds the split.
 - **What it does:** discovers `data/*` branches; deletes any that are already
-  fully merged or empty; classifies each remaining branch's diff against a
-  **path allowlist** (`.github/scripts/data-sweep-allowlist.sh`, the one place
-  it is written: what the fetch host stages, plus `reports/` and
-  `docs/dataset-status.md`); and opens one merge-commit PR per branch.
+  fully merged or empty; classifies each remaining branch's diff against an
+  **allowlist** (`.github/scripts/data-sweep-allowlist.sh`, the one place it
+  is written: what the fetch host stages, plus `reports/` and
+  `docs/dataset-status.md`, each as a plain file); and opens one merge-commit
+  PR per branch.
 - **Regeneration (data waits for reports,
   [ADR 0021](adr/0021-frozen-derived-baseline.md), amendment of 2026-12-24):**
   a publication makes the committed reports and the dataset status file stale,
@@ -152,18 +154,21 @@ below).
   it.
 - **Gate — the allowlist decides the path, on every sweep:**
   - **Data-only diff:** enables auto-merge with `gh pr merge --auto --merge
-    --delete-branch`, which waits for required checks, and so for a person to
-    approve the held run that gives them
-    ([ADR 0002](adr/0002-repo-level-write-controls.md), update of 2026-12-01). If enabling auto-merge
-    fails for any reason, the sweep fails **closed** (#648): it comments that the
-    PR is parked for attention and fails the job (`exit 1`) rather than merging
-    past a possibly-still-pending check — there is no direct-merge fallback.
-  - **Diff touches any non-data path:** posts a comment that auto-merge is **not**
-    enabled and the PR needs human review.
-  - **An open PR whose branch gains a non-data path after auto-merge was
+    --delete-branch`, pinned to the commit that was judged, which waits for
+    required checks, and so for a person to approve the held run that gives
+    them ([ADR 0002](adr/0002-repo-level-write-controls.md), update of
+    2026-12-01). If enabling auto-merge fails for any reason — the branch
+    having moved since it was judged included — the sweep fails **closed**
+    (#648): it comments that the PR is parked for attention and fails the job
+    rather than merging past a possibly-still-pending check — there is no
+    direct-merge fallback.
+  - **Diff touches anything that is not data:** posts a comment that auto-merge
+    is **not** enabled and the PR needs human review.
+  - **An open PR whose branch stops being data-only after auto-merge was
     enabled:** auto-merge is withdrawn, the PR is commented on, and the run
-    fails. This happens at the next sweep, so a push that merges between two
-    sweeps is not caught by it.
+    fails. This is the `guard` job, which depends on no other job so that a
+    failure elsewhere in a sweep cannot stop it. It happens at the next sweep,
+    so a push that merges between two sweeps is not caught by it.
   - **An open PR whose reports `main` has since overtaken:** the sweep does not
     regenerate for a branch that already has a pull request. It says so once
     on the pull request, with the way out (close it; the next sweep

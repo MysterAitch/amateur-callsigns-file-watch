@@ -19,8 +19,9 @@ import { FOREIGN_PR_URL, GhStandIn, PR_URL, RUNS_HERE, git, requireBashAndJq, st
 // there, and every later sweep saw an open pull request and moved on - so the
 // pull request never had auto-merge enabled, an assignee, or a digest entry.
 //
-// One sweep is four stages here, in the order the workflow's jobs run them:
-// the plan step; the step that merges a planned publication into main's tree,
+// One sweep is five stages here. The guard job's step comes first, though in
+// the workflow it runs beside the rest and waits for none of them. Then, in
+// the order the other jobs run them: the plan step; the step that merges a planned publication into main's tree,
 // followed by a stand-in for the generators; the step that commits what was
 // generated; and the step that opens pull requests. The generators themselves
 // are not run: the stand-in writes files whose content is decided by the
@@ -30,6 +31,7 @@ import { FOREIGN_PR_URL, GhStandIn, PR_URL, RUNS_HERE, git, requireBashAndJq, st
 const WORKFLOW = path.join('.github', 'workflows', 'data-sweep.yml');
 const ALLOWLIST = path.join('.github', 'scripts', 'data-sweep-allowlist.sh');
 
+const GUARD_STEP = 'Withdraw auto-merge from branches that are no longer data';
 const PLAN_STEP = 'Plan regeneration';
 const MERGE_STEP = "Merge the publication into main's tree";
 const COMMIT_STEP = 'Commit regenerated files to data branches';
@@ -68,6 +70,9 @@ interface SweepRun {
   status: number | null;
   output: string;
   planned: Planned[];
+  // The guard job's step, which runs beside the others: its exit status and
+  // what it asked of GitHub.
+  guard: { status: number | null; calls: string[]; callLines: string[] };
 }
 
 interface SweepOptions {
@@ -75,8 +80,12 @@ interface SweepOptions {
   regenerationFails?: boolean;
   // Something extra to put among the generated files, relative to them.
   alsoGenerates?: string;
+  // Run once the guard job's step has finished.
+  afterGuard?: () => void;
   // Run after the files are generated and before they are committed.
   beforeCommit?: () => void;
+  // Run after they are committed and before pull requests are opened.
+  beforeOpen?: () => void;
 }
 
 // What the stand-in generators write for a tree: a pure function of the
@@ -138,6 +147,7 @@ describe.skipIf(!RUNS_HERE)('data sweep steps, executed', { tags: ['unit'] }, ()
 
     gh = new GhStandIn(root);
     for (const [file, step, job] of [
+      ['guard.sh', GUARD_STEP, 'guard'],
       ['plan.sh', PLAN_STEP, 'plan'],
       ['merge.sh', MERGE_STEP, 'regenerate'],
       ['commit.sh', COMMIT_STEP, 'sweep'],
@@ -230,6 +240,12 @@ describe.skipIf(!RUNS_HERE)('data sweep steps, executed', { tags: ['unit'] }, ()
     const main = git(runner, 'rev-parse', 'HEAD');
     let output = '';
 
+    fs.writeFileSync(path.join(gh.stateDir, 'calls.log'), '');
+    const guardStep = runStep('guard.sh', runner, {});
+    output += guardStep.output;
+    const guard = { status: guardStep.status, calls: gh.calls(), callLines: gh.callLines() };
+    options.afterGuard?.();
+
     const outputFile = path.join(temp, 'plan-output');
     fs.writeFileSync(outputFile, '');
     const plan = runStep('plan.sh', runner, { GITHUB_OUTPUT: outputFile });
@@ -269,13 +285,62 @@ describe.skipIf(!RUNS_HERE)('data sweep steps, executed', { tags: ['unit'] }, ()
     // A pull request created from here on is at whatever the branch holds
     // now, and only the last step's calls are what the tests below count.
     for (const entry of planned) gh.setTip(branchTip(entry.branch));
+    options.beforeOpen?.();
     fs.writeFileSync(path.join(gh.stateDir, 'calls.log'), '');
     const open = runStep('open.sh', runner, { READY_FILE: readyFile });
     output += open.output;
-    return { status: open.status, output, planned };
+    return { status: open.status, output, planned, guard };
   }
 
   const FINISHING_CALLS = ['pr merge', 'api repos/example/repo', 'pr edit', 'issue list', 'issue comment'];
+
+  // The allowlist script alone, over entries written out by hand in the form
+  // `git diff --raw` prints them, each with the answer decided beforehand.
+  describe('what the allowlist takes for data', () => {
+    const ID = 'a'.repeat(40);
+    const NONE = '0'.repeat(40);
+    const entry = (oldMode: string, newMode: string, status: string, file: string): string =>
+      `:${oldMode} ${newMode} ${oldMode === '000000' ? NONE : ID} ${newMode === '000000' ? NONE : ID} ${status}\t${file}`;
+    const judge = (lines: string[]): { status: number | null; refused: string } => {
+      const result = spawnSync('bash', [ALLOWLIST], { input: `${lines.join('\n')}\n`, encoding: 'utf8' });
+      return { status: result.status, refused: result.stderr };
+    };
+
+    it('Allowlist_WhenEveryEntryIsAPlainFileOnAnAllowedPath_TakesTheBranchForData', () => {
+      const verdict = judge([
+        entry('000000', '100644', 'A', 'archive/2026-07-06/raw.csv'),
+        entry('100644', '100644', 'M', 'latest.json'),
+        entry('100644', '100755', 'M', 'archive/2026-07-06/meta.json'),
+        entry('100644', '000000', 'D', 'reports/entries/old.md'),
+        entry('100644', '100644', 'M', 'docs/dataset-status.md'),
+      ]);
+
+      expect(verdict).toEqual({ status: 0, refused: '' });
+    });
+
+    it('Allowlist_WhenGivenNothing_TakesTheBranchForData', () => {
+      expect(judge([])).toEqual({ status: 0, refused: '' });
+    });
+
+    it.each([
+      ['a symbolic link on an allowed path', entry('100644', '120000', 'T', 'docs/dataset-status.md'), 'docs/dataset-status.md (mode 120000 is not a plain file)\n'],
+      ['a new symbolic link in the archive', entry('000000', '120000', 'A', 'archive/2026-07-06/raw.csv'), 'archive/2026-07-06/raw.csv (mode 120000 is not a plain file)\n'],
+      ['a submodule in the archive', entry('000000', '160000', 'A', 'archive/vendored'), 'archive/vendored (mode 160000 is not a plain file)\n'],
+      ['a plain file off the list', entry('000000', '100644', 'A', 'src/planted.ts'), 'src/planted.ts\n'],
+      ['a removal off the list', entry('100644', '000000', 'D', '.github/workflows/cicd.yaml'), '.github/workflows/cicd.yaml\n'],
+      ['a path git had to quote', entry('000000', '100644', 'A', '"archive/a\\tb.csv"'), '"archive/a\\tb.csv"\n'],
+      ['a bare path, as --name-only would give', 'archive/2026-07-06/raw.csv', 'unreadable entry: archive/2026-07-06/raw.csv\n'],
+      [
+        'a move out of the archive, as listed with rename detection on',
+        `${entry('100644', '100644', 'R100', 'archive/2026-01-01/raw.csv')}\tsrc/planted.ts`,
+        `unreadable entry: ${entry('100644', '100644', 'R100', 'archive/2026-01-01/raw.csv')}\tsrc/planted.ts\n`,
+      ],
+    ])('Allowlist_WhenOneEntryIs%s_RefusesTheBranchAndNamesIt', (_what, line, named) => {
+      const verdict = judge([entry('000000', '100644', 'A', 'archive/2026-07-06/meta.json'), line, entry('100644', '100644', 'M', 'latest.json')]);
+
+      expect(verdict).toEqual({ status: 1, refused: named });
+    });
+  });
 
   describe('regenerating before the pull request is opened', () => {
     it('Publication_WhenSwept_GainsItsReportsAndItsStatusFileAsTwoCommitsBeforeItsPullRequest', () => {
@@ -456,6 +521,64 @@ describe.skipIf(!RUNS_HERE)('data sweep steps, executed', { tags: ['unit'] }, ()
       expect(reportsOn(BRANCH)).toEqual(['reports/README.md', 'reports/entries/2026-01-01.md', 'reports/entries/2026-07-06.md']);
     });
 
+    // Every allowed path is somewhere the sweep or a generator reads or
+    // writes. A link there, or in place of a directory above there, would
+    // have them read or write wherever it points - the status file is copied
+    // onto its path by the job that holds the write token.
+    it.each([
+      ['docs/dataset-status.md', '../README.md'],
+      ['reports/entries', '../src'],
+      ['archive/2026-07-06/raw.csv', '../../src/code.ts'],
+    ])('Publication_WhenItsBranchPutsALinkOnAnAllowedPath_IsNotTakenForDataAndHasNothingExecuted (%s)', (linkPath, target) => {
+      fs.mkdirSync(path.join(host, 'archive', '2026-07-06'), { recursive: true });
+      fs.writeFileSync(path.join(host, 'archive', '2026-07-06', 'meta.json'), '{}\n');
+      fs.rmSync(path.join(host, linkPath), { recursive: true, force: true });
+      fs.symlinkSync(target, path.join(host, linkPath));
+      git(host, 'add', '-A');
+      git(host, 'commit', '-m', FETCHER_SUBJECT);
+      git(host, 'push', 'origin', `HEAD:refs/heads/${BRANCH}`);
+      gh.setTip(git(host, 'rev-parse', 'HEAD'));
+      const fetched = branchTip(BRANCH);
+      expect(git(origin, 'ls-tree', BRANCH, linkPath)).toMatch(/^120000 /);
+
+      const run = runSweep();
+
+      expect(run.planned).toEqual([]);
+      expect(branchTip(BRANCH)).toBe(fetched);
+      expect(run.status, run.output).toBe(0);
+      expect(calls()).toEqual(['pr list', 'pr create', 'pr comment']);
+      expect(callLines().find((l) => l.startsWith('pr comment'))).toContain('needs human review');
+    });
+
+    it('Publication_WhenALinkSitsWhereTheStatusFileGoesAndTheAllowlistLetItBy_GetsAPlainFileAndNothingWrittenThroughTheLink', () => {
+      // The job that holds the write token does not lean on the allowlist
+      // having refused the link: main's allowlist here lets everything by.
+      fs.writeFileSync(path.join(host, ALLOWLIST), '#!/usr/bin/env bash\ncat > /dev/null\nexit 0\n');
+      git(host, 'add', '-A');
+      git(host, 'commit', '-m', 'an allowlist that refuses nothing');
+      git(host, 'push', 'origin', 'main');
+      fs.mkdirSync(path.join(host, 'archive', '2026-07-06'), { recursive: true });
+      fs.writeFileSync(path.join(host, 'archive', '2026-07-06', 'raw.csv'), 'data-for-2026-07-06\n');
+      fs.rmSync(path.join(host, 'docs', 'dataset-status.md'));
+      fs.symlinkSync('../README.md', path.join(host, 'docs', 'dataset-status.md'));
+      git(host, 'add', '-A');
+      git(host, 'commit', '-m', FETCHER_SUBJECT);
+      git(host, 'push', 'origin', `HEAD:refs/heads/${BRANCH}`);
+      gh.setTip(git(host, 'rev-parse', 'HEAD'));
+      expect(git(origin, 'ls-tree', BRANCH, 'docs/dataset-status.md')).toMatch(/^120000 /);
+
+      const run = runSweep();
+
+      expect(run.planned.map((p) => p.branch), run.output).toEqual([BRANCH]);
+      expect(git(origin, 'ls-tree', BRANCH, 'docs/dataset-status.md'), run.output).toMatch(/^100644 /);
+      expect(fileOn(BRANCH, 'docs/dataset-status.md')).toBe(expectedStatus(['2026-01-01', '2026-07-06']));
+      expect(fileOn(BRANCH, 'README.md')).toBe('about\n');
+      // Nor in the directory the commits were made in, where a write through
+      // the link would have landed without being committed.
+      const landed = execFileSync('find', [path.join(root, 'run-1', 'landing'), '-name', 'README.md', '-not', '-path', '*/reports/*'], { encoding: 'utf8' }).split('\n').filter(Boolean);
+      for (const readme of landed) expect(fs.readFileSync(readme, 'utf8')).toBe('about\n');
+    });
+
     it.each([['src/planted.ts'], ['docs/other.md'], ['archive/2026-07-06/raw.csv']])(
       'Publication_WhenTheGeneratedFilesHoldAnythingButTheGeneratedPaths_HasNothingPushed (%s)',
       (extra) => {
@@ -550,17 +673,38 @@ describe.skipIf(!RUNS_HERE)('data sweep steps, executed', { tags: ['unit'] }, ()
       return landed;
     }
 
-    it('OpenPullRequest_WhenANonDataFileIsPushedAfterAutoMergeWasEnabled_HasAutoMergeWithdrawnAndTheSweepFails', () => {
+    it('OpenPullRequest_WhenANonDataFileIsPushedAfterAutoMergeWasEnabled_HasAutoMergeWithdrawnAndTheGuardFails', () => {
       landedAndOpen();
       const pushed = pushOnto(BRANCH, 'src/smuggled.ts', 'export {};\n');
       openPullRequest({ autoMerge: true, assignees: ['the-owner'], head: pushed });
 
       const run = runSweep();
 
-      expect(run.status, run.output).not.toBe(0);
-      expect(calls()).toEqual(['pr list', 'pr merge', 'pr comment']);
-      expect(callLines().find((l) => l.startsWith('pr merge'))).toBe(`pr merge --disable-auto ${PR_URL}`);
-      expect(callLines().find((l) => l.startsWith('pr comment'))).toContain('auto-merge has been withdrawn');
+      expect(run.guard.status, run.output).not.toBe(0);
+      expect(run.guard.calls).toEqual(['pr list', 'pr merge', 'pr comment']);
+      expect(run.guard.callLines.find((l) => l.startsWith('pr merge'))).toBe(`pr merge --disable-auto ${PR_URL}`);
+      expect(run.guard.callLines.find((l) => l.startsWith('pr comment'))).toContain('auto-merge has been withdrawn');
+      // The rest of the sweep leaves that pull request as it finds it.
+      expect(calls()).toEqual(['pr list']);
+    });
+
+    it('OpenPullRequest_WhenALinkIsPushedOntoAnAllowedPathAfterAutoMergeWasEnabled_HasAutoMergeWithdrawn', () => {
+      landedAndOpen();
+      const clone = fs.mkdtempSync(path.join(root, 'pusher-'));
+      execFileSync('git', ['clone', '--quiet', '--branch', BRANCH, origin, clone], { stdio: 'pipe' });
+      git(clone, 'config', 'user.name', 'Somebody');
+      git(clone, 'config', 'user.email', 'somebody@test.invalid');
+      fs.rmSync(path.join(clone, 'docs', 'dataset-status.md'));
+      fs.symlinkSync('../README.md', path.join(clone, 'docs', 'dataset-status.md'));
+      git(clone, 'add', '-A');
+      git(clone, 'commit', '-m', 'later push of a link');
+      git(clone, 'push', 'origin', `HEAD:refs/heads/${BRANCH}`);
+      openPullRequest({ autoMerge: true, assignees: ['the-owner'], head: git(clone, 'rev-parse', 'HEAD') });
+
+      const run = runSweep();
+
+      expect(run.guard.status, run.output).not.toBe(0);
+      expect(run.guard.calls).toEqual(['pr list', 'pr merge', 'pr comment']);
     });
 
     it('OpenPullRequest_WhenMoreDataIsPushedAfterAutoMergeWasEnabled_KeepsAutoMerge', () => {
@@ -570,6 +714,8 @@ describe.skipIf(!RUNS_HERE)('data sweep steps, executed', { tags: ['unit'] }, ()
 
       const run = runSweep();
 
+      expect(run.guard.status, run.output).toBe(0);
+      expect(run.guard.calls).toEqual([]);
       expect(run.status, run.output).toBe(0);
       expect(calls()).toEqual(['pr list']);
     });
@@ -581,11 +727,12 @@ describe.skipIf(!RUNS_HERE)('data sweep steps, executed', { tags: ['unit'] }, ()
 
       const run = runSweep();
 
-      expect(run.status, run.output).toBe(0);
+      expect(run.guard.status, run.output).toBe(0);
+      expect(run.guard.calls).toEqual(['pr list']);
       expect(calls()).toEqual(['pr list']);
     });
 
-    it('OpenPullRequest_WhenAutoMergeCannotBeWithdrawn_FailsTheSweepWithoutSayingItWas', () => {
+    it('OpenPullRequest_WhenAutoMergeCannotBeWithdrawn_FailsTheGuardWithoutSayingItWas', () => {
       landedAndOpen();
       const pushed = pushOnto(BRANCH, 'src/smuggled.ts', 'export {};\n');
       openPullRequest({ autoMerge: true, assignees: ['the-owner'], head: pushed });
@@ -593,9 +740,47 @@ describe.skipIf(!RUNS_HERE)('data sweep steps, executed', { tags: ['unit'] }, ()
 
       const run = runSweep();
 
-      expect(run.status, run.output).not.toBe(0);
-      expect(calls()).toEqual(['pr list', 'pr merge']);
+      expect(run.guard.status, run.output).not.toBe(0);
+      expect(run.guard.calls).toEqual(['pr list', 'pr merge']);
       expect(run.output).toContain('Could not withdraw auto-merge');
+    });
+
+    it('OpenPullRequest_WhenAnEarlierBranchCannotBeLookedUp_StillHasAutoMergeWithdrawn', () => {
+      // One branch's failure must not leave the next unjudged.
+      pushDataBranch('2026-07-05', 'src/first.ts');
+      git(host, 'reset', '--hard', 'origin/main');
+      pushDataBranch('2026-07-06', 'src/smuggled.ts');
+      openPullRequest({ autoMerge: true, assignees: ['the-owner'] });
+      const lookupFails = path.join(gh.stateDir, 'list-fails-for');
+      fs.writeFileSync(lookupFails, 'data/2026-07-05');
+
+      const run = runSweep({ afterGuard: () => fs.rmSync(lookupFails) });
+
+      expect(run.guard.status, run.output).not.toBe(0);
+      expect(run.guard.calls).toEqual(['pr list', 'pr list', 'pr merge', 'pr comment']);
+      expect(run.output).toContain('Could not list the pull requests of data/2026-07-05');
+    });
+
+    it('OpenPullRequest_WhenItsHeadIsNotTheBranchTip_StillHasAutoMergeWithdrawn', () => {
+      // It merges whatever the branch holds when its checks pass, so where a
+      // listing puts its head is no reason to leave auto-merge on.
+      pushDataBranch('2026-07-06', 'src/smuggled.ts');
+      openPullRequest({ autoMerge: true, head: '0000000000000000000000000000000000000000' });
+
+      const run = runSweep();
+
+      expect(run.guard.status, run.output).not.toBe(0);
+      expect(run.guard.calls).toEqual(['pr list', 'pr merge', 'pr comment']);
+    });
+
+    it('OpenPullRequest_WhenItIsAForksOfTheSameBranchName_IsNotTouchedByTheGuard', () => {
+      pushDataBranch('2026-07-06', 'src/smuggled.ts');
+      openPullRequest({ autoMerge: true, fromAFork: true });
+
+      const run = runSweep();
+
+      expect(run.guard.status, run.output).toBe(0);
+      expect(run.guard.calls).toEqual(['pr list']);
     });
 
     it('OpenPullRequest_WhenMainChangesWhatItsReportsAreMadeFrom_IsToldOnceAndNotAgain', () => {
@@ -639,8 +824,27 @@ describe.skipIf(!RUNS_HERE)('data sweep steps, executed', { tags: ['unit'] }, ()
 
       expect(run.status, run.output).toBe(0);
       expect(calls()).toEqual(['pr list', 'pr create', ...FINISHING_CALLS]);
-      expect(callLines().find((l) => l.startsWith('pr merge'))).toBe(`pr merge --auto --merge --delete-branch ${PR_URL}`);
+      expect(callLines().find((l) => l.startsWith('pr merge'))).toBe(`pr merge --auto --merge --delete-branch ${PR_URL} --match-head-commit ${branchTip(BRANCH)}`);
       expect(callLines().find((l) => l.startsWith('pr edit'))).toBe(`pr edit ${PR_URL} --add-assignee the-owner`);
+    });
+
+    it('DataBranch_WhenItMovesBetweenBeingJudgedAndAutoMergeBeingEnabled_IsParkedWithoutAutoMerge', () => {
+      // The pull request is created from the branch's name, so it is at
+      // whatever the branch holds by then - which nothing has judged.
+      pushDataBranch('2026-07-06');
+      let judged = '';
+
+      const run = runSweep({
+        beforeOpen: () => {
+          judged = branchTip(BRANCH);
+          gh.setTip(pushOnto(BRANCH, 'src/smuggled.ts', 'export {};\n'));
+        },
+      });
+
+      expect(run.status, run.output).not.toBe(0);
+      expect(calls()).toEqual(['pr list', 'pr create', 'pr merge', 'pr comment']);
+      expect(callLines().find((l) => l.startsWith('pr merge'))).toBe(`pr merge --auto --merge --delete-branch ${PR_URL} --match-head-commit ${judged}`);
+      expect(callLines().find((l) => l.startsWith('pr comment'))).toContain('parked for attention');
     });
 
     it('DataBranch_WhenOpened_SaysThatItsChecksWaitForAnApproval', () => {
@@ -772,7 +976,7 @@ describe.skipIf(!RUNS_HERE)('data sweep steps, executed', { tags: ['unit'] }, ()
       // The same search does find the sweep's own pull request, so the empty
       // result above is not a search that can find nothing.
       expect(callsNaming(PR_URL).length).toBeGreaterThan(0);
-      expect(callLines().find((l) => l.startsWith('pr merge'))).toBe(`pr merge --auto --merge --delete-branch ${PR_URL}`);
+      expect(callLines().find((l) => l.startsWith('pr merge'))).toBe(`pr merge --auto --merge --delete-branch ${PR_URL} --match-head-commit ${branchTip(BRANCH)}`);
     });
 
     it('DataBranch_WhenOnlyAForksPullRequestExistsAndCreateFails_FailsTheJobWithoutMerging', () => {

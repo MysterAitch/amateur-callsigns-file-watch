@@ -45,6 +45,9 @@ export function git(cwd: string, ...args: string[]): string {
 //   create-fails-after-creating  `pr create` creates the pull request, then exits 1
 //   create-fails                 `pr create` exits 1 and creates nothing
 //   merge-fails                  `pr merge` exits 1
+//   list-fails-for               `pr list --head <the name in this file>` exits 1
+// `pr merge --match-head-commit <commit>` exits 1 unless the commit is the one
+// in `tip`, as the real one refuses a pull request whose head has moved.
 //   closed.json                  what `gh pr list --state closed` returns
 //   assign-fails                 `pr edit --add-assignee` exits 1
 //   text-edit-fails              `pr edit --title` exits 1
@@ -59,6 +62,7 @@ line="$*"
 printf '%s\\n' "\${line//$'\\n'/ }" >> "$GH_STUB_DIR/calls.log"
 jq_expr=""
 head_name=""
+match_head=""
 title=""
 body_file=/dev/null
 comment=""
@@ -68,6 +72,7 @@ for ((i = 0; i < \${#args[@]}; i++)); do
   if [ "\${args[i]}" = "--jq" ]; then jq_expr="\${args[i + 1]}"; fi
   if [ "\${args[i]}" = "--head" ]; then head_name="\${args[i + 1]}"; fi
   if [ "\${args[i]}" = "--limit" ]; then limit="\${args[i + 1]}"; fi
+  if [ "\${args[i]}" = "--match-head-commit" ]; then match_head="\${args[i + 1]}"; fi
   if [ "\${args[i]}" = "--title" ]; then title="\${args[i + 1]}"; fi
   if [ "\${args[i]}" = "--body-file" ]; then body_file="\${args[i + 1]}"; fi
   if [ "\${args[i]}" = "-f" ]; then comment="\${args[i + 1]#body=}"; fi
@@ -76,7 +81,10 @@ listing="$GH_STUB_DIR/pr.json"
 case " $* " in *" --state closed "*) listing="$GH_STUB_DIR/closed.json" ;; esac
 emit() { if [ -n "$jq_expr" ]; then jq -r "$jq_expr"; else cat; fi; }
 case "$1 $2" in
-  "pr list") jq -c --argjson n "$limit" '.[0:$n]' "$listing" | emit ;;
+  "pr list")
+    if [ -f "$GH_STUB_DIR/list-fails-for" ] && [ "$head_name" = "$(cat "$GH_STUB_DIR/list-fails-for")" ]; then exit 1; fi
+    jq -c --argjson n "$limit" '.[0:$n]' "$listing" | emit
+    ;;
   "pr create")
     if [ -f "$GH_STUB_DIR/create-fails" ]; then echo "pull request create failed" >&2; exit 1; fi
     jq -c --arg head "$head_name" --arg tip "$(cat "$GH_STUB_DIR/tip" 2>/dev/null || true)" --arg title "$title" --arg body "$(cat "$body_file")" \\
@@ -89,7 +97,13 @@ case "$1 $2" in
     fi
     echo "${PR_URL}"
     ;;
-  "pr merge") if [ -f "$GH_STUB_DIR/merge-fails" ]; then exit 1; fi ;;
+  "pr merge")
+    if [ -f "$GH_STUB_DIR/merge-fails" ]; then exit 1; fi
+    if [ -n "$match_head" ] && [ "$match_head" != "$(cat "$GH_STUB_DIR/tip" 2>/dev/null || true)" ]; then
+      echo "head commit does not match" >&2
+      exit 1
+    fi
+    ;;
   "pr edit")
     case " $* " in *" --add-assignee "*) if [ -f "$GH_STUB_DIR/assign-fails" ]; then exit 1; fi ;; esac
     if [ -n "$title" ]; then

@@ -7,7 +7,8 @@ rules:
     # runs ONLY git and gh (no npm ci, no third-party code), and pushing/merging
     # is its entire purpose - see ADR 0002 for the write posture it operates
     # under. The exception is granted per file, so it is
-    # data-sweep-workflow-structure.test.ts that holds the workflow's other two
-    # jobs, which do run third-party code, to persist-credentials: false.
+    # data-sweep-workflow-structure.test.ts that holds the workflow's other
+    # jobs, one of which does run third-party code, to
+    # persist-credentials: false.
     ignore:
       - data-sweep.yml
