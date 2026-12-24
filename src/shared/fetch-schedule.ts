@@ -48,7 +48,10 @@ function wallTimeAt(instant: number): number {
   const part: Partial<Record<Intl.DateTimeFormatPartTypes, number>> = {};
   for (const { type, value } of CLOCK.formatToParts(instant)) part[type] = Number(value);
   const { year = NaN, month = NaN, day = NaN, hour = NaN, minute = NaN, second = NaN } = part;
-  return Date.UTC(year, month - 1, day, hour, minute, second);
+  const wallTime = Date.UTC(year, month - 1, day, hour, minute, second);
+  // The host's log is where this would be read, and "Invalid time value" names nothing.
+  if (Number.isNaN(wallTime)) throw new Error(`The time in ${REQUIRED_TIME_ZONE} cannot be read, so whether to fetch cannot be decided`);
+  return wallTime;
 }
 
 // The instant at which the clocks there show a wall time. Of a time shown twice,
