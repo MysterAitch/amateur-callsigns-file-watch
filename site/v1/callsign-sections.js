@@ -26,30 +26,19 @@
 // bookkeeping distinction rather than reading as no evidence at all.
 
 import { V1_COPY } from './copy.js';
+import { el } from './el.js';
 import { provenanceChip, termCue } from './glossary.js';
 import { citedPublication, publicationName } from './publication-name.js';
 import { neutraliseDisallowedScheme } from './safe-url.js';
 
-/**
- * @param {string} tag
- * @param {string | null} [cls]
- * @param {string | null} [txt]
- */
-const el = (tag, cls, txt) => {
-  const node = document.createElement(tag);
-  if (cls) node.className = cls;
-  if (txt != null) node.textContent = txt;
-  return node;
-};
-
 // A section's title, a level-two heading beneath the callsign's level-one
 // heading (the shell's section-label rule, in shell.css).
 /** @param {string} text @returns {HTMLElement} */
-const sectionLabel = (text) => el('h2', 'lbl', text);
+const sectionLabel = (text) => el('h2', { class: 'lbl' }, text);
 
 /** @param {string} href @param {string} label @param {string | null} [cls] */
 const link = (href, label, cls = null) => {
-  const a = el('a', cls, label);
+  const a = el('a', { class: cls || null }, label);
   a.setAttribute('href', neutraliseDisallowedScheme(href));
   return a;
 };
@@ -896,7 +885,7 @@ export function currentStateNode(model) {
 // which keeps its own humanised "(no … recorded)" wording).
 /** @param {string} [label] @returns {HTMLElement} */
 function absentMark(label = 'not recorded') {
-  const span = el('span', 'absent', '·');
+  const span = el('span', { class: 'absent' }, '·');
   span.setAttribute('title', label);
   span.setAttribute('aria-label', label);
   return span;
@@ -976,7 +965,7 @@ function lookupInputNote(input) {
   const differs = input.removed.length > 0 || input.changed.length > 0 || input.spacesRemoved;
   if (!differs && !shown.truncated) return null;
   const c = V1_COPY.callsign.lookup;
-  const note = el('p', 'note muted lookup-input');
+  const note = el('p', { class: 'note muted lookup-input' });
   if (differs) {
     note.append(...fillTemplateNodes(c.entered, { entered: enteredNode(input), lookedUp: shown.text }));
     if (input.spacesRemoved) note.append(` ${c.spacesIgnored}`);
@@ -1035,7 +1024,7 @@ function fillTemplateNodes(tpl, vars) {
 /** @param {HTMLElement} head @param {CallsignModel} model */
 function appendMiss(head, model) {
   const c = V1_COPY.callsign.lookup;
-  const callout = el('div', 'callout');
+  const callout = el('div', { class: 'callout' });
   const lookedUp = boundedQuery(model.key).text;
   const shape = lookupShape(model.cleaned);
   if (shape === 'empty') {
@@ -1049,7 +1038,7 @@ function appendMiss(head, model) {
   head.appendChild(callout);
   const split = operatingSuffixOf(model.cleaned);
   if (split !== null) {
-    const p = el('p', 'note');
+    const p = el('p', { class: 'note' });
     p.append(fillTemplate(c.operatingSuffix, { lookedUp, suffix: split.suffix }));
     p.appendChild(link(`callsign.html?c=${encodeURIComponent(split.base)}`, fillTemplate(c.operatingSuffixTry, { base: boundedQuery(split.base).text })));
     p.append('.');
@@ -1080,15 +1069,15 @@ function currencyNote(model) {
     if (!cur.inNewest) parts.push(c.absence);
   }
   if (parts.length === 0) return null;
-  const note = el('p', 'note status-currency', parts.join(' '));
+  const note = el('p', { class: 'note status-currency' }, parts.join(' '));
   if (!cur.statusFromNewest) note.setAttribute('data-currency', 'last-recorded');
   return note;
 }
 
 /** @param {HTMLElement} host @param {CallsignModel} model */
 function mountFastAnswer(host, model) {
-  const head = el('header', 'cshead surface');
-  head.appendChild(el('div', 'ey', V1_COPY.callsign.eyebrow));
+  const head = el('header', { class: 'cshead surface' });
+  head.appendChild(el('div', { class: 'ey' }, V1_COPY.callsign.eyebrow));
   // A miss is headed by what was looked up (or, with nothing left to look up,
   // by the input made displayable); a found record by the record's own key.
   const heading = !model.found && model.input != null ? lookupLabel(model.input) : boundedQuery(displayable(model.key)).text;
@@ -1106,26 +1095,26 @@ function mountFastAnswer(host, model) {
   // Regional-rendering note: the typed form resolved to the register's core
   // record, so name which record answered (issue #921 review item 3).
   if (model.viaRendering) {
-    const note = el('p', 'note muted');
+    const note = el('p', { class: 'note muted' });
     note.append(V1_COPY.callsign.viaRenderingNote.replace('{cleaned}', model.cleaned).replace('{key}', model.key));
     head.appendChild(note);
   }
 
-  const row = el('div', 'status-row');
-  const statusCell = el('div', 'c');
-  statusCell.appendChild(el('div', 'k', 'status'));
-  const statusV = el('div', 'v');
+  const row = el('div', { class: 'status-row' });
+  const statusCell = el('div', { class: 'c' });
+  statusCell.appendChild(el('div', { class: 'k' }, 'status'));
+  const statusV = el('div', { class: 'v' });
   // The green dot marks the newest register snapshot's own status, and only
   // that: drawn beside a ten-year-old status it read as the present one.
-  if (model.currency.statusFromNewest && model.latest !== null && model.latest.statuses.length > 0) statusV.appendChild(el('span', 'led'));
+  if (model.currency.statusFromNewest && model.latest !== null && model.latest.statuses.length > 0) statusV.appendChild(el('span', { class: 'led' }));
   if (model.latest !== null && model.latest.statuses.length > 0) statusV.append(model.latest.statuses.join(' / '));
   else statusV.append(V1_COPY.callsign.noStatusRecorded);
   statusCell.appendChild(statusV);
   row.appendChild(statusCell);
 
-  const productCell = el('div', 'c');
-  productCell.appendChild(el('div', 'k', 'product'));
-  const productV = el('div', 'v sm');
+  const productCell = el('div', { class: 'c' });
+  productCell.appendChild(el('div', { class: 'k' }, 'product'));
+  const productV = el('div', { class: 'v sm' });
   // A blank-but-present product is humanised (many legitimate allocations carry
   // a blank product), never a bare em dash.
   if (model.latest !== null && model.latest.products.length > 0) productV.append(model.latest.products.join(' / '));
@@ -1133,9 +1122,9 @@ function mountFastAnswer(host, model) {
   productCell.appendChild(productV);
   row.appendChild(productCell);
 
-  const seriesCell = el('div', 'c');
-  seriesCell.appendChild(el('div', 'k', 'series'));
-  const seriesV = el('div', 'v');
+  const seriesCell = el('div', { class: 'c' });
+  seriesCell.appendChild(el('div', { class: 'k' }, 'series'));
+  const seriesV = el('div', { class: 'v' });
   // An unparsed series is an absent VALUE — the middle-dot marker, not '—'.
   if (model.series !== null) seriesV.append(model.series);
   else seriesV.appendChild(absentMark());
@@ -1203,14 +1192,14 @@ function applyScaleGeometry(scale, geo) {
  */
 function buildDialLegend(present) {
   if (!present.hasEvents && !present.hasSightings && !present.hasState) return null;
-  const legend = el('div', 'dial-legend');
+  const legend = el('div', { class: 'dial-legend' });
   legend.setAttribute('role', 'group');
   legend.setAttribute('aria-label', V1_COPY.callsign.dial.legendLabel);
-  legend.appendChild(el('span', 'dl-lbl', V1_COPY.callsign.dial.legendLabel));
+  legend.appendChild(el('span', { class: 'dl-lbl' }, V1_COPY.callsign.dial.legendLabel));
   /** @param {string} markCls @param {string} text @returns {HTMLElement} the marker sample */
   const item = (markCls, text) => {
-    const it = el('span', 'dl-item');
-    const mk = el('span', `dl-mk ${markCls}`);
+    const it = el('span', { class: 'dl-item' });
+    const mk = el('span', { class: `dl-mk ${markCls}` });
     it.appendChild(mk);
     it.append(` ${text}`);
     legend.appendChild(it);
@@ -1232,8 +1221,8 @@ function buildDialLegend(present) {
     // nameless — the swatch is never the sole cue.
     if (!Object.hasOwn(kindNames, kindId)) continue;
     const name = kindNames[/** @type {keyof typeof kindNames} */ (kindId)];
-    const it = el('span', 'dl-item');
-    const sw = el('span', 'dl-sw');
+    const it = el('span', { class: 'dl-item' });
+    const sw = el('span', { class: 'dl-sw' });
     sw.setAttribute('data-kind', kindId);
     it.appendChild(sw);
     it.append(` ${name}`);
@@ -1258,19 +1247,19 @@ function tintedKindsPresent(events) {
 // The bitemporal dial (the signature element).
 /** @param {HTMLElement} host @param {CallsignModel} model */
 function mountEvidenceDial(host, model) {
-  const surface = el('section', 'surface');
+  const surface = el('section', { class: 'surface' });
   surface.appendChild(sectionLabel(V1_COPY.callsign.evidenceLabel));
-  surface.appendChild(el('p', 'note', V1_COPY.callsign.evidenceLead));
+  surface.appendChild(el('p', { class: 'note' }, V1_COPY.callsign.evidenceLead));
   // A one-line worked micro-example in the framing copy (issue #921, A2): reads
   // one diamond and one pip so the event-time / assertion-time distinction is
   // concrete before the reader meets the instrument.
-  surface.appendChild(el('p', 'note dial-example', V1_COPY.callsign.dial.microExample));
+  surface.appendChild(el('p', { class: 'note dial-example' }, V1_COPY.callsign.dial.microExample));
 
-  const dial = el('div', 'dial');
+  const dial = el('div', { class: 'dial' });
 
   // Upper track label + gloss (verbatim).
-  const evLab = el('div', 'tracklab event');
-  evLab.appendChild(el('span', 'sw'));
+  const evLab = el('div', { class: 'tracklab event' });
+  evLab.appendChild(el('span', { class: 'sw' }));
   evLab.appendChild(el('b', null, V1_COPY.callsign.dial.eventLabel));
   // The one-line gloss stays verbatim in the prose; a "?" cue after it opens the
   // fuller definition as a popover rather than sending the reader off the page
@@ -1281,10 +1270,10 @@ function mountEvidenceDial(host, model) {
   dial.appendChild(evLab);
 
   // Controls.
-  const ctl = el('div', 'dial-ctl');
+  const ctl = el('div', { class: 'dial-ctl' });
   ctl.setAttribute('role', 'group');
   ctl.setAttribute('aria-label', 'Highlight one clock');
-  const scale = el('div', 'scale');
+  const scale = el('div', { class: 'scale' });
   scale.setAttribute('role', 'img');
   /** @param {string} label @param {'both'|'event'|'assert'} track @param {boolean} pressed */
   const ctlBtn = (label, track, pressed) => {
@@ -1319,9 +1308,9 @@ function mountEvidenceDial(host, model) {
   }
   scale.setAttribute('aria-label', ariaBits.join(' '));
   applyScaleGeometry(scale, geo);
-  scale.appendChild(el('div', 'axis'));
+  scale.appendChild(el('div', { class: 'axis' }));
   for (const y of geo.years) {
-    const yr = el('div', 'yr', String(y.year));
+    const yr = el('div', { class: 'yr' }, String(y.year));
     yr.setAttribute('style', `left:${y.left.toFixed(1)}%`);
     scale.appendChild(yr);
   }
@@ -1335,19 +1324,19 @@ function mountEvidenceDial(host, model) {
     // A single wholly-disputed marker reads hollow; a stack marks its disputed
     // rows individually and only goes hollow when every row is disputed.
     if (allDisputed) cls.push('disputed');
-    const marker = el('div', cls.join(' '));
+    const marker = el('div', { class: cls.join(' ') });
     marker.setAttribute('style', `left:${cl.left.toFixed(1)}%;--tier:${cl.tier}`);
     // Anchor the caption inward when a centred caption would overflow the scale
     // edge, sized to this cluster's own caption width (issue #921 polish).
     const edge = captionEdge(cl.left, estimateCaptionWidthPx(clusterCaptionText(cl.labels)));
     if (edge !== null) marker.setAttribute('data-edge', edge);
     if (cl.count === 1) applyKindTint(marker, cl.kinds[0]);
-    marker.appendChild(el('span', 'stem'));
-    marker.appendChild(el('span', 'dot'));
+    marker.appendChild(el('span', { class: 'stem' }));
+    marker.appendChild(el('span', { class: 'dot' }));
     if (cl.count === 1) {
       // A single event shows the leading clause of its kind label, the day
       // beneath — no interaction needed to read what happened.
-      const cap = el('span', 'cap', cl.labels[0].split(' — ')[0]);
+      const cap = el('span', { class: 'cap' }, cl.labels[0].split(' — ')[0]);
       cap.appendChild(el('small', null, cl.day));
       marker.appendChild(cap);
       markerTooltip(marker, fillTemplate(V1_COPY.callsign.dial.tooltipEvent, { label: cl.labels[0], day: cl.day }));
@@ -1357,14 +1346,14 @@ function mountEvidenceDial(host, model) {
       // No count teaser and nothing to hunt for — a tall stack is accepted. Each
       // row carries its own kind tint and disputed state so a mixed day reads
       // honestly.
-      marker.appendChild(el('span', 'conn'));
-      const stack = el('span', 'vstack');
+      marker.appendChild(el('span', { class: 'conn' }));
+      const stack = el('span', { class: 'vstack' });
       cl.labels.forEach((label, i) => {
-        const r = el('span', cl.disputed[i] ? 'r disputed' : 'r', label.split(' — ')[0]);
+        const r = el('span', { class: cl.disputed[i] ? 'r disputed' : 'r' }, label.split(' — ')[0]);
         applyKindTint(r, cl.kinds[i]);
         stack.appendChild(r);
       });
-      stack.appendChild(el('span', 'd', cl.day));
+      stack.appendChild(el('span', { class: 'd' }, cl.day));
       markerTooltip(marker, fillTemplate(V1_COPY.callsign.dial.tooltipEvent, { label: cl.labels.join('; '), day: cl.day }));
       marker.appendChild(stack);
     }
@@ -1373,14 +1362,14 @@ function mountEvidenceDial(host, model) {
   // The current-state terminus — the record's latest held status, in the green
   // node the shell already styles (.scale .ev.state), closing the event story.
   if (geo.state !== null) {
-    const marker = el('div', 'ev state');
+    const marker = el('div', { class: 'ev state' });
     markStateCurrency(marker, stateNode !== null && stateNode.current);
     marker.setAttribute('style', `left:${geo.state.left.toFixed(1)}%;--tier:${geo.state.tier}`);
     const sEdge = captionEdge(geo.state.left, estimateCaptionWidthPx(geo.state.label));
     if (sEdge !== null) marker.setAttribute('data-edge', sEdge);
-    marker.appendChild(el('span', 'stem'));
-    marker.appendChild(el('span', 'dot'));
-    const cap = el('span', 'cap', geo.state.label);
+    marker.appendChild(el('span', { class: 'stem' }));
+    marker.appendChild(el('span', { class: 'dot' }));
+    const cap = el('span', { class: 'cap' }, geo.state.label);
     cap.appendChild(el('small', null, geo.state.day));
     // The dial marker cannot host a disclosure fold; its assertion-time
     // provenance rides the title/aria instead, with the expandable fold on the
@@ -1396,10 +1385,10 @@ function mountEvidenceDial(host, model) {
     scale.appendChild(marker);
   }
   for (const si of geo.sightings) {
-    const marker = el('div', 'si');
+    const marker = el('div', { class: 'si' });
     marker.setAttribute('style', `left:${si.left.toFixed(1)}%`);
-    marker.appendChild(el('span', 'stem'));
-    marker.appendChild(el('span', 'pip'));
+    marker.appendChild(el('span', { class: 'stem' }));
+    marker.appendChild(el('span', { class: 'pip' }));
     // Each pip names the publication that recorded the sighting and its vintage
     // (issue #921, A2), falling back to the vintage alone when no title is held.
     markerTooltip(marker, si.title != null && si.title !== ''
@@ -1412,15 +1401,15 @@ function mountEvidenceDial(host, model) {
   // buttons and the legend out of view to the left. The scroller is named; it
   // takes keyboard focus only while it scrolls (syncScrollerFocus) and opens at
   // its state terminus (openAtState), both from the page script after layout.
-  const scroller = el('div', 'dial-scroll');
+  const scroller = el('div', { class: 'dial-scroll' });
   scroller.setAttribute('role', 'group');
   scroller.setAttribute('aria-label', V1_COPY.callsign.dial.scrollerLabel);
   scroller.appendChild(scale);
   dial.appendChild(scroller);
 
   // Lower track label + gloss (verbatim).
-  const asLab = el('div', 'tracklab assert');
-  asLab.appendChild(el('span', 'sw'));
+  const asLab = el('div', { class: 'tracklab assert' });
+  asLab.appendChild(el('span', { class: 'sw' }));
   asLab.appendChild(el('b', null, V1_COPY.callsign.dial.assertLabel));
   asLab.append(` — ${V1_COPY.callsign.dial.assertGloss.replace(`${V1_COPY.callsign.dial.assertLabel} — `, '')} `);
   asLab.appendChild(termCue('assertionTime'));
@@ -1440,8 +1429,8 @@ function mountEvidenceDial(host, model) {
   if (legend !== null) dial.appendChild(legend);
 
   // Reading / calibration note.
-  const note = el('div', 'dial-note');
-  const g1 = el('span', 'g event');
+  const note = el('div', { class: 'dial-note' });
+  const g1 = el('span', { class: 'g event' });
   g1.appendChild(el('b', null, V1_COPY.callsign.dial.readingLead));
   // The count is honest about CLAIMS: every distinct dated event reading, disputed
   // ones included (issue #921), so a record whose vintages disagree reads as more
@@ -1449,7 +1438,7 @@ function mountEvidenceDial(host, model) {
   const claimCount = events.length;
   g1.append(` – ${claimCount} dated event claim${claimCount === 1 ? '' : 's'} on the primary scale.`);
   note.appendChild(g1);
-  const g2 = el('span', 'g assert');
+  const g2 = el('span', { class: 'g assert' });
   g2.appendChild(el('b', null, V1_COPY.callsign.dial.calibrationLead));
   g2.append(` – ${geo.sightings.length} sighting${geo.sightings.length === 1 ? '' : 's'}. ${V1_COPY.callsign.dial.calibrationNote}`);
   note.appendChild(g2);
@@ -1462,7 +1451,7 @@ function mountEvidenceDial(host, model) {
   // meta.json ships the citation; rendered without one otherwise, honestly,
   // rather than inventing a source.
   if (model.seriesIntro !== null && model.series !== null) {
-    const context = el('div', 'dial-context');
+    const context = el('div', { class: 'dial-context' });
     context.appendChild(provenanceChip('context'));
     const text = V1_COPY.callsign.dial.seriesIntro
       .replace('{series}', model.series)
@@ -1478,7 +1467,7 @@ function mountEvidenceDial(host, model) {
   // narrative rather than smoothing the clutter away.
   const disputes = disputedClaimCount(model.dial.disagreements);
   if (disputes >= DISPUTE_NUDGE_THRESHOLD) {
-    const nudge = el('div', 'dial-dispute-nudge');
+    const nudge = el('div', { class: 'dial-dispute-nudge' });
     nudge.appendChild(provenanceChip('derived'));
     nudge.append(` ${V1_COPY.callsign.dial.disputeNudge.replace('{count}', String(disputes))} `);
     nudge.appendChild(link(`#${DISAGREEMENT_ANCHOR_ID}`, V1_COPY.callsign.dial.disputeNudgeCta, 'nudge-cta'));
@@ -1490,7 +1479,7 @@ function mountEvidenceDial(host, model) {
   // Findings, VERBATIM (never a bare rule badge).
   if (model.dial.findings.length > 0) {
     for (const f of model.dial.findings) {
-      const fEl = el('div', 'dial-finding');
+      const fEl = el('div', { class: 'dial-finding' });
       fEl.appendChild(provenanceChip('inferred'));
       fEl.append(` ${f.statement}.`);
       if (f.caveats.length > 0) fEl.append(` Caveats: ${f.caveats.join('; ')}.`);
@@ -1500,20 +1489,20 @@ function mountEvidenceDial(host, model) {
     // No dated licensing evidence. Distinguish bookkeeping-only (dated system
     // presence) from genuine non-observation — the two are not the same, and
     // reading bookkeeping stamps as "no evidence" would understate the record.
-    surface.appendChild(el('p', 'note', model.dial.hasBookkeeping ? V1_COPY.callsign.dial.bookkeepingOnly : V1_COPY.callsign.dial.noEvidence));
+    surface.appendChild(el('p', { class: 'note' }, model.dial.hasBookkeeping ? V1_COPY.callsign.dial.bookkeepingOnly : V1_COPY.callsign.dial.noEvidence));
   }
 
   // Cross-vintage disagreements (#467): every camp kept, adjudicated nowhere.
   // Dataset names render as plain text — the v1 surface links only to itself.
   if (model.dial.disagreements.length > 0) {
-    const card = el('div', 'dial-disagree');
+    const card = el('div', { class: 'dial-disagree' });
     card.setAttribute('id', DISAGREEMENT_ANCHOR_ID);
-    const dhead = el('div', 'dd-head');
+    const dhead = el('div', { class: 'dd-head' });
     dhead.appendChild(provenanceChip('derived'));
     dhead.append(` ${V1_COPY.callsign.dial.disagreementLabel}`);
     card.appendChild(dhead);
-    card.appendChild(el('p', 'note', V1_COPY.callsign.dial.disagreementGloss));
-    const ul = el('ul', 'dd-camps');
+    card.appendChild(el('p', { class: 'note' }, V1_COPY.callsign.dial.disagreementGloss));
+    const ul = el('ul', { class: 'dd-camps' });
     for (const d of model.dial.disagreements) {
       // Plain language a fresh reader can reconstruct (issue #921): which held
       // publication asserts which date for this kind, and that the values cannot
@@ -1545,7 +1534,7 @@ function mountEvidenceDial(host, model) {
 // rides as a native-tooltip secondary detail rather than the primary label.
 /** @param {AssertedBy[]} assertedBy @returns {HTMLElement} */
 function assertedByFold(assertedBy) {
-  const details = el('details', 'evt-assert');
+  const details = el('details', { class: 'evt-assert' });
   const n = assertedBy.length;
   details.appendChild(el('summary', null, `asserted by ${n} publication${n === 1 ? '' : 's'}`));
   const ul = el('ul');
@@ -1565,13 +1554,13 @@ function assertedByFold(assertedBy) {
 // node — its assertion-time provenance as an expandable fold.
 /** @param {{ label: string, day: string, assertedBy: AssertedBy[], current: boolean }} stateNode @returns {HTMLElement} */
 function stateTerminusRow(stateNode) {
-  const tl = el('div', 'tl state');
+  const tl = el('div', { class: 'tl state' });
   markStateCurrency(tl, stateNode.current);
-  const when = el('div', 'when', stateNode.day);
+  const when = el('div', { class: 'when' }, stateNode.day);
   when.appendChild(el('small', null, 'state'));
   tl.appendChild(when);
-  const track = el('div', 'track');
-  track.appendChild(el('div', 'ttl', stateNode.label));
+  const track = el('div', { class: 'track' });
+  track.appendChild(el('div', { class: 'ttl' }, stateNode.label));
   if (stateNode.assertedBy.length > 0) track.appendChild(assertedByFold(stateNode.assertedBy));
   tl.appendChild(track);
   return tl;
@@ -1582,9 +1571,9 @@ function stateTerminusRow(stateNode) {
 // its events with a hairline rule between them (issue #921).
 /** @param {DialEvent} ev @returns {HTMLElement} */
 function eventLine(ev) {
-  const line = el('div', ev.disputed === true ? 'evt disputed' : 'evt');
+  const line = el('div', { class: ev.disputed === true ? 'evt disputed' : 'evt' });
   applyKindTint(line, ev.kindId);
-  const ttl = el('div', 'ttl', ev.label);
+  const ttl = el('div', { class: 'ttl' }, ev.label);
   // A disputed entry links to the plain-language disagreement narrative, so the
   // hollow tinted marker and the verbal explanation reinforce (issue #921).
   if (ev.disputed === true) {
@@ -1600,11 +1589,11 @@ function eventLine(ev) {
 // distinguished within it (issue #921). A lone event carries no inner rule.
 /** @param {{ day: string, events: DialEvent[] }} group @returns {HTMLElement} */
 function plainGroupRow(group) {
-  const tl = el('div', group.events.length > 1 ? 'tl grouped' : 'tl');
-  const when = el('div', 'when', group.day);
+  const tl = el('div', { class: group.events.length > 1 ? 'tl grouped' : 'tl' });
+  const when = el('div', { class: 'when' }, group.day);
   when.appendChild(el('small', null, 'event'));
   tl.appendChild(when);
-  const track = el('div', 'track');
+  const track = el('div', { class: 'track' });
   for (const ev of group.events) track.appendChild(eventLine(ev));
   tl.appendChild(track);
   return tl;
@@ -1617,16 +1606,16 @@ function plainGroupRow(group) {
 // beneath — each still carrying its own assertion-provenance fold.
 /** @param {{ day: string, events: DialEvent[] }} group @returns {HTMLElement} */
 function originGroupRow(group) {
-  const tl = el('div', 'tl origin');
-  const when = el('div', 'when', group.day);
+  const tl = el('div', { class: 'tl origin' });
+  const when = el('div', { class: 'when' }, group.day);
   when.appendChild(el('small', null, 'origin'));
   tl.appendChild(when);
-  const track = el('div', 'track');
-  const ttl = el('div', 'ttl');
+  const track = el('div', { class: 'track' });
+  const ttl = el('div', { class: 'ttl' });
   ttl.append(`${V1_COPY.callsign.dial.originSemantic.title} `);
-  ttl.appendChild(el('span', 'eqmark', V1_COPY.callsign.dial.originSemantic.equiv));
+  ttl.appendChild(el('span', { class: 'eqmark' }, V1_COPY.callsign.dial.originSemantic.equiv));
   track.appendChild(ttl);
-  track.appendChild(el('p', 'dsc', V1_COPY.callsign.dial.originSemantic.coincide));
+  track.appendChild(el('p', { class: 'dsc' }, V1_COPY.callsign.dial.originSemantic.coincide));
   // The origin constituents first, then any other same-day event, so the story
   // leads with the three kinds it coalesces.
   const origin = group.events.filter((e) => isOriginKind(e.kindId));
@@ -1634,9 +1623,9 @@ function originGroupRow(group) {
   for (const ev of [...origin, ...others]) track.appendChild(eventLine(ev));
   // An attested, sourced caveat on how the original-start date is read (issue
   // #921), folded so it supports the story without crowding it.
-  const note = el('details', 'fold origin-note');
+  const note = el('details', { class: 'fold origin-note' });
   note.appendChild(el('summary', null, V1_COPY.callsign.dial.originSemantic.interpretationLabel));
-  const nb = el('div', 'b');
+  const nb = el('div', { class: 'b' });
   nb.appendChild(el('p', null, V1_COPY.callsign.dial.originSemantic.interpretation));
   note.appendChild(nb);
   track.appendChild(note);
@@ -1649,7 +1638,7 @@ function originGroupRow(group) {
 // are part of the v1 surface, so these link on-surface.
 /** @returns {HTMLElement} */
 function eventTimelineMore() {
-  const p = el('p', 'note evt-more');
+  const p = el('p', { class: 'note evt-more' });
   p.append(V1_COPY.callsign.eventTimelineMoreLead);
   p.appendChild(link('on-this-day.html', V1_COPY.callsign.eventTimelineMoreOnThisDay));
   p.append(' · ');
@@ -1660,13 +1649,13 @@ function eventTimelineMore() {
 
 /** @param {HTMLElement} host @param {CallsignModel} model */
 function mountEventTimeline(host, model) {
-  const surface = el('section', 'surface');
+  const surface = el('section', { class: 'surface' });
   const lbl = sectionLabel(V1_COPY.callsign.eventTimelineLabel);
   // The axis chip is a visual tag, not part of the heading's name.
   lbl.setAttribute('aria-label', V1_COPY.callsign.eventTimelineLabel);
-  lbl.appendChild(el('span', 'ax', 'event-time'));
+  lbl.appendChild(el('span', { class: 'ax' }, 'event-time'));
   surface.appendChild(lbl);
-  surface.appendChild(el('p', 'note', V1_COPY.callsign.eventTimelineLead));
+  surface.appendChild(el('p', { class: 'note' }, V1_COPY.callsign.eventTimelineLead));
 
   // Expand within-kind disagreements into a rail entry per distinct claim (issue
   // #921), so the fallback grouped cards show every camp, not just the earliest.
@@ -1682,9 +1671,9 @@ function mountEventTimeline(host, model) {
   const stateNode = currentStateNode(model);
 
   if (!hasEvents && !hasBookkeeping) {
-    surface.appendChild(el('p', 'note muted', V1_COPY.callsign.dial.noEvidence));
+    surface.appendChild(el('p', { class: 'note muted' }, V1_COPY.callsign.dial.noEvidence));
     if (stateNode !== null) {
-      const tlWrap = el('div', 'timeline');
+      const tlWrap = el('div', { class: 'timeline' });
       tlWrap.appendChild(stateTerminusRow(stateNode));
       surface.appendChild(tlWrap);
     }
@@ -1694,7 +1683,7 @@ function mountEventTimeline(host, model) {
   }
 
   if (hasEvents || stateNode !== null) {
-    const tlWrap = el('div', 'timeline');
+    const tlWrap = el('div', { class: 'timeline' });
     // Co-dated events group under one dated node, so the rail reads as the dial
     // does — one card per day — rather than as near-identical repeated rows. The
     // agreeing origin triple tells its own "licence origin" story; every other
@@ -1716,18 +1705,18 @@ function mountEventTimeline(host, model) {
   // dated evidence held (conditional prominence) — the open summary carries the
   // system-presence framing, so no separate lead paragraph repeats it.
   if (hasBookkeeping) {
-    const details = el('details', 'evt-bookkeeping');
+    const details = el('details', { class: 'evt-bookkeeping' });
     if (!hasEvents) details.setAttribute('open', '');
     const n = model.dial.bookkeeping.length;
     details.appendChild(el('summary', null, `record bookkeeping stamps (${n} dated ${n === 1 ? 'line' : 'lines'} – system presence, not licensing events)`));
-    const ul = el('div', 'timeline');
+    const ul = el('div', { class: 'timeline' });
     for (const bk of model.dial.bookkeeping) {
-      const tl = el('div', 'tl');
-      const when = el('div', 'when', bk.day);
+      const tl = el('div', { class: 'tl' });
+      const when = el('div', { class: 'when' }, bk.day);
       when.appendChild(el('small', null, 'stamp'));
       tl.appendChild(when);
-      const track = el('div', 'track');
-      track.appendChild(el('div', 'ttl', bk.label));
+      const track = el('div', { class: 'track' });
+      track.appendChild(el('div', { class: 'ttl' }, bk.label));
       if (bk.assertedBy.length > 0) track.appendChild(assertedByFold(bk.assertedBy));
       tl.appendChild(track);
       ul.appendChild(tl);
@@ -1747,28 +1736,28 @@ function mountEventTimeline(host, model) {
 // reachable from the section whether or not a diagram was drawn.
 /** @param {HTMLElement} surface */
 function appendAnatomyLinkOut(surface) {
-  const p = el('p', 'note anat-more');
+  const p = el('p', { class: 'note anat-more' });
   p.appendChild(link('anatomy.html', V1_COPY.callsign.anatomyLinkOut));
   surface.appendChild(p);
 }
 
 /** @param {HTMLElement} host @param {CallsignModel} model */
 function mountAnatomy(host, model) {
-  const surface = el('section', 'surface');
+  const surface = el('section', { class: 'surface' });
   surface.appendChild(sectionLabel(V1_COPY.callsign.anatomyLabel));
   if (model.anatomy === null || model.anatomy.length === 0) {
-    surface.appendChild(el('p', 'note muted', 'No confident decomposition – the parser did not read this as a standard UK callsign, so no diagram is drawn (a guessed segmentation would be worse than none).'));
+    surface.appendChild(el('p', { class: 'note muted' }, 'No confident decomposition – the parser did not read this as a standard UK callsign, so no diagram is drawn (a guessed segmentation would be worse than none).'));
     appendAnatomyLinkOut(surface);
     host.appendChild(surface);
     return;
   }
-  const grid = el('div', 'anat');
+  const grid = el('div', { class: 'anat' });
   for (const part of model.anatomy) {
-    const p = el('div', 'p');
-    p.appendChild(el('span', 'g', part.chars));
-    const m = el('span', 'm');
-    m.appendChild(el('span', 'role', part.name));
-    m.appendChild(el('span', 'd', part.meaning));
+    const p = el('div', { class: 'p' });
+    p.appendChild(el('span', { class: 'g' }, part.chars));
+    const m = el('span', { class: 'm' });
+    m.appendChild(el('span', { class: 'role' }, part.name));
+    m.appendChild(el('span', { class: 'd' }, part.meaning));
     p.appendChild(m);
     grid.appendChild(p);
   }
@@ -1779,7 +1768,7 @@ function mountAnatomy(host, model) {
 
 /** @param {HTMLElement} host @param {CallsignModel} model */
 function mountRecordFidelity(host, model) {
-  const surface = el('section', 'surface');
+  const surface = el('section', { class: 'surface' });
   surface.appendChild(sectionLabel(V1_COPY.callsign.recordFidelityLabel));
 
   // Twin-row conflict (#633): the latest snapshot lists this callsign more than
@@ -1787,13 +1776,13 @@ function mountRecordFidelity(host, model) {
   // register's own values — adjudicated nowhere.
   if (model.twin !== null) {
     const t = model.twin;
-    const card = el('div', 'fid-note');
-    const cardHead = el('div', 'fid-note-head');
-    cardHead.appendChild(el('span', 'fn', t.label));
+    const card = el('div', { class: 'fid-note' });
+    const cardHead = el('div', { class: 'fid-note-head' });
+    cardHead.appendChild(el('span', { class: 'fn' }, t.label));
     cardHead.appendChild(provenanceChip('derived'));
     card.appendChild(cardHead);
-    card.appendChild(el('p', 'note', V1_COPY.callsign.twin.gloss));
-    const detail = el('p', 'note');
+    card.appendChild(el('p', { class: 'note' }, V1_COPY.callsign.twin.gloss));
+    const detail = el('p', { class: 'note' });
     const vintage = t.snapshotVintage ?? 'an undated snapshot';
     const states = t.variants.map((v) => `${v.raw}${v.status !== '' ? ` (${v.status}${v.modified !== '' ? `, modified ${v.modified}` : ''})` : ''}`);
     detail.append(`In the latest register snapshot (${vintage}): ${states.join(' vs ')}. `);
@@ -1813,17 +1802,17 @@ function mountRecordFidelity(host, model) {
   if (model.sameKeyRows != null) {
     const s = model.sameKeyRows;
     const rows = s.rows.map((r) => `${r.raw} (${r.status !== '' ? r.status : V1_COPY.callsign.noStatusRecorded.replace(/^\(|\)$/g, '')})`);
-    const card = el('div', 'fid-note');
-    card.appendChild(el('p', 'note', fillTemplate(V1_COPY.callsign.twin.sameKeyRows, { vintage: s.vintage ?? 'an undated snapshot', rows: rows.join('; ') })));
+    const card = el('div', { class: 'fid-note' });
+    card.appendChild(el('p', { class: 'note' }, fillTemplate(V1_COPY.callsign.twin.sameKeyRows, { vintage: s.vintage ?? 'an undated snapshot', rows: rows.join('; ') })));
     surface.appendChild(card);
   }
 
-  const notes = el('div', 'notes');
-  const n1 = el('div', 'n');
+  const notes = el('div', { class: 'notes' });
+  const n1 = el('div', { class: 'n' });
   n1.appendChild(el('b', null, 'self-consistent'));
   n1.append(` ${V1_COPY.callsign.fidelity.selfConsistent}`);
   notes.appendChild(n1);
-  const n2 = el('div', 'n');
+  const n2 = el('div', { class: 'n' });
   n2.appendChild(el('b', null, 'flagged, not adjudicated'));
   n2.append(` ${V1_COPY.callsign.fidelity.flaggedNotAdjudicated}`);
   notes.appendChild(n2);
@@ -1838,9 +1827,9 @@ function mountExtras(host, model) {
   // is dated after the series, "carried" when it pre-dates it, "coincident" when
   // origin and series fall in the same month, and "neutral" when the series
   // introduction is not recorded, so no path is asserted.
-  const carried = el('details', 'fold');
+  const carried = el('details', { class: 'fold' });
   carried.appendChild(el('summary', null, V1_COPY.callsign.carriedOrigin.label));
-  const cb = el('div', 'b');
+  const cb = el('div', { class: 'b' });
   const co = V1_COPY.callsign.carriedOrigin;
   const para = model.carriedOrigin === 'fresh' ? co.ordinary
     : model.carriedOrigin === 'carried' ? co.carried
@@ -1851,9 +1840,9 @@ function mountExtras(host, model) {
   host.appendChild(carried);
 
   // Related views + provenance — only surfaces the v1 site itself serves.
-  const prov = el('details', 'fold');
+  const prov = el('details', { class: 'fold' });
   prov.appendChild(el('summary', null, V1_COPY.callsign.extrasLabel));
-  const pb = el('div', 'b');
+  const pb = el('div', { class: 'b' });
   const ul = el('ul');
   const liRaw = el('li');
   liRaw.appendChild(link('how-to-get-the-raw-data.html', 'Get the raw data'));
