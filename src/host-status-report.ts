@@ -158,7 +158,7 @@ function fetchWindowLines(now: Date, zones: ZoneFacts): string[] {
   lines.push(`  Slots      ${SCHEDULED_HHMM.join(', ')} in London, each open ${WINDOW_MIN} minutes either side`);
 
   const open = fetchWindowAt(now);
-  lines.push(`  Now        ${show(now)}: ${open === null ? 'no window open' : `WINDOW OPEN for ${open.windowId}`}`);
+  lines.push(`  Now        ${show(now)}: ${open === null ? 'no window open' : `WINDOW OPEN for ${open.windowId} in London`}`);
   if (open !== null) lines.push(`  Closes     ${show(open.closesAt)}`);
   const next = nextFetchWindow(now);
   lines.push(`  Next       opens ${show(next.opensAt)}`, `             closes ${show(next.closesAt)}`);
@@ -189,7 +189,7 @@ function lastRunLines(root: string, now: Date, zone: string): string[] {
   ];
   const success = typeof state.lastSuccessAt === 'string' ? new Date(state.lastSuccessAt) : null;
   lines.push(`  Success    ${success === null ? 'none recorded' : Number.isNaN(success.getTime()) ? 'recorded at an unreadable time' : timeInBothZones(success, zone)}`);
-  lines.push(`  Window     ${typeof state.lastRunWindowId === 'string' ? `${clean(state.lastRunWindowId)} was the last one run` : 'none recorded'}`);
+  lines.push(`  Window     ${typeof state.lastRunWindowId === 'string' ? `${clean(state.lastRunWindowId)} in London was the last one run` : 'none recorded'}`);
   const failures = state.consecutiveFailures;
   if (typeof failures !== 'number' || !Number.isSafeInteger(failures) || failures < 0) {
     lines.push('  WARNING    the failure count is unreadable');

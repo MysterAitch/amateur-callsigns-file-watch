@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { shouldRunNow, shouldNotifyDrift, shouldNotifyGitFailure } from './scheduled-run.ts';
+import { fetchWindowAt } from './shared/fetch-schedule.ts';
 
 // Test names follow Subject_Scenario_Outcome per project convention. The
 // scheduled-run decision function is pure - state and a Date in, decision out -
@@ -117,7 +118,9 @@ describe('shouldRunNow', { tags: ['unit'] }, () => {
 // made by the code before: slots on the host's own clocks. On a host kept on
 // London time those are the same slots (fetch-schedule.test.ts compares them), so
 // what is left to show is a host on UTC. Every tick of a day is tried as the last
-// one to run the earlier code.
+// one to run the earlier code. The slots are those of that pull, given here so
+// that a later change to the schedule does not reach these tests. They describe
+// one event, and can be deleted once the fetch host has pulled past it.
 describe('fetching across the pull that moves the slots to London time', { tags: ['unit'] }, () => {
   const TICK_MS = 5 * 60_000;
   const SLOTS = ['03:00', '10:00', '14:00', '18:00'];
@@ -129,15 +132,16 @@ describe('fetching across the pull that moves the slots to London time', { tags:
     return slot === undefined ? null : `${date}T${slot}`;
   }
 
+  const windowInLondon = (now: number): string | null => fetchWindowAt(new Date(now), SLOTS, 15)?.windowId ?? null;
+
   // The windows fetched in on three days, the pull being made by the tick at
   // `pulledAt` on the second.
   function fetchedIn(ticks: readonly number[], pulledAt: number): string[] {
-    const state: { consecutiveFailures: number; lastRunWindowId?: string } = { consecutiveFailures: 0 };
     const fetched: string[] = [];
     for (const now of ticks) {
-      const windowId = now <= pulledAt ? windowOnAUtcHost(now) : shouldRunNow(state, new Date(now)).windowId;
-      if (windowId === null || windowId === undefined || windowId === state.lastRunWindowId) continue;
-      state.lastRunWindowId = windowId;
+      const windowId = now <= pulledAt ? windowOnAUtcHost(now) : windowInLondon(now);
+      // Both rules skip the window they last ran in, and only that one.
+      if (windowId === null || windowId === fetched.at(-1)) continue;
       fetched.push(windowId);
     }
     return fetched;
@@ -152,7 +156,7 @@ describe('fetching across the pull that moves the slots to London time', { tags:
     const dates = [0, 1, 2].map((i) => new Date(start + i * 24 * 3_600_000).toISOString().slice(0, 10));
     const wanted = dates.flatMap((date) => SLOTS.map((slot) => `${date}T${slot}`));
     // Only a tick in a window under one rule or the other can fetch.
-    const ticks = all.filter((now) => windowOnAUtcHost(now) !== null || shouldRunNow({ consecutiveFailures: 0 }, new Date(now)).action === 'run');
+    const ticks = all.filter((now) => windowOnAUtcHost(now) !== null || windowInLondon(now) !== null);
     return all.slice(288, 576).map((pulledAt) => {
       const fetched = fetchedIn(ticks, pulledAt);
       return {

@@ -346,7 +346,14 @@ describe('the times the status report shows', { tags: ['unit'] }, () => {
     expect(report).toContain('Slots      03:00, 10:00, 14:00, 18:00 in London');
     expect(report).toMatch(/Tue 22 Sept? 2026 13:45 UTC \(London: Tue 22 Sept? 2026 14:45 BST\): no window open/);
     expect(report).toMatch(/opens Tue 22 Sept? 2026 16:45 UTC \(London: Tue 22 Sept? 2026 17:45 BST\)/);
-    expect(statusInZone('Europe/London', '2026-09-22T13:00:00Z')).toContain('WINDOW OPEN for 2026-09-22T14:00');
+  });
+
+  // Beside times in the runner's zone, a window's name has to say it is not in it.
+  it('StatusReport_WhenItNamesAWindow_SaysTheTimeIsLondons', () => {
+    writeJson('.notify-state.json', { consecutiveFailures: 0, lastTickTimeZone: 'UTC', lastRunWindowId: '2026-09-22T10:00' });
+    const report = statusInZone('UTC', '2026-09-22T13:00:00Z');
+    expect(report).toContain('WINDOW OPEN for 2026-09-22T14:00 in London\n');
+    expect(report).toContain('Window     2026-09-22T10:00 in London was the last one run');
   });
 
   it('StatusReport_AtThatMomentOnLondonTime_HasNoWindowOpen', () => {
