@@ -4,6 +4,8 @@ import * as os from 'os';
 import * as path from 'path';
 import {
   csvFileList,
+  sqlPathLiteral,
+  sqlStringLiteral,
   cleanedKeyExpr,
   describeSpawnFailure,
   foldQuery,
@@ -27,6 +29,22 @@ describe('report-fold — SQL fragment builders', { tags: ['unit'] }, () => {
   it('CsvFileList_MixedSlashes_EmitsForwardSlashedDuckDbListLiteral', () => {
     expect(csvFileList(['archive\\a\\normalised.csv', 'archive/b/normalised.csv']))
       .toBe("['archive/a/normalised.csv', 'archive/b/normalised.csv']");
+  });
+
+  // A disclosure's worksheet names become file names (normalised--<sheet>.csv),
+  // and a worksheet may be named anything a person types, an apostrophe included.
+  it('CsvFileList_WhenAFileNameHoldsAnApostrophe_KeepsItInsideTheStringLiteral', () => {
+    expect(csvFileList(["archive/foi/x/normalised--Bob's sheet.csv"]))
+      .toBe("['archive/foi/x/normalised--Bob''s sheet.csv']");
+  });
+
+  it('SqlPathLiteral_WhenThePathHoldsQuotesAndBackslashes_EmitsOneLiteralWithForwardSlashes', () => {
+    expect(sqlPathLiteral("a\\b'c''d")).toBe("'a/b''c''''d'");
+  });
+
+  // A disclosure's dataVintage is free text in its meta.json.
+  it('SqlStringLiteral_WhenAMetadataValueHoldsAQuote_KeepsItInsideTheLiteralAndLeavesBackslashesAlone', () => {
+    expect(sqlStringLiteral("2024'), (9, 'x\\y")).toBe("'2024''), (9, ''x\\y'");
   });
 
   it('CleanedKeyExpr_DefaultColumn_ReproducesUppercaseAndStripRule', () => {
@@ -155,6 +173,28 @@ describe.skipIf(!duckDbAvailable())('report-fold — DuckDB query runner', { tag
       `SET threads TO 1; SELECT ${cleanedKeyExpr('c')} AS ck, 1 AS n FROM (VALUES ('2e1hon'), ('G6 FMU')) t(c) ORDER BY ck`,
     );
     expect(rows).toEqual([{ ck: '2E1HON', n: 1 }, { ck: 'G6FMU', n: 1 }]);
+  });
+
+  // The file name is written to end the string literal early and carry a
+  // query of its own. Known answer: the named file holds two callsigns, so
+  // the count is 2 and there is one row. Were the name read as SQL, the list
+  // would stop at the decoy file beside it (one callsign) and the name's own
+  // query would add a second row: 1, then 42.
+  it('FoldQuery_WhenAFileNameIsWrittenToBreakOutOfItsLiteral_ReadsTheFileAndRunsNothingElse', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fold-hostile-name-'));
+    try {
+      const file = path.join(dir, "normalised--x'], header=true) UNION ALL SELECT 42 AS n -- .csv");
+      fs.writeFileSync(file, 'callsign\nG1AAA\nG1AAB\n');
+      fs.writeFileSync(path.join(dir, 'normalised--x'), 'callsign\nG9ZZZ\n');
+
+      const rows = foldQuery<{ n: number }>(
+        `SELECT count(*) AS n FROM read_csv(${csvFileList([file])}, header=true, all_varchar=true)`,
+      );
+
+      expect(rows).toEqual([{ n: 2 }]);
+    } finally {
+      fs.rmSync(dir, { recursive: true });
+    }
   });
 });
 

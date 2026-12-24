@@ -227,6 +227,104 @@ describe.skipIf(!RUNS_HERE)('data sweep step, executed', { tags: ['unit'] }, () 
     expect(callLines().find((l) => l.startsWith('pr comment'))).toContain('needs human review');
   });
 
+  // Whoever can push a data branch can push a tag, and git reads a short name
+  // as a tag before it reads it as a remote branch. The job's checkout fetches
+  // tags, so a tag can stand in for main, or for the data branch, in any
+  // command given the short name.
+  function pushTag(name: string, commit: string): void {
+    git(host, 'push', 'origin', `${commit}:refs/tags/${name}`);
+    git(runner, 'fetch', '--quiet', '--tags', 'origin');
+  }
+
+  // Known answer: the branch is two commits ahead of main, the first adding
+  // source code. A tag named like main sits on that first commit, so measured
+  // from the tag the branch adds only data.
+  it('DataBranch_WhenATagNamedLikeMainHidesItsNonDataCommit_IsStillOpenedForReviewAndNeverAutoMerged', () => {
+    fs.mkdirSync(path.join(host, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(host, 'src', 'smuggled.ts'), 'not data\n');
+    git(host, 'add', '-A');
+    git(host, 'commit', '-m', 'not a publication');
+    const hidden = git(host, 'rev-parse', 'HEAD');
+    pushDataBranch('2026-07-06');
+    pushTag('origin/main', hidden);
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(0);
+    expect(calls()).toEqual(['pr list', 'pr create', 'pr comment']);
+    expect(callLines().find((l) => l.startsWith('pr comment'))).toContain('needs human review');
+  });
+
+  // Known answer: the branch is one data commit ahead of main. A tag named
+  // like main sits on the branch tip, so measured from the tag it is not ahead
+  // at all, which is how a merged leftover looks.
+  it('DataBranch_WhenATagNamedLikeMainSitsOnItsTip_IsNotDeletedAsALeftover', () => {
+    pushDataBranch('2026-07-06');
+    pushTag('origin/main', gh.tip());
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(0);
+    expect(git(host, 'ls-remote', '--heads', 'origin', 'data/2026-07-06')).toContain(gh.tip());
+    expect(calls()).toEqual(['pr list', 'pr create', ...FINISHING_CALLS]);
+  });
+
+  // Known answer: the branch takes a source file off main by moving it under
+  // archive/. Read as a rename, only the archive path is listed; the deletion
+  // of the source file is the half that matters.
+  it('DataBranch_WhenItMovesASourceFileIntoTheArchive_IsOpenedForReviewAndNeverAutoMerged', () => {
+    fs.mkdirSync(path.join(host, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(host, 'src', 'guard.ts'), 'export const guard = "a line long enough for git to pair the two paths as a rename";\n');
+    git(host, 'add', '-A');
+    git(host, 'commit', '-m', 'a source file on main');
+    git(host, 'push', 'origin', 'main');
+    fs.mkdirSync(path.join(host, 'archive', '2026-07-06'), { recursive: true });
+    git(host, 'mv', 'src/guard.ts', 'archive/2026-07-06/guard.ts');
+    pushDataBranch('2026-07-06');
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(0);
+    expect(calls()).toEqual(['pr list', 'pr create', 'pr comment']);
+    expect(callLines().find((l) => l.startsWith('pr comment'))).toContain('needs human review');
+  });
+
+  // Known answer: the branch touches only data paths, but one of its commits
+  // is a merge. A merge can leave the branch with more than one merge base
+  // against main, and then the listed changes are measured from whichever base
+  // git picks, not from what merging the branch would do to main. The fetch
+  // host rebases and never merges, so a merge is never a plain publication.
+  it('DataBranch_WhenItsOwnHistoryHoldsAMergeCommit_IsOpenedForReviewAndNeverAutoMerged', () => {
+    git(host, 'checkout', '--quiet', '-b', 'side');
+    fs.mkdirSync(path.join(host, 'archive', '2026-07-05'), { recursive: true });
+    fs.writeFileSync(path.join(host, 'archive', '2026-07-05', 'raw.csv'), 'side\n');
+    git(host, 'add', '-A');
+    git(host, 'commit', '-m', 'side data');
+    git(host, 'checkout', '--quiet', 'main');
+    git(host, 'merge', '--quiet', '--no-ff', '-m', 'a merge on the data branch', 'side');
+    pushDataBranch('2026-07-06');
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(0);
+    expect(calls()).toEqual(['pr list', 'pr create', 'pr comment']);
+    expect(callLines().find((l) => l.startsWith('pr comment'))).toContain('needs human review');
+  });
+
+  // Known answer: one data-only branch. A tag carrying the branch's own short
+  // name makes git print a longer short name for the branch, so a branch name
+  // cut from it would be wrong.
+  it('DataBranch_WhenATagCarriesItsShortName_IsStillOpenedUnderItsOwnBranchName', () => {
+    pushDataBranch('2026-07-06');
+    pushTag('origin/data/2026-07-06', git(host, 'rev-parse', 'origin/main'));
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(0);
+    expect(callLines().find((l) => l.startsWith('pr create'))).toContain('--head data/2026-07-06 ');
+    expect(calls()).toEqual(['pr list', 'pr create', ...FINISHING_CALLS]);
+  });
+
   it('DataBranch_WhenANonDataPullRequestWasNeverSetUp_GetsItsReviewCommentAndNoAutoMerge', () => {
     pushDataBranch('2026-07-06', 'src/smuggled.ts');
     openPullRequest({});

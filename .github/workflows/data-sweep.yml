@@ -58,13 +58,27 @@ jobs:
           set -euo pipefail
           git fetch origin '+refs/heads/data/*:refs/remotes/origin/data/*' || true
 
-          for ref in $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/data/*'); do
-            branch="${ref#origin/}"
+          # EVERY ref below is named in full (refs/remotes/origin/...), never
+          # by a short name such as origin/main. Git reads a short name as a
+          # tag before it reads it as a remote branch, this checkout fetches
+          # tags, and the key that pushes data branches can push tags. With
+          # short names, a tag called origin/main placed on a branch's own
+          # earlier commit hid that commit from the data-only judgement, and
+          # one placed on its tip had the branch deleted as a leftover.
+          main_ref="refs/remotes/origin/main"
+          for ref in $(git for-each-ref --format='%(refname)' 'refs/remotes/origin/data/*'); do
+            branch="${ref#refs/remotes/origin/}"
 
             # Fully merged (or empty) branches are leftovers - clean them up.
-            if [ -z "$(git rev-list "origin/main..$ref" -- 2>/dev/null)" ]; then
+            # An unreadable answer is not "nothing ahead": only a rev-list
+            # that succeeded and printed nothing marks a leftover.
+            if ! ahead="$(git rev-list "$main_ref..$ref" --)"; then
+              echo "::error::Could not compare $branch with main; leaving it alone."
+              exit 1
+            fi
+            if [ -z "$ahead" ]; then
               echo "::notice::$branch is fully merged into main; deleting."
-              git push origin --delete "$branch" || true
+              git push origin --delete "refs/heads/$branch" || true
               continue
             fi
 
@@ -101,10 +115,29 @@ jobs:
             # Allowlist mirrors the paths gitCommitAndPush stages (and the
             # archive tree). Anything outside it means the branch is not a
             # pure data publication and must not auto-merge.
-            changed="$(git diff --name-only "origin/main...$ref")"
+            # --no-renames: read as a rename, a source file moved under
+            # archive/ lists only its archive path, and the deletion of the
+            # source file goes unjudged.
+            changed="$(git diff --no-renames --name-only "$main_ref...$ref")"
             echo "Changes on $branch:"
-            echo "$changed"
+            # Indented: a path is the branch's to choose, and a line that
+            # BEGINS with two colons is read by the runner as a command.
+            while IFS= read -r p; do printf '  %s\n' "$p"; done <<< "$changed"
             data_only=true
+            # The list above is measured from the branch's merge base with
+            # main. A merge commit on the branch can give it two, and then the
+            # list describes whichever git picked, not what merging the branch
+            # does to main: a branch built that way listed one archive file
+            # and reverted a change on main when merged. The fetch host
+            # rebases and never merges, so neither is a plain publication.
+            if [ -n "$(git rev-list --merges "$main_ref..$ref" --)" ]; then
+              echo "::warning::$branch holds a merge commit; not a plain publication."
+              data_only=false
+            fi
+            if [ "$(git merge-base --all "$main_ref" "$ref" | wc -l)" -ne 1 ]; then
+              echo "::warning::$branch does not have exactly one merge base with main."
+              data_only=false
+            fi
             while IFS= read -r p; do
               [ -z "$p" ] && continue
               case "$p" in

@@ -66,7 +66,7 @@
 import * as path from 'path';
 import { listArchiveKeys } from '../shared/archive.ts';
 import { derivedEntryFile, derivedEntryFileExists } from '../shared/derived-entries.ts';
-import { foldQuery, duckDbAvailable } from '../v2/report-fold.ts';
+import { foldQuery, duckDbAvailable, sqlPathLiteral } from '../v2/report-fold.ts';
 import type { EntryStats } from '../shared/stats.ts';
 import { readStats, windowFor, isDeclaredIncomplete } from './report-sweep.ts';
 
@@ -345,7 +345,7 @@ function foldStatusShares(keys: readonly string[]): Map<string, Record<string, n
   if (files.length === 0) return out;
 
   const branches = files
-    .map((e, index) => `SELECT ${index} AS idx, status FROM read_csv('${e.file.replace(/\\/g, '/')}', header=true, all_varchar=true)`)
+    .map((e, index) => `SELECT ${index} AS idx, status FROM read_csv(${sqlPathLiteral(e.file)}, header=true, all_varchar=true)`)
     .join('\nUNION ALL\n');
   const sql = `SELECT idx, status, count(*) AS n FROM (${branches}) GROUP BY idx, status ORDER BY idx, status`;
   const rows = foldQuery<StatusFoldRow>(sql);

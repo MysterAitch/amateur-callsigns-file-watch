@@ -41,7 +41,7 @@ import { DIRS } from '../shared/constants.ts';
 import { listArchiveKeys } from '../shared/archive.ts';
 import { derivedEntryFile, derivedEntryFileExists } from '../shared/derived-entries.ts';
 import { listFoiEntryKeys, readFoiEntryMeta } from '../shared/foi-archive.ts';
-import { foldQuery, csvFileList, cleanedKeyExpr } from '../v2/report-fold.ts';
+import { foldQuery, csvFileList, cleanedKeyExpr, sqlPathLiteral, sqlStringLiteral } from '../v2/report-fold.ts';
 import { time, perfReport } from '../shared/perf.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
 
@@ -215,10 +215,10 @@ function buildDepletionImpl(): CrossDataset {
 
   // Derived-file read (archive/projection switched), forward-slashed for the
   // DuckDB read_csv literal it is interpolated into.
-  const latestFile = derivedEntryFile(register, 'normalised.csv').replace(/\\/g, '/');
+  const latestFile = sqlPathLiteral(derivedEntryFile(register, 'normalised.csv'));
   const key = cleanedKeyExpr();
   const poolBranches = unionBranches(pools, 'pidx');
-  const vintageValues = pools.map((pool, index) => `(${index}, '${pool.vintage}')`).join(', ');
+  const vintageValues = pools.map((pool, index) => `(${index}, ${sqlStringLiteral(pool.vintage)})`).join(', ');
 
   // SET threads TO 1: row_number() must reflect FILE ORDER so arg_max(status,rn)
   // reproduces the prior map's last-writer-wins on a cleaned-key collision (the
@@ -229,14 +229,14 @@ function buildDepletionImpl(): CrossDataset {
   const sql = `SET threads TO 1;
 WITH reg AS (
   SELECT ${key} AS ck, status, substr(licence_version_original_start_date, 1, 10) AS d, row_number() OVER () AS rn
-  FROM read_csv('${latestFile}', header=true, all_varchar=true)
+  FROM read_csv(${latestFile}, header=true, all_varchar=true)
   WHERE callsign IS NOT NULL AND callsign <> ''
 ),
 status_map AS (SELECT ck, arg_max(status, rn) AS status FROM reg GROUP BY ck),
 date_map AS (SELECT ck, arg_max(d, rn) AS d FROM reg WHERE status = 'Allocated' AND d <> '' GROUP BY ck),
 pool_keys AS (SELECT DISTINCT pidx, ck FROM (${poolBranches})),
 pool_vintage(pidx, vintage) AS (VALUES ${vintageValues}),
-allocated AS (SELECT count(*) AS total FROM read_csv('${latestFile}', header=true, all_varchar=true) WHERE status = 'Allocated')
+allocated AS (SELECT count(*) AS total FROM read_csv(${latestFile}, header=true, all_varchar=true) WHERE status = 'Allocated')
 SELECT
   p.pidx AS pidx,
   (SELECT total FROM allocated) AS allocatedTotal,
