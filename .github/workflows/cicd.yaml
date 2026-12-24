@@ -1159,6 +1159,14 @@ jobs:
       # launched v1 URLs and a robots.txt pointing at it.
       - name: Build the root discovery files
         run: node src/ci/build-root-discovery.ts _site https://mysteraitch.github.io/amateur-callsigns-file-watch
+      # Last look at the tree before it can be published (issue #1204): every
+      # page is parsed as a browser parses it, and a link target the scheme
+      # allowlist refuses, or an inline event handler, fails the job here. Why
+      # it reads the finished pages rather than trusting each emitter is stated
+      # in the script. It must stay the last step that touches _site and must
+      # run on pull requests too; cicd-workflow-structure.test.ts holds both.
+      - name: Scan the assembled site for refused link targets
+        run: node src/ci/scan-built-site.ts _site
       # Pages upload is a deploy-only concern: gated to main so a PR builds and
       # assembles _site (the pre-merge coverage) but never uploads an artefact.
       - if: github.ref == 'refs/heads/main'
