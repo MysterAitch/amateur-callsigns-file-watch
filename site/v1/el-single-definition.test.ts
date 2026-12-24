@@ -14,17 +14,6 @@ import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
 
 const V1 = path.join('site', 'v1');
 
-// Modules still carrying a local helper, awaiting their own migration. This
-// list only shrinks: a module is removed when it moves to the foundation, and
-// the test below fails if one is listed that no longer needs to be.
-const AWAITING_MIGRATION: readonly string[] = [
-  'callsign-sections.js',
-  'glossary-sections.js',
-  'glossary.js',
-  'home-sections.js',
-  'shell.js',
-];
-
 const DEFINES_EL = /^\s*(?:export\s+)?(?:(?:const|let|var)\s+el\s*=|function\s+el\s*\()/m;
 const IMPORTS_EL = /^\s*import\s*\{([^}]*)\}\s*from\s*'([^']+)'/gm;
 
@@ -40,9 +29,9 @@ function read(name: string): string {
 }
 
 describe('v1 has one el() construction primitive', { tags: ['unit'] }, () => {
-  it('ElHelper_AcrossTheV1Modules_IsDefinedOnlyByTheFoundationAndTheModulesAwaitingMigration', () => {
+  it('ElHelper_AcrossTheV1Modules_IsDefinedOnlyByTheFoundation', () => {
     const defining = v1Modules().filter(name => DEFINES_EL.test(read(name)));
-    expect(defining).toEqual(['el.js', ...AWAITING_MIGRATION].sort());
+    expect(defining).toEqual(['el.js']);
   });
 
   it('ElHelper_WhereverItIsImported_ComesFromTheFoundationAndNowhereElse', () => {

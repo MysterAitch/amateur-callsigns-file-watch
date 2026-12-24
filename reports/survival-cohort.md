@@ -22,10 +22,10 @@ mass-update episode days and are EXCLUDED from every curve here — only the
 licence-start, licence-end and reservation-end kinds feed a curve.
 **Flags, never verdicts** ([what that means](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-flag)).
 
-Presence is judged against the **8 declared-complete open-data
-vintages** held (`2022-05-30` … `2026-09-22`); the
+Presence is judged against the **9 declared-complete open-data
+vintages** held (`2022-05-30` … `2026-12-24`); the
 truncated partial fetches are set aside, exactly as the vanished-cohort
-narrative sets them aside. The latest, `2026-09-22`, is the
+narrative sets them aside. The latest, `2026-12-24`, is the
 censoring horizon and the retention endpoint. Subjects join across
 publications on the `cleaned` callsign key (a join key, not an identity).
 
@@ -55,7 +55,7 @@ below it is called out; they are annotated, never silently excluded.
 | `licence-cancelled` | licence-end | 7,397 | 1 | 1932-01-26 | 2020-10-06 |
 | `licence-issued` | licence-start | 103,901 | 2 | 1903-05-03 | 2019-08-10 |
 | `licence-original-start` | licence-start | 105,849 | 2 | 1903-05-03 | 2025-09-11 |
-| `licence-version-original-start` | licence-start | 113,189 | 6 | 1903-05-03 | 2026-09-09 |
+| `licence-version-original-start` | licence-start | 114,302 | 7 | 1903-05-03 | 2026-12-16 |
 | `reserved-until` | reservation-end | 4,369 | 5 | 2016-01-04 | 2099-12-31 |
 
 ## Outcome taxonomy
@@ -63,20 +63,20 @@ below it is called out; they are annotated, never silently excluded.
 Every subject present in any declared-complete open-data vintage, by
 outcome. Each term is used only with this meaning:
 
-- **still-listed** (155,941) — present in the latest declared-complete open-data export with no dated cancellation — RIGHT-CENSORED (alive): no end has been observed, and this is the overwhelming majority
-- **cancelled-still-listed** (7,392) — carries a dated cancellation yet is STILL present in the latest export — the cancellation pre-dates the current listing (the reserved-callsigns cohort re-appearing as reserved); recorded, not adjudicated
-- **cancelled-and-departed** (3) — carries a dated cancellation AND is absent from the latest export — a dated end that coincides with departure from the exports
-- **vanished** (387) — absent from the latest declared-complete export with NO dated cancellation — evidence-of-absence-from-exports, NEVER death: absence of a row is non-observation (the availability trap), and this reads only as "no longer published"
+- **still-listed** (152,972) — present in the latest declared-complete open-data export with no dated cancellation — RIGHT-CENSORED (alive): no end has been observed, and this is the overwhelming majority
+- **cancelled-still-listed** (6,674) — carries a dated cancellation yet is STILL present in the latest export — the cancellation pre-dates the current listing (the reserved-callsigns cohort re-appearing as reserved); recorded, not adjudicated
+- **cancelled-and-departed** (721) — carries a dated cancellation AND is absent from the latest export — a dated end that coincides with departure from the exports
+- **vanished** (4,390) — absent from the latest declared-complete export with NO dated cancellation — evidence-of-absence-from-exports, NEVER death: absence of a row is non-observation (the availability trap), and this reads only as "no longer published"
 
 | outcome | subjects | share |
 |---|---:|---:|
-| still-listed | 155,941 | 95.2% |
-| cancelled-still-listed | 7,392 | 4.5% |
-| cancelled-and-departed | 3 | 0.0% |
-| vanished | 387 | 0.2% |
-| **total** | **163,723** | — |
+| still-listed | 152,972 | 92.8% |
+| cancelled-still-listed | 6,674 | 4.1% |
+| cancelled-and-departed | 721 | 0.4% |
+| vanished | 4,390 | 2.7% |
+| **total** | **164,757** | — |
 
-The censored share is decisive: **99.8%** of
+The censored share is decisive: **96.9%** of
 subjects are still listed in the latest export (alive/right-censored). A
 survival curve read off the observed ends alone would be catastrophically
 biased, which is why the next section is the age of the living, not a
@@ -86,7 +86,7 @@ completed-lifespan curve.
 
 For every subject still listed in the latest declared-complete export that
 carries a start date, its age = whole years from its earliest attested
-licence-start to `2026-09-22`. These are ALL right-censored
+licence-start to `2026-12-24`. These are ALL right-censored
 (no observed end), split by the [pre-1977 reliability boundary](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-pre1977): the
 pre-1977 body is attested-unreliable and shown apart rather than mixed in.
 The start date is the earliest of the [SURVIVING](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-earliest-surviving) ones the corpus asserts, so a
@@ -103,13 +103,13 @@ callsign ages; read them as licence-chain longevity, flagged not adjusted.
 
 | age band | from 1977 onward | pre-1977 ([attested-unreliable](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-pre1977)) |
 |---|---:|---:|
-| under 5 years | 12,084 | — |
-| 5–9 years | 16,210 | — |
-| 10–19 years | 31,759 | — |
-| 20–39 years | 37,805 | — |
-| 40–59 years | 23,333 | 2,880 |
-| 60 years or more | — | 2,079 |
-| **total (living)** | **121,191** | **4,959** |
+| under 5 years | 12,891 | — |
+| 5–9 years | 16,077 | — |
+| 10–19 years | 31,404 | — |
+| 20–39 years | 37,205 | — |
+| 40–59 years | 22,887 | 2,806 |
+| 60 years or more | — | 2,022 |
+| **total (living)** | **120,464** | **4,828** |
 
 ## Curve A2 — observed complete lifespans are near-absent
 
@@ -155,35 +155,35 @@ ask-Ofcom question of #915).
 
 | start decade | subjects | still-listed | cancelled-departed | vanished | retention |
 |---|---:|---:|---:|---:|---:|
-| 1900s | 4 | 4 | 0 | 0 | 100.0% |
+| 1900s | 4 | 3 | 0 | 1 | 75.0% |
 | 1920s | 3 | 3 | 0 | 0 | 100.0% |
-| 1930s | 25 | 25 | 0 | 0 | 100.0% |
-| 1940s | 165 | 165 | 0 | 0 | 100.0% |
-| 1950s | 698 | 697 | 0 | 1 | 99.9% |
-| 1960s | 2,002 | 2,002 | 0 | 0 | 100.0% |
-| 1970s | 7,222 | 7,220 | 1 | 1 | 100.0% |
-| 1980s | 23,396 | 23,384 | 0 | 12 | 99.9% |
-| 1990s | 14,506 | 14,495 | 1 | 10 | 99.9% |
-| 2000s | 28,572 | 28,558 | 0 | 14 | 100.0% |
-| 2010s | 29,939 | 29,836 | 1 | 102 | 99.7% |
-| 2020s | 19,971 | 19,761 | 0 | 210 | 98.9% |
+| 1930s | 25 | 23 | 2 | 0 | 92.0% |
+| 1940s | 165 | 156 | 6 | 3 | 94.5% |
+| 1950s | 698 | 679 | 11 | 8 | 97.3% |
+| 1960s | 2,002 | 1,958 | 27 | 17 | 97.8% |
+| 1970s | 7,223 | 7,054 | 96 | 73 | 97.7% |
+| 1980s | 23,403 | 22,956 | 230 | 217 | 98.1% |
+| 1990s | 14,513 | 14,313 | 94 | 106 | 98.6% |
+| 2000s | 28,606 | 28,096 | 152 | 358 | 98.2% |
+| 2010s | 29,999 | 29,543 | 94 | 362 | 98.5% |
+| 2020s | 20,949 | 20,508 | 0 | 441 | 97.9% |
 
 ## Curve C — retention by licence class
 
 Cohort definition (authored): subjects present in the **base vintage**
 (`2022-05-30`, the earliest declared-complete export) under a
 resolved prefix-implied licence class, and how many survive into the
-latest (`2026-09-22`). Retention is measured over the
+latest (`2026-12-24`). Retention is measured over the
 mirror's own observation window — NOT licence age. The class is the
 prefix-implied class (`reference-data/prefix-formats.csv`); an unparseable
 token that resolves to none is bucketed `(unresolved)`, never dropped.
 
 | licence class | in base vintage | still listed in latest | retention |
 |---|---:|---:|---:|
-| Full | 93,170 | 92,973 | 99.8% |
-| Foundation | 38,891 | 38,874 | 100.0% |
-| Intermediate | 18,985 | 18,968 | 99.9% |
-| (unresolved) | 95 | 94 | 98.9% |
+| Full | 93,170 | 89,867 | 96.5% |
+| Foundation | 38,891 | 38,103 | 98.0% |
+| Intermediate | 18,985 | 18,373 | 96.8% |
+| (unresolved) | 95 | 83 | 87.4% |
 
 ## Curve D — reservation → reallocation cycle
 
@@ -213,7 +213,7 @@ a candidate policy change, not an anomaly. Flag, not verdict.
 - **3,240** state an end BEFORE their own asserting vintage — a retrospective termination record, not a future window (the reserved-cohort-ambiguity: the same column carries a planned close on Reserved rows and a retrospective termination on Available rows; not adjudicated here).
 - **374** state an end more than two years beyond their asserting vintage — candidate exceptions to the stated two-year cooling policy (issue #863); **1** exceed five years (the shape of issue #568's reserved-over-five-years observation).
 - **1** carry the far-future indefinite sentinel (`2099-12-31`).
-- **127** reserved subjects later carry start evidence dated after the reservation — a coarse reallocation signal (the callsign moving on from its reservation), not a completed cycle time: the reservation's own start is unattested.
+- **130** reserved subjects later carry start evidence dated after the reservation — a coarse reallocation signal (the callsign moving on from its reservation), not a completed cycle time: the reservation's own start is unattested.
 
 Reservation-window end years (each assertion counted once):
 

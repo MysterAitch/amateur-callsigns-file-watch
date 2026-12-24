@@ -9,7 +9,7 @@
 
 import { V1_COPY, EVENT_TIME_GLOSS, ASSERTION_TIME_GLOSS } from './copy.js';
 import { RECORD_FACTS } from './record-facts.js';
-import { renderDocument } from './el.js';
+import { el } from './el.js';
 
 // The bitemporal glosses are imported so the home module participates in the
 // same verbatim-gloss guarantee the dial does (they are re-exported for any
@@ -17,24 +17,14 @@ import { renderDocument } from './el.js';
 // import meaningful to tooling.
 export const HOME_BITEMPORAL_GLOSSES = [EVENT_TIME_GLOSS, ASSERTION_TIME_GLOSS];
 
-// Built through the render document el.js resolves (the browser's own, or the
-// Node build's jsdom), so the deploy can stamp the manifest-derived sections into
-// the no-script page from this same code (src/ci/build-v1-home-static.ts).
-/**
- * @param {string} tag
- * @param {string | null} [cls]
- * @param {string | null} [txt]
- */
-const el = (tag, cls, txt) => {
-  const node = renderDocument().createElement(tag);
-  if (cls) node.className = cls;
-  if (txt != null) node.textContent = txt;
-  return node;
-};
+// Everything here is built through el(), whose render document is the browser's
+// own or the Node build's jsdom, so the deploy can stamp the manifest-derived
+// sections into the no-script page from this same code
+// (src/ci/build-v1-home-static.ts).
 
 /** @param {string} href @param {string} label @param {string | null} [cls] */
 const link = (href, label, cls = null) => {
-  const a = el('a', cls, label);
+  const a = el('a', { class: cls || null }, label);
   a.setAttribute('href', href);
   return a;
 };
@@ -548,22 +538,22 @@ const fillTemplate = (tpl, vals) =>
 
 /** @param {HTMLElement} host */
 function mountLookupHero(host) {
-  const head = el('header', 'head hero');
+  const head = el('header', { class: 'head hero' });
   const h1 = el('h1', null, V1_COPY.brand.id);
-  h1.appendChild(el('span', 'path', ' / home'));
+  h1.appendChild(el('span', { class: 'path' }, ' / home'));
   head.appendChild(h1);
-  head.appendChild(el('p', 'lede', V1_COPY.home.lede));
+  head.appendChild(el('p', { class: 'lede' }, V1_COPY.home.lede));
 
-  const form = el('form', 'lookup');
+  const form = el('form', { class: 'lookup' });
   form.setAttribute('role', 'search');
   form.setAttribute('aria-label', V1_COPY.home.lookupLabel);
   form.setAttribute('action', 'callsign.html');
   form.setAttribute('method', 'get');
-  const lbl = el('label', 'lk-lbl', V1_COPY.home.lookupLabel);
+  const lbl = el('label', { class: 'lk-lbl' }, V1_COPY.home.lookupLabel);
   lbl.setAttribute('for', 'csq');
   form.appendChild(lbl);
-  const row = el('div', 'lk-row');
-  const input = el('input', 'lk-in');
+  const row = el('div', { class: 'lk-row' });
+  const input = el('input', { class: 'lk-in' });
   input.setAttribute('id', 'csq');
   input.setAttribute('name', 'c');
   input.setAttribute('type', 'text');
@@ -572,11 +562,11 @@ function mountLookupHero(host) {
   input.setAttribute('placeholder', V1_COPY.home.placeholder);
   input.setAttribute('aria-describedby', 'lk-hint');
   row.appendChild(input);
-  const go = el('button', 'lk-go', 'Look up →');
+  const go = el('button', { class: 'lk-go' }, 'Look up →');
   go.setAttribute('type', 'submit');
   row.appendChild(go);
   form.appendChild(row);
-  const hint = el('p', 'lk-hint');
+  const hint = el('p', { class: 'lk-hint' });
   hint.setAttribute('id', 'lk-hint');
   hint.append(`${V1_COPY.home.lookupHint} Try `);
   hint.appendChild(link('callsign.html?c=M7TEE', 'M7TEE', 'cs'));
@@ -585,22 +575,22 @@ function mountLookupHero(host) {
   head.appendChild(form);
   host.appendChild(head);
 
-  const trust = el('div', 'trust');
-  trust.appendChild(el('span', 'mono', 'TRACE ›'));
+  const trust = el('div', { class: 'trust' });
+  trust.appendChild(el('span', { class: 'mono' }, 'TRACE ›'));
   trust.appendChild(el('span', null, V1_COPY.home.trust));
   host.appendChild(trust);
 }
 
 /** @param {HTMLElement} host @param {HomeModel} model */
 function mountAtAGlance(host, model) {
-  const surface = el('section', 'surface');
-  surface.appendChild(el('h2', 'lbl', V1_COPY.home.atAGlanceLabel));
-  const grid = el('div', 'readout');
+  const surface = el('section', { class: 'surface' });
+  surface.appendChild(el('h2', { class: 'lbl' }, V1_COPY.home.atAGlanceLabel));
+  const grid = el('div', { class: 'readout' });
   for (const cell of model.glance) {
-    const c = el('div', 'cell');
-    c.appendChild(el('div', 'k', cell.k));
-    c.appendChild(el('div', 'v', cell.v));
-    c.appendChild(el('div', 'u', cell.u));
+    const c = el('div', { class: 'cell' });
+    c.appendChild(el('div', { class: 'k' }, cell.k));
+    c.appendChild(el('div', { class: 'v' }, cell.v));
+    c.appendChild(el('div', { class: 'u' }, cell.u));
     grid.appendChild(c);
   }
   surface.appendChild(grid);
@@ -634,7 +624,7 @@ function mountSpanDial(host, span) {
   // honest note that the marks appear with the script.
   const enhanced = geo.pips.length > 0 || geo.milestones.length > 0;
 
-  const dial = el('div', enhanced ? 'spandial enhanced' : 'spandial');
+  const dial = el('div', { class: enhanced ? 'spandial enhanced' : 'spandial' });
   dial.setAttribute('role', 'img');
   // The reading, in the aria-label: the base summary, plus the marks named as a
   // count over the run and the milestones listed, so nothing the marks show is
@@ -649,74 +639,74 @@ function mountSpanDial(host, span) {
   dial.setAttribute('aria-label', aria);
 
   // Header: label + the visible range it covers.
-  const head = el('div', 'sd-head');
-  head.appendChild(el('span', 'sd-lbl', S.label));
+  const head = el('div', { class: 'sd-head' });
+  head.appendChild(el('span', { class: 'sd-lbl' }, S.label));
   const rangeStart = geo.showHistory ? geo.historyStartYear : geo.heldStartYear;
-  head.appendChild(el('span', 'sd-range', `${rangeStart} – ${geo.latestYear}`));
+  head.appendChild(el('span', { class: 'sd-range' }, `${rangeStart} – ${geo.latestYear}`));
   dial.appendChild(head);
 
   // The milestone marks, built up front so the caption's pagination can toggle
   // their focus state. Parallel to geo.milestones by index.
   /** @type {HTMLElement[]} */
   const milestoneMarks = geo.milestones.map((m) => {
-    const mark = el('span', m.range ? 'sd-up range' : 'sd-up');
+    const mark = el('span', { class: m.range ? 'sd-up range' : 'sd-up' });
     if (m.range) {
       mark.style.left = `${m.startLeft}%`;
       mark.style.width = `${Math.max(0, m.endLeft - m.startLeft)}%`;
     } else {
       mark.style.left = `${m.leftPct}%`;
     }
-    mark.appendChild(el('span', 'sd-up-stem'));
-    mark.appendChild(el('span', 'sd-up-head'));
+    mark.appendChild(el('span', { class: 'sd-up-stem' }));
+    mark.appendChild(el('span', { class: 'sd-up-head' }));
     return mark;
   });
 
   // The scale itself is decorative reinforcement — the reading is in the
   // aria-label and the text foot, so it is hidden from assistive technology.
-  const scale = el('div', 'sd-scale');
+  const scale = el('div', { class: 'sd-scale' });
   scale.setAttribute('aria-hidden', 'true');
 
   if (geo.showHistory) {
-    const hist = el('div', 'sd-seg history');
-    hist.appendChild(el('div', 'sd-cap', S.historyCap));
-    hist.appendChild(el('div', 'sd-base'));
+    const hist = el('div', { class: 'sd-seg history' });
+    hist.appendChild(el('div', { class: 'sd-cap' }, S.historyCap));
+    hist.appendChild(el('div', { class: 'sd-base' }));
     for (const left of ['0', '50%', '100%']) {
-      const tick = el('span', 'sd-tick');
+      const tick = el('span', { class: 'sd-tick' });
       tick.style.left = left;
       hist.appendChild(tick);
     }
-    const yr = el('span', 'sd-yr edge-l', String(geo.historyStartYear));
+    const yr = el('span', { class: 'sd-yr edge-l' }, String(geo.historyStartYear));
     yr.style.left = '0';
     hist.appendChild(yr);
     // Any milestone whose event falls in the earlier-history segment.
     geo.milestones.forEach((m, i) => { if (m.seg === 'history') hist.appendChild(milestoneMarks[i]); });
     scale.appendChild(hist);
 
-    const brk = el('div', 'sd-break');
+    const brk = el('div', { class: 'sd-break' });
     brk.appendChild(el('span'));
     brk.appendChild(el('span'));
     scale.appendChild(brk);
   }
 
-  const held = el('div', 'sd-seg held');
-  held.appendChild(el('div', 'sd-cap on', fillTemplate(S.heldCap, vals)));
-  held.appendChild(el('div', 'sd-base on'));
-  const ticks = el('div', 'sd-ticks');
+  const held = el('div', { class: 'sd-seg held' });
+  held.appendChild(el('div', { class: 'sd-cap on' }, fillTemplate(S.heldCap, vals)));
+  held.appendChild(el('div', { class: 'sd-base on' }));
+  const ticks = el('div', { class: 'sd-ticks' });
   for (let i = 0; i < geo.heldDivisions; i++) ticks.appendChild(el('span'));
   held.appendChild(ticks);
-  const yrStart = el('span', 'sd-yr', String(geo.heldStartYear));
+  const yrStart = el('span', { class: 'sd-yr' }, String(geo.heldStartYear));
   yrStart.style.left = '0';
   held.appendChild(yrStart);
   // Only label the end year when the run actually spans more than a single point.
   if (geo.latestYear > geo.heldStartYear) {
-    const yrEnd = el('span', 'sd-yr', String(geo.latestYear));
+    const yrEnd = el('span', { class: 'sd-yr' }, String(geo.latestYear));
     yrEnd.style.left = '100%';
     held.appendChild(yrEnd);
   }
-  const needle = el('div', 'sd-needle');
+  const needle = el('div', { class: 'sd-needle' });
   needle.style.left = `${geo.needleLeft}%`;
-  needle.appendChild(el('span', 'nd'));
-  needle.appendChild(el('span', 'nlbl', fillTemplate(S.needleLabel, vals)));
+  needle.appendChild(el('span', { class: 'nd' }));
+  needle.appendChild(el('span', { class: 'nlbl' }, fillTemplate(S.needleLabel, vals)));
   held.appendChild(needle);
 
   // Up-markers (event time) that fall in the held run.
@@ -731,12 +721,12 @@ function mountSpanDial(host, span) {
     // to the deepest stack and the enhanced axis reserves room below the base.
     const PIP_ROW = 15;
     dial.style.setProperty('--sd-down', `${Math.max(1, geo.maxStack) * PIP_ROW}px`);
-    const downs = el('div', 'sd-downs');
+    const downs = el('div', { class: 'sd-downs' });
     for (const pip of geo.pips) {
       const line = fillTemplate(pip.rows > 0 ? S.publicationLine : S.publicationLineNoRows, {
         title: pip.title, vintage: pip.vintage, rows: pip.rows.toLocaleString('en-GB'),
       });
-      const mark = el('span', pip.latest ? 'sd-pip latest' : 'sd-pip', pip.letter);
+      const mark = el('span', { class: pip.latest ? 'sd-pip latest' : 'sd-pip' }, pip.letter);
       mark.style.left = `${pip.leftPct}%`;
       mark.style.top = `${pip.stack * PIP_ROW}px`;
       mark.setAttribute('data-kind', pip.kind);
@@ -764,7 +754,7 @@ function mountSpanDial(host, span) {
   // scale's colour or position alone. The reading ("as of <date>") leads and is
   // ALWAYS present here — the in-scale needle label that also carries it is
   // hidden at narrow widths, so the foot is the reading's text home on mobile.
-  const foot = el('div', 'sd-foot');
+  const foot = el('div', { class: 'sd-foot' });
   const readingItem = el('span');
   readingItem.append(`${S.footReading} `);
   readingItem.appendChild(el('b', null, span.latestLabel));
@@ -799,7 +789,7 @@ function mountSpanDial(host, span) {
   // alone — and the keyboard/AT reader reaches every publication without tabbing
   // 65 individual marks.
   if (geo.pips.length > 0) {
-    const fold = el('details', 'sd-holdlist');
+    const fold = el('details', { class: 'sd-holdlist' });
     fold.appendChild(el('summary', null, fillTemplate(S.allPublicationsSummary, { count: geo.pips.length })));
     const list = el('ul');
     for (const pip of geo.pips) {
@@ -818,7 +808,7 @@ function mountSpanDial(host, span) {
 
   // The honest no-JS / no-manifest note: shown only when the individual marks
   // are not drawn, so the static baseline never implies marks that are absent.
-  if (!enhanced) dial.appendChild(el('div', 'sd-note', S.enhanceNote));
+  if (!enhanced) dial.appendChild(el('div', { class: 'sd-note' }, S.enhanceNote));
 
   host.appendChild(dial);
 }
@@ -836,16 +826,16 @@ function mountSpanDial(host, span) {
  * @param {typeof V1_COPY.home.span} S
  */
 function mountMilestoneCaption(dial, milestones, marks, seed, S) {
-  const wrap = el('div', 'sd-milecap');
-  const bar = el('div', 'sd-mile-bar');
-  bar.appendChild(el('span', 'sd-mile-lbl', S.milestonesLabel));
-  const pos = el('span', 'sd-mile-pos');
+  const wrap = el('div', { class: 'sd-milecap' });
+  const bar = el('div', { class: 'sd-mile-bar' });
+  bar.appendChild(el('span', { class: 'sd-mile-lbl' }, S.milestonesLabel));
+  const pos = el('span', { class: 'sd-mile-pos' });
   bar.appendChild(pos);
-  const nav = el('div', 'sd-mile-nav');
-  const prev = el('button', 'sd-mile-btn', '‹');
+  const nav = el('div', { class: 'sd-mile-nav' });
+  const prev = el('button', { class: 'sd-mile-btn' }, '‹');
   prev.setAttribute('type', 'button');
   prev.setAttribute('aria-label', S.milestonePrev);
-  const next = el('button', 'sd-mile-btn', '›');
+  const next = el('button', { class: 'sd-mile-btn' }, '›');
   next.setAttribute('type', 'button');
   next.setAttribute('aria-label', S.milestoneNext);
   nav.appendChild(prev);
@@ -853,7 +843,7 @@ function mountMilestoneCaption(dial, milestones, marks, seed, S) {
   bar.appendChild(nav);
   wrap.appendChild(bar);
 
-  const body = el('div', 'sd-mile-body');
+  const body = el('div', { class: 'sd-mile-body' });
   body.setAttribute('aria-live', 'polite');
   wrap.appendChild(body);
 
@@ -863,10 +853,10 @@ function mountMilestoneCaption(dial, milestones, marks, seed, S) {
     pos.textContent = fillTemplate(S.milestonePosition, { i: focused + 1, n: milestones.length });
     marks.forEach((mark, i) => mark.classList.toggle('focus', i === focused));
     body.textContent = '';
-    body.appendChild(el('div', 'sd-mile-when', m.range ? `${m.start} – ${m.end}` : m.start));
-    body.appendChild(el('div', 'sd-mile-what', m.label));
+    body.appendChild(el('div', { class: 'sd-mile-when' }, m.range ? `${m.start} – ${m.end}` : m.start));
+    body.appendChild(el('div', { class: 'sd-mile-what' }, m.label));
     if (m.citation !== '') {
-      const src = el('details', 'sd-mile-src');
+      const src = el('details', { class: 'sd-mile-src' });
       src.appendChild(el('summary', null, S.milestoneSourceLabel));
       src.appendChild(el('p', null, m.citation));
       body.appendChild(src);
@@ -891,13 +881,13 @@ function mountMilestoneCaption(dial, milestones, marks, seed, S) {
  */
 function mountKindLegend(dial, pips, S) {
   const seen = new Set();
-  const legend = el('div', 'sd-legend');
+  const legend = el('div', { class: 'sd-legend' });
   legend.setAttribute('aria-hidden', 'true');
   for (const pip of pips) {
     if (seen.has(pip.kind)) continue;
     seen.add(pip.kind);
-    const item = el('span', 'sd-legend-item');
-    const chip = el('span', 'sd-legend-chip', pip.letter);
+    const item = el('span', { class: 'sd-legend-item' });
+    const chip = el('span', { class: 'sd-legend-chip' }, pip.letter);
     chip.setAttribute('data-kind', pip.kind);
     item.appendChild(chip);
     item.appendChild(el('span', null, /** @type {Record<string, string>} */ (S.kindLabels)[pip.kind] ?? pip.letter));
@@ -908,9 +898,9 @@ function mountKindLegend(dial, pips, S) {
 
 /** @param {HTMLElement} host */
 function mountWaysIn(host) {
-  const surface = el('section', 'surface');
-  surface.appendChild(el('h2', 'lbl', V1_COPY.home.waysInLabel));
-  const grid = el('div', 'modules');
+  const surface = el('section', { class: 'surface' });
+  surface.appendChild(el('h2', { class: 'lbl' }, V1_COPY.home.waysInLabel));
+  const grid = el('div', { class: 'modules' });
   // Only the journeys the v1 surface serves. Unmigrated destinations do not
   // appear here — nothing on the surface points off it.
   const cards = [
@@ -918,14 +908,14 @@ function mountWaysIn(host) {
     { idx: '02', card: V1_COPY.home.cards.rawData, href: 'how-to-get-the-raw-data.html' },
   ];
   for (const c of cards) {
-    const mod = el('div', 'mod');
-    const top = el('div', 'top');
-    const name = el('div', 'name');
+    const mod = el('div', { class: 'mod' });
+    const top = el('div', { class: 'top' });
+    const name = el('div', { class: 'name' });
     name.appendChild(link(c.href, c.card.name));
     top.appendChild(name);
-    top.appendChild(el('span', 'idx', c.idx));
+    top.appendChild(el('span', { class: 'idx' }, c.idx));
     mod.appendChild(top);
-    mod.appendChild(el('p', 'say', c.card.say));
+    mod.appendChild(el('p', { class: 'say' }, c.card.say));
     grid.appendChild(mod);
   }
   surface.appendChild(grid);
@@ -934,12 +924,12 @@ function mountWaysIn(host) {
 
 /** @param {HTMLElement} host @param {HomeModel} model */
 function mountFromTheRecord(host, model) {
-  const surface = el('section', 'surface');
-  surface.appendChild(el('h2', 'lbl', V1_COPY.home.fromTheRecordLabel));
-  const watch = el('div', 'watch');
-  const bar = el('div', 'bar');
-  const chip = el('span', 'chip');
-  chip.appendChild(el('span', 'led'));
+  const surface = el('section', { class: 'surface' });
+  surface.appendChild(el('h2', { class: 'lbl' }, V1_COPY.home.fromTheRecordLabel));
+  const watch = el('div', { class: 'watch' });
+  const bar = el('div', { class: 'bar' });
+  const chip = el('span', { class: 'chip' });
+  chip.appendChild(el('span', { class: 'led' }));
   chip.append('from the pool');
   bar.appendChild(chip);
   watch.appendChild(bar);
@@ -950,9 +940,9 @@ function mountFromTheRecord(host, model) {
   // Reuses the same seeded-rotation primitive the milestone caption uses, so
   // the rotation is defined once.
   const first = model.fromTheRecord[milestoneRotationStart(model.fromTheRecord.length, model.rotationSeed)];
-  const body = el('div', 'body');
+  const body = el('div', { class: 'body' });
   const inner = el('div');
-  inner.appendChild(el('div', 'big mono', first.headline));
+  inner.appendChild(el('div', { class: 'big mono' }, first.headline));
   const p = el('p');
   p.append(first.sentence);
   if (first.callsign !== undefined) {
@@ -963,16 +953,16 @@ function mountFromTheRecord(host, model) {
   inner.appendChild(p);
   body.appendChild(inner);
   watch.appendChild(body);
-  watch.appendChild(el('div', 'rot-foot', V1_COPY.home.fromTheRecordFoot));
+  watch.appendChild(el('div', { class: 'rot-foot' }, V1_COPY.home.fromTheRecordFoot));
   surface.appendChild(watch);
   host.appendChild(surface);
 }
 
 /** @param {HTMLElement} host */
 function mountScopeDisclaimer(host) {
-  const fold = el('details', 'fold');
+  const fold = el('details', { class: 'fold' });
   fold.appendChild(el('summary', null, V1_COPY.home.scopeDisclaimerLabel));
-  const b = el('div', 'b');
+  const b = el('div', { class: 'b' });
   b.appendChild(el('p', null, V1_COPY.home.scopeDisclaimer));
   fold.appendChild(b);
   host.appendChild(fold);

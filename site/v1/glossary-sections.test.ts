@@ -10,6 +10,7 @@ import {
 } from './glossary-sections.js';
 import { inlineTerm, glossaryAnchorId } from './glossary.js';
 import { V1_COPY } from './copy.js';
+import { expectPinnedMarkup } from '../../src/testing/pinned-markup.ts';
 
 // The v1 glossary page (issue #930): the full-page home for the coined
 // vocabulary, rendered from the SINGLE V1_COPY.glossary registry the inline
@@ -133,6 +134,16 @@ describe('v1 glossary popover link-outs resolve (issue #930)', { tags: ['ui'] },
     expect([...popoverTargets].sort()).toEqual([...pageAnchors].sort());
     // No empty/blank anchor ever ships (an unnamed term would be unreachable).
     expect(pageAnchors.has('')).toBe(false);
+  });
+});
+
+describe('v1 glossary page - the markup of a group', { tags: ['ui'] }, () => {
+  it('GlossaryGroup_AsRendered_IsByteForByteItsPinnedMarkup', () => {
+    // One group stands for the page: every group is built by the same mount,
+    // and pinning all of them would tie this file to every definition's wording.
+    const root = document.createElement('div');
+    renderGlossarySections(root, ['what-the-record-holds']);
+    expectPinnedMarkup('glossary-page-group', root.innerHTML);
   });
 });
 
