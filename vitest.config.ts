@@ -132,6 +132,14 @@ export default defineConfig({
       // ~58-point regression. The written reason the old numbers were wrong is
       // simply that they went stale - coverage did not fall.
       //
+      // MEASURE ON A RUN WHERE build-sqlite-tiers RESTORED ITS CACHE. The same
+      // code reports two values: on a hit, most of src/ci/build-sqlite.ts does not
+      // execute, and merged coverage reads 0.37 (branches) to 0.75 (statements)
+      // points lower than on a rebuild (runs 50887569258 and 50887605438,
+      // 2026-12-21). A floor taken from a rebuild loses that much of its margin on
+      // every pull request that hits the cache. How floors are raised:
+      // CONTRIBUTING.md, "Coverage is a by-product".
+      //
       // ENFORCED ONLY ON THE MERGED REPORT. The fan-out CI (#478) runs each
       // heavy/fast job over a SUBSET, so applying the floor per-job would fail
       // every job (one file covers ~23% of src). Those jobs set
@@ -140,10 +148,10 @@ export default defineConfig({
       thresholds: process.env.COVERAGE_SKIP_THRESHOLDS
         ? undefined
         : {
-            statements: 84,
-            branches: 75,
-            functions: 89,
-            lines: 85,
+            statements: 85,
+            branches: 77,
+            functions: 90,
+            lines: 86,
           },
     },
     projects: [
