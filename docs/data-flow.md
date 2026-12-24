@@ -37,7 +37,7 @@ flowchart TD
     end
     FETCH -->|"SSH deploy key<br/>push to data/* branch<br/>(cannot touch main)"| BRANCH["data/{key} branch on origin"]
 
-    BRANCH -->|"cron */15 min"| SWEEP["data-sweep.yml<br/>open one PR per branch"]
+    BRANCH -->|"hourly cron"| SWEEP["data-sweep.yml<br/>open one PR per branch"]
     SWEEP -->|"diff is data-only?"| GATE{"Path allowlist"}
     GATE -->|"yes"| AUTOMERGE["Enable auto-merge<br/>(--auto --merge)"]
     GATE -->|"no (touches src/**, .github/**, …)"| REVIEW["Comment: needs human review<br/>— auto-merge NOT enabled"]
@@ -70,7 +70,7 @@ Ofcom / web-archive
       ▼
 Fetch host (LXC)  ──push data/{key}──►  data/* branch on origin
       │                                        │
-      │                        cron */15  ┌────▼──────────────┐
+      │                      hourly cron  ┌────▼──────────────┐
       │                                   │  data-sweep.yml   │  opens 1 PR/branch
       │                                   └────┬──────────────┘
       │                          data-only? ───┴─── no ──► comment "needs review"
@@ -117,8 +117,9 @@ below).
 
 ### 2. Data sweep — open a PR and gate auto-merge (`data-sweep.yml`)
 
-- **Trigger:** cron every 15 minutes, plus `workflow_dispatch`
-  (`.github/workflows/data-sweep.yml:18-21`). Schedule-triggered, never
+- **Trigger:** an hourly cron, plus `workflow_dispatch`. The exact minute, and
+  why GitHub may run it less often than asked, are in the `on:` block of
+  `.github/workflows/data-sweep.yml`. Schedule-triggered, never
   push-triggered, so it only ever runs reviewed code from `main` and branch
   content can influence *what* merges but never *what executes*
   (`data-sweep.yml:10-15`).

@@ -17,7 +17,17 @@ name: Data sweep
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    # Hourly, and off the hour.
+    # A schedule of every 15 minutes was never honoured: about 30 runs a day
+    # at best (July 2026), then from 27 August 2026 a step down, reaching
+    # under 3 a day by December, with gaps of up to ten hours.
+    # A publication pushed on 24 December 2026 waited over six hours for a run.
+    # GitHub's documentation says schedules are delayed and can be dropped
+    # under load, names the start of each hour as a busy time, and advises
+    # another minute; it says nothing of a quiet repository being run less.
+    # So this asks for less, at a quiet minute, to see whether it is kept.
+    # Whether it is kept is not yet known: compare the run history with this line.
+    - cron: '37 * * * *'
   workflow_dispatch:
 
 permissions:
