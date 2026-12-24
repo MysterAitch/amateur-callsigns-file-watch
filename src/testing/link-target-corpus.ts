@@ -97,6 +97,11 @@ export const LINK_TARGET_CORPUS: readonly LinkTargetCase[] = [
   { name: 'three slashes then a host', value: '///elsewhere.example/x', resolvesTo: ELSEWHERE, outcome: 'leaves-site', verdict: 'refuse' },
   { name: 'four slashes then a host', value: '////elsewhere.example/x', resolvesTo: ELSEWHERE, outcome: 'leaves-site', verdict: 'refuse' },
   { name: 'two slashes, credentials naming this site, then a host', value: '//record.example@elsewhere.example/x', resolvesTo: 'https://record.example@elsewhere.example/x', outcome: 'leaves-site', verdict: 'refuse' },
+  // The guards resolve a value with no scheme against stand-in pages on these
+  // two hosts. Naming a stand-in's own host must not read as staying put.
+  { name: 'two slashes then the host of the first stand-in page', value: '//page-one.invalid/x', resolvesTo: 'https://page-one.invalid/x', outcome: 'leaves-site', verdict: 'refuse' },
+  { name: 'two slashes then the host of the second stand-in page', value: '//page-two.invalid/x', resolvesTo: 'https://page-two.invalid/x', outcome: 'leaves-site', verdict: 'refuse' },
+  { name: 'slash and backslash then the host of the first stand-in page', value: '/\\page-one.invalid/x', resolvesTo: 'https://page-one.invalid/x', outcome: 'leaves-site', verdict: 'refuse' },
 
   // --- The same, with characters the parser strips from the front ---
   { name: 'leading tab before two slashes', value: '\t//elsewhere.example/x', resolvesTo: ELSEWHERE, outcome: 'leaves-site', verdict: 'refuse' },

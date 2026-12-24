@@ -112,14 +112,6 @@ describe('neutraliseDisallowedScheme against the link-target corpus', { tags: ['
     }
   }
 
-  it('PassesSchemeAllowlist_WhenAValueNamesTheHostOfAStandInPage_RefusesIt', () => {
-    // The guard resolves a schemeless value against stand-in pages; naming a
-    // stand-in's own host must not read as staying on the site.
-    for (const value of ['//page-one.invalid/x', '//page-two.invalid/x', '/\\page-one.invalid/x']) {
-      expect(passesSchemeAllowlist(value), value).toBe(false);
-    }
-  });
-
   // The build's guard and the one the pages ship are two copies of one rule.
   // Held to each other here over every corpus value, so that a change to one
   // copy alone fails rather than drifting.

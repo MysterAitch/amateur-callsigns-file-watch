@@ -89,14 +89,6 @@ describe('v1 safe-url against the link-target corpus (JS)', { tags: ['unit'] }, 
     }
   }
 
-  it('PassesSchemeAllowlist_WhenAValueNamesTheHostOfAStandInPage_RefusesIt', () => {
-    // The guard resolves a schemeless value against stand-in pages; naming a
-    // stand-in's own host must not read as staying on the site.
-    for (const value of ['//page-one.invalid/x', '//page-two.invalid/x', '/\\page-one.invalid/x']) {
-      expect(passesSchemeAllowlist(value), value).toBe(false);
-    }
-  });
-
   it('PassesSchemeAllowlist_WhenTheValueIsNotAString_JudgesItsStringForm', () => {
     // el() hands over String(value); a caller that does not is judged the same
     // way rather than throwing on a missing method.
