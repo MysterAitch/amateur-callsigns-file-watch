@@ -4,6 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { renderInline } from './render-markdown.ts';
 import { renderInChild, timeInChild } from './render-markdown.child-process.ts';
 import {
+  ADDRESS_TIMING_SHAPES,
   DISCLOSURE_TIMING_SHAPES,
   LINK_TIMING_SHAPES,
   MALFORMED_DISCLOSURE,
@@ -80,6 +81,14 @@ describe('markdown renderer - time taken on a sparkline disclosure', { tags: ['u
 describe('markdown renderer - time taken on markdown links begun and not finished', { tags: ['unit'] }, () => {
   for (const shape of assertNonEmpty(LINK_TIMING_SHAPES, 'link timing shapes')) {
     it(`${shape.entry === 'renderInline' ? 'RenderInline' : 'RenderMarkdown'}_Given${pascal(shape.name)}AtTwoSizes_TakesTimeInProportionToItsLength`, () => {
+      expectProportionateGrowth(shape);
+    });
+  }
+});
+
+describe('markdown renderer - time taken on bare addresses that cannot end', { tags: ['unit'] }, () => {
+  for (const shape of assertNonEmpty(ADDRESS_TIMING_SHAPES, 'address timing shapes')) {
+    it(`RenderInline_Given${pascal(shape.name)}AtTwoSizes_TakesTimeInProportionToItsLength`, () => {
       expectProportionateGrowth(shape);
     });
   }

@@ -256,6 +256,124 @@ export const LINK_TARGET_CASES: readonly RendererSafetyCase[] = [
   },
 ];
 
+// ---- Addresses beside characters the renderer escapes ----
+// An angle bracket, a double quote, or an ampersand in the text is a
+// character reference by the time links are looked for. What went wrong when
+// an address ran up against one is recorded beside the bare-address scan in
+// render-markdown.ts. The answers below are what a browser holds: an address
+// ends BEFORE an angle bracket or a quote, keeps an ampersand, and gives up no
+// part of a reference to the sentence punctuation after it.
+export const CHARACTER_REFERENCE_CASES: readonly RendererSafetyCase[] = [
+  {
+    name: 'host-only address directly followed by a closing angle bracket',
+    markdown: 'Write to http://one.example> today.',
+    anchors: [{ href: 'http://one.example', text: 'http://one.example' }],
+    text: 'Write to http://one.example> today.',
+  },
+  {
+    name: 'address directly followed by an opening angle bracket',
+    markdown: 'See http://one.example/a<more> then.',
+    anchors: [{ href: 'http://one.example/a', text: 'http://one.example/a' }],
+    text: 'See http://one.example/a<more> then.',
+  },
+  {
+    name: 'address inside double quotes',
+    markdown: 'He wrote "see http://one.example" today.',
+    anchors: [{ href: 'http://one.example', text: 'http://one.example' }],
+    text: 'He wrote "see http://one.example" today.',
+  },
+  {
+    name: 'bracketed address followed by a closing angle bracket',
+    markdown: '(see http://one.example/a)> then.',
+    anchors: [{ href: 'http://one.example/a', text: 'http://one.example/a' }],
+    text: '(see http://one.example/a)> then.',
+  },
+  {
+    name: 'address ending in an ampersand',
+    markdown: 'See http://one.example/a?b=1& then.',
+    anchors: [{ href: 'http://one.example/a?b=1&', text: 'http://one.example/a?b=1&' }],
+    text: 'See http://one.example/a?b=1& then.',
+  },
+  {
+    name: 'address whose query holds an ampersand, then a semicolon',
+    markdown: 'See http://one.example/a?b=1&c=2; then.',
+    anchors: [{ href: 'http://one.example/a?b=1&c=2', text: 'http://one.example/a?b=1&c=2' }],
+    text: 'See http://one.example/a?b=1&c=2; then.',
+  },
+  {
+    name: 'address ending in an ampersand, then a semicolon',
+    markdown: 'See http://one.example/a?b=1&; then.',
+    anchors: [{ href: 'http://one.example/a?b=1&', text: 'http://one.example/a?b=1&' }],
+    text: 'See http://one.example/a?b=1&; then.',
+  },
+  {
+    // The SOURCE spells a reference out. The renderer escapes its ampersand,
+    // so the browser shows the spelling and does not decode it.
+    name: 'address followed by a character reference spelt out in the source',
+    markdown: 'See http://one.example/a&gt; then.',
+    anchors: [{ href: 'http://one.example/a&gt', text: 'http://one.example/a&gt' }],
+    text: 'See http://one.example/a&gt; then.',
+  },
+  {
+    // Not a shape the renderer has ever linked: nothing it accepts before an
+    // address (the start, white space, an opening bracket) comes before this
+    // one.
+    name: 'address wrapped in angle brackets, the mail convention',
+    markdown: 'Write to <http://one.example> today.',
+    anchors: [],
+    text: 'Write to <http://one.example> today.',
+  },
+  {
+    name: 'bracketed address closed and at once followed by a second',
+    markdown: '(http://one.example/a)(http://two.example/b) then.',
+    anchors: [{ href: 'http://two.example/b', text: 'http://two.example/b' }],
+    text: '(http://one.example/a)(http://two.example/b) then.',
+  },
+  {
+    // Judged as written, with its angle bracket still a reference, this host
+    // parses; as the browser reads it, it does not, so the markdown link is
+    // refused. What is left is text, in which an address stands before the
+    // angle bracket like any other.
+    name: 'address link whose host holds an angle bracket',
+    markdown: 'See [the document](http://a<b.example/x.md) for more.',
+    anchors: [{ href: 'http://a', text: 'http://a' }],
+    text: 'See [the document](http://a<b.example/x.md) for more.',
+  },
+];
+
+// Inline text made from whole links and addresses with small disturbances
+// around them, for properties that must hold of every input. The sequence is
+// fixed, so a failure can be found again by its number.
+export function generatedInlineInputs(count: number): string[] {
+  let state = 0x9e3779b9;
+  const next = (): number => {
+    state ^= state << 13;
+    state >>>= 0;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    state >>>= 0;
+    return state;
+  };
+  const pick = (list: readonly string[]): string => list[next() % list.length];
+  const targets = ['two.md', './two.md', '../e/', '#part', 'https://one.example/p', 'http://one.example', 'a.csv?x=1&y=2', 'javascript:x.md', '//h.example/x.md', 'http://a<b.example/x.md', 'x', 'p.html#f', 'q"r.md', ''];
+  const labels = ['label', '`code`', 'a b', '[', 'http://one.example/', '**b**', '', 'a]b'];
+  const addresses = ['http://one.example', 'https://one.example/a', 'http://one.example/a?b=1&c=2', 'http://one.example/a.b', 'http://[', 'https://one.example/(x)', 'http://one.example/a&'];
+  const glue = ['', '', ' ', ' ', '(', ')', '.', ',', ';', ':', '<', '>', '"', '&', '`', '*', '[', ']', '](', '<br>', 'x', '!', '\'', ' and ', '. ', '); ', '>.', '>;', '&;', '&gt;', '&amp;'];
+  return Array.from({ length: count }, () => {
+    let input = '';
+    for (let part = 1 + (next() % 5); part > 0; part -= 1) {
+      const kind = next() % 4;
+      input += pick(glue);
+      if (kind === 0) input += `[${pick(labels)}](${pick(targets)})`;
+      else if (kind === 1) input += pick(addresses);
+      else if (kind === 2) input += `[${pick(labels)}](${pick(targets)}`;
+      else input += pick(glue) + pick(glue);
+      input += pick(glue);
+    }
+    return input;
+  });
+}
+
 // ---- The protected-span mark arriving in the input ----
 // Text that already holds the character the renderer marks its protected
 // spans with; what that once did is recorded beside SENTINEL in

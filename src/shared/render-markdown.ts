@@ -136,19 +136,16 @@ function asTheBrowserReadsIt(escapedTarget: string): string {
   return escapedTarget.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 }
 
-// What a target may be made of: escaped text and nothing else. Excluding the
-// sentinel is what keeps a protected span out of an attribute. A bare address
-// once swallowed the mark of a file link written straight after it; the
-// link's markup was restored INSIDE the address's href, its first quote
-// closed that attribute, and the browser read the link's own target as
-// attributes of the outer anchor - an event handler, from text with no
-// unusual character in it (issue #1204). The angle brackets and the quote
-// keep out the few live tags the pass-throughs in renderInline put back.
-const TARGET_CHAR = '[^)\\s\\u0000<>"]';
+// What a target may be made of: escaped text and nothing else, so the first
+// of these characters ends it. Stopping at the sentinel is what keeps a
+// protected span out of an attribute. A bare address once swallowed the mark
+// of a file link written straight after it; the link's markup was restored
+// INSIDE the address's href, its first quote closed that attribute, and the
+// browser read the link's own target as attributes of the outer anchor - an
+// event handler, from text with no unusual character in it (issue #1204).
+// The angle brackets and the quote keep out the few live tags the
+// pass-throughs in renderInline put back.
 const NOT_TARGET_CHAR_RE = /[)\s\u0000<>"]/g;
-// Bare URLs autolink (correspondence tables carry witness URLs as plain
-// text). Trailing sentence punctuation stays outside the link.
-const BARE_ADDRESS_RE = new RegExp(`(^|[\\s(])(https?://${TARGET_CHAR}+?)([.,;:)]*)(?=$|\\s)`, 'g');
 
 // ---- Markdown links: [label](target) ----
 // The targets linked: absolute http(s) links, relative ./ ../ paths
@@ -226,6 +223,66 @@ function replaceMarkdownLinks(text: string, link: (target: string, label: string
   return result + text.slice(copied);
 }
 
+// ---- Bare addresses ----
+// Bare URLs autolink (correspondence tables carry witness URLs as plain
+// text). An address begins at the start of the text or after white space or
+// an opening bracket, and runs to white space or the end; sentence
+// punctuation at its end, and a closing bracket, stay outside the link.
+const ADDRESS_START_RE = /(?:^|[\s(])https?:\/\//g;
+// Where an address stops: at anything a target may not hold, and at the
+// reference for an angle bracket or a double quote - every ampersand in
+// escaped text begins a reference, and only the ampersand's own is part of
+// an address. So a reference is either wholly inside the address or wholly
+// outside it. It once could be cut: the closing semicolon of a reference was
+// taken for sentence punctuation, the target ended in the stump, the judge
+// read the stump as literal text while a browser decoded it, and the
+// semicolon was left standing in the sentence. An address followed directly
+// by an angle bracket was enough (issue #1204).
+const ADDRESS_STOP_RE = /[)\s\u0000<>"]|&(?!amp;)/g;
+const ENDS_AN_ADDRESS_RE = /^(?:$|\s|&(?:lt|gt|quot);)/;
+const TRAILING_PUNCTUATION = '.,;:';
+
+// Replaces each bare address with what `link` returns for it, or leaves it as
+// written where `link` returns null.
+//
+// Written as a scan for the reason replaceMarkdownLinks is: the pattern it
+// replaces tried an address from every opening bracket in a run of them, and
+// each try read to the end of the run - 64,800 characters of bracketed
+// addresses ending in a code span took 4 seconds. Every start inside one run
+// shares the run's end and so its verdict, and is asked once.
+function replaceBareAddresses(text: string, link: (target: string) => string | null): string {
+  const stopFrom = firstMatchFinder(ADDRESS_STOP_RE, text);
+  let result = '';
+  let copied = 0;
+  let noAddressBefore = 0;
+  ADDRESS_START_RE.lastIndex = 0;
+  for (let found = ADDRESS_START_RE.exec(text); found !== null; found = ADDRESS_START_RE.exec(text)) {
+    const start = found[0].startsWith('h') ? found.index : found.index + 1;
+    const bodyStart = found.index + found[0].length;
+    if (start < noAddressBefore) continue;
+    const stop = stopFrom(bodyStart);
+    if (stop === bodyStart) continue;
+    // Closing brackets and punctuation may follow the address before it ends.
+    let after = stop;
+    while (text[after] === ')' || (after > stop && TRAILING_PUNCTUATION.includes(text[after] ?? ' '))) after += 1;
+    if (!ENDS_AN_ADDRESS_RE.test(text.slice(after, after + 6))) {
+      noAddressBefore = stop;
+      continue;
+    }
+    // Punctuation at the end of the address is the sentence's, down to one
+    // last character; the semicolon that closes a reference is not.
+    let end = stop;
+    while (end > bodyStart + 1 && TRAILING_PUNCTUATION.includes(text[end - 1]) && !(text[end - 1] === ';' && text.startsWith('&amp', end - 5))) end -= 1;
+    const anchor = link(text.slice(start, end));
+    if (anchor !== null) {
+      result += text.slice(copied, start) + anchor;
+      copied = end;
+    }
+    ADDRESS_START_RE.lastIndex = after;
+  }
+  return result + text.slice(copied);
+}
+
 // Inline markup over already-escaped text: code spans first (their content
 // is protected from further markup), then markdown links, bare-URL
 // autolinking, bold, and italic. Every anchor is built by the one function
@@ -285,10 +342,7 @@ export function renderInline(text: string): string {
 
   let out = escaped.replace(/`([^`]+)`/g, (_, code: string) => protect(`<code>${code}</code>`));
   out = replaceMarkdownLinks(out, anchorOrNull);
-  out = out.replace(BARE_ADDRESS_RE, (whole: string, lead: string, url: string, trail: string) => {
-    const anchor = anchorOrNull(url, url);
-    return anchor === null ? whole : `${lead}${anchor}${trail}`;
-  });
+  out = replaceBareAddresses(out, address => anchorOrNull(address, address));
   out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   out = out.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
   out = restore(out);

@@ -3,6 +3,7 @@ import { JSDOM } from 'jsdom';
 import { renderInline, renderMarkdown } from './render-markdown.ts';
 import { renderInChild } from './render-markdown.child-process.ts';
 import {
+  CHARACTER_REFERENCE_CASES,
   COMPOSITION_FRAGMENTS,
   COMPOSITION_FRAMES,
   LINK_TARGET_CASES,
@@ -103,6 +104,21 @@ describe('markdown renderer - constructs written inside one another', { tags: ['
     expect(linkFaults(page)).toEqual([]);
     // One link per block the text was placed in, each the inner file link.
     expect(anchorsOf(body)).toEqual(Array.from({ length: 6 }, () => ({ href: 'onmouseover=nothing.md', text: 'label' })));
+  });
+});
+
+describe('markdown renderer - addresses beside characters it escapes', { tags: ['unit'] }, () => {
+  for (const testCase of assertNonEmpty(CHARACTER_REFERENCE_CASES, 'character-reference cases')) {
+    it(`RenderInline_Given${pascal(testCase.name)}_GivesTheReaderTheRecordedAnchorsAndText`, () => {
+      expectKnownAnswer(testCase);
+    });
+  }
+
+  it('RenderInline_GivenAnAddressFollowedByAClosingAngleBracket_LeavesTheWholeReferenceInTheTextAfterTheLink', () => {
+    // The exact markup: the link ends before the reference, and the reference
+    // is whole, with no semicolon left on its own.
+    expect(renderInline('Write to http://one.example> today.'))
+      .toBe('Write to <a href="http://one.example">http://one.example</a>&gt; today.');
   });
 });
 
