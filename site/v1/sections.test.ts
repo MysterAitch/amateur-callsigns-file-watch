@@ -461,7 +461,15 @@ describe('v1 home - the lookup beside the files', { tags: ['ui'] }, () => {
 
   it('Files_NewestWholeRegister_IsNamedWithItsCallsignCount', () => {
     expect(norm(filesOf(withLanes()).querySelector('.files-newest')?.textContent))
-      .toBe('Newest list: Ofcom open data, 2026-06-23, with 158,318 callsigns.');
+      .toBe('Newest list: 23 June 2026, with 158,318 callsigns.');
+  });
+
+  it.each([
+    ['a date only to the month', '2027-04', 'April 2027'],
+    ['a value that is no date', 'spring', 'spring'],
+  ])('Files_WhenTheNewestRegisterCarries_%s_StatesItToThePrecisionItHas', (_what, vintage, worded) => {
+    const files = filesOf({ ...(withLanes() as object), latestRegister: { vintage, records: 12 } });
+    expect(norm(files.querySelector('.files-newest')?.textContent)).toBe(`Newest list: ${worded}, with 12 callsigns.`);
   });
 
   it('Files_WhenTheManifestNamesNoRegister_SaysNothingAboutANewestList', () => {
@@ -556,24 +564,37 @@ describe('v1 home script over the stamped baseline', { tags: ['ui'] }, () => {
   it('HomeScript_BeforeTheManifestArrives_KeepsTheStampedFiguresRatherThanItsDefaults', () => {
     const root = stampedRoot();
     renderHomeOverBaseline(root, defaultHomeModel());
-    expect(filesText(root)).toContain('Newest list: Ofcom open data, 2027-03-16, with 4,323 callsigns.');
+    expect(filesText(root)).toContain('Newest list: 16 March 2027, with 4,323 callsigns.');
     expect(filesText(root)).toContain('How to get all 7 files');
     expect(root.querySelectorAll('section[data-section="files"] tbody tr')).toHaveLength(2);
     expect(filesText(root)).not.toContain(`${defaultHomeModel().facts.count} files`);
     expect(sectionIds(root)).toEqual([...HOME_SECTION_ORDER]);
   });
 
-  it('HomeScript_WhenTheManifestNeverArrives_LeavesTheStampedFiguresStanding', () => {
-    // home.js re-mounts only on a manifest that loads and parses; a failed
-    // fetch or a refused manifest leaves the page as renderHomeOverBaseline
-    // left it. The refused manifest here is one whose counts do not add up.
+  it('HomeScript_WhenAnOlderManifestArrivesThatDoesNotCountFilesByRoute_LeavesTheServedTableStanding', () => {
+    // A copy of the manifest cached from the deploy before the page gained its
+    // table: it parses, and knows less than the page already says. Its own
+    // figures (three files, 99 callsigns) must not replace the served ones.
     const root = stampedRoot();
     renderHomeOverBaseline(root, defaultHomeModel());
     const before = root.innerHTML;
-    const refused = parseHoldings({ ...stampedHoldings(), count: 8 });
-    expect(refused).toBeNull();
+    const older = parseHoldings({ ...holdingsFixture(), count: 3, latestRegister: { vintage: '2026-06-23', records: 99 } });
+    if (older === null) throw new Error('the older manifest did not parse');
+    expect(older.lanes).toBeNull();
+    remountManifestSections(root, enhanceHomeModel(defaultHomeModel(), older));
     expect(root.innerHTML).toBe(before);
-    expect(filesText(root)).toContain('4,323');
+    expect(root.querySelectorAll('section[data-section="files"] tbody tr')).toHaveLength(2);
+  });
+
+  it('HomeScript_WhenAnOlderManifestArrivesOverAPageWithNoTable_RedrawsFromIt', () => {
+    // The other side of the rule above: with no table on the page there is
+    // nothing the older manifest knows less than, so its figures are used.
+    const root = document.createElement('div');
+    renderHomeOverBaseline(root, defaultHomeModel());
+    const older = parseHoldings({ ...holdingsFixture(), count: 3 });
+    if (older === null) throw new Error('the older manifest did not parse');
+    remountManifestSections(root, enhanceHomeModel(defaultHomeModel(), older));
+    expect(filesText(root)).toContain('3 files, 2013 to 2026.');
   });
 
   it('HomeScript_OverAPageWithNoStampedSections_RendersItsDefaults', () => {
@@ -590,7 +611,7 @@ describe('v1 home script over the stamped baseline', { tags: ['ui'] }, () => {
     newer.lanes = [{ lane: 'open-data', count: 6, firstYear: 2019, lastYear: 2027 }, { lane: 'foi', count: 2, firstYear: 2011, lastYear: 2015 }];
     newer.publications = [{ vintage: '2027-09-19', kind: 'register-snapshot', letter: 'R', title: 'Ofcom open data, 2027-09-19', rows: 5000, latest: true }];
     remountManifestSections(root, enhanceHomeModel(defaultHomeModel(), newer));
-    expect(filesText(root)).toContain('Newest list: Ofcom open data, 2027-09-19, with 5,000 callsigns.');
+    expect(filesText(root)).toContain('Newest list: 19 September 2027, with 5,000 callsigns.');
     expect(filesText(root)).toContain('How to get all 8 files');
     expect(filesText(root)).not.toContain('4,323');
     expect(root.querySelectorAll('section[data-section="files"]')).toHaveLength(1);

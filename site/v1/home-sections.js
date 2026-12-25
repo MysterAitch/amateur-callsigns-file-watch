@@ -34,13 +34,12 @@ const link = (href, label, cls = null) => el('a', { class: cls || null, href }, 
 // and the site-bar chip cannot split — one figure, authored once and stamped at
 // build time. The remaining figures (the 1903 history horizon, the latest-
 // register callsign total, the ISO/month rendering of the newest date) are
-// hand-authored CONSTANTS. Every one but the 1903 horizon is a default that the
-// deploy replaces in the served page (see staticHomeModel in
-// src/ci/build-v1-home-static.ts for when it refuses instead), and that the
-// script does not draw over the served page (renderHomeOverBaseline). One path
-// still reaches them: a manifest that parses but names no register (an older
-// cached copy) re-mounts the sections with the default callsign total, though
-// its unit then names the register it came from.
+// hand-authored CONSTANTS. The page itself states only the count and the two
+// held-run years from here, and only until a manifest arrives: the deploy
+// replaces them in the served page (see staticHomeModel in
+// src/ci/build-v1-home-static.ts for when it refuses instead), and the script
+// does not draw over the served page (renderHomeOverBaseline). The rest feed
+// the registered sections that are on no page (see HOME_SECTION_REGISTRY).
 // Citations:
 //  - 1903: the earliest dated allocation the record holds
 //    (reports/sequence-analytics.md, "Dated allocations 1903-05-03 → …"), pinned
@@ -110,7 +109,7 @@ const GROUNDED_ARCHIVE = {
  * @property {number} firstYear
  * @property {number} lastYear
  * @property {HoldingLane[] | null} lanes   the files by route; null where that is not known (the script's defaults, or a manifest built before routes were counted)
- * @property {{ title: string, records: number } | null} newest   the newest whole register and its callsign count; null where the manifest names none
+ * @property {{ date: string, records: number } | null} newest   the newest whole register's date, as the page words it, and its callsign count; null where the manifest names none
  */
 /**
  * @typedef {object} HomeModel
@@ -311,10 +310,6 @@ export function enhanceHomeModel(base, holdings) {
   const fromTheRecord = register === null
     ? base.fromTheRecord
     : [newestRegisterFact(register.vintage, register.records), ...base.fromTheRecord.slice(1)];
-  // The newest whole register is named by its title, which the publication the
-  // build flagged carries. A manifest whose flagged publication is not the
-  // register it names cannot say which file that is, so the line is left out.
-  const newestTitle = holdings.publications.find((p) => p.latest && p.vintage === register?.vintage)?.title;
   return {
     ...base,
     files: {
@@ -322,7 +317,14 @@ export function enhanceHomeModel(base, holdings) {
       firstYear: heldStartYear,
       lastYear: latestYear,
       lanes: holdings.lanes ?? null,
-      newest: register !== null && newestTitle !== undefined ? { title: newestTitle, records: register.records } : null,
+      // The newest whole register is named by its date, in words. A date that
+      // cannot be put in words (a month only, or a value that is no date) is
+      // stated to the precision it has, and failing that as written, rather
+      // than dropped: it is the manifest's value, and the page adds none.
+      newest: register === null ? null : {
+        date: humaniseIsoDate(register.vintage) ?? humaniseIsoMonth(register.vintage) ?? register.vintage,
+        records: register.records,
+      },
     },
     facts: { date: latestLabel, count: holdings.count },
     glance,
@@ -671,7 +673,7 @@ function mountFiles(host, model) {
   }
   if (files.newest !== null) {
     host.appendChild(el('p', { class: 'files-newest' },
-      fillTemplate(copy.filesNewest, { title: files.newest.title, records: files.newest.records.toLocaleString('en-GB') })));
+      fillTemplate(copy.filesNewest, { date: files.newest.date, records: files.newest.records.toLocaleString('en-GB') })));
   }
   const all = el('p', { class: 'files-all' });
   all.appendChild(link('how-to-get-the-raw-data.html', fillTemplate(copy.filesAll, { count: files.count.toLocaleString('en-GB') })));
@@ -1151,6 +1153,10 @@ export function remountManifestSections(root, model) {
   for (const id of MANIFEST_DERIVED_SECTIONS) {
     const section = root.querySelector(`section[data-section="${id}"]`);
     if (section === null) continue;
+    // A manifest that does not count the files by route was built before the
+    // page that carries a table of them (a copy cached from the deploy
+    // before), so it knows less than what is on the page: the page stands.
+    if (id === 'files' && model.files.lanes === null && section.querySelector('table') !== null) continue;
     section.textContent = '';
     HOME_SECTION_REGISTRY[id].mount(/** @type {HTMLElement} */ (section), model);
   }

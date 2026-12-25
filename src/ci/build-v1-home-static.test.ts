@@ -39,7 +39,7 @@ type Dataset = { lane: 'open-data' | 'foi'; vintage: string | null; title: strin
 // start year would show); the newest register holds 4,321 keyable rows and 2
 // unkeyable ones, so 4,323 records.
 // Known answers: published lists 2, 2019 to 2027; released on request 1, 2011;
-// newest list "Ofcom open data, 2027-03-16" with 4,323 callsigns; 3 files.
+// newest list 16 March 2027 with 4,323 callsigns; 3 files.
 const MARCH_2027: Dataset[] = [
   { lane: 'foi', vintage: '2011-09-06', title: 'available pool', classes: ['available-pool'], rows: 100 },
   { lane: 'open-data', vintage: '2019-05-01', title: 'Ofcom open data, 2019-05-01', classes: ['register-snapshot'], rows: 5000 },
@@ -51,8 +51,8 @@ const MARCH_2027_ROWS = [
 ];
 
 // A newer register arriving after MARCH_2027. Known answers: published lists
-// 3, 2019 to 2027; released on request 1, 2011; newest list "Ofcom open data,
-// 2027-09-19" with 5,000 callsigns; 4 files.
+// 3, 2019 to 2027; released on request 1, 2011; newest list 19 September
+// 2027 with 5,000 callsigns; 4 files.
 const SEPTEMBER_2027: Dataset[] = [
   ...MARCH_2027,
   { lane: 'open-data', vintage: '2027-09-19', title: 'Ofcom open data, 2027-09-19', classes: ['register-snapshot'], rows: 5000 },
@@ -78,7 +78,7 @@ const MAY_2027_NOT_A_REGISTER: Dataset[] = [
 
 // The figures the committed page and the page's script defaults carry. None of
 // them may survive a stamp from a manifest that says otherwise.
-const HAND_WRITTEN_DEFAULTS = ['158,318', '2026-06-23', '65 files', 'all 65', '2013'];
+const HAND_WRITTEN_DEFAULTS = ['158,318', '2026-06-23', '23 June 2026', '65 files', 'all 65', '2013'];
 
 function holdingsOf(datasets: Dataset[]): ReturnType<typeof homeHoldings> {
   return homeHoldings(datasets, [{ prefix: 'M9', introduced: '2026-01', notes: 'Introduced January 2026.' }]);
@@ -126,7 +126,7 @@ describe('build-v1-home-static - the home page served with no script', { tags: [
     buildV1HomeStatic(dir);
     const doc = served(dir);
     expect(fileRows(doc)).toEqual(MARCH_2027_ROWS);
-    expect(newestList(doc)).toBe('Newest list: Ofcom open data, 2027-03-16, with 4,323 callsigns.');
+    expect(newestList(doc)).toBe('Newest list: 16 March 2027, with 4,323 callsigns.');
     expect(allFiles(doc)).toBe('How to get all 3 files');
   });
 
@@ -138,7 +138,7 @@ describe('build-v1-home-static - the home page served with no script', { tags: [
       ['Ofcom’s published lists', '2', '2019 to 2027'],
       ['Released on request (Freedom of Information)', '2', '2011 to 2027'],
     ]);
-    expect(newestList(doc)).toBe('Newest list: Ofcom open data, 2027-03-16, with 4,323 callsigns.');
+    expect(newestList(doc)).toBe('Newest list: 16 March 2027, with 4,323 callsigns.');
     expect(allFiles(doc)).toBe('How to get all 4 files');
   });
 
@@ -146,7 +146,7 @@ describe('build-v1-home-static - the home page served with no script', { tags: [
     const dir = scaffold(holdingsJson(MAY_2027_NOT_A_REGISTER));
     buildV1HomeStatic(dir);
     const doc = served(dir);
-    expect(newestList(doc)).toBe('Newest list: Ofcom open data, 2027-03-16, with 4,323 callsigns.');
+    expect(newestList(doc)).toBe('Newest list: 16 March 2027, with 4,323 callsigns.');
     expect(norm(doc.querySelector(FILES)?.textContent)).not.toContain('2027-05-02');
   });
 
@@ -208,7 +208,7 @@ describe('build-v1-home-static - publications arriving and edge cases', { tags: 
       ['Ofcom’s published lists', '3', '2019 to 2027'],
       ['Released on request (Freedom of Information)', '1', '2011'],
     ]);
-    expect(newestList(doc)).toBe('Newest list: Ofcom open data, 2027-09-19, with 5,000 callsigns.');
+    expect(newestList(doc)).toBe('Newest list: 19 September 2027, with 5,000 callsigns.');
     expect(allFiles(doc)).toBe('How to get all 4 files');
     const text = norm(doc.body.textContent);
     expect(text).not.toContain('4,323');
@@ -243,20 +243,8 @@ describe('build-v1-home-static - publications arriving and edge cases', { tags: 
     const dir = scaffold(holdingsJson(empty));
     buildV1HomeStatic(dir);
     const doc = served(dir);
-    expect(newestList(doc)).toBe('Newest list: Ofcom open data, 2019-05-01, with 5,000 callsigns.');
+    expect(newestList(doc)).toBe('Newest list: 1 May 2019, with 5,000 callsigns.');
     expect(fileRows(doc)).toEqual(MARCH_2027_ROWS);
-  });
-
-  it('HomePage_WhenAFileTitleCarriesMarkup_StatesItAsTextAndBuildsNoElementFromIt', () => {
-    // A title is the publisher's text. The payload is an element that would
-    // run a script if the page ever built markup from it.
-    const hostile = '<img src=x onerror=alert(1)>';
-    const datasets = MARCH_2027.map(d => (d.vintage === '2027-03-16' ? { ...d, title: hostile } : d));
-    const dir = scaffold(holdingsJson(datasets));
-    buildV1HomeStatic(dir);
-    const doc = served(dir);
-    expect(newestList(doc)).toBe(`Newest list: ${hostile}, with 4,323 callsigns.`);
-    expect(doc.querySelector(`${FILES} img`)).toBeNull();
   });
 
   it('HomeSectionHtml_ForEveryStampedSection_ReparsesToTheTreeTheRenderBuilt', () => {
@@ -300,10 +288,11 @@ describe('build-v1-home-static - refusing to ship a lesser baseline', { tags: ['
     expect(() => buildV1HomeStatic(scaffold(older))).toThrow(/route they came by/);
   });
 
-  it('BuildV1HomeStatic_WhenNoPublicationIsFlaggedAsTheRegisterNamed_FailsNamingThatRegister', () => {
-    const manifest = holdingsOf(MARCH_2027);
-    const unflagged = { ...manifest, publications: manifest.publications.map(p => ({ ...p, latest: false })) };
-    expect(() => buildV1HomeStatic(scaffold(JSON.stringify(unflagged)))).toThrow(/2027-03-16/);
+  it('BuildV1HomeStatic_WhenTheNewestRegistersDateCannotBePutInWords_FailsRatherThanStateItAsWritten', () => {
+    // A month 13 passes a digits-only date pattern, but no month name exists
+    // for it, and the script would state the value as written.
+    const badDate = MARCH_2027.map(d => (d.vintage === '2027-03-16' ? { ...d, vintage: '2027-13-16' } : d));
+    expect(() => buildV1HomeStatic(scaffold(holdingsJson(badDate)))).toThrow(/2027-13-16/);
   });
 
   it('BuildV1HomeStatic_WhenThePageHasLostItsMarkers_FailsTheBuild', () => {

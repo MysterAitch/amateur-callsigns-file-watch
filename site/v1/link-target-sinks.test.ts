@@ -227,9 +227,7 @@ describe('v1 home page - what can reach a link target', { tags: ['ui'] }, () => 
         latestDateIso: value,
         latestRegister: { vintage: value, records: 7 },
         publications: [
-          // Flagged as the register the manifest names, so its title is the
-          // one the files section states.
-          { vintage: value, kind: value, letter: value, title: value, rows: 1, latest: true },
+          { vintage: value, kind: value, letter: value, title: value, rows: 1, latest: false },
           { vintage: '2026-06-23', kind: 'register-snapshot', letter: value, title: value, rows: 2, latest: true },
         ],
         lanes: [{ lane: 'open-data', count: 1, firstYear: 2013, lastYear: 2026 }, { lane: 'foi', count: 1, firstYear: 2026, lastYear: 2026 }],
@@ -241,7 +239,8 @@ describe('v1 home page - what can reach a link target', { tags: ['ui'] }, () => 
       if (holdings === null) continue;
       parsedManifests += 1;
       const home = renderedHome(enhanceHomeModel(defaultHomeModel(), holdings));
-      // The hostile title did reach the page, as the words of a sentence.
+      // The hostile value did reach the page, as the register's date stated
+      // as written in the words of a sentence.
       expect(home.querySelector('.files-newest')?.textContent, name).toContain(value);
       expect(home.querySelectorAll('.files-newest *'), name).toHaveLength(0);
       const targets = targetsOf(home);

@@ -59,7 +59,7 @@ export const V1_COPY = {
     filesYearSpan: '{first} to {last}',
     filesNoYears: 'none',
     filesTotal: '{count} files, {first} to {last}.',
-    filesNewest: 'Newest list: {title}, with {records} callsigns.',
+    filesNewest: 'Newest list: {date}, with {records} callsigns.',
     filesAll: 'How to get all {count} files',
     lookupHint: 'Resolved in-browser from a single small fetch – latest register state, parsed anatomy, and every sighting across the archive.',
     trust: 'Every value is a projection of an archived publication – copied straight from one dated file, never merged or reinterpreted; every claim traces to the source byte that asserts it. Nothing is independently verified – and disagreeing sources are both kept, unresolved.',

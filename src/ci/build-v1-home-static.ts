@@ -35,6 +35,8 @@ import { serialise, setBuildDocument, renderDocument } from '../../site/v1/el.js
 import {
   defaultHomeModel,
   enhanceHomeModel,
+  humaniseIsoDate,
+  humaniseIsoMonth,
   parseHoldings,
   HOME_SECTION_REGISTRY,
   MANIFEST_DERIVED_SECTIONS,
@@ -72,24 +74,25 @@ export const STAMPED_HOME_SECTIONS: readonly string[] = MANIFEST_DERIVED_SECTION
  * place that can still say why. Each check asks the question the section's own
  * fallback asks, never a stricter or looser one:
  *   - no register snapshot named: there is no newest list to state;
- *   - files not counted by route: there is no table to draw;
- *   - the flagged publication is not the register named: the newest list has
- *     no title to go by.
- * Two refusals were retired with the sections they guarded (a newest date the
- * page could not state, and a held run with no years): the page no longer
- * states either, and a gate left asking a question its page does not is a
- * build that fails for nothing a reader would see.
+ *   - the register's date cannot be put in words to the day or the month: the
+ *     page would state it as written, whatever it was;
+ *   - files not counted by route: there is no table to draw.
+ * One refusal was retired with the sections it guarded (a held run with no
+ * years): the page no longer states a span of its own, and a gate left asking
+ * a question its page does not is a build that fails for nothing a reader
+ * would see.
  */
 export function staticHomeModel(holdings: HomeHoldings, where: string): HomeModel {
   if (holdings.latestRegister === null || holdings.latestRegister === undefined) {
     throw new Error(`build-v1-home-static: ${where} names no register snapshot, so the page could not state its newest list - refusing to stamp it`);
   }
+  const registerDate = holdings.latestRegister.vintage;
+  if (humaniseIsoDate(registerDate) === null && humaniseIsoMonth(registerDate) === null) {
+    throw new Error(`build-v1-home-static: ${where} dates its newest register "${registerDate}", which the page cannot put in words - refusing to stamp it as written`);
+  }
   const model = enhanceHomeModel(defaultHomeModel(), holdings);
   if (model.files.lanes === null) {
     throw new Error(`build-v1-home-static: ${where} does not count the files by the route they came by, so the page would be served without its table of files - refusing to stamp it`);
-  }
-  if (model.files.newest === null) {
-    throw new Error(`build-v1-home-static: ${where} flags no publication as the register it names (${holdings.latestRegister.vintage}), so the page could not name its newest list - refusing to stamp it`);
   }
   return model;
 }
@@ -139,7 +142,7 @@ export function buildV1HomeStatic(siteRoot: string): { sections: string[]; newes
     html = stamped.html;
   }
   fs.writeFileSync(target, html);
-  return { sections: [...STAMPED_HOME_SECTIONS], newest: model.files.newest?.title ?? '(none named)' };
+  return { sections: [...STAMPED_HOME_SECTIONS], newest: model.files.newest?.date ?? '(none named)' };
 }
 
 if (import.meta.main) {
