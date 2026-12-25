@@ -94,6 +94,27 @@ function allocateHeadingId(text: string, seen: Map<string, number>): string {
   return count === 0 ? base : `${base}-${count}`;
 }
 
+// ---- Protected spans ----
+// A finished span (a code span, an anchor) is taken out of the working text
+// and a mark left in its place - the sentinel, the span's index, the sentinel
+// - so later passes cannot read markup as text. The scheme is safe only if a
+// mark can be written by nothing but this module, and it once could be
+// written by the input: text holding the sentinel forged a mark, so an
+// in-range index spliced another span's markup in where the author wrote
+// none, an out-of-range one printed the word "undefined", and a sentinel
+// that completed no mark kept a restore-until-none-left loop running for
+// ever (issue #1204). Hence, at both exported entry points, the sentinel is
+// replaced in the input before anything else happens. U+FFFD is what an HTML
+// parser itself makes of a NUL in most places, and unlike deleting the
+// character it leaves the reader a visible sign that something was there.
+const SENTINEL = '\u0000';
+const SENTINEL_IN_INPUT_BECOMES = '\uFFFD';
+const MARK_RE = /\u0000(\d+)\u0000/g;
+
+function withoutSentinel(text: string): string {
+  return text.replaceAll(SENTINEL, SENTINEL_IN_INPUT_BECOMES);
+}
+
 // Inline markup over already-escaped text: code spans first (their content
 // is protected from further markup), then markdown links, bold, italic,
 // and finally bare-URL autolinking (which must not touch the hrefs the
@@ -101,7 +122,7 @@ function allocateHeadingId(text: string, seen: Map<string, number>): string {
 // Exported for single-line markdown-bearing strings (flag-registry
 // meanings on entry pages rendered their ** and backticks literally).
 export function renderInline(text: string): string {
-  const escaped = escapeHtml(text)
+  const escaped = escapeHtml(withoutSentinel(text))
     // Allow back through the two safe, attribute-less inline tags our generated
     // reports use inside table cells — a count with a de-emphasised delta, e.g.
     // `152084<br><small>-6234 (-3.9%)</small>` — so they render rather than
@@ -117,11 +138,22 @@ export function renderInline(text: string): string {
     // (issue #742) - see SPARKLINE_DETAILS_RE above for the allowlist rationale.
     .replace(SPARKLINE_DETAILS_RE, (_, pairs: string) =>
       `<details><summary>${SPARKLINE_DISCLOSURE_SUMMARY}</summary>${pairs}</details>`);
-  const protectedSpans: string[] = [];
-  const protect = (htmlSpan: string): string => {
-    protectedSpans.push(htmlSpan);
-    return `\u0000${protectedSpans.length - 1}\u0000`;
+  const spans: string[] = [];
+  const protect = (html: string): string => {
+    spans.push(html);
+    return `${SENTINEL}${spans.length - 1}${SENTINEL}`;
   };
+  // Only this function wrote the marks, so an index with no span behind it
+  // means the scheme itself is broken; stopping says so, where carrying on
+  // would publish a page with a hole in it.
+  const spanAt = (index: string): string => {
+    const span = spans.at(Number(index));
+    if (span === undefined) throw new Error(`markdown renderer: protected-span mark ${index} names no span (${spans.length} held)`);
+    return span;
+  };
+  // One pass, no loop: a span is stored with its own marks already restored,
+  // so restoring never uncovers another mark.
+  const restore = (marked: string): string => marked.replace(MARK_RE, (_, index: string) => spanAt(index));
   let out = escaped.replace(/`([^`]+)`/g, (_, code: string) => protect(`<code>${code}</code>`));
   // Absolute http(s) links, relative ./ ../ paths (sibling-entry links
   // resolve identically from the rendered page's location), in-page
@@ -129,24 +161,22 @@ export function renderInline(text: string): string {
   // the crawl fails the build on a dangling one), and bare relative file
   // links with known extensions.
   out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|\.{1,2}\/[^)\s]*|#[^)\s]*|[^)\s]+\.(?:md|html|csv|json|pdf|xlsx|zip)[^)\s]*)\)/g,
-    (_, label: string, href: string) => protect(`<a href="${href}">${label}</a>`));
+    (_, label: string, href: string) => protect(`<a href="${restore(href)}">${restore(label)}</a>`));
   // Bare URLs autolink (correspondence tables carry witness URLs as plain
   // text). Trailing sentence punctuation stays outside the link.
   out = out.replace(/(^|[\s(])(https?:\/\/[^\s<>")]+?)([.,;:)]*)(?=$|\s)/g,
-    (_, lead: string, url: string, trail: string) => `${lead}${protect(`<a href="${url}">${url}</a>`)}${trail}`);
+    (_, lead: string, url: string, trail: string) => `${lead}${protect(`<a href="${restore(url)}">${restore(url)}</a>`)}${trail}`);
   out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   out = out.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
-  // Restore until stable: protected spans nest (code inside link text).
-  while (out.includes('\u0000')) {
-    out = out.replace(/\u0000(\d+)\u0000/g, (_, index: string) => protectedSpans[Number(index)]);
-  }
+  out = restore(out);
+  if (out.includes(SENTINEL)) throw new Error('markdown renderer: a protected-span mark was left unrestored');
   return out;
 }
 
 const TABLE_SEPARATOR_RE = /^\|[\s:|-]+\|$/;
 
 export function renderMarkdown(markdown: string): string {
-  const lines = markdown.split(/\r?\n/);
+  const lines = withoutSentinel(markdown).split(/\r?\n/);
   const html: string[] = [];
   // Logical-text accumulators: rendered on flush, never per physical line.
   let paragraph: string[] = [];
