@@ -51,11 +51,49 @@ describe('finding the callsign column of a publication', { tags: ['unit'] }, () 
     expect(resolve(file({ [title]: callsign, Status: status }))).toEqual({ column: title, identifiedBy: 'title' });
   });
 
-  it('CallsignColumn_WhenTheTitleIsKnownAndAnotherColumnAlsoHoldsCallsigns_IsTheTitledOne', () => {
-    // The bound of the value check: one known title settles it, and the other
-    // columns are not read.
-    expect(resolve(file({ Callsign: callsign, Previous_Callsign__c: otherCallsign, Status: status })))
-      .toEqual({ column: 'Callsign', identifiedBy: 'title' });
+  it.each([
+    ['every record', (i: number): string => otherCallsign(i)],
+    ['half the records', (i: number): string => (i % 2 === 0 ? otherCallsign(i) : '')],
+    ['one record in eight', (i: number): string => (i === 3 ? 'G3ZZZ' : '')],
+  ])('CallsignColumn_WhenTheTitleIsKnownAndAnotherColumnHoldsCallsignsIn %s_IsRefused', (_share, previous) => {
+    // A known title does not settle it by itself. A file with a second column
+    // populated by callsigns is a new shape, and taking the titled column for
+    // the key was a guess: such a file was once archived as an ordinary
+    // publication with one column added.
+    const err = refusal(file({ Callsign: callsign, 'Previous callsign': previous, Status: status }));
+    expect(err.reason).toBe('several');
+    expect(err.message).toMatch(/2 columns hold values shaped like callsigns/);
+  });
+
+  it('CallsignColumn_WhenTheTitledColumnHoldsSomethingElseAndAnotherHoldsTheCallsigns_IsRefused', () => {
+    // A title is the publisher's claim about a column, and the values are what
+    // records are matched on. Trusting the title here reported 1 added and 4
+    // removed for four unchanged records.
+    const err = refusal(file({ Callsign: product, Reference: callsign, Status: status }));
+    expect(err.reason).toBe('none');
+    expect(err.message).toMatch(/the column titled as the callsign column holds values shaped like callsigns in 0 of 8 records/);
+  });
+
+  it('CallsignColumn_WhenTheTitledColumnHoldsNoCallsignsAndNoOtherDoesEither_IsRefused', () => {
+    const err = refusal(file({ Callsign: product, Status: status }));
+    expect(err.reason).toBe('none');
+  });
+
+  it('CallsignColumn_WhenTwoColumnsCarryTheSameKnownTitle_IsRefusedFromTheHeaderAsPublished', () => {
+    // Read into records, two columns of one name collapse into the last, so
+    // the records show one titled column and nothing amiss: 4 added and 4
+    // removed were reported for four unchanged records. The header as
+    // published still shows both.
+    const records = file({ Callsign: otherCallsign, Status: status });
+    const outcome = ((): unknown => {
+      try {
+        return resolveCallsignColumn(Object.keys(records[0]), records, ['Callsign', 'Callsign', 'Status']);
+      } catch (err) {
+        return err;
+      }
+    })();
+    expect(outcome).toBeInstanceOf(CallsignColumnUndetermined);
+    expect(outcome).toMatchObject({ reason: 'several', message: expect.stringMatching(/2 columns have a title known to mean callsign/) as unknown });
   });
 
   it('CallsignColumn_WhenTheTitleIsUnknownAndOneColumnHoldsCallsigns_IsFoundByItsValues', () => {

@@ -6,7 +6,7 @@ import { comparisonToShow } from '../../ci/publication-comparison.ts';
 import { buildDiffSummary, listArchiveKeys } from '../../shared/archive.ts';
 import { loadJsonFile, type ArchiveMeta } from '../../shared/utils.ts';
 import { assertNonEmpty } from '../../testing/non-vacuity.ts';
-import { resolveCallsignColumn } from './callsign-column.ts';
+import { CallsignColumnUndetermined, resolveCallsignColumn } from './callsign-column.ts';
 import { callsignColumnFor, callsignColumnsByTitle } from './normalise.ts';
 
 // The comparison between publications, held to known answers on the archived
@@ -129,6 +129,36 @@ describe('publication comparison - archived publications', { tags: ['data-validi
     const untitled = hidden(records, column);
     expect(resolveCallsignColumn(Object.keys(untitled[0]), untitled)).toEqual({ column: 'Hidden', identifiedBy: 'values' });
   });
+
+  it.each([
+    ['1 record in 100', 100],
+    ['every second record', 2],
+    ['every record', 1],
+  ])('CallsignColumn_OfDecember2026WithAPreviousCallsignColumnFilledFor %s_IsRefused', (_share, every) => {
+    // The real file, with the column the owner named as the case to stop on.
+    const withPrevious = december.map((record, i) => ({ ...record, 'Previous callsign': i % every === 0 ? december[(i + 1) % december.length].Callsign : '' }));
+    const outcome = ((): unknown => {
+      try {
+        return resolveCallsignColumn(Object.keys(withPrevious[0]), withPrevious);
+      } catch (err) {
+        return err;
+      }
+    })();
+    expect(outcome).toBeInstanceOf(CallsignColumnUndetermined);
+    expect(outcome).toMatchObject({ reason: 'several' });
+  });
+
+  it('CallsignColumn_OfEveryArchivedRawFile_IsTheOnlyColumnHoldingAnyCallsignShapedValue', () => {
+    // The margin the refusal rests on, held on the files themselves: a second
+    // column with ONE callsign-shaped value refuses a publication, and no
+    // archived file has one. Each must therefore resolve, and by its title.
+    const keys = assertNonEmpty(listArchiveKeys().filter(key => fs.existsSync(path.join(REPO_ROOT, 'archive', key, 'raw.csv'))), 'archived raw files');
+    expect(keys.length).toBeGreaterThanOrEqual(10);
+    for (const key of keys) {
+      const records = rawRecords(key);
+      expect(resolveCallsignColumn(Object.keys(records[0]), records).identifiedBy, key).toBe('title');
+    }
+  }, 300_000);
 
   it('CallsignColumn_OfEveryArchivedPublication_IsKnownByExactlyOneTitle', async () => {
     // From each entry's recorded header, so no file is parsed. An entry kept

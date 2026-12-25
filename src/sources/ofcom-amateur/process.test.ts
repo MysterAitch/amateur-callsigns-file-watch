@@ -162,6 +162,42 @@ describe('intake of a publication whose columns differ from the previous one', {
     await expectKeptAndNothingArchived([PREVIOUS_KEY], 'several');
   });
 
+  // Known answer for each of the next three: the same four records as the
+  // previous publication, so nothing added and nothing removed - and each was
+  // once archived with other figures, on a guess at the callsign column.
+  it('Intake_WhenAKnownTitleSitsBesideASecondColumnPopulatedByCallsigns_KeepsTheBytesAndArchivesNothing', async () => {
+    stage([
+      'Callsign,Previous callsign,Product__c,Status',
+      'G0AAA,G0BBB,Full,Allocated',
+      'G0BBB,,Full,Allocated',
+      'G0CCC,,Full,Allocated',
+      'G0DDD,,Full,Allocated',
+    ]);
+    await expectKeptAndNothingArchived([PREVIOUS_KEY], 'several');
+  });
+
+  it('Intake_WhenTheTitledColumnHoldsLicenceClassesAndAnotherHoldsTheCallsigns_KeepsTheBytesAndArchivesNothing', async () => {
+    stage([
+      'Callsign,Reference,Status',
+      'Full,G0AAA,Allocated',
+      'Full,G0BBB,Allocated',
+      'Full,G0CCC,Allocated',
+      'Full,G0DDD,Allocated',
+    ]);
+    await expectKeptAndNothingArchived([PREVIOUS_KEY], 'none');
+  });
+
+  it('Intake_WhenTwoColumnsAreBothTitledCallsign_KeepsTheBytesAndArchivesNothing', async () => {
+    stage([
+      'Callsign,Callsign,Status',
+      'G0AAA,G0DDD,Allocated',
+      'G0BBB,G0CCC,Allocated',
+      'G0CCC,G0BBB,Allocated',
+      'G0DDD,G0AAA,Allocated',
+    ]);
+    await expectKeptAndNothingArchived([PREVIOUS_KEY], 'several');
+  });
+
   it('Intake_WhenNoColumnHoldsCallsigns_KeepsTheBytesAndArchivesNothing', async () => {
     stage([
       'Callsign_Reference,Status',

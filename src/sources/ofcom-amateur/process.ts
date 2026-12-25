@@ -102,9 +102,12 @@ async function processStagedCsv(downloadMetadata: CsvDownloadMetadata | null): P
   // how the column is determined, and what the fallback cost, is on
   // resolveCallsignColumn.
   const headers = Object.keys(records[0]);
+  // The header row as published: `headers` has already lost any column whose
+  // name another column repeats.
+  const [publishedHeader = headers] = parse(rawContent, { skip_empty_lines: true, to_line: 1 }) as string[][];
   let callsignColumn: CallsignColumn;
   try {
-    callsignColumn = resolveCallsignColumn(headers, records);
+    callsignColumn = resolveCallsignColumn(headers, records, publishedHeader);
   } catch (err) {
     if (!(err instanceof CallsignColumnUndetermined)) throw err;
     logger.warn(`${err.message} The publication is kept and not processed.`);

@@ -31,8 +31,8 @@ export class CallsignColumnUndetermined extends Error {
   }
 }
 
-// A column is taken for the callsign column by its values only where at least
-// this share of ALL records hold a callsign-shaped value in it. Measured on
+// A column is taken for the callsign column only where at least this share of
+// ALL records hold a callsign-shaped value in it, titled or not. Measured on
 // 2026-12-24 over the ten archived publications that have a raw.csv: the real
 // callsign column is callsign-shaped in 99.977% to 100% of records (the rest
 // are the publisher's own defects, a handful per file), and no other column
@@ -53,43 +53,73 @@ function isCallsignShaped(value: string, reference: ReferenceData): boolean {
 
 let referenceData: ReferenceData | undefined;
 
-// First by title, then by values.
+// The values decide, and a title only names what they show.
 //
-// One recognised title settles it and no value is read: that is the bound of
-// the value check, and it is what every archived publication takes. Two
-// recognised titles are refused.
+// A column is the callsign column where it is the ONE column holding any
+// callsign-shaped value at all, and holds them in nearly every record
+// (MINIMUM_SHARE_OF_RECORDS). Every column of every record is read, whatever
+// the titles say. Where that column has a known title it is "identified by
+// title"; where no column has one, "by values", which is worth telling a
+// person.
 //
-// With no recognised title, a column is accepted only where it is the ONE
-// column holding any callsign-shaped value at all, and holds them in nearly
-// every record. A second column with even one such value is refused: a
-// "previous callsign" column filled for a few records is populated by callsigns
-// all the same, and nothing here can say which of the two is the key. Strict on
-// purpose, since no archived file has a stray one; loosen on evidence.
-export function resolveCallsignColumn(headers: readonly string[], records: ReadonlyArray<Record<string, string>>): CallsignColumn {
-  const titled = callsignColumnsByTitle(headers);
-  if (titled.length === 1) return { column: titled[0], identifiedBy: 'title' };
-  if (titled.length > 1) {
-    throw new CallsignColumnUndetermined('several', `${titled.length} columns have a title known to mean callsign, and nothing says which is the key`);
+// Refused:
+// - Two or more columns holding a callsign-shaped value, however few. A
+//   "previous callsign" column filled for one record in a hundred is populated
+//   by callsigns all the same, and nothing here can say which is the key. The
+//   threshold is a single value because no other column of any archived file
+//   holds one (publication-diff.corpus.test.ts holds that margin on the files
+//   themselves); loosen it on a real publication that a person agrees was
+//   plain and that this refused.
+// - Two or more known titles, including one title carried by two columns.
+//   Read into records, columns of one name collapse into the last, so that
+//   case shows only in `publishedHeader`: the header row as the file has it,
+//   which intake passes. Without it, such a file is seen as its last column of
+//   that name.
+// - A known title on a column that is not the one the values point to. A
+//   title is the publisher's claim, and records are matched on values.
+//
+// Each of the last three was once accepted on the title alone, with no value
+// read: a file with a known title beside a new column of callsigns was
+// archived as an ordinary publication; a titled column of licence classes
+// beside the real callsigns gave 1 added and 4 removed for four unchanged
+// records; and two columns both titled as the callsign column gave 4 added and
+// 4 removed.
+export function resolveCallsignColumn(
+  headers: readonly string[],
+  records: ReadonlyArray<Record<string, string>>,
+  publishedHeader: readonly string[] = headers,
+): CallsignColumn {
+  const titledAsPublished = callsignColumnsByTitle(publishedHeader).length;
+  if (titledAsPublished > 1) {
+    throw new CallsignColumnUndetermined('several', `${titledAsPublished} columns have a title known to mean callsign, and nothing says which is the key`);
   }
+  const [titled] = callsignColumnsByTitle(headers);
 
   referenceData ??= loadReferenceData();
   const reference = referenceData;
-  const shaped = headers
-    .map(column => ({ column, count: records.reduce((n, record) => n + (isCallsignShaped(record[column] ?? '', reference) ? 1 : 0), 0) }))
-    .filter(({ count }) => count > 0);
+  const shapedIn = (column: string): number => records.reduce((n, record) => n + (isCallsignShaped(record[column] ?? '', reference) ? 1 : 0), 0);
+  const shaped = headers.map(column => ({ column, count: shapedIn(column) })).filter(({ count }) => count > 0);
+  const known = titled === undefined ? 'no column has a known title' : 'one column has a known title';
 
   if (shaped.length > 1) {
-    throw new CallsignColumnUndetermined('several', `no column has a known title, and ${shaped.length} columns hold values shaped like callsigns`);
+    throw new CallsignColumnUndetermined('several', `${known}, and ${shaped.length} columns hold values shaped like callsigns`);
   }
-  if (shaped.length === 0) {
+  const only = shaped.at(0);
+  if (titled !== undefined && only?.column !== titled) {
+    throw new CallsignColumnUndetermined(
+      'none',
+      `the column titled as the callsign column holds values shaped like callsigns in 0 of ${records.length} records` +
+      (only === undefined ? '' : ', and one other column holds them'),
+    );
+  }
+  if (only === undefined) {
     throw new CallsignColumnUndetermined('none', 'no column has a known title, and none holds values shaped like callsigns');
   }
-  const [only] = shaped;
   if (only.count < records.length * MINIMUM_SHARE_OF_RECORDS) {
     throw new CallsignColumnUndetermined(
       'none',
-      `no column has a known title, and the one column holding values shaped like callsigns does so for only ${only.count} of ${records.length} records`,
+      `${known}, and the one column holding values shaped like callsigns does so for only ${only.count} of ${records.length} records`,
     );
   }
-  return { column: only.column, identifiedBy: 'values' };
+  return { column: only.column, identifiedBy: titled === undefined ? 'values' : 'title' };
 }
