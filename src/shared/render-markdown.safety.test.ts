@@ -1,7 +1,7 @@
-import { spawnSync } from 'node:child_process';
 import { describe, it, expect } from 'vitest';
 import { JSDOM } from 'jsdom';
 import { renderInline, renderMarkdown } from './render-markdown.ts';
+import { renderInChild } from './render-markdown.child-process.ts';
 import {
   COMPOSITION_FRAGMENTS,
   COMPOSITION_FRAMES,
@@ -53,35 +53,6 @@ function linkFaults(html: string): string[] {
     if (element.localName !== 'div' && element.hasAttribute('style')) faults.push(`a ${element.localName} carrying style`);
   }
   return faults;
-}
-
-// A render that never returns cannot be timed out from inside the process
-// that is running it, so anything that might not terminate is rendered in a
-// child process that is killed after a fixed wait. Returns the outputs, or
-// null where the child had to be killed.
-const CHILD_WAIT_MS = 30_000;
-function renderInChild(jobs: readonly { entry: 'renderInline' | 'renderMarkdown'; markdown: string }[]): string[] | null {
-  const moduleUrl = new URL('./render-markdown.ts', import.meta.url).href;
-  const script = [
-    `import { renderInline, renderMarkdown } from ${JSON.stringify(moduleUrl)};`,
-    'let input = "";',
-    'process.stdin.setEncoding("utf8");',
-    'for await (const chunk of process.stdin) input += chunk;',
-    'const out = JSON.parse(input).map(job => job.entry === "renderInline" ? renderInline(job.markdown) : renderMarkdown(job.markdown));',
-    'process.stdout.write(JSON.stringify(out));',
-  ].join('\n');
-  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', script], {
-    input: JSON.stringify(jobs),
-    encoding: 'utf8',
-    timeout: CHILD_WAIT_MS,
-  });
-  if (result.error !== undefined || result.signal !== null) return null;
-  if (result.status !== 0) throw new Error(`the child render failed: ${result.stderr}`);
-  const outputs: unknown = JSON.parse(result.stdout);
-  if (!Array.isArray(outputs) || !outputs.every((output): output is string => typeof output === 'string')) {
-    throw new Error(`the child render returned something other than a list of strings: ${result.stdout.slice(0, 200)}`);
-  }
-  return outputs;
 }
 
 function expectKnownAnswer(testCase: RendererSafetyCase): void {

@@ -47,7 +47,8 @@ function escapeHtml(text: string): string {
 // simply does not match, so a malformed/dangling span is left safely
 // escaped rather than partially unescaped into something that could break
 // the surrounding table.
-const SPARKLINE_ATTR = '[\\w\\s:;,.·-]*';
+const SPARKLINE_ATTR_CHAR = '[\\w\\s:;,.·-]';
+const SPARKLINE_ATTR = `${SPARKLINE_ATTR_CHAR}*`;
 const SPARKLINE_SPAN_RE = new RegExp(
   `&lt;span role=&quot;img&quot; aria-label=&quot;(${SPARKLINE_ATTR})&quot; title=&quot;(${SPARKLINE_ATTR})&quot;&gt;([^&<>\\n]*)&lt;/span&gt;`,
   'g',
@@ -64,9 +65,17 @@ const SPARKLINE_SPAN_RE = new RegExp(
 // runs, so they appear here as the live tag, not its escaped form). Anything
 // outside this fixed shape is left safely escaped, same rationale as the
 // span above.
+//
+// The body is ONE character of the pair text or one line break, repeated,
+// and the two cannot begin alike, so there is one way to read any body. It
+// was once a RUN of pair text or a line break, repeated: a run can be cut
+// into shorter runs in a number of ways that doubles with each character,
+// and the pattern tried them all whenever the closing tag did not follow. A
+// real disclosure from the value catalogue with one character changed never
+// returned, in a build with no time limit (issue #1204).
 const SPARKLINE_DISCLOSURE_SUMMARY = 'Per-publication counts';
 const SPARKLINE_DETAILS_RE = new RegExp(
-  `&lt;details&gt;&lt;summary&gt;${SPARKLINE_DISCLOSURE_SUMMARY}&lt;/summary&gt;((?:${SPARKLINE_ATTR}|<br>)*)&lt;/details&gt;`,
+  `&lt;details&gt;&lt;summary&gt;${SPARKLINE_DISCLOSURE_SUMMARY}&lt;/summary&gt;((?:${SPARKLINE_ATTR_CHAR}|<br>)*)&lt;/details&gt;`,
   'g',
 );
 

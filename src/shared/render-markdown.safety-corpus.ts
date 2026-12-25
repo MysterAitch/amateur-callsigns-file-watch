@@ -370,3 +370,66 @@ export const COMPOSITION_FRAMES: readonly string[] = [
   'Xhttp://one.example/',
   '`first` X `second`',
 ];
+
+// ---- Inputs written to be slow ----
+// Each shape builds its input from a number of repeats, so the same shape can
+// be timed at two sizes. The known answer is a rate of growth and not a time:
+// a renderer whose work is proportional to its input takes about
+// TIMING_GROWTH times as long on TIMING_GROWTH times the input, one that is
+// quadratic takes that squared, and TIMING_BUDGET sits between the two with
+// room for a noisy machine. A time under TIMING_FLOOR_MS is counted as the
+// floor, because below it the clock is measuring itself.
+export const TIMING_GROWTH = 8;
+export const TIMING_BUDGET = 32;
+export const TIMING_FLOOR_MS = 1;
+
+export interface TimingShape {
+  readonly name: string;
+  readonly entry: 'renderInline' | 'renderMarkdown';
+  // Repeats for the small input; the large one has TIMING_GROWTH times as many.
+  readonly repeats: number;
+  readonly build: (repeats: number) => string;
+}
+
+const DISCLOSURE_OPEN = '<details><summary>Per-publication counts</summary>';
+const DISCLOSURE_CLOSE = '</details>';
+
+// The value catalogue's sparkline disclosure, well formed and broken. The
+// pattern that recognised it once took time exponential in the length of the
+// body whenever the body did not end in the closing tag.
+export const DISCLOSURE_TIMING_SHAPES: readonly TimingShape[] = [
+  {
+    name: 'a well-formed sparkline disclosure',
+    entry: 'renderInline',
+    repeats: 400,
+    build: repeats => `${DISCLOSURE_OPEN}${'2022-05-30: 1,234<br>'.repeat(repeats)}${DISCLOSURE_CLOSE}`,
+  },
+  {
+    name: 'a sparkline disclosure opened and never closed',
+    entry: 'renderInline',
+    repeats: 400,
+    build: repeats => `${DISCLOSURE_OPEN}${'2022-05-30: 1,234 '.repeat(repeats)}`,
+  },
+  {
+    name: 'a sparkline disclosure with one character outside the allowed set before its close',
+    entry: 'renderInline',
+    repeats: 400,
+    build: repeats => `${DISCLOSURE_OPEN}${'2022-05-30: 1,234<br>'.repeat(repeats)}!${DISCLOSURE_CLOSE}`,
+  },
+  {
+    name: 'many sparkline disclosures opened and never closed',
+    entry: 'renderInline',
+    repeats: 150,
+    build: repeats => `${DISCLOSURE_OPEN}2022-05-30: 1,234 `.repeat(repeats),
+  },
+];
+
+// A short malformed disclosure with its exact output: left as escaped text.
+export const MALFORMED_DISCLOSURE = {
+  markdown: `${DISCLOSURE_OPEN}${'a'.repeat(48)}!${DISCLOSURE_CLOSE}`,
+  html: `&lt;details&gt;&lt;summary&gt;Per-publication counts&lt;/summary&gt;${'a'.repeat(48)}!&lt;/details&gt;`,
+} as const;
+
+// The character written into a real disclosure, taken from a tracked report,
+// to break it: one outside the set the disclosure's body allows.
+export const OUTSIDE_THE_DISCLOSURE_SET = '!';
