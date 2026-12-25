@@ -513,7 +513,7 @@ export const V1_COPY = {
       // One sentence, and the only prose above the charts. It carries the one
       // limit a reader must not miss - these are counts from the lists held
       // here - and leaves the rest to the folded explanation at the foot.
-      lede: 'How many licences started, were issued, or were cancelled in each year, as dated in the Ofcom lists held here.',
+      lede: 'The licences in the Ofcom lists held here, by the year each began, with the cancellation and reservation dates those lists also state.',
       // The charts, the per-year table and the readout for the record’s own
       // “as at” year are stamped into the served HTML at build time. The note
       // states what the script ADDS – never that the figures are waiting on it.
@@ -531,6 +531,35 @@ export const V1_COPY = {
       // the chart and the start of its accessible name.
       histogramSummary: 'Drawn here: {count} dated events from {first} to {last}; the busiest year is {peak}, with {peakCount}.',
       histogramSummaryNone: 'No dated events fall in the drawn years.',
+      histogramBefore: '{count} dated before {year} are not drawn; the data table lists them.',
+      // The chart of licence starts. Its note says what the date is and what it
+      // leaves out; the labels on its notable years state arithmetic the chart
+      // itself shows and never a cause, which the record does not hold.
+      startsChartLabel: 'Licences by the year they began',
+      startsChartNote: 'The start date held for each callsign on the current register. It is when the holder’s licence began, which can be earlier than the callsign itself, and a licence that ended before these lists were made is not in them.',
+      notableLabel: '{year}: {count}',
+      notablePeak: 'the most of any year',
+      notablePeakBefore: 'the most before {year}',
+      notablePeakAfter: 'the most after {year}',
+      notableJump: '{factor} times {year}',
+      notableCaveat: 'see the note on dates before {year}',
+      compareLabel: 'The same years in the record’s other start-date fields',
+      compareNote: 'The bars are the chart above. Each line is another date field, taken from other lists, so where a line leaves the bars the lists differ, and where it ends that field has no later dates.',
+      compareStops: '{label} – no dates after {year}',
+      compareName: '{label}, from {first} to {last}.',
+      compareTable: 'Data table (all of these fields, every year with events)',
+      rowsToCome: '{year} (to come)',
+      rowsLater: 'Also stated, further ahead: {list}.',
+      // Short names for the kinds where a chart has no room for the record's
+      // full label, and the one-line note a kind's own chart carries.
+      kindShort: {
+        'licence-version-original-start': 'licence-version start',
+        'licence-issued': 'licence issued',
+        'licence-original-start': 'licence original start',
+      },
+      kindNotes: {
+        'licence-cancelled': 'A cancellation date is recorded for few licences, so this is not a count of licences that ended.',
+      },
       histogramBeyondCount: 'A further {count} are dated after {year} and not drawn.',
       histogramFiguresBelow: '(Figures are in the table below.)',
       histogramTable: 'Data table (every year with events, including any after the chart ends)',

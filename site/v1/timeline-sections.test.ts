@@ -8,6 +8,9 @@ import {
   renderReadout,
   fillReadout,
   renderHistogram,
+  notableYears,
+  firstDrawnYear,
+  chartScale,
   parseTimeline,
   anchorIndex,
   encodeReadoutData,
@@ -15,6 +18,7 @@ import {
   enhance,
 } from './timeline-sections.js';
 import { V1_COPY } from './copy.js';
+import { serialise } from './el.js';
 import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
 import { expectPinnedMarkup } from '../../src/testing/pinned-markup.ts';
 
@@ -172,7 +176,9 @@ describe('v1 timeline — the no-JS baseline', { tags: ['ui'] }, () => {
     // substance — not a shell and not a promise that something will render.
     const surface = serveStatic(makeData());
     expect(surface.querySelectorAll('.hx-chart')).toHaveLength(2);
-    expect(surface.querySelectorAll('.hx-bar')).toHaveLength(6);
+    // Three years in each: the starts as a drawing, the cancellations as bars.
+    expect(surface.querySelectorAll('svg rect.hx-col')).toHaveLength(3);
+    expect(surface.querySelectorAll('.hx-bar')).toHaveLength(3);
     // The cumulative table carries a row per year, complete without interaction.
     const cumulative = [...surface.querySelectorAll('details.hx-data')].pop();
     expect(cumulative?.querySelectorAll('tbody tr')).toHaveLength(3);
@@ -449,15 +455,27 @@ describe('v1 timeline - bounded by the record’s own as-at year', { tags: ['ui'
   });
 
   it('Histogram_WhenEventsAreDatedAfterTheAsAtYear_DrawsToTheAsAtYearAndStatesTheRestInWords', () => {
-    const charts = [...serveStatic(makeFutureData()).querySelectorAll('.hx-chart')];
-    const reservations = charts[1];
-    expect(reservations?.querySelectorAll('.hx-bar')).toHaveLength(3);
-    expect(norm(reservations?.querySelector('figcaption')?.textContent)).toContain('61 dated events');
-    const beyond = norm(reservations?.querySelector('.hx-beyond')?.textContent);
+    const fig = renderHistogram('licence issued', [['2018', 0], ['2019', 3], ['2020', 1], ['2021', 0], ['2022', 57]], 61, '2020');
+    expect(fig.querySelectorAll('.hx-bar')).toHaveLength(3);
+    expect(norm(fig.querySelector('figcaption')?.textContent)).toContain('61 dated events');
+    const beyond = norm(fig.querySelector('.hx-beyond')?.textContent);
     expect(beyond).toContain('57 in 2022');
     expect(beyond).toContain('2020');
-    expect([...(reservations?.querySelectorAll('tbody tr td:first-child') ?? [])].map((td) => td.textContent)).toEqual(['2019', '2020', '2022']);
-    // A chart with nothing dated after the as-at year says nothing about it.
+    expect([...fig.querySelectorAll('tbody tr td:first-child')].map((td) => td.textContent)).toEqual(['2019', '2020', '2022']);
+  });
+
+  it('ReservationsChart_WhenEndsAreStatedAfterTheAsAtYear_DrawsThemMarkedAsStillToCome', () => {
+    // A reservation's stated end is a date in the future by its nature, so the
+    // years after the as-at year are drawn and marked, where every other chart
+    // stops at the as-at year. Known answer: 2019 to 2022, the last two to come.
+    const charts = [...serveStatic(makeFutureData()).querySelectorAll('.hx-chart')];
+    const reservations = charts[1];
+    expect([...(reservations?.querySelectorAll('.tl-row-l') ?? [])].map((n) => norm(n.textContent))).toEqual(['2019', '2020', '2021 (to come)', '2022 (to come)']);
+    expect([...(reservations?.querySelectorAll('.tl-row-n') ?? [])].map((n) => norm(n.textContent))).toEqual(['3', '1', '0', '57']);
+    expect(norm(reservations?.querySelector('figcaption')?.textContent)).toContain('61 dated events');
+    expect(reservations?.querySelector('.hx-beyond')).toBeNull();
+    // The chart of starts stops at the as-at year and has nothing after it to state.
+    expect(charts[0]?.querySelectorAll('svg rect.hx-col')).toHaveLength(3);
     expect(charts[0]?.querySelector('.hx-beyond')).toBeNull();
   });
 
@@ -588,11 +606,14 @@ describe('v1 timeline - a long chart on a narrow screen', { tags: ['ui'] }, () =
   it('TimelinePage_AsServed_CarriesTheSplitChartAndSaysTheRowsShareAScale', () => {
     const data = makeData({
       asAt: '2026-09-22',
-      histograms: { 'licence-version-original-start': yearSeries(1903, 2026), 'licence-cancelled': [['2026', 1]] },
+      histograms: { 'licence-version-original-start': yearSeries(1903, 2026), 'licence-cancelled': yearSeries(1903, 2026) },
       buckets: yearSeries(1903, 2026).map(([year]) => ({ year, perKind: {}, startsToDate: 1, activeReservations: 0, topSeries: [], datasetIdxs: [], caveatIds: [] })),
     });
     const served = serveStatic(data);
-    expect(barYears(served.querySelectorAll('.hx-chart')[0])).toEqual(everyYear(1903, 2026));
+    // The chart of starts is one drawing at every width; a plain chart is the
+    // one that splits.
+    expect(served.querySelectorAll('.hx-chart')[0]?.querySelector('.hx-part')).toBeNull();
+    expect(barYears(served.querySelectorAll('.hx-chart')[1])).toEqual(everyYear(1903, 2026));
     expect(norm(served.textContent)).toContain('On a narrow screen a long chart is split into rows of years, and its rows share one height scale. Any year with events is drawn at least a sliver high.');
   });
 
@@ -631,10 +652,10 @@ describe('v1 timeline - a long chart on a narrow screen', { tags: ['ui'] }, () =
 
 describe('v1 timeline - what a chart says in words', { tags: ['ui'] }, () => {
   it('Histogram_AccessibleName_CountsOnlyTheDrawnEventsAndStatesTheLaterOnes', () => {
-    // Known answer for the reservation chart of makeFutureData: 4 drawn (3 in
-    // 2019, 1 in 2020) and 57 dated 2022, after the as-at year.
-    const reservations = [...serveStatic(makeFutureData()).querySelectorAll('.hx-chart')][1];
-    const name = reservations?.querySelector('.hx-bars')?.getAttribute('aria-label') ?? '';
+    // Known answer: 4 drawn (3 in 2019, 1 in 2020) and 57 dated 2022, after
+    // the as-at year.
+    const fig = renderHistogram('licence issued', [['2018', 0], ['2019', 3], ['2020', 1], ['2021', 0], ['2022', 57]], 61, '2020');
+    const name = fig.querySelector('.hx-bars')?.getAttribute('aria-label') ?? '';
     expect(name).toContain('4 dated events from 2019 to 2020');
     expect(name).toContain('the busiest year is 2019, with 3');
     expect(name).toContain('A further 57 are dated after 2020 and not drawn');
@@ -682,6 +703,343 @@ describe('v1 timeline - what a chart says in words', { tags: ['ui'] }, () => {
     const fig = renderHistogram('licence issued', [['2018', 1], ['2019', 0], ['2020', 1000]], 1001);
     const fills = [...fig.querySelectorAll<HTMLElement>('.hx-bar-fill')].map((f) => f.style.height);
     expect(fills).toEqual(['2%', '0px', '100%']);
+  });
+});
+
+// A constructed record with every answer decided before the charts existed.
+// Licence starts are 100 a year from 1950 to 2026 except four years:
+//   1977 = 1,000  ten times 1976                      -> named as a jump
+//   1979-1983 = 150, 250, 450, 800, 1,200             -> a climb with no doubling; 1983 is
+//                                                        the most before the peak
+//   2002 =   300  three times 2001, but small         -> NOT named
+//   2020 = 1,500  the most of any year                -> named as the peak
+// Ten more events, one a year from 1940, sit before the drawn span.
+// "Issued" matches the starts but stops after 2019; "original start" matches
+// them but has nothing for 2026. Reservations end 2016-2026 (10 a year), then 4
+// in 2028, 6 in 2029 and 1 in 2099; the record is as at 2026.
+const CONSTRUCTED_STARTS: Record<number, number> = { 1977: 1000, 1979: 150, 1980: 250, 1981: 450, 1982: 800, 1983: 1200, 2002: 300, 2020: 1500 };
+
+function makeChartData() {
+  const starts = (year: number): number => (year < 1950 ? 1 : CONSTRUCTED_STARTS[year] ?? 100);
+  const span = (from: number, to: number, count: (year: number) => number): Array<[string, number]> => {
+    const out: Array<[string, number]> = [];
+    for (let y = from; y <= to; y += 1) out.push([String(y), count(y)]);
+    return out;
+  };
+  const histograms = {
+    'licence-version-original-start': span(1940, 2099, (y) => (y <= 2026 ? starts(y) : 0)),
+    'licence-issued': span(1940, 2099, (y) => (y <= 2019 ? starts(y) : 0)),
+    'licence-cancelled': span(1940, 2099, (y) => (y >= 1960 && y <= 2020 ? 5 : 0)),
+    'reserved-until': span(1940, 2099, (y) => (y >= 2016 && y <= 2026 ? 10 : ({ 2028: 4, 2029: 6, 2099: 1 } as Record<number, number>)[y] ?? 0)),
+    'licence-original-start': span(1940, 2099, (y) => (y <= 2025 ? starts(y) : 0)),
+  };
+  const total = (id: keyof typeof histograms): number => histograms[id].reduce((sum, [, n]) => sum + n, 0);
+  return makeData({
+    asAt: '2026-12-24',
+    kinds: [
+      { id: 'licence-version-original-start', label: 'licence-version start — the earliest surviving in the asserting vintage' },
+      { id: 'licence-issued', label: 'licence issued' },
+      { id: 'licence-cancelled', label: 'licence cancelled' },
+      { id: 'reserved-until', label: 'reservation window — stated end' },
+      { id: 'licence-original-start', label: 'licence original start — the earliest surviving in the asserting vintage' },
+    ],
+    caveats: [
+      { id: 'earliest-surviving', label: 'earliest surviving date, not “the true original”', gloss: 'The earliest start surviving in the asserting vintage.' },
+      { id: 'pre-1977', label: 'pre-1977 start dates are attested-unreliable', gloss: 'Dates before 1977 are unreliable.' },
+    ],
+    histograms,
+    totals: Object.fromEntries(Object.keys(histograms).map((id) => [id, total(id as keyof typeof histograms)])),
+    buckets: span(1940, 2099, () => 0).map(([year]) => ({ year, perKind: {}, startsToDate: 1, activeReservations: 0, topSeries: [], datasetIdxs: [], caveatIds: [] })),
+  });
+}
+
+describe('v1 timeline - which years a chart names', { tags: ['unit'] }, () => {
+  const flat = (from: number, to: number, special: Record<number, number> = {}, base = 100): Array<[string, number]> => {
+    const out: Array<[string, number]> = [];
+    for (let y = from; y <= to; y += 1) out.push([String(y), special[y] ?? base]);
+    return out;
+  };
+  const named = (series: Array<[string, number]>) => notableYears(series).map((n) => [n.year, n.why, n.note]);
+
+  it('NotableYears_ForTheConstructedRecord_NamesTheJumpTheEarlierPeakAndThePeakAndNothingElse', () => {
+    expect(named(flat(1950, 2026, CONSTRUCTED_STARTS))).toEqual([
+      ['1977', 'jump', '10 times 1976'],
+      ['1983', 'peak-before', 'the most before 2020'],
+      ['2020', 'peak', 'the most of any year'],
+    ]);
+  });
+
+  it('NotableYears_WhenTwoYearsTieForTheMost_NamesTheEarlierAsThePeak', () => {
+    expect(named(flat(2000, 2020, { 2003: 500, 2012: 500 }))).toEqual([
+      ['2003', 'peak', 'the most of any year'],
+      ['2012', 'jump', '5 times 2011'],
+    ]);
+  });
+
+  it('NotableYears_WhenNothingStandsOut_NamesOnlyThePeak', () => {
+    expect(named(flat(2000, 2020, { 2020: 120 }))).toEqual([['2020', 'peak', 'the most of any year']]);
+  });
+
+  it('NotableYears_WhenTheYearBeforeHadNoEvents_NamesNoMultipleOfNothing', () => {
+    expect(named(flat(2000, 2020, { 2010: 0, 2011: 900, 2015: 1000 }))).toEqual([['2015', 'peak', 'the most of any year']]);
+  });
+
+  it('NotableYears_WhenAJumpIsSmallBesideThePeak_DoesNotNameIt', () => {
+    expect(named(flat(2000, 2020, { 2001: 10, 2002: 40, 2015: 1000 }))).toEqual([['2015', 'peak', 'the most of any year']]);
+  });
+
+  it('NotableYears_WhenThreeYearsJump_NamesTheTwoLargestMultiples', () => {
+    expect(named(flat(1990, 2020, { 1995: 400, 2000: 900, 2005: 600, 2015: 1000 }))).toEqual([
+      ['2000', 'jump', '9 times 1999'],
+      ['2005', 'jump', '6 times 2004'],
+      ['2015', 'peak', 'the most of any year'],
+    ]);
+  });
+
+  it('NotableYears_WhenAHighYearFollowsThePeakLongAfter_NamesItAsTheMostAfter', () => {
+    // Both highs are reached by a climb in which no year doubles the last.
+    expect(named(flat(1980, 2020, { 1987: 190, 1988: 350, 1989: 650, 1990: 1000, 2007: 190, 2008: 350, 2009: 650, 2010: 900 }))).toEqual([
+      ['1990', 'peak', 'the most of any year'],
+      ['2010', 'peak-after', 'the most after 1990'],
+    ]);
+  });
+
+  it('NotableYears_WhenAMultipleIsNotWhole_StatesItToOnePlace', () => {
+    expect(named(flat(2000, 2020, { 2001: 952, 2002: 2750, 2015: 4449 }, 900))).toEqual([
+      ['2002', 'jump', '2.9 times 2001'],
+      ['2015', 'peak', 'the most of any year'],
+    ]);
+  });
+
+  it('NotableYears_WithFewerThanFiveYearsOfEvents_NamesNone', () => {
+    expect(named([['2018', 2], ['2019', 0], ['2020', 5]])).toEqual([]);
+    expect(named([['2020', 5]])).toEqual([]);
+    expect(named([])).toEqual([]);
+    expect(named(flat(2000, 2020, {}, 0))).toEqual([]);
+  });
+});
+
+describe('v1 timeline - where a chart starts and how tall it is', { tags: ['unit'] }, () => {
+  it('FirstDrawnYear_WhenAHandfulOfEventsLieLongBeforeTheRest_StartsAtTheDecadeTheRecordFillsFrom', () => {
+    const series: Array<[string, number]> = [];
+    for (let y = 1903; y <= 2026; y += 1) series.push([String(y), y <= 1912 ? 1 : y >= 1963 ? 1000 : 0]);
+    expect(firstDrawnYear(series)).toBe('1960');
+  });
+
+  it('FirstDrawnYear_WhenTheFirstYearAlreadyCarriesAFairShare_StartsThere', () => {
+    expect(firstDrawnYear([['2018', 2], ['2019', 0], ['2020', 5]])).toBe('2018');
+  });
+
+  it('FirstDrawnYear_WhenTheDecadeBeginsBeforeTheRecord_StartsAtTheRecordsFirstYear', () => {
+    expect(firstDrawnYear([['1963', 500], ['1964', 500], ['1965', 500]])).toBe('1963');
+  });
+
+  it('FirstDrawnYear_WhenThereIsNothingToDraw_HasNoAnswerOrKeepsTheFirstYear', () => {
+    expect(firstDrawnYear([])).toBeUndefined();
+    expect(firstDrawnYear([['2018', 0], ['2019', 0]])).toBe('2018');
+  });
+
+  const SCALES: [number, number, number][] = [[4449, 5000, 1000], [4707, 5000, 1000], [569, 600, 200], [1500, 1500, 500], [7, 8, 2], [1, 1, 1], [0, 1, 1]];
+  for (const [largest, max, step] of SCALES) {
+    it(`ChartScale_ForALargestYearOf${largest}_RunsTo${max}InStepsOf${step}`, () => {
+      expect(chartScale(largest)).toEqual({ max, step });
+    });
+  }
+});
+
+describe('v1 timeline - the charts as drawn', { tags: ['ui'] }, () => {
+  const copy = V1_COPY.history.timeline;
+  const charts = (surface: Element) => [...surface.querySelectorAll('figure.hx-chart')];
+  const attr = (nodes: Iterable<Element>, name: string): (string | null)[] => [...nodes].map((n) => n.getAttribute(name));
+  const texts = (root: Element | undefined, selector: string): string[] => [...(root?.querySelectorAll(selector) ?? [])].map((n) => norm(n.textContent));
+
+  it('TimelinePage_ForTheConstructedRecord_ShowsFourChartsWhereThereWereFive', () => {
+    const figs = charts(serveStatic(makeChartData()));
+    expect(figs.map((f) => f.className)).toEqual(['hx-chart hx-starts', 'hx-chart hx-compare', 'hx-chart', 'hx-chart hx-ahead']);
+    expect(norm(figs[0]?.querySelector('figcaption')?.firstChild?.textContent)).toBe(copy.startsChartLabel);
+    expect(norm(figs[1]?.querySelector('figcaption')?.textContent)).toBe(copy.compareLabel);
+    expect(norm(figs[2]?.querySelector('figcaption')?.firstChild?.textContent)).toBe('licence cancelled');
+    expect(norm(figs[3]?.querySelector('figcaption')?.firstChild?.textContent)).toBe('reservation window — stated end');
+  });
+
+  it('StartsChart_ForTheConstructedRecord_DrawsOneColumnPerYearFrom1950OnOneScale', () => {
+    const fig = charts(serveStatic(makeChartData()))[0];
+    const columns = [...(fig?.querySelectorAll('svg rect.hx-col') ?? [])];
+    expect(columns).toHaveLength(77); // 1950 to 2026
+    expect(fig?.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 77 100');
+    // Scale runs to 1,500: 100 is 6.667 of it, 1,000 is 66.667, 1,500 is all.
+    const heights = attr(columns, 'height');
+    expect([heights[0], heights[27], heights[33], heights[70]]).toEqual(['6.667', '66.667', '80', '100']);
+    expect(attr([columns[27], columns[33], columns[70]].filter((c) => c !== undefined), 'y')).toEqual(['33.333', '20', '0']);
+    expect(texts(fig, '.hx-scale span')).toEqual(['500', '1,000', '1,500']);
+    expect(texts(fig, '.hx-axis span').slice(0, 1).concat(texts(fig, '.hx-axis span').slice(-1))).toEqual(['1950', '2026']);
+  });
+
+  it('StartsChart_ForTheConstructedRecord_MarksAndNamesExactlyTheThreeNotableYears', () => {
+    const fig = charts(serveStatic(makeChartData()))[0];
+    const columns = [...(fig?.querySelectorAll('svg rect.hx-col') ?? [])];
+    expect(columns.map((c, i) => (c.getAttribute('class') === 'hx-col key' ? 1950 + i : null)).filter((y) => y !== null)).toEqual([1977, 1983, 2020]);
+    expect(texts(fig, '.hx-notable li b')).toEqual(['1977: 1,000', '1983: 1,200', '2020: 1,500']);
+    expect(texts(fig, '.hx-notable li span')).toEqual(['10 times 1976', 'the most before 2020', 'the most of any year']);
+  });
+
+  it('StartsChart_NotableLabels_SitBesideTheirOwnColumnOnTheSideWithLowerNeighbours', () => {
+    const items = [...(charts(serveStatic(makeChartData()))[0]?.querySelectorAll<HTMLElement>('.hx-notable li') ?? [])];
+    expect(items.map((li) => [li.className, li.getAttribute('style')])).toEqual([
+      ['before', '--y:0.333;right:64.935%'],
+      ['after', '--y:0.2;left:44.156%'],
+      ['before', '--y:0;right:9.091%'],
+    ]);
+  });
+
+  it('StartsChart_WhenANotableYearHasACaveatNamedForIt_LinksThatCaveatFromItsLabel', () => {
+    const fig = charts(serveStatic(makeChartData()))[0];
+    const links = [...(fig?.querySelectorAll('.hx-notable li') ?? [])].map((li) => li.querySelector('a')?.getAttribute('href') ?? null);
+    expect(links).toEqual(['#reading-this-timeline', null, null]);
+    expect(norm(fig?.querySelector('.hx-notable li a')?.textContent)).toBe('see the note on dates before 1977');
+  });
+
+  it('StartsChart_WhenNoCaveatIsNamedForANotableYear_LinksNone', () => {
+    const data = makeChartData();
+    data.caveats = data.caveats.filter((c) => c.id !== 'pre-1977');
+    expect(charts(serveStatic(data))[0]?.querySelector('.hx-notable a')).toBeNull();
+  });
+
+  it('StartsChart_WhenEventsLieBeforeItsFirstDrawnYear_SaysHowManyAndWhereToFindThem', () => {
+    const fig = charts(serveStatic(makeChartData()))[0];
+    expect(norm(fig?.querySelector('.hx-before')?.textContent)).toBe('10 dated before 1950 are not drawn; the data table lists them.');
+    expect(texts(fig, '.hx-data tbody tr td:first-child').slice(0, 2)).toEqual(['1940', '1941']);
+    expect(fig?.querySelector('svg')?.getAttribute('aria-label')).toContain('from 1950 to 2026');
+  });
+
+  it('StartsChart_ForAShortRecord_NamesNoYearAndSaysNothingAboutEarlierOnes', () => {
+    const fig = charts(serveStatic(makeData()))[0];
+    expect(fig?.querySelectorAll('svg rect.hx-col')).toHaveLength(3);
+    expect(fig?.querySelector('.hx-notable')).toBeNull();
+    expect(fig?.querySelector('.hx-before')).toBeNull();
+    expect(fig?.querySelectorAll('rect.hx-col.key')).toHaveLength(0);
+  });
+
+  it('StartsChart_AnyYearWithEvents_DrawsAVisibleColumnHowSmallItsShare', () => {
+    const data = makeData();
+    // One event against a peak of 1,000 is a tenth of one per cent of the
+    // height, which would draw nothing. (A lone event in the FIRST year would
+    // be left off the axis instead: see firstDrawnYear.)
+    data.histograms['licence-version-original-start'] = [['2018', 500], ['2019', 1], ['2020', 1000]] as never;
+    const heights = attr(charts(serveStatic(data))[0]?.querySelectorAll('svg rect.hx-col') ?? [], 'height');
+    expect(heights).toEqual(['50', '1', '100']);
+    data.histograms['licence-version-original-start'] = [['2018', 500], ['2019', 0], ['2020', 1000]] as never;
+    expect(attr(charts(serveStatic(data))[0]?.querySelectorAll('svg rect.hx-col') ?? [], 'height')).toEqual(['50', '0', '100']);
+  });
+
+  it('StartsChart_SaysInPlainWordsWhatItsDateIsAndWhatItLeavesOut', () => {
+    expect(norm(charts(serveStatic(makeChartData()))[0]?.querySelector('.hx-def')?.textContent)).toBe(copy.startsChartNote);
+  });
+
+  it('CompareChart_ForTheConstructedRecord_DrawsEachOtherFieldAsALineThatStopsWhereItsDatesStop', () => {
+    const fig = charts(serveStatic(makeChartData()))[1];
+    expect(fig?.querySelectorAll('svg rect.hx-col')).toHaveLength(77);
+    const lines = [...(fig?.querySelectorAll('svg polyline') ?? [])];
+    expect(attr(lines, 'class')).toEqual(['hx-line a', 'hx-line b']);
+    const points = lines.map((l) => (l.getAttribute('points') ?? '').split(' '));
+    // Issued: 1950 to 2019 is 70 points; original start: 1950 to 2025 is 76.
+    expect(points.map((p) => p.length)).toEqual([70, 76]);
+    expect(points[0]?.[0]).toBe('0.5,93.333');
+    expect(points[0]?.[27]).toBe('27.5,33.333');
+    expect(points[0]?.at(-1)).toBe('69.5,93.333');
+    expect(points[1]?.at(-1)).toBe('75.5,93.333');
+  });
+
+  it('CompareChart_Legend_NamesEachMarkAndSaysWhereALineStops', () => {
+    const fig = charts(serveStatic(makeChartData()))[1];
+    expect(texts(fig, '.hx-legend li')).toEqual([
+      'licence-version start',
+      'licence issued – no dates after 2019',
+      'licence original start – no dates after 2025',
+    ]);
+    expect(attr(fig?.querySelectorAll('.hx-legend li i') ?? [], 'class')).toEqual(['hx-key col', 'hx-key line a', 'hx-key line b']);
+  });
+
+  it('CompareChart_DataTable_ListsAllThreeFieldsForEveryYearWithEvents', () => {
+    const fig = charts(serveStatic(makeChartData()))[1];
+    expect(texts(fig, '.hx-data thead th')).toEqual(['year (event time)', 'licence-version start', 'licence issued', 'licence original start']);
+    const rows = [...(fig?.querySelectorAll('.hx-data tbody tr') ?? [])].map((tr) => [...tr.querySelectorAll('td')].map((td) => norm(td.textContent)));
+    expect(rows[0]).toEqual(['1940', '1', '1', '1']);
+    expect(rows.find((r) => r[0] === '2020')).toEqual(['2020', '1,500', '0', '1,500']);
+    expect(rows.at(-1)).toEqual(['2026', '100', '0', '0']);
+  });
+
+  it('TimelinePage_WithOnlyOneStartField_ShowsNoComparison', () => {
+    expect(charts(serveStatic(makeData())).map((f) => f.className)).toEqual(['hx-chart hx-starts', 'hx-chart']);
+  });
+
+  it('TimelinePage_WithoutTheMainStartField_DrawsEveryKindAsAPlainChart', () => {
+    const data = makeChartData();
+    data.kinds = data.kinds.filter((k) => k.id !== 'licence-version-original-start');
+    const figs = charts(serveStatic(data));
+    expect(figs.map((f) => f.className)).toEqual(['hx-chart', 'hx-chart', 'hx-chart hx-ahead', 'hx-chart']);
+    expect(figs.map((f) => norm(f.querySelector('figcaption')?.firstChild?.textContent))).toEqual(['licence issued', 'licence cancelled', 'reservation window — stated end', 'licence original start — the earliest surviving in the asserting vintage']);
+  });
+
+  it('TimelinePage_WithAKindItHasNeverHeardOf_DrawsItAsAPlainChart', () => {
+    const data = makeData();
+    data.kinds.push({ id: 'something-new', label: 'something new' });
+    (data.histograms as Record<string, unknown>)['something-new'] = [['2018', 1], ['2019', 2], ['2020', 3]];
+    (data.totals as Record<string, number>)['something-new'] = 6;
+    const figs = charts(serveStatic(data));
+    expect(figs).toHaveLength(3);
+    expect(figs[2]?.querySelectorAll('.hx-bar')).toHaveLength(3);
+  });
+
+  it('PlainChart_OnThePage_StartsAtTheSameYearAsTheMainChart', () => {
+    const cancelled = charts(serveStatic(makeChartData()))[2];
+    expect(cancelled?.querySelectorAll('.hx-bar')).toHaveLength(77);
+    expect(texts(cancelled, '.hx-axis span')[0]).toBe('1950');
+    expect(norm(cancelled?.querySelector('.hx-def')?.textContent)).toBe(copy.kindNotes['licence-cancelled']);
+  });
+
+  it('ReservationsChart_ForTheConstructedRecord_ListsEachYearAsARowAndMarksTheYearsStillToCome', () => {
+    const fig = charts(serveStatic(makeChartData()))[3];
+    expect(texts(fig, '.tl-row-l')).toEqual(['2016', '2017', '2018', '2019', '2020', '2021', '2022', '2023', '2024', '2025', '2026', '2027 (to come)', '2028 (to come)', '2029 (to come)']);
+    expect(texts(fig, '.tl-row-n').slice(-4)).toEqual(['10', '0', '4', '6']);
+    const bars = [...(fig?.querySelectorAll<HTMLElement>('.tl-row-bar span') ?? [])];
+    expect(bars.map((b) => b.className).slice(-4)).toEqual(['', 'ahead', 'ahead', 'ahead']);
+    expect(bars.map((b) => b.style.width).slice(-4)).toEqual(['100%', '0px', '40%', '60%']);
+  });
+
+  it('ReservationsChart_WhenADateLiesFarBeyondTheRest_StatesItInWordsRatherThanDrawingTheGap', () => {
+    const fig = charts(serveStatic(makeChartData()))[3];
+    expect(norm(fig?.querySelector('.hx-beyond')?.textContent)).toBe('Also stated, further ahead: 1 in 2099.');
+    expect(texts(fig, '.hx-data tbody tr td:first-child').at(-1)).toBe('2099');
+    expect(norm(fig?.querySelector('figcaption')?.textContent)).toContain('121 dated events');
+  });
+
+  it('ReservationsChart_WhenNoneIsRecorded_SaysSoAndDrawsNoRows', () => {
+    const data = makeChartData();
+    const histograms = data.histograms as Record<string, Array<[string, number]>>;
+    histograms['reserved-until'] = (histograms['reserved-until'] ?? []).map(([y]): [string, number] => [y, 0]);
+    const fig = charts(serveStatic(data))[3];
+    expect(fig?.querySelector('.tl-rows')).toBeNull();
+    expect(norm(fig?.querySelector('.hx-summary')?.textContent)).toBe(copy.histogramSummaryNone);
+  });
+
+  it('TimelinePage_ServedAsStaticMarkupAndParsedBack_KeepsEveryDrawingWhole', () => {
+    const built = serveStatic(makeChartData());
+    const parsed = new DOMParser().parseFromString(serialise(built), 'text/html').body;
+    expect(parsed.querySelectorAll('svg')).toHaveLength(2);
+    expect(parsed.querySelectorAll('svg rect.hx-col')).toHaveLength(154);
+    expect(parsed.querySelectorAll('svg polyline')).toHaveLength(2);
+    expect(parsed.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 77 100');
+    expect([...parsed.querySelectorAll('svg *')].every((n) => n.namespaceURI === 'http://www.w3.org/2000/svg')).toBe(true);
+  });
+
+  it('TimelineStylesheet_Drawings_ArePaintedByClassAndKeepTheirLineWidthAtAnySize', () => {
+    const css = fs.readFileSync('site/v1/shell.css', 'utf8').replace(/\/\*[^]*?\*\//g, '');
+    expect(css).toMatch(/\.hx-col\{[^}]*fill:var\(--ink\)/);
+    expect(css).toMatch(/\.hx-plot\.named \.hx-col\{[^}]*fill:var\(--line\)/);
+    expect(css).toMatch(/\.hx-plot\.named \.hx-col\.key\{[^}]*fill:var\(--ink\)/);
+    expect(css).toMatch(/\.hx-line\{[^}]*fill:none;[^}]*vector-effect:non-scaling-stroke/);
+    expect(css).toMatch(/\.hx-line\.b\{[^}]*stroke-dasharray/);
   });
 });
 
