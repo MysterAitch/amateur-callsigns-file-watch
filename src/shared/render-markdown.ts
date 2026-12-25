@@ -190,10 +190,22 @@ function firstMatchFinder(pattern: RegExp, text: string): (from: number) => numb
       pattern.lastIndex = from;
       found = pattern.exec(text)?.index ?? text.length;
       askedFrom = from;
+      scanEffort.charactersRead += found - from + 1;
     }
     return found;
   };
 }
+
+// How many characters the two link scans below have read, over the life of
+// the process. Nothing in the renderer reads it. It exists so that a test can
+// ask the question a clock answers badly - is the work in proportion to the
+// text? - and get the same answer on every machine: a clock-based test of
+// these scans failed 2 runs in 12 on unchanged code, and passed a scan made
+// quadratic on purpose. Every search either scan makes adds the stretch it
+// covered, so a search repeated from each of many starting points shows as a
+// count that outgrows the text. It does not see the patterns of the other
+// passes, the shared guard, or the building of the output.
+export const scanEffort = { charactersRead: 0 };
 
 // Replaces each [label](target) with what `link` returns for it, or leaves it
 // as written where `link` returns null. A link begins at the first opening
@@ -217,8 +229,12 @@ function replaceMarkdownLinks(text: string, link: (target: string, label: string
   let close = -1;
   for (;;) {
     const open = text.indexOf('[', from);
+    scanEffort.charactersRead += (open === -1 ? text.length : open + 1) - from;
     if (open === -1) break;
-    if (close <= open) close = text.indexOf(']', open + 1);
+    if (close <= open) {
+      close = text.indexOf(']', open + 1);
+      scanEffort.charactersRead += (close === -1 ? text.length : close) - open;
+    }
     if (close === -1) break;
     if (close === open + 1) {
       // An empty label; the next opening bracket lies beyond this closing one.
@@ -275,15 +291,24 @@ function replaceBareAddresses(text: string, link: (target: string) => string | n
   let copied = 0;
   let noAddressBefore = 0;
   ADDRESS_START_RE.lastIndex = 0;
-  for (let found = ADDRESS_START_RE.exec(text); found !== null; found = ADDRESS_START_RE.exec(text)) {
+  for (;;) {
+    const searchedFrom = ADDRESS_START_RE.lastIndex;
+    const found = ADDRESS_START_RE.exec(text);
+    scanEffort.charactersRead += (found === null ? text.length : found.index + found[0].length) - searchedFrom;
+    if (found === null) break;
     const start = found[0].startsWith('h') ? found.index : found.index + 1;
     const bodyStart = found.index + found[0].length;
+    // Every start before this point lies in a run already found unable to
+    // end; without the skip each of them walks the run's closing brackets
+    // again, and a run of starts followed by as long a run of brackets takes
+    // time with the square of its length.
     if (start < noAddressBefore) continue;
     const stop = stopFrom(bodyStart);
     if (stop === bodyStart) continue;
     // Closing brackets and punctuation may follow the address before it ends.
     let after = stop;
     while (text[after] === ')' || (after > stop && TRAILING_PUNCTUATION.includes(text[after] ?? ' '))) after += 1;
+    scanEffort.charactersRead += after - stop;
     if (!ENDS_AN_ADDRESS_RE.test(text.slice(after, after + 6))) {
       noAddressBefore = stop;
       continue;
@@ -292,6 +317,7 @@ function replaceBareAddresses(text: string, link: (target: string) => string | n
     // last character; the semicolon that closes a reference is not.
     let end = stop;
     while (end > bodyStart + 1 && TRAILING_PUNCTUATION.includes(text[end - 1]) && !(text[end - 1] === ';' && text.startsWith('&amp', end - 5))) end -= 1;
+    scanEffort.charactersRead += stop - end;
     const anchor = link(text.slice(start, end));
     if (anchor !== null) {
       result += text.slice(copied, start) + anchor;

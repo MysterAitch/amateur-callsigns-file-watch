@@ -491,20 +491,44 @@ export const COMPOSITION_FRAMES: readonly string[] = [
 
 // ---- Inputs written to be slow ----
 // Each shape builds its input from a number of repeats, so the same shape can
-// be timed at two sizes. The known answer is a rate of growth and not a time:
-// a renderer whose work is proportional to its input takes about
-// TIMING_GROWTH times as long on TIMING_GROWTH times the input, one that is
-// quadratic takes that squared, and TIMING_BUDGET sits between the two with
-// room for a noisy machine. A time under TIMING_FLOOR_MS is counted as the
-// floor, because below it the clock is measuring itself.
+// be measured at more than one size. The known answers are rates, and there
+// are two of them because there are two measures.
+//
+// Counted: the link scans report how many characters they read (scanEffort in
+// render-markdown.ts). A scan in proportion to its text reads each character
+// a few times whatever the size - no shape here reaches 4.1 - and one that
+// searches again from every starting point reads thousands of times as many
+// at 64,000 characters. The count is the same on every machine.
+export const READS_PER_CHARACTER_AT_MOST = 8;
+//
+// Timed: the patterns of the other passes cannot be counted, so every shape
+// is also timed, at about 64,000 and 512,000 characters. Proportionate work
+// takes about TIMING_GROWTH times as long on TIMING_GROWTH times the input
+// and quadratic work takes that squared; TIMING_BUDGET lies between, about
+// half way on a scale of ratios. How a time is taken is beside timeInChild.
+// Measured over 80 readings of unchanged code on one loaded laptop, the
+// ratio ran from 4.5 to 15.4, so a reading over the budget is taken again,
+// up to TIMING_ATTEMPTS times in all, and the shape fails only if every one
+// is over: noise does not repeat, and work that grows with the square does.
+//
+// The earlier form of this test timed about 8,000 and 64,000 characters once
+// each and counted anything under a millisecond as a millisecond. Most small
+// renders took less, so what it really asked was whether 64,000 characters
+// took under 32 ms: 2 runs in 12 failed on unchanged code, and a bare-address
+// scan made quadratic on purpose passed 4 runs in 5.
+export const TIMING_FROM = 8;
 export const TIMING_GROWTH = 8;
-export const TIMING_BUDGET = 32;
-export const TIMING_FLOOR_MS = 1;
+export const TIMING_BUDGET = 24;
+export const TIMING_WINDOW_MS = 20;
+export const TIMING_READINGS = 7;
+export const TIMING_ATTEMPTS = 3;
 
 export interface TimingShape {
   readonly name: string;
   readonly entry: 'renderInline' | 'renderMarkdown';
-  // Repeats for the small input; the large one has TIMING_GROWTH times as many.
+  // Repeats for an input of about 8,000 characters. The counted sizes are
+  // this and TIMING_GROWTH times it; the timed sizes are TIMING_FROM times
+  // this and TIMING_GROWTH times that.
   readonly repeats: number;
   readonly build: (repeats: number) => string;
 }
@@ -589,6 +613,12 @@ export const LINK_TIMING_SHAPES: readonly TimingShape[] = [
     build: repeats => '['.repeat(repeats),
   },
   {
+    name: 'opening brackets and one closing bracket far away',
+    entry: 'renderInline',
+    repeats: 8000,
+    build: repeats => `${'['.repeat(repeats)}]`,
+  },
+  {
     name: 'closed labels with no target',
     entry: 'renderInline',
     repeats: 2000,
@@ -623,6 +653,12 @@ export const ADDRESS_TIMING_SHAPES: readonly TimingShape[] = [
     entry: 'renderInline',
     repeats: 900,
     build: repeats => `${'(http://a'.repeat(repeats)})x`,
+  },
+  {
+    name: 'a run of bracketed addresses then as long a run of closing brackets and a letter',
+    entry: 'renderInline',
+    repeats: 450,
+    build: repeats => `${'(http://a'.repeat(repeats)}${')'.repeat(repeats * 9)}x`,
   },
   {
     name: 'an address followed by a long run of punctuation and a letter',

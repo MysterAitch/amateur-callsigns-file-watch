@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
-import { renderInline } from './render-markdown.ts';
+import { renderInline, renderMarkdown, scanEffort } from './render-markdown.ts';
 import { renderInChild, timeInChild } from './render-markdown.child-process.ts';
 import {
   ADDRESS_TIMING_SHAPES,
@@ -9,34 +9,60 @@ import {
   LINK_TIMING_SHAPES,
   MALFORMED_DISCLOSURE,
   OUTSIDE_THE_DISCLOSURE_SET,
+  READS_PER_CHARACTER_AT_MOST,
+  TIMING_ATTEMPTS,
   TIMING_BUDGET,
-  TIMING_FLOOR_MS,
+  TIMING_FROM,
   TIMING_GROWTH,
+  TIMING_READINGS,
+  TIMING_WINDOW_MS,
   type TimingShape,
 } from './render-markdown.safety-corpus.ts';
 import { assertNonEmpty } from '../testing/non-vacuity.ts';
 
-// How long the markdown renderer takes on text written to make it slow. The
-// renderer runs in the build over archived third-party text, and the build
-// sets no time limit of its own, so one line that takes minutes stops
-// publishing. The measure is the growth between two sizes of the same shape
-// (the figures and their reasons are beside TIMING_GROWTH in the corpus), which
-// a slow machine does not change; every render here happens in a child process
-// that is killed if it does not return.
+// How much work the markdown renderer does on text written to make it slow.
+// The renderer runs in the build over archived third-party text, and the
+// build sets no time limit of its own, so one line that takes minutes stops
+// publishing. Two measures, whose figures and reasons are beside
+// READS_PER_CHARACTER_AT_MOST in the corpus: the characters the link scans
+// read, counted, which is the same on every machine; and the growth in time
+// between two sizes of the same shape, for the work that cannot be counted.
+// Every timed render happens in a child process that is killed if it does not
+// return.
 // Test names follow Subject_Scenario_Outcome.
 
+const render = (shape: TimingShape, markdown: string): string => (shape.entry === 'renderInline' ? renderInline(markdown) : renderMarkdown(markdown));
+
 function expectProportionateGrowth(shape: TimingShape): void {
-  const small = shape.build(shape.repeats);
-  const large = shape.build(shape.repeats * TIMING_GROWTH);
-  const timings = timeInChild([{ entry: shape.entry, small, large }]);
-  expect(timings, `${shape.name}: rendering ${small.length} then ${large.length} characters did not return and was killed`).not.toBeNull();
-  const [timing] = timings ?? [];
-  const ratio = Math.max(timing.largeMs, TIMING_FLOOR_MS) / Math.max(timing.smallMs, TIMING_FLOOR_MS);
-  expect(
-    ratio,
-    `${shape.name}: ${small.length} characters took ${timing.smallMs.toFixed(1)} ms and ${large.length} took ${timing.largeMs.toFixed(1)} ms; `
-    + `${TIMING_GROWTH} times the input may take at most ${TIMING_BUDGET} times as long`,
-  ).toBeLessThanOrEqual(TIMING_BUDGET);
+  const small = shape.build(shape.repeats * TIMING_FROM);
+  const large = shape.build(shape.repeats * TIMING_FROM * TIMING_GROWTH);
+  const taken: string[] = [];
+  for (let attempt = 0; attempt < TIMING_ATTEMPTS; attempt += 1) {
+    const timings = timeInChild([{ entry: shape.entry, small, large }], TIMING_WINDOW_MS, TIMING_READINGS);
+    // A render that had to be killed will not return on a second asking.
+    expect(timings, `${shape.name}: rendering ${small.length} then ${large.length} characters did not return and was killed`).not.toBeNull();
+    const [timing] = timings ?? [];
+    if (timing.largeMs / timing.smallMs <= TIMING_BUDGET) return;
+    taken.push(`${timing.smallMs.toFixed(2)} ms then ${timing.largeMs.toFixed(2)} ms (${(timing.largeMs / timing.smallMs).toFixed(1)} times)`);
+  }
+  expect.fail(
+    `${shape.name}: ${small.length} then ${large.length} characters took ${taken.join('; ')}. `
+    + `${TIMING_GROWTH} times the input may take at most ${TIMING_BUDGET} times as long, and every one of ${TIMING_ATTEMPTS} attempts took more`,
+  );
+}
+
+function expectAFewReadsOfEachCharacter(shape: TimingShape): void {
+  for (const repeats of [shape.repeats, shape.repeats * TIMING_GROWTH]) {
+    const markdown = shape.build(repeats);
+    const before = scanEffort.charactersRead;
+    render(shape, markdown);
+    const perCharacter = (scanEffort.charactersRead - before) / markdown.length;
+    const said = `${shape.name}: the link scans read ${perCharacter.toFixed(2)} characters for each of the ${markdown.length} given`;
+    expect(perCharacter, said).toBeLessThanOrEqual(READS_PER_CHARACTER_AT_MOST);
+    // Both scans read the whole text at least once between them. Less means
+    // the count is no longer being kept, and the bound above proves nothing.
+    expect(perCharacter, `${said}; the scans are not being counted`).toBeGreaterThanOrEqual(1);
+  }
 }
 
 // The disclosures the value catalogue report holds today, as written.
@@ -78,17 +104,27 @@ describe('markdown renderer - time taken on a sparkline disclosure', { tags: ['u
   });
 });
 
-describe('markdown renderer - time taken on markdown links begun and not finished', { tags: ['unit'] }, () => {
+const entryName = (shape: TimingShape): string => (shape.entry === 'renderInline' ? 'RenderInline' : 'RenderMarkdown');
+
+describe('markdown renderer - work done on markdown links begun and not finished', { tags: ['unit'] }, () => {
   for (const shape of assertNonEmpty(LINK_TIMING_SHAPES, 'link timing shapes')) {
-    it(`${shape.entry === 'renderInline' ? 'RenderInline' : 'RenderMarkdown'}_Given${pascal(shape.name)}AtTwoSizes_TakesTimeInProportionToItsLength`, () => {
+    it(`${entryName(shape)}_Given${pascal(shape.name)}AtTwoSizes_ReadsEachCharacterAFewTimesAtMost`, () => {
+      expectAFewReadsOfEachCharacter(shape);
+    });
+
+    it(`${entryName(shape)}_Given${pascal(shape.name)}AtTwoSizes_TakesTimeInProportionToItsLength`, () => {
       expectProportionateGrowth(shape);
     });
   }
 });
 
-describe('markdown renderer - time taken on bare addresses that cannot end', { tags: ['unit'] }, () => {
+describe('markdown renderer - work done on bare addresses that cannot end', { tags: ['unit'] }, () => {
   for (const shape of assertNonEmpty(ADDRESS_TIMING_SHAPES, 'address timing shapes')) {
-    it(`RenderInline_Given${pascal(shape.name)}AtTwoSizes_TakesTimeInProportionToItsLength`, () => {
+    it(`${entryName(shape)}_Given${pascal(shape.name)}AtTwoSizes_ReadsEachCharacterAFewTimesAtMost`, () => {
+      expectAFewReadsOfEachCharacter(shape);
+    });
+
+    it(`${entryName(shape)}_Given${pascal(shape.name)}AtTwoSizes_TakesTimeInProportionToItsLength`, () => {
       expectProportionateGrowth(shape);
     });
   }

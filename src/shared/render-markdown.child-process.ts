@@ -33,8 +33,8 @@ const PREAMBLE = [
   'const render = (entry, markdown) => entry === "renderInline" ? renderInline(markdown) : renderMarkdown(markdown);',
 ];
 
-function runChild(scriptLines: readonly string[], input: unknown, waitMs: number): unknown {
-  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', [...PREAMBLE, ...scriptLines].join('\n')], {
+function runChild(scriptLines: readonly string[], input: unknown, waitMs: number, nodeFlags: readonly string[] = []): unknown {
+  const result = spawnSync(process.execPath, [...nodeFlags, '--input-type=module', '--eval', [...PREAMBLE, ...scriptLines].join('\n')], {
     input: JSON.stringify(input),
     encoding: 'utf8',
     timeout: waitMs,
@@ -55,13 +55,48 @@ export function renderInChild(jobs: readonly RenderJob[], waitMs = 30_000): stri
   return outputs;
 }
 
-// Times each job's small and large input, taking the quickest of three runs
-// of each so that one pause for garbage collection does not decide the
-// result.
-export function timeInChild(jobs: readonly TimingJob[], waitMs = 60_000): Timing[] | null {
+export interface LongDocuments {
+  readonly entry: RenderEntry;
+  // Each document is the filler repeated, then one of the endings.
+  readonly filler: string;
+  readonly fillerRepeats: number;
+  readonly endings: readonly string[];
+}
+
+// The bytes of heap still in use after the documents have been rendered one
+// by one and their output thrown away, measured either side of a collection
+// the child is made to run. The documents are built in the child, so that
+// what is measured is what the renderer kept and not what was sent to it.
+export function heapKeptAfterRenderingInChild(documents: LongDocuments, waitMs = 60_000): number | null {
+  const kept = runChild([
+    'const { entry, filler, fillerRepeats, endings } = JSON.parse(input);',
+    'globalThis.gc();',
+    'const before = process.memoryUsage().heapUsed;',
+    'for (const ending of endings) render(entry, filler.repeat(fillerRepeats) + ending);',
+    'globalThis.gc();',
+    'process.stdout.write(JSON.stringify(process.memoryUsage().heapUsed - before));',
+  ], documents, waitMs, ['--expose-gc']);
+  if (kept === null) return null;
+  if (typeof kept !== 'number') throw new Error('the child render returned something other than a number of bytes');
+  return kept;
+}
+
+// Times each job's small and large input. One reading is the mean of as many
+// renders as fill a window, so that a render too quick for the clock is
+// measured in bulk. The time reported is the quickest of several readings,
+// taken turn about for the two sizes after one unmeasured reading of each:
+// a pause for garbage collection, another program taking the processor, and
+// the first runs before the code is optimised all make a reading slower and
+// none makes it quicker, so the quickest is the one nearest the work itself.
+export function timeInChild(jobs: readonly TimingJob[], windowMs: number, readings: number, waitMs = 60_000): Timing[] | null {
   const timings = runChild([
-    'const quickest = (entry, markdown) => Math.min(...[0, 1, 2].map(() => { const start = performance.now(); render(entry, markdown); return performance.now() - start; }));',
-    'process.stdout.write(JSON.stringify(JSON.parse(input).map(job => ({ smallMs: quickest(job.entry, job.small), largeMs: quickest(job.entry, job.large) }))));',
+    `const windowMs = ${JSON.stringify(windowMs)};`,
+    `const readings = ${JSON.stringify(readings)};`,
+    'const reading = (entry, markdown) => { let renders = 0; let elapsed = 0; const start = performance.now(); do { render(entry, markdown); renders += 1; elapsed = performance.now() - start; } while (elapsed < windowMs); return elapsed / renders; };',
+    'const time = (job) => { reading(job.entry, job.small); reading(job.entry, job.large); let smallMs = Infinity; let largeMs = Infinity;',
+    '  for (let turn = 0; turn < readings; turn += 1) { smallMs = Math.min(smallMs, reading(job.entry, job.small)); largeMs = Math.min(largeMs, reading(job.entry, job.large)); }',
+    '  return { smallMs, largeMs }; };',
+    'process.stdout.write(JSON.stringify(JSON.parse(input).map(time)));',
   ], jobs, waitMs);
   if (timings === null) return null;
   const isTiming = (value: unknown): value is Timing => typeof value === 'object' && value !== null
