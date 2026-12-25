@@ -377,6 +377,21 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
   .dates-table tbody th,.dates-table tbody td{display:block;padding:0;border:0}
   .dates-table tbody th{font-weight:600}
 }
+/* Which files list the callsign: three short columns, kept as a table at
+   every width, so the dates may wrap on a phone. */
+.listing-table{width:100%;border:0;border-collapse:collapse;background:none;font-size:16px;margin:12px 0 0}
+.listing-table thead th{font-family:var(--sans);font-size:14px;font-weight:400;letter-spacing:0;text-transform:none;text-align:left;
+  color:var(--muted);background:none;padding:0 16px 8px 0;border-bottom:1px solid var(--ink)}
+.listing-table tbody td{font-family:var(--sans);font-size:16px;font-weight:400;text-align:left;vertical-align:top;
+  color:var(--ink);background:none;padding:8px 16px 8px 0;border:0;border-bottom:1px solid var(--line)}
+.listing-table tbody tr:hover td{background:none}
+.listing-table td.when,.listing-table td.n{font-variant-numeric:tabular-nums}
+.listing-table td.when{white-space:nowrap}
+@media(max-width:560px){.listing-table td.when{white-space:normal}}
+.listing-table th:last-child,.listing-table td:last-child{padding-right:0}
+.cs-files .files-all{margin-top:16px}
+.cs-files .files-all ul{margin:8px 0 0;padding-left:18px;font-size:14px;color:var(--ink-2)}
+.cs-files .files-rest{margin-top:16px}
 /* A lookup that found nothing puts its explanation straight under the heading. */
 .cshead .callout{margin-top:16px}
 @media(max-width:560px){.cshead h1{font-size:28px}.cs-answer{font-size:20px}}

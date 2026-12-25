@@ -182,6 +182,32 @@ export const V1_COPY = {
       bookkeepingOne: 'Record-keeping dates ({count} line) – when the publisher’s system created or changed the record, not licensing events',
       bookkeepingMany: 'Record-keeping dates ({count} lines) – when the publisher’s system created or changed the record, not licensing events',
     },
+    // The table of which held files list the callsign, and what they say.
+    files: {
+      heading: 'In {listed} of the {held} files we hold',
+      headingAll: 'In all {held} files we hold',
+      colDated: 'Files dated',
+      colCount: 'Files',
+      colSays: 'What they say',
+      dateRange: '{from} to {to}',
+      undated: 'Undated',
+      markers: {
+        '.': 'Not listed.',
+        '?': 'Listed. The file has no status column.',
+        '-': 'Listed, with no status.',
+        '!': 'Listed more than once, with statuses that disagree.',
+      },
+      unnamedStatus: 'Listed, with a status this page has no name for: {marker}.',
+      notListedIn: 'Not listed in {title}, which has {rows} rows.',
+      showAll: 'Show all {listed} files, one by one',
+      showOne: 'Show the file',
+      fileLine: '{date} – {title}: {says}',
+      restOne: 'The other file does not list {callsign}.',
+      restMany: 'The other {others} files do not list {callsign}.',
+      earliest: 'The earliest file we hold is from {month}.',
+      problemLabel: 'Files',
+      problem: 'The list of files that name this callsign could not be drawn: {problem}.',
+    },
     // The link-out to the deeper event-time surfaces (issue #932): the same
     // event-first hierarchy, zoomed out to the whole record.
     eventTimelineMoreLead: 'Zoom out to the whole record along event time: ',

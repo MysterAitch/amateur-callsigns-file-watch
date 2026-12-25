@@ -128,6 +128,8 @@ const link = (href, label, cls = null) => {
  * @property {AssertedBy | null} seriesIntroSource  the citation for the series-introduction reference data (issue #954), from meta.json's seriesIntroSource, or null when not carried
  * @property {StatusCurrency} currency  where the held status came from, against the newest register snapshot held
  * @property {LookupInput | null} [input]  what was typed and looked up, when the orchestrator supplies it
+ * @property {FileListing | null} [files]  which held files list the callsign
+ * @property {string | null} [filesProblem]  why that listing could not be built, when it could not
  */
 
 /**
@@ -423,7 +425,81 @@ export function buildCallsignModel(deps) {
     carriedOrigin = originMonth < seriesIntro ? 'carried' : originMonth > seriesIntro ? 'fresh' : 'coincident';
   }
 
-  return { key, cleaned: res.cleaned, found: true, viaRendering, latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input };
+  // A listing that cannot be built is said on the page, in its own section,
+  // rather than taking the rest of the answer down with it.
+  /** @type {FileListing | null} */
+  let files = null;
+  /** @type {string | null} */
+  let filesProblem = null;
+  try {
+    files = fileListing(h, manifest);
+  } catch (err) {
+    filesProblem = err instanceof Error ? err.message : String(err);
+  }
+
+  return { key, cleaned: res.cleaned, found: true, viaRendering, latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem };
+}
+
+/**
+ * Neighbouring files that say the same thing about a callsign.
+ * @typedef {object} FileRun
+ * @property {string} marker  the history character the files share: a status letter, or '.', '?', '-', '!'
+ * @property {number} count
+ * @property {string | null} from  the first file's date
+ * @property {string | null} to    the last file's date
+ * @property {{ title: string, rows: number } | null} lone  the file's name and row count, for one file alone that does not list the callsign: a reader can then judge whether it was ever going to
+ */
+
+/**
+ * @typedef {object} FileListing
+ * @property {number} held    files held in all
+ * @property {number} listed  files that list the callsign
+ * @property {string | null} earliest  the date of the earliest file held
+ * @property {FileRun[]} runs
+ * @property {{ vintage: string | null, title: string, marker: string }[]} files  every file that lists the callsign, oldest first
+ * @property {Record<string, string>} statuses  the manifest's name for each status letter
+ */
+
+// Which of the held files list a callsign, grouped into runs of neighbouring
+// files that say the same thing. Files are taken in the manifest's own order.
+//
+// Only what lies between the first and the last listing is grouped. Inside
+// that span a file that does not list the callsign gets a row only when it is
+// a register snapshot; any other kind of file (a list of club licences, say)
+// was never going to list it, so its silence neither gets a row nor splits the
+// run around it.
+//
+// A history string and a manifest of different lengths come from different
+// builds, and counting either would be a guess, so that throws.
+/**
+ * @param {string} h  the record's history string, one character per held file
+ * @param {ShardManifest} manifest
+ * @returns {FileListing}
+ */
+export function fileListing(h, manifest) {
+  const datasets = manifest.datasets;
+  if (h.length !== datasets.length) throw new Error(`the record speaks of ${h.length} files and the list of files held has ${datasets.length}`);
+  /** @type {FileRun[]} */
+  const runs = [];
+  /** @type {FileListing['files']} */
+  const files = [];
+  const first = [...h].findIndex((c) => c !== '.');
+  const last = h.length - 1 - [...h].reverse().findIndex((c) => c !== '.');
+  for (let i = first; first !== -1 && i <= last; i += 1) {
+    const marker = h[i];
+    const dataset = datasets[i];
+    if (marker !== '.') files.push({ vintage: dataset.vintage, title: dataset.title, marker });
+    else if (!dataset.classes.includes('register-snapshot')) continue;
+    const run = runs[runs.length - 1];
+    if (run !== undefined && run.marker === marker) {
+      run.count += 1;
+      run.to = dataset.vintage;
+      run.lone = null;
+    } else {
+      runs.push({ marker, count: 1, from: dataset.vintage, to: dataset.vintage, lone: marker === '.' ? { title: dataset.title, rows: dataset.rows } : null });
+    }
+  }
+  return { held: datasets.length, listed: files.length, earliest: datasets[0]?.vintage ?? null, runs, files, statuses: manifest.legend.statuses };
 }
 
 // The manifest positions of the newest register snapshot holdings.json names.
@@ -1687,6 +1763,68 @@ function appendAnatomyLinkOut(surface) {
 }
 
 /** @param {HTMLElement} host @param {CallsignModel} model */
+function mountFileListing(host, model) {
+  const c = V1_COPY.callsign.files;
+  const listing = model.files ?? null;
+  const problem = model.filesProblem ?? null;
+  if (listing === null && problem === null) return;
+  const surface = el('section', { class: 'surface cs-files' });
+  if (listing === null) {
+    surface.appendChild(sectionLabel(c.problemLabel));
+    surface.appendChild(el('p', { class: 'callout' }, fillTemplate(c.problem, { problem: String(problem) })));
+    host.appendChild(surface);
+    return;
+  }
+  const count = (/** @type {number} */ n) => n.toLocaleString('en-GB');
+  const markers = /** @type {Record<string, string>} */ (c.markers);
+  /** @param {string} marker @returns {string} */
+  const says = (marker) => {
+    if (Object.hasOwn(markers, marker)) return markers[marker];
+    if (Object.hasOwn(listing.statuses, marker)) return `${listing.statuses[marker]}.`;
+    return fillTemplate(c.unnamedStatus, { marker });
+  };
+  const others = listing.held - listing.listed;
+
+  surface.appendChild(sectionLabel(others === 0
+    ? fillTemplate(c.headingAll, { held: count(listing.held) })
+    : fillTemplate(c.heading, { listed: count(listing.listed), held: count(listing.held) })));
+
+  const table = el('table', { class: 'listing-table' });
+  const headRow = el('tr');
+  for (const heading of [c.colDated, c.colCount, c.colSays]) {
+    const th = el('th', null, heading);
+    th.setAttribute('scope', 'col');
+    headRow.appendChild(th);
+  }
+  table.appendChild(el('thead', null, headRow));
+  const body = el('tbody');
+  for (const run of listing.runs) {
+    const from = run.from === null ? c.undated : dayInWords(run.from);
+    const to = run.to === null ? c.undated : dayInWords(run.to);
+    const tr = el('tr');
+    tr.appendChild(el('td', { class: 'when' }, run.count === 1 ? from : fillTemplate(c.dateRange, { from, to })));
+    tr.appendChild(el('td', { class: 'n' }, count(run.count)));
+    tr.appendChild(el('td', null, run.lone !== null ? fillTemplate(c.notListedIn, { title: run.lone.title, rows: count(run.lone.rows) }) : says(run.marker)));
+    body.appendChild(tr);
+  }
+  table.appendChild(body);
+  surface.appendChild(table);
+
+  const all = el('details', { class: 'fold files-all' });
+  all.appendChild(el('summary', null, listing.listed === 1 ? c.showOne : fillTemplate(c.showAll, { listed: count(listing.listed) })));
+  const ul = el('ul');
+  for (const f of listing.files) ul.appendChild(el('li', null, fillTemplate(c.fileLine, { date: f.vintage === null ? c.undated : dayInWords(f.vintage), title: f.title, says: says(f.marker) })));
+  all.appendChild(ul);
+  surface.appendChild(all);
+
+  const earliest = listing.earliest === null ? '' : fillTemplate(c.earliest, { month: formatSeriesIntroMonth(listing.earliest.slice(0, 7)) });
+  const rest = others === 0 ? '' : fillTemplate(others === 1 ? c.restOne : c.restMany, { others: count(others), callsign: model.key });
+  const tail = [rest, earliest].filter((s) => s !== '').join(' ');
+  if (tail !== '') surface.appendChild(el('p', { class: 'note files-rest' }, tail));
+  host.appendChild(surface);
+}
+
+/** @param {HTMLElement} host @param {CallsignModel} model */
 function mountAnatomy(host, model) {
   const surface = el('section', { class: 'surface' });
   surface.appendChild(sectionLabel(V1_COPY.callsign.anatomyLabel));
@@ -1806,6 +1944,7 @@ export const CALLSIGN_SECTION_ORDER = [
   'fast-answer',
   'the-evidence-dial',
   'event-timeline',
+  'file-listing',
   'anatomy',
   'record-fidelity',
   'extras',
@@ -1821,6 +1960,7 @@ export const CALLSIGN_SECTION_ORDER = [
 export const RECORD_DEPENDENT_SECTIONS = new Set([
   'the-evidence-dial',
   'event-timeline',
+  'file-listing',
   'anatomy',
   'record-fidelity',
   'extras',
@@ -1831,6 +1971,7 @@ export const CALLSIGN_SECTION_REGISTRY = {
   'fast-answer': { id: 'fast-answer', mount: mountFastAnswer },
   'the-evidence-dial': { id: 'the-evidence-dial', mount: mountEvidenceDial },
   'event-timeline': { id: 'event-timeline', mount: mountEventTimeline },
+  'file-listing': { id: 'file-listing', mount: mountFileListing },
   anatomy: { id: 'anatomy', mount: mountAnatomy },
   'record-fidelity': { id: 'record-fidelity', mount: mountRecordFidelity },
   extras: { id: 'extras', mount: mountExtras },

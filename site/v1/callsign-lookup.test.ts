@@ -346,6 +346,21 @@ describe('Callsign page: a status against the newest register snapshot held', { 
   const STALE: CallsignRecord = { h: 'O..', l: { d: 0, s: ['O'] } };
   const CURRENT: CallsignRecord = { h: '.O.', l: { d: 1, s: ['O'] } };
 
+  it('CallsignPage_ForARecordInOneOfThreeFiles_SaysWhichAndAccountsForTheOtherTwo', () => {
+    const root = render(STALE, ARCHIVE, 'G3UO');
+    const section = root.querySelector('[data-section="file-listing"]');
+    expect(section?.querySelector('h2')?.textContent).toBe('In 1 of the 3 files we hold');
+    expect([...(section?.querySelectorAll('tbody td') ?? [])].map((c) => c.textContent)).toEqual(['20 September 2016', '1', 'Allocated.']);
+    expect(section?.querySelector('.files-rest')?.textContent).toBe('The other 2 files do not list G3UO. The earliest file we hold is from September 2016.');
+  });
+
+  it('CallsignPage_WhenTheRecordAndTheListOfFilesAreFromDifferentBuilds_SaysTheFilesCouldNotBeListedAndStillAnswers', () => {
+    const root = render({ h: 'O.', l: { d: 0, s: ['O'] } }, ARCHIVE, 'G3UO');
+    expect(root.querySelector('[data-section="file-listing"] .callout')?.textContent).toContain('the record speaks of 2 files and the list of files held has 3');
+    expect(root.querySelector('[data-section="file-listing"] table')).toBeNull();
+    expect(root.querySelector('.cs-answer')?.textContent).toContain('Allocated');
+  });
+
   it('CallsignModel_StatusOnlyFromAnOldRegister_IsNotFromTheNewestAndNotInIt', () => {
     expect(modelFor(STALE, ARCHIVE, 'G3UO').currency).toEqual({ known: true, asOf: '2016-09-20', newest: '2026-09-22', inNewest: false, statusFromNewest: false });
   });
@@ -533,7 +548,7 @@ describe('Callsign page: structure and wording', { tags: ['ui'] }, () => {
     // label"), not divs given the heading role.
     const root = render(CURRENT_RECORD(), ARCHIVE, 'G3UO');
     const names = [...root.querySelectorAll('h2.lbl')].map((h) => h.getAttribute('aria-label') ?? (h.textContent ?? '').trim());
-    expect(names).toEqual(['the evidence', 'Dates', 'anatomy', 'record fidelity']);
+    expect(names).toEqual(['the evidence', 'Dates', 'In 1 of the 3 files we hold', 'anatomy', 'record fidelity']);
     expect(root.querySelectorAll('[role="heading"]')).toHaveLength(0);
   });
 
