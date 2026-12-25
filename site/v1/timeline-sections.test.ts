@@ -686,8 +686,104 @@ describe('v1 timeline - what a chart says in words', { tags: ['ui'] }, () => {
 });
 
 describe('v1 timeline - heading outline', { tags: ['ui'] }, () => {
-  it('TimelinePage_ReadoutYear_IsTheLevelBelowThePageTitleRatherThanSkippingOne', () => {
-    expect(serveStatic(makeData()).querySelector('[data-slot="year"]')?.tagName).toBe('H2');
+  it('TimelinePage_AsServed_HasOneSectionHeadingForTheChartsAndOneForTheYearlyTotals', () => {
+    const headings = [...serveStatic(makeData()).querySelectorAll('h2')];
+    expect(headings.map((h) => norm(h.textContent))).toEqual(['Events by year', 'Totals up to the end of a year']);
+    // One look for a section heading: each is a bare heading carrying the
+    // shared label class, with no chip or disclosure riding beside it.
+    for (const h of headings) {
+      expect(h.className).toBe('lbl');
+      expect(h.children).toHaveLength(0);
+    }
+  });
+
+  it('TimelinePage_ReadoutYear_SitsOneLevelBelowTheSectionHeadingItBelongsTo', () => {
+    const year = serveStatic(makeData()).querySelector('[data-slot="year"]');
+    expect(year?.tagName).toBe('H3');
+    expect(year?.closest('#timeline-scrubber')?.querySelector('h2')).not.toBeNull();
+  });
+});
+
+// The reader meets the charts before any account of how they were made, and
+// can see which part of the page the year slider governs.
+describe('v1 timeline - what comes first, and what the slider changes', { tags: ['ui'] }, () => {
+  /** True when `a` comes before `b` in the document. */
+  const precedes = (a: Element | null | undefined, b: Element | null | undefined): boolean =>
+    a != null && b != null && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+  it('TimelinePage_AsServed_OpensWithOneSentenceAndThenTheCharts', () => {
+    const surface = serveStatic(makeData());
+    const firstChart = surface.querySelector('.hx-chart');
+    const before = [...surface.querySelectorAll('p, details, li')].filter((n) => precedes(n, firstChart));
+    expect(before.map((n) => norm(n.textContent))).toEqual([V1_COPY.history.timeline.lede]);
+    expect(before[0]?.className).toBe('lede');
+  });
+
+  it('TimelinePage_AsServed_KeepsTheExplanationBelowEverythingItExplains', () => {
+    const surface = serveStatic(makeData());
+    const explainer = surface.querySelector('#reading-this-timeline');
+    expect(precedes(surface.querySelector('.hx-chart:last-of-type'), explainer)).toBe(true);
+    expect(precedes(surface.querySelector('#timeline-scrubber'), explainer)).toBe(true);
+    expect(surface.lastElementChild).toBe(explainer);
+  });
+
+  it('TimelinePage_AsServed_KeepsEveryCaveatAndReadingNoteInTheFoldedExplanation', () => {
+    // Moving the method out of the reader's way must not drop any of it.
+    const data = makeData();
+    const text = norm(serveStatic(data).querySelector('#reading-this-timeline')?.textContent);
+    for (const caveat of data.caveats) {
+      expect(text).toContain(caveat.label);
+      expect(text).toContain(caveat.gloss);
+    }
+    const copy = V1_COPY.history.timeline;
+    for (const note of [copy.histogramsNote, copy.enhanceNote, copy.explainerCarriedHistory, copy.explainerUnparsedSeries, copy.explainerFurtherWorking]) {
+      expect(text).toContain(norm(note));
+    }
+  });
+
+  it('TimelinePage_AsServed_HoldsTheYearReadoutAndTheTableOfYearlyTotalsInOneRegionWithNoChart', () => {
+    const region = serveStatic(makeData()).querySelector('#timeline-scrubber');
+    expect(region?.querySelector('#tl-readout')).not.toBeNull();
+    expect(region?.querySelectorAll('details.hx-data tbody tr')).toHaveLength(3);
+    expect(region?.querySelector('.hx-chart')).toBeNull();
+  });
+
+  it('TimelinePage_AsServed_KeepsEveryChartOutsideTheRegionTheSliderGoverns', () => {
+    const surface = serveStatic(makeData());
+    const charts = [...surface.querySelectorAll('.hx-chart')];
+    assertNonEmpty(charts, 'charts on the served timeline');
+    for (const chart of charts) expect(chart.closest('#timeline-scrubber')).toBeNull();
+  });
+
+  it('TimelinePage_AfterItsScriptRuns_PutsTheSliderInThatRegionBetweenItsHeadingAndTheReadout', () => {
+    const region = serveEnhanced(makeData()).querySelector('#timeline-scrubber');
+    const slider = region?.querySelector('input[type=range]');
+    expect(slider).not.toBeNull();
+    expect(precedes(region?.querySelector('h2'), slider)).toBe(true);
+    expect(precedes(slider, region?.querySelector('#tl-readout'))).toBe(true);
+  });
+
+  it('TimelinePage_WhenTheCorpusIsEmpty_StillOpensWithItsSentenceAndKeepsTheExplanationLast', () => {
+    const surface = serveStatic(makeData({ kinds: [], buckets: [], histograms: {}, totals: {}, caveats: [] }));
+    expect(surface.firstElementChild?.className).toBe('lede');
+    expect(surface.lastElementChild?.id).toBe('reading-this-timeline');
+    expect(surface.querySelector('#timeline-scrubber')).toBeNull();
+  });
+
+  it('TimelinePage_AsCommitted_CarriesNoLineAboveItsTitle', () => {
+    const page = fs.readFileSync('site/v1/timeline.html', 'utf8');
+    expect(page).toContain('<h1>Timeline</h1>');
+    expect(page).not.toMatch(/class="ey"/);
+  });
+
+  it('TimelineStylesheet_SliderRegion_IsTheOneOutlinedRegionAndTheExplanationIsNotBoxed', () => {
+    const css = fs.readFileSync('site/v1/shell.css', 'utf8').replace(/\/\*[^]*?\*\//g, '');
+    expect(css).toMatch(/#timeline-scrubber\{[^}]*border:1px solid var\(--line\)/);
+    const explainerRule = /\.hx-explainer\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(explainerRule).not.toBe('');
+    expect(explainerRule).not.toMatch(/border-radius|background/);
+    const sliderRule = /\.tl-scrubber\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(sliderRule).not.toMatch(/border|background/);
   });
 });
 

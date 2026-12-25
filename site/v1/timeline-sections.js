@@ -34,8 +34,8 @@
 
 import { V1_COPY } from './copy.js';
 import { el } from './el.js';
-import { fill, ledeWithCue, caveatLinks, explainer, calmNote } from './history-common.js';
-import { inlineTerm, termCue, wireTermPopovers } from './glossary.js';
+import { fill, caveatLinks, explainer } from './history-common.js';
+import { inlineTerm, wireTermPopovers } from './glossary.js';
 import { bracketedDate } from './publication-name.js';
 
 const EXPLAINER_ID = 'reading-this-timeline';
@@ -209,9 +209,9 @@ function renderAxis(years, cls = 'hx-axis') {
 // elements, never inserts from nothing (ADR 0022's content-vs-command
 // protocol: null is a reversible hide at runtime, never a removal).
 const READOUT_SLOTS = /** @type {const} */ ([
-  // The level directly below the page's h1: the readout year is the first
-  // heading in the page body, so anything deeper would skip a level.
-  ['year', 'h2', 'tl-year'],
+  // One level below the heading of the region the readout sits in (renderStatic
+  // gives that region an h2), so the outline never skips a level.
+  ['year', 'h3', 'tl-year'],
   ['starts', 'p', 'tl-figure'],
   ['reservations', 'p', 'tl-figure'],
   ['activity', 'p', 'tl-figure'],
@@ -842,7 +842,7 @@ export function renderHistogram(kindLabel, series, total, lastYear) {
  */
 export function renderCumulativeTable(data) {
   const details = el('details', { class: 'hx-data' });
-  details.appendChild(el('summary', null, 'Cumulative figures by year (the scrubber’s figures, complete without interaction)'));
+  details.appendChild(el('summary', null, V1_COPY.history.timeline.cumulativeTable));
   const table = el('table');
   const thead = el('thead');
   const htr = el('tr');
@@ -883,13 +883,17 @@ export function renderStatic(data) {
   const copy = V1_COPY.history.timeline;
   const surface = el('section', { class: 'surface' });
   surface.setAttribute('data-component', COMPONENT);
-  surface.appendChild(ledeWithCue(copy.lede));
-  surface.appendChild(calmNote(copy.enhanceNote));
-  surface.appendChild(explainer(EXPLAINER_ID, copy.explainerLabel, copy.explainerLead, data.caveats,
-    [copy.explainerCarriedHistory, copy.explainerUnparsedSeries, copy.explainerFurtherWorking]));
+  // The page's order is the reader's: one sentence, the charts, the yearly
+  // totals, and only then how any of it was made. A reader once met several
+  // screens of method before the first figure, so the explanation is folded
+  // and last, with every caveat still in it and still linked from the figures.
+  surface.appendChild(el('p', { class: 'lede' }, copy.lede));
+  const reading = explainer(EXPLAINER_ID, copy.explainerLabel, copy.explainerLead, data.caveats,
+    [copy.histogramsNote, copy.enhanceNote, copy.explainerCarriedHistory, copy.explainerUnparsedSeries, copy.explainerFurtherWorking]);
 
   if (data.kinds.length === 0 || data.buckets.length === 0) {
     surface.appendChild(el('p', { class: 'note' }, copy.empty));
+    surface.appendChild(reading);
     return surface;
   }
 
@@ -899,11 +903,19 @@ export function renderStatic(data) {
   const readoutData = decodeReadoutData(embedded) ?? bounded;
   surface.setAttribute(EMBEDDED_ATTRIBUTE, embedded);
 
-  // The readout first (the surface's lede figure), then the charts and
-  // cumulative table beneath (the substance). With no script the readout states
-  // the corpus's own "as at" instant; with script the slider lands above it.
+  surface.appendChild(el('h2', { class: 'lbl' }, copy.histogramsLabel));
+  for (const kind of data.kinds) {
+    surface.appendChild(renderHistogram(kind.label, data.histograms[kind.id] ?? [], data.totals[kind.id] ?? 0, lastYear));
+  }
+
+  // ONE region holds everything the year slider governs: its heading, the
+  // slider itself (added by the page's script, above the readout), the readout
+  // for the chosen year, and the table of the same totals for every year. The
+  // charts stay outside it, because the slider does not change them - a reader
+  // could not otherwise tell which parts of the page moved with it.
   const scrubberSlot = el('div', null);
   scrubberSlot.id = 'timeline-scrubber';
+  scrubberSlot.appendChild(el('h2', { class: 'lbl' }, copy.cumulativeLabel));
   // The announcement region is for assistive technology only: the readout
   // beneath already SHOWS the same figures, so announcing them a second time on
   // screen would be redundant. Visually hidden rather than display:none, which
@@ -916,24 +928,10 @@ export function renderStatic(data) {
   const anchor = readoutData.buckets[Math.max(anchorIndex(readoutData), 0)];
   if (anchor !== undefined) fillReadout(readout, anchor, readoutData);
   scrubberSlot.appendChild(readout);
+  scrubberSlot.appendChild(renderCumulativeTable(bounded));
   surface.appendChild(scrubberSlot);
 
-  // The label row holds the heading beside its axis chip, because the chip's
-  // glossary cue is a disclosure and a heading may not contain one.
-  const chartsLbl = el('div', { class: 'lbl' });
-  chartsLbl.appendChild(el('h2', null, copy.histogramsLabel));
-  const ax = el('span', { class: 'ax' }, 'event-time');
-  ax.appendChild(termCue('eventTime'));
-  chartsLbl.appendChild(ax);
-  surface.appendChild(chartsLbl);
-  surface.appendChild(el('p', { class: 'note' }, copy.histogramsNote));
-  for (const kind of data.kinds) {
-    surface.appendChild(renderHistogram(kind.label, data.histograms[kind.id] ?? [], data.totals[kind.id] ?? 0, lastYear));
-  }
-
-  surface.appendChild(el('h2', { class: 'lbl' }, copy.cumulativeLabel));
-  surface.appendChild(renderCumulativeTable(bounded));
-
+  surface.appendChild(reading);
   return surface;
 }
 

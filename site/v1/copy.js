@@ -509,14 +509,16 @@ export const V1_COPY = {
       loadError: 'Could not load the on-this-day calendar. The framing and reading notes above are the complete record; the timeline offers the same event time by year.',
     },
     timeline: {
-      eyebrow: 'event-time over the years',
       title: 'Timeline',
-      lede: EVENT_TIME_GLOSS + ' The held corpus’s licensing activity along event time: for each licensing kind, how many dated events the archived publications place in each year. Scrub the years to read what the mirror can say as at any instant – each figure naming the publications and vintages that assert it, the assertion time beneath. Counts describe this mirror’s holdings, never “the whole truth”.',
+      // One sentence, and the only prose above the charts. It carries the one
+      // limit a reader must not miss - these are counts from the lists held
+      // here - and leaves the rest to the folded explanation at the foot.
+      lede: 'How many licences started, were issued, or were cancelled in each year, as dated in the Ofcom lists held here.',
       // The charts, the per-year table and the readout for the record’s own
       // “as at” year are stamped into the served HTML at build time. The note
       // states what the script ADDS – never that the figures are waiting on it.
-      enhanceNote: 'Every figure below is in this page as served, with no script needed to read it: the charts and their data tables, the cumulative figures for every year up to the record’s own “as at” year, and the full readout for that year. The page’s script adds a slider that moves that readout to any of those years.',
-      histogramsLabel: 'activity by year, per licensing kind',
+      enhanceNote: 'Every figure is in this page as served, with no script needed to read it: the charts and their data tables, the totals for every year up to the record’s own “as at” year, and the full readout for that year. The page’s script adds a slider that moves that readout to any of those years.',
+      histogramsLabel: 'Events by year',
       histogramsNote: 'Each bar is a count of distinct dated events (one per callsign, kind and day; a date asserted by several vintages is one event). A year with no bar carries no held evidence for that kind – non-observation, never “nothing happened”. The charts run to the record’s own “as at” year; a stated date after it is listed beneath its chart. On a narrow screen a long chart is split into rows of years, and its rows share one height scale. Any year with events is drawn at least a sliver high.',
       histogramTotal: '{count} dated events across the held corpus',
       // Events the record dates after its own "as at" year (stated future ends
@@ -532,8 +534,11 @@ export const V1_COPY = {
       histogramBeyondCount: 'A further {count} are dated after {year} and not drawn.',
       histogramFiguresBelow: '(Figures are in the table below.)',
       histogramTable: 'Data table (every year with events, including any after the chart ends)',
-      cumulativeLabel: 'as at the end of a year',
-      scrubberLabel: 'Scrub the timeline – as at the end of a year',
+      cumulativeLabel: 'Totals up to the end of a year',
+      // The fold holding the same totals for every year: what the slider
+      // shows one year at a time, readable in full with no script.
+      cumulativeTable: 'Totals for every year, as a table',
+      scrubberLabel: 'Choose a year',
       // The single aggregate announcement the scrubber’s status region makes
       // after a scrub settles – never one announcement per value node.
       scrubberAnnouncement: 'As at end of {year}: {starts} starts to date, {reservations} active reservation windows.',
@@ -550,7 +555,7 @@ export const V1_COPY = {
       readoutCaveats: 'Caveats: ',
       // The folded mechanism explainer; see the on-this-day copy above for the
       // rationale for the three non-caveat background bullets below.
-      explainerLabel: 'How to read this timeline (derived counts, earliest-surviving semantics, non-observation)',
+      explainerLabel: 'How to read this page',
       explainerLead: 'Every figure is derived from what the held vintages assert, and cites the datasets and their vintages that state it – the two time axes are never merged. The caveats the figures can carry:',
       explainerCarriedHistory: 'Carried licence history – a “starts to date” count includes callsigns whose earliest surviving start is the licence chain’s original start, never the callsign’s own issuance date (Ofcom’s Licence-View field dictionary, disclosed under FOI, 2014/15). A recently-introduced series inherits the holder’s existing licence history – M7 from October 2018, M8 and M9 from October 2025 – so some of its counted starts can predate the series’ own introduction by decades: the carried origin is the interesting fact, not a flaw in the count.',
       explainerUnparsedSeries: 'Series whose callsigns the parser reads no prefix series from – visitor M/… renderings, special-event GB… forms – have no slot in these per-series figures; their records remain on the per-callsign page.',

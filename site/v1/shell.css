@@ -730,17 +730,23 @@ details.fold .b p:last-child{margin-bottom:0}
 .hx-carried{border-left:2px solid var(--signal-dim);padding-left:.7rem;color:var(--ink-2)}
 .hx-caveats,.tl-caveats{display:block;margin-top:.35rem;color:var(--muted);font-size:.86rem}
 .hx-caveats a,.tl-caveats a{color:var(--signal);border-bottom:1px dashed var(--signal-dim)}
-.hx-explainer{margin:.6rem 0 1rem;border:1px solid var(--line);border-radius:6px;background:var(--panel-2)}
-.hx-explainer>summary{cursor:pointer;padding:.55rem .8rem;font-weight:600;font-size:.92rem}
-.hx-explainer .b{padding:0 .9rem .6rem}
+/* The folded explanation is a plain disclosure under a rule, the same look as
+   every other fold on the site: it is reference reading, not a callout. */
+.hx-explainer{margin:40px 0 0;border-top:1px solid var(--line)}
+.hx-explainer>summary{cursor:pointer;padding:12px 0;font-size:16px}
+.hx-explainer .b{padding:0 0 12px;max-width:720px}
 .hx-explainer ul{margin:.2rem 0 0;padding-left:1.1rem}
-.hx-explainer li{margin:.3rem 0;color:var(--ink-2);font-size:.9rem}
+.hx-explainer li{margin:.3rem 0;color:var(--ink-2);font-size:14px}
 .hx-explainer li b{color:var(--ink)}
+/* A history page's one opening sentence, set as the front page's is and close
+   under the title it completes. */
+.surface>.lede{margin:0;font-size:20px;line-height:1.5;max-width:600px;color:var(--ink)}
+.surface>.lede:first-child{margin-top:-16px}
 /* Histograms */
-.hx-chart{margin:0 0 1.3rem}
+.hx-chart{margin:0 0 32px}
 .hx-chart figcaption{display:flex;align-items:baseline;justify-content:space-between;gap:.7rem;
-  font-weight:600;font-size:.92rem;margin:0 0 .4rem}
-.hx-chart .hx-total{font-family:var(--mono);font-size:11px;font-weight:400;color:var(--muted)}
+  font-weight:600;font-size:16px;margin:0 0 .4rem}
+.hx-chart .hx-total{font-size:14px;font-weight:400;color:var(--muted)}
 /* The histograms FIT their panel at every width rather than scrolling. A bar
    with a minimum width and a fixed gap made a 197-year chart 983 px wide, so at
    375 px the visible 293 px showed the earliest, emptiest years and the
@@ -756,7 +762,10 @@ details.fold .b p:last-child{margin-bottom:0}
 @media (max-width:36rem){
   .hx-bars.split{display:block;height:auto;border-bottom:0}
   .hx-part+.hx-part{margin-top:.7rem}
-  .hx-part-bars{height:120px;border-bottom:1px solid var(--line)}
+  /* Rows share one height scale, so the early row is mostly empty; a shorter
+     row keeps that emptiness from filling a phone's first screen. */
+  .hx-part-bars{height:80px;border-bottom:1px solid var(--line)}
+  .hx-chart figcaption{flex-wrap:wrap}
   .hx-part-axis{display:block}
   .hx-bars.split+.hx-axis{display:none}
 }
@@ -767,17 +776,22 @@ details.fold .b p:last-child{margin-bottom:0}
 .hx-axis span,.hx-part-axis span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
 .hx-axis .hx-axis-start,.hx-part-axis .hx-axis-start{left:0;transform:none}
 .hx-axis .hx-axis-end,.hx-part-axis .hx-axis-end{right:0;transform:none}
-.hx-summary,.hx-beyond{margin:.35rem 0 0;font-size:.84rem}
+.hx-summary,.hx-beyond{margin:.35rem 0 0;font-size:14px}
 .hx-data{margin-top:.4rem}
-.hx-data>summary{cursor:pointer;color:var(--signal);font-size:.84rem}
+.hx-data>summary{cursor:pointer;color:var(--ink);font-size:14px;text-decoration:underline}
 .hx-data table{margin-top:.4rem;max-width:24rem}
-/* Scrubber + readout */
-.tl-scrubber{margin:1rem 0 1.6rem;padding:.9rem 1.1rem;border:1px solid var(--line);border-radius:10px;background:var(--panel-2)}
+/* Slider + readout. The outline is the page's one box, and it means one thing:
+   everything inside it follows the year slider, and nothing outside it does.
+   A reader once could not tell which parts of the page the slider moved. */
+#timeline-scrubber{margin-top:40px;padding:24px;border:1px solid var(--line)}
+#timeline-scrubber>.lbl{margin-top:0}
+.tl-scrubber{margin:0 0 24px}
 .tl-scrubber label{display:block;font-weight:600;margin-bottom:.4rem}
 .tl-scrubber input[type=range]{width:100%;accent-color:var(--signal)}
-.tl-year{font-variant-numeric:tabular-nums;font-weight:650;margin:.6rem 0 .3rem;font-size:1rem}
+.tl-year{font-variant-numeric:tabular-nums;font-weight:600;margin:0 0 .3rem;font-size:16px}
 .tl-readout .tl-figure{margin:.35rem 0}
 .tl-readout .tl-figure .tb{margin-right:.25rem}
-.tl-assert{color:var(--muted);font-size:.9rem;margin:.35rem 0}
+.tl-assert{color:var(--muted);font-size:14px;margin:.35rem 0}
+@media (max-width:560px){#timeline-scrubber{padding:16px}}
 /* The event-timeline link-out on the callsign page */
 .evt-more{margin-top:1rem;padding-top:.7rem;border-top:1px solid var(--line)}
