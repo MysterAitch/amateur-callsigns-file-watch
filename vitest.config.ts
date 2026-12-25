@@ -1,5 +1,12 @@
 import { readFileSync } from 'fs';
 import { defineConfig, defaultExclude } from 'vitest/config';
+import { claimRunTempRoot } from './src/testing/run-temp-root.ts';
+
+// Every test's temporary files go under one folder that the run deletes when it
+// ends; src/testing/run-temp-root.ts says why. The claim is made here, ahead of
+// everything else, because a global setup file or a worker that had already
+// read os.tmpdir() would look for shared files in a different folder.
+claimRunTempRoot();
 
 // The real-archive build tests each parse multi-hundred-thousand-row CSVs and
 // assemble whole deploy artefacts inside a beforeAll hook. Run alongside the
@@ -73,7 +80,8 @@ export default defineConfig({
   test: {
     // Emit the single "DuckDB not installed" hint once for the whole run (the
     // per-worker DUCKDB_BIN bridging is in the setupFiles above).
-    globalSetup: ['./src/testing/vitest-duckdb-global.ts'],
+    // The second entry deletes the run's temporary folder when the run ends.
+    globalSetup: ['./src/testing/vitest-duckdb-global.ts', './src/testing/vitest-run-temp-root.ts'],
     // Test taxonomy (issue #478). The declared vocabulary a test may carry as a
     // `{ tags: [...] }` option on describe/test; strictTags (default) rejects any
     // tag not listed here, so a typo fails loudly. Declaring them changes no
