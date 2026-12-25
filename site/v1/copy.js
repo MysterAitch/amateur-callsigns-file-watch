@@ -548,8 +548,18 @@ export const V1_COPY = {
       // after then" is the reservation-still-open TEST, "stating vintage proven
       // by then" is the proof bound on when that publication's assertion holds.
       readoutReservations: '{count} reservation {subject} stated to still be open at end of {year} (stated end on or after then, stating vintage proven by then) – a reading of the stated bound, never a status.',
-      readoutActivity: 'New dated events in {year}: ',
-      readoutSeries: 'Leading prefix series by starts to date: ',
+      // The readout's glance layer: a short label under each headline number,
+      // a caption for the running-total chart, and a heading over each set of
+      // bars. The exact wording of what the numbers count stays in the two
+      // sentences above, which the readout keeps in its fold.
+      statStarts: 'callsigns with a licence start on record',
+      statReservations: 'reservation windows still open',
+      statEvents: 'events dated in {year}',
+      trendCaption: 'Callsigns with a licence start on record, year by year',
+      trendName: '{caption}, from {first} to {last}: {count} by the end of {year}.',
+      activityLabel: 'Dated in {year}, by kind',
+      seriesLabel: 'Series with the most licence starts so far',
+      sourcesLabel: 'What these figures count, and where they come from',
       readoutAssertedLead: 'This year’s events are asserted by ',
       readoutAssertedNone: 'No new dated event is asserted in {year} – the figures above carry forward from earlier years.',
       readoutCaveats: 'Caveats: ',

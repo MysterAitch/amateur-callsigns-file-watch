@@ -789,8 +789,35 @@ details.fold .b p:last-child{margin-bottom:0}
 .tl-scrubber label{display:block;font-weight:600;margin-bottom:.4rem}
 .tl-scrubber input[type=range]{width:100%;accent-color:var(--signal)}
 .tl-year{font-variant-numeric:tabular-nums;font-weight:600;margin:0 0 .3rem;font-size:16px}
-.tl-readout .tl-figure{margin:.35rem 0}
+/* The readout is read at a glance: headline numbers at the largest size on the
+   scale, the running total as bars with the years after the chosen one greyed,
+   and labelled bars for the two breakdowns. Its sentences live in the fold. */
+.tl-stats{display:flex;flex-wrap:wrap;gap:16px 48px;margin:16px 0 24px}
+.tl-stat{display:flex;flex-direction:column;min-width:0}
+.tl-stat-n{font-size:48px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.tl-stat-l{font-size:14px;color:var(--muted);max-width:220px}
+.tl-trend{margin:0 0 24px}
+.tl-trend figcaption,.tl-breakdown h4{margin:0 0 8px;font-size:16px;font-weight:600}
+.tl-trend-bars{display:flex;align-items:flex-end;gap:0;height:96px;border-bottom:1px solid var(--line)}
+.tl-trend-bar{flex:1 1 0;min-width:0;background:var(--ink)}
+.tl-trend-bar.later{background:var(--line)}
+.tl-trend-bar.chosen{box-shadow:0 -6px 0 0 var(--ink)}
+.tl-trend-axis{display:flex;justify-content:space-between;margin-top:4px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tl-breakdown{margin:0 0 24px}
+.tl-rows{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,max-content) minmax(40px,1fr) max-content;gap:6px 16px;align-items:center;max-width:720px}
+.tl-rows li{display:contents}
+.tl-row-l{font-size:14px;max-width:340px}
+.tl-row-bar{display:block;height:12px}
+.tl-row-bar span{display:block;height:100%;min-width:1px;background:var(--ink)}
+.tl-row-n{font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+.tl-sources{border-top:1px solid var(--line)}
+.tl-sources>summary{cursor:pointer;padding:12px 0;font-size:14px;text-decoration:underline}
+.tl-readout .tl-figure{margin:.35rem 0;font-size:14px}
 .tl-readout .tl-figure .tb{margin-right:.25rem}
+@media (max-width:560px){
+  .tl-stat-n{font-size:28px}
+  .tl-rows{grid-template-columns:minmax(0,1fr) 64px max-content;gap:6px 8px}
+}
 .tl-assert{color:var(--muted);font-size:14px;margin:.35rem 0}
 @media (max-width:560px){#timeline-scrubber{padding:16px}}
 /* The event-timeline link-out on the callsign page */

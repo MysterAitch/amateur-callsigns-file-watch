@@ -212,10 +212,22 @@ const READOUT_SLOTS = /** @type {const} */ ([
   // One level below the heading of the region the readout sits in (renderStatic
   // gives that region an h2), so the outline never skips a level.
   ['year', 'h3', 'tl-year'],
+  // What a reader takes in at a glance: the headline numbers, the running
+  // total drawn for every year with the chosen one marked, and two sets of
+  // bars. A reader once had to read six sentences to find these figures.
+  ['figures', 'div', 'tl-stats'],
+  ['trend', 'figure', 'tl-trend'],
+  ['activity', 'div', 'tl-breakdown'],
+  ['series', 'div', 'tl-breakdown'],
+]);
+
+// The slots held in the readout's fold: the exact wording of what the headline
+// figures count, the publications that state the year's events, and the
+// caveats. They are the same record the figures above summarise, one click
+// away rather than in the reader's path.
+const READOUT_FOLD_SLOTS = /** @type {const} */ ([
   ['starts', 'p', 'tl-figure'],
   ['reservations', 'p', 'tl-figure'],
-  ['activity', 'p', 'tl-figure'],
-  ['series', 'p', 'tl-figure'],
   // A <div>, not a <p>: the assertion line carries vintage popovers, which are
   // <details> — a start tag that implicitly ENDS an open paragraph, so as static
   // HTML the citations would reparse as siblings of the line rather than part
@@ -225,17 +237,54 @@ const READOUT_SLOTS = /** @type {const} */ ([
 ]);
 
 /**
- * The empty readout skeleton: one element per slot, in reading order.
+ * The empty readout skeleton: one element per slot, in reading order, with the
+ * fold and its slots last.
  * @returns {HTMLElement}
  */
 function readoutSkeleton() {
   const host = el('div', { class: 'tl-readout' });
-  for (const [slot, tag, cls] of READOUT_SLOTS) {
-    const node = el(tag, { class: cls });
-    node.setAttribute('data-slot', slot);
-    host.appendChild(node);
-  }
+  /** @param {HTMLElement} parent @param {readonly (readonly [string, string, string])[]} slots */
+  const emit = (parent, slots) => {
+    for (const [slot, tag, cls] of slots) {
+      const node = el(tag, { class: cls });
+      node.setAttribute('data-slot', slot);
+      parent.appendChild(node);
+    }
+  };
+  emit(host, READOUT_SLOTS);
+  const fold = el('details', { class: 'tl-sources' });
+  fold.appendChild(el('summary', null, V1_COPY.history.timeline.sourcesLabel));
+  emit(fold, READOUT_FOLD_SLOTS);
+  host.appendChild(fold);
   return host;
+}
+
+/** A share of `whole` as a CSS percentage, to three places; nothing of nothing is 0. */
+const percentOf = (/** @type {number} */ part, /** @type {number} */ whole) =>
+  (whole > 0 && part > 0 ? `${Number(((part / whole) * 100).toFixed(3))}%` : '0');
+
+/**
+ * A heading over labelled bars, each with its count: the bar is scaled to the
+ * largest count shown, and the number beside it is the figure itself.
+ * @param {string} heading
+ * @param {[string, number][]} rows
+ * @returns {Node[]}
+ */
+function barRows(heading, rows) {
+  const largest = rows.reduce((max, [, n]) => Math.max(max, n), 0);
+  const list = el('ul', { class: 'tl-rows' });
+  for (const [label, n] of rows) {
+    const li = el('li');
+    li.appendChild(el('span', { class: 'tl-row-l' }, label));
+    const track = el('span', { class: 'tl-row-bar' });
+    const bar = el('span');
+    bar.style.width = percentOf(n, largest);
+    track.appendChild(bar);
+    li.appendChild(track);
+    li.appendChild(el('span', { class: 'tl-row-n' }, n.toLocaleString('en-GB')));
+    list.appendChild(li);
+  }
+  return [el('h4', null, heading), list];
 }
 
 /**
@@ -319,33 +368,51 @@ export function fillReadout(host, bucket, data) {
   })]);
 
   const kindEntries = Object.entries(bucket.perKind);
-  if (kindEntries.length === 0) {
-    fillSlot(slots, 'activity', null);
-  } else {
-    /** @type {(Node | string)[]} */
-    const parts = [fill(copy.readoutActivity, { year: bucket.year })];
-    kindEntries.forEach(([kindId, n], i) => {
-      if (i > 0) parts.push('; ');
-      parts.push(`${kindLabels.get(kindId) ?? kindId} × ${n.toLocaleString('en-GB')}`);
-    });
-    parts.push('.');
-    fillSlot(slots, 'activity', parts);
-  }
+  const eventsThisYear = kindEntries.reduce((sum, [, n]) => sum + n, 0);
 
-  // Leading prefix series — plain text (series pages are not part of the v1
-  // surface yet, so the record names them without linking off-surface).
-  if (bucket.topSeries.length === 0) {
-    fillSlot(slots, 'series', null);
-  } else {
-    /** @type {(Node | string)[]} */
-    const parts = [copy.readoutSeries];
-    bucket.topSeries.forEach(([series, n], i) => {
-      if (i > 0) parts.push(', ');
-      parts.push(`${series} (${n.toLocaleString('en-GB')})`);
-    });
-    parts.push('.');
-    fillSlot(slots, 'series', parts);
-  }
+  /** @param {number} n @param {string} label */
+  const stat = (n, label) => {
+    const box = el('div', { class: 'tl-stat' });
+    box.appendChild(el('b', { class: 'tl-stat-n' }, n.toLocaleString('en-GB')));
+    box.appendChild(el('span', { class: 'tl-stat-l' }, label));
+    return box;
+  };
+  fillSlot(slots, 'figures', [
+    stat(bucket.startsToDate, copy.statStarts),
+    stat(bucket.activeReservations, copy.statReservations),
+    stat(eventsThisYear, fill(copy.statEvents, { year: bucket.year })),
+  ]);
+
+  // The running total for every year the page can show, so the chosen year is
+  // read against the whole run: bars after it are greyed, and its own is marked.
+  const largestTotal = data.buckets.reduce((max, b) => Math.max(max, b.startsToDate), 0);
+  const chosenIndex = data.buckets.findIndex((b) => b.year === bucket.year);
+  const firstYear = data.buckets[0]?.year ?? bucket.year;
+  const lastYear = data.buckets[data.buckets.length - 1]?.year ?? bucket.year;
+  const trendBars = el('div', { class: 'tl-trend-bars' });
+  trendBars.setAttribute('role', 'img');
+  trendBars.setAttribute('aria-label', fill(copy.trendName, {
+    caption: copy.trendCaption, first: firstYear, last: lastYear,
+    count: bucket.startsToDate.toLocaleString('en-GB'), year: bucket.year,
+  }));
+  data.buckets.forEach((b, i) => {
+    const bar = el('span', { class: i === chosenIndex ? 'tl-trend-bar chosen' : i > chosenIndex && chosenIndex !== -1 ? 'tl-trend-bar later' : 'tl-trend-bar' });
+    bar.style.height = percentOf(b.startsToDate, largestTotal);
+    trendBars.appendChild(bar);
+  });
+  const trendAxis = el('div', { class: 'tl-trend-axis' });
+  trendAxis.appendChild(el('span', null, firstYear));
+  if (lastYear !== firstYear) trendAxis.appendChild(el('span', null, lastYear));
+  fillSlot(slots, 'trend', [el('figcaption', null, copy.trendCaption), trendBars, trendAxis]);
+
+  fillSlot(slots, 'activity', kindEntries.length === 0 ? null : barRows(
+    fill(copy.activityLabel, { year: bucket.year }),
+    kindEntries.map(([kindId, n]) => [kindLabels.get(kindId) ?? kindId, n]),
+  ));
+
+  // Leading prefix series — plain text labels (series pages are not part of
+  // the v1 surface yet, so the record names them without linking off-surface).
+  fillSlot(slots, 'series', bucket.topSeries.length === 0 ? null : barRows(copy.seriesLabel, bucket.topSeries));
 
   // The assertion-time axis: which publications/vintages state this year's events.
   /** @type {(Node | string)[]} */

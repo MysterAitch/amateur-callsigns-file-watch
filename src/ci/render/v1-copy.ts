@@ -389,8 +389,14 @@ export const V1_COPY = {
       // The bi-temporal test's own parenthetical (see site/v1/copy.js), kept
       // string-identical to the browser twin.
       readoutReservations: '{count} reservation {subject} stated to still be open at end of {year} (stated end on or after then, stating vintage proven by then) – a reading of the stated bound, never a status.',
-      readoutActivity: 'New dated events in {year}: ',
-      readoutSeries: 'Leading prefix series by starts to date: ',
+      statStarts: 'callsigns with a licence start on record',
+      statReservations: 'reservation windows still open',
+      statEvents: 'events dated in {year}',
+      trendCaption: 'Callsigns with a licence start on record, year by year',
+      trendName: '{caption}, from {first} to {last}: {count} by the end of {year}.',
+      activityLabel: 'Dated in {year}, by kind',
+      seriesLabel: 'Series with the most licence starts so far',
+      sourcesLabel: 'What these figures count, and where they come from',
       readoutAssertedLead: 'This year’s events are asserted by ',
       readoutAssertedNone: 'No new dated event is asserted in {year} – the figures above carry forward from earlier years.',
       readoutCaveats: 'Caveats: ',

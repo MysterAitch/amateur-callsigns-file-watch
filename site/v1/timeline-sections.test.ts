@@ -179,7 +179,7 @@ describe('v1 timeline — the no-JS baseline', { tags: ['ui'] }, () => {
     const text = norm(surface.textContent);
     expect(text).toContain('As at end of 2020');
     expect(text).toContain('surviving licence-start');
-    expect(text).toContain('Leading prefix series');
+    expect(text).toContain('Series with the most licence starts so far');
   });
 
   it('Timeline_WhenScriptDoesNotRun_MakesNoPromiseThatFiguresAwaitTheScript', () => {
@@ -286,7 +286,7 @@ describe('v1 timeline — scrubber readout', { tags: ['ui'] }, () => {
     const text = norm(surface.querySelector('#tl-readout')?.textContent);
     expect(text).toContain('As at end of 2020');
     expect(text).toContain('surviving licence-start');
-    expect(text).toContain('Leading prefix series');
+    expect(text).toContain('Series with the most licence starts so far');
     expect(text).toContain('M7');
   });
 
@@ -784,6 +784,113 @@ describe('v1 timeline - what comes first, and what the slider changes', { tags: 
     expect(explainerRule).not.toMatch(/border-radius|background/);
     const sliderRule = /\.tl-scrubber\{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(sliderRule).not.toMatch(/border|background/);
+  });
+});
+
+// The yearly totals are read at a glance: numbers, a chart that places the
+// chosen year in the whole run, and bars - with the exact wording one fold away.
+describe('v1 timeline - the yearly totals as figures and bars', { tags: ['ui'] }, () => {
+  const copy = V1_COPY.history.timeline;
+  const texts = (host: Element, selector: string): string[] => [...host.querySelectorAll(selector)].map((n) => norm(n.textContent));
+  const widths = (host: Element, selector: string): string[] => [...host.querySelectorAll<HTMLElement>(selector)].map((n) => n.style.width);
+
+  it('Readout_ForAYear_LeadsWithItsHeadlineFiguresAsNumbersUnderShortLabels', () => {
+    const host = readoutHost(makeData(), 2);
+    expect(texts(host, '[data-slot="figures"] .tl-stat-n')).toEqual(['7', '1', '5']);
+    expect(texts(host, '[data-slot="figures"] .tl-stat-l')).toEqual([copy.statStarts, copy.statReservations, 'events dated in 2020']);
+  });
+
+  it('Readout_ForAYearInTheThousands_GroupsTheDigitsOfItsHeadlineFigures', () => {
+    const data = makeData();
+    data.buckets[2].startsToDate = 127593;
+    expect(texts(readoutHost(data, 2), '[data-slot="figures"] .tl-stat-n')[0]).toBe('127,593');
+  });
+
+  it('Readout_ForAYear_StatesNothingAsASentenceOutsideItsFold', () => {
+    const host = readoutHost(makeData(), 0);
+    const loose = [...host.querySelectorAll('p')].filter((p) => p.closest('details.tl-sources') === null);
+    expect(loose).toEqual([]);
+  });
+
+  it('Readout_ForAYear_DrawsTheRunningTotalForEveryYearAndGreysTheYearsAfterTheChosenOne', () => {
+    const host = readoutHost(makeData(), 1);
+    const bars = [...host.querySelectorAll<HTMLElement>('[data-slot="trend"] .tl-trend-bar')];
+    expect(bars).toHaveLength(3);
+    expect(bars.map((b) => b.className)).toEqual(['tl-trend-bar', 'tl-trend-bar chosen', 'tl-trend-bar later']);
+    // Heights share one scale, set by the largest running total (7 in 2020).
+    expect(bars.map((b) => b.style.height)).toEqual(['28.571%', '28.571%', '100%']);
+    expect(texts(host, '[data-slot="trend"] .tl-trend-axis span')).toEqual(['2018', '2020']);
+  });
+
+  it('Readout_RunningTotalChart_IsNamedInWordsWithTheChosenYearsFigure', () => {
+    const chart = readoutHost(makeData(), 1).querySelector('[data-slot="trend"] [role="img"]');
+    expect(chart?.getAttribute('aria-label')).toBe('Callsigns with a licence start on record, year by year, from 2018 to 2020: 2 by the end of 2019.');
+  });
+
+  it('Readout_WhenEveryRunningTotalIsZero_DrawsNoBarHeightRatherThanDividingByZero', () => {
+    const data = makeData();
+    for (const b of data.buckets) b.startsToDate = 0;
+    const bars = [...readoutHost(data, 0).querySelectorAll<HTMLElement>('.tl-trend-bar')];
+    expect(bars.map((b) => b.style.height)).toEqual(['0px', '0px', '0px']);
+  });
+
+  it('Readout_ForAYear_ShowsThatYearsEventsByKindAsLabelledBarsWithCounts', () => {
+    const data = makeData();
+    data.buckets[2].perKind = { 'licence-version-original-start': 6, 'licence-cancelled': 3 } as never;
+    const host = readoutHost(data, 2);
+    expect(norm(host.querySelector('[data-slot="activity"] h4')?.textContent)).toBe('Dated in 2020, by kind');
+    expect(texts(host, '[data-slot="activity"] .tl-row-l')).toEqual(data.kinds.map((k) => k.label));
+    expect(texts(host, '[data-slot="activity"] .tl-row-n')).toEqual(['6', '3']);
+    expect(widths(host, '[data-slot="activity"] .tl-row-bar span')).toEqual(['100%', '50%']);
+  });
+
+  it('Readout_ForAYear_ShowsTheLeadingSeriesAsBarsScaledToTheLargest', () => {
+    const data = makeData();
+    data.buckets[2].topSeries = [['M6', 8], ['M7', 2]] as never;
+    const host = readoutHost(data, 2);
+    expect(norm(host.querySelector('[data-slot="series"] h4')?.textContent)).toBe(copy.seriesLabel);
+    expect(texts(host, '[data-slot="series"] .tl-row-l')).toEqual(['M6', 'M7']);
+    expect(texts(host, '[data-slot="series"] .tl-row-n')).toEqual(['8', '2']);
+    expect(widths(host, '[data-slot="series"] .tl-row-bar span')).toEqual(['100%', '25%']);
+  });
+
+  it('Readout_WhenAYearHasNoDatedEvents_ShowsZeroAndHidesTheBreakdownByKind', () => {
+    const data = makeData();
+    data.buckets[1].perKind = {} as never;
+    const host = readoutHost(data, 1);
+    expect(texts(host, '[data-slot="figures"] .tl-stat-n')[2]).toBe('0');
+    expect(host.querySelector<HTMLElement>('[data-slot="activity"]')?.hidden).toBe(true);
+  });
+
+  it('Readout_ForAYear_KeepsTheExactDefinitionsTheSourcesAndTheCaveatsInOneClosedFold', () => {
+    const fold = readoutHost(makeData(), 0).querySelector('details.tl-sources');
+    expect(fold?.hasAttribute('open')).toBe(false);
+    expect(norm(fold?.querySelector('summary')?.textContent)).toBe(copy.sourcesLabel);
+    const text = norm(fold?.textContent);
+    expect(text).toContain('2 callsigns have a surviving licence-start dated on or before end of 2018.');
+    expect(text).toContain('(stated end on or after then, stating vintage proven by then)');
+    expect(text).toContain('This year’s events are asserted by');
+    expect(text).toContain('earliest surviving date, not “the true original”');
+    for (const slot of ['starts', 'reservations', 'assert', 'caveats']) {
+      expect(fold?.querySelector(`[data-slot="${slot}"]`), slot).not.toBeNull();
+    }
+  });
+
+  it('Scrubber_WhenDraggedToAnEarlierYear_MovesTheChartsMarkAndTheHeadlineFigures', () => {
+    const surface = serveEnhanced(makeData());
+    const input = surface.querySelector<HTMLInputElement>('#tl-range');
+    if (input === null) throw new Error('the enhanced page has no slider');
+    input.value = '0';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(texts(surface, '.tl-trend-bar.chosen')).toHaveLength(1);
+    expect([...surface.querySelectorAll('.tl-trend-bar')].map((b) => b.className)).toEqual(['tl-trend-bar chosen', 'tl-trend-bar later', 'tl-trend-bar later']);
+    expect(texts(surface, '[data-slot="figures"] .tl-stat-n')).toEqual(['2', '0', '2']);
+  });
+
+  it('TimelineStylesheet_HeadlineFigures_AreSetAtTheLargestSizeOnTheScale', () => {
+    const css = fs.readFileSync('site/v1/shell.css', 'utf8').replace(/\/\*[^]*?\*\//g, '');
+    expect(css).toMatch(/\.tl-stat-n\{[^}]*font-size:48px/);
+    expect(css).toMatch(/\.tl-trend-bar\.later\{[^}]*background:var\(--line\)/);
   });
 });
 
