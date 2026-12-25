@@ -12,12 +12,13 @@ import { assertNonEmpty } from '../testing/non-vacuity.ts';
 // as bare text, and the links the browser then holds are judged from the
 // reader's side.
 //
-// The renderer has NO link-target guard of its own (issue #1204). What it
-// links is decided by the shape of the text, and one of the shapes it accepts
-// is "anything that ends like a file". The entries it wrongly links are pinned
-// by name below, so that the gap is a recorded fact with a known size and a
-// fix has to change this file; until then the only thing that refuses such a
-// page is the scan of the built output, which the last test holds to it.
+// The renderer judges every target with the build's shared guard before it
+// writes an anchor, so no corpus value the guard refuses may come out as a
+// link. It once had no guard: what it linked was decided by the shape of the
+// text, one of the shapes being "anything that ends like a file", and the
+// entries named below were links (issue #1204). They stay named so that each
+// keeps its own known answer - no link from the renderer, nothing for the scan
+// of the built output to report.
 // Test names follow Subject_Scenario_Outcome.
 
 interface Probe {
@@ -33,15 +34,14 @@ const PROBES: readonly Probe[] = [
   ...MARKUP_SPELT_CORPUS.map(entry => ({ name: entry.name, value: entry.written })),
 ].filter(probe => probe.value !== '' && !/[\s)]/.test(probe.value) && !probe.value.includes(String.fromCharCode(0)));
 
-// Refused targets the renderer links today.
-const LINKED_THOUGH_REFUSED_AS_A_MARKDOWN_LINK = [
+// Refused targets the renderer linked before it had a guard.
+const ONCE_LINKED_THOUGH_REFUSED = [
   'two slashes then a host and a page file',
   'script scheme ending in a page file name',
   'data scheme ending in a document file name',
   'slash and backslash then a host and a data file',
   'http with an unclosed bracket for a host',
 ];
-const LINKED_THOUGH_REFUSED_AS_BARE_TEXT = ['http with an unclosed bracket for a host'];
 
 const asMarkdownLink = (value: string): string => renderInline(`See [the document](${value}) for more.`);
 const asBareText = (value: string): string => renderInline(`Recorded at ${value} on the day.`);
@@ -55,14 +55,14 @@ function linksARefusedTarget(html: string): boolean {
 }
 
 describe('markdown renderer - the links the browser reads back', { tags: ['unit'] }, () => {
-  it('RenderInline_GivenEachCorpusValueAsAMarkdownLinkTarget_LinksARefusedTargetForExactlyTheNamedEntries', () => {
+  it('RenderInline_GivenEachCorpusValueAsAMarkdownLinkTarget_LinksNoRefusedTarget', () => {
     const linked = assertNonEmpty(PROBES, 'link-target probes').filter(probe => linksARefusedTarget(asMarkdownLink(probe.value))).map(probe => probe.name);
-    expect(linked).toEqual(LINKED_THOUGH_REFUSED_AS_A_MARKDOWN_LINK);
+    expect(linked).toEqual([]);
   });
 
-  it('RenderInline_GivenEachCorpusValueAsBareText_LinksARefusedTargetForExactlyTheNamedEntries', () => {
+  it('RenderInline_GivenEachCorpusValueAsBareText_LinksNoRefusedTarget', () => {
     const linked = assertNonEmpty(PROBES, 'link-target probes').filter(probe => linksARefusedTarget(asBareText(probe.value))).map(probe => probe.name);
-    expect(linked).toEqual(LINKED_THOUGH_REFUSED_AS_BARE_TEXT);
+    expect(linked).toEqual([]);
   });
 
   it('RenderInline_GivenAnyCorpusValueInEitherPosition_LetsItAddNoAttributeAndNoElementOfItsOwn', () => {
@@ -87,12 +87,20 @@ describe('markdown renderer - the links the browser reads back', { tags: ['unit'
     }
   });
 
-  it('RenderMarkdown_WhenAPageHoldsARefusedTargetTheRendererLinked_IsReportedByTheScanOfTheBuiltOutput', () => {
-    for (const name of [...LINKED_THOUGH_REFUSED_AS_A_MARKDOWN_LINK, ...LINKED_THOUGH_REFUSED_AS_BARE_TEXT]) {
+  it('RenderMarkdown_WhenAPageHoldsARefusedTargetTheRendererOnceLinked_WritesNoLinkToItAndLeavesTheScanNothingToReport', () => {
+    for (const name of assertNonEmpty(ONCE_LINKED_THOUGH_REFUSED, 'once-linked entries')) {
       const probe = PROBES.find(candidate => candidate.name === name);
       if (probe === undefined) throw new Error(`no probe named ${name}`);
       const page = renderMarkdown(`# Correspondence\n\n| When | Where |\n| --- | --- |\n| 2016 | [reply](${probe.value}) |\n\nSee ${probe.value} too.`);
-      expect(findUnsafeSinks(page, { allowInlineScripts: false }).map(sink => sink.kind), name).toContain('unsafe-url');
+      expect([...body(page).querySelectorAll('a')].map(anchor => anchor.getAttribute('href')), name).toEqual([]);
+      expect(findUnsafeSinks(page, { allowInlineScripts: false }).map(sink => sink.kind), name).toEqual([]);
+      // The silence above means something only if the scan would have spoken:
+      // the same value in an anchor written by hand is reported.
+      const byHand = body('');
+      const anchor = byHand.ownerDocument.createElement('a');
+      anchor.setAttribute('href', probe.value);
+      byHand.append(anchor);
+      expect(findUnsafeSinks(byHand.innerHTML, { allowInlineScripts: false }).map(sink => sink.kind), name).toContain('unsafe-url');
     }
   });
 });
