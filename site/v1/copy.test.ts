@@ -88,16 +88,14 @@ describe('v1 copy — claims bar (JS)', { tags: ['unit'] }, () => {
   it('WaysInRawDataCard_PromisesOnlyWhatTheRawDataPageDelivers', () => {
     // The raw-data page links the archived files and the code that builds the
     // databases; it does not link a download of any built database yet. The
-    // card must not send readers there for one, and the page as served must
-    // say the same thing as the registry the script renders (the two had
-    // drifted to "built" and "folded").
-    const say = V1_COPY.home.cards.rawData.say;
-    expect(say.toLowerCase()).not.toContain('download');
-    // This suite runs without a DOM, so the served card is read by pattern: the
-    // raw-data card's own say paragraph, the next one after the card's name
-    // link (the nav carries the same href earlier in the page).
-    const served = /class="name"><a href="how-to-get-the-raw-data\.html"[^]*?<p class="say">([^<]*)<\/p>/.exec(fs.readFileSync('site/v1/index.html', 'utf8'));
-    expect(served?.[1]).toBe(say);
+    // card must not send readers there for one. The card is on no page now;
+    // the front page's own link to that page is held to the same promise, and
+    // the page as served must word it as the registry does.
+    expect(V1_COPY.home.cards.rawData.say.toLowerCase()).not.toContain('download');
+    expect(V1_COPY.home.filesAll.toLowerCase()).not.toContain('download');
+    // This suite runs without a DOM, so the served link is read by pattern.
+    const served = /class="files-all"><a href="how-to-get-the-raw-data\.html">([^<]*)<\/a>/.exec(fs.readFileSync('site/v1/index.html', 'utf8'));
+    expect(served?.[1]).toMatch(new RegExp(`^${V1_COPY.home.filesAll.replace('{count}', '[0-9,]+')}$`));
   });
 
   it('GlossaryRegistry_RslAndSuffix_AcknowledgeTheirVariants', () => {

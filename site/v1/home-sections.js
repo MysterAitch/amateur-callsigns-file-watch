@@ -96,7 +96,25 @@ const GROUNDED_ARCHIVE = {
  * @property {string} [rotationSeed]    build-stable seed for the milestone rotation (never Math.random)
  */
 /**
+ * How many dated files came by one route, and the years they span.
+ * @typedef {object} HoldingLane
+ * @property {'open-data' | 'foi'} lane
+ * @property {number} count
+ * @property {number | null} firstYear
+ * @property {number | null} lastYear
+ */
+/**
+ * What the front page says about the files held.
+ * @typedef {object} HomeFiles
+ * @property {number} count          dated files held, the figure the header chip also states
+ * @property {number} firstYear
+ * @property {number} lastYear
+ * @property {HoldingLane[] | null} lanes   the files by route; null where that is not known (the script's defaults, or a manifest built before routes were counted)
+ * @property {{ title: string, records: number } | null} newest   the newest whole register and its callsign count; null where the manifest names none
+ */
+/**
  * @typedef {object} HomeModel
+ * @property {HomeFiles} files
  * @property {{ date: string, count: number }} facts
  * @property {{ k: string, v: string, u: string }[]} glance
  * @property {ArchiveSpan} span
@@ -146,6 +164,10 @@ function newestRegisterFact(vintageIso, records) {
 export function defaultHomeModel() {
   const g = GROUNDED_ARCHIVE;
   return {
+    // What the defaults can say of the files: how many, and over which years.
+    // Not how they divide by route, nor which list is newest - those come from
+    // the manifest, and the page draws neither until it has them.
+    files: { count: g.publicationsHeld, firstYear: g.heldStartYear, lastYear: g.latestYear, lanes: null, newest: null },
     facts: { date: g.latestDateLabel, count: g.publicationsHeld },
     // Holdings readouts, derived from the grounded source above.
     glance: glanceCells({
@@ -203,6 +225,7 @@ export function defaultHomeModel() {
  * @property {number | null} latestYear
  * @property {string | null} latestDateIso
  * @property {{ vintage: string, records: number } | null} [latestRegister]  the newest register snapshot and its record count; absent or null when the manifest names none
+ * @property {HoldingLane[] | null} [lanes]  the files by route; absent or null in a manifest built before routes were counted
  * @property {HoldingPublication[]} publications
  * @property {HoldingMilestone[]} milestones
  */
@@ -288,8 +311,19 @@ export function enhanceHomeModel(base, holdings) {
   const fromTheRecord = register === null
     ? base.fromTheRecord
     : [newestRegisterFact(register.vintage, register.records), ...base.fromTheRecord.slice(1)];
+  // The newest whole register is named by its title, which the publication the
+  // build flagged carries. A manifest whose flagged publication is not the
+  // register it names cannot say which file that is, so the line is left out.
+  const newestTitle = holdings.publications.find((p) => p.latest && p.vintage === register?.vintage)?.title;
   return {
     ...base,
+    files: {
+      count: holdings.count,
+      firstYear: heldStartYear,
+      lastYear: latestYear,
+      lanes: holdings.lanes ?? null,
+      newest: register !== null && newestTitle !== undefined ? { title: newestTitle, records: register.records } : null,
+    },
     facts: { date: latestLabel, count: holdings.count },
     glance,
     fromTheRecord,
@@ -357,8 +391,32 @@ export function parseHoldings(raw) {
     latestRegister = { vintage: r.vintage, records: r.records };
   }
 
+  // The files by route. Absent in a manifest built before routes were counted:
+  // read as "not known", and the page draws no table. Present and wrong fails
+  // the whole parse - including counts that do not add up to the total, since
+  // a table contradicting the figure in the page header is worse than the page
+  // as served.
+  /** @type {HoldingLane[] | null} */
+  let lanes = null;
+  if (o.lanes !== undefined && o.lanes !== null) {
+    if (!Array.isArray(o.lanes)) return null;
+    const isYearOrNull = (/** @type {unknown} */ v) => v === null || (typeof v === 'number' && Number.isInteger(v));
+    lanes = [];
+    for (const l of /** @type {unknown[]} */ (o.lanes)) {
+      if (l === null || typeof l !== 'object') return null;
+      const q = /** @type {Record<string, unknown>} */ (l);
+      if (q.lane !== 'open-data' && q.lane !== 'foi') return null;
+      if (typeof q.count !== 'number' || !Number.isInteger(q.count) || q.count < 0) return null;
+      if (!isYearOrNull(q.firstYear) || !isYearOrNull(q.lastYear)) return null;
+      if (lanes.some((seen) => seen.lane === q.lane)) return null;
+      lanes.push({ lane: q.lane, count: q.count, firstYear: /** @type {number | null} */ (q.firstYear), lastYear: /** @type {number | null} */ (q.lastYear) });
+    }
+    if (lanes.reduce((sum, l) => sum + l.count, 0) !== o.count) return null;
+  }
+
   return {
     count: o.count,
+    lanes,
     heldStartYear: o.heldStartYear,
     latestYear: o.latestYear,
     latestDateIso: o.latestDateIso,
@@ -557,25 +615,67 @@ function mountLookupHero(host) {
   input.setAttribute('autocomplete', 'off');
   input.setAttribute('spellcheck', 'false');
   input.setAttribute('placeholder', V1_COPY.home.placeholder);
-  input.setAttribute('aria-describedby', 'lk-hint');
   row.appendChild(input);
-  const go = el('button', { class: 'lk-go' }, 'Look up →');
+  const go = el('button', { class: 'lk-go' }, V1_COPY.home.lookupButton);
   go.setAttribute('type', 'submit');
   row.appendChild(go);
   form.appendChild(row);
-  const hint = el('p', { class: 'lk-hint' });
-  hint.setAttribute('id', 'lk-hint');
-  hint.append(`${V1_COPY.home.lookupHint} Try `);
-  hint.appendChild(link('callsign.html?c=M7TEE', 'M7TEE', 'cs'));
-  hint.append('.');
-  form.appendChild(hint);
   head.appendChild(form);
+  // Who does not run the site, said where a reader about to trust a lookup
+  // will see it. How a lookup is resolved is not their concern, and a line
+  // explaining it sat here once.
+  head.appendChild(el('p', { class: 'hero-note' }, V1_COPY.home.independent));
   host.appendChild(head);
+}
 
-  const trust = el('div', { class: 'trust' });
-  trust.appendChild(el('span', { class: 'mono' }, 'TRACE ›'));
-  trust.appendChild(el('span', null, V1_COPY.home.trust));
-  host.appendChild(trust);
+/**
+ * The years a route's files span: one year said once, a run as "first to
+ * last", and "none" where the route holds no dated file.
+ * @param {HoldingLane} lane
+ * @returns {string}
+ */
+function laneYears(lane) {
+  if (lane.firstYear === null || lane.lastYear === null) return V1_COPY.home.filesNoYears;
+  return lane.firstYear === lane.lastYear
+    ? String(lane.firstYear)
+    : fillTemplate(V1_COPY.home.filesYearSpan, { first: lane.firstYear, last: lane.lastYear });
+}
+
+/** @param {HTMLElement} host @param {HomeModel} model */
+function mountFiles(host, model) {
+  const copy = V1_COPY.home;
+  const files = model.files;
+  host.appendChild(el('h2', null, copy.filesLabel));
+  if (files.lanes !== null) {
+    const table = el('table', { class: 'files-table' });
+    const head = el('tr');
+    for (const label of [copy.filesKind, copy.filesHeld, copy.filesYears]) {
+      const th = el('th', null, label);
+      th.setAttribute('scope', 'col');
+      head.appendChild(th);
+    }
+    table.appendChild(el('thead', null, head));
+    const body = el('tbody');
+    for (const lane of files.lanes) {
+      const row = el('tr');
+      row.appendChild(el('td', null, lane.lane === 'open-data' ? copy.filesLanePublished : copy.filesLaneFoi));
+      row.appendChild(el('td', null, lane.count.toLocaleString('en-GB')));
+      row.appendChild(el('td', null, laneYears(lane)));
+      body.appendChild(row);
+    }
+    table.appendChild(body);
+    host.appendChild(table);
+  } else {
+    host.appendChild(el('p', { class: 'files-total' },
+      fillTemplate(copy.filesTotal, { count: files.count.toLocaleString('en-GB'), first: files.firstYear, last: files.lastYear })));
+  }
+  if (files.newest !== null) {
+    host.appendChild(el('p', { class: 'files-newest' },
+      fillTemplate(copy.filesNewest, { title: files.newest.title, records: files.newest.records.toLocaleString('en-GB') })));
+  }
+  const all = el('p', { class: 'files-all' });
+  all.appendChild(link('how-to-get-the-raw-data.html', fillTemplate(copy.filesAll, { count: files.count.toLocaleString('en-GB') })));
+  host.appendChild(all);
 }
 
 /** @param {HTMLElement} host @param {HomeModel} model */
@@ -968,17 +1068,22 @@ function mountScopeDisclaimer(host) {
 // ---------------------------------------------------------------------------
 // The registry + order (the config array).
 
+// The front page is the lookup beside the files held, and nothing else. It
+// carried five sections: a reader had to pass a readout, a dial, two cards
+// repeating the header, and a rotating fact before reaching anything to do.
 export const HOME_SECTION_ORDER = [
   'lookup-hero',
-  'at-a-glance',
-  'ways-in',
-  'from-the-record',
-  'scope-disclaimer',
+  'files',
 ];
 
+// The four sections after `files` are registered and no longer on the page.
+// Their mounts, the dial among them, stay until their removal is agreed: it is
+// a large deletion of tested work, and the registry is where a page would ask
+// for one back.
 /** @type {Record<string, { id: string, mount: (host: HTMLElement, model: HomeModel) => void }>} */
 export const HOME_SECTION_REGISTRY = {
   'lookup-hero': { id: 'lookup-hero', mount: mountLookupHero },
+  'files': { id: 'files', mount: mountFiles },
   'at-a-glance': { id: 'at-a-glance', mount: mountAtAGlance },
   'ways-in': { id: 'ways-in', mount: mountWaysIn },
   'from-the-record': { id: 'from-the-record', mount: mountFromTheRecord },
@@ -1011,7 +1116,7 @@ export function renderHomeSections(root, model, order = HOME_SECTION_ORDER, regi
 // from this list keeps showing the hand-authored default after the manifest has
 // loaded: on 2026-09-22 only "at a glance" was re-mounted, and the page went on
 // naming the previous publication two sections further down.
-export const MANIFEST_DERIVED_SECTIONS = ['at-a-glance', 'from-the-record'];
+export const MANIFEST_DERIVED_SECTIONS = ['files'];
 
 /**
  * Render the home sections over the served page, keeping any manifest-derived

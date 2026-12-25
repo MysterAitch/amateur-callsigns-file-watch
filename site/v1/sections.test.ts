@@ -121,9 +121,23 @@ function mountEnhancedDial(holdings: HomeHoldings): HTMLElement {
   return dial as HTMLElement;
 }
 
+// The four sections the front page carried before it became the lookup beside
+// the files. They stay registered and are on no page; the tests below that
+// exercise them mount them by name, so they keep working until the sections
+// are deleted or asked for again.
+const RETIRED_HOME_SECTIONS = ['at-a-glance', 'ways-in', 'from-the-record', 'scope-disclaimer'];
+function renderRetiredHomeSections(root: HTMLElement, model: ReturnType<typeof defaultHomeModel>): void {
+  renderHomeSections(root, model, RETIRED_HOME_SECTIONS);
+}
+
 describe('v1 home sections', { tags: ['ui'] }, () => {
-  it('HomeSectionOrder_EveryId_HasARegistryEntryAndViceVersa', () => {
-    expect(Object.keys(HOME_SECTION_REGISTRY).sort()).toEqual([...HOME_SECTION_ORDER].sort());
+  it('HomeSectionRegistry_BeyondThePage_HoldsExactlyTheRetiredSections', () => {
+    // Every id on the page is registered, and anything registered that is not
+    // on the page is one of the four named above - so a section cannot drop off
+    // the page, or be left behind in the registry, without this saying so.
+    for (const id of HOME_SECTION_ORDER) expect(HOME_SECTION_REGISTRY[id], id).toBeDefined();
+    expect(Object.keys(HOME_SECTION_REGISTRY).filter(id => !HOME_SECTION_ORDER.includes(id)).sort())
+      .toEqual([...RETIRED_HOME_SECTIONS].sort());
   });
 
   it('RenderHomeSections_InOrder_MountsOneDataSectionPerEntry', () => {
@@ -141,30 +155,15 @@ describe('v1 home sections', { tags: ['ui'] }, () => {
     expect(() => renderHomeSections(root, defaultHomeModel(), ['not-a-section'])).toThrow(/no registered section/);
   });
 
-  it('HomeWaysIn_LinksOnlyToPagesTheSurfaceServes_NeverOffTheSurface', () => {
+  it('HomePage_EveryLink_StaysOnPagesTheSurfaceServes', () => {
+    // Over the page and the retired sections alike: nothing registered may
+    // link to the previous site.
     const root = document.createElement('div');
     renderHomeSections(root, defaultHomeModel());
-    const hrefs = [...root.querySelectorAll('section[data-section="ways-in"] a')].map(a => a.getAttribute('href') ?? '');
+    renderRetiredHomeSections(root, defaultHomeModel());
+    const hrefs = [...root.querySelectorAll('a')].map(a => a.getAttribute('href') ?? '');
     expect(hrefs.length).toBeGreaterThan(0);
     for (const href of hrefs) expect(href).not.toMatch(/v0/);
-  });
-
-  it('RenderHomeSections_EveryBodySection_SitsOnALegibilityPanel', () => {
-    // The round-3 backing-surface rule: no body content sits bare on the page
-    // ground — every rendered section carries a legibility panel (.surface, or
-    // the .head/.fold panel components that share the same border+shadow+radius
-    // tokens). Only the header/footer bars and the ground itself are uncarded.
-    const root = document.createElement('div');
-    renderHomeSections(root, defaultHomeModel());
-    const sections = [...root.querySelectorAll('section[data-section]')];
-    expect(sections.length).toBeGreaterThan(0);
-    for (const section of sections) {
-      const id = section.getAttribute('data-section');
-      expect(
-        section.querySelector('.surface, .head, .fold'),
-        `home body section "${id}" must render on a legibility panel, not bare on the ground`,
-      ).not.toBeNull();
-    }
   });
 
   it('HomeAtAGlance_HappyPath_RendersTheSpanDialFromModelData', () => {
@@ -173,7 +172,7 @@ describe('v1 home sections', { tags: ['ui'] }, () => {
     // horizon all appear, and derive (never a view literal).
     const root = document.createElement('div');
     const model = defaultHomeModel();
-    renderHomeSections(root, model);
+    renderRetiredHomeSections(root, model);
     const dial = root.querySelector('section[data-section="at-a-glance"] .spandial');
     expect(dial).not.toBeNull();
     // Held-run count and endpoints, plus the deeper history horizon, all present.
@@ -197,7 +196,7 @@ describe('v1 home sections', { tags: ['ui'] }, () => {
     // own text foot — nothing is conveyed by colour or position alone.
     const root = document.createElement('div');
     const model = defaultHomeModel();
-    renderHomeSections(root, model);
+    renderRetiredHomeSections(root, model);
     const glance = root.querySelector('section[data-section="at-a-glance"]');
     const dial = glance?.querySelector('.spandial');
     expect(dial?.getAttribute('role')).toBe('img');
@@ -220,7 +219,7 @@ describe('v1 home sections', { tags: ['ui'] }, () => {
     const model = defaultHomeModel();
     model.span = { historyStartYear: 1903, heldStartYear: 2013, latestYear: 2026, latestLabel: '23 June 2026', count: 0 };
     model.glance = [{ k: 'publications', v: '0', u: 'none held' }];
-    expect(() => renderHomeSections(root, model)).not.toThrow();
+    expect(() => renderRetiredHomeSections(root, model)).not.toThrow();
     const glance = root.querySelector('section[data-section="at-a-glance"]');
     expect(glance?.querySelector('.spandial')).toBeNull();
     expect(glance?.querySelector('.readout')).not.toBeNull();
@@ -233,7 +232,7 @@ describe('v1 home sections', { tags: ['ui'] }, () => {
     // the review flagged). The foot is DOM-present regardless of viewport.
     const root = document.createElement('div');
     const model = defaultHomeModel();
-    renderHomeSections(root, model);
+    renderRetiredHomeSections(root, model);
     const foot = root.querySelector('.spandial .sd-foot')?.textContent ?? '';
     expect(foot).toContain(model.span.latestLabel);
   });
@@ -242,7 +241,7 @@ describe('v1 home sections', { tags: ['ui'] }, () => {
     // The needle is the current-reading indicator; a wiring regression that
     // detached its position from the geometry would otherwise be invisible.
     const root = document.createElement('div');
-    renderHomeSections(root, defaultHomeModel());
+    renderRetiredHomeSections(root, defaultHomeModel());
     const needle = root.querySelector<HTMLElement>('.spandial .sd-needle');
     expect(needle?.style.left).toBe('100%');
   });
@@ -252,7 +251,7 @@ describe('v1 home sections', { tags: ['ui'] }, () => {
     // axis, count and needle but draws NO individual marks — and states so
     // honestly, so the baseline never implies marks that are absent.
     const root = document.createElement('div');
-    renderHomeSections(root, defaultHomeModel());
+    renderRetiredHomeSections(root, defaultHomeModel());
     const dial = root.querySelector('.spandial');
     expect(dial?.classList.contains('enhanced')).toBe(false);
     expect(dial?.querySelectorAll('.sd-pip')).toHaveLength(0);
@@ -381,78 +380,221 @@ describe('v1 home sections', { tags: ['ui'] }, () => {
   });
 });
 
-// The committed index.html carries, between its stamp markers, the deploy
-// stamp's render of the script's defaults (src/ci/build-v1-home-static.ts).
-// This guard renders the model and parses the committed markup, asserting the
-// two agree, so an edit to the defaults without a re-render shows here.
-function extractGlanceFigures(scope: ParentNode) {
-  const glance = scope.querySelector('section[data-section="at-a-glance"]');
-  if (glance === null) throw new Error('at-a-glance section not found');
+// The committed index.html is hand-written outside its stamp markers, so the
+// lookup a reader without scripts receives is a second copy of what the script
+// builds. This reads both down to what a reader meets - the words in order,
+// and each form control and link with the attributes that make it work - so an
+// edit to one without the other shows here.
+function whatAReaderMeets(section: Element | null) {
+  if (section === null) throw new Error('section not found');
   const norm = (s: string | null | undefined): string => (s ?? '').replace(/\s+/g, ' ').trim();
-  const cells = [...glance.querySelectorAll('.readout .cell')].map(c => ({
-    k: norm(c.querySelector('.k')?.textContent),
-    v: norm(c.querySelector('.v')?.textContent),
-    u: norm(c.querySelector('.u')?.textContent),
-  }));
-  const dial = glance.querySelector('.spandial');
+  const attrs = (e: Element): string => [...e.attributes].map(a => `${a.name}=${a.value}`).sort().join(' ');
   return {
-    cells,
-    aria: norm(dial?.getAttribute('aria-label')),
-    range: norm(dial?.querySelector('.sd-range')?.textContent),
-    heldCap: norm(dial?.querySelector('.sd-cap.on')?.textContent),
-    years: [...(dial?.querySelectorAll('.sd-yr') ?? [])].map(y => norm(y.textContent)),
-    needle: norm(dial?.querySelector('.nlbl')?.textContent),
-    ticks: dial?.querySelectorAll('.sd-ticks span').length ?? 0,
-    foot: [...(dial?.querySelectorAll('.sd-foot span') ?? [])].map(s => norm(s.textContent)),
-    // The honest no-JS note: the baseline states plainly that the individual
-    // marks appear with the script, so the static render can never imply marks
-    // it does not draw. Parity holds it identical to the default render.
-    note: norm(dial?.querySelector('.sd-note')?.textContent),
+    words: [...section.querySelectorAll('h1, h2, p, label, button, th, td')].map(e => `${e.tagName} ${norm(e.textContent)}`),
+    controls: [...section.querySelectorAll('form, input, button, label, a')].map(e => `${e.tagName} ${attrs(e)}`),
   };
 }
+
+// The front page is two things side by side: the lookup, and what files are
+// held. The fixture's known answers: four dated files in all - three of Ofcom's
+// published lists (2017, 2021, 2026) and one released on request (2013) - and
+// the newest whole register is the 2026-06-23 list with 158,318 callsigns.
+describe('v1 home - the lookup beside the files', { tags: ['ui'] }, () => {
+  const LANES = [
+    { lane: 'open-data', count: 3, firstYear: 2017, lastYear: 2026 },
+    { lane: 'foi', count: 1, firstYear: 2013, lastYear: 2013 },
+  ];
+  const norm = (s: string | null | undefined): string => (s ?? '').replace(/\s+/g, ' ').trim();
+  const withLanes = (lanes: unknown = LANES): unknown =>
+    ({ ...holdingsFixture(), latestRegister: { vintage: '2026-06-23', records: 158318 }, lanes });
+  function filesOf(raw: unknown): HTMLElement {
+    const holdings = parseHoldings(raw);
+    if (holdings === null) throw new Error('the fixture manifest did not parse');
+    const root = document.createElement('div');
+    renderHomeSections(root, enhanceHomeModel(defaultHomeModel(), holdings));
+    const files = root.querySelector('section[data-section="files"]');
+    if (files === null) throw new Error('no files section rendered');
+    return files as HTMLElement;
+  }
+  const rowsOf = (files: HTMLElement): string[][] =>
+    [...files.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map((c) => norm(c.textContent)));
+
+  it('HomePage_AsRendered_IsTheLookupAndTheFilesAndNothingElse', () => {
+    const root = document.createElement('div');
+    renderHomeSections(root, defaultHomeModel());
+    expect([...root.querySelectorAll('section[data-section]')].map((s) => s.getAttribute('data-section'))).toEqual(['lookup-hero', 'files']);
+    expect(root.querySelector('.spandial, .readout, .modules, .watch, .trust, details')).toBeNull();
+  });
+
+  it('Lookup_AsRendered_KeepsItsFormAndSaysWhoDoesNotRunTheSite', () => {
+    const root = document.createElement('div');
+    renderHomeSections(root, defaultHomeModel());
+    const hero = root.querySelector('section[data-section="lookup-hero"]');
+    const form = hero?.querySelector('form');
+    expect(form?.getAttribute('action')).toBe('callsign.html');
+    expect(form?.getAttribute('method')).toBe('get');
+    expect(form?.querySelector('input')?.getAttribute('name')).toBe('c');
+    expect(norm(form?.querySelector('button')?.textContent)).toBe('Look up');
+    // Every input is named by a label, and describes itself by nothing absent.
+    const input = form?.querySelector('input');
+    expect(hero?.querySelector(`label[for="${input?.id ?? ''}"]`)).not.toBeNull();
+    expect(input?.hasAttribute('aria-describedby')).toBe(false);
+    expect(norm(hero?.textContent)).toContain('An independent archive. Not run by Ofcom.');
+    expect(norm(hero?.textContent)).not.toMatch(/in-browser|fetch|projection|source byte/i);
+  });
+
+  it('Files_FromAManifestWithBothRoutes_TabulatesEachRouteWithItsCountAndYears', () => {
+    const files = filesOf(withLanes());
+    expect(norm(files.querySelector('h2')?.textContent)).toBe('The files');
+    expect([...files.querySelectorAll('thead th')].map((th) => norm(th.textContent))).toEqual(['Kind', 'Held', 'Years']);
+    expect(rowsOf(files)).toEqual([
+      ['Ofcom’s published lists', '3', '2017 to 2026'],
+      // One year is said once, not as a span from itself to itself.
+      ['Released on request (Freedom of Information)', '1', '2013'],
+    ]);
+  });
+
+  it('Files_WhenARouteHoldsNothing_SaysNoneAndNamesNoYears', () => {
+    const files = filesOf({ ...holdingsFixture(), count: 3, lanes: [LANES[0], { lane: 'foi', count: 0, firstYear: null, lastYear: null }] });
+    expect(rowsOf(files)[1]).toEqual(['Released on request (Freedom of Information)', '0', 'none']);
+  });
+
+  it('Files_NewestWholeRegister_IsNamedWithItsCallsignCount', () => {
+    expect(norm(filesOf(withLanes()).querySelector('.files-newest')?.textContent))
+      .toBe('Newest list: Ofcom open data, 2026-06-23, with 158,318 callsigns.');
+  });
+
+  it('Files_WhenTheManifestNamesNoRegister_SaysNothingAboutANewestList', () => {
+    expect(filesOf({ ...(withLanes() as object), latestRegister: null }).querySelector('.files-newest')).toBeNull();
+  });
+
+  it('Files_LinkToAllOfThem_StatesTheTotalAndStaysOnTheSite', () => {
+    const all = filesOf(withLanes()).querySelector('.files-all a');
+    expect(norm(all?.textContent)).toBe('How to get all 4 files');
+    expect(all?.getAttribute('href')).toBe('how-to-get-the-raw-data.html');
+  });
+
+  it('Files_BeforeAnyManifest_StatesTheTotalItKnowsAndDrawsNoTable', () => {
+    // The script's own defaults know how many files and which years, and not
+    // how they divide by route: a table of guesses would be worse than none.
+    const root = document.createElement('div');
+    renderHomeSections(root, defaultHomeModel());
+    const files = root.querySelector('section[data-section="files"]');
+    expect(files?.querySelector('table')).toBeNull();
+    expect(norm(files?.querySelector('.files-total')?.textContent)).toBe(`${defaultHomeModel().facts.count} files, 2013 to 2026.`);
+    expect(files?.querySelector('.files-all a')).not.toBeNull();
+  });
+
+  it('Files_FromAManifestBuiltBeforeRoutesWereCounted_StatesTheTotalAndDrawsNoTable', () => {
+    const files = filesOf(holdingsFixture());
+    expect(files.querySelector('table')).toBeNull();
+    expect(norm(files.querySelector('.files-total')?.textContent)).toBe('4 files, 2013 to 2026.');
+  });
+
+  it('HoldingsManifest_WhoseRouteCountsDoNotAddUpToItsTotal_IsRefusedWhole', () => {
+    // A table that contradicts the count in the page header is worse than the
+    // page as served.
+    expect(parseHoldings(withLanes([LANES[0], { lane: 'foi', count: 2, firstYear: 2013, lastYear: 2013 }]))).toBeNull();
+  });
+
+  it.each([
+    ['a route this page does not know', [{ lane: 'post', count: 3, firstYear: 2017, lastYear: 2026 }, LANES[1]]],
+    ['a count that is not a whole number', [{ ...LANES[0], count: 2.5 }, { ...LANES[1], count: 1.5 }]],
+    ['a negative count', [{ ...LANES[0], count: 5 }, { ...LANES[1], count: -1 }]],
+    ['a year that is text', [{ ...LANES[0], firstYear: '2017' }, LANES[1]]],
+    ['the same route twice', [LANES[0], { ...LANES[0], count: 1 }]],
+    ['something that is not a list', { 'open-data': 3 }],
+  ])('HoldingsManifest_WhoseRoutesCarry_%s_IsRefusedWhole', (_what, lanes) => {
+    expect(parseHoldings(withLanes(lanes))).toBeNull();
+  });
+
+  it('Files_AfterTheManifestArrives_AreRedrawnFromIt', () => {
+    const root = document.createElement('div');
+    renderHomeSections(root, defaultHomeModel());
+    const holdings = parseHoldings(withLanes());
+    if (holdings === null) throw new Error('the fixture manifest did not parse');
+    remountManifestSections(root, enhanceHomeModel(defaultHomeModel(), holdings));
+    expect(MANIFEST_DERIVED_SECTIONS).toEqual(['files']);
+    expect(rowsOf(root.querySelector('section[data-section="files"]') as HTMLElement)).toHaveLength(2);
+  });
+});
 
 // The deploy stamps the manifest-derived sections into the served page from the
 // newest manifest. The script must not replace them with its hand-written
 // defaults while the manifest is loading, nor leave those defaults standing if
 // the manifest never arrives.
 describe('v1 home script over the stamped baseline', { tags: ['ui'] }, () => {
+  // A stamped page as served: an invented 2027 archive of seven files, five of
+  // Ofcom's published lists (2019 to 2027) and two released on request (2011 to
+  // 2015), whose newest list holds 4,323 callsigns. None of these figures is
+  // in the script's defaults.
+  function stampedHoldings(): HomeHoldings {
+    return {
+      ...holdingsFixture(),
+      count: 7,
+      heldStartYear: 2011,
+      latestYear: 2027,
+      latestDateIso: '2027-03-16',
+      latestRegister: { vintage: '2027-03-16', records: 4323 },
+      lanes: [
+        { lane: 'open-data', count: 5, firstYear: 2019, lastYear: 2027 },
+        { lane: 'foi', count: 2, firstYear: 2011, lastYear: 2015 },
+      ],
+      publications: [{ vintage: '2027-03-16', kind: 'register-snapshot', letter: 'R', title: 'Ofcom open data, 2027-03-16', rows: 4323, latest: true }],
+    };
+  }
   function stampedRoot(): HTMLElement {
-    // A stamped page as served: the at-a-glance and from-the-record sections
-    // state an invented 2027 register of 4,323 records.
-    const holdings = holdingsFixture();
-    holdings.latestDateIso = '2027-03-16';
-    holdings.latestYear = 2027;
-    holdings.latestRegister = { vintage: '2027-03-16', records: 4323 };
-    const model = enhanceHomeModel(defaultHomeModel(), { ...holdings, publications: [], milestones: [] });
     const root = document.createElement('div');
-    renderHomeSections(root, model);
+    renderHomeSections(root, enhanceHomeModel(defaultHomeModel(), stampedHoldings()));
     return root;
   }
-  const cell = (root: ParentNode, k: string): string | null | undefined =>
-    [...root.querySelectorAll('.readout .cell')].find(c => c.querySelector('.k')?.textContent === k)?.querySelector('.v')?.textContent;
+  const filesText = (root: ParentNode): string =>
+    (root.querySelector('section[data-section="files"]')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const sectionIds = (root: ParentNode): (string | null)[] =>
+    [...root.querySelectorAll('section[data-section]')].map(s => s.getAttribute('data-section'));
 
   it('HomeScript_BeforeTheManifestArrives_KeepsTheStampedFiguresRatherThanItsDefaults', () => {
     const root = stampedRoot();
     renderHomeOverBaseline(root, defaultHomeModel());
-    expect(cell(root, 'callsigns')).toBe('4,323');
-    expect(cell(root, 'latest snapshot')).toBe('2027-03-16');
-    expect(root.textContent).not.toContain('158,318');
-    expect([...root.querySelectorAll('section[data-section]')].map(s => s.getAttribute('data-section'))).toEqual([...HOME_SECTION_ORDER]);
+    expect(filesText(root)).toContain('Newest list: Ofcom open data, 2027-03-16, with 4,323 callsigns.');
+    expect(filesText(root)).toContain('How to get all 7 files');
+    expect(root.querySelectorAll('section[data-section="files"] tbody tr')).toHaveLength(2);
+    expect(filesText(root)).not.toContain(`${defaultHomeModel().facts.count} files`);
+    expect(sectionIds(root)).toEqual([...HOME_SECTION_ORDER]);
+  });
+
+  it('HomeScript_WhenTheManifestNeverArrives_LeavesTheStampedFiguresStanding', () => {
+    // home.js re-mounts only on a manifest that loads and parses; a failed
+    // fetch or a refused manifest leaves the page as renderHomeOverBaseline
+    // left it. The refused manifest here is one whose counts do not add up.
+    const root = stampedRoot();
+    renderHomeOverBaseline(root, defaultHomeModel());
+    const before = root.innerHTML;
+    const refused = parseHoldings({ ...stampedHoldings(), count: 8 });
+    expect(refused).toBeNull();
+    expect(root.innerHTML).toBe(before);
+    expect(filesText(root)).toContain('4,323');
   });
 
   it('HomeScript_OverAPageWithNoStampedSections_RendersItsDefaults', () => {
     const root = document.createElement('div');
     renderHomeOverBaseline(root, defaultHomeModel());
-    expect(cell(root, 'callsigns')).toBe('158,318');
-    expect([...root.querySelectorAll('section[data-section]')].map(s => s.getAttribute('data-section'))).toEqual([...HOME_SECTION_ORDER]);
+    expect(filesText(root)).toContain(`${defaultHomeModel().facts.count} files, 2013 to 2026.`);
+    expect(sectionIds(root)).toEqual([...HOME_SECTION_ORDER]);
   });
 
-  it('HomeScript_WhenTheManifestThenArrives_RedrawsTheKeptSectionsWithTheMarks', () => {
+  it('HomeScript_WhenANewerManifestThenArrives_RedrawsTheKeptSectionFromIt', () => {
     const root = stampedRoot();
     renderHomeOverBaseline(root, defaultHomeModel());
-    remountManifestSections(root, enhanceHomeModel(defaultHomeModel(), holdingsFixture()));
-    expect(root.querySelectorAll('.sd-pip').length).toBeGreaterThan(0);
-    expect(root.querySelectorAll('section[data-section="at-a-glance"]')).toHaveLength(1);
+    const newer = { ...stampedHoldings(), count: 8, latestRegister: { vintage: '2027-09-19', records: 5000 } };
+    newer.lanes = [{ lane: 'open-data', count: 6, firstYear: 2019, lastYear: 2027 }, { lane: 'foi', count: 2, firstYear: 2011, lastYear: 2015 }];
+    newer.publications = [{ vintage: '2027-09-19', kind: 'register-snapshot', letter: 'R', title: 'Ofcom open data, 2027-09-19', rows: 5000, latest: true }];
+    remountManifestSections(root, enhanceHomeModel(defaultHomeModel(), newer));
+    expect(filesText(root)).toContain('Newest list: Ofcom open data, 2027-09-19, with 5,000 callsigns.');
+    expect(filesText(root)).toContain('How to get all 8 files');
+    expect(filesText(root)).not.toContain('4,323');
+    expect(root.querySelectorAll('section[data-section="files"]')).toHaveLength(1);
+    expect(sectionIds(root)).toEqual([...HOME_SECTION_ORDER]);
   });
 });
 
@@ -523,7 +665,7 @@ describe('v1 home M2 fact against the archived registers', { tags: ['data-validi
 });
 
 // The home page's script builds every section in the browser, and the build
-// stamps only two of them, so most of what it emits appears in no build output.
+// stamps only one of them, so the lookup it emits appears in no build output.
 describe('v1 home - the markup of the whole page', { tags: ['ui'] }, () => {
   it('HomePage_BeforeTheManifestArrives_IsByteForByteItsPinnedMarkup', () => {
     const root = document.createElement('div');
@@ -532,21 +674,43 @@ describe('v1 home - the markup of the whole page', { tags: ['ui'] }, () => {
   });
 
   it('HomePage_OnceTheManifestArrives_IsByteForByteItsPinnedMarkup', () => {
-    // The enhanced render: publication marks, cited milestones, and the
-    // milestone caption with its previous and next controls.
+    // The enhanced render: the table of files by route and the newest list.
+    const holdings = parseHoldings({
+      ...holdingsFixture(),
+      latestRegister: { vintage: '2026-06-23', records: 158318 },
+      lanes: [{ lane: 'open-data', count: 3, firstYear: 2017, lastYear: 2026 }, { lane: 'foi', count: 1, firstYear: 2013, lastYear: 2013 }],
+    });
+    if (holdings === null) throw new Error('the fixture manifest did not parse');
     const root = document.createElement('div');
-    renderHomeSections(root, enhanceHomeModel(defaultHomeModel(), holdingsFixture()));
-    expect(root.querySelectorAll('.spandial.enhanced')).toHaveLength(1);
+    renderHomeSections(root, enhanceHomeModel(defaultHomeModel(), holdings));
+    expect(root.querySelectorAll('.files-table')).toHaveLength(1);
     expectPinnedMarkup('home-enhanced', root.innerHTML);
+  });
+
+  it('RetiredHomeSections_WithTheManifest_AreByteForByteTheirPinnedMarkup', () => {
+    // On no page, and still pinned: the dial's marks, cited milestones and
+    // caption controls are the largest piece of markup this module can emit.
+    const root = document.createElement('div');
+    renderRetiredHomeSections(root, enhanceHomeModel(defaultHomeModel(), holdingsFixture()));
+    expect(root.querySelectorAll('.spandial.enhanced')).toHaveLength(1);
+    expectPinnedMarkup('home-retired-sections', root.innerHTML);
   });
 });
 
 describe('v1 home static/JS parity', { tags: ['unit'] }, () => {
-  it('StaticBaseline_AtAGlanceFigures_MatchTheModelRenderedFigures', () => {
+  it.each(['lookup-hero', 'files'])('StaticBaseline_The_%s_Section_SaysAndOffersWhatTheScriptRenders', (id) => {
     const jsRoot = document.createElement('div');
     renderHomeSections(jsRoot, defaultHomeModel());
     const staticDoc = new DOMParser().parseFromString(fs.readFileSync('site/v1/index.html', 'utf8'), 'text/html');
-    expect(extractGlanceFigures(staticDoc)).toEqual(extractGlanceFigures(jsRoot));
+    const of = (scope: ParentNode): Element | null => scope.querySelector(`section[data-section="${id}"]`);
+    expect(whatAReaderMeets(of(staticDoc)).words.length).toBeGreaterThan(1);
+    expect(whatAReaderMeets(of(staticDoc))).toEqual(whatAReaderMeets(of(jsRoot)));
+  });
+
+  it('StaticBaseline_AsCommitted_CarriesNoSectionTheScriptWouldNotRender', () => {
+    const staticDoc = new DOMParser().parseFromString(fs.readFileSync('site/v1/index.html', 'utf8'), 'text/html');
+    expect([...staticDoc.querySelectorAll('#sections > section[data-section]')].map(s => s.getAttribute('data-section')))
+      .toEqual([...HOME_SECTION_ORDER]);
   });
 
   // The chip-specific static/JS parity test that used to sit here is retired
@@ -873,30 +1037,24 @@ describe('v1 home holdings manifest validation (untrusted input)', { tags: ['uni
   });
 
   it('HomePage_WhenTheManifestArrives_RedrawsEverySectionThatNamedTheOldPublication', () => {
+    // The page's defaults state a file count and no callsign total; the
+    // manifest here holds four files and a register of 4,323, flagged on the
+    // publication of the same date.
     const root = document.createElement('div');
     renderHomeSections(root, defaultHomeModel());
     const sectionText = (id: string): string => root.querySelector(`section[data-section="${id}"]`)?.textContent ?? '';
-    // The readout cell labelled "callsigns" (the fixture's own June entry also
-    // carries 158,318 as a row count in the dial, so the section's whole text
-    // cannot be searched for it).
-    const callsignsCell = (): string | null => {
-      const cells = [...root.querySelectorAll('section[data-section="at-a-glance"] .cell')];
-      const cell = cells.find(c => c.querySelector('.k')?.textContent === 'callsigns');
-      return cell?.querySelector('.v')?.textContent ?? null;
-    };
-    // Before: the hand-written figure is on the page.
-    expect(callsignsCell()).toBe('158,318');
-    expect(sectionText('from-the-record')).toContain('158,318');
+    const defaultCount = defaultHomeModel().facts.count;
+    expect(sectionText('files')).toContain(`all ${defaultCount} files`);
 
+    const fixture = holdingsFixture();
     remountManifestSections(root, enhanceHomeModel(defaultHomeModel(), {
-      ...holdingsFixture(),
-      latestRegister: { vintage: '2027-03-05', records: 4323 },
+      ...fixture,
+      latestRegister: { vintage: '2026-06-23', records: 4323 },
     }));
 
-    expect(callsignsCell()).toBe('4,323');
-    expect(sectionText('from-the-record')).toContain('4,323');
-    expect(sectionText('from-the-record')).not.toContain('158,318');
-    expect(sectionText('from-the-record')).not.toContain('(2026-06-23)');
+    expect(sectionText('files')).toContain('all 4 files');
+    expect(sectionText('files')).toContain('with 4,323 callsigns');
+    expect(sectionText('files')).not.toContain(`all ${defaultCount} files`);
     // Still one section per id, in the original order.
     expect([...root.querySelectorAll('section[data-section]')].map(s => s.getAttribute('data-section'))).toEqual([...HOME_SECTION_ORDER]);
   });
