@@ -147,6 +147,15 @@ which is why it is described below as a snapshot rather than a view.
    failing checks lands through the deliberate admin-bypass escape hatch
    (ADR 0009).
 
+   **Update, 2026-12-24.** One exception for the unattended live lane: a
+   publication whose callsign column cannot be determined from its values, or
+   whose title disagrees with them, is not archived by the run that fetched it.
+   Its bytes are kept verbatim with their hash, on the fetch host and on a
+   branch of their own, and it enters the archive once the code has rules that
+   fit it. The bytes are never discarded; what waits is the entry. Sorting and
+   comparing on a guessed column is the silent failure this ADR prefers an
+   honest stop to.
+
 ## Consequences
 
 - Idempotence and reconstruction both depend on byte-exact raw preservation;
@@ -184,9 +193,9 @@ which is why it is described below as a snapshot rather than a view.
   derivative exists to remove. The sort key is resolved by column **name**
   through the shared header-variant registry (`callsignColumnFor`), never by
   position, so an upstream column reorder cannot silently change what the file
-  is sorted by; a raw file carrying no recognised callsign column falls back to
-  the first column and warns, and that warning is itself a data-quality signal
-  worth acting on. Two properties of the comparison are unpinned and worth
+  is sorted by; a raw file in which the callsign column cannot be determined is
+  not sorted or compared: it is kept and not processed (decision 5, update of
+  2026-12-24). Two properties of the comparison are unpinned and worth
   knowing before anyone relies on cross-platform byte equality: it is a
   default-locale `localeCompare`, so a host with different collation could order
   equal-looking keys differently, and ties fall back to the publisher's own row
