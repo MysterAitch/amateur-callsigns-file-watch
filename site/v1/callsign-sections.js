@@ -472,6 +472,18 @@ export function formatSeriesIntroMonth(ym) {
   return month === undefined ? ym : `${month} ${m[1]}`;
 }
 
+// A yyyy-mm-dd day rendered for readers ('2018-10-18' -> '18 October 2018'),
+// and a yyyy-mm month as its month and year. Anything else - a bare year, a
+// month or day out of range, text - is shown exactly as given, never guessed at.
+/** @param {string} day @returns {string} */
+export function dayInWords(day) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (m === null) return formatSeriesIntroMonth(day);
+  const month = SERIES_INTRO_MONTHS[Number(m[2]) - 1];
+  const date = Number(m[3]);
+  return month === undefined || date < 1 || date > 31 ? day : `${date} ${month} ${m[1]}`;
+}
+
 // A date (YYYY, YYYY-MM or YYYY-MM-DD) as a fractional year, for axis
 // positioning. Non-numeric input yields NaN and is filtered out by the caller.
 /** @param {string} date @returns {number} */
@@ -1541,7 +1553,7 @@ function dateRow(what, day, assertedBy, cls = null) {
   const th = el('th', null, what);
   th.setAttribute('scope', 'row');
   tr.appendChild(th);
-  tr.appendChild(el('td', { class: 'when' }, day));
+  tr.appendChild(el('td', { class: 'when' }, dayInWords(day)));
   tr.appendChild(filesCell(assertedBy));
   return tr;
 }
@@ -1552,7 +1564,12 @@ function datesTable() {
   const c = V1_COPY.callsign.dates;
   const table = el('table', { class: 'dates-table' });
   const headRow = el('tr');
-  for (const heading of [c.colWhat, c.colDate, c.colFiles]) {
+  // The first column needs no drawn heading - each row names itself - but a
+  // screen reader still announces one.
+  const what = el('th', null, el('span', { class: 'visually-hidden' }, c.colWhat));
+  what.setAttribute('scope', 'col');
+  headRow.appendChild(what);
+  for (const heading of [c.colDate, c.colFiles]) {
     const th = el('th', null, heading);
     th.setAttribute('scope', 'col');
     headRow.appendChild(th);
@@ -1571,7 +1588,6 @@ function eventRow(ev) {
   const names = /** @type {Record<string, string>} */ (V1_COPY.callsign.dates.kinds);
   const name = ev.kindId !== undefined && Object.hasOwn(names, ev.kindId) ? names[ev.kindId] : ev.label;
   const tr = dateRow(name, ev.day, ev.assertedBy, ev.disputed === true ? 'disputed' : null);
-  applyKindTint(tr, ev.kindId);
   if (ev.disputed === true) {
     const th = /** @type {HTMLElement} */ (tr.firstElementChild);
     th.append(' ');
@@ -1605,24 +1621,16 @@ function mountEventTimeline(host, model) {
   const events = expandDisputedEvents(model.dial.events, model.dial.disagreements);
   const hasEvents = events.length > 0;
   const hasBookkeeping = model.dial.bookkeeping.length > 0;
-  // The status is a STATE claim, not an event, so its row is there whenever a
-  // status is held — independent of event/bookkeeping evidence, mirroring the
-  // dial. When there is no dated evidence the non-observation copy still holds
-  // (it speaks to events, which are genuinely absent); the status row sits
-  // beside it rather than instead of it, so the two never contradict and the
-  // dial never shows a state this table omits.
-  const stateNode = currentStateNode(model);
 
   if (!hasEvents && !hasBookkeeping) surface.appendChild(el('p', { class: 'note muted' }, V1_COPY.callsign.dial.noEvidence));
 
-  if (hasEvents || stateNode !== null) {
+  // The status has no row here. Its date is the date of the file that gives
+  // it, and beside a status in a table of dates that read as the day the
+  // callsign was allocated. The status and its file are stated at the top of
+  // the page; this table holds only dates the files give for events.
+  if (hasEvents) {
     const { table, body } = datesTable();
     for (const ev of events) body.appendChild(eventRow(ev));
-    if (stateNode !== null) {
-      const tr = dateRow(stateNode.label, stateNode.day, stateNode.assertedBy, 'state');
-      markStateCurrency(tr, stateNode.current);
-      body.appendChild(tr);
-    }
     surface.appendChild(table);
   }
 

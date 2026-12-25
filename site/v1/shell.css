@@ -367,7 +367,6 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .dates-table tbody tr:hover td{background:none}
 .dates-table td.when{white-space:nowrap;font-variant-numeric:tabular-nums}
 .dates-table th:last-child,.dates-table td:last-child{padding-right:0}
-.dates-table tr[data-currency="last-recorded"] th{color:var(--muted)}
 .dates-table .evt-assert>summary{cursor:pointer}
 .dates-table .evt-assert ul{margin:6px 0 0;padding-left:18px;font-size:14px;color:var(--ink-2)}
 .dates-table .dispute-link{font-size:14px;white-space:nowrap}
