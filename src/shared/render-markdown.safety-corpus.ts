@@ -2,16 +2,259 @@
 //
 // The renderer is fed archived third-party text (correspondence and
 // transcriptions), so what it must survive is decided here, BESIDE each
-// input, before the renderer is run over it. A fault then shows as a
-// disagreement with a recorded answer and needs no judgement.
+// input, before the renderer is run over it: the anchors a browser holds
+// after parsing the output, and the text a reader sees. A fault then shows as
+// a disagreement with a recorded answer and needs no judgement.
 //
 // Every hostile input the renderer's safety tests use lives in this file.
-// Control characters are written as escapes so none sits here raw.
+// Control characters are written as escapes so none sits here raw, and the
+// handler-shaped values name nothing that exists, so they are inert even if
+// one were ever to reach a page.
+
+// One anchor as the browser holds it: the href attribute after the parser has
+// decoded it, and the text inside.
+export interface RenderedAnchor {
+  readonly href: string;
+  readonly text: string;
+}
+
+export interface RendererSafetyCase {
+  readonly name: string;
+  // One logical line of inline markdown.
+  readonly markdown: string;
+  // Every anchor in the parsed output, in document order.
+  readonly anchors: readonly RenderedAnchor[];
+  // The text content of the whole parsed output.
+  readonly text: string;
+}
 
 // The character the renderer uses to mark a protected span, and what it turns
 // that character into when the character arrives in its input.
 export const SENTINEL = '\u0000';
 export const SENTINEL_AS_RENDERED = '\uFFFD';
+
+// ---- Constructs written inside one another ----
+// A link, a bare address, and a code span, each placed where another construct
+// is being read. The fault these were written for is recorded beside
+// TARGET_CHAR in render-markdown.ts.
+export const NESTED_CONSTRUCT_CASES: readonly RendererSafetyCase[] = [
+  {
+    name: 'bare address whose tail is a file link, the link target spelt as an event-handler assignment',
+    markdown: 'Recorded at http://one.example/[label](onmouseover=nothing.md) on the day.',
+    anchors: [{ href: 'onmouseover=nothing.md', text: 'label' }],
+    text: 'Recorded at http://one.example/label on the day.',
+  },
+  {
+    name: 'bare address whose tail is a file link, the link target spelt as a style assignment',
+    markdown: 'Recorded at http://one.example/[label](style=nothing.md) on the day.',
+    anchors: [{ href: 'style=nothing.md', text: 'label' }],
+    text: 'Recorded at http://one.example/label on the day.',
+  },
+  {
+    name: 'bare address whose tail is an in-page link',
+    markdown: 'http://one.example/[label](#part)',
+    anchors: [{ href: '#part', text: 'label' }],
+    text: 'http://one.example/label',
+  },
+  {
+    name: 'bare address whose tail is a code span',
+    markdown: 'http://one.example/`tail`',
+    anchors: [],
+    text: 'http://one.example/tail',
+  },
+  {
+    name: 'file link whose target holds a code span',
+    markdown: '[label](./`part`.md)',
+    anchors: [],
+    text: '[label](./part.md)',
+  },
+  {
+    name: 'address link whose target runs on into a second file link',
+    markdown: '[outer](http://one.example/[inner](two.md))',
+    anchors: [{ href: 'http://one.example/[inner](two.md', text: 'outer' }],
+    text: 'outer)',
+  },
+  {
+    name: 'file link whose label is a bare address',
+    markdown: '[http://one.example/](two.md)',
+    anchors: [{ href: 'two.md', text: 'http://one.example/' }],
+    text: 'http://one.example/',
+  },
+  {
+    name: 'file link whose label opens a second file link',
+    markdown: '[[inner](one.md)](two.md)',
+    anchors: [{ href: 'one.md', text: '[inner' }],
+    text: '[inner](two.md)',
+  },
+  {
+    name: 'bare address, a space, then a file link',
+    markdown: 'http://one.example/ [label](two.md)',
+    anchors: [{ href: 'http://one.example/', text: 'http://one.example/' }, { href: 'two.md', text: 'label' }],
+    text: 'http://one.example/ label',
+  },
+  {
+    name: 'file link whose label holds a code span',
+    markdown: '[`part`](two.md)',
+    anchors: [{ href: 'two.md', text: 'part' }],
+    text: 'part',
+  },
+  {
+    name: 'file link inside bold',
+    markdown: '**[label](two.md)**',
+    anchors: [{ href: 'two.md', text: 'label' }],
+    text: 'label',
+  },
+  {
+    name: 'bare address in brackets followed by a file link',
+    markdown: '(http://one.example/) and [label](two.md)',
+    anchors: [{ href: 'http://one.example/', text: 'http://one.example/' }, { href: 'two.md', text: 'label' }],
+    text: '(http://one.example/) and label',
+  },
+];
+
+// ---- Link targets ----
+// A target the shared link-target guard refuses is not a link: the text is
+// left as written. A target it allows is a link to exactly that target.
+export const LINK_TARGET_CASES: readonly RendererSafetyCase[] = [
+  {
+    name: 'script scheme ending in a page file name',
+    markdown: 'See [the document](javascript:nothing.html) for more.',
+    anchors: [],
+    text: 'See [the document](javascript:nothing.html) for more.',
+  },
+  {
+    name: 'script scheme in mixed case ending in a page file name',
+    markdown: 'See [the document](JaVaScRiPt:nothing.html) for more.',
+    anchors: [],
+    text: 'See [the document](JaVaScRiPt:nothing.html) for more.',
+  },
+  {
+    name: 'script scheme behind a leading control character',
+    markdown: 'See [the document](\u0001javascript:nothing.html) for more.',
+    anchors: [],
+    text: 'See [the document](\u0001javascript:nothing.html) for more.',
+  },
+  {
+    name: 'data scheme ending in a document file name',
+    markdown: 'See [the document](data:text/html,nothing.pdf) for more.',
+    anchors: [],
+    text: 'See [the document](data:text/html,nothing.pdf) for more.',
+  },
+  {
+    name: 'file scheme ending in a data file name',
+    markdown: 'See [the document](file:///nothing.json) for more.',
+    anchors: [],
+    text: 'See [the document](file:///nothing.json) for more.',
+  },
+  {
+    name: 'file-transfer scheme ending in a data file name',
+    markdown: 'See [the document](ftp://files.example/list.csv) for more.',
+    anchors: [],
+    text: 'See [the document](ftp://files.example/list.csv) for more.',
+  },
+  {
+    name: 'two slashes then a host and a page file',
+    markdown: 'See [the document](//other.example/page.html) for more.',
+    anchors: [],
+    text: 'See [the document](//other.example/page.html) for more.',
+  },
+  {
+    name: 'slash and backslash then a host and a data file',
+    markdown: 'See [the document](/\\other.example/data.csv) for more.',
+    anchors: [],
+    text: 'See [the document](/\\other.example/data.csv) for more.',
+  },
+  {
+    name: 'two backslashes then a host and a data file',
+    markdown: 'See [the document](\\\\other.example/data.csv) for more.',
+    anchors: [],
+    text: 'See [the document](\\\\other.example/data.csv) for more.',
+  },
+  {
+    name: 'control character before two slashes, a host, and a page file',
+    markdown: 'See [the document](\u0001//other.example/page.html) for more.',
+    anchors: [],
+    text: 'See [the document](\u0001//other.example/page.html) for more.',
+  },
+  {
+    name: 'address link with an unclosed bracket for a host',
+    markdown: 'See [the document](http://[/page.html) for more.',
+    anchors: [],
+    text: 'See [the document](http://[/page.html) for more.',
+  },
+  {
+    name: 'bare address with an unclosed bracket for a host',
+    markdown: 'Recorded at http://[ on the day.',
+    anchors: [],
+    text: 'Recorded at http://[ on the day.',
+  },
+  {
+    // The colon is spelt as a character reference in the SOURCE. The renderer
+    // escapes the ampersand, so the browser reads the reference as literal
+    // text and the whole target as a file name beside the page: a near miss
+    // that must stay a link.
+    name: 'script scheme whose colon is spelt as a character reference',
+    markdown: 'See [the document](javascript&#58;nothing.html) for more.',
+    anchors: [{ href: 'javascript&#58;nothing.html', text: 'the document' }],
+    text: 'See the document for more.',
+  },
+  {
+    name: 'absolute https address',
+    markdown: 'See [the document](https://one.example/page) for more.',
+    anchors: [{ href: 'https://one.example/page', text: 'the document' }],
+    text: 'See the document for more.',
+  },
+  {
+    name: 'absolute http address',
+    markdown: 'See [the document](http://one.example/page) for more.',
+    anchors: [{ href: 'http://one.example/page', text: 'the document' }],
+    text: 'See the document for more.',
+  },
+  {
+    name: 'https address holding a double quote and an ampersand',
+    markdown: 'See [the document](https://one.example/?q="x"&r=1) for more.',
+    anchors: [{ href: 'https://one.example/?q="x"&r=1', text: 'the document' }],
+    text: 'See the document for more.',
+  },
+  {
+    name: 'sibling file',
+    markdown: 'See [the document](./sibling.md) for more.',
+    anchors: [{ href: './sibling.md', text: 'the document' }],
+    text: 'See the document for more.',
+  },
+  {
+    name: 'sibling entry directory',
+    markdown: 'See [the document](../other-entry/) for more.',
+    anchors: [{ href: '../other-entry/', text: 'the document' }],
+    text: 'See the document for more.',
+  },
+  {
+    name: 'in-page fragment',
+    markdown: 'See [the document](#part) for more.',
+    anchors: [{ href: '#part', text: 'the document' }],
+    text: 'See the document for more.',
+  },
+  {
+    name: 'bare file name with a query and a fragment',
+    markdown: 'See [the document](page.html?a=1&b=2#part) for more.',
+    anchors: [{ href: 'page.html?a=1&b=2#part', text: 'the document' }],
+    text: 'See the document for more.',
+  },
+  {
+    name: 'bare https address ending a sentence',
+    markdown: 'Recorded at https://one.example/a.b. Then more.',
+    anchors: [{ href: 'https://one.example/a.b', text: 'https://one.example/a.b' }],
+    text: 'Recorded at https://one.example/a.b. Then more.',
+  },
+  {
+    // Not a shape the renderer has ever linked: it names no file extension.
+    // Recorded so that the guard is not mistaken for the reason.
+    name: 'mail address target with no file extension',
+    markdown: 'See [the desk](mailto:desk@one.example) for more.',
+    anchors: [],
+    text: 'See [the desk](mailto:desk@one.example) for more.',
+  },
+];
 
 // ---- The protected-span mark arriving in the input ----
 // Text that already holds the character the renderer marks its protected
@@ -84,4 +327,46 @@ export const SENTINEL_CASES: readonly SentinelCase[] = [
       '</div>',
     ].join('\n'),
   },
+];
+
+// ---- Pieces for the every-construct-in-every-position sweep ----
+// Each fragment is dropped into each frame; the answer is not a list of
+// outputs but three properties of the parsed result that hold for all of
+// them (no anchor inside an anchor, an anchor carries href and nothing else,
+// every href passes the shared guard).
+export const COMPOSITION_FRAGMENTS: readonly string[] = [
+  'plain',
+  '`code`',
+  '[label](two.md)',
+  '[label](#part)',
+  '[label](https://two.example/page)',
+  '[label](onmouseover=nothing.md)',
+  '[label](javascript:nothing.md)',
+  'http://two.example/page',
+  ' http://two.example/page ',
+  '**bold**',
+  '*stress*',
+  `${SENTINEL}0${SENTINEL}`,
+  '"quoted"',
+  '<small>',
+];
+
+// X marks where the fragment goes.
+export const COMPOSITION_FRAMES: readonly string[] = [
+  'X',
+  'before X after',
+  '[X](one.md)',
+  '[label](X)',
+  '[label](./X.md)',
+  '[label](http://one.example/X)',
+  'http://one.example/X',
+  'see http://one.example/X then',
+  '(http://one.example/X)',
+  '`X`',
+  '**X**',
+  '*X*',
+  'X[label](one.md)',
+  '[label](one.md)X',
+  'Xhttp://one.example/',
+  '`first` X `second`',
 ];

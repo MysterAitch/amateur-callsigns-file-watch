@@ -21,6 +21,8 @@
  * All content is HTML-escaped before inline markup is applied.
  */
 
+import { passesSchemeAllowlist } from '../ci/render/html.ts';
+
 function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -115,10 +117,49 @@ function withoutSentinel(text: string): string {
   return text.replaceAll(SENTINEL, SENTINEL_IN_INPUT_BECOMES);
 }
 
+// ---- Link targets ----
+// The text is escaped before links are looked for, so a target is captured in
+// its escaped spelling, which is also exactly what goes into the attribute.
+// The browser decodes it on reading, and it is the decoded value that must be
+// judged: these four references are the only ones escapeHtml writes, so
+// undoing them (the ampersand last) gives back what the browser will hold.
+function asTheBrowserReadsIt(escapedTarget: string): string {
+  return escapedTarget.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+}
+
+// What a target may be made of: escaped text and nothing else. Excluding the
+// sentinel is what keeps a protected span out of an attribute. A bare address
+// once swallowed the mark of a file link written straight after it; the
+// link's markup was restored INSIDE the address's href, its first quote
+// closed that attribute, and the browser read the link's own target as
+// attributes of the outer anchor - an event handler, from text with no
+// unusual character in it (issue #1204). The angle brackets and the quote
+// keep out the few live tags the pass-throughs in renderInline put back.
+const TARGET_CHAR = '[^)\\s\\u0000<>"]';
+// Absolute http(s) links, relative ./ ../ paths (sibling-entry links resolve
+// identically from the rendered page's location), in-page #fragment anchors
+// (issue #701 - the heading pass emits matching ids; the crawl fails the
+// build on a dangling one), and bare relative file links with known
+// extensions.
+const MARKDOWN_LINK_RE = new RegExp(
+  `\\[([^\\]]+)\\]\\((https?://${TARGET_CHAR}+|\\.{1,2}/${TARGET_CHAR}*|#${TARGET_CHAR}*|${TARGET_CHAR}+\\.(?:md|html|csv|json|pdf|xlsx|zip)${TARGET_CHAR}*)\\)`,
+  'g',
+);
+// Bare URLs autolink (correspondence tables carry witness URLs as plain
+// text). Trailing sentence punctuation stays outside the link.
+const BARE_ADDRESS_RE = new RegExp(`(^|[\\s(])(https?://${TARGET_CHAR}+?)([.,;:)]*)(?=$|\\s)`, 'g');
+
+interface ProtectedSpan {
+  readonly html: string;
+  readonly holdsAnchor: boolean;
+}
+
 // Inline markup over already-escaped text: code spans first (their content
-// is protected from further markup), then markdown links, bold, italic,
-// and finally bare-URL autolinking (which must not touch the hrefs the
-// link pass just created - anchors are placeholder-protected like code).
+// is protected from further markup), then markdown links, bare-URL
+// autolinking, bold, and italic. Every anchor is built by the one function
+// below, from a target that holds no protected span and a label that holds
+// no anchor; a link it will not build is left as the escaped text it was
+// written as, like any other construct the renderer does not recognise.
 // Exported for single-line markdown-bearing strings (flag-registry
 // meanings on entry pages rendered their ** and backticks literally).
 export function renderInline(text: string): string {
@@ -138,34 +179,39 @@ export function renderInline(text: string): string {
     // (issue #742) - see SPARKLINE_DETAILS_RE above for the allowlist rationale.
     .replace(SPARKLINE_DETAILS_RE, (_, pairs: string) =>
       `<details><summary>${SPARKLINE_DISCLOSURE_SUMMARY}</summary>${pairs}</details>`);
-  const spans: string[] = [];
-  const protect = (html: string): string => {
-    spans.push(html);
+  const spans: ProtectedSpan[] = [];
+  const protect = (html: string, holdsAnchor: boolean): string => {
+    spans.push({ html, holdsAnchor });
     return `${SENTINEL}${spans.length - 1}${SENTINEL}`;
   };
   // Only this function wrote the marks, so an index with no span behind it
   // means the scheme itself is broken; stopping says so, where carrying on
   // would publish a page with a hole in it.
-  const spanAt = (index: string): string => {
+  const spanAt = (index: string): ProtectedSpan => {
     const span = spans.at(Number(index));
     if (span === undefined) throw new Error(`markdown renderer: protected-span mark ${index} names no span (${spans.length} held)`);
     return span;
   };
-  // One pass, no loop: a span is stored with its own marks already restored,
-  // so restoring never uncovers another mark.
-  const restore = (marked: string): string => marked.replace(MARK_RE, (_, index: string) => spanAt(index));
-  let out = escaped.replace(/`([^`]+)`/g, (_, code: string) => protect(`<code>${code}</code>`));
-  // Absolute http(s) links, relative ./ ../ paths (sibling-entry links
-  // resolve identically from the rendered page's location), in-page
-  // #fragment anchors (issue #701 - the heading pass emits matching ids;
-  // the crawl fails the build on a dangling one), and bare relative file
-  // links with known extensions.
-  out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|\.{1,2}\/[^)\s]*|#[^)\s]*|[^)\s]+\.(?:md|html|csv|json|pdf|xlsx|zip)[^)\s]*)\)/g,
-    (_, label: string, href: string) => protect(`<a href="${restore(href)}">${restore(label)}</a>`));
-  // Bare URLs autolink (correspondence tables carry witness URLs as plain
-  // text). Trailing sentence punctuation stays outside the link.
-  out = out.replace(/(^|[\s(])(https?:\/\/[^\s<>")]+?)([.,;:)]*)(?=$|\s)/g,
-    (_, lead: string, url: string, trail: string) => `${lead}${protect(`<a href="${restore(url)}">${restore(url)}</a>`)}${trail}`);
+  // One pass, no loop: a span is stored with its own marks already restored
+  // (see anchorOrNull), so restoring never uncovers another mark.
+  const restore = (marked: string): string => marked.replace(MARK_RE, (_, index: string) => spanAt(index).html);
+  const holdsAnAnchor = (marked: string): boolean => [...marked.matchAll(MARK_RE)].some(mark => spanAt(mark[1]).holdsAnchor);
+  // The only place an anchor is written. null means "not a link": the target
+  // is one the site's shared link-target guard refuses, or the label already
+  // holds an anchor, and an anchor inside an anchor is not something a
+  // browser will keep as written.
+  const anchorOrNull = (escapedTarget: string, label: string): string | null => {
+    if (!passesSchemeAllowlist(asTheBrowserReadsIt(escapedTarget))) return null;
+    if (holdsAnAnchor(label)) return null;
+    return protect(`<a href="${escapedTarget}">${restore(label)}</a>`, true);
+  };
+
+  let out = escaped.replace(/`([^`]+)`/g, (_, code: string) => protect(`<code>${code}</code>`, false));
+  out = out.replace(MARKDOWN_LINK_RE, (whole: string, label: string, target: string) => anchorOrNull(target, label) ?? whole);
+  out = out.replace(BARE_ADDRESS_RE, (whole: string, lead: string, url: string, trail: string) => {
+    const anchor = anchorOrNull(url, url);
+    return anchor === null ? whole : `${lead}${anchor}${trail}`;
+  });
   out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   out = out.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
   out = restore(out);
