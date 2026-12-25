@@ -391,7 +391,6 @@ export const V1_COPY = {
       readoutReservations: '{count} reservation {subject} stated to still be open at end of {year} (stated end on or after then, stating vintage proven by then) – a reading of the stated bound, never a status.',
       statStarts: 'callsigns with a licence start on record',
       statReservations: 'reservation windows still open',
-      statEvents: 'events dated in {year}',
       trendCaption: 'Callsigns with a licence start on record, year by year',
       trendName: '{caption}, from {first} to {last}: {count} by the end of {year}.',
       activityLabel: 'Dated in {year}, by kind',

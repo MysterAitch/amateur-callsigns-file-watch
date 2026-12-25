@@ -554,7 +554,6 @@ export const V1_COPY = {
       // sentences above, which the readout keeps in its fold.
       statStarts: 'callsigns with a licence start on record',
       statReservations: 'reservation windows still open',
-      statEvents: 'events dated in {year}',
       trendCaption: 'Callsigns with a licence start on record, year by year',
       trendName: '{caption}, from {first} to {last}: {count} by the end of {year}.',
       activityLabel: 'Dated in {year}, by kind',

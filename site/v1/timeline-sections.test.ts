@@ -796,8 +796,18 @@ describe('v1 timeline - the yearly totals as figures and bars', { tags: ['ui'] }
 
   it('Readout_ForAYear_LeadsWithItsHeadlineFiguresAsNumbersUnderShortLabels', () => {
     const host = readoutHost(makeData(), 2);
-    expect(texts(host, '[data-slot="figures"] .tl-stat-n')).toEqual(['7', '1', '5']);
-    expect(texts(host, '[data-slot="figures"] .tl-stat-l')).toEqual([copy.statStarts, copy.statReservations, 'events dated in 2020']);
+    expect(texts(host, '[data-slot="figures"] .tl-stat-n')).toEqual(['7', '1']);
+    expect(texts(host, '[data-slot="figures"] .tl-stat-l')).toEqual([copy.statStarts, copy.statReservations]);
+  });
+
+  it('Readout_ForAYearWhoseKindsOverlap_OffersNoSingleCountOfThatYearsEvents', () => {
+    // Several kinds date the same licence start from different fields, so their
+    // sum counts one licence more than once: 6 + 3 here must not appear as 9.
+    const data = makeData();
+    data.buckets[2].perKind = { 'licence-version-original-start': 6, 'licence-cancelled': 3 } as never;
+    const host = readoutHost(data, 2);
+    expect(texts(host, '[data-slot="figures"] .tl-stat-n')).not.toContain('9');
+    expect(norm(host.querySelector('[data-slot="figures"]')?.textContent)).not.toContain('events dated in');
   });
 
   it('Readout_ForAYearInTheThousands_GroupsTheDigitsOfItsHeadlineFigures', () => {
@@ -854,11 +864,10 @@ describe('v1 timeline - the yearly totals as figures and bars', { tags: ['ui'] }
     expect(widths(host, '[data-slot="series"] .tl-row-bar span')).toEqual(['100%', '25%']);
   });
 
-  it('Readout_WhenAYearHasNoDatedEvents_ShowsZeroAndHidesTheBreakdownByKind', () => {
+  it('Readout_WhenAYearHasNoDatedEvents_HidesTheBreakdownByKind', () => {
     const data = makeData();
     data.buckets[1].perKind = {} as never;
     const host = readoutHost(data, 1);
-    expect(texts(host, '[data-slot="figures"] .tl-stat-n')[2]).toBe('0');
     expect(host.querySelector<HTMLElement>('[data-slot="activity"]')?.hidden).toBe(true);
   });
 
@@ -884,7 +893,7 @@ describe('v1 timeline - the yearly totals as figures and bars', { tags: ['ui'] }
     input.dispatchEvent(new Event('input', { bubbles: true }));
     expect(texts(surface, '.tl-trend-bar.chosen')).toHaveLength(1);
     expect([...surface.querySelectorAll('.tl-trend-bar')].map((b) => b.className)).toEqual(['tl-trend-bar chosen', 'tl-trend-bar later', 'tl-trend-bar later']);
-    expect(texts(surface, '[data-slot="figures"] .tl-stat-n')).toEqual(['2', '0', '2']);
+    expect(texts(surface, '[data-slot="figures"] .tl-stat-n')).toEqual(['2', '0']);
   });
 
   it('TimelineStylesheet_HeadlineFigures_AreSetAtTheLargestSizeOnTheScale', () => {

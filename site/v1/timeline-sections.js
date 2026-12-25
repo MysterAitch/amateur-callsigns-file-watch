@@ -368,7 +368,6 @@ export function fillReadout(host, bucket, data) {
   })]);
 
   const kindEntries = Object.entries(bucket.perKind);
-  const eventsThisYear = kindEntries.reduce((sum, [, n]) => sum + n, 0);
 
   /** @param {number} n @param {string} label */
   const stat = (n, label) => {
@@ -377,10 +376,12 @@ export function fillReadout(host, bucket, data) {
     box.appendChild(el('span', { class: 'tl-stat-l' }, label));
     return box;
   };
+  // Two figures, and no count of "events this year": several kinds date the
+  // same licence start from different fields, so their sum counted one licence
+  // up to three times. The year's events are shown by kind, below.
   fillSlot(slots, 'figures', [
     stat(bucket.startsToDate, copy.statStarts),
     stat(bucket.activeReservations, copy.statReservations),
-    stat(eventsThisYear, fill(copy.statEvents, { year: bucket.year })),
   ]);
 
   // The running total for every year the page can show, so the chosen year is
