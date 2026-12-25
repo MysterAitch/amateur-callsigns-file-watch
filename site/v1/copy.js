@@ -467,24 +467,36 @@ export const V1_COPY = {
   // verdict words; the claims-bar test walks every string here.
   history: {
     onThisDay: {
-      eyebrow: 'event-time calendar',
       title: 'On this day',
-      lede: EVENT_TIME_GLOSS + ' Dated licensing events, arranged by calendar day: for each series, the earliest start evidence and the earliest cancellation evidence the held corpus carries. Every entry cites the publications that assert it – its assertion time – so the two clocks never merge. “Earliest held” describes this mirror’s holdings, never “the first ever”.',
+      // One sentence, and the only prose above the calendar. "Earliest in the
+      // lists held here" is the limit a reader must not miss: it is never "the
+      // first ever". The page once opened with a paragraph of the project's own
+      // vocabulary, which a reader had to decode before reaching any entry.
+      lede: 'For each callsign series, the earliest licence start and the earliest cancellation in the Ofcom lists held here, by the day of the year.',
       // The calendar is stamped into the served HTML at build time, so it reads
       // with no script at all. The note states what the script ADDS on top –
-      // never that the substance is waiting on it.
-      enhanceNote: 'Every dated entry below is in this page as served, with no script needed to read it. The page’s script adds one thing: a signpost for the reader’s own calendar day.',
+      // never that the substance is waiting on it. It rides in the folded
+      // explanation at the foot.
+      enhanceNote: 'Every dated entry is in this page as served, with no script needed to read it. The page’s script adds a note of the reader’s own calendar day and starts the calendar from that month.',
       // The viewer’s own calendar day, surfaced from the rendered calendar.
+      // These speak of the CALENDAR, which holds two dates per series - never
+      // of the lists, which date over a hundred thousand starts. "Nothing in
+      // these lists is dated today" would be false on almost every day.
       todayLead: 'Today is {day}',
       todayEntriesLink: '{count} on this day',
-      todayIn: ' in the held record.',
-      todayNone: 'Today is {day}. The held corpus places no first-of-series event on this day – non-observation, never “nothing ever happened on this day”.',
-      // Per-entry wording.
-      leadStart: 'earliest held start evidence',
-      leadCancellation: 'earliest held cancellation evidence',
-      tie: '{count} callsigns tie on this day',
-      assertedByFold: 'asserted by {count} {publication}',
-      carriedHistory: 'This start predates the {series}-series’ own introduction ({month}): it is carried licence history – the original start of the holder’s licence chain, which this later-introduced callsign inherited, not the callsign’s own issuance (the callsign did not exist this early).',
+      todayIn: ' in the calendar below.',
+      todayNone: 'Today is {day}. No series has its earliest start or cancellation on {day}.',
+      todayNext: ' The next day with an entry is ',
+      // Per-entry wording. The title says what happened in plain words; where
+      // the date comes from is one fold beneath it.
+      leadStart: 'earliest {series} start in these lists',
+      leadCancellation: 'earliest {series} cancellation in these lists',
+      tie: ' – {count} callsigns share the date',
+      moreCallsigns: 'and {count} more',
+      sourcesFold: 'Stated in {count} {publication}',
+      sourcesNotes: ', with {count} {note}',
+      fieldsLine: 'Date fields: {list}.',
+      carriedHistory: 'This start is earlier than the {series} series itself ({month}): it is carried licence history – the start of the holder’s licence, which a callsign issued later inherited, not the date this callsign was issued.',
       // The folded mechanism explainer; each caveat’s full gloss rides beside it
       // from the manifest legend, so a caveat id never renders bare. Three
       // further bullets carry always-applicable background that no caveat id
@@ -504,8 +516,8 @@ export const V1_COPY = {
       // committed reports, which are not a v1 surface: the substance is
       // carried inline here rather than linked.
       explainerFurtherWorking: 'The full working behind these readings – the earliest-surviving inference rules, and how cross-vintage revisions are reconciled – is carried in the project’s committed reports rather than on this page.',
-      countFoot: '{count} entries across {days} calendar days, covering the series the held corpus carries start or cancellation evidence for. Days not listed carry no held evidence – non-observation, never “nothing happened”.',
-      empty: 'No entries. The held corpus carries no per-series licensing-event evidence to place on a calendar – a statement about these holdings, not about history.',
+      countFoot: '{count} entries across {days} days of the year. A day not listed is one on which no series has its earliest start or cancellation. Other dated starts and cancellations in these lists are not shown here.',
+      empty: 'No entries. These lists hold no dated start or cancellation to place on a calendar.',
       loadError: 'Could not load the on-this-day calendar. The framing and reading notes above are the complete record; the timeline offers the same event time by year.',
     },
     timeline: {

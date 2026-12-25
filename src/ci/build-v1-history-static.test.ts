@@ -90,7 +90,7 @@ describe('build-v1-history-static — the no-JS baseline gate', { tags: ['ui'] }
     const text = norm(doc.body.textContent);
     expect(text).toContain('M7ABC');
     expect(text).toContain('18 October');
-    expect(text).toContain('earliest held start evidence');
+    expect(text).toContain('earliest M7 start in these lists');
     // …and the entry's assertion-time provenance travels with it.
     expect(text).toContain('Amateur register — 23 June 2024');
   });

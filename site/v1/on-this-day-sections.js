@@ -21,13 +21,18 @@
 
 import { V1_COPY } from './copy.js';
 import { el } from './el.js';
-import { link, fill, ledeWithCue, assertedByFold, caveatLinks, explainer, calmNote } from './history-common.js';
+import { link, fill, assertedByFold, caveatLinks, explainer } from './history-common.js';
 import { wireTermPopovers } from './glossary.js';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December'];
 
 const EXPLAINER_ID = 'reading-these-dates';
+
+// How many callsigns an entry shows before folding the rest behind a count. One
+// day in the live record has 61 sharing a date, which as a block of links
+// pushed everything after it off the screen.
+const CALLSIGNS_SHOWN = 8;
 
 // The registry name this component's root carries (ADR 0022): the load-time
 // enhance walk finds the island by it, and the build asserts every emitted name
@@ -113,21 +118,34 @@ function entryLine(entry, data, legend) {
   const copy = V1_COPY.history.onThisDay;
   const evt = el('div', { class: 'evt' });
   const ttl = el('div', { class: 'ttl' });
-  const lead = entry.event === 'first-start' ? copy.leadStart : copy.leadCancellation;
-  ttl.append(`${entry.year} – ${lead} for a ${entry.series}-series callsign`);
+  const lead = fill(entry.event === 'first-start' ? copy.leadStart : copy.leadCancellation, { series: entry.series });
+  ttl.append(`${entry.year} – ${lead}`);
+  if (entry.callsigns.length > 1) ttl.append(fill(copy.tie, { count: entry.callsigns.length }));
   evt.appendChild(ttl);
 
-  const body = el('p', { class: 'dsc' });
   // Each callsign leads to its own lookup page, the record behind the entry.
-  entry.callsigns.forEach((cs, i) => {
-    if (i > 0) body.append(' ');
-    body.appendChild(link(`callsign.html?c=${encodeURIComponent(cs)}`, cs, 'cs'));
-  });
-  if (entry.callsigns.length > 1) body.append(` (${fill(copy.tie, { count: entry.callsigns.length })})`);
-  const what = entry.event === 'first-start' ? 'a start' : 'a cancellation';
-  body.append(`, ${what} dated ${entry.day}`);
-  if (entry.kindLabels.length > 0) body.append(` – as asserted (${entry.kindLabels.join('; ')})`);
-  body.append('.');
+  // The day and year are already the entry's heading, so the body is the
+  // callsigns and nothing else.
+  /** @param {HTMLElement} into @param {string[]} callsigns */
+  const appendCallsigns = (into, callsigns) => {
+    callsigns.forEach((cs, i) => {
+      if (i > 0) into.append(' ');
+      into.appendChild(link(`callsign.html?c=${encodeURIComponent(cs)}`, cs, 'cs'));
+    });
+  };
+  // A <div>, not a paragraph: it can hold the fold below, which a paragraph
+  // cannot - a parser ends a <p> at a <details>.
+  const body = el('div', { class: 'dsc' });
+  appendCallsigns(body, entry.callsigns.slice(0, CALLSIGNS_SHOWN));
+  if (entry.callsigns.length > CALLSIGNS_SHOWN) {
+    const rest = entry.callsigns.slice(CALLSIGNS_SHOWN);
+    const more = el('details', { class: 'otd-more' }, el('summary', null, fill(copy.moreCallsigns, { count: rest.length })));
+    const list = el('span', { class: 'otd-more-list' });
+    appendCallsigns(list, rest);
+    more.appendChild(list);
+    body.append(' ');
+    body.appendChild(more);
+  }
   evt.appendChild(body);
 
   // Carried licence history (issues #915/#918): the more interesting reading,
@@ -136,12 +154,24 @@ function entryLine(entry, data, legend) {
     evt.appendChild(el('p', { class: 'dsc hx-carried' }, fill(copy.carriedHistory, { series: entry.series, month: introductionLabel(entry.seriesIntroduced) })));
   }
 
-  // The assertion-time provenance, one affordance away.
+  // Where the date comes from, one affordance away: the publications that
+  // state it, the date fields it was read from, and the notes that apply. The
+  // notes repeated as a line under every entry made the calendar a wall of the
+  // same sentence, so they ride in the fold and its label counts them.
   const datasets = entry.datasetIdxs.map((i) => data.datasets[i]).filter((x) => x !== undefined);
-  if (datasets.length > 0) evt.appendChild(assertedByFold(datasets, copy.assertedByFold));
-
   const caveats = caveatLinks(entry.caveatIds, legend, `#${EXPLAINER_ID}`, V1_COPY.history.timeline.readoutCaveats);
-  if (caveats !== null) evt.appendChild(caveats);
+  if (datasets.length === 0) {
+    if (caveats !== null) evt.appendChild(caveats);
+    return evt;
+  }
+  const notes = caveats === null ? 0 : entry.caveatIds.length;
+  const noted = notes === 0 ? '' : fill(copy.sourcesNotes, { count: notes, note: notes === 1 ? 'note' : 'notes' });
+  const fold = assertedByFold(datasets, `${copy.sourcesFold}${noted}`);
+  if (entry.kindLabels.length > 0) {
+    fold.appendChild(el('p', { class: 'otd-fields' }, fill(copy.fieldsLine, { list: entry.kindLabels.join('; ') })));
+  }
+  if (caveats !== null) fold.appendChild(caveats);
+  evt.appendChild(fold);
   return evt;
 }
 
@@ -164,8 +194,9 @@ export function renderStatic(data) {
   const copy = V1_COPY.history.onThisDay;
   const surface = el('section', { class: 'surface' });
   surface.setAttribute('data-component', COMPONENT);
-  surface.appendChild(ledeWithCue(copy.lede));
-  surface.appendChild(calmNote(copy.enhanceNote));
+  // One sentence, then the calendar. How to read the dates is folded at the
+  // foot: a reader once met several dense paragraphs before any entry.
+  surface.appendChild(el('p', { class: 'lede' }, copy.lede));
 
   // The today slot: empty in the static HTML because "today" is the READER's
   // day, not the build's. Rendered-then-filled rather than inserted from
@@ -175,11 +206,15 @@ export function renderStatic(data) {
   todaySlot.id = 'today-slot';
   surface.appendChild(todaySlot);
 
-  surface.appendChild(explainer(EXPLAINER_ID, copy.explainerLabel, copy.explainerLead, data.caveats,
-    [copy.explainerCarriedHistory, copy.explainerUnparsedSeries, copy.explainerFurtherWorking]));
+  const reading = explainer(EXPLAINER_ID, copy.explainerLabel, copy.explainerLead, data.caveats,
+    [copy.explainerCarriedHistory, copy.explainerUnparsedSeries, copy.explainerFurtherWorking]);
+  // What the script adds is about the page, not about any entry, so it stands
+  // after the list of notes an entry can carry rather than inside it.
+  reading.appendChild(el('p', { class: 'note otd-script-note' }, copy.enhanceNote));
 
   if (data.entries.length === 0) {
     surface.appendChild(el('p', { class: 'note' }, copy.empty));
+    surface.appendChild(reading);
     return surface;
   }
 
@@ -208,7 +243,6 @@ export function renderStatic(data) {
       tl.setAttribute('data-day', monthDay);
       const when = el('div', { class: 'when' }, dayHeading(monthDay));
       when.id = dayAnchor(monthDay);
-      when.appendChild(el('small', null, 'event'));
       tl.appendChild(when);
       const track = el('div', { class: 'track' });
       for (const entry of dayEntries) track.appendChild(entryLine(entry, data, legend));
@@ -218,6 +252,7 @@ export function renderStatic(data) {
   }
   surface.appendChild(calendar);
   surface.appendChild(el('p', { class: 'note otd-count' }, fill(copy.countFoot, { count: data.count, days: data.days })));
+  surface.appendChild(reading);
   return surface;
 }
 
@@ -286,9 +321,63 @@ export function enhanceToday(root, now = new Date()) {
     callout.appendChild(a);
     callout.append(copy.todayIn);
     slot.replaceChildren(callout);
+    startCalendarFrom(root, monthDay);
     return { monthDay, found: true, entries };
   }
   callout.append(fill(copy.todayNone, { day: human }));
+  // The next day that has an entry, read from the days standing on the page:
+  // the first after today, or the year's first when none follows.
+  const days = [...root.querySelectorAll('.tl')].map((t) => t.getAttribute('data-day') ?? '').filter((d) => d !== '').sort();
+  const next = days.find((d) => d > monthDay) ?? days[0];
+  if (next !== undefined) {
+    callout.append(copy.todayNext);
+    callout.appendChild(link(`#${dayAnchor(next)}`, dayHeading(next)));
+    callout.append('.');
+  }
   slot.replaceChildren(callout);
+  startCalendarFrom(root, monthDay);
   return { monthDay, found: false, entries: 0 };
+}
+
+/**
+ * Start the calendar from the reader's month: the months from it onward move
+ * to the top and the earlier ones follow, each still under its own heading. The
+ * page is served January-first because the build cannot know the reader's day;
+ * this MOVES the elements already there and re-renders none, so every entry,
+ * count and anchor is the one that was served.
+ * @param {HTMLElement} root
+ * @param {string} monthDay 'mm-dd', the reader's day
+ * @returns {void}
+ */
+function startCalendarFrom(root, monthDay) {
+  const calendar = root.querySelector('.otd-calendar');
+  if (calendar === null) return;
+  const month = `m-${monthDay.slice(0, 2)}`;
+  const children = [...calendar.children];
+  // The first month heading at or after the reader's month. Month ids are
+  // zero-padded, so they compare as text.
+  const from = children.findIndex((child) => child.classList.contains('otd-month') && child.id >= month);
+  if (from <= 0) return;
+  calendar.append(...children.slice(0, from));
+  // A reader who opened the page at a day was scrolled to it before this ran,
+  // and the move has just shifted it. Bring that day back into view.
+  const wanted = decodeHash(globalThis.location?.hash ?? '');
+  if (wanted === '') return;
+  const target = [...root.querySelectorAll('[id]')].find((candidate) => candidate.id === wanted);
+  if (target !== undefined && typeof target.scrollIntoView === 'function') target.scrollIntoView();
+}
+
+/**
+ * The element id an address's fragment names, or '' when it names none or is
+ * not decodable (a malformed escape is somebody's typo, not a reason to throw).
+ * @param {string} hash e.g. '#d-03-03'
+ * @returns {string}
+ */
+function decodeHash(hash) {
+  if (!hash.startsWith('#')) return '';
+  try {
+    return decodeURIComponent(hash.slice(1));
+  } catch {
+    return '';
+  }
 }

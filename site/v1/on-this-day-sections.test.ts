@@ -13,6 +13,7 @@ import {
   todayMonthDay,
 } from './on-this-day-sections.js';
 import { V1_COPY } from './copy.js';
+import { serialise } from './el.js';
 import { expectPinnedMarkup } from '../../src/testing/pinned-markup.ts';
 
 // The v1 on-this-day calendar (issues #932, #965): the event-time calendar of
@@ -145,9 +146,9 @@ describe('v1 on-this-day — calendar render', { tags: ['unit'] }, () => {
     const oct = serveStatic(makeData()).querySelector('#d-10-18')?.closest('.tl');
     expect(oct).not.toBeNull();
     const text = norm(oct?.textContent);
-    expect(text).toContain('earliest held start evidence');
+    expect(text).toContain('earliest M7 start in these lists');
     expect(text).toContain('M7ABC');
-    expect(text).toContain('2 callsigns tie on this day');
+    expect(text).toContain('2 callsigns share the date');
     // The assertion-time fold names the publication and its vintage.
     const fold = oct?.querySelector('.evt-assert');
     expect(fold).not.toBeNull();
@@ -230,7 +231,7 @@ describe('v1 on-this-day — calendar render', { tags: ['unit'] }, () => {
     const row = serveStatic(data).querySelector('#d-02-01')?.closest('.tl');
     expect(row).not.toBeNull();
     expect(row?.querySelector('.evt-assert')).toBeNull();
-    expect(norm(row?.textContent)).toContain('earliest held cancellation evidence');
+    expect(norm(row?.textContent)).toContain('earliest M7 cancellation in these lists');
   });
 });
 
@@ -269,13 +270,13 @@ describe('v1 on-this-day — today signpost', { tags: ['ui'] }, () => {
     expect(slot?.querySelector('a')?.getAttribute('href')).toBe('#d-10-18');
   });
 
-  it('Today_WhenNoEntryFallsOnIt_StatesNonObservationNotThatNothingHappened', () => {
+  it('Today_WhenNoEntryFallsOnIt_SaysNoSeriesHasItsEarliestDateThereAndNotThatNothingHappened', () => {
     const surface = serveStatic(makeData());
     const decided = enhanceToday(surface, new Date(2024, 6, 1)); // 1 July — no entry
     expect(decided).toEqual({ monthDay: '07-01', found: false, entries: 0 });
     const slot = surface.querySelector('#today-slot');
-    expect(norm(slot?.textContent)).toContain('non-observation');
-    expect(slot?.querySelector('a')).toBeNull();
+    expect(norm(slot?.textContent)).toContain('No series has its earliest start or cancellation on 1 July.');
+    expect(norm(slot?.textContent)).not.toMatch(/nothing happened/i);
   });
 
   it('Today_ForItsCount_ReadsTheRenderedCalendarNotASecondCopyOfTheData', () => {
@@ -296,17 +297,223 @@ describe('v1 on-this-day — today signpost', { tags: ['ui'] }, () => {
   });
 
   it('Enhance_OverTheServedCalendar_AddsTheSignpostWithoutDisturbingTheEntries', () => {
-    // Enhancement is additive: the signpost appears and the entries read exactly
-    // as they were served (no re-render, no re-worded claim).
+    // Enhancement is additive: the signpost appears and every entry reads
+    // exactly as it was served (no re-render, no re-worded claim). The months
+    // may be reordered to start from the reader's own, and which month that is
+    // depends on the day the test runs, so the entries are compared as a set.
     const surface = serveStatic(makeData());
     const calendar = surface.querySelector('.otd-calendar');
-    const textBefore = norm(calendar?.textContent);
-    const countBefore = surface.querySelectorAll('.evt').length;
+    const entries = [...surface.querySelectorAll('.evt')];
+    const textBefore = entries.map((e) => norm(e.textContent)).sort();
     enhance(surface);
     expect(surface.querySelector('.otd-today-note')).not.toBeNull();
     expect(surface.querySelector('.otd-calendar')).toBe(calendar);
-    expect(norm(calendar?.textContent)).toBe(textBefore);
-    expect(surface.querySelectorAll('.evt')).toHaveLength(countBefore);
+    // The very same elements, not copies of them.
+    expect(new Set(surface.querySelectorAll('.evt'))).toEqual(new Set(entries));
+    expect([...surface.querySelectorAll('.evt')].map((e) => norm(e.textContent)).sort()).toEqual(textBefore);
+  });
+});
+
+describe('v1 on-this-day — a calendar read at a glance', { tags: ['unit'] }, () => {
+  const entry = (monthDay: string, year: string, series: string, callsigns: string[], extra = {}) => ({
+    monthDay, year, day: `${year}-${monthDay}`, series, event: 'first-start', callsigns,
+    kindLabels: ['licence issued'], datasetIdxs: [0], caveatIds: ['earliest-surviving'],
+    seriesIntroduced: '', predatesSeriesIntroduction: false, ...extra,
+  });
+  const months = (surface: Element): string[] => [...surface.querySelectorAll('.otd-month')].map((m) => norm(m.textContent));
+  const dayOrder = (surface: Element): (string | null)[] => [...surface.querySelectorAll('.tl')].map((t) => t.getAttribute('data-day'));
+  // A year with entries in March, July, October and December.
+  const yearData = () => makeData({
+    entries: [entry('03-03', '1920', 'G3', ['G3ZEX']), entry('07-09', '1964', 'G8', ['G8AAA']), entry('10-18', '2018', 'M7', ['M7ABC']), entry('12-02', '1996', 'M1', ['M1AAA'])],
+    count: 4, days: 4,
+  });
+
+  it('Entry_Title_SaysTheYearTheSeriesAndWhatHappenedInPlainWords', () => {
+    const surface = serveStatic(yearData());
+    expect(norm(surface.querySelector('#d-10-18')?.closest('.tl')?.querySelector('.ttl')?.textContent)).toBe('2018 – earliest M7 start in these lists');
+    const cancelled = serveStatic(makeData({ entries: [entry('01-01', '1982', 'G1', ['G1LTV'], { event: 'first-cancellation' })], count: 1, days: 1 }));
+    expect(norm(cancelled.querySelector('.ttl')?.textContent)).toBe('1982 – earliest G1 cancellation in these lists');
+  });
+
+  it('Entry_WhenSeveralCallsignsShareTheDate_SaysHowManyInItsTitle', () => {
+    const surface = serveStatic(makeData({ entries: [entry('02-01', '1988', 'G7', ['G7ABB', 'G7ADE', 'G7AEL'])], count: 1, days: 1 }));
+    expect(norm(surface.querySelector('.ttl')?.textContent)).toBe('1988 – earliest G7 start in these lists – 3 callsigns share the date');
+  });
+
+  it('Entry_WithMoreCallsignsThanFitALine_ShowsTheFirstEightAndFoldsTheRestBehindACount', () => {
+    const many = Array.from({ length: 61 }, (_, i) => `M3A${String(i).padStart(2, '0')}`);
+    const evt = serveStatic(makeData({ entries: [entry('01-01', '2002', 'M3', many)], count: 1, days: 1 })).querySelector('.evt');
+    const shown = [...(evt?.querySelectorAll('.dsc > a.cs') ?? [])].map((a) => a.textContent);
+    expect(shown).toEqual(many.slice(0, 8));
+    const more = evt?.querySelector('details.otd-more');
+    expect(norm(more?.querySelector('summary')?.textContent)).toBe('and 53 more');
+    expect([...(more?.querySelectorAll('a.cs') ?? [])].map((a) => a.textContent)).toEqual(many.slice(8));
+    // Every callsign is still in the page as served, each a link to its page.
+    expect(evt?.querySelectorAll('a.cs')).toHaveLength(61);
+  });
+
+  it('Calendar_WithAFoldedRunOfCallsigns_IsMarkupTheBuildWillWriteAndAParserReadsBackTheSame', () => {
+    // The build refuses a tree that would reparse differently, and a fold
+    // inside a paragraph is one: the parser ends the paragraph at the fold.
+    const many = Array.from({ length: 12 }, (_, i) => `M3C${String(i).padStart(2, '0')}`);
+    const surface = renderStatic(makeData({ entries: [entry('01-01', '2002', 'M3', many)], count: 1, days: 1 }) as never);
+    const parsed = new DOMParser().parseFromString(serialise(surface), 'text/html');
+    expect(parsed.querySelectorAll('.evt .dsc details.otd-more a.cs')).toHaveLength(4);
+    expect(parsed.querySelectorAll('.evt .dsc > a.cs')).toHaveLength(8);
+  });
+
+  it('Entry_WithExactlyEightCallsigns_ShowsThemAllAndFoldsNothing', () => {
+    const eight = Array.from({ length: 8 }, (_, i) => `M3B${String(i)}`);
+    const evt = serveStatic(makeData({ entries: [entry('01-01', '2002', 'M3', eight)], count: 1, days: 1 })).querySelector('.evt');
+    expect(evt?.querySelectorAll('.dsc > a.cs')).toHaveLength(8);
+    expect(evt?.querySelector('details.otd-more')).toBeNull();
+  });
+
+  it('Entry_ItsSourcesDateFieldsAndNotes_AreOneFoldAndNotALineUnderEveryEntry', () => {
+    const evt = serveStatic(yearData()).querySelector('#d-10-18')?.closest('.tl')?.querySelector('.evt');
+    const fold = evt?.querySelector('details.evt-assert');
+    expect(norm(fold?.querySelector('summary')?.textContent)).toBe('Stated in 1 publication, with 1 note');
+    expect(norm(fold?.textContent)).toContain('Amateur register — 23 June 2024');
+    expect(norm(fold?.querySelector('.otd-fields')?.textContent)).toBe('Date fields: licence issued.');
+    expect(fold?.querySelector('.hx-caveats a')?.getAttribute('href')).toBe('#reading-these-dates');
+    // Nothing of the three stands outside the fold.
+    expect(evt?.querySelectorAll('.hx-caveats')).toHaveLength(1);
+    expect([...(evt?.children ?? [])].map((c) => c.className)).toEqual(['ttl', 'dsc', 'evt-assert']);
+  });
+
+  it('Entry_WithNoNotes_SaysOnlyHowManyPublications', () => {
+    const surface = serveStatic(makeData({ entries: [entry('02-01', '2020', 'M7', ['M7QQQ'], { caveatIds: [], kindLabels: [] })], count: 1, days: 1, caveats: [] }));
+    expect(norm(surface.querySelector('.evt-assert summary')?.textContent)).toBe('Stated in 1 publication');
+    expect(surface.querySelector('.otd-fields')).toBeNull();
+  });
+
+  it('Page_AsServed_OpensWithOneSentenceThenTheCalendar_AndFoldsItsExplanationAtTheFoot', () => {
+    const surface = serveStatic(yearData());
+    const order = [...surface.children].map((c) => c.id !== '' ? `#${c.id}` : `.${c.className.split(' ')[0] ?? ''}`);
+    expect(order).toEqual(['.lede', '#today-slot', '.otd-calendar', '.note', '#reading-these-dates']);
+    expect(norm(surface.querySelector('.lede')?.textContent)).toBe(V1_COPY.history.onThisDay.lede);
+    expect(surface.querySelector('.lede .term, .lede button')).toBeNull();
+  });
+
+  it('Page_AsServed_UsesNoneOfTheWordsAReaderHadToLookUp', () => {
+    // Outside the folded explanation and the data's own labels, which are the
+    // record's wording and not this page's.
+    const surface = serveStatic(yearData());
+    surface.querySelector('#reading-these-dates')?.remove();
+    for (const fold of surface.querySelectorAll('.evt-assert')) fold.remove();
+    expect(norm(surface.textContent)).not.toMatch(/corpus|asserted|assertion|evidence|non-observation|vintage/i);
+    expect(surface.querySelector('.when small')).toBeNull();
+  });
+
+  it('Calendar_AsServed_RunsJanuaryToDecemberWhateverTheDate', () => {
+    expect(months(serveStatic(yearData()))).toEqual(['March', 'July', 'October', 'December']);
+  });
+
+  it('Calendar_OnceTheScriptRuns_StartsFromTheReadersMonthAndWrapsRound', () => {
+    const surface = serveStatic(yearData());
+    enhanceToday(surface, new Date(2024, 6, 20)); // 20 July
+    expect(months(surface)).toEqual(['July', 'October', 'December', 'March']);
+    expect(dayOrder(surface)).toEqual(['07-09', '10-18', '12-02', '03-03']);
+  });
+
+  it('Calendar_WhenTheReadersMonthHasNoEntries_StartsFromTheNextMonthThatHas', () => {
+    const surface = serveStatic(yearData());
+    enhanceToday(surface, new Date(2024, 7, 5)); // 5 August
+    expect(months(surface)).toEqual(['October', 'December', 'March', 'July']);
+  });
+
+  it('Calendar_WhenTheReadersMonthIsAlreadyFirstOrNothingFollowsIt_IsLeftInServedOrder', () => {
+    const early = serveStatic(yearData());
+    enhanceToday(early, new Date(2024, 0, 15)); // January: March is next, and first
+    expect(months(early)).toEqual(['March', 'July', 'October', 'December']);
+  });
+
+  it('Calendar_AfterItIsReordered_KeepsEveryDayEveryEntryAndEveryAnchor', () => {
+    const surface = serveStatic(yearData());
+    const before = [...surface.querySelectorAll('.evt')].map((e) => norm(e.textContent)).sort();
+    enhanceToday(surface, new Date(2024, 9, 1)); // October
+    expect([...surface.querySelectorAll('.evt')].map((e) => norm(e.textContent)).sort()).toEqual(before);
+    for (const id of ['d-03-03', 'd-07-09', 'd-10-18', 'd-12-02', 'm-03', 'm-07', 'm-10', 'm-12']) {
+      expect(surface.querySelectorAll(`#${id}`), id).toHaveLength(1);
+    }
+    // Each day still follows its own month's heading.
+    const sequence = [...(surface.querySelector('.otd-calendar')?.children ?? [])].map((c) => c.id !== '' && c.id.startsWith('m-') ? c.id : c.getAttribute('data-day'));
+    expect(sequence).toEqual(['m-10', '10-18', 'm-12', '12-02', 'm-03', '03-03', 'm-07', '07-09']);
+  });
+
+  it('Today_WhenNothingIsDatedOnIt_SaysSoPlainlyAndPointsToTheNextDayThatHasAnEntry', () => {
+    const surface = serveStatic(yearData());
+    enhanceToday(surface, new Date(2024, 6, 20)); // 20 July: the next entry is 18 October
+    const slot = surface.querySelector('#today-slot');
+    expect(norm(slot?.textContent)).toBe('Today is 20 July. No series has its earliest start or cancellation on 20 July. The next day with an entry is 18 October.');
+    expect(slot?.querySelector('a')?.getAttribute('href')).toBe('#d-10-18');
+  });
+
+  it('Today_WhenNothingIsDatedOnItOrLaterInTheYear_PointsToTheFirstDayOfTheNext', () => {
+    const surface = serveStatic(yearData());
+    enhanceToday(surface, new Date(2024, 11, 25)); // 25 December
+    expect(norm(surface.querySelector('#today-slot')?.textContent)).toBe('Today is 25 December. No series has its earliest start or cancellation on 25 December. The next day with an entry is 3 March.');
+  });
+
+  it('Page_SayingADayHasNoEntry_SpeaksOfTheCalendarAndNeverClaimsTheListsDateNothingThatDay', () => {
+    // The calendar holds two dates per series. The lists themselves date over
+    // a hundred thousand starts, so "nothing in these lists is dated today"
+    // would be false on almost every day it was shown.
+    const surface = serveStatic(yearData());
+    enhanceToday(surface, new Date(2024, 6, 20));
+    const said = `${norm(surface.querySelector('#today-slot')?.textContent)} ${norm(surface.querySelector('.otd-count')?.textContent)}`;
+    expect(said).not.toMatch(/nothing (in these lists )?(is )?dated|has nothing dated/i);
+    expect(norm(surface.querySelector('.otd-count')?.textContent)).toContain('Other dated starts and cancellations in these lists are not shown here');
+  });
+
+  it('Today_WhenEntriesFallOnIt_CountsThemAsEntriesInTheCalendarAndNotAsAllTheListsHold', () => {
+    const surface = serveStatic(yearData());
+    enhanceToday(surface, new Date(2024, 9, 18));
+    expect(norm(surface.querySelector('#today-slot')?.textContent)).toBe('Today is 18 October – 1 entry on this day in the calendar below.');
+  });
+
+  it('Calendar_WhenThePageWasOpenedAtADayAndTheMonthsThenMove_BringsThatDayBackIntoView', () => {
+    // The browser scrolls to the address's day before the script runs; moving
+    // the months afterwards would leave the reader looking at another day.
+    const surface = serveStatic(yearData());
+    const scrolled: Element[] = [];
+    const proto = Element.prototype as unknown as { scrollIntoView: (this: Element) => void };
+    const original = proto.scrollIntoView;
+    proto.scrollIntoView = function scrollIntoView(this: Element) { scrolled.push(this); };
+    window.location.hash = '#d-03-03';
+    try {
+      enhanceToday(surface, new Date(2024, 9, 18));
+    } finally {
+      proto.scrollIntoView = original;
+      window.location.hash = '';
+    }
+    expect(scrolled).toEqual([surface.querySelector('#d-03-03')]);
+  });
+
+  it('Calendar_WhenThePageWasOpenedAtNoParticularDay_ScrollsNowhere', () => {
+    const surface = serveStatic(yearData());
+    const scrolled: Element[] = [];
+    const proto = Element.prototype as unknown as { scrollIntoView: (this: Element) => void };
+    const original = proto.scrollIntoView;
+    proto.scrollIntoView = function scrollIntoView(this: Element) { scrolled.push(this); };
+    try {
+      enhanceToday(surface, new Date(2024, 9, 18));
+    } finally {
+      proto.scrollIntoView = original;
+    }
+    expect(scrolled).toEqual([]);
+  });
+
+  it('ScriptNote_InTheFoldedExplanation_StandsApartFromTheListOfNotesAnEntryCanCarry', () => {
+    const reading = serveStatic(yearData()).querySelector('#reading-these-dates');
+    expect(norm(reading?.querySelector('ul')?.textContent)).not.toContain('in this page as served');
+    expect(norm(reading?.querySelector('p.otd-script-note')?.textContent)).toBe(V1_COPY.history.onThisDay.enhanceNote);
+  });
+
+  it('Today_WhenTheCalendarIsEmpty_NamesNoNextDay', () => {
+    const surface = serveStatic(makeData({ entries: [], count: 0, days: 0 }));
+    enhanceToday(surface, new Date(2024, 6, 20));
+    expect(norm(surface.querySelector('#today-slot')?.textContent)).toBe('Today is 20 July. No series has its earliest start or cancellation on 20 July.');
   });
 });
 
