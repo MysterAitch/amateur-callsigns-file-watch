@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { parseFragment } from 'parse5';
 import { renderInline } from './render-markdown.ts';
+import { heapKeptAfterRenderingInChild } from './render-markdown.child-process.ts';
 import { generatedInlineInputs } from './render-markdown.safety-corpus.ts';
 import { assertNonEmpty } from '../testing/non-vacuity.ts';
 
@@ -79,6 +80,41 @@ describe('markdown renderer - the target judged is the target the browser reads'
     const html = renderInline('[n](asked-once.md) '.repeat(500));
     expect(targetsReadBack(html)).toHaveLength(500);
     expect(allowed.filter(target => target === 'asked-once.md')).toHaveLength(1);
+  });
+
+  it('RenderInline_GivenATargetMetAgainAfterMoreDifferentTargetsThanItRemembers_AsksTheGuardAboutItAgain', () => {
+    // The store is emptied when full, and that is all that bounds it. The
+    // sign that it was emptied: a target met before the flood is no longer
+    // remembered after it. Five thousand is more than the store holds,
+    // however full it was when this test began.
+    renderInline('[n](met-before-the-flood.md)');
+    renderInline(Array.from({ length: 5000 }, (_, number) => `[n](flood-${number}.md)`).join(' '));
+    renderInline('[n](met-before-the-flood.md)');
+    expect(allowed.filter(target => target === 'met-before-the-flood.md')).toHaveLength(2);
+  });
+
+  it('RenderInline_GivenAVeryLongTargetLinkedTwice_AsksTheGuardBothTimesAndRemembersNothing', () => {
+    // The store is bounded by how many targets it holds, which bounds its
+    // size only if no one target is large. A target of 300 characters is over
+    // the length it will keep.
+    const long = `long-${'a'.repeat(292)}.md`;
+    expect(targetsReadBack(renderInline(`[n](${long}) and [n](${long})`))).toEqual([long, long]);
+    expect(allowed.filter(target => target === long)).toHaveLength(2);
+  });
+
+  it('RenderInline_GivenFortyParagraphsOfAMillionCharactersEachWithItsOwnShortTarget_KeepsNoneOfTheParagraphs', () => {
+    // A remembered target is cut from the paragraph it was found in, and a
+    // cut string can keep the whole of what it was cut from alive: 300 such
+    // paragraphs once left 301 MB in use. Forty would leave 40 MB; the store
+    // holding forty copied targets leaves next to nothing.
+    const kept = heapKeptAfterRenderingInChild({
+      entry: 'renderInline',
+      filler: 'ordinary words ',
+      fillerRepeats: 70_000,
+      endings: Array.from({ length: 40 }, (_, number) => `[n](kept-or-not-${String(number).padStart(8, '0')}.md)`),
+    });
+    expect(kept, 'the renders did not return and were killed').not.toBeNull();
+    expect(kept ?? 0, `${((kept ?? 0) / 1024 / 1024).toFixed(1)} MB still in use after forty paragraphs of 1,050,000 characters`).toBeLessThan(8 * 1024 * 1024);
   });
 
   it('RenderInline_GivenATargetWrittenWithAnAmpersand_JudgesItWithTheAmpersandAndNotItsReference', () => {

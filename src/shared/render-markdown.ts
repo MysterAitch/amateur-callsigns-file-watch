@@ -141,17 +141,31 @@ function asTheBrowserReadsIt(escapedTarget: string): string {
 // microseconds a time, and report pages repeat the same few targets
 // thousands of times: 596,000 characters of links to one file took 1.4 to
 // 3.3 seconds unremembered. The verdict depends on the target alone, so
-// remembering it changes no answer; the store is emptied when full so that a
-// page of all-different targets cannot grow it without limit.
+// remembering it changes no answer.
+//
+// What the store may hold is bounded three ways, each for something it once
+// let through. It is emptied when it holds VERDICTS_REMEMBERED targets, so a
+// page of all-different targets cannot grow it without limit. A target
+// longer than LONGEST_TARGET_REMEMBERED is judged every time and never kept,
+// because a count of targets bounds nothing if one target can be a megabyte.
+// And the key is a copy: the target handed in is cut from the paragraph it
+// was found in, and the engine keeps the whole paragraph alive for as long as
+// a piece cut from it is reachable - 300 paragraphs of a megabyte, each with
+// its own 27-character target, left 301 MB in use. Splitting and joining
+// makes a string that owns its characters and changes none of them; adding
+// an empty string does not (measured on Node 25: 40 MB kept for 40 such
+// paragraphs without the copy, about 1 MB with it).
 const VERDICTS_REMEMBERED = 4096;
+const LONGEST_TARGET_REMEMBERED = 256;
 const verdicts = new Map<string, boolean>();
 function isAnAllowedTarget(escapedTarget: string): boolean {
   const target = asTheBrowserReadsIt(escapedTarget);
+  if (target.length > LONGEST_TARGET_REMEMBERED) return passesSchemeAllowlist(target);
   const remembered = verdicts.get(target);
   if (remembered !== undefined) return remembered;
   if (verdicts.size >= VERDICTS_REMEMBERED) verdicts.clear();
   const verdict = passesSchemeAllowlist(target);
-  verdicts.set(target, verdict);
+  verdicts.set(target.split('').join(''), verdict);
   return verdict;
 }
 
