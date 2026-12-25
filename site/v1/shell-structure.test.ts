@@ -133,6 +133,49 @@ describe('v1 shell - skip link on every page', { tags: ['ui'] }, () => {
 });
 
 // ---------------------------------------------------------------------------
+// Header and footer
+
+/** A page's header or footer with the build-stamped figures taken out, so pages compare on structure and wording. */
+function chromeOf(doc: Document, selector: string): string {
+  const node = doc.querySelector(selector)?.cloneNode(true) as Element | undefined;
+  if (node === undefined) return '(none)';
+  node.querySelector('.chip')?.remove();
+  for (const a of node.querySelectorAll('a[aria-current]')) a.removeAttribute('aria-current');
+  return (node.outerHTML).replace(/\s+/g, ' ').replace(/> </g, '><');
+}
+
+describe('v1 shell - the same header and footer on every page', { tags: ['ui'] }, () => {
+  it('V1Pages_AsServed_ShareOneHeaderThatLeadsWithTheSiteNameAndHoldsNoSeparators', () => {
+    assertNonEmpty(PAGES, 'site/v1/*.html');
+    const headers = new Map(PAGES.map((page) => [page, chromeOf(parse(read(page)), 'header.sitebar')]));
+    expect(new Set(headers.values()).size, JSON.stringify([...headers], null, 1)).toBe(1);
+    for (const page of PAGES) {
+      const bar = parse(read(page)).querySelector('header.sitebar');
+      const links = [...(bar?.querySelectorAll('nav.journeys > *') ?? [])];
+      expect(links.length, page).toBeGreaterThan(1);
+      expect(links.filter((n) => n.tagName !== 'A'), page).toEqual([]);
+      expect(links[0]?.textContent, page).toBe('UK amateur radio callsigns');
+      expect(links[0]?.getAttribute('href'), page).toBe('index.html');
+      expect(bar?.querySelector('.topbar'), page).toBeNull();
+    }
+  });
+
+  it('V1Pages_AsServed_MarkAtMostOneHeaderLinkAsTheCurrentPage', () => {
+    for (const page of PAGES) {
+      const current = [...parse(read(page)).querySelectorAll('header.sitebar a[aria-current="page"]')];
+      expect(current.length, page).toBeLessThanOrEqual(1);
+      if (page !== '404.html') expect(current.map((a) => a.getAttribute('href')), page).toEqual([page]);
+    }
+  });
+
+  it('V1Pages_AsServed_ShareOneFooterThatSaysWhoDoesNotRunTheSite', () => {
+    const footers = new Map(PAGES.map((page) => [page, chromeOf(parse(read(page)), 'footer.sitefoot')]));
+    expect(new Set(footers.values()).size, JSON.stringify([...footers], null, 1)).toBe(1);
+    expect([...footers.values()][0]).toContain('Not run by Ofcom');
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Headings
 
 // Content an HTML heading may not hold (a heading takes phrasing content
@@ -232,13 +275,17 @@ describe('v1 shell - headings on every page', { tags: ['ui'] }, () => {
     expect(surface.querySelector('.lbl details.term.cue')).not.toBeNull();
   });
 
-  it('ShellStylesheet_SectionLabel_CarriesNoHeadingWeightAndNoPageRestatesIt', () => {
+  it('ShellStylesheet_SectionLabel_IsSetAsASectionHeadingInOneRuleAndNoPageRestatesIt', () => {
     // One rule in the shell, so a label reads the same whether it is an h2 or a
     // div wrapping one, on every page. Page-local copies drift: the raw-data
-    // page's labels rendered bold while the glossary's did not.
+    // page's labels rendered bold while the glossary's did not. The rule states
+    // its own size and weight, so neither form falls back to a browser's
+    // heading defaults.
     const css = read('shell.css');
     const lbl = /(?:^|\})\s*\.lbl\s*\{([^}]*)\}/m.exec(css)?.[1] ?? '';
-    expect(lbl).toMatch(/font-weight:400/);
+    expect(lbl).toMatch(/font-size:20px/);
+    expect(lbl).toMatch(/font-weight:600/);
+    expect(lbl).not.toMatch(/text-transform/);
     for (const page of PAGES) {
       const styles = [...parse(read(page)).querySelectorAll('style')]
         .map((s) => (s.textContent ?? '').replace(/\/\*[^]*?\*\//g, '')).join('\n');

@@ -14,6 +14,7 @@ export const ASSERTION_TIME_GLOSS = 'Assertion time — when each publication sa
 
 export const V1_COPY = {
   brand: {
+    name: 'UK amateur radio callsigns',
     id: 'callsign-record',
     tagline: 'uk amateur register mirror',
   },
@@ -34,8 +35,7 @@ export const V1_COPY = {
   },
 
   footer: {
-    provenance: 'provenance carried to the byte in the raw-keyed claim ledger · values as published, not independently verified',
-    notAffiliated: 'not affiliated with or endorsed by Ofcom',
+    line: 'An independent archive. Not run by Ofcom, and not endorsed by it. Values are shown as published and have not been checked.',
   },
 
   notFound: {

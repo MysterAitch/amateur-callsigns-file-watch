@@ -1,7 +1,7 @@
 // @ts-check
 // v1 SITE SHELL (issue #921): the three chrome renderers shared by every v1
-// page — the white header bar (brand + dated-fact chip + journey nav), the
-// breadcrumb, and the white footer bar. Dependency-free of any third party;
+// page — the header (the site's name and the other pages in one row, then the
+// dated-fact chip), the breadcrumb, and the footer. Dependency-free of any third party;
 // all wording comes from the copy registry (site/v1/copy.js), and the DOM is
 // built with the same el() idiom as the shared page modules.
 //
@@ -40,7 +40,7 @@ export const SHARED_MODULE_BASE = '';
 function journeys() {
   const j = V1_COPY.journeys;
   return [
-    { id: 'home', label: j.home, href: 'index.html' },
+    { id: 'home', label: V1_COPY.brand.name, href: 'index.html' },
     { id: 'lookup', label: j.lookup, href: 'callsign.html' },
     { id: 'onThisDay', label: j.onThisDay, href: 'on-this-day.html' },
     { id: 'timeline', label: j.timeline, href: 'timeline.html' },
@@ -70,27 +70,22 @@ export function renderSiteBar(currentJourney, facts = RECORD_FACTS) {
   bar.setAttribute('role', 'banner');
   const wrap = el('div', { class: 'wrap' });
 
-  // Identity strip.
-  const top = el('div', { class: 'topbar' });
-  top.appendChild(el('span', { class: 'id' }, V1_COPY.brand.id));
-  top.appendChild(el('span', null, V1_COPY.brand.tagline));
-  if (facts !== null) {
-    top.appendChild(chip.renderStatic(facts));
-  }
-  wrap.appendChild(top);
-
-  // Journey nav (only the migrated journeys).
+  // One row: the site's name, which is the link to the front page, then the
+  // other pages. The nav holds links and nothing else, so nothing decorative is
+  // read out between them.
   const nav = el('nav', { class: 'journeys' });
   nav.setAttribute('aria-label', 'Journeys');
-  const list = journeys();
-  list.forEach((jr, i) => {
-    if (i > 0) nav.appendChild(el('span', { class: 'sep' }, '·'));
-    const a = el('a', null, jr.label);
+  for (const jr of journeys()) {
+    const a = el('a', jr.id === 'home' ? { class: 'brand' } : null, jr.label);
     a.setAttribute('href', neutraliseDisallowedScheme(jr.href));
     if (jr.id === currentJourney) a.setAttribute('aria-current', 'page');
     nav.appendChild(a);
-  });
+  }
   wrap.appendChild(nav);
+
+  if (facts !== null) {
+    wrap.appendChild(chip.renderStatic(facts));
+  }
 
   bar.appendChild(wrap);
   return bar;
@@ -128,11 +123,7 @@ export function renderFooter() {
   const foot = el('footer', { class: 'sitefoot' });
   foot.setAttribute('role', 'contentinfo');
   const wrap = el('div', { class: 'wrap' });
-  const prov = el('p', { class: 'foot-prov' });
-  prov.append(`${V1_COPY.brand.id} · ${V1_COPY.brand.tagline}`);
-  prov.appendChild(el('br'));
-  prov.append(`${V1_COPY.footer.provenance} · ${V1_COPY.footer.notAffiliated}`);
-  wrap.appendChild(prov);
+  wrap.appendChild(el('p', { class: 'foot-prov' }, V1_COPY.footer.line));
   foot.appendChild(wrap);
   return foot;
 }
