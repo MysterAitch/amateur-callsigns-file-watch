@@ -8,6 +8,11 @@ ofcom_page.html
 # Scheduled-run state (per-host; not shared)
 .notify-state.json
 
+# The fetch host's own copy of a publication intake refused
+# (src/sources/ofcom-amateur/kept-publication.ts). It reaches GitHub on a
+# branch of its own, built outside the checkout, never from here.
+/.kept-publications/
+
 # Where an install on the fetch host sets the old packages aside (README), and
 # where the scheduled run's own install works (src/shared/package-install.ts)
 /.install-previous/

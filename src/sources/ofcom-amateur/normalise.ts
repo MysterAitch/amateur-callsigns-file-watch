@@ -279,6 +279,24 @@ export function callsignColumnFor(headers: readonly string[]): string | undefine
   return headers.find(h => CALLSIGN_COLUMN_NAMES.has(h.replace(/^\uFEFF/, '')));
 }
 
+const CALLSIGN_TITLES_FOLDED: ReadonlySet<string> = new Set([...CALLSIGN_COLUMN_NAMES].map(name => name.toLowerCase()));
+
+// EVERY header whose title means "callsign", each as the file spells it. Where
+// callsignColumnFor returns the first match, this returns them all, because a
+// file with two is ambiguous and the first is a guess: with `Value` and
+// `Callsign` both present and swapped between two files, the first match gave
+// 3 added and 3 removed for three unchanged records.
+//
+// Titles are compared without a byte-order mark, surrounding spaces, or
+// case. The download check (verifyAmateurCsv) already accepts "callsign" in
+// any case anywhere in the header, so `callsign` and `Callsign ` reach intake;
+// they are the same title as `Callsign` to any reader, and no two registry
+// titles differ only in that way. A title that differs in its letters
+// (`Callsign__c`) is a different title and is not matched here.
+export function callsignColumnsByTitle(headers: readonly string[]): string[] {
+  return headers.filter(h => CALLSIGN_TITLES_FOLDED.has(h.replace(/^\uFEFF/, '').trim().toLowerCase()));
+}
+
 // The raw header a variant's mapping assigns to a given canonical column, or
 // undefined when the variant carries no such column (e.g. the 2022-minimal
 // export declares no product). Lets a consumer read the authored raw->canonical

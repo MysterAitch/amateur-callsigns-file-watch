@@ -357,6 +357,28 @@ export function decideVersionCheckPath(
   return ageDays >= intervalDays ? 'download-and-verify' : 'skip-fast-path';
 }
 
+/**
+ * What a re-download under a standing version number is, given the hash of the
+ * file last downloaded under that number.
+ *
+ * Different bytes are a silent change, and are refused, where the remembered
+ * file was ACCEPTED: the archive holds it, and a replacement under the same
+ * number wants a person. Where the remembered file was itself refused there is
+ * nothing accepted to protect, so different bytes are a new publication and are
+ * judged as one, whatever the version number says. Refusing them as a silent
+ * change would refuse a corrected file at every weekly check for ever, since
+ * nothing but a new version number would then clear the remembered hash.
+ */
+export function decideVerifiedDownload(
+  downloadedHash: string,
+  options: ScrapeOptions | undefined,
+): 'verified-unchanged' | 'anomaly-detected' | 'downloaded' {
+  const expected = options?.lastKnownVContentHash;
+  if (!expected) return 'anomaly-detected';
+  if (downloadedHash === expected) return 'verified-unchanged';
+  return options.lastKnownVWasRefused === true ? 'downloaded' : 'anomaly-detected';
+}
+
 function buildAbsoluteOfcomUrl(url: string): string {
   if (url.match(/^https?:\/\//)) {
     return url;
@@ -467,10 +489,11 @@ export async function runScrape(options?: ScrapeOptions): Promise<ScrapeResult> 
   // staging file alone. If it DIFFERS, this is the anomaly (Ofcom republished
   // content under the same ?v= value) - do NOT overwrite the good staging
   // file; the orchestrator will notify HIGH and can decide next steps.
-  if (decision === 'download-and-verify') {
+  const verified = decision === 'download-and-verify' ? decideVerifiedDownload(tempHash, options) : 'downloaded';
+  if (verified !== 'downloaded') {
     const expected = options?.lastKnownVContentHash;
     try { fsSync.unlinkSync(tempCsvPath); } catch { /* ignore */ }
-    if (expected && tempHash === expected) {
+    if (verified === 'verified-unchanged') {
       logger.info("Verification succeeded: v and hash both unchanged since last successful download.");
       // Metadata still refreshed - the URL / Ofcom-reported date can shift
       // independently of ?v= (e.g. a fresh crawl might see the same file but
@@ -488,8 +511,13 @@ export async function runScrape(options?: ScrapeOptions): Promise<ScrapeResult> 
     return { action: 'anomaly-detected', currentV, contentHash: tempHash, anomalyMessage: msg };
   }
 
-  // Normal download path: v changed (or first-run). Promote the temp file into
-  // the staging path and refresh metadata.
+  if (decision === 'download-and-verify') {
+    logger.info('The file under this version number differs from the one that was refused; it is a new publication.');
+  }
+
+  // Normal download path: v changed, first run, or a replacement for a file
+  // that was refused. Promote the temp file into the staging path and refresh
+  // metadata.
   fsSync.renameSync(tempCsvPath, OUTPUT_FILES.originalRawCsvFile);
   const stats = fsSync.statSync(OUTPUT_FILES.originalRawCsvFile);
   logger.info(`CSV file downloaded and validated successfully. File size: ${formatFileSize(stats.size)}`);

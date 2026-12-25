@@ -29,7 +29,8 @@ import {
   readPreviousArchiveRecords,
   listArchiveKeys,
 } from '../../shared/archive.ts';
-import { callsignColumnFor } from './normalise.ts';
+import { CallsignColumnUndetermined, resolveCallsignColumn, type CallsignColumn } from './callsign-column.ts';
+import { keepRefusedPublication } from './kept-publication.ts';
 
 const ARCHIVE_DIR = DIRS.archive;
 
@@ -67,10 +68,9 @@ async function processStagedCsv(downloadMetadata: CsvDownloadMetadata | null): P
   const rawSha = calculateFileHash(FILES.originalRawCsvFile);
   logger.info(`Raw CSV size: ${formatFileSize(fsSync.statSync(FILES.originalRawCsvFile).size)}, sha256: ${rawSha}`);
 
-  // Parse + sort. The sort is deterministic per current sort policy (callsign
-  // column found by name via the variant registry, falling back to the first
-  // column with a warning; case-insensitive locale compare) so the sorted CSV
-  // is a well-defined derivative.
+  // Parse + sort. The sort is deterministic per current sort policy (on the
+  // callsign column; case-insensitive locale compare) so the sorted CSV is a
+  // well-defined derivative.
   //
   // Sort primarily for git-diff readability. Ofcom's publication row order is not
   // stable between publications, so a git diff of raw-vs-raw is unreadable noise
@@ -94,15 +94,38 @@ async function processStagedCsv(downloadMetadata: CsvDownloadMetadata | null): P
     throw new Error('Parsed raw CSV is empty - refusing to archive an empty publication.');
   }
 
-  // Issue #4: find the callsign column by NAME so an upstream column reorder
-  // cannot silently change what the sorted derivative is sorted by. A raw
-  // file with no recognised callsign column is itself a data-quality signal.
+  // The callsign column is determined once, here, and the sort and the
+  // comparison below both use that answer. Where it cannot be determined the
+  // publication is kept, byte for byte, and not processed (kept-publication.ts)
+  // - a first publication included, and before anything is written to the
+  // archive or the latest-* files. There is no fallback to the first column:
+  // how the column is determined, and what the fallback cost, is on
+  // resolveCallsignColumn.
   const headers = Object.keys(records[0]);
-  const callsignColumn = callsignColumnFor(headers);
-  if (callsignColumn === undefined) {
-    logger.warn(`No known callsign column among [${headers.join(', ')}] - falling back to first column "${headers[0]}" for the sorted derivative.`);
+  // The header row as published: `headers` has already lost any column whose
+  // name another column repeats. It is the first RECORD, read as the records
+  // above are, and not the first line: bounded by line, a blank line ahead of
+  // the header gave nothing here, and a title carried by two columns went
+  // unseen.
+  const [publishedHeader = headers] = parse(rawContent, { skip_empty_lines: true, to: 1 }) as string[][];
+  let callsignColumn: CallsignColumn;
+  try {
+    callsignColumn = resolveCallsignColumn(headers, records, publishedHeader);
+  } catch (err) {
+    if (!(err instanceof CallsignColumnUndetermined)) throw err;
+    logger.warn(`${err.message} The publication is kept and not processed.`);
+    keepRefusedPublication(FILES.originalRawCsvFile, err, {
+      recordCount: records.length,
+      columnNames: publishedHeader,
+      sourceUrl: downloadMetadata?.url,
+      sourceVersionParam: extractVersionParam(downloadMetadata?.url),
+      ofcomReportedUpdate: downloadMetadata?.ofcomReportedLastUpdate,
+    });
   }
-  const sortColumn = callsignColumn ?? headers[0];
+  if (callsignColumn.identifiedBy === 'values') {
+    logger.warn('No column title was recognised; the callsign column was identified by its values.');
+  }
+  const sortColumn = callsignColumn.column;
   const sortedRecords = [...records].sort((a, b) =>
     String(a[sortColumn] ?? '').toLowerCase().localeCompare(String(b[sortColumn] ?? '').toLowerCase())
   );
@@ -124,6 +147,7 @@ async function processStagedCsv(downloadMetadata: CsvDownloadMetadata | null): P
       wasNewArchiveEntry: false,
       recordCount: records.length,
       ofcomReportedUpdate: existingMeta?.ofcomReportedUpdate,
+      callsignColumnIdentifiedBy: callsignColumn.identifiedBy,
     };
   }
 
@@ -152,12 +176,19 @@ async function processStagedCsv(downloadMetadata: CsvDownloadMetadata | null): P
     }
   }
 
-  // Diff summary vs the previous archive entry (if any). Semantic diff (added /
-  // removed / fieldChanged), tolerant of sort-order differences between publications.
+  // Diff summary vs the previous archive entry (if any); what its counts mean is
+  // on DiffSummary. This publication's callsign column is the one determined
+  // above. The previous publication's is determined the same way, and where
+  // that fails the run fails as any other does: it is an archived entry that
+  // cannot be read, not a new publication to keep.
   const diffSummary = buildDiffSummary(
     records,
     previous ? previous.records : null,
     previous ? previous.key : undefined,
+    {
+      callsignColumnFor: (itsHeaders, itsRecords) =>
+        itsRecords === records ? callsignColumn.column : resolveCallsignColumn(itsHeaders, itsRecords).column,
+    },
   );
 
   // Determine the archive directory name. Prefer Ofcom's own publication date
@@ -192,6 +223,7 @@ async function processStagedCsv(downloadMetadata: CsvDownloadMetadata | null): P
     },
     diffSummary,
   };
+  if (callsignColumn.identifiedBy === 'values') meta.callsignColumn = { name: callsignColumn.column, identifiedBy: 'values' };
   if (downloadMetadata) {
     if (downloadMetadata.url) meta.sourceUrl = downloadMetadata.url;
     if (downloadMetadata.ofcomReportedLastUpdate) meta.ofcomReportedUpdate = downloadMetadata.ofcomReportedLastUpdate;
@@ -217,8 +249,9 @@ async function processStagedCsv(downloadMetadata: CsvDownloadMetadata | null): P
     const d = diffSummary;
     logger.info(
       `Diff vs archive/${d.previousArchiveKey}/: ` +
-      `${d.unchanged ?? 0} unchanged, ${d.fieldChanged ?? 0} field-changed, ` +
-      `${d.added ?? 0} added, ${d.removed ?? 0} removed`
+      `${d.unchanged ?? 0} unchanged, ${d.columnSetChangedOnly ?? 0} changed only by the column set, ` +
+      `${d.fieldChanged ?? 0} field-changed, ${d.added ?? 0} added, ${d.removed ?? 0} removed; ` +
+      `columns added [${(d.columnsAdded ?? []).join(', ')}], removed [${(d.columnsRemoved ?? []).join(', ')}]`
     );
   } else {
     logger.info('No previous archive entry to diff against; this is the first live entry (or the migration seeded this one).');
@@ -230,6 +263,7 @@ async function processStagedCsv(downloadMetadata: CsvDownloadMetadata | null): P
     recordCount: records.length,
     diffSummary,
     ofcomReportedUpdate: meta.ofcomReportedUpdate,
+    callsignColumnIdentifiedBy: callsignColumn.identifiedBy,
   };
 }
 

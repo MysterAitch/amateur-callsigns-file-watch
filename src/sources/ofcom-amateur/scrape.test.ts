@@ -5,6 +5,7 @@ import * as path from 'path';
 import * as http from 'http';
 import { JSDOM } from 'jsdom';
 import {
+  decideVerifiedDownload,
   decideVersionCheckPath,
   extractVersionParam,
   verifyAmateurCsv,
@@ -114,6 +115,29 @@ describe('decideVersionCheckPath', { tags: ['unit'] }, () => {
       // We can't fast-path if we don't know what v the current page is on.
       expect(decideVersionCheckPath(undefined, state, NOW)).toBe('download-new');
     });
+  });
+});
+
+describe('decideVerifiedDownload', { tags: ['unit'] }, () => {
+  const remembered: ScrapeOptions = { lastKnownV: '419818', lastKnownVContentHash: 'abc123', lastKnownVVerifiedAt: '2026-07-04T12:00:00Z' };
+
+  it('VerifiedDownload_WhenTheBytesAreThoseRemembered_IsUnchanged', () => {
+    expect(decideVerifiedDownload('abc123', remembered)).toBe('verified-unchanged');
+    expect(decideVerifiedDownload('abc123', { ...remembered, lastKnownVWasRefused: true })).toBe('verified-unchanged');
+  });
+
+  it('VerifiedDownload_WhenTheBytesDifferFromAnAcceptedFile_IsASilentChange', () => {
+    expect(decideVerifiedDownload('def456', remembered)).toBe('anomaly-detected');
+    expect(decideVerifiedDownload('def456', { ...remembered, lastKnownVWasRefused: false })).toBe('anomaly-detected');
+  });
+
+  it('VerifiedDownload_WhenTheBytesDifferFromAFileThatWasRefused_IsANewPublicationToJudge', () => {
+    expect(decideVerifiedDownload('def456', { ...remembered, lastKnownVWasRefused: true })).toBe('downloaded');
+  });
+
+  it('VerifiedDownload_WhenNoHashIsRemembered_IsASilentChangeAndNeverTakenForUnchanged', () => {
+    expect(decideVerifiedDownload('def456', undefined)).toBe('anomaly-detected');
+    expect(decideVerifiedDownload('def456', { lastKnownVWasRefused: true })).toBe('anomaly-detected');
   });
 });
 

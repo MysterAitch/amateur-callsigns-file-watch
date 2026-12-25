@@ -203,18 +203,72 @@ interface CsvRecord {
   [key: string]: string;
 }
 
-// Compute a callsign-keyed semantic diff between the newest publication and the
-// previous one. "unchanged" and "fieldChanged" are computed per primary-key row;
-// "added" and "removed" are set differences on the primary key.
+export interface DiffSummaryOptions {
+  // Finds the callsign column of one publication and returns it as that
+  // publication spells it; undefined (or a throw of its own) when it cannot
+  // be determined. Supplied by the source family that owns the header names
+  // and the shape of a callsign, so this module knows no publisher's. It is
+  // given the records as well as the headers, for a finder that reads values.
+  callsignColumnFor: (headers: readonly string[], records: CsvRecord[]) => string | undefined;
+  // How many added and removed callsigns to keep as examples.
+  sampleSize?: number;
+}
+
+// A parse that keeps the byte-order mark leaves it on the first header, so the
+// same column can be spelt two ways in two publications. Names are compared
+// without it; values are still read through the header as the file has it.
+const columnName = (header: string): string => header.replace(/^\uFEFF/, '');
+
+interface KeyedPublication {
+  headers: string[];
+  rowsByCallsign: Map<string, CsvRecord[]>;
+}
+
+// One publication's records grouped by callsign. Every row is kept, because a
+// publication can list a callsign more than once (one archived file does so for
+// 213 of them) and keeping only the last row seen would compare an arbitrary
+// one of them.
 //
-// Assumes the first column of each dataset is the primary key (callsign) - true
-// for Ofcom's amateur CSV. Robust to different sort orders in the two files.
+// The callsign column is whatever the caller's finder determines, and there is
+// no fallback to position.
+// Matching on the first column took the licence class for the callsign when
+// the first two columns of a real publication were swapped: 158,318 records
+// reported as removed and 6 as added, with nothing to stop the run because the
+// row count was unchanged. A file whose callsign column is not recognised
+// cannot be matched to another at all, and a wrong figure that reads as
+// licensing activity is worse than none.
+function keyPublication(records: CsvRecord[], which: string, callsignColumnFor: DiffSummaryOptions['callsignColumnFor']): KeyedPublication {
+  const rowsByCallsign = new Map<string, CsvRecord[]>();
+  // No records means no header was seen, and there is nothing to key.
+  if (records.length === 0) return { headers: [], rowsByCallsign };
+  const headers = Object.keys(records[0]);
+  const callsignColumn = callsignColumnFor(headers, records);
+  if (callsignColumn === undefined) {
+    throw new Error(
+      `Cannot compare publications: no recognised callsign column in the ${which} among [${headers.map(columnName).join(', ')}]. ` +
+      'Records are matched on the callsign column found by name, never by position.',
+    );
+  }
+  for (const record of records) {
+    const callsign = String(record[callsignColumn] ?? '');
+    const rows = rowsByCallsign.get(callsign);
+    if (rows === undefined) rowsByCallsign.set(callsign, [record]);
+    else rows.push(record);
+  }
+  return { headers, rowsByCallsign };
+}
+
+// Compare the newest publication with the previous one, callsign by callsign.
+// What each count means is stated once, on DiffSummary. Row order and column
+// order are not differences: records are matched on the callsign column, found
+// by name in each publication separately, and compared column by column by name.
 export function buildDiffSummary(
   currentRecords: CsvRecord[],
   previousRecords: CsvRecord[] | null,
   previousArchiveKey: string | undefined,
-  sampleSize = 5,
+  options: DiffSummaryOptions,
 ): DiffSummary {
+  const sampleSize = options.sampleSize ?? 5;
   const summary: DiffSummary = {
     currentRecordCount: currentRecords.length,
   };
@@ -223,51 +277,73 @@ export function buildDiffSummary(
 
   summary.previousRecordCount = previousRecords.length;
 
-  const pk = (r: CsvRecord): string => {
-    const firstKey = Object.keys(r)[0];
-    return String(r[firstKey] ?? '');
+  const current = keyPublication(currentRecords, 'current publication', options.callsignColumnFor);
+  const previous = keyPublication(
+    previousRecords,
+    previousArchiveKey ? `previous publication (${previousArchiveKey})` : 'previous publication',
+    options.callsignColumnFor,
+  );
+
+  // The columns both publications have, each as the two files spell it.
+  const previousHeaderByName = new Map(previous.headers.map(header => [columnName(header), header]));
+  const currentNames = new Set(current.headers.map(columnName));
+  const shared: Array<{ current: string; previous: string }> = [];
+  const columnsAdded: string[] = [];
+  for (const header of current.headers) {
+    const previousHeader = previousHeaderByName.get(columnName(header));
+    if (previousHeader === undefined) columnsAdded.push(columnName(header));
+    else shared.push({ current: header, previous: previousHeader });
+  }
+  const columnsRemoved = previous.headers.map(columnName).filter(name => !currentNames.has(name));
+  const columnSetDiffers = columnsAdded.length > 0 || columnsRemoved.length > 0;
+
+  const sharedValues = (record: CsvRecord, side: 'current' | 'previous'): string =>
+    JSON.stringify(shared.map(column => record[column[side]] ?? ''));
+  // All of a callsign's rows, in an order that does not depend on the file's.
+  const allRows = (rows: CsvRecord[], side: 'current' | 'previous'): string =>
+    rows.map(record => sharedValues(record, side)).sort().join('\n');
+  const sameSharedValues = (currentRows: CsvRecord[], previousRows: CsvRecord[]): boolean => {
+    if (currentRows.length !== previousRows.length) return false;
+    if (currentRows.length === 1) {
+      return shared.every(column => (currentRows[0][column.current] ?? '') === (previousRows[0][column.previous] ?? ''));
+    }
+    return allRows(currentRows, 'current') === allRows(previousRows, 'previous');
   };
 
-  const prevByKey = new Map<string, CsvRecord>();
-  for (const r of previousRecords) prevByKey.set(pk(r), r);
-  const currByKey = new Map<string, CsvRecord>();
-  for (const r of currentRecords) currByKey.set(pk(r), r);
-
   let unchanged = 0;
+  let columnSetChangedOnly = 0;
   let fieldChanged = 0;
   const added: string[] = [];
   const removed: string[] = [];
 
-  for (const [key, curr] of currByKey) {
-    const prev = prevByKey.get(key);
-    if (!prev) {
-      added.push(key);
+  for (const [callsign, currentRows] of current.rowsByCallsign) {
+    const previousRows = previous.rowsByCallsign.get(callsign);
+    if (previousRows === undefined) {
+      added.push(callsign);
       continue;
     }
-    if (recordsEqual(curr, prev)) unchanged++;
-    else fieldChanged++;
+    if (!sameSharedValues(currentRows, previousRows)) fieldChanged++;
+    else if (columnSetDiffers) columnSetChangedOnly++;
+    else unchanged++;
   }
-  for (const key of prevByKey.keys()) {
-    if (!currByKey.has(key)) removed.push(key);
+  for (const callsign of previous.rowsByCallsign.keys()) {
+    if (!current.rowsByCallsign.has(callsign)) removed.push(callsign);
   }
 
   summary.unchanged = unchanged;
+  summary.columnSetChangedOnly = columnSetChangedOnly;
   summary.fieldChanged = fieldChanged;
   summary.added = added.length;
   summary.removed = removed.length;
+  // A publication with no records shows no header, so which columns it has is
+  // not known and nothing is claimed about them.
+  if (currentRecords.length > 0 && previousRecords.length > 0) {
+    summary.columnsAdded = columnsAdded;
+    summary.columnsRemoved = columnsRemoved;
+  }
   if (added.length > 0) summary.sampleAdded = added.slice(0, sampleSize);
   if (removed.length > 0) summary.sampleRemoved = removed.slice(0, sampleSize);
   return summary;
-}
-
-function recordsEqual(a: Record<string, string>, b: Record<string, string>): boolean {
-  const aKeys = Object.keys(a);
-  const bKeys = Object.keys(b);
-  if (aKeys.length !== bKeys.length) return false;
-  for (const k of aKeys) {
-    if (a[k] !== b[k]) return false;
-  }
-  return true;
 }
 
 // Read the previous archive entry's raw.csv (if any) as parsed records, for diffing.

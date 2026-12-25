@@ -81,14 +81,48 @@ export interface ArchivedFileMeta {
 //
 // Sample arrays are capped for readability; the two archive entries themselves
 // are the authoritative record.
+//
+// WHAT THE COUNTS COUNT. `added` and `removed` are callsigns in one publication
+// and not the other. A callsign in both falls into exactly one of three, which
+// therefore sum to the callsigns the publications share:
+//   unchanged            - the same columns, and the same values in them
+//   columnSetChangedOnly - the two publications' columns differ, and every
+//                          value in the columns both have is the same
+//   fieldChanged         - a value differs in a column both have, whether or
+//                          not the columns differ as well
+// The three are kept apart because a publication that adds a column changes
+// every record, and one figure cannot say both that and how many records had a
+// value altered. The counts are of callsigns, so where a publication lists a
+// callsign more than once they sum to fewer than its record count.
+//
+// TWO GENERATIONS ARE STORED, told apart by `columnSetChangedOnly`. A summary
+// without it was written when any difference at all, a column the other file
+// lacked included, counted as `fieldChanged`: the entry of 22 September 2026,
+// the first after a column was added, stores 0 unchanged and 158,054
+// fieldChanged where 6,259 records had a value altered. A summary with it uses
+// the definitions above. `unchanged` is "nothing differs" in both, with two
+// things the earlier generation got wrong besides: it read a header spelt with
+// a byte-order mark in one file and without in the other as two columns (the
+// June 2026 file's first header carries the mark and September's does not),
+// and for a callsign listed more than once it compared only the last row of
+// each file.
+//
+// `columnsAdded` and `columnsRemoved` name the columns the current publication
+// has and the previous lacks, and the reverse, without any byte-order mark. A
+// renamed column appears once in each: no rename is inferred from the values.
+// Both are absent where either publication has no records, because a file with
+// no records shows no header to compare.
 export interface DiffSummary {
   previousArchiveKey?: string;
   previousRecordCount?: number;
   currentRecordCount: number;
   unchanged?: number;
+  columnSetChangedOnly?: number;
   fieldChanged?: number;
   added?: number;
   removed?: number;
+  columnsAdded?: string[];
+  columnsRemoved?: string[];
   sampleAdded?: string[];
   sampleRemoved?: string[];
 }
@@ -108,6 +142,9 @@ export interface ScrapeOptions {
   lastKnownVContentHash?: string;
   lastKnownVVerifiedAt?: string; // ISO
   verificationIntervalDays?: number; // default 7
+  // The file last downloaded under lastKnownV was refused, not accepted. What
+  // that changes is on decideVerifiedDownload.
+  lastKnownVWasRefused?: boolean;
 }
 
 // Outcome of runScrape - describes which of the four possible paths it took
@@ -137,6 +174,8 @@ export interface ProcessResult {
   recordCount: number;
   diffSummary?: DiffSummary;
   ofcomReportedUpdate?: string;
+  // How the callsign column was found, where this run read the publication.
+  callsignColumnIdentifiedBy?: 'title' | 'values';
 }
 
 // meta.json for one archive/{key}/ entry. schemaVersion lets us evolve the shape
@@ -185,6 +224,11 @@ export interface ArchiveMeta {
   // rendering) binds its variant here. Verified against the actual headers at
   // conversion time - a wrong binding fails as loudly as an unknown shape.
   converter?: { script?: string; variant?: string };
+  // Present only where intake recognised no column title and found the
+  // callsign column by its values instead (callsign-column.ts): the header it
+  // took, as published. The shape of such a publication is new, so the entry
+  // says how it was read.
+  callsignColumn?: { name: string; identifiedBy: 'values' };
   // The publication's own URL on the publisher's site (the FOI lane's
   // vocabulary): for recovered-from-web-archive entries this is the ORIGINAL
   // Ofcom URL the archive captured, while witnesses[] carries the capture.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { shouldRunNow, shouldNotifyDrift, shouldNotifyGitFailure, type NotifyState } from './scheduled-run.ts';
+import { buildCommitMessage, shouldRunNow, shouldNotifyDrift, shouldNotifyGitFailure, type NotifyState } from './scheduled-run.ts';
 import { FETCH_POLICIES, fetchWindowAt, type FetchPolicy } from './shared/fetch-schedule.ts';
 import { OFCOM_AMATEUR_SOURCE_KEY } from './sources/ofcom-amateur/constants.ts';
 
@@ -325,5 +325,59 @@ describe('shouldNotifyGitFailure', { tags: ['unit'] }, () => {
   it('ShouldNotifyGitFailure_WhenExactly24h_Notifies', () => {
     const exactly24h = new Date(NOW.getTime() - 24 * 60 * 60_000).toISOString();
     expect(shouldNotifyGitFailure(FP, FP, exactly24h, NOW).notify).toBe(true);
+  });
+});
+
+describe('the commit message of a new publication', { tags: ['unit'] }, () => {
+  const published = (diffSummary: Parameters<typeof buildCommitMessage>[0]['diffSummary']): Parameters<typeof buildCommitMessage>[0] =>
+    ({ archiveKey: '2026-09-22', wasNewArchiveEntry: true, recordCount: 163_342, ofcomReportedUpdate: '22 September 2026', diffSummary });
+  const SUBJECT = 'Update amateur callsigns CSV (Ofcom updated: 22 September 2026)';
+
+  it('CommitMessage_WhenTheColumnsAreThePreviousOnes_CountsAddedRemovedAndChangedRecords', () => {
+    const message = buildCommitMessage(published({
+      previousArchiveKey: '2026-06-23', currentRecordCount: 163_342,
+      unchanged: 100, columnSetChangedOnly: 0, fieldChanged: 41, added: 1200, removed: 7, columnsAdded: [], columnsRemoved: [],
+    }));
+    expect(message).toBe(`${SUBJECT}\n\nvs archive/2026-06-23/: 1200 added, 7 removed, 41 field-changed`);
+  });
+
+  it('CommitMessage_WhenThePublicationAddedAColumn_CountsTheRecordsThatDifferOnlyInThatApart', () => {
+    const message = buildCommitMessage(published({
+      previousArchiveKey: '2026-06-23', currentRecordCount: 163_342,
+      unchanged: 0, columnSetChangedOnly: 151_795, fieldChanged: 6259, added: 5288, removed: 264,
+      columnsAdded: ['Licence_Version.Licence_Issued_Date__c'], columnsRemoved: [],
+    }));
+    expect(message).toBe(`${SUBJECT}\n\nvs archive/2026-06-23/: 5288 added, 264 removed, 6259 field-changed, 151795 changed only by the column set (1 added, 0 removed)`);
+  });
+
+  it('CommitMessage_WhenOnlyTheColumnsChanged_StillSaysSo', () => {
+    // No callsign added or removed and no value changed: the column change is
+    // the whole of what happened, and a message without it would say nothing.
+    const message = buildCommitMessage(published({
+      previousArchiveKey: '2026-06-23', currentRecordCount: 3,
+      unchanged: 0, columnSetChangedOnly: 3, fieldChanged: 0, added: 0, removed: 0, columnsAdded: [], columnsRemoved: ['Type__c'],
+    }));
+    expect(message).toBe(`${SUBJECT}\n\nvs archive/2026-06-23/: 0 added, 0 removed, 0 field-changed, 3 changed only by the column set (0 added, 1 removed)`);
+  });
+
+  it('CommitMessage_WhenAColumnNameIsHostile_CarriesNoneOfIt', () => {
+    const message = buildCommitMessage(published({
+      previousArchiveKey: '2026-06-23', currentRecordCount: 3,
+      unchanged: 0, columnSetChangedOnly: 3, fieldChanged: 0, added: 0, removed: 0, columnsAdded: ['x"; echo $(id)\nSigned-off-by: nobody'], columnsRemoved: [],
+    }));
+    expect(message.split('\n')).toHaveLength(3);
+    expect(message).not.toMatch(/echo|Signed-off-by/);
+  });
+
+  it('CommitMessage_WhenNothingChanged_IsTheSubjectAlone', () => {
+    const message = buildCommitMessage(published({
+      previousArchiveKey: '2026-06-23', currentRecordCount: 3,
+      unchanged: 3, columnSetChangedOnly: 0, fieldChanged: 0, added: 0, removed: 0, columnsAdded: [], columnsRemoved: [],
+    }));
+    expect(message).toBe(SUBJECT);
+  });
+
+  it('CommitMessage_WhenThereIsNoPreviousPublication_IsTheSubjectAlone', () => {
+    expect(buildCommitMessage(published({ currentRecordCount: 3 }))).toBe(SUBJECT);
   });
 });
