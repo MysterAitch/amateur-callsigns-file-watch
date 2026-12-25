@@ -136,6 +136,25 @@ function asTheBrowserReadsIt(escapedTarget: string): string {
   return escapedTarget.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 }
 
+// The shared guard's verdict on a target as the browser reads it, remembered.
+// The guard resolves a relative target against stand-in pages, at some 85
+// microseconds a time, and report pages repeat the same few targets
+// thousands of times: 596,000 characters of links to one file took 1.4 to
+// 3.3 seconds unremembered. The verdict depends on the target alone, so
+// remembering it changes no answer; the store is emptied when full so that a
+// page of all-different targets cannot grow it without limit.
+const VERDICTS_REMEMBERED = 4096;
+const verdicts = new Map<string, boolean>();
+function isAnAllowedTarget(escapedTarget: string): boolean {
+  const target = asTheBrowserReadsIt(escapedTarget);
+  const remembered = verdicts.get(target);
+  if (remembered !== undefined) return remembered;
+  if (verdicts.size >= VERDICTS_REMEMBERED) verdicts.clear();
+  const verdict = passesSchemeAllowlist(target);
+  verdicts.set(target, verdict);
+  return verdict;
+}
+
 // What a target may be made of: escaped text and nothing else, so the first
 // of these characters ends it. Stopping at the sentinel is what keeps a
 // protected span out of an attribute. A bare address once swallowed the mark
@@ -336,7 +355,7 @@ export function renderInline(text: string): string {
   // anchors before these two, and the every-construct-in-every-position test
   // is what would catch that.
   const anchorOrNull = (escapedTarget: string, label: string): string | null => {
-    if (!passesSchemeAllowlist(asTheBrowserReadsIt(escapedTarget))) return null;
+    if (!isAnAllowedTarget(escapedTarget)) return null;
     return protect(`<a href="${escapedTarget}">${restore(label)}</a>`);
   };
 
