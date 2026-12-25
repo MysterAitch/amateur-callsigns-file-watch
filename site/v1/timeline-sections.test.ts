@@ -614,7 +614,7 @@ describe('v1 timeline - a long chart on a narrow screen', { tags: ['ui'] }, () =
     // one that splits.
     expect(served.querySelectorAll('.hx-chart')[0]?.querySelector('.hx-part')).toBeNull();
     expect(barYears(served.querySelectorAll('.hx-chart')[1])).toEqual(everyYear(1903, 2026));
-    expect(norm(served.textContent)).toContain('On a narrow screen a long chart is split into rows of years, and its rows share one height scale. Any year with events is drawn at least a sliver high.');
+    expect(norm(served.textContent)).toContain('On a narrow screen a long chart of plain bars is split into rows of years, and its rows share one height scale. Any year with events is drawn at least a sliver high.');
   });
 
   it('TimelineStylesheet_OnAPhone_StacksThePartsAndKeepsAGapBetweenYears', () => {
@@ -776,6 +776,24 @@ describe('v1 timeline - which years a chart names', { tags: ['unit'] }, () => {
     ]);
   });
 
+  // "The most before 2020" is a claim about EVERY year before 2020, so it is
+  // made only of the one year that is higher than all the others on its side.
+  it('NotableYears_WhenAHigherYearSitsNearerThePeak_DoesNotCallALowerOneTheMostOnItsSide', () => {
+    expect(named(flat(1990, 2026, { 2020: 1000, 2015: 950, 2005: 800 }, 500))).toEqual([['2020', 'peak', 'the most of any year']]);
+    expect(named(flat(1990, 2026, { 2000: 1000, 2005: 990, 2015: 800 }, 500))).toEqual([['2000', 'peak', 'the most of any year']]);
+  });
+
+  it('NotableYears_WhenTheHighestOnASideIsSharedByTwoYears_NamesNeither', () => {
+    expect(named(flat(1980, 2026, { 2020: 1000, 2000: 900, 2001: 900, 1995: 800 }, 500))).toEqual([['2020', 'peak', 'the most of any year']]);
+  });
+
+  it('NotableYears_WhenOneYearIsTheHighestOnItsSideAndWellClear_NamesIt', () => {
+    expect(named(flat(1980, 2026, { 2020: 1000, 2000: 900, 1995: 800 }, 500))).toEqual([
+      ['2000', 'peak-before', 'the most before 2020'],
+      ['2020', 'peak', 'the most of any year'],
+    ]);
+  });
+
   it('NotableYears_WhenNothingStandsOut_NamesOnlyThePeak', () => {
     expect(named(flat(2000, 2020, { 2020: 120 }))).toEqual([['2020', 'peak', 'the most of any year']]);
   });
@@ -834,7 +852,7 @@ describe('v1 timeline - where a chart starts and how tall it is', { tags: ['unit
     expect(firstDrawnYear([['1963', 500], ['1964', 500], ['1965', 500]])).toBe('1963');
   });
 
-  it('FirstDrawnYear_WhenThereIsNothingToDraw_HasNoAnswerOrKeepsTheFirstYear', () => {
+  it('FirstDrawnYear_WhenThereIsNothingToDraw_TrimsNothing', () => {
     expect(firstDrawnYear([])).toBeUndefined();
     expect(firstDrawnYear([['2018', 0], ['2019', 0]])).toBe('2018');
   });
@@ -853,7 +871,7 @@ describe('v1 timeline - the charts as drawn', { tags: ['ui'] }, () => {
   const attr = (nodes: Iterable<Element>, name: string): (string | null)[] => [...nodes].map((n) => n.getAttribute(name));
   const texts = (root: Element | undefined, selector: string): string[] => [...(root?.querySelectorAll(selector) ?? [])].map((n) => norm(n.textContent));
 
-  it('TimelinePage_ForTheConstructedRecord_ShowsFourChartsWhereThereWereFive', () => {
+  it('TimelinePage_ForTheConstructedRecord_ShowsFourChartsForItsFiveDateFields', () => {
     const figs = charts(serveStatic(makeChartData()));
     expect(figs.map((f) => f.className)).toEqual(['hx-chart hx-starts', 'hx-chart hx-compare', 'hx-chart', 'hx-chart hx-ahead']);
     expect(norm(figs[0]?.querySelector('figcaption')?.firstChild?.textContent)).toBe(copy.startsChartLabel);
@@ -932,7 +950,7 @@ describe('v1 timeline - the charts as drawn', { tags: ['ui'] }, () => {
     expect(attr(charts(serveStatic(data))[0]?.querySelectorAll('svg rect.hx-col') ?? [], 'height')).toEqual(['50', '0', '100']);
   });
 
-  it('StartsChart_SaysInPlainWordsWhatItsDateIsAndWhatItLeavesOut', () => {
+  it('StartsChart_ForTheConstructedRecord_SaysWhatItsDateIsAndWhatItLeavesOut', () => {
     expect(norm(charts(serveStatic(makeChartData()))[0]?.querySelector('.hx-def')?.textContent)).toBe(copy.startsChartNote);
   });
 
@@ -1035,47 +1053,117 @@ describe('v1 timeline - the charts as drawn', { tags: ['ui'] }, () => {
 
   // A drawn column has no figure of its own to point at, so the page's script
   // reads the year under the pointer out of the chart's own data table.
-  const pointAt = (fig: Element | undefined, clientX: number, type = 'mousemove'): string => {
+  // The readout's lines, one per entry: the year, then one line per date field.
+  const pointAt = (fig: Element | undefined, clientX: number, type = 'mousemove'): string[] => {
     const svg = fig?.querySelector('svg');
     if (svg === null || svg === undefined) throw new Error('the chart has no drawing');
     // Ten pixels a year: the constructed record draws 77 years.
     svg.getBoundingClientRect = () => ({ left: 100, width: 770, top: 0, height: 220, right: 870, bottom: 220, x: 100, y: 0, toJSON: () => ({}) });
     svg.dispatchEvent(new MouseEvent(type, { clientX, bubbles: true }));
-    return norm(fig?.querySelector('.hx-point')?.textContent);
+    const box = fig?.querySelector('.hx-point');
+    if (!(box instanceof HTMLElement) || box.hidden) return [];
+    return [...box.children].map((line) => norm(line.textContent));
   };
+  const VERSION = 'licence-version start';
 
-  it('StartsChart_WhenPointedAt_ReadsOutThatYearsFigureFromItsOwnTable', () => {
+  it('StartsChart_WhenPointedAnywhereInAYearsColumn_ReadsOutEveryStartDateFieldForThatYearOnItsOwnLine', () => {
     const fig = charts(serveEnhanced(makeChartData()))[0];
-    expect(pointAt(fig, 100 + 275)).toBe('1977: 1,000');
-    expect(pointAt(fig, 100 + 5)).toBe('1950: 100');
-    expect(pointAt(fig, 100 + 769)).toBe('2026: 100');
+    expect(pointAt(fig, 100 + 275)).toEqual(['1977', `${VERSION}: 1,000`, 'licence issued: 1,000', 'licence original start: 1,000']);
+    expect(pointAt(fig, 100 + 5)).toEqual(['1950', `${VERSION}: 100`, 'licence issued: 100', 'licence original start: 100']);
     // A tap reads out the same way a pointer does.
-    expect(pointAt(fig, 100 + 705, 'click')).toBe('2020: 1,500');
+    expect(pointAt(fig, 100 + 705, 'click')).toEqual(['2020', `${VERSION}: 1,500`, 'licence issued: no dates', 'licence original start: 1,500']);
   });
 
   it('StartsChart_WhenPointedPastEitherEdge_ReadsOutTheNearestYearAndNeverOneItDoesNotDraw', () => {
     const fig = charts(serveEnhanced(makeChartData()))[0];
-    expect(pointAt(fig, 0)).toBe('1950: 100');
-    expect(pointAt(fig, 5000)).toBe('2026: 100');
+    expect(pointAt(fig, 0)[0]).toBe('1950');
+    expect(pointAt(fig, 5000)).toEqual(['2026', `${VERSION}: 100`, 'licence issued: no dates', 'licence original start: no dates']);
   });
 
-  it('StartsChart_WhenThePointerLeaves_ClearsTheReadout', () => {
+  it('StartsChart_WhenThePointerLeaves_HidesTheReadoutAndTheYearMarker', () => {
     const fig = charts(serveEnhanced(makeChartData()))[0];
-    pointAt(fig, 375);
-    expect(pointAt(fig, 0, 'mouseleave')).toBe('');
+    expect(pointAt(fig, 375)).not.toEqual([]);
+    expect(fig?.querySelector<HTMLElement>('.hx-mark')?.hidden).toBe(false);
+    expect(pointAt(fig, 0, 'mouseleave')).toEqual([]);
+    expect(fig?.querySelector<HTMLElement>('.hx-mark')?.hidden).toBe(true);
   });
 
-  it('CompareChart_WhenPointedAt_ReadsOutEveryFieldForThatYearIncludingAZero', () => {
-    const fig = charts(serveEnhanced(makeChartData()))[1];
-    expect(pointAt(fig, 100 + 705)).toBe('2020: licence-version start 1,500; licence issued 0; licence original start 1,500');
+  it('StartsChart_WhenPointedAt_MarksThatYearsColumnAndPutsTheReadoutBesideIt', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[0];
+    pointAt(fig, 100 + 275);
+    const mark = fig?.querySelector<HTMLElement>('.hx-mark');
+    // 1977 is the 28th of 77 drawn years.
+    expect(Number.parseFloat(mark?.style.left ?? '')).toBeCloseTo((27 / 77) * 100, 2);
+    expect(Number.parseFloat(mark?.style.width ?? '')).toBeCloseTo(100 / 77, 2);
+    // Left half: the box opens to the right of the year. Right half: to its left,
+    // so it never leaves the plot.
+    const box = fig?.querySelector<HTMLElement>('.hx-point');
+    expect(box?.style.left).not.toBe('');
+    expect(box?.style.right).toBe('');
+    pointAt(fig, 100 + 705);
+    expect(box?.style.left).toBe('');
+    expect(box?.style.right).not.toBe('');
   });
 
-  it('Chart_WhenPointedAtAYearWithNoEventsAtAll_ReadsOutZero', () => {
+  it('CompareChart_WhenPointedAt_ReadsOutTheSameLinesAsTheStartsChart', () => {
+    const [starts, compare] = charts(serveEnhanced(makeChartData()));
+    expect(pointAt(compare, 100 + 705)).toEqual(['2020', `${VERSION}: 1,500`, 'licence issued: no dates', 'licence original start: 1,500']);
+    expect(pointAt(compare, 100 + 275)).toEqual(pointAt(starts, 100 + 275));
+  });
+
+  it('StartsChart_WhenTheRecordHasNoOtherStartDateField_ReadsOutItsOneFigure', () => {
+    const data = makeChartData();
+    const loose = data as unknown as { kinds: Array<{ id: string }>; histograms: Record<string, unknown> };
+    loose.kinds = loose.kinds.filter((kind) => kind.id !== 'licence-issued' && kind.id !== 'licence-original-start');
+    delete loose.histograms['licence-issued'];
+    delete loose.histograms['licence-original-start'];
+    expect(pointAt(charts(serveEnhanced(data))[0], 100 + 275)).toEqual(['1977', 'dated events: 1,000']);
+  });
+
+  it('Chart_WhenPointedAtAYearWithNoEventsAtAll_SaysNoDatesAndNeverZero', () => {
+    const data = makeChartData();
+    for (const id of ['licence-version-original-start', 'licence-issued', 'licence-original-start']) {
+      const quiet = (data.histograms as Record<string, Array<[string, number]>>)[id]?.find(([year]) => year === '1990');
+      if (quiet !== undefined) quiet[1] = 0;
+    }
+    expect(pointAt(charts(serveEnhanced(data))[0], 100 + 405)).toEqual(['1990', `${VERSION}: no dates`, 'licence issued: no dates', 'licence original start: no dates']);
+  });
+
+  it('Charts_WhenARecordSkipsAYear_RefuseToDrawRatherThanMisplaceEveryLaterYear', () => {
     const data = makeChartData();
     const starts = (data.histograms as Record<string, Array<[string, number]>>)['licence-version-original-start'] ?? [];
-    const quiet = starts.find(([year]) => year === '1990');
-    if (quiet !== undefined) quiet[1] = 0;
-    expect(pointAt(charts(serveEnhanced(data))[0], 100 + 405)).toBe('1990: 0');
+    starts.splice(starts.findIndex(([year]) => year === '1990'), 1);
+    expect(() => serveStatic(data)).toThrow(/consecutive/);
+  });
+
+  it('StartsChart_WhenAYearItDoesNotDrawIsHigherThanAnyItDoes_ClaimsNoYearAsTheMost', () => {
+    const data = makeChartData();
+    const starts = (data.histograms as Record<string, Array<[string, number]>>)['licence-version-original-start'] ?? [];
+    const later = starts.find(([year]) => year === '2030');
+    if (later !== undefined) later[1] = 9000;
+    const labels = [...(charts(serveStatic(data))[0]?.querySelectorAll('.hx-notable li') ?? [])].map((li) => norm(li.textContent));
+    expect(labels.join(' | ')).not.toMatch(/the most/);
+    expect(labels.join(' | ')).toMatch(/1977: 1,000/);
+  });
+
+  it('CompareChart_WhenAFieldHasDatesAfterTheLastDrawnYear_DoesNotSayItHasNoLaterDatesAndCountsWhatIsNotDrawn', () => {
+    const data = makeChartData();
+    const issued = (data.histograms as Record<string, Array<[string, number]>>)['licence-issued'] ?? [];
+    const later = issued.find(([year]) => year === '2030');
+    if (later !== undefined) later[1] = 7;
+    const fig = charts(serveStatic(data))[1];
+    const legend = [...(fig?.querySelectorAll('.hx-legend li') ?? [])].map((li) => norm(li.textContent));
+    expect(legend[1]).toBe('licence issued');
+    // 1940 to 1949 hold one event a year in each of the three fields, and the
+    // seven in 2030: 30 + 7 outside the drawn years.
+    expect(norm(fig?.querySelector('.hx-before')?.textContent)).toBe('37 dated outside 1950 to 2026 are not drawn; the data table lists them.');
+  });
+
+  it('CompareChart_WhenAFieldHasDatesInOneYearOnly_DrawsNoLineForIt', () => {
+    const data = makeChartData();
+    const issued = (data.histograms as Record<string, Array<[string, number]>>)['licence-issued'] ?? [];
+    for (const entry of issued) if (entry[0] !== '2000') entry[1] = 0;
+    expect(charts(serveStatic(data))[1]?.querySelectorAll('polyline.hx-line.a').length).toBe(0);
   });
 
   it('Chart_AsServedWithoutScript_CarriesNoReadoutWaitingToBeFilled', () => {

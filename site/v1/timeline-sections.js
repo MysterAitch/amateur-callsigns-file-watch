@@ -1055,15 +1055,24 @@ export function notableYears(series) {
     });
   }
 
-  let second = -1;
-  series.forEach(([year, n], i) => {
-    const clear = Math.abs(Number(year) - Number(peakYear)) >= SECOND_PEAK_MIN_GAP;
-    const high = n >= peakCount * SECOND_PEAK_MIN_SHARE;
-    // Strictly above both neighbours: on a level run every year is "as high as
-    // the next", and none of them is a high.
-    const crest = n > (series[i - 1]?.[1] ?? 0) && n > (series[i + 1]?.[1] ?? 0);
-    if (clear && high && crest && (second === -1 || n > series[second][1])) second = i;
-  });
+  // "The most before 2020" is a claim about every year on that side of the
+  // peak, so the one candidate per side is the year higher than ALL the others
+  // there - and where two share the highest figure, neither is it. A candidate
+  // is then named only if it is well clear of the peak and near its height.
+  /** @param {number} from @param {number} to  @returns {number} */
+  const highestOnSide = (from, to) => {
+    let at = -1;
+    let shared = false;
+    for (let i = from; i < to; i += 1) {
+      const n = series[i][1];
+      if (at === -1 || n > series[at][1]) { at = i; shared = false; } else if (n === series[at][1]) shared = true;
+    }
+    if (at === -1 || shared) return -1;
+    const clear = Math.abs(Number(series[at][0]) - Number(peakYear)) >= SECOND_PEAK_MIN_GAP;
+    return clear && series[at][1] >= peakCount * SECOND_PEAK_MIN_SHARE ? at : -1;
+  };
+  const sides = [highestOnSide(0, peakAt), highestOnSide(peakAt + 1, series.length)].filter((i) => i !== -1);
+  const second = sides.length === 0 ? -1 : sides.reduce((best, i) => (series[i][1] > series[best][1] ? i : best));
   if (second !== -1 && !named.some((n) => n.index === second)) {
     const [year, count] = series[second];
     const before = year < peakYear;
@@ -1098,6 +1107,14 @@ const LABEL_NEIGHBOURS = 10;
  * @returns {HTMLElement}
  */
 function columnPlot(drawn, scale, name, keyed = new Set(), overlays = []) {
+  // A column's year is its position: the axis, the named years and the pointer
+  // readout all count from the first one. A record that skipped a year would
+  // put every later year one column out, so it is refused here, at the build.
+  drawn.forEach(([year], i) => {
+    if (i > 0 && Number(year) - Number(drawn[i - 1][0]) !== 1) {
+      throw new Error(`columnPlot(): the years drawn must be consecutive, and ${drawn[i - 1][0]} is followed by ${year}`);
+    }
+  });
   const grid = svgEl('g', { class: 'hx-grid' });
   const figures = el('div', { class: 'hx-scale' });
   figures.setAttribute('aria-hidden', 'true');
@@ -1143,7 +1160,11 @@ function renderStartsChart(label, series, total, lastYear, firstYear, caveats) {
   const words = chartWords(label, series, lastYear, firstYear);
   const { drawn } = words;
   const scale = chartScale(drawn.reduce((m, [, n]) => Math.max(m, n), 0));
-  const notable = notableYears(drawn);
+  // "The most" is said of the years drawn. Where a year that is NOT drawn holds
+  // more than any that is, no year is called the most on any terms.
+  const drawnPeak = drawn.reduce((m, [, n]) => Math.max(m, n), 0);
+  const undrawnIsHigher = series.some(([, n]) => n > drawnPeak);
+  const notable = notableYears(drawn).filter((n) => !undrawnIsHigher || n.why === 'jump');
   const wrap = el('div', { class: 'hx-bars-wrap' });
   wrap.appendChild(columnPlot(drawn, scale, words.name, new Set(notable.map((n) => n.index))));
   const axis = renderAxis(drawn.map(([year]) => year));
@@ -1223,9 +1244,13 @@ function renderCompareChart(main, others, lastYear, firstYear) {
     const points = from === undefined || to === undefined ? [] : line.drawn
       .filter(([year]) => year >= from && year <= to && yearIndex.has(year))
       .map(([year, count]) => `${coord((yearIndex.get(year) ?? 0) + 0.5)},${coord(100 - (count / scale.max) * 100)}`);
-    if (points.length > 0) overlays.push(svgEl('polyline', { class: `hx-line ${style}`, points: points.join(' ') }));
+    // One point is not a line, and draws nothing a reader could see.
+    if (points.length > 1) overlays.push(svgEl('polyline', { class: `hx-line ${style}`, points: points.join(' ') }));
     const lastDrawn = drawn[drawn.length - 1]?.[0];
-    const stops = to !== undefined && lastDrawn !== undefined && to < lastDrawn;
+    // "No dates after" is said of the whole field, not of the years drawn: a
+    // field with a date beyond the chart has later dates, and its table says so.
+    const lastOfAll = line.series.filter(([, count]) => count > 0).pop()?.[0];
+    const stops = to !== undefined && lastDrawn !== undefined && to < lastDrawn && lastOfAll === to;
     legend.appendChild(el('li', null, el('i', { class: `hx-key line ${style}` }),
       stops ? fill(copy.compareStops, { label: line.label, year: to }) : line.label));
   });
@@ -1237,6 +1262,13 @@ function renderCompareChart(main, others, lastYear, firstYear) {
   if (axis !== null) wrap.appendChild(axis);
   fig.appendChild(wrap);
   fig.appendChild(legend);
+  const sum = (/** @type {Array<[string, number]>} */ s) => s.reduce((total, [, n]) => total + n, 0);
+  const outside = [main, ...others].reduce((total, field) => total + sum(field.series) - sum(within(field.series)), 0);
+  if (outside > 0 && drawn.length > 0) {
+    fig.appendChild(el('p', { class: 'note hx-before' }, fill(copy.compareOutside, {
+      count: outside.toLocaleString('en-GB'), first: drawn[0][0], last: drawn[drawn.length - 1][0],
+    })));
+  }
   fig.appendChild(dataTable(copy.compareTable, [main.label, ...others.map((o) => o.label)], [main.series, ...others.map((o) => o.series)]));
   return fig;
 }
@@ -1307,30 +1339,53 @@ function wireChartReadouts(root) {
     const first = Number(fig?.querySelector('.hx-axis .hx-axis-start')?.textContent);
     const years = plot.querySelectorAll('.hx-col').length;
     if (drawing === null || fig === null || !Number.isInteger(first) || years === 0) continue;
-    const columns = [...fig.querySelectorAll('.hx-data thead th')].slice(1).map((th) => th.textContent ?? '');
+    // The chart of licence starts reads from the comparison chart's table where
+    // there is one, so either chart answers with every start-date field.
+    const source = (fig.classList.contains('hx-starts') ? root.querySelector('.hx-compare .hx-data') : null) ?? fig.querySelector('.hx-data');
+    if (source === null) continue;
+    const columns = [...source.querySelectorAll('thead th')].slice(1).map((th) => th.textContent ?? '');
     /** @type {Map<string, string[]>} */
     const figures = new Map();
-    for (const row of fig.querySelectorAll('.hx-data tbody tr')) {
+    for (const row of source.querySelectorAll('tbody tr')) {
       const cells = [...row.querySelectorAll('td')].map((td) => td.textContent ?? '');
       figures.set(cells[0] ?? '', cells.slice(1));
     }
-    const readout = el('p', { class: 'hx-point' });
-    readout.setAttribute('aria-hidden', 'true');
-    plot.appendChild(readout);
+    const mark = el('i', { class: 'hx-mark' });
+    const readout = el('div', { class: 'hx-point' });
+    for (const added of [mark, readout]) {
+      added.setAttribute('aria-hidden', 'true');
+      added.hidden = true;
+      plot.appendChild(added);
+    }
     /** @param {Event} event */
     const point = (event) => {
       const box = drawing.getBoundingClientRect();
       if (!(event instanceof MouseEvent) || box.width <= 0) return;
+      // The year is chosen by how far across the plot the pointer is and by
+      // nothing else, so no mark has to be hit to read a year.
       const index = Math.min(Math.max(Math.floor(((event.clientX - box.left) / box.width) * years), 0), years - 1);
       const year = String(first + index);
-      const counts = figures.get(year) ?? columns.map(() => '0');
-      readout.textContent = columns.length === 1
-        ? fill(copy.notableLabel, { year, count: counts[0] ?? '0' })
-        : `${year}: ${columns.map((column, i) => `${column} ${counts[i] ?? '0'}`).join('; ')}`;
+      const counts = figures.get(year) ?? [];
+      // A year a field has no dates for says so: "0" would read as a count of
+      // licences, and the record holds no such count.
+      readout.replaceChildren(el('b', null, year), ...columns.map((column, i) => {
+        const count = counts[i] ?? '0';
+        return el('span', null, `${column}: ${count === '0' ? copy.pointNone : count}`);
+      }));
+      const left = (index / years) * 100;
+      const width = 100 / years;
+      mark.style.left = `${left}%`;
+      mark.style.width = `${width}%`;
+      // Beside the year, on the side with more room, so it stays in the plot.
+      const onLeftHalf = index < years / 2;
+      readout.style.left = onLeftHalf ? `${left + width}%` : '';
+      readout.style.right = onLeftHalf ? '' : `${100 - left}%`;
+      mark.hidden = false;
+      readout.hidden = false;
     };
     drawing.addEventListener('mousemove', point);
     drawing.addEventListener('click', point);
-    drawing.addEventListener('mouseleave', () => { readout.textContent = ''; });
+    drawing.addEventListener('mouseleave', () => { mark.hidden = true; readout.hidden = true; });
   }
 }
 

@@ -797,8 +797,18 @@ details.fold .b p:last-child{margin-bottom:0}
 .hx-starts .hx-bars-wrap,.hx-compare .hx-bars-wrap{margin-left:48px}
 .hx-scale span{position:absolute;left:-48px;width:42px;text-align:right;transform:translateY(-50%);font-size:14px;
   line-height:1.2;color:var(--muted);font-variant-numeric:tabular-nums}
-/* The year under the pointer, written above the plot where it covers no mark. */
-.hx-point{position:absolute;right:0;top:-22px;margin:0;font-size:14px;line-height:1.2;font-variant-numeric:tabular-nums}
+/* The year under the pointer: a band over its column, and a box of figures
+   beside it. Neither takes the pointer, so moving onto the box cannot end the
+   readout; the named years let it through for the same reason, all but the one
+   link among them. */
+.hx-mark{position:absolute;top:0;bottom:0;background:var(--ink);opacity:.18;pointer-events:none}
+.hx-point{position:absolute;top:0;z-index:2;max-width:calc(100% - 16px);margin:0 6px;padding:6px 10px;box-sizing:border-box;
+  background:var(--bg);border:1px solid var(--ink);font-size:14px;line-height:1.35;font-variant-numeric:tabular-nums;
+  pointer-events:none}
+.hx-point b,.hx-point span{display:block}
+.hx-point[hidden],.hx-mark[hidden]{display:none}
+.hx-notable li{pointer-events:none}
+.hx-notable a{pointer-events:auto}
 .hx-notable{list-style:none;margin:12px 0 0;padding:0;font-size:14px}
 .hx-notable li{margin:0 0 4px}
 .hx-notable b{font-weight:600}
