@@ -179,6 +179,7 @@ export const V1_COPY = {
         'reserved-until': 'Reserved until',
       },
       startCaveat: 'A start date is the earliest one that survives in the file that gives it. It may not be the original.',
+      pre1977: 'A start date before 1977 may be wrong. The register’s start dates from before 1977 are reported to be unreliable; we have not confirmed that with Ofcom. The date is shown as the files give it.',
       bookkeepingOne: 'Record-keeping dates ({count} line) – when the publisher’s system created or changed the record, not licensing events',
       bookkeepingMany: 'Record-keeping dates ({count} lines) – when the publisher’s system created or changed the record, not licensing events',
     },

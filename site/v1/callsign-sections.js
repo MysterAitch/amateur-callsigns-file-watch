@@ -1726,6 +1726,13 @@ function mountEventTimeline(host, model) {
     surface.appendChild(el('p', { class: 'note dates-caveat' }, c.startCaveat));
   }
 
+  // A start date before 1977 is shown as held, with the limit beside it. The
+  // year-axis dial's findings were the only place this page said so, and a
+  // 1960s date in a plain table reads as settled without it.
+  if (events.some((e) => isOriginKind(e.kindId) && /^\d{4}(-|$)/.test(e.day) && e.day.slice(0, 4) < '1977')) {
+    surface.appendChild(el('p', { class: 'note dates-pre1977' }, c.pre1977));
+  }
+
   // The common case where a licence's issue, original-start and version-start
   // dates fall on one day and no held file disagrees: said once in
   // record-scoped words that adjudicate nothing, with the attested, sourced

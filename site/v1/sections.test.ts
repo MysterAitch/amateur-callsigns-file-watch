@@ -1723,6 +1723,37 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect([...root.querySelectorAll('.dates-table tbody td.when')].map((c) => c.textContent)).toEqual(['2018-13-45', 'unknown']);
   });
 
+  // The warning that start dates before 1977 are unreliable was carried only
+  // by the dial's boxed findings. Known answers: 31 December 1976 is before
+  // 1977 and warns; 1 January 1977 is not and does not.
+  const datesFor = (day: string, kindId: string): HTMLElement => {
+    const root = document.createElement('div');
+    CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, cm({
+      dial: { hasEvents: true, events: [{ day, label: 'x', kindId, state: false, assertedBy: [] }], sightings: [{ vintage: '2026-06-23' }] },
+    }));
+    return root;
+  };
+
+  it('Dates_WhenAStartDateIsBefore1977_WarnsThatSuchDatesAreUnreliable', () => {
+    const note = datesFor('1976-12-31', 'licence-original-start').querySelector('.dates-pre1977');
+    expect(note?.textContent).toContain('before 1977');
+    expect(note?.textContent).toContain('shown as the files give it');
+    expect(datesFor('1964-05', 'licence-version-original-start').querySelector('.dates-pre1977')).not.toBeNull();
+    expect(datesFor('1970-03-02', 'licence-issued').querySelector('.dates-pre1977')).not.toBeNull();
+  });
+
+  it('Dates_WhenEveryStartDateIs1977OrLater_GivesNoPre1977Warning', () => {
+    expect(datesFor('1977-01-01', 'licence-original-start').querySelector('.dates-pre1977')).toBeNull();
+    expect(datesFor('2018-10-18', 'licence-original-start').querySelector('.dates-pre1977')).toBeNull();
+  });
+
+  it('Dates_WhenADateBefore1977IsNotAStartDate_GivesNoPre1977Warning', () => {
+    expect(datesFor('1975-06-30', 'licence-cancelled').querySelector('.dates-pre1977')).toBeNull();
+    // A value that is not a date is shown as given and is not read as a year.
+    expect(datesFor('unknown', 'licence-original-start').querySelector('.dates-pre1977')).toBeNull();
+    expect(datesFor('12345678', 'licence-original-start').querySelector('.dates-pre1977')).toBeNull();
+  });
+
   it('Dates_WhenBookkeepingOnlyRecord_OpensTheRecordKeepingDatesAndHasNoOtherTable', () => {
     const root = document.createElement('div');
     const model = cm({
