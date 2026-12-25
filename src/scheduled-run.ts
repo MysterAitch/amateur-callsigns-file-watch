@@ -1494,6 +1494,13 @@ export async function handleSilentChange(state: NotifyState, version: string | u
 // kept publication is judged again when this differs from what judged it.
 const PROCESSING_RULES_PATH = 'src/sources/ofcom-amateur';
 const KEPT_REMINDER_HOURS = 24;
+// For each exchange with GitHub when a kept publication is sent: asking
+// whether the branch exists, and the push of two files (one of some 13 MB).
+// The service stops a run at UNIT_TIMEOUT_MS, and by then the run has fetched
+// Ofcom's page, downloaded the file, and parsed it. Both of these at their
+// limit, and the look afterwards for whether a failed push arrived all the
+// same, take 105 seconds of it.
+const KEPT_SEND_TIMEOUT_MS = 45_000;
 
 export function keptBranchName(sha256: string): string {
   return dataBranchName(`kept-${keptName(sha256)}`);
@@ -1514,25 +1521,31 @@ export function keptBranchName(sha256: string): string {
 // holds the download exactly. Never forced: a branch of that name that already
 // exists is left as it is, and is taken to hold the publication, since its
 // name is the publication's own hash.
-export function sendKeptPublication(kept: PublicationKept): boolean {
+//
+// "Main as GitHub has it" is the host's record of it, which the pull at the
+// start of the tick has just refreshed. Where the host has no such record the
+// publication is not sent: built on the host's own main, the branch would
+// publish whatever the host had committed and never sent.
+//
+// Each of the two exchanges with GitHub is given `remoteTimeoutMs`, and one
+// that runs out is a send that failed: the copy stays on the host, the alert
+// says so, and a later run tries again. Unbounded, a push that stalled held
+// the run until the service stopped it (KEPT_SEND_TIMEOUT_MS), before any
+// alert was sent or any state saved.
+export function sendKeptPublication(kept: PublicationKept, remoteTimeoutMs: number = KEPT_SEND_TIMEOUT_MS): boolean {
   const branch = keptBranchName(kept.record.sha256);
   const scratch = fsSync.mkdtempSync(path.join(os.tmpdir(), 'kept-publication-'));
   try {
-    if (readGit('ls-remote', 'origin', `refs/heads/${branch}`).trim() !== '') return true;
+    if (readGitWithin(remoteTimeoutMs, 'ls-remote', 'origin', `refs/heads/${branch}`).trim() !== '') return true;
     const run = (env: NodeJS.ProcessEnv, ...args: string[]): string =>
-      execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env }).trim();
+      execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env, timeout: remoteTimeoutMs }).trim();
     const env: NodeJS.ProcessEnv = { ...process.env, GIT_INDEX_FILE: path.join(scratch, 'index') };
     const author = process.env.GIT_AUTHOR_NAME;
     const email = process.env.GIT_AUTHOR_EMAIL;
     if (author) env.GIT_AUTHOR_NAME = env.GIT_COMMITTER_NAME = author;
     if (email) env.GIT_AUTHOR_EMAIL = env.GIT_COMMITTER_EMAIL = email;
 
-    let base: string;
-    try {
-      base = readGit('rev-parse', '--verify', '--quiet', 'refs/remotes/origin/main^{commit}').trim();
-    } catch {
-      base = readGit('rev-parse', '--verify', '--quiet', `${MAIN_REF}^{commit}`).trim();
-    }
+    const base = readGit('rev-parse', '--verify', '--quiet', 'refs/remotes/origin/main^{commit}').trim();
     run(env, 'read-tree', base);
     for (const name of [KEPT_RAW_NAME, KEPT_RECORD_NAME]) {
       const blob = run(env, 'hash-object', '-w', '--no-filters', '--', path.join(kept.directory, name));
@@ -1644,12 +1657,15 @@ export async function runTick(state: NotifyState, windowId: string): Promise<voi
   // which is what the version state below does for any publication. It is
   // downloaded and judged once more when the processing rules have changed
   // since it was judged: the version state is withheld from that one scrape.
+  // The weekly re-download under a standing version number is told when the
+  // file it remembers is the kept one (decideVerifiedDownload in scrape.ts).
   const judgeAgain = state.keptPublication !== undefined && processingRulesChangedSince(state.keptPublication.judgedByCommit);
   if (judgeAgain) logger.info('the processing rules have changed since a publication was kept; it is downloaded and judged again.');
   const scrape = await runScrape(judgeAgain ? {} : {
     lastKnownV: state.lastKnownV,
     lastKnownVContentHash: state.lastKnownVContentHash,
     lastKnownVVerifiedAt: state.lastKnownVVerifiedAt,
+    lastKnownVWasRefused: state.keptPublication !== undefined && state.keptPublication.sha256 === state.lastKnownVContentHash,
   });
   logger.info(`Scrape action: ${scrape.action}`);
 

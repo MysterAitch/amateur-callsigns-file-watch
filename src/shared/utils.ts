@@ -142,6 +142,9 @@ export interface ScrapeOptions {
   lastKnownVContentHash?: string;
   lastKnownVVerifiedAt?: string; // ISO
   verificationIntervalDays?: number; // default 7
+  // The file last downloaded under lastKnownV was refused, not accepted. What
+  // that changes is on decideVerifiedDownload.
+  lastKnownVWasRefused?: boolean;
 }
 
 // Outcome of runScrape - describes which of the four possible paths it took

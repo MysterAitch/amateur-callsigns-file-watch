@@ -13,20 +13,22 @@ import {
   handleDrift,
   handleFailure,
   handleGitOpOutcome,
+  handleKeptPublication,
   handleSuccess,
   runTick,
+  sendKeptPublication,
   shouldRunNow,
   tryFastForwardPull,
   type NotifyState,
 } from './scheduled-run.ts';
 import { CallsignColumnUndetermined } from './sources/ofcom-amateur/callsign-column.ts';
-import { keepRefusedPublication } from './sources/ofcom-amateur/kept-publication.ts';
+import { keepRefusedPublication, PublicationKept } from './sources/ofcom-amateur/kept-publication.ts';
 import { validateLatestPointers } from './ci/validate-data.ts';
 import { DIRS } from './shared/constants.ts';
 import { logger } from './shared/utils.ts';
 import { FILES } from './sources/ofcom-amateur/constants.ts';
 import { runProcess } from './sources/ofcom-amateur/process.ts';
-import { decideVersionCheckPath, runScrape } from './sources/ofcom-amateur/scrape.ts';
+import { decideVerifiedDownload, decideVersionCheckPath, runScrape } from './sources/ofcom-amateur/scrape.ts';
 
 // A whole run is given what it found, and contacts nobody.
 vi.mock('./sources/ofcom-amateur/scrape.ts', async (original) => ({ ...await original<typeof import('./sources/ofcom-amateur/scrape.ts')>(), runScrape: vi.fn() }));
@@ -306,7 +308,10 @@ describe('a publication git stopped part way with', { tags: ['unit'] }, () => {
 
   // A publication as a run archives it, from a file of so many rows.
   function stage(rows: number, date: string): void {
-    const callsigns = Array.from({ length: rows }, (_, i) => `M0${String(i).padStart(3, '0')},Allocated\n`);
+    // Real in shape (M0AAA, M0AAB, ...): intake reads the values to find the
+    // callsign column, and refuses a file whose titled column holds none.
+    const letters = (i: number): string => [Math.floor(i / 676) % 26, Math.floor(i / 26) % 26, i % 26].map((n) => String.fromCharCode(65 + n)).join('');
+    const callsigns = Array.from({ length: rows }, (_, i) => `M0${letters(i)},Allocated\n`);
     fs.writeFileSync(path.join(clone, FILES.originalRawCsvFile), `Callsign,Status\n${callsigns.join('')}`);
     fs.writeFileSync(path.join(clone, FILES.downloadMetadataFile), JSON.stringify({ url: `https://ofcom.invalid/a.csv?v=${rows}`, linkText: 'Amateur radio call signs', ofcomReportedLastUpdate: date }));
     processStaged();
@@ -1159,8 +1164,11 @@ describe('a publication kept and not processed', { tags: ['unit'] }, () => {
       }
       downloads += 1;
       const contentHash = sha256Of(ofcom.content);
-      if (decision === 'download-and-verify') {
-        if (contentHash !== options?.lastKnownVContentHash) return Promise.resolve({ action: 'anomaly-detected', currentV: ofcom.version, contentHash });
+      // What a re-download under a standing version number means is the
+      // mirror's own decision too.
+      const verified = decision === 'download-and-verify' ? decideVerifiedDownload(contentHash, options) : 'downloaded';
+      if (verified === 'anomaly-detected') return Promise.resolve({ action: 'anomaly-detected', currentV: ofcom.version, contentHash });
+      if (verified === 'verified-unchanged') {
         sidecar();
         return Promise.resolve({ action: 'verified-unchanged', currentV: ofcom.version, contentHash });
       }
@@ -1347,16 +1355,132 @@ describe('a publication kept and not processed', { tags: ['unit'] }, () => {
     expect(downloads).toBe(1);
   });
 
-  it('KeptPublication_WhenOfcomReplacesTheFileUnderTheSameVersion_IsReportedAsASilentChangeAndTheNewBytesAreNotJudged', async () => {
-    // The limit of keeping by version: a corrected file under the SAME
-    // version number meets the weekly check, which refuses a changed file
-    // whatever was made of the one before. It is loud, and it is not judged.
+  // The next three: the file changes and its version number does not. The
+  // weekly re-download is what sees it (nine days on, here), and what it does
+  // depends on what the file it replaces was.
+  it('KeptPublication_WhenOfcomCorrectsTheFileUnderTheSameVersion_IsArchivedAndNoLongerOutstanding', async () => {
+    // Refusing the replacement because the bytes changed would refuse it every
+    // week for ever: the remembered bytes are ones that were never accepted.
     await tick('2026-12-24T10:00:00Z');
+    expect(state.lastKnownVContentHash).toBe(sha256Of(REFUSED));
     ofcom = { version: '7', content: PROCESSABLE };
     await tick('2027-01-02T10:00:00Z');
-    expect(sent.map(({ title }) => title)).toEqual(['Publication kept, not processed', 'Publication kept, not processed', 'Ofcom file changed silently']);
-    expect(remoteBranches()).toEqual([keptBranch(REFUSED)]);
+    // The second alert is the daily reminder, sent before the download.
+    expect(sent.map(({ title }) => title)).toEqual(['Publication kept, not processed', 'Publication kept, not processed', `New Ofcom data ${NEW_KEY}`]);
+    expect(state.keptPublication).toBeUndefined();
+    expect(state.lastKnownVContentHash).toBe(sha256Of(PROCESSABLE));
+    expect(remoteBranches().sort()).toEqual([`data/${NEW_KEY}`, keptBranch(REFUSED)].sort());
+    expect(downloads).toBe(2);
   });
+
+  it('KeptPublication_WhenOfcomReplacesItUnderTheSameVersionWithAnotherThatDoesNotFit_IsKeptBesideTheFirstAndSaidOnce', async () => {
+    await tick('2026-12-24T10:00:00Z');
+    ofcom = { version: '7', content: REFUSED_OTHERWISE };
+    await tick('2027-01-02T10:00:00Z');
+    for (const at of ['2027-01-02T14:00:00Z', '2027-01-02T18:00:00Z']) await tick(at);
+    // Known answer: the first refusal, its daily reminder, the second
+    // refusal - and two downloads, one for each file.
+    expect(sent.map(({ body }) => body.includes('This repeats daily'))).toEqual([false, true, false]);
+    expect(sent.every(({ title }) => title === 'Publication kept, not processed')).toBe(true);
+    expect(remoteBranches().sort()).toEqual([keptBranch(REFUSED), keptBranch(REFUSED_OTHERWISE)].sort());
+    expect(state.keptPublication).toMatchObject({ sha256: sha256Of(REFUSED_OTHERWISE) });
+    expect(downloads).toBe(2);
+  });
+
+  it('KeptPublication_WhenTheWeeklyCheckFindsTheSameBytes_NothingNewIsKeptOrSaid', async () => {
+    await tick('2026-12-24T10:00:00Z');
+    await tick('2027-01-02T10:00:00Z');
+    expect(sent.map(({ body }) => body.includes('This repeats daily'))).toEqual([false, true]);
+    expect(remoteBranches()).toEqual([keptBranch(REFUSED)]);
+    expect(state.keptPublication).toMatchObject({ sha256: sha256Of(REFUSED) });
+    expect(downloads).toBe(2);
+    expect(git(clone, 'status', '--porcelain')).toBe('');
+  });
+
+  it('ProcessedPublication_WhenOfcomReplacesItUnderTheSameVersion_IsStillReportedAsASilentChangeAndNotJudged', async () => {
+    // A file that was accepted and archived is the one case the silent-change
+    // refusal exists for; a kept publication before it changes nothing.
+    await tick('2026-12-24T10:00:00Z');
+    ofcom = { version: '8', content: PROCESSABLE };
+    await tick('2026-12-24T14:00:00Z');
+    ofcom = { version: '8', content: 'Callsign,Status\nG0BBB,Allocated\n' };
+    await tick('2027-01-02T10:00:00Z');
+    expect(sent.map(({ title }) => title)).toEqual(['Publication kept, not processed', `New Ofcom data ${NEW_KEY}`, 'Ofcom file changed silently']);
+    expect(state.lastKnownVContentHash).toBe(sha256Of(PROCESSABLE));
+  });
+
+  // A kept publication as intake leaves it, for the scenarios that send it
+  // without a tick.
+  function keep(content: string): PublicationKept {
+    const staged = path.join(tmpRoot, `staged-${sha256Of(content).slice(0, 12)}.csv`);
+    fs.writeFileSync(staged, content);
+    try {
+      return keepRefusedPublication(staged, new CallsignColumnUndetermined('several', 'two columns hold callsigns'), { recordCount: 1, columnNames: [] });
+    } catch (err) {
+      if (err instanceof PublicationKept) return err;
+      throw err;
+    }
+  }
+
+  it('KeptPublication_WhenTheHostsMainHoldsACommitGitHubDoesNot_IsBuiltOnGitHubsMainWithoutIt', () => {
+    // Known answer: the branch is ONE commit beyond GitHub's main. Built on
+    // the host's own main it would be two, and would publish whatever the host
+    // had committed and not sent.
+    fs.writeFileSync(path.join(clone, 'HOST-ONLY.md'), 'committed on the host, never pushed\n');
+    git(clone, 'add', 'HOST-ONLY.md');
+    git(clone, 'commit', '-m', 'host only');
+
+    expect(sendKeptPublication(keep(REFUSED))).toBe(true);
+
+    const branch = keptBranch(REFUSED);
+    expect(git(origin, 'rev-list', '--count', `main..${branch}`)).toBe('1');
+    expect(git(origin, 'ls-tree', '-r', '--name-only', branch).split('\n')).not.toContain('HOST-ONLY.md');
+    expect(git(origin, 'rev-parse', `${branch}^`)).toBe(git(origin, 'rev-parse', 'main'));
+  });
+
+  it('KeptPublication_WhenTheHostDoesNotKnowGitHubsMain_IsNotSentOnTheHostsOwnMain', () => {
+    git(clone, 'update-ref', '-d', 'refs/remotes/origin/main');
+    try {
+      expect(sendKeptPublication(keep(REFUSED))).toBe(false);
+      expect(remoteBranches()).toEqual([]);
+    } finally {
+      git(clone, 'fetch', 'origin');
+    }
+  });
+
+  it('KeptPublication_WhenThePushStalls_IsGivenUpWithinItsBoundWithTheCopyWholeAndTheAlertSent', async () => {
+    // A remote that accepts the connection and then says nothing, for longer
+    // than the bound and then refuses - so that nothing arrives late. Without
+    // a bound the run waits for it, and the service stops the run before any
+    // alert is sent or any state saved.
+    const STALLS_FOR_SECONDS = 12;
+    const BOUND_MS = 2_000;
+    const hook = path.join(origin, 'hooks', 'pre-receive');
+    fs.mkdirSync(path.dirname(hook), { recursive: true });
+    const stallOver = path.join(origin, 'stall-over');
+    fs.writeFileSync(hook, `#!/bin/sh\nsleep ${STALLS_FOR_SECONDS}\necho over > stall-over\nexit 1\n`, { mode: 0o755 });
+    const started = performance.now();
+    try {
+      await handleKeptPublication(state, keep(REFUSED), (kept) => sendKeptPublication(kept, BOUND_MS));
+      const elapsedMs = performance.now() - started;
+
+      expect(elapsedMs).toBeLessThan((STALLS_FOR_SECONDS - 3) * 1000);
+      expect(state.keptPublication).toMatchObject({ sha256: sha256Of(REFUSED), sent: false });
+      expect(sent).toHaveLength(1);
+      expect(sent[0].body).toContain('The file is whole on the host only');
+      expect(sha256Of(fs.readFileSync(path.join(clone, '.kept-publications', sha256Of(REFUSED).slice(0, 12), 'raw.csv')))).toBe(sha256Of(REFUSED));
+      expect(git(clone, 'status', '--porcelain')).toBe('');
+    } finally {
+      // The remote's side of the stalled push outlives it, and the folder
+      // cannot be removed until that has ended: it says when its stall is
+      // over, and is given a moment more to go.
+      const pause = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms); });
+      for (let waited = 0; !fs.existsSync(stallOver) && waited < 40_000; waited += 250) await pause(250);
+      await pause(3_000);
+      fs.rmSync(hook, { force: true });
+    }
+    expect(remoteBranches()).toEqual([]);
+  }, 60_000);
 
   it('OrdinaryFailure_OfProcessing_IsTriedAgainOnEveryTickOfTheWindowDownloadingEachTime', async () => {
     // Only a kept publication ends the window. Anything else intake throws is
