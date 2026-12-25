@@ -527,11 +527,11 @@ A file whose callsign column cannot be determined is not a failing run, and is n
 
 #### A publication was kept and not processed
 
-Ofcom published a file, and the mirror could not determine which of its columns holds the callsigns: none could be, or more than one could. Records are sorted, matched, and counted on that column, so the mirror does not guess. Nothing was archived and the site is unchanged. **New processing rules are needed for that file**; until the code has them, nothing processes it.
+Ofcom published a file, and the mirror could not determine which of its columns holds the callsigns: none could be, or more than one could. That includes a file whose callsign column has the title it always had, where another column now holds callsigns too (a "previous callsign" column, say, filled for even one record), or where the titled column no longer holds callsigns. Records are sorted, matched, and counted on that column, so the mirror does not guess. Nothing was archived and the site is unchanged. **New processing rules are needed for that file**; until the code has them, nothing processes it.
 
 Where the file is, whole and with its sha256 beside it in `refusal.json`:
 
-- **On GitHub**, unless the alert says it could not be sent: a branch named `data/kept-` and the first twelve characters of the file's sha256, holding `kept-publications/<those twelve>/raw.csv`. The sweep opens a pull request for it among the [open pull requests](https://github.com/MysterAitch/amateur-callsigns-file-watch/pulls), with a comment that it needs review. It does not merge by itself, because it changes a path that is not a publication's. Do not merge it as it is: it is where the file is kept, not a publication.
+- **On GitHub**, unless the alert says it could not be sent: a branch named `data/kept-` and the first twelve characters of the file's sha256, holding `kept-publications/<those twelve>/raw.csv`. The sweep opens a draft pull request for it among the [open pull requests](https://github.com/MysterAitch/amateur-callsigns-file-watch/pulls), titled "Do not merge: a publication kept and not processed", which says why it was kept. It does not merge by itself, because it changes a path that is not a publication's. Do not merge it: it is where the file is kept, not a publication.
 - **On the host**, in `.kept-publications/` in the checkout, which git ignores.
 
 What to do:
@@ -542,7 +542,7 @@ What to do:
 4. Nothing more is needed on the host. Once the change is merged the host receives it on its next tick, and at its next window downloads the file once more and judges it by the new rules. If they fit, it is archived as any publication is. If they do not, it stays kept and nothing more is said.
 5. Close the kept file's pull request and delete its branch once the publication is on `main`. The host's copy can be deleted then too.
 
-The alert repeats once a day until a publication is processed. The mirror does not download the kept file again while its `?v=` number and the rules are unchanged. If Ofcom replaces the file under the same number, that is [a silent change](#ofcom-changed-its-file-silently), and the replacement is not judged.
+The alert repeats once a day until a publication is processed. The mirror does not download the kept file again while its `?v=` number and the rules are unchanged. If Ofcom replaces the kept file under the same number, the weekly re-download finds different bytes and treats them as a new publication: archived if the rules fit it, kept beside the first if they do not. That can take up to a week to be seen; nothing looks sooner.
 
 #### A publication is stuck
 
@@ -560,6 +560,8 @@ It was fetched and committed on the host, and is not on `main`. Look at the [ope
 #### Ofcom changed its file silently
 
 The file's contents changed and its `?v=` number did not, so the mirror kept the last good file and refused the new one. It checks again each week and refuses again, until the number changes. Download the file from Ofcom's page, compare it with `latest-raw.csv`, and [open an issue](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues) with what differs: nothing accepts the new file automatically.
+
+`latest-raw.csv` is the right file to compare with because this alert is only ever about a file that was archived. A replacement for a file that was [kept and not processed](#a-publication-was-kept-and-not-processed) is not reported here: it is judged as a new publication.
 
 #### The time zone
 
@@ -652,7 +654,7 @@ Open work items are tracked as [GitHub Issues](https://github.com/MysterAitch/am
 Selected rationale worth knowing before making changes:
 
 - **Archive shape**: `archive/{ofcom-open-data-date}/` holds the raw file (`raw.csv`, or `raw.xlsx` for a workbook), any mechanical extract of it (`raw-extract*.csv`), and `meta.json`. Entries in the frozen baseline also hold derived files (`normalised.csv`, `components.csv`, `stats.json`); later entries do not ([ADR 0021](docs/adr/0021-frozen-derived-baseline.md)). The sorted CSV lives only at `latest-raw-sorted.csv`, not per publication — inside `archive/`, sort variants have no git-diff value (each entry is a fresh directory on commit).
-- **Sort key**: the callsign column, determined once at intake and never taken by position, so an upstream column reorder cannot silently change what `latest-raw-sorted.csv` is sorted by. How it is determined, by title and then by values, is stated on `resolveCallsignColumn` in `src/sources/ofcom-amateur/callsign-column.ts`. A file in which it cannot be determined is [kept and not processed](#a-publication-was-kept-and-not-processed). [ADR 0010](docs/adr/0010-archive-contract.md) says why the derivative exists and why the sort must stay stable; its sentence that such a file "falls back to the first column and warns" describes intake as it was before, and is not what the code does now.
+- **Sort key**: the callsign column, determined once at intake and never taken by position, so an upstream column reorder cannot silently change what `latest-raw-sorted.csv` is sorted by. How it is determined, by its values with the title only naming it, is stated on `resolveCallsignColumn` in `src/sources/ofcom-amateur/callsign-column.ts`. A file in which it cannot be determined is [kept and not processed](#a-publication-was-kept-and-not-processed). [ADR 0010](docs/adr/0010-archive-contract.md) says why the derivative exists and why the sort must stay stable; its sentence that such a file "falls back to the first column and warns" describes intake as it was before, and is not what the code does now.
 - **Diff summary in `meta.json`** is a *snapshot at write time*. If publications are ever retroactively inserted between existing entries, older `meta.json` files are NOT rewritten. Consumers needing an authoritative up-to-date diff should re-derive from the raw CSVs. What each count means, and how a summary stored before column changes were counted apart is told from a later one, is stated on the `DiffSummary` type in `src/shared/utils.ts`.
 - **Sanity gates are load-bearing**: HTML/challenge-page detection (in scrape), header-token check (in scrape), record-count regression check (in process, refuses commits where the current publication has less than 50% of the previous record count), and the archive-key `?v=` verification anomaly path — all exist because Ofcom has historically published truncated / broken datasets and silently mirroring them would be worse than an honest crash.
 - **Raw-bytes preservation**: `.gitattributes` marks raw source files as `binary` so their exact bytes survive checkout on any platform. The archive idempotence check hashes the staging CSV against archived `raw.csv` hashes; line-ending normalisation would break that invariant.
