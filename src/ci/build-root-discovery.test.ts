@@ -172,6 +172,12 @@ describe('pages below the deploy root (issue #1185)', { tags: ['unit'] }, () => 
     ['NoRobotsMeta', ''],
     ['TwoRobotsMetas', '<meta name="robots" content="noindex"><meta name="robots" content="noindex">'],
     ['AMetaSayingIndex', '<meta name="robots" content="index">'],
+    // Text that reads as the meta and is not one to a crawler.
+    ['ItsOnlyRobotsMetaInsideAComment', '<!-- <meta name="robots" content="noindex"> -->'],
+    ['ItsOnlyRobotsMetaInsideATemplate', '<template><meta name="robots" content="noindex"></template>'],
+    // A second directive a crawler reads, spelt so that a search for the first does not see it.
+    ['ASecondRobotsMetaSpeltAnotherWay', '<meta name="robots" content="noindex"><meta content="index" name="ROBOTS">'],
+    ['ACrawlerSpecificMetaBesideIt', '<meta name="robots" content="noindex"><meta name="googlebot" content="index">'],
   ])('Build_WhenAPageBelowTheRootCarries%s_FailsNamingThePageAndWritesNothing', (_scenario, replacement) => {
     const { dir } = deployRootWithPreviousVersion();
     const rel = 'v0/datasets/foi/example/index.html';
@@ -191,6 +197,26 @@ describe('pages below the deploy root (issue #1185)', { tags: ['unit'] }, () => 
       fs.writeFileSync(path.join(dir, rel), '<!DOCTYPE html><html><head><title>t</title></head><body></body></html>');
     }
     expect(() => buildRootDiscovery(dir, BASE, false)).toThrow(/v0\/added\.html[\s\S]*v0\/series\/deep\/added\.html/);
+  });
+
+  it('Build_WhenAnExposedPageBelowTheRootHasAnotherHtmlExtension_NamesIt', () => {
+    const { dir } = deployRootWithPreviousVersion();
+    for (const rel of ['v0/OLD.HTML', 'v0/older.htm', 'v0/oldest.xhtml']) {
+      fs.writeFileSync(path.join(dir, rel), '<!DOCTYPE html><html><head><title>t</title></head><body></body></html>');
+    }
+    expect(() => buildRootDiscovery(dir, BASE, false)).toThrow(/v0\/OLD\.HTML[\s\S]*v0\/older\.htm\n[\s\S]*v0\/oldest\.xhtml/);
+  });
+
+  it('Build_OverATreeWithPagesBelowTheRoot_ReportsHowManyItChecked', () => {
+    const { dir, below } = deployRootWithPreviousVersion();
+    expect(buildRootDiscovery(dir, BASE, false)).toBe(below.length);
+  });
+
+  it('Build_WhenPagesBelowTheRootAreExpectedAndThereAreNone_IsRefused', () => {
+    // The deploy always has the previous version below the root, so none found
+    // there means the step was pointed at the wrong tree or run too early.
+    expect(() => buildRootDiscovery(deployRoot(), BASE, false, { expectPagesBelowRoot: true })).toThrow(/no pages below/);
+    expect(buildRootDiscovery(deployRoot(), BASE, false)).toBe(0);
   });
 });
 

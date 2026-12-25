@@ -172,6 +172,11 @@ function deployProvenance(): string {
   return `Regenerated from ${commit}${via}.`;
 }
 
+// Every generated page is part of the preserved previous version, which is not
+// offered to crawlers. build-root-discovery.ts states why, and refuses a deploy
+// tree holding a page without this.
+const ROBOTS_META = '<meta name="robots" content="noindex">';
+
 // The bespoke "ledger" visual language (site/ledger.css, scoped under
 // `.ledger`) is the shared look the hand-authored pages already carry. The
 // generated pages adopt it too (issue #394): they keep their own inline layout
@@ -183,11 +188,6 @@ function deployProvenance(): string {
 // depth-relative link the shells emit. In the test/dev build the stylesheet is
 // not copied into the scratch output, but nothing depends on it being fetched
 // there; the link is inert and the markup assertions are unaffected.
-// Every generated page is part of the preserved previous version, which is not
-// offered to crawlers. build-root-discovery.ts states why, and refuses a deploy
-// tree holding a page without this.
-const ROBOTS_META = '<meta name="robots" content="noindex">';
-
 function ledgerStylesheetLink(depthToRoot: number): string {
   return `<link rel="stylesheet" href="${'../'.repeat(depthToRoot)}ledger.css">`;
 }
