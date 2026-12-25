@@ -198,6 +198,40 @@ describe('intake of a publication whose columns differ from the previous one', {
     await expectKeptAndNothingArchived([PREVIOUS_KEY], 'several');
   });
 
+  // Known answer for each: the same four records as before, and a second
+  // column that holds a callsign in every record, not written plainly. Each
+  // was once archived with one column added.
+  it.each([
+    ['a portable-style suffix', ['G0BBB/P', 'G0CCC/P', 'G0DDD/P', 'G0AAA/P']],
+    ['brackets round each', ['(G0BBB)', '(G0CCC)', '(G0DDD)', '(G0AAA)']],
+    ['literal quote characters', ['"""G0BBB"""', '"""G0CCC"""', '"""G0DDD"""', '"""G0AAA"""']],
+    ['a list of several', ['"G0BBB, G0CCC"', '"G0CCC, G0DDD"', '"G0DDD, G0AAA"', '"G0AAA, G0BBB"']],
+    ['a foreign prefix', ['DL1ABC', 'F4XYZ', 'W1AW', 'EA3BCD']],
+  ])('Intake_WhenASecondColumnHoldsCallsignsWith %s_KeepsTheBytesAndArchivesNothing', async (_shape, previous) => {
+    stage([
+      'Callsign,Previous callsign,Product__c,Status',
+      ...['G0AAA', 'G0BBB', 'G0CCC', 'G0DDD'].map((callsign, i) => `${callsign},${previous[i]},Full,Allocated`),
+    ]);
+    await expectKeptAndNothingArchived([PREVIOUS_KEY], 'several');
+  });
+
+  it('Intake_WhenTwoColumnsAreBothTitledCallsign_RecordsTheHeaderAsPublishedWithBothOfThem', async () => {
+    // The record is for whoever writes the rules for the file. Listing the
+    // header as the records carry it showed one Callsign column, and so hid
+    // the very duplicate the file was refused for.
+    stage([
+      'Callsign,Callsign,Status',
+      'G0AAA,G0DDD,Allocated',
+      'G0BBB,G0CCC,Allocated',
+    ]);
+    const outcome = await runProcess().then(() => null, (err: unknown) => err);
+    expect(outcome).toBeInstanceOf(PublicationKept);
+    if (!(outcome instanceof PublicationKept)) return;
+    expect(outcome.record.columnNames).toEqual(['Callsign', 'Callsign', 'Status']);
+    const written = await loadJsonFile<KeptPublicationRecord>(path.join(outcome.directory, 'refusal.json'));
+    expect(written?.columnNames).toEqual(['Callsign', 'Callsign', 'Status']);
+  });
+
   it('Intake_WhenTwoColumnsAreBothTitledCallsignBelowABlankFirstLine_KeepsTheBytesAndArchivesNothing', async () => {
     // The header is the first RECORD, not the first line: blank lines are
     // skipped when the records are read, so they must be when the header is.

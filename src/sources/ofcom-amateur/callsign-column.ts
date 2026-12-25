@@ -51,19 +51,50 @@ function isCallsignShaped(value: string, reference: ReferenceData): boolean {
   return parseStatus === 'parsed' || parseStatus === 'visitor' || parseStatus === 'special-event';
 }
 
+// Any callsign as the world writes them, not only the UK's: one or two
+// characters of prefix (at most one a digit), a digit, then up to four more
+// ending in a letter. DL1ABC, W1AW, and 2E0XYZ all fit.
+const ANY_CALLSIGN = /^(?:[A-Z]{1,2}|[0-9][A-Z]|[A-Z][0-9])[0-9][0-9A-Z]{0,3}[A-Z]$/;
+
+// Whether a value CONTAINS something that looks like a callsign. Deliberately
+// looser than isCallsignShaped, and asked of every column, because the two
+// questions differ: the column records are matched on must hold well-formed
+// callsigns, while a second column of callsigns is a second column of
+// callsigns however it writes them. Asked the strict question, a column filled
+// in every record with callsigns carrying a "/P", brackets, quote characters, a
+// list of several, or a foreign prefix answered "no" every time, and the file
+// was archived as an ordinary publication with one column added.
+//
+// So: the whole value read strictly, or any run of letters and digits within
+// it that reads strictly or fits ANY_CALLSIGN.
+//
+// What this costs is refusals of files that hold no second column of
+// callsigns. Free text can hold a token of that shape - "H2O", "B2B", the
+// first half of some postcodes - and the strict reading ignores spaces, so a
+// phrase, a short code, or a label that begins with a prefix can read as one
+// callsign whole. One such value in one record refuses the publication.
+// publication-diff.corpus.test.ts holds the count at zero for every other
+// column of every archived file.
+export function holdsSomethingLikeACallsign(value: string, reference: ReferenceData): boolean {
+  if (value.trim() === '') return false;
+  if (isCallsignShaped(value, reference)) return true;
+  return value.toUpperCase().split(/[^0-9A-Z]+/).some(token =>
+    /[0-9]/.test(token) && /[A-Z]/.test(token) && (ANY_CALLSIGN.test(token) || isCallsignShaped(token, reference)));
+}
+
 let referenceData: ReferenceData | undefined;
 
 // The values decide, and a title only names what they show.
 //
-// A column is the callsign column where it is the ONE column holding any
-// callsign-shaped value at all, and holds them in nearly every record
-// (MINIMUM_SHARE_OF_RECORDS). Every column of every record is read, whatever
-// the titles say. Where that column has a known title it is "identified by
-// title"; where no column has one, "by values", which is worth telling a
-// person.
+// A column is the callsign column where it is the ONE column holding anything
+// like a callsign at all (holdsSomethingLikeACallsign), and holds well-formed
+// ones (isCallsignShaped) in nearly every record (MINIMUM_SHARE_OF_RECORDS).
+// Every column of every record is read, whatever the titles say. Where that
+// column has a known title it is "identified by title"; where no column has
+// one, "by values", which is worth telling a person.
 //
 // Refused:
-// - Two or more columns holding a callsign-shaped value, however few. A
+// - Two or more columns holding anything like a callsign, however few. A
 //   "previous callsign" column filled for one record in a hundred is populated
 //   by callsigns all the same, and nothing here can say which is the key. The
 //   threshold is a single value because no other column of any archived file
@@ -97,15 +128,16 @@ export function resolveCallsignColumn(
 
   referenceData ??= loadReferenceData();
   const reference = referenceData;
-  const shapedIn = (column: string): number => records.reduce((n, record) => n + (isCallsignShaped(record[column] ?? '', reference) ? 1 : 0), 0);
-  const shaped = headers.map(column => ({ column, count: shapedIn(column) })).filter(({ count }) => count > 0);
+  const count = (column: string, holds: (value: string) => boolean): number =>
+    records.reduce((n, record) => n + (holds(record[column] ?? '') ? 1 : 0), 0);
+  const holding = headers.filter(column => count(column, value => holdsSomethingLikeACallsign(value, reference)) > 0);
   const known = titled === undefined ? 'no column has a known title' : 'one column has a known title';
 
-  if (shaped.length > 1) {
-    throw new CallsignColumnUndetermined('several', `${known}, and ${shaped.length} columns hold values shaped like callsigns`);
+  if (holding.length > 1) {
+    throw new CallsignColumnUndetermined('several', `${known}, and ${holding.length} columns hold values shaped like callsigns`);
   }
-  const only = shaped.at(0);
-  if (titled !== undefined && only?.column !== titled) {
+  const only = holding.at(0);
+  if (titled !== undefined && only !== titled) {
     throw new CallsignColumnUndetermined(
       'none',
       `the column titled as the callsign column holds values shaped like callsigns in 0 of ${records.length} records` +
@@ -115,11 +147,12 @@ export function resolveCallsignColumn(
   if (only === undefined) {
     throw new CallsignColumnUndetermined('none', 'no column has a known title, and none holds values shaped like callsigns');
   }
-  if (only.count < records.length * MINIMUM_SHARE_OF_RECORDS) {
+  const wellFormed = count(only, value => isCallsignShaped(value, reference));
+  if (wellFormed < records.length * MINIMUM_SHARE_OF_RECORDS) {
     throw new CallsignColumnUndetermined(
       'none',
-      `${known}, and the one column holding values shaped like callsigns does so for only ${only.count} of ${records.length} records`,
+      `${known}, and the one column holding values shaped like callsigns holds well-formed ones in only ${wellFormed} of ${records.length} records`,
     );
   }
-  return { column: only.column, identifiedBy: titled === undefined ? 'values' : 'title' };
+  return { column: only, identifiedBy: titled === undefined ? 'values' : 'title' };
 }

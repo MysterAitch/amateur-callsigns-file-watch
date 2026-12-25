@@ -116,7 +116,7 @@ async function processStagedCsv(downloadMetadata: CsvDownloadMetadata | null): P
     logger.warn(`${err.message} The publication is kept and not processed.`);
     keepRefusedPublication(FILES.originalRawCsvFile, err, {
       recordCount: records.length,
-      columnNames: headers,
+      columnNames: publishedHeader,
       sourceUrl: downloadMetadata?.url,
       sourceVersionParam: extractVersionParam(downloadMetadata?.url),
       ofcomReportedUpdate: downloadMetadata?.ofcomReportedLastUpdate,

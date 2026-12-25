@@ -6,7 +6,8 @@ import { comparisonToShow } from '../../ci/publication-comparison.ts';
 import { buildDiffSummary, listArchiveKeys } from '../../shared/archive.ts';
 import { loadJsonFile, type ArchiveMeta } from '../../shared/utils.ts';
 import { assertNonEmpty } from '../../testing/non-vacuity.ts';
-import { CallsignColumnUndetermined, resolveCallsignColumn } from './callsign-column.ts';
+import { CallsignColumnUndetermined, holdsSomethingLikeACallsign, resolveCallsignColumn } from './callsign-column.ts';
+import { loadReferenceData } from './components.ts';
 import { callsignColumnFor, callsignColumnsByTitle } from './normalise.ts';
 
 // The comparison between publications, held to known answers on the archived
@@ -152,12 +153,29 @@ describe('publication comparison - archived publications', { tags: ['data-validi
     // The margin the refusal rests on, held on the files themselves: a second
     // column with ONE callsign-shaped value refuses a publication, and no
     // archived file has one. Each must therefore resolve, and by its title.
+    //
+    // The question asked of the other columns is the looser one, "does this
+    // hold anything like a callsign", and what that looseness costs is counted
+    // here, column by column: every column but the callsign column must stand
+    // at zero. A count above zero names the file and the column.
     const keys = assertNonEmpty(listArchiveKeys().filter(key => fs.existsSync(path.join(REPO_ROOT, 'archive', key, 'raw.csv'))), 'archived raw files');
     expect(keys.length).toBeGreaterThanOrEqual(10);
+    const reference = loadReferenceData();
+    const counted: string[] = [];
     for (const key of keys) {
       const records = rawRecords(key);
-      expect(resolveCallsignColumn(Object.keys(records[0]), records).identifiedBy, key).toBe('title');
+      const headers = Object.keys(records[0]);
+      const resolved = resolveCallsignColumn(headers, records);
+      expect(resolved.identifiedBy, key).toBe('title');
+      const elsewhere = Object.fromEntries(headers
+        .filter(column => column !== resolved.column)
+        .map(column => [column, records.filter(record => holdsSomethingLikeACallsign(record[column] ?? '', reference)).length]));
+      expect(Object.values(elsewhere).length, key).toBeGreaterThan(0);
+      expect(Object.entries(elsewhere).filter(([, n]) => n > 0), key).toEqual([]);
+      const inIt = records.filter(record => holdsSomethingLikeACallsign(record[resolved.column] ?? '', reference)).length;
+      counted.push(`${key}: ${records.length} records; ${inIt} in the callsign column; 0 in each of ${Object.keys(elsewhere).length} other columns`);
     }
+    console.info(`Values holding anything like a callsign, per archived file:\n${counted.join('\n')}`);
   }, 300_000);
 
   it('CallsignColumn_OfEveryArchivedPublication_IsKnownByExactlyOneTitle', async () => {

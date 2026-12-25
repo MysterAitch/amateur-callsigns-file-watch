@@ -65,6 +65,50 @@ describe('finding the callsign column of a publication', { tags: ['unit'] }, () 
     expect(err.message).toMatch(/2 columns hold values shaped like callsigns/);
   });
 
+  // A second column of callsigns that are not written plainly. Each was once
+  // archived as an ordinary publication: the other columns were asked whether
+  // a value IS a well-formed callsign, and none of these is, though every one
+  // plainly holds one. Known answer for each: refused, as two columns.
+  const FOREIGN = ['DL1ABC', 'F4XYZ', 'W1AW', 'EA3BCD', 'VK2DEF', 'JA1GHI', 'ON4JKL', 'PA3MNO'];
+  it.each([
+    ['a portable-style suffix', (i: number): string => `${otherCallsign(i)}/P`],
+    ['brackets round each', (i: number): string => `(${otherCallsign(i)})`],
+    ['literal quote characters', (i: number): string => `"${otherCallsign(i)}"`],
+    ['a list of several', (i: number): string => `${otherCallsign(i)}, ${callsign(i)}`],
+    ['a foreign prefix', (i: number): string => FOREIGN[i]],
+  ])('CallsignColumn_WhenAnotherColumnHoldsCallsignsWith %s_IsRefused', (_shape, previous) => {
+    const err = refusal(file({ Callsign: callsign, 'Previous callsign': previous, Status: status }));
+    expect(err.reason).toBe('several');
+    expect(err.message).toMatch(/2 columns hold values shaped like callsigns/);
+  });
+
+  it.each([
+    ['a portable-style suffix', (i: number): string => `${callsign(i)}/P`],
+    ['brackets round each', (i: number): string => `(${callsign(i)})`],
+    ['a list of several', (i: number): string => `${callsign(i)}, ${otherCallsign(i)}`],
+    ['a foreign prefix', (i: number): string => FOREIGN[i]],
+  ])('CallsignColumn_WhenTheOnlyCandidateHoldsCallsignsWith %s_IsNotTakenForTheCallsignColumn', (_shape, decorated) => {
+    // The looser reading is for noticing a SECOND column. The column records
+    // are matched on must hold well-formed callsigns, titled or not.
+    expect(refusal(file({ Callsign: decorated, Status: status })).reason).toBe('none');
+    expect(refusal(file({ Reference__c: decorated, Status: status })).reason).toBe('none');
+  });
+
+  it('CallsignColumn_WhenTheOtherColumnsHoldWhatTheArchivedFilesHold_IsStillTheTitledOne', () => {
+    // Dates, a licence number, a product, a status, and an empty column: none
+    // is taken to contain a callsign.
+    const records = file({
+      Callsign: callsign,
+      Product__c: product,
+      Status: status,
+      Issued: (i) => `0${i + 1}/02/2020`,
+      Updated: (i) => `2026-12-${10 + i}T09:30:00Z`,
+      Licence: (i) => `1-${1000000 + i}`,
+      Empty: () => '',
+    });
+    expect(resolve(records)).toEqual({ column: 'Callsign', identifiedBy: 'title' });
+  });
+
   it('CallsignColumn_WhenTheTitledColumnHoldsSomethingElseAndAnotherHoldsTheCallsigns_IsRefused', () => {
     // A title is the publisher's claim about a column, and the values are what
     // records are matched on. Trusting the title here reported 1 added and 4
