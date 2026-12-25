@@ -109,7 +109,7 @@ describe('Published data tiers', { tags: ['unit', 'data-validity'] }, () => {
       const cohort = db.prepare(`SELECT COUNT(*) AS c FROM register_history rh JOIN ref_forbidden_suffixes f ON f.suffix = rh.suffix WHERE rh.dataset = '2026-06-23'`).get() as { c: number | bigint };
       expect(Number(cohort.c)).toBe(2830);
       // G0TQK's encoding-damaged twin lives in the register lane (the
-      // 2022 publication carries G0TQK + G0TQK�) - cleaned unifies
+      // 2022 publication carries G0TQK + G0TQK followed by U+FFFD) - cleaned unifies
       // them for longitudinal joins.
       const rhTwins = db.prepare("SELECT COUNT(DISTINCT callsign) AS c FROM register_history WHERE cleaned = 'G0TQK'").get() as { c: number | bigint };
       expect(Number(rhTwins.c)).toBeGreaterThanOrEqual(2);

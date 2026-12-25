@@ -159,11 +159,11 @@ function renderCleanedCallsign(cleaned, callsignPage) {
 function describeDiff(raw) {
   const notes = [];
   if (/ /.test(raw)) notes.push('non-breaking space');
-  if (/�/.test(raw)) notes.push('replacement character (encoding failure)');
+  if (/\uFFFD/.test(raw)) notes.push('replacement character (encoding failure)');
   else if (/^\s|\s$/.test(raw)) notes.push('leading/trailing whitespace');
   else if (/\S[  ]+\S/.test(raw)) notes.push('space mid-callsign');
   if (raw.toUpperCase() !== raw) notes.push('lowercase letters');
-  if (raw.replace(/[A-Za-z0-9/\s �]/g, '') !== '') notes.push('other non-standard characters');
+  if (raw.replace(/[A-Za-z0-9/\s \uFFFD]/g, '') !== '') notes.push('other non-standard characters');
   return notes.length > 0 ? notes.join('; ') : 'differs after cleaning';
 }
 

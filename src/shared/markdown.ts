@@ -43,7 +43,7 @@ export function mdCode(value: string): string {
   chars.forEach((ch, i) => {
     if (ch === ' ' && i >= lead && i < trail) {
       inner += ch; // an ordinary internal space: keep it readable
-    } else if (ch === '`' || ch === '|' || /[\p{C}\p{Z}�]/u.test(ch)) {
+    } else if (ch === '`' || ch === '|' || /[\p{C}\p{Z}\uFFFD]/u.test(ch)) {
       inner += codepointMarker(ch);
     } else {
       inner += ch;
