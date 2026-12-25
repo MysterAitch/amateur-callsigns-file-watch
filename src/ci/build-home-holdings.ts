@@ -134,11 +134,25 @@ export interface HoldingMilestone {
   series?: string;
 }
 
+// How many dated files came by one route, and the years they span. Both routes
+// are always present, in a fixed order, so a page can draw a row for each
+// without deciding what a missing one means; a route with no dated file says
+// zero and names no years.
+export interface HoldingLane {
+  lane: 'open-data' | 'foi';
+  count: number;
+  firstYear: number | null;
+  lastYear: number | null;
+}
+
 export interface HomeHoldings {
   schemaVersion: 1;
   generator: string;
   // Publications held — the derived figure that retires the hand-authored count.
   count: number;
+  // The same files by the route they came by. The counts add up to `count`:
+  // both are over the dated publications, so an undated file is in neither.
+  lanes: HoldingLane[];
   // Span endpoints of the held run (the dense assertion-time axis), by year.
   heldStartYear: number | null;
   latestYear: number | null;
@@ -311,6 +325,23 @@ export function latestRegister(datasets: readonly ManifestDataset[]): { vintage:
   return newest === null || newest.vintage === null ? null : { vintage: newest.vintage, records: recordsInFile(newest) };
 }
 
+const LANES: ReadonlyArray<HoldingLane['lane']> = ['open-data', 'foi'];
+
+export function holdingsLanes(datasets: readonly ManifestDataset[]): HoldingLane[] {
+  return LANES.map((lane): HoldingLane => {
+    const years = datasets
+      .filter(d => d.lane === lane && typeof d.vintage === 'string' && d.vintage !== '')
+      .map(d => yearOf(d.vintage));
+    const known = years.filter((y): y is number => y !== null);
+    return {
+      lane,
+      count: years.length,
+      firstYear: known.length > 0 ? Math.min(...known) : null,
+      lastYear: known.length > 0 ? Math.max(...known) : null,
+    };
+  });
+}
+
 export function homeHoldings(datasets: readonly ManifestDataset[], prefixRows: readonly PrefixIntroRow[]): HomeHoldings {
   const publications = holdingsPublications(datasets);
   const years = publications
@@ -327,6 +358,7 @@ export function homeHoldings(datasets: readonly ManifestDataset[], prefixRows: r
     schemaVersion: 1,
     generator: GENERATOR,
     count: publications.length,
+    lanes: holdingsLanes(datasets),
     heldStartYear,
     latestYear,
     latestDateIso,
