@@ -242,6 +242,33 @@ describe('home holdings — assembly', { tags: ['unit'] }, () => {
     expect(h.latestDateIso).toBe('2026-06-23');
   });
 
+  it('HomeHoldings_FilesFromBothRoutes_AreCountedPerRouteWithTheYearsEachSpans', () => {
+    // The fixture: three dated published lists (2017, 2019, 2026), one dated
+    // FOI release (2013), and one undated FOI note that is in no count.
+    const h = homeHoldings(DATASETS, PREFIX_ROWS);
+    expect(h.lanes).toEqual([
+      { lane: 'open-data', count: 3, firstYear: 2017, lastYear: 2026 },
+      { lane: 'foi', count: 1, firstYear: 2013, lastYear: 2013 },
+    ]);
+  });
+
+  it('HomeHoldings_CountedPerRoute_AddUpToTheTotalThePageStates', () => {
+    const h = homeHoldings(DATASETS, PREFIX_ROWS);
+    expect(h.lanes.reduce((sum, l) => sum + l.count, 0)).toBe(h.count);
+  });
+
+  it('HomeHoldings_WhenARouteHasNoDatedFile_SaysNoneAndGuessesNoYears', () => {
+    const onlyPublished = DATASETS.filter(d => d.lane === 'open-data');
+    expect(homeHoldings(onlyPublished, PREFIX_ROWS).lanes).toEqual([
+      { lane: 'open-data', count: 3, firstYear: 2017, lastYear: 2026 },
+      { lane: 'foi', count: 0, firstYear: null, lastYear: null },
+    ]);
+    expect(homeHoldings([], PREFIX_ROWS).lanes).toEqual([
+      { lane: 'open-data', count: 0, firstYear: null, lastYear: null },
+      { lane: 'foi', count: 0, firstYear: null, lastYear: null },
+    ]);
+  });
+
   it('HomeHoldings_HonestYearGap_LeavesTheEmptyYearUnfilled', () => {
     const h = homeHoldings(DATASETS, PREFIX_ROWS);
     const years = new Set(h.publications.map(p => p.vintage.slice(0, 4)));

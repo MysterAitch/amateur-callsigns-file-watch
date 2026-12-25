@@ -1132,9 +1132,9 @@ jobs:
       # Runs after the holdings manifest and OUTSIDE the golden-master closure.
       - name: Stamp the dated-fact chip
         run: node src/ci/build-v1-chip.ts _site
-      # Home page no-script baseline: write the "at a glance" and "from the
-      # record" sections into the served index.html from the holdings manifest
-      # just built, through the same mount functions the page's script uses.
+      # Home page no-script baseline: write the files section into the served
+      # index.html from the holdings manifest just built, through the same
+      # mount function the page's script uses.
       # When it refuses to stamp: staticHomeModel in that file. Runs outside the
       # golden-master closure, as the chip stamp does.
       - name: Stamp the home page's no-script baseline

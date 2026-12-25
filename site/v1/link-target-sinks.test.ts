@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { JSDOM } from 'jsdom';
-import { defaultHomeModel, enhanceHomeModel, parseHoldings, renderHomeSections } from './home-sections.js';
+import { defaultHomeModel, enhanceHomeModel, parseHoldings, renderHomeSections, HOME_SECTION_ORDER, HOME_SECTION_REGISTRY } from './home-sections.js';
 import { passesSchemeAllowlist } from './safe-url.js';
 import { LINK_TARGET_CORPUS, MARKUP_SPELT_CORPUS } from '../../src/testing/link-target-corpus.ts';
 import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
@@ -186,9 +186,13 @@ function targetsOf(root: ParentNode): string[] {
   return targets;
 }
 
+// Everything the home module can render: the sections on the page, then the
+// registered sections that are on no page, so a link target built by any of
+// its code is in front of these tests whether or not a page asks for it today.
 function renderedHome(model: ReturnType<typeof defaultHomeModel>): HTMLElement {
   const root = document.createElement('div');
   renderHomeSections(root, model);
+  renderHomeSections(root, model, Object.keys(HOME_SECTION_REGISTRY).filter(id => !HOME_SECTION_ORDER.includes(id)));
   return root;
 }
 
@@ -196,7 +200,6 @@ function renderedHome(model: ReturnType<typeof defaultHomeModel>): HTMLElement {
 const HOME_TARGETS = [
   'action=callsign.html',
   'href=callsign.html',
-  'href=callsign.html?c=M7TEE',
   'href=how-to-get-the-raw-data.html',
 ];
 
@@ -227,6 +230,7 @@ describe('v1 home page - what can reach a link target', { tags: ['ui'] }, () => 
           { vintage: value, kind: value, letter: value, title: value, rows: 1, latest: false },
           { vintage: '2026-06-23', kind: 'register-snapshot', letter: value, title: value, rows: 2, latest: true },
         ],
+        lanes: [{ lane: 'open-data', count: 1, firstYear: 2013, lastYear: 2026 }, { lane: 'foi', count: 1, firstYear: 2026, lastYear: 2026 }],
         milestones: [
           { start: value, end: value, range: true, label: value, citation: value, series: value },
           { start: '2018-10', end: '2018-10', range: false, label: value, citation: value, series: value },
@@ -234,7 +238,12 @@ describe('v1 home page - what can reach a link target', { tags: ['ui'] }, () => 
       });
       if (holdings === null) continue;
       parsedManifests += 1;
-      const targets = targetsOf(renderedHome(enhanceHomeModel(defaultHomeModel(), holdings)));
+      const home = renderedHome(enhanceHomeModel(defaultHomeModel(), holdings));
+      // The hostile value did reach the page, as the register's date stated
+      // as written in the words of a sentence.
+      expect(home.querySelector('.files-newest')?.textContent, name).toContain(value);
+      expect(home.querySelectorAll('.files-newest *'), name).toHaveLength(0);
+      const targets = targetsOf(home);
       expect(targets.filter(target => !HOME_TARGETS.includes(target)), name).toEqual([]);
     }
     expect(parsedManifests).toBeGreaterThan(0);

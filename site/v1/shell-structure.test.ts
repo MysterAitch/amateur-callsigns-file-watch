@@ -294,7 +294,7 @@ describe('v1 shell - headings on every page', { tags: ['ui'] }, () => {
     const root = document.createElement('div');
     document.body.appendChild(root);
     renderHomeSections(root, defaultHomeModel());
-    assertNonEmpty([...root.querySelectorAll('.lbl')], 'home section labels');
+    assertNonEmpty([...root.querySelectorAll('h2')], 'home section headings');
     expect(outlineFaults(root, { h1: 1 })).toEqual([]);
   });
 

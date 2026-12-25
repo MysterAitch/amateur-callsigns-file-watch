@@ -3,27 +3,21 @@
 /**
  * Static no-script baseline for the v1 HOME page (ADR 0022).
  *
- * The home page's "record at a glance" and "from the record" sections state
- * figures that change with every publication: how many publications are held,
- * the newest register's callsign total, and the newest snapshot's date. The
- * page's script redraws them from the holdings manifest, but the markup a
- * crawler, a web archive or a reader without scripts receives was written by
- * hand, and after the 22 September 2026 publication it went on saying 158,318
- * callsigns and naming 23 June 2026 as the newest publication held.
+ * The home page's files section states figures that change with every
+ * publication: how many files are held by each route, over which years, and
+ * the newest list's callsign total. The page's script redraws them from the
+ * holdings manifest, but the markup a crawler, a web archive or a reader
+ * without scripts receives was once written by hand, and after the 22
+ * September 2026 publication it went on saying 158,318 callsigns and naming 23
+ * June 2026 as the newest publication held.
  *
- * This step writes those two sections into the served index.html from the same
- * manifest (holdings.json) and the same mount functions the script uses
+ * This step writes that section into the served index.html from the same
+ * manifest (holdings.json) and the same mount function the script uses
  * (site/v1/home-sections.js), so the baseline cannot say anything the script
  * would not. It runs after build-home-holdings.ts, outside the golden-master
  * closure, as the chip and history stamps do.
  *
  * WHAT IT REFUSES is stated once, at staticHomeModel below, where it is enforced.
- *
- * WHAT IT LEAVES OUT. The per-publication marks and the milestone caption are
- * not stamped: the caption's previous and next controls do nothing without a
- * script, so the baseline keeps the axis and the figures and says the marks
- * appear when the script runs (the dial's own note). Stamping the full render was
- * considered and rejected for that reason.
  *
  * DETERMINISM. The output is a pure function of the manifest; stamping twice
  * from one manifest gives the same bytes.
@@ -41,7 +35,8 @@ import { serialise, setBuildDocument, renderDocument } from '../../site/v1/el.js
 import {
   defaultHomeModel,
   enhanceHomeModel,
-  newestReading,
+  humaniseIsoDate,
+  humaniseIsoMonth,
   parseHoldings,
   HOME_SECTION_REGISTRY,
   MANIFEST_DERIVED_SECTIONS,
@@ -67,34 +62,39 @@ export const STAMPED_HOME_SECTIONS: readonly string[] = MANIFEST_DERIVED_SECTION
 
 /**
  * The model the baseline is stamped from: the script's enhancement of its
- * defaults by the manifest (enhanceHomeModel), with the marks left out.
+ * defaults by the manifest (enhanceHomeModel).
  *
  * THE REFUSAL RULE (the one statement of it; other files point here). Where the
- * manifest leaves a figure to enhanceHomeModel's fallback, the script shows its
- * hand-written default for that figure. That is tolerable for a page the script
- * then replaces, and not for a baseline with no script behind it, so the build
- * fails instead of stamping it. Each check asks the same question the fallback
- * does, never a stricter or looser one of its own:
- *   - no register snapshot named: the callsign total would be the default;
- *   - newestReading null: the newest date cannot be stated at any precision
- *     (a month-only or year-only date CAN be, and is stamped as such);
- *   - no held-run years: the span would be the default.
- * The one figure the manifest never carries is the 1903 history horizon, a
- * cited constant pinned to its report by site/v1/sections.test.ts.
+ * manifest cannot supply part of the files section, the script draws the
+ * section without that part: no table where the files are not counted by
+ * route, no newest-list line where no register is named. That is tolerable for
+ * a reader holding an older cached manifest, and not for the baseline the
+ * build itself writes - a served page silently missing its table is a lesser
+ * page nobody was told about, and the build that wrote the manifest is the
+ * place that can still say why. Each check asks the question the section's own
+ * fallback asks, never a stricter or looser one:
+ *   - no register snapshot named: there is no newest list to state;
+ *   - the register's date cannot be put in words to the day or the month: the
+ *     page would state it as written, whatever it was;
+ *   - files not counted by route: there is no table to draw.
+ * One refusal was retired with the sections it guarded (a held run with no
+ * years): the page no longer states a span of its own, and a gate left asking
+ * a question its page does not is a build that fails for nothing a reader
+ * would see.
  */
 export function staticHomeModel(holdings: HomeHoldings, where: string): HomeModel {
   if (holdings.latestRegister === null || holdings.latestRegister === undefined) {
-    throw new Error(`build-v1-home-static: ${where} names no register snapshot, so the page would keep its hand-written callsign total - refusing to stamp it`);
+    throw new Error(`build-v1-home-static: ${where} names no register snapshot, so the page could not state its newest list - refusing to stamp it`);
   }
-  if (newestReading(holdings) === null) {
-    const newest = holdings.latestDateIso ?? holdings.publications.map(p => p.vintage).sort().at(-1) ?? '(no publications)';
-    throw new Error(`build-v1-home-static: ${where} gives the newest publication a date the page cannot state (${newest}), so the page would keep its hand-written snapshot date - refusing to stamp it`);
-  }
-  if (holdings.heldStartYear === null || holdings.latestYear === null) {
-    throw new Error(`build-v1-home-static: ${where} gives the held run no years, so the page would keep its hand-written span - refusing to stamp it`);
+  const registerDate = holdings.latestRegister.vintage;
+  if (humaniseIsoDate(registerDate) === null && humaniseIsoMonth(registerDate) === null) {
+    throw new Error(`build-v1-home-static: ${where} dates its newest register "${registerDate}", which the page cannot put in words - refusing to stamp it as written`);
   }
   const model = enhanceHomeModel(defaultHomeModel(), holdings);
-  return { ...model, span: { ...model.span, publications: [], milestones: [] } };
+  if (model.files.lanes === null) {
+    throw new Error(`build-v1-home-static: ${where} does not count the files by the route they came by, so the page would be served without its table of files - refusing to stamp it`);
+  }
+  return model;
 }
 
 /** One home section rendered by the script's own mount, serialised, and proven to reparse to the same tree. */
@@ -142,11 +142,11 @@ export function buildV1HomeStatic(siteRoot: string): { sections: string[]; newes
     html = stamped.html;
   }
   fs.writeFileSync(target, html);
-  return { sections: [...STAMPED_HOME_SECTIONS], newest: model.span.latestLabel };
+  return { sections: [...STAMPED_HOME_SECTIONS], newest: model.files.newest?.date ?? '(none named)' };
 }
 
 if (import.meta.main) {
   const siteRoot = process.argv.slice(2).filter(a => a.trim().length > 0)[0] ?? '_site';
   const { sections, newest } = buildV1HomeStatic(siteRoot);
-  console.log(`stamped the home page's no-script baseline, newest publication ${newest}: ${sections.join(', ')}`);
+  console.log(`stamped the home page's no-script baseline, newest list ${newest}: ${sections.join(', ')}`);
 }

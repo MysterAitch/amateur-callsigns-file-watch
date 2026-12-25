@@ -7,12 +7,10 @@
 //
 // A second layer of enhancement fetches the build-derived holdings manifest
 // (holdings.json, root-served so the v1 surface stays self-contained) and
-// re-mounts the sections whose content it changes: "the record at a glance",
-// with the real per-publication marks and the cited register-history
-// milestones, and "from the record", whose leading fact names the newest
-// register. Until then, and for good if the manifest cannot be read, those two
-// sections stay as the deploy stamped them from the same manifest
-// (renderHomeOverBaseline), so a failed fetch never shows hand-written figures.
+// re-mounts the section whose content it changes: the files held. Until then,
+// and for good if the manifest cannot be read, that section stays as the
+// deploy stamped it from the same manifest (renderHomeOverBaseline), so a
+// failed fetch never shows hand-written figures.
 
 import { renderSiteBar, renderFooter, mountInto } from './shell.js';
 import { renderHomeOverBaseline, defaultHomeModel, enhanceHomeModel, parseHoldings, remountManifestSections } from './home-sections.js';
@@ -30,7 +28,7 @@ async function enhanceFromHoldings(root) {
     if (holdings === null) return;
     remountManifestSections(root, enhanceHomeModel(defaultHomeModel(), holdings));
   } catch {
-    // The stamped sections stand; the marks are a bonus, not load-bearing.
+    // The stamped section stands.
   }
 }
 

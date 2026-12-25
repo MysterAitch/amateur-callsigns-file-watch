@@ -118,6 +118,23 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
   color:var(--panel);background:var(--ink);border:1px solid var(--ink);border-radius:0;padding:14px 24px}
 .lk-go:hover{background:var(--muted);border-color:var(--muted)}
 .lk-hint{margin:12px 0 0;font-size:14px;color:var(--muted)}
+.hero-note{margin:24px 0 0;font-size:14px;color:var(--muted)}
+
+/* ---- the front page: the lookup beside the files held ----
+   Two columns that wrap to one when the files column cannot keep its minimum
+   beside the lookup, so no width is named at which the page changes. */
+[data-page="home"] #sections{display:flex;flex-wrap:wrap;gap:0 48px;align-items:flex-start}
+[data-section="lookup-hero"]{flex:3 1 480px;min-width:0}
+[data-section="files"]{flex:2 1 320px;min-width:0;margin-top:56px}
+[data-section="files"] h2{margin:0 0 12px;font-size:20px;font-weight:600;line-height:1.3;color:var(--ink)}
+[data-section="files"] p{margin:12px 0 0}
+.files-table{border:0;background:none;font-size:16px}
+.files-table thead th{font-family:var(--sans);font-size:14px;letter-spacing:0;text-transform:none;
+  background:none;padding:8px 16px 8px 0;border-bottom:1px solid var(--ink)}
+.files-table tbody td{padding:8px 16px 8px 0;border-bottom:1px solid var(--line)}
+.files-table tbody tr:last-child td{border-bottom:1px solid var(--line)}
+.files-table tbody tr:hover td{background:none}
+.files-table th:last-child,.files-table td:last-child{padding-right:0;white-space:nowrap}
 
 /* ---- the line under the lookup that says what the values are ---- */
 .trust{display:flex;gap:.7rem;align-items:flex-start;margin:24px 0 0;
