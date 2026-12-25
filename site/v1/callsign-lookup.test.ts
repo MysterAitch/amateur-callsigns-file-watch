@@ -499,8 +499,8 @@ describe('Callsign page: a status against the newest register snapshot held', { 
     expect(render(CURRENT, ARCHIVE, 'G3UO').querySelector('.scale .ev.state .cap')?.textContent ?? '').toContain('current state');
   });
 
-  // The terminus, its rail entry and its legend sample are marked together, so
-  // the stylesheet can draw all three apart from a current state.
+  // The terminus and its legend sample are marked together, so the stylesheet
+  // can draw both apart from a current state.
   for (const [name, record, newest, marked] of [
     ['StatusOnlyFromAnOldRegister', STALE, NEWEST, true],
     ['HoldingsCouldNotBeRead', CURRENT, null, true],
@@ -508,7 +508,7 @@ describe('Callsign page: a status against the newest register snapshot held', { 
   ] as const) {
     it(`StateMarks_${name}_${marked ? 'AreAllMarkedLastRecorded' : 'AreNoneMarkedLastRecorded'}`, () => {
       const root = render(record, ARCHIVE, 'G3UO', newest);
-      const marks = ['.scale .ev.state', '.tl.state', '.dial-legend .dl-mk.state'].map((sel) => root.querySelector(sel));
+      const marks = ['.scale .ev.state', '.dial-legend .dl-mk.state'].map((sel) => root.querySelector(sel));
       expect(marks.every((m) => m !== null)).toBe(true);
       expect(marks.map((m) => m?.getAttribute('data-currency') ?? null)).toEqual(marks.map(() => (marked ? 'last-recorded' : null)));
     });
@@ -533,7 +533,7 @@ describe('Callsign page: structure and wording', { tags: ['ui'] }, () => {
     // label"), not divs given the heading role.
     const root = render(CURRENT_RECORD(), ARCHIVE, 'G3UO');
     const names = [...root.querySelectorAll('h2.lbl')].map((h) => h.getAttribute('aria-label') ?? (h.textContent ?? '').trim());
-    expect(names).toEqual(['the evidence', 'what happened', 'anatomy', 'record fidelity']);
+    expect(names).toEqual(['the evidence', 'Dates', 'anatomy', 'record fidelity']);
     expect(root.querySelectorAll('[role="heading"]')).toHaveLength(0);
   });
 

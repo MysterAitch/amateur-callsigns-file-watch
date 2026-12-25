@@ -472,6 +472,18 @@ export function formatSeriesIntroMonth(ym) {
   return month === undefined ? ym : `${month} ${m[1]}`;
 }
 
+// A yyyy-mm-dd day rendered for readers ('2018-10-18' -> '18 October 2018'),
+// and a yyyy-mm month as its month and year. Anything else - a bare year, a
+// month or day out of range, text - is shown exactly as given, never guessed at.
+/** @param {string} day @returns {string} */
+export function dayInWords(day) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (m === null) return formatSeriesIntroMonth(day);
+  const month = SERIES_INTRO_MONTHS[Number(m[2]) - 1];
+  const date = Number(m[3]);
+  return month === undefined || date < 1 || date > 31 ? day : `${date} ${month} ${m[1]}`;
+}
+
 // A date (YYYY, YYYY-MM or YYYY-MM-DD) as a fractional year, for axis
 // positioning. Non-numeric input yields NaN and is filtered out by the caller.
 /** @param {string} date @returns {number} */
@@ -1505,11 +1517,11 @@ function mountEvidenceDial(host, model) {
 // #726). Dataset names are plain text: the v1 surface links only to itself.
 // The friendly title leads (issue #954); the raw archive key, where carried,
 // rides as a native-tooltip secondary detail rather than the primary label.
-/** @param {AssertedBy[]} assertedBy @returns {HTMLElement} */
-function assertedByFold(assertedBy) {
+/** @param {AssertedBy[]} assertedBy @param {string} [summary] the fold's own words, where the count alone says enough @returns {HTMLElement} */
+function assertedByFold(assertedBy, summary) {
   const details = el('details', { class: 'evt-assert' });
   const n = assertedBy.length;
-  details.appendChild(el('summary', null, `asserted by ${n} publication${n === 1 ? '' : 's'}`));
+  details.appendChild(el('summary', null, summary ?? `asserted by ${n} publication${n === 1 ? '' : 's'}`));
   const ul = el('ul');
   for (const a of assertedBy) {
     const li = el('li');
@@ -1522,88 +1534,66 @@ function assertedByFold(assertedBy) {
   return details;
 }
 
-// The current-state terminus as a rail node: the green .tl.state node the shell
-// styles, carrying the record's latest held status and — like every other rail
-// node — its assertion-time provenance as an expandable fold.
-/** @param {{ label: string, day: string, assertedBy: AssertedBy[], current: boolean }} stateNode @returns {HTMLElement} */
-function stateTerminusRow(stateNode) {
-  const tl = el('div', { class: 'tl state' });
-  markStateCurrency(tl, stateNode.current);
-  const when = el('div', { class: 'when' }, stateNode.day);
-  when.appendChild(el('small', null, 'state'));
-  tl.appendChild(when);
-  const track = el('div', { class: 'track' });
-  track.appendChild(el('div', { class: 'ttl' }, stateNode.label));
-  if (stateNode.assertedBy.length > 0) track.appendChild(assertedByFold(stateNode.assertedBy));
-  tl.appendChild(track);
-  return tl;
+// The cell naming the files that give a date: their count, with the list one
+// click away. A date no file is named for says so rather than showing a gap.
+/** @param {AssertedBy[]} assertedBy @returns {HTMLElement} */
+function filesCell(assertedBy) {
+  const c = V1_COPY.callsign.dates;
+  const td = el('td', { class: 'files' });
+  const n = assertedBy.length;
+  if (n === 0) td.append(c.noFile);
+  else td.appendChild(assertedByFold(assertedBy, n === 1 ? c.oneFile : fillTemplate(c.manyFiles, { count: String(n) })));
+  return td;
 }
 
-// One event as a rail line: its title and, one affordance away, the publications
-// that assert it. Wrapped in .evt so a multi-event day-group card can distinguish
-// its events with a hairline rule between them (issue #921).
-/** @param {DialEvent} ev @returns {HTMLElement} */
-function eventLine(ev) {
-  const line = el('div', { class: ev.disputed === true ? 'evt disputed' : 'evt' });
-  applyKindTint(line, ev.kindId);
-  const ttl = el('div', { class: 'ttl' }, ev.label);
-  // A disputed entry links to the plain-language disagreement narrative, so the
-  // hollow tinted marker and the verbal explanation reinforce (issue #921).
-  if (ev.disputed === true) {
-    ttl.append(' ');
-    ttl.appendChild(link(`#${DISAGREEMENT_ANCHOR_ID}`, V1_COPY.callsign.dial.disputeLink, 'dispute-link'));
+// One row of a dates table: what the date is, the date, and which files give it.
+/** @param {string} what @param {string} day @param {AssertedBy[]} assertedBy @param {string | null} [cls] @returns {HTMLElement} */
+function dateRow(what, day, assertedBy, cls = null) {
+  const tr = el('tr', { class: cls });
+  const th = el('th', null, what);
+  th.setAttribute('scope', 'row');
+  tr.appendChild(th);
+  tr.appendChild(el('td', { class: 'when' }, dayInWords(day)));
+  tr.appendChild(filesCell(assertedBy));
+  return tr;
+}
+
+// A dates table with its three column headings and no rows yet.
+/** @returns {{ table: HTMLElement, body: HTMLElement }} */
+function datesTable() {
+  const c = V1_COPY.callsign.dates;
+  const table = el('table', { class: 'dates-table' });
+  const headRow = el('tr');
+  // The first column needs no drawn heading - each row names itself - but a
+  // screen reader still announces one.
+  const what = el('th', null, el('span', { class: 'visually-hidden' }, c.colWhat));
+  what.setAttribute('scope', 'col');
+  headRow.appendChild(what);
+  for (const heading of [c.colDate, c.colFiles]) {
+    const th = el('th', null, heading);
+    th.setAttribute('scope', 'col');
+    headRow.appendChild(th);
   }
-  line.appendChild(ttl);
-  if (ev.assertedBy.length > 0) line.appendChild(assertedByFold(ev.assertedBy));
-  return line;
+  table.appendChild(el('thead', null, headRow));
+  const body = el('tbody');
+  table.appendChild(body);
+  return { table, body };
 }
 
-// A day-group as the plain grouped card: one dated node, each same-day event
-// distinguished within it (issue #921). A lone event carries no inner rule.
-/** @param {{ day: string, events: DialEvent[] }} group @returns {HTMLElement} */
-function plainGroupRow(group) {
-  const tl = el('div', { class: group.events.length > 1 ? 'tl grouped' : 'tl' });
-  const when = el('div', { class: 'when' }, group.day);
-  when.appendChild(el('small', null, 'event'));
-  tl.appendChild(when);
-  const track = el('div', { class: 'track' });
-  for (const ev of group.events) track.appendChild(eventLine(ev));
-  tl.appendChild(track);
-  return tl;
-}
-
-// A day-group as the agreeing-origin semantic row (issue #921): the told-story
-// form for the common case where a licence's issue, original-start and
-// version-start dates coincide. One "Licence origin" title with an equivalence
-// mark and record-scoped coincidence prose, the constituent kinds listed
-// beneath — each still carrying its own assertion-provenance fold.
-/** @param {{ day: string, events: DialEvent[] }} group @returns {HTMLElement} */
-function originGroupRow(group) {
-  const tl = el('div', { class: 'tl origin' });
-  const when = el('div', { class: 'when' }, group.day);
-  when.appendChild(el('small', null, 'origin'));
-  tl.appendChild(when);
-  const track = el('div', { class: 'track' });
-  const ttl = el('div', { class: 'ttl' });
-  ttl.append(`${V1_COPY.callsign.dial.originSemantic.title} `);
-  ttl.appendChild(el('span', { class: 'eqmark' }, V1_COPY.callsign.dial.originSemantic.equiv));
-  track.appendChild(ttl);
-  track.appendChild(el('p', { class: 'dsc' }, V1_COPY.callsign.dial.originSemantic.coincide));
-  // The origin constituents first, then any other same-day event, so the story
-  // leads with the three kinds it coalesces.
-  const origin = group.events.filter((e) => isOriginKind(e.kindId));
-  const others = group.events.filter((e) => !isOriginKind(e.kindId));
-  for (const ev of [...origin, ...others]) track.appendChild(eventLine(ev));
-  // An attested, sourced caveat on how the original-start date is read (issue
-  // #921), folded so it supports the story without crowding it.
-  const note = el('details', { class: 'fold origin-note' });
-  note.appendChild(el('summary', null, V1_COPY.callsign.dial.originSemantic.interpretationLabel));
-  const nb = el('div', { class: 'b' });
-  nb.appendChild(el('p', null, V1_COPY.callsign.dial.originSemantic.interpretation));
-  note.appendChild(nb);
-  track.appendChild(note);
-  tl.appendChild(track);
-  return tl;
+// One licensing event as a row, under its plain name where the kind has one
+// and the data's own name where it has not. A date the held files disagree
+// about links to the section that sets the disagreement out.
+/** @param {DialEvent} ev @returns {HTMLElement} */
+function eventRow(ev) {
+  const names = /** @type {Record<string, string>} */ (V1_COPY.callsign.dates.kinds);
+  const name = ev.kindId !== undefined && Object.hasOwn(names, ev.kindId) ? names[ev.kindId] : ev.label;
+  const tr = dateRow(name, ev.day, ev.assertedBy, ev.disputed === true ? 'disputed' : null);
+  if (ev.disputed === true) {
+    const th = /** @type {HTMLElement} */ (tr.firstElementChild);
+    th.append(' ');
+    th.appendChild(link(`#${DISAGREEMENT_ANCHOR_ID}`, V1_COPY.callsign.dial.disputeLink, 'dispute-link'));
+  }
+  return tr;
 }
 
 // The link-out to the deeper event-time surfaces (issue #932): the same
@@ -1622,79 +1612,61 @@ function eventTimelineMore() {
 
 /** @param {HTMLElement} host @param {CallsignModel} model */
 function mountEventTimeline(host, model) {
-  const surface = el('section', { class: 'surface' });
-  const lbl = sectionLabel(V1_COPY.callsign.eventTimelineLabel);
-  // The axis chip is a visual tag, not part of the heading's name.
-  lbl.setAttribute('aria-label', V1_COPY.callsign.eventTimelineLabel);
-  lbl.appendChild(el('span', { class: 'ax' }, 'event-time'));
-  surface.appendChild(lbl);
-  surface.appendChild(el('p', { class: 'note' }, V1_COPY.callsign.eventTimelineLead));
+  const c = V1_COPY.callsign.dates;
+  const surface = el('section', { class: 'surface cs-dates' });
+  surface.appendChild(sectionLabel(V1_COPY.callsign.eventTimelineLabel));
 
-  // Expand within-kind disagreements into a rail entry per distinct claim (issue
-  // #921), so the fallback grouped cards show every camp, not just the earliest.
+  // A date the held files disagree about gets a row per distinct claim (issue
+  // #921), so every camp is shown, not just the earliest.
   const events = expandDisputedEvents(model.dial.events, model.dial.disagreements);
   const hasEvents = events.length > 0;
   const hasBookkeeping = model.dial.bookkeeping.length > 0;
-  // The current-state terminus is a STATE claim, not an event, so it renders
-  // whenever a status is held — independent of event/bookkeeping evidence,
-  // mirroring the dial. When there is no event-time evidence the non-observation
-  // copy still holds (it speaks to events, which are genuinely absent); the
-  // terminus renders beside it rather than instead of it, so the two never
-  // contradict and the dial never shows a terminus the rail omits.
-  const stateNode = currentStateNode(model);
 
-  if (!hasEvents && !hasBookkeeping) {
-    surface.appendChild(el('p', { class: 'note muted' }, V1_COPY.callsign.dial.noEvidence));
-    if (stateNode !== null) {
-      const tlWrap = el('div', { class: 'timeline' });
-      tlWrap.appendChild(stateTerminusRow(stateNode));
-      surface.appendChild(tlWrap);
-    }
-    surface.appendChild(eventTimelineMore());
-    host.appendChild(surface);
-    return;
+  if (!hasEvents && !hasBookkeeping) surface.appendChild(el('p', { class: 'note muted' }, V1_COPY.callsign.dial.noEvidence));
+
+  // The status has no row here. Its date is the date of the file that gives
+  // it, and beside a status in a table of dates that read as the day the
+  // callsign was allocated. The status and its file are stated at the top of
+  // the page; this table holds only dates the files give for events.
+  if (hasEvents) {
+    const { table, body } = datesTable();
+    for (const ev of events) body.appendChild(eventRow(ev));
+    surface.appendChild(table);
   }
 
-  if (hasEvents || stateNode !== null) {
-    const tlWrap = el('div', { class: 'timeline' });
-    // Co-dated events group under one dated node, so the rail reads as the dial
-    // does — one card per day — rather than as near-identical repeated rows. The
-    // agreeing origin triple tells its own "licence origin" story; every other
-    // day renders the plain grouped card with its events distinguished within.
-    const groups = groupEventsByDay(events);
-    for (const group of groups) {
-      tlWrap.appendChild(isAgreeingOriginGroup(group, groups, model.dial.disagreements, model.seriesIntro)
-        ? originGroupRow(group)
-        : plainGroupRow(group));
-    }
-    // The current-state terminus closes the rail with the record's latest held
-    // status, in the green state node the shell already styles (.tl.state).
-    if (stateNode !== null) tlWrap.appendChild(stateTerminusRow(stateNode));
-    surface.appendChild(tlWrap);
+  // The plain row names leave out a caveat the data's own names carry, so it
+  // is said once here, and only where a start date is shown.
+  if (events.some((e) => e.kindId === 'licence-original-start' || e.kindId === 'licence-version-original-start')) {
+    surface.appendChild(el('p', { class: 'note dates-caveat' }, c.startCaveat));
   }
 
-  // Bookkeeping stamps: system presence, never licensing events. Folded when
-  // dated licensing evidence carries the story; opened when they are the only
-  // dated evidence held (conditional prominence) — the open summary carries the
-  // system-presence framing, so no separate lead paragraph repeats it.
+  // The common case where a licence's issue, original-start and version-start
+  // dates fall on one day and no held file disagrees: said once in
+  // record-scoped words that adjudicate nothing, with the attested, sourced
+  // reading of the original-start field one click away (issue #921).
+  const groups = groupEventsByDay(events);
+  if (groups.some((group) => isAgreeingOriginGroup(group, groups, model.dial.disagreements, model.seriesIntro))) {
+    surface.appendChild(el('p', { class: 'note dates-coincide' }, V1_COPY.callsign.dial.originSemantic.coincide));
+    const note = el('details', { class: 'fold origin-note' });
+    note.appendChild(el('summary', null, V1_COPY.callsign.dial.originSemantic.interpretationLabel));
+    const nb = el('div', { class: 'b' });
+    nb.appendChild(el('p', null, V1_COPY.callsign.dial.originSemantic.interpretation));
+    note.appendChild(nb);
+    surface.appendChild(note);
+  }
+
+  // Record-keeping dates: when the publisher's system created or changed the
+  // record, never licensing events. Folded when dated licensing evidence
+  // carries the story; opened when they are the only dated evidence held — the
+  // summary says what they are, so no separate lead paragraph repeats it.
   if (hasBookkeeping) {
     const details = el('details', { class: 'evt-bookkeeping' });
     if (!hasEvents) details.setAttribute('open', '');
     const n = model.dial.bookkeeping.length;
-    details.appendChild(el('summary', null, `record bookkeeping stamps (${n} dated ${n === 1 ? 'line' : 'lines'} – system presence, not licensing events)`));
-    const ul = el('div', { class: 'timeline' });
-    for (const bk of model.dial.bookkeeping) {
-      const tl = el('div', { class: 'tl' });
-      const when = el('div', { class: 'when' }, bk.day);
-      when.appendChild(el('small', null, 'stamp'));
-      tl.appendChild(when);
-      const track = el('div', { class: 'track' });
-      track.appendChild(el('div', { class: 'ttl' }, bk.label));
-      if (bk.assertedBy.length > 0) track.appendChild(assertedByFold(bk.assertedBy));
-      tl.appendChild(track);
-      ul.appendChild(tl);
-    }
-    details.appendChild(ul);
+    details.appendChild(el('summary', null, fillTemplate(n === 1 ? c.bookkeepingOne : c.bookkeepingMany, { count: String(n) })));
+    const { table, body } = datesTable();
+    for (const bk of model.dial.bookkeeping) body.appendChild(dateRow(bk.label, bk.day, bk.assertedBy));
+    details.appendChild(table);
     surface.appendChild(details);
   }
 

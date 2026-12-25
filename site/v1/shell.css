@@ -356,6 +356,27 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .cs-answer[data-current]{color:var(--ink)}
 /* The currency and "you entered" notes beneath the answer. */
 .cshead .note{margin-top:.75rem}
+/* The dates table: what the date is, the date, and the files that give it.
+   Borrows the files page's plain rows; the list of files opens in its cell. */
+.dates-table{width:100%;border:0;border-collapse:collapse;background:none;font-size:16px;margin:12px 0 0}
+.dates-table thead th{font-family:var(--sans);font-size:14px;font-weight:400;letter-spacing:0;text-transform:none;text-align:left;
+  color:var(--muted);background:none;padding:0 16px 8px 0;border-bottom:1px solid var(--ink)}
+.dates-table tbody th,.dates-table tbody td{font-family:var(--sans);font-size:16px;font-weight:400;text-align:left;vertical-align:top;
+  color:var(--ink);background:none;padding:8px 16px 8px 0;border:0;border-bottom:1px solid var(--line)}
+.dates-table tbody tr:last-child td{border-bottom:1px solid var(--line)}
+.dates-table tbody tr:hover td{background:none}
+.dates-table td.when{white-space:nowrap;font-variant-numeric:tabular-nums}
+.dates-table th:last-child,.dates-table td:last-child{padding-right:0}
+.dates-table .evt-assert>summary{cursor:pointer}
+.dates-table .evt-assert ul{margin:6px 0 0;padding-left:18px;font-size:14px;color:var(--ink-2)}
+.dates-table .dispute-link{font-size:14px;white-space:nowrap}
+.cs-dates .evt-bookkeeping{margin-top:16px}
+@media(max-width:560px){
+  .dates-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .dates-table tbody tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}
+  .dates-table tbody th,.dates-table tbody td{display:block;padding:0;border:0}
+  .dates-table tbody th{font-weight:600}
+}
 /* A lookup that found nothing puts its explanation straight under the heading. */
 .cshead .callout{margin-top:16px}
 @media(max-width:560px){.cshead h1{font-size:28px}.cs-answer{font-size:20px}}
