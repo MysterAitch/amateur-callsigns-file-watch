@@ -364,7 +364,7 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .notes .n b{color:var(--ink);font-family:var(--mono);font-size:.85rem;letter-spacing:.03em;text-transform:uppercase;font-weight:600}
 
 /* ============================================================
-   THE BITEMPORAL DIAL — event scale primary (upper, teal),
+   THE BITEMPORAL DIAL — event scale primary (upper, ink),
    assertion scale calibration (lower, grey). Ported from
    green-field mockup D into B-light tokens (issue #921).
    ============================================================ */
@@ -421,7 +421,7 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .scale .yr{position:absolute;top:calc(var(--axis-top,136px) + 7px);transform:translateX(-50%);font-family:var(--mono);font-size:11px;color:var(--muted);
   background:var(--bg-2);padding:0 2px;z-index:1}
 .scale .yr::before{content:"";position:absolute;top:-9px;left:50%;width:1px;height:7px;background:var(--line-2)}
-/* event markers point UP from the axis — primary reading, teal. --tier lifts a
+/* event markers point UP from the axis — primary reading, ink. --tier lifts a
    near-dated marker by whole steps; a flat marker carries tier 0. */
 .scale .ev{position:absolute;top:var(--axis-top,136px);--tier:0}
 .scale .ev .stem{position:absolute;bottom:0;left:-1px;width:2px;height:calc(var(--stem-base,34px) + var(--tier) * var(--tier-step));background:var(--signal)}
@@ -449,7 +449,7 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
    (hollow). */
 .scale .ev.state .dot{border-radius:50%;transform:none}
 .scale .ev.state .cap{color:var(--ok)}
-/* Green means current: the status from the newest register snapshot held. A
+/* A filled circle means current: the status from the newest register snapshot held. A
    status recorded only in an older snapshot, or one that could not be checked
    against the newest (data-currency="last-recorded", set by the page script on
    the terminus, its rail entry and its legend sample alike), is drawn neutral
@@ -519,8 +519,8 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 /* Kind tints: a subtle per-kind hue keyed by data-kind, carried on BOTH surfaces
    — a swatch on the dial (stack rows / single caption) and a left accent on the
    rail event line — so a reader can match an event on the dial to its rail entry
-   by tint. Deliberately subordinate to the teal signal and green state grammar:
-   the hues avoid teal and green, and the tint is never the sole discriminator
+   by tint. Deliberately subordinate to the shapes that mark an event and a
+   state, and the tint is never the sole discriminator
    (the event name is always present). */
 [data-kind="licence-issued"]{--kt:#3f4ea3}
 [data-kind="licence-original-start"]{--kt:#7b3f96}
