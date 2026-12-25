@@ -361,12 +361,12 @@ describe('Callsign page: a status against the newest register snapshot held', { 
     expect(m.currency.statusFromNewest).toBe(false);
   });
 
-  it('CallsignModel_NewestPublicationIsATinyPartialRegisterFile_TheWholeRegisterBeforeItKeepsItsDot', () => {
+  it('CallsignModel_NewestPublicationIsATinyPartialRegisterFile_TheWholeRegisterBeforeItStillReadsAsCurrent', () => {
     // The live archive at 2025-06-08: a 1,074-row truncated file four days after a
-    // whole register. The build names the whole one; the callsign keeps its dot.
+    // whole register. The build names the whole one; the callsign still reads as current.
     const archive = manifestOf([dataset(0, '2025-06-04', ['register-snapshot'], 'whole', 157427), dataset(1, '2025-06-08', ['register-snapshot'], 'truncated', 1074)]);
     const root = render({ h: 'O.', l: { d: 0, s: ['O'] } }, archive, 'M7TEE', { vintage: '2025-06-04', records: 157427 });
-    expect(root.querySelector('.status-row .led')).not.toBeNull();
+    expect(root.querySelector('.cs-answer[data-current]')).not.toBeNull();
     expect(fastAnswer(root)).toContain('the newest register snapshot held');
   });
 
@@ -381,10 +381,36 @@ describe('Callsign page: a status against the newest register snapshot held', { 
     expect(modelFor(CURRENT, ARCHIVE, 'G3UO', null).currency).toEqual({ known: false, asOf: '2026-09-22', newest: null, inNewest: false, statusFromNewest: false });
   });
 
-  it('FastAnswer_HoldingsCouldNotBeRead_SaysTheCurrencyWasNotCheckedAndDrawsNoDot', () => {
+  it('FastAnswer_ForACallsignInTheNewestRegister_SaysItsStatusInOnePlainLineUnderTheCallsign', () => {
+    // The answer is a sentence under the callsign, not a grid of labelled
+    // boxes: the status, then the licence where one is recorded.
+    const root = render(CURRENT, ARCHIVE, 'G3UO');
+    const head = root.querySelector('header.cshead');
+    expect(head?.querySelector('h1')?.textContent).toBe('G3UO');
+    expect(head?.firstElementChild?.tagName).toBe('H1');
+    const answer = head?.querySelector('.cs-answer');
+    expect(answer?.textContent).toMatch(/^Allocated\./);
+    expect(answer?.previousElementSibling?.tagName).toBe('H1');
+    expect(head?.querySelector('.status-row')).toBeNull();
+    expect(head?.querySelector('.ey')).toBeNull();
+    expect(head?.textContent?.toLowerCase()).not.toContain('uk amateur register');
+    for (const label of ['status', 'product', 'series']) expect([...(head?.querySelectorAll('.k') ?? [])].map(k => k.textContent)).not.toContain(label);
+  });
+
+  it('FastAnswer_StatusOnlyFromAnOldRegister_DoesNotPresentTheAnswerAsCurrent', () => {
+    // An old status must not look like today's: the line is marked, and the
+    // sentence under it says which register it came from.
+    const root = render(STALE, ARCHIVE, 'G3UO');
+    const answer = root.querySelector('.cs-answer');
+    expect(answer?.textContent).toMatch(/^Allocated\./);
+    expect(answer?.hasAttribute('data-current')).toBe(false);
+    expect(answer?.nextElementSibling?.classList.contains('status-currency')).toBe(true);
+  });
+
+  it('FastAnswer_HoldingsCouldNotBeRead_SaysTheCurrencyWasNotCheckedAndIsNotShownAsCurrent', () => {
     const root = render(CURRENT, ARCHIVE, 'G3UO', null);
     expect(fastAnswer(root)).toContain('Whether that is the newest register snapshot held could not be checked.');
-    expect(root.querySelector('.status-row .led')).toBeNull();
+    expect(root.querySelector('.cs-answer[data-current]')).toBeNull();
     expect(root.querySelector('.dial-legend')?.textContent ?? '').toContain('not checked against the newest register snapshot held');
   });
 
@@ -397,7 +423,7 @@ describe('Callsign page: a status against the newest register snapshot held', { 
     expect(head).toContain('This is the last status recorded for it in a register snapshot held, not a reading of the register today.');
     expect(head).toContain('Absence from one publication is never evidence about the register.');
     for (const word of ['lapsed', 'no longer', 'expired', 'cancelled', 'revoked', 'this mirror holds']) expect(head.toLowerCase()).not.toContain(word);
-    expect(root.querySelector('.status-row .led')).toBeNull();
+    expect(root.querySelector('.cs-answer[data-current]')).toBeNull();
   });
 
   it('FastAnswer_LaterAvailabilityListCarriesItsOwnLetter_CallsTheStatusTheLastOneInARegisterSnapshot', () => {
@@ -413,9 +439,9 @@ describe('Callsign page: a status against the newest register snapshot held', { 
     expect(head).not.toContain('this mirror holds');
   });
 
-  it('FastAnswer_StatusFromTheNewestRegister_KeepsTheDotAndSaysItIsTheNewest', () => {
+  it('FastAnswer_StatusFromTheNewestRegister_IsShownAsCurrentAndSaysItIsTheNewest', () => {
     const root = render(CURRENT, ARCHIVE, 'G3UO');
-    expect(root.querySelector('.status-row .led')).not.toBeNull();
+    expect(root.querySelector('.cs-answer[data-current]')).not.toBeNull();
     expect(fastAnswer(root)).toContain('Status as recorded in Ofcom open data, 2026-09-22, the newest register snapshot held.');
     expect(fastAnswer(root)).not.toContain('Not in the newest');
   });
@@ -424,21 +450,21 @@ describe('Callsign page: a status against the newest register snapshot held', { 
     // G1BWQ's live shape: listed in 2016 with a blank status, absent since.
     const root = render({ h: '-..', l: { d: 0 } }, ARCHIVE, 'G1BWQ');
     const head = fastAnswer(root);
-    expect(head).toContain('(no status recorded)');
+    expect(root.querySelector('.cs-answer')?.textContent).toBe('No status or licence type recorded.');
     expect(head).toContain('Amateur callsign database, 20 September 2016 lists it with no status recorded.');
     expect(head).toContain('Not in the newest register snapshot held, dated 2026-09-22.');
     expect(head).not.toContain('Status as recorded in');
     expect(head).not.toContain('last status');
-    expect(root.querySelector('.status-row .led')).toBeNull();
+    expect(root.querySelector('.cs-answer[data-current]')).toBeNull();
   });
 
-  it('FastAnswer_NewestRegisterListsItWithABlankStatus_SaysSoAndDrawsNoDot', () => {
+  it('FastAnswer_NewestRegisterListsItWithABlankStatus_SaysSoAndIsNotShownAsCurrent', () => {
     // G1RRV's live shape: in the September 2026 register with a blank status.
     const root = render({ h: '.-.', l: { d: 1 } }, ARCHIVE, 'G1RRV');
     const head = fastAnswer(root);
     expect(head).toContain('The newest register snapshot held, Ofcom open data, 2026-09-22, lists it with no status recorded.');
     expect(head).not.toContain('Status as recorded in');
-    expect(root.querySelector('.status-row .led')).toBeNull();
+    expect(root.querySelector('.cs-answer[data-current]')).toBeNull();
   });
 
   it('RecordFidelity_TwoRawRowsCleaningToOneKey_ShowsBothRowsVerbatim', () => {
@@ -449,10 +475,10 @@ describe('Callsign page: a status against the newest register snapshot held', { 
     expect(fidelity).toContain('2#0MVL (no status recorded); 20MVL (Reserved)');
   });
 
-  it('FastAnswer_NoStatusRecordedAnywhere_DrawsNoDot', () => {
+  it('FastAnswer_NoStatusRecordedAnywhere_IsNotShownAsCurrent', () => {
     const archive = manifestOf([dataset(0, '2015-04-16', ['available-pool'], 'pool', 9000), dataset(1, '2026-09-22', ['register-snapshot'], 'r', 163342)]);
     const root = render({ h: 'A.' }, archive, 'C');
-    expect(root.querySelector('.status-row .led')).toBeNull();
+    expect(root.querySelector('.cs-answer[data-current]')).toBeNull();
     expect(root.textContent ?? '').toContain('Not in the newest register snapshot held, dated 2026-09-22.');
   });
 

@@ -1832,16 +1832,19 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(disagree).toContain('earlier vintage');
   });
 
-  it('FastAnswer_ViaRenderingResolution_NamesTheCoreRecordAndAbsentSeriesUsesTheMarker', () => {
+  it('FastAnswer_ViaRenderingResolution_NamesTheCoreRecordAndSaysABlankStatusAndLicenceInWords', () => {
     const root = document.createElement('div');
     const model = cm({ key: 'M7TEE', cleaned: 'MW7TEE', viaRendering: true, series: null, latest: { statuses: [], products: [], types: [], dataset: { title: 't', vintage: null, href: '#' } } });
     CALLSIGN_SECTION_REGISTRY['fast-answer'].mount(root, model);
     // The regional-rendering note names both the typed form and the core record.
     expect(root.textContent).toContain('MW7TEE');
     expect(root.textContent).toContain('M7TEE');
-    // A blank product and an absent series are humanised, never a bare em dash.
-    expect(root.textContent).toContain('no product recorded');
-    expect(root.querySelector('.absent')?.getAttribute('aria-label')).toBe('not recorded');
+    // A blank status and a blank licence are said in words, never left as a
+    // gap or a bare dash. The series is not restated: it opens the callsign.
+    expect(root.querySelector('.cs-answer')?.textContent).toBe('No status or licence type recorded.');
+    expect(root.querySelector('.cs-answer')?.previousElementSibling?.tagName).toBe('H1');
+    expect(root.textContent).not.toContain('—');
+    expect(root.querySelector('.cs-answer')?.hasAttribute('data-current')).toBe(false);
   });
 
   it('RecordFidelity_TwinRowConflict_IsClassifiedButAdjudicatesNothing', () => {

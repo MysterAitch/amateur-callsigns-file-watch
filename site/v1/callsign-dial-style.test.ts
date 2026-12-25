@@ -50,7 +50,7 @@ describe('rules (the stylesheet reader itself)', { tags: ['unit'] }, () => {
   });
 
   it('Rules_ARuleInsideAMediaBlockAndASelectorList_AreBothFound', () => {
-    expect(declarationsFor('.status-row')).toContain('grid-template-columns:1fr');
+    expect(declarationsFor('.anat')).toContain('grid-template-columns:1fr');
     expect(declarationsFor('.tl .track::before')).not.toBe('');
   });
 

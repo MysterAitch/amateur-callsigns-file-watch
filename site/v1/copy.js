@@ -209,7 +209,6 @@ export const V1_COPY = {
   },
 
   callsign: {
-    eyebrow: 'uk amateur register · entry',
     fastAnswerLabel: 'fast answer',
     // Section heading for the signature dial ("The evidence").
     evidenceLabel: 'the evidence',
@@ -401,8 +400,10 @@ export const V1_COPY = {
       noRecord: 'No record for {lookedUp} in any of the publications this mirror holds. Absence here is never evidence about the register – this mirror holds only what has been published or disclosed.',
     },
     // Blank-but-present value wording (never a bare em dash).
+    answerNoStatusOrProduct: 'No status or licence type recorded.',
+    answerNoStatus: 'No status recorded.',
+    answerNoProduct: 'No licence type recorded, as for many allocations.',
     noStatusRecorded: '(no status recorded)',
-    noProductRecorded: '(no product recorded – many legitimate allocations carry a blank product)',
     fidelity: {
       selfConsistent: 'Where a record’s dates and derived series rules agree, nothing is flagged. Values are kept exactly as published.',
       flaggedNotAdjudicated: 'Values are flagged where they look inconsistent with the derived rules; the record adjudicates none of them and picks no winner.',

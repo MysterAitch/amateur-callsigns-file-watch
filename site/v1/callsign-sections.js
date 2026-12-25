@@ -879,18 +879,6 @@ export function currentStateNode(model) {
 // ---------------------------------------------------------------------------
 // Section mounts.
 
-// The shared absent-value marker (issue #826): a middle dot, never a bare em
-// dash, with the accessible label carried on title AND aria-label. Used where a
-// value position carries NO value (distinct from a blank-but-present value,
-// which keeps its own humanised "(no … recorded)" wording).
-/** @param {string} [label] @returns {HTMLElement} */
-function absentMark(label = 'not recorded') {
-  const span = el('span', { class: 'absent' }, '·');
-  span.setAttribute('title', label);
-  span.setAttribute('aria-label', label);
-  return span;
-}
-
 // A sideways scroller takes keyboard focus exactly when it scrolls: without it
 // a keyboard user could never reach the dial's newer end on a phone, and with
 // it at a width where nothing scrolls it would be a tab stop that does nothing.
@@ -1077,63 +1065,48 @@ function currencyNote(model) {
 /** @param {HTMLElement} host @param {CallsignModel} model */
 function mountFastAnswer(host, model) {
   const head = el('header', { class: 'cshead surface' });
-  head.appendChild(el('div', { class: 'ey' }, V1_COPY.callsign.eyebrow));
   // A miss is headed by what was looked up (or, with nothing left to look up,
   // by the input made displayable); a found record by the record's own key.
   const heading = !model.found && model.input != null ? lookupLabel(model.input) : boundedQuery(displayable(model.key)).text;
   head.appendChild(el('h1', null, heading));
-  if (model.input != null) {
-    const inputNote = lookupInputNote(model.input);
-    if (inputNote !== null) head.appendChild(inputNote);
-  }
+  const inputNote = model.input != null ? lookupInputNote(model.input) : null;
   if (!model.found) {
+    if (inputNote !== null) head.appendChild(inputNote);
     appendMiss(head, model);
     host.appendChild(head);
     return;
   }
 
+  // The answer, as a sentence straight under the callsign: the status, then
+  // the licence. A blank status or licence is said in words (many legitimate
+  // allocations carry no licence type), never left as a gap or a dash. The
+  // series is not repeated here: it is the start of the callsign in the
+  // heading above.
+  const statuses = model.latest !== null ? model.latest.statuses : [];
+  const products = model.latest !== null ? model.latest.products : [];
+  const hasStatus = statuses.length > 0;
+  const c = V1_COPY.callsign;
+  const sentence = !hasStatus && products.length === 0
+    ? c.answerNoStatusOrProduct
+    : [hasStatus ? `${statuses.join(' / ')}.` : c.answerNoStatus, products.length > 0 ? `${products.join(' / ')}.` : c.answerNoProduct].join(' ');
+  const answer = el('p', { class: 'cs-answer' }, sentence);
+  // Marked as current only when the status is the newest register snapshot's
+  // own. Unmarked, the line is set quieter: beside a ten-year-old status, a
+  // mark of currency read as the present one.
+  if (model.currency.statusFromNewest && hasStatus) answer.setAttribute('data-current', '');
+  head.appendChild(answer);
+  const currency = currencyNote(model);
+  if (currency !== null) head.appendChild(currency);
+  // What was done to the typed text comes after the answer, not between the
+  // callsign and it.
+  if (inputNote !== null) head.appendChild(inputNote);
   // Regional-rendering note: the typed form resolved to the register's core
   // record, so name which record answered (issue #921 review item 3).
   if (model.viaRendering) {
     const note = el('p', { class: 'note muted' });
-    note.append(V1_COPY.callsign.viaRenderingNote.replace('{cleaned}', model.cleaned).replace('{key}', model.key));
+    note.append(c.viaRenderingNote.replace('{cleaned}', model.cleaned).replace('{key}', model.key));
     head.appendChild(note);
   }
-
-  const row = el('div', { class: 'status-row' });
-  const statusCell = el('div', { class: 'c' });
-  statusCell.appendChild(el('div', { class: 'k' }, 'status'));
-  const statusV = el('div', { class: 'v' });
-  // The green dot marks the newest register snapshot's own status, and only
-  // that: drawn beside a ten-year-old status it read as the present one.
-  if (model.currency.statusFromNewest && model.latest !== null && model.latest.statuses.length > 0) statusV.appendChild(el('span', { class: 'led' }));
-  if (model.latest !== null && model.latest.statuses.length > 0) statusV.append(model.latest.statuses.join(' / '));
-  else statusV.append(V1_COPY.callsign.noStatusRecorded);
-  statusCell.appendChild(statusV);
-  row.appendChild(statusCell);
-
-  const productCell = el('div', { class: 'c' });
-  productCell.appendChild(el('div', { class: 'k' }, 'product'));
-  const productV = el('div', { class: 'v sm' });
-  // A blank-but-present product is humanised (many legitimate allocations carry
-  // a blank product), never a bare em dash.
-  if (model.latest !== null && model.latest.products.length > 0) productV.append(model.latest.products.join(' / '));
-  else productV.append(V1_COPY.callsign.noProductRecorded);
-  productCell.appendChild(productV);
-  row.appendChild(productCell);
-
-  const seriesCell = el('div', { class: 'c' });
-  seriesCell.appendChild(el('div', { class: 'k' }, 'series'));
-  const seriesV = el('div', { class: 'v' });
-  // An unparsed series is an absent VALUE — the middle-dot marker, not '—'.
-  if (model.series !== null) seriesV.append(model.series);
-  else seriesV.appendChild(absentMark());
-  seriesCell.appendChild(seriesV);
-  row.appendChild(seriesCell);
-
-  head.appendChild(row);
-  const currency = currencyNote(model);
-  if (currency !== null) head.appendChild(currency);
   host.appendChild(head);
 }
 

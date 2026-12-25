@@ -160,7 +160,6 @@ export const V1_COPY = {
   },
 
   callsign: {
-    eyebrow: 'uk amateur register · entry',
     fastAnswerLabel: 'fast answer',
     evidenceLabel: 'the evidence',
     evidenceLead: 'One shared year axis. The event readings are the primary scale, above; the publication sightings are the calibration beneath – how the reading was taken. Highlight one clock to read it alone.',
@@ -287,8 +286,10 @@ export const V1_COPY = {
       operatingSuffixTry: 'Look up {base} instead',
       noRecord: 'No record for {lookedUp} in any of the publications this mirror holds. Absence here is never evidence about the register – this mirror holds only what has been published or disclosed.',
     },
+    answerNoStatusOrProduct: 'No status or licence type recorded.',
+    answerNoStatus: 'No status recorded.',
+    answerNoProduct: 'No licence type recorded, as for many allocations.',
     noStatusRecorded: '(no status recorded)',
-    noProductRecorded: '(no product recorded – many legitimate allocations carry a blank product)',
     fidelity: {
       selfConsistent: 'Where a record’s dates and derived series rules agree, nothing is flagged. Values are kept exactly as published.',
       flaggedNotAdjudicated: 'Values are flagged where they look inconsistent with the derived rules; the record adjudicates none of them and picks no winner.',
