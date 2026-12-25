@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
-import { el, serialise } from './el.js';
+import { el, svgEl, serialise } from './el.js';
 
 // The checked-in hostile-string corpus (issue #966; ADR 0022; CONTRIBUTING
 // "Robust, context-aware output encoding"): every entry is pushed through each
@@ -107,6 +107,31 @@ describe('v1 el() hostile-string corpus — parsed-DOM assertions', { tags: ['ui
       // No attribute broke out of the quoted value: exactly the two we set.
       expect(probe?.attributes.length, `${name}: an attribute escaped its quoting`).toBe(2);
       expectInert(doc, `attribute sink: ${name}`);
+    }
+  });
+
+  it('SvgTextSink_EveryCorpusString_RoundTripsAsInertTextInsideTheDrawing', () => {
+    for (const { name, value } of HOSTILE_CORPUS) {
+      const doc = reparse(serialise(el('div', { class: 'probe' }, svgEl('svg', { viewBox: '0 0 1 1' }, svgEl('text', { x: 0, y: 0 }, value)))));
+      const text = doc.querySelector('div.probe > svg > text');
+      expect(text, `${name}: the drawing's text element was lost or moved`).not.toBeNull();
+      expect(text?.textContent, `${name}: text mangled in round-trip`).toBe(value);
+      expect(text?.childElementCount, `${name}: markup was born from text`).toBe(0);
+      // Nothing left the drawing: the probe holds the drawing and nothing else.
+      expect(doc.querySelector('div.probe')?.childNodes.length, `${name}: content escaped the drawing`).toBe(1);
+      expect(doc.body.childNodes.length, `${name}: content escaped the probe`).toBe(1);
+      expectInert(doc, `svg text sink: ${name}`);
+    }
+  });
+
+  it('SvgNameSink_EveryCorpusString_RoundTripsAsTheInertAccessibleName', () => {
+    for (const { name, value } of HOSTILE_CORPUS) {
+      const doc = reparse(serialise(el('div', { class: 'probe' }, svgEl('svg', { viewBox: '0 0 1 1', role: 'img', 'aria-label': value }))));
+      const svg = doc.querySelector('div.probe > svg');
+      expect(svg, `${name}: the drawing was lost`).not.toBeNull();
+      expect(svg?.getAttribute('aria-label'), `${name}: accessible name mangled in round-trip`).toBe(value);
+      expect(svg?.attributes.length, `${name}: an attribute escaped its quoting`).toBe(3);
+      expectInert(doc, `svg name sink: ${name}`);
     }
   });
 

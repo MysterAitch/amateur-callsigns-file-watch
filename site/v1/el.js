@@ -38,9 +38,9 @@
 //   - void elements refuse children, and the serialiser — the platform's own
 //     HTML fragment serialisation via the outerHTML getter, never a hand-rolled
 //     escaper — emits them per spec (`<br>`, no closing tag);
-//   - SVG / MathML foreign content needs its own namespace context
-//     (createElementNS + different serialisation rules) and is refused until
-//     that context exists.
+//   - a DRAWING (SVG) is built in its own context by svgEl(), never by el():
+//     see "The drawing context" below, the one place its rules are stated.
+//     MathML has no context and stays refused.
 //
 // innerHTML / insertAdjacentHTML / outerHTML-as-a-sink / document.write are
 // never used anywhere in the v1 surface; reading outerHTML below is the
@@ -73,11 +73,11 @@ import { passesSchemeAllowlist, neutraliseDisallowedScheme } from './safe-url.js
 // stylesheet), so "strictly guarded" is simply "never built".
 const RAWTEXT_ELEMENTS = new Set(['script', 'style', 'xmp', 'iframe', 'noembed', 'noframes', 'plaintext', 'noscript']);
 
-// Foreign-content roots: they need createElementNS and namespace-aware
-// serialisation (ADR 0022: "SVG / foreign content handled in its own
-// context"). Refused until that context exists, so an SVG built through the
-// HTML path can never serialise under the wrong rules.
-const FOREIGN_CONTENT_ROOTS = new Set(['svg', 'math']);
+// Foreign content with no context of its own here: MathML needs createElementNS
+// and namespace-aware rules, and nothing on the v1 surface uses it. Refused, so
+// it can never be built through the HTML path and serialise under the wrong
+// rules. (SVG has its own context: "The drawing context" below.)
+const FOREIGN_CONTENT_ROOTS = new Set(['math']);
 
 // Elements that redefine the page's trust context: <base> rewrites every
 // relative URL on the page (an href-resolution hijack the URL guard cannot
@@ -117,7 +117,7 @@ const REFUSED_ELEMENT_CATEGORIES = [
   },
   {
     tags: FOREIGN_CONTENT_ROOTS,
-    why: 'foreign content (svg/math) needing namespace-aware serialisation',
+    why: 'foreign content (math) with no namespace context of its own here',
     refusal: (tag) => `<${tag}> is foreign content and needs its own namespace context (createElementNS); not supported by the HTML path`,
   },
   {
@@ -225,6 +225,208 @@ const URL_VALUED_ATTRIBUTES = new Set(['href', 'src', 'cite']);
 // and named in their own error, because a handler smuggled through markup is
 // the classic evasion the allowlist exists to stop.
 const EVENT_HANDLER_NAME = /^on/i;
+
+// ---------------------------------------------------------------------------
+// The drawing context (ADR 0022: "SVG / foreign content handled in its own
+// context"). A drawing is GEOMETRY ONLY, which is what keeps it as safe as the
+// HTML path without that path's machinery:
+//
+//   - elements: the eight below. Nothing that runs script, loads or links to a
+//     resource, animates, holds HTML, or defines something another element
+//     points at by URL (script, style, a, use, image, foreignObject, animate,
+//     set, title, desc, defs, pattern, filter, mask, clipPath, marker);
+//   - attributes: the table below, each with the grammar its value must match.
+//     Coordinates and sizes are plain numbers, `d` and `points` are path data,
+//     and the few keyword attributes list their keywords. Paint (fill, stroke,
+//     dashes) is NOT here: it belongs to the shared stylesheet by class, which
+//     keeps `url(...)` out of a drawing exactly as STYLE_VALUE_PATTERN keeps it
+//     out of a style attribute. No href, no style, no transform, no id, no
+//     event handler, and no name in any namespace;
+//   - text: only inside <text>, and <text> holds text only. Everything else
+//     holds drawing elements only, and the shapes hold nothing;
+//   - placement: <svg> is the one drawing element HTML may hold, and it holds
+//     no <svg> and no HTML. Many HTML start tags inside a drawing make an HTML
+//     parser LEAVE the drawing, and the rest become unknown drawing elements;
+//     either way the tree the reader gets would not be the tree the render
+//     built.
+//
+// Numbers are plain decimals: no exponent, unit, sign prefix or bare point.
+// JavaScript writes a very small number in exponent form (the residue of
+// 0.1 * 3 - 0.3 is one), so a caller rounds a computed coordinate before
+// passing it; an unrounded one fails loud here rather than drawing wrongly.
+//
+// Names here are case-sensitive (viewBox is not viewbox), so this context never
+// lowercases a name before comparing it.
+//
+// As with el(), there are two layers of different depth. svgEl() checks what it
+// is GIVEN: its tag, its attributes, and each direct child's kind and place. It
+// does not look inside a prebuilt child. serialise() checks the whole tree as
+// it STANDS, from the same rules, and is the only layer that does - so a tree
+// mounted in a page and never serialised has had the shallow check alone.
+
+const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+
+const SVG_ROOT = 'svg';
+const SVG_TEXT = 'text';
+// The drawing elements that hold other drawing elements; the rest are shapes.
+const SVG_CONTAINERS = new Set([SVG_ROOT, 'g']);
+
+/**
+ * Every element a drawing may hold. Exported so a test states the membership:
+ * widening it has to be done on purpose.
+ * @type {ReadonlySet<string>}
+ */
+export const SVG_ELEMENTS = new Set([SVG_ROOT, 'g', 'rect', 'line', 'path', 'polyline', 'circle', SVG_TEXT]);
+
+const SVG_NUMBER = /^-?\d+(?:\.\d+)?$/;
+const SVG_KEYWORDS = (/** @type {string[]} */ ...words) => new RegExp(`^(?:${words.join('|')})$`);
+
+// Attribute name -> the grammar its value must match; null admits any text,
+// which setAttribute encodes (an accessible name is prose, not geometry).
+/** @type {ReadonlyMap<string, RegExp | null>} */
+const SVG_ATTRIBUTES = new Map(/** @type {[string, RegExp | null][]} */ ([
+  ...['x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'width', 'height'].map((name) => [name, SVG_NUMBER]),
+  ['viewBox', /^-?\d+(?:\.\d+)?(?: -?\d+(?:\.\d+)?){3}$/],
+  ['preserveAspectRatio', /^(?:none|x(?:Min|Mid|Max)Y(?:Min|Mid|Max)(?: (?:meet|slice))?)$/],
+  ['points', /^-?\d+(?:\.\d+)?(?:[ ,]-?\d+(?:\.\d+)?)*$/],
+  ['d', /^[MLHVCSQTAZmlhvcsqtaz0-9 ,.-]+$/],
+  ['class', /^[a-z][a-z0-9-]*(?: [a-z][a-z0-9-]*)*$/],
+  ['role', SVG_KEYWORDS('img', 'presentation', 'none')],
+  ['text-anchor', SVG_KEYWORDS('start', 'middle', 'end')],
+  ['aria-hidden', SVG_KEYWORDS('true', 'false')],
+  ['aria-label', null],
+]));
+
+/**
+ * Why a drawing attribute is refused, or null when it may stand. Read by both
+ * construction and the serialise-time re-check.
+ * @param {string} name   exactly as written; never lowercased
+ * @param {string} value
+ * @returns {string | null}
+ */
+function svgAttributeRefusal(name, value) {
+  if (!SVG_ATTRIBUTES.has(name)) {
+    return `attribute "${name}" is not one a drawing may carry (site/v1/el.js, "The drawing context") — geometry only; paint belongs to the stylesheet by class`;
+  }
+  const grammar = SVG_ATTRIBUTES.get(name) ?? null;
+  if (grammar !== null && !grammar.test(value)) {
+    return `${name}=${JSON.stringify(value)} is outside the grammar that attribute takes in a drawing (site/v1/el.js, "The drawing context")`;
+  }
+  return null;
+}
+
+/**
+ * Why a node cannot be a child of a drawing element, or null when it may. Read
+ * by both construction and the serialise-time re-check.
+ * @param {string} parentTag  a member of SVG_ELEMENTS
+ * @param {string | Node} child
+ * @returns {string | null}
+ */
+function svgChildRefusal(parentTag, child) {
+  const isText = typeof child === 'string' || child.nodeType === TEXT_NODE;
+  if (parentTag === SVG_TEXT) {
+    return isText ? null : '<text> given an element — it holds text only';
+  }
+  if (isText) return `text directly inside <${parentTag}> — in a drawing, text lives only in <text>`;
+  if (!SVG_CONTAINERS.has(parentTag)) return `<${parentTag}> given a child — a shape holds nothing`;
+  const element = /** @type {Element} */ (child);
+  if (element.nodeType !== ELEMENT_NODE) return `a non-element, non-text node inside <${parentTag}>`;
+  if (element.namespaceURI !== SVG_NAMESPACE) {
+    return `<${element.nodeName.toLowerCase()}> inside <${parentTag}> is not a drawing element — HTML inside a drawing reparses as a different tree`;
+  }
+  const named = qualifiedNameRefusal(element);
+  if (named !== null) return named;
+  if (!SVG_ELEMENTS.has(element.localName)) return `<${element.localName}> is not an element a drawing may hold`;
+  if (element.localName === SVG_ROOT) return `<svg> inside <${parentTag}> — a drawing holds no drawing`;
+  return null;
+}
+
+/**
+ * Why an element's NAME is refused, or null when it may stand. Every check in
+ * this module reads an element's name; an element made elsewhere can carry a
+ * prefix, and then the name the checks read and the name a serialiser writes
+ * are different names. A prefixed element that passed as its local name was
+ * written out under its qualified name and parsed back as something else, so no
+ * element with a prefix is admitted anywhere.
+ * @param {Element} element
+ * @returns {string | null}
+ */
+function qualifiedNameRefusal(element) {
+  if (element.prefix === null) return null;
+  return `<${element.nodeName.toLowerCase()}> carries a prefixed name — it would be written out under a different name from the one checked`;
+}
+
+/**
+ * Whether this element will be written out with an `is` attribute it does not
+ * carry. An element made elsewhere with the customised-built-in creation option
+ * has an empty attribute list and is still serialised with that attribute, and
+ * the DOM offers no way to ask for the value - so the element's own start tag
+ * is written and read. A quote inside any attribute value is escaped when
+ * written, so the pattern can match an attribute and nothing else; both
+ * builders refuse a real `is` attribute by name before this is reached.
+ * @param {Element} element
+ * @returns {boolean}
+ */
+function carriesUnlistedIsValue(element) {
+  if (element.hasAttribute('is')) return false;
+  const startTag = /** @type {Element} */ (element.cloneNode(false)).outerHTML;
+  return /^<[^>]*\sis="/.test(startTag);
+}
+
+/**
+ * Why HTML cannot hold this element, or null when it may. A drawing enters HTML
+ * through its <svg> root and nothing else; an element from any other namespace
+ * does not enter at all.
+ * @param {Element} element
+ * @returns {string | null}
+ */
+function foreignChildRefusal(element) {
+  const named = qualifiedNameRefusal(element);
+  if (named !== null) return named;
+  if (element.namespaceURI === HTML_NAMESPACE) return null;
+  if (element.namespaceURI !== SVG_NAMESPACE) return `<${element.nodeName.toLowerCase()}> from a namespace with no context here`;
+  if (element.localName !== SVG_ROOT) return `the drawing part <${element.localName}> outside a drawing — only <svg> may sit in HTML`;
+  return null;
+}
+
+/**
+ * Build a real SVG element for a drawing: the drawing context's counterpart to
+ * el(), with the rules stated above ("The drawing context"). Hand the <svg> it
+ * returns to el() as a child.
+ * @param {string} tag
+ * @param {Record<string, string | number | null | undefined> | null} [attrs]
+ * @param {...ElChild} children
+ * @returns {SVGElement}
+ */
+export function svgEl(tag, attrs = null, ...children) {
+  if (typeof tag !== 'string' || !SVG_ELEMENTS.has(tag)) {
+    throw new Error(`svgEl(): refusing ${JSON.stringify(tag)} — not an element a drawing may hold (site/v1/el.js, "The drawing context")`);
+  }
+  if (attrs !== null && (typeof attrs !== 'object' || Array.isArray(attrs) || isDomNode(attrs))) {
+    throw new Error(`svgEl(): <${tag}> attrs must be a plain object or null`);
+  }
+  const node = resolveDocument().createElementNS(SVG_NAMESPACE, tag);
+  if (attrs !== null) {
+    for (const [name, value] of Object.entries(attrs)) {
+      if (value === null || value === undefined) continue; // omit
+      if (typeof value !== 'string' && !(typeof value === 'number' && Number.isFinite(value))) {
+        throw new Error(`svgEl(): refusing <${tag}> ${name} — a drawing attribute is text or a finite number, got ${String(value)}`);
+      }
+      const str = String(value);
+      const refusal = svgAttributeRefusal(name, str);
+      if (refusal !== null) throw new Error(`svgEl(): refusing <${tag}> — ${refusal}`);
+      node.setAttribute(name, str);
+    }
+  }
+  const flat = flattenChildren(tag, children, []);
+  for (const child of flat) {
+    const refusal = svgChildRefusal(tag, child);
+    if (refusal !== null) throw new Error(`svgEl(): refusing ${refusal}`);
+  }
+  for (const child of flat) node.append(child);
+  return node;
+}
 
 // Tag names: lowercase ASCII only. Custom-element names (hyphenated) are
 // deliberately outside the pattern — ADR 0022 reserves custom elements for a
@@ -356,6 +558,11 @@ export function el(tag, attrs = null, ...children) {
   }
   const refused = refusedCategoryOf(tag);
   if (refused !== null) throw new Error(`el(): ${refused.refusal(tag)}`);
+  // None of the drawing names is an HTML element: built here, one would be an
+  // unknown HTML element that draws nothing.
+  if (SVG_ELEMENTS.has(tag)) {
+    throw new Error(`el(): <${tag}> is foreign content — build a drawing with svgEl(), which makes it in its own namespace`);
+  }
   if (attrs !== null && (typeof attrs !== 'object' || Array.isArray(attrs) || isDomNode(attrs))) {
     throw new Error(`el(): <${tag}> attrs must be a plain object or null — got ${typeof attrs}; pass null when the element has attributes to skip`);
   }
@@ -369,7 +576,8 @@ export function el(tag, attrs = null, ...children) {
   }
   for (const child of flat) {
     if (typeof child !== 'string' && child.nodeType === ELEMENT_NODE) {
-      const refusal = paragraphNestingRefusal(tag, child.nodeName.toLowerCase());
+      const refusal = paragraphNestingRefusal(tag, child.nodeName.toLowerCase())
+        ?? foreignChildRefusal(/** @type {Element} */ (child));
       if (refusal !== null) throw new Error(`el(): refusing ${refusal}`);
     }
   }
@@ -461,26 +669,92 @@ function assertAttributesGuarded(element) {
  * @returns {void}
  */
 function assertSerialisableTree(root) {
+  // The root has no parent to vouch for it, so it is held to the same rule as
+  // a child of HTML: an HTML element, or a whole drawing.
+  const rootRefusal = foreignChildRefusal(root);
+  if (rootRefusal !== null && refusedCategoryOf(root.nodeName.toLowerCase()) === null) {
+    throw new Error(`serialise(): refusing a tree with ${rootRefusal}`);
+  }
   /** @type {Element[]} */
   const stack = [root];
   while (stack.length > 0) {
     const current = /** @type {Element} */ (stack.pop());
-    const currentTag = current.nodeName.toLowerCase();
-    const refused = refusedCategoryOf(currentTag);
-    if (refused !== null) {
-      throw new Error(`serialise(): refusing a tree containing <${currentTag}> — ${refused.why}`);
+    const named = qualifiedNameRefusal(current);
+    if (named !== null) throw new Error(`serialise(): refusing a tree in which ${named}`);
+    if (carriesUnlistedIsValue(current)) {
+      throw new Error(`serialise(): refusing a tree in which <${current.nodeName.toLowerCase()}> was made as a customised built-in — it is written out with an attribute that is not among those it carries, so no check here has seen it`);
     }
-    assertAttributesGuarded(current);
+    const inDrawing = current.namespaceURI === SVG_NAMESPACE;
+    if (inDrawing) {
+      assertDrawingElementGuarded(current);
+    } else {
+      assertHtmlElementGuarded(current);
+    }
     for (const child of current.childNodes) {
       if (!PERMITTED_NODE_TYPES.has(child.nodeType)) {
         throw new Error('serialise(): refusing a tree containing a non-element, non-text node (comment/processing-instruction/CDATA) — its data would serialise with no markup escaping, so a smuggled comment could re-introduce live markup on reparse');
       }
-      if (child.nodeType === TEXT_NODE) continue; // text is entity-escaped by the serialiser
-      const refusal = paragraphNestingRefusal(currentTag, child.nodeName.toLowerCase());
-      if (refusal !== null) {
-        throw new Error(`serialise(): refusing a tree with ${refusal}`);
-      }
-      stack.push(/** @type {Element} */ (child));
+      const refusal = inDrawing
+        ? svgChildRefusal(current.localName, child)
+        : htmlChildRefusal(current, child);
+      if (refusal !== null) throw new Error(`serialise(): refusing a tree with ${refusal}`);
+      if (child.nodeType === ELEMENT_NODE) stack.push(/** @type {Element} */ (child));
+    }
+  }
+}
+
+/**
+ * The serialise-time checks on one HTML element: not from a refused category,
+ * not a drawing name in the wrong namespace, and its attributes as guarded as
+ * construction would have left them.
+ * @param {Element} element
+ * @returns {void}
+ */
+function assertHtmlElementGuarded(element) {
+  const tag = element.nodeName.toLowerCase();
+  const refused = refusedCategoryOf(tag);
+  if (refused !== null) {
+    throw new Error(`serialise(): refusing a tree containing <${tag}> — ${refused.why}`);
+  }
+  if (element.namespaceURI !== HTML_NAMESPACE) {
+    throw new Error(`serialise(): refusing a tree containing <${tag}> from a namespace with no context here`);
+  }
+  if (SVG_ELEMENTS.has(tag)) {
+    throw new Error(`serialise(): refusing a tree containing an HTML-namespace <${tag}> — a drawing element made outside svgEl() is an unknown HTML element, not a drawing`);
+  }
+  assertAttributesGuarded(element);
+}
+
+/**
+ * Why HTML cannot hold this child, or null when it may; text is always
+ * permitted, being entity-escaped by the serialiser.
+ * @param {Element} parent
+ * @param {Node} child
+ * @returns {string | null}
+ */
+function htmlChildRefusal(parent, child) {
+  if (child.nodeType === TEXT_NODE) return null;
+  return paragraphNestingRefusal(parent.nodeName.toLowerCase(), child.nodeName.toLowerCase())
+    ?? foreignChildRefusal(/** @type {Element} */ (child));
+}
+
+/**
+ * The serialise-time checks on one drawing element: on the list, and carrying
+ * only attributes the drawing context admits, in no namespace, each within its
+ * grammar. Names are compared as written.
+ * @param {Element} element
+ * @returns {void}
+ */
+function assertDrawingElementGuarded(element) {
+  if (!SVG_ELEMENTS.has(element.localName)) {
+    throw new Error(`serialise(): refusing a tree containing the drawing element <${element.localName}> — not one a drawing may hold`);
+  }
+  for (const attribute of element.attributes) {
+    const refusal = attribute.namespaceURI !== null
+      ? `attribute "${attribute.name}" in a namespace — a drawing carries none`
+      : svgAttributeRefusal(attribute.name, attribute.value);
+    if (refusal !== null) {
+      throw new Error(`serialise(): refusing a tree whose <${element.localName}> carries ${refusal}`);
     }
   }
 }

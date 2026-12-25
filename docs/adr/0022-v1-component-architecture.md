@@ -198,11 +198,79 @@ actual security work — small and OWASP-codified:
   `new Function`**, and no template-literal HTML outside the render primitive —
   lint-guarded.
 - **Attribute names are never data-derived** (allowlist; reject `on*`).
-- **SVG / foreign content** handled in its own context.
+- **SVG / foreign content** handled in its own context (built 2026-12-25: see
+  *Drawings* below).
 
 Register data is effectively **untrusted external input** (a value may contain
 markup); the encoding is verified against a checked-in **hostile-string corpus**
 with **parsed-DOM** assertions (see CONTRIBUTING and the ADR 0012 amendment).
+
+### Drawings (SVG) — amendment, 2026-12-25
+
+Until this amendment the render primitive refused SVG outright: the line above
+named a context that had not been written, and refusing was the safe
+placeholder. That left every chart to be drawn from HTML boxes, which can draw
+bars and nothing else — no line, no gridline, no mark attached to a data point.
+The timeline needed a line over bars to show where three date fields part
+company, and the placeholder was the only thing in the way.
+
+**Decision.** A drawing is built by a second primitive, `svgEl()`, beside
+`el()` in the same module, and it is **geometry only**. The exact lists and
+grammars are stated once, in `site/v1/el.js` under "The drawing context"; in
+outline:
+
+- a short allowlist of shape elements, and nothing that runs script, loads or
+  links to a resource, animates, or holds HTML;
+- a short allowlist of attributes, each with a grammar its value must match —
+  numbers, path data, or a keyword list. **Paint is not among them**: fill,
+  stroke and dashes belong to the shared stylesheet by class, so no attribute
+  in a drawing can carry a URL;
+- text only inside the one text element, which holds text only;
+- a drawing enters HTML through its root and holds no HTML itself, because an
+  HTML start tag inside a drawing makes a parser leave it — the tree read back
+  from the static page would not be the tree the render built.
+
+As with `el()`, there are two layers reading the same rules, of different
+depth: construction checks what it is given (its tag, its attributes, each
+direct child's kind and place), and serialisation checks the whole tree as it
+stands. Only the second looks inside a prebuilt child, so a drawing mounted in
+a page and never serialised has had the shallow check alone. `el()` itself
+still refuses the drawing names, and MathML stays refused: it has no context
+and no use here.
+
+Two things an element made outside the builders can carry are refused by
+name of the fault, because each is checked as one thing and written as another.
+An element with a *prefixed* name passes a check under its local name and is
+written out under its qualified one, parsing back as a different element; no
+element with a prefix is admitted by either builder or by serialisation. An
+element made as a *customised built-in* has no attributes to check and is still
+written out with one; serialisation refuses it. Both held on the HTML path
+before drawings existed, and were found by reviews that built the inputs rather
+than read the code.
+
+**Why this is not the risk the placeholder guarded against.** A chart's
+drawing is made of numbers and fixed wording. The one place free text can enter
+is the accessible name and the text element, and both are exercised against the
+hostile-string corpus with parsed-DOM assertions, like every other sink.
+
+**Considered and rejected.**
+
+- *Keep drawing with HTML boxes, with tick marks standing in for a line.* It
+  reads as a different chart from the one asked for, and each new mark type
+  would be another workaround.
+- *Hand-written SVG markup strings.* Exactly the string-built markup this
+  record exists to avoid; the encoding would be ours to get wrong.
+- *Canvas.* Nothing is in the page as served, so the no-script baseline and the
+  build-time render would both lose the chart, and there is no element to name
+  for assistive technology.
+- *Allowing paint attributes, `style`, `transform` or `<title>`.* None is needed
+  for a chart, each widens the value grammars, and the list can grow later one
+  deliberate entry at a time.
+
+**What would reverse it.** A drawing needing an element or attribute that
+references another resource by URL (a gradient, a clip path, a reused symbol,
+an image): that is a different trust question from geometry and needs its own
+decision rather than a longer list.
 
 ### Light DOM, not shadow DOM
 

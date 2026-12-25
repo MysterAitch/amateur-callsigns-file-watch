@@ -68,12 +68,15 @@ const PERMITTED_SAMPLE = [
 ];
 
 describe('v1 el() foundation - construction and serialisation refuse the same elements', { tags: ['ui'] }, () => {
-  it('RefusedElements_AsExported_AreExactlyTheFourteenTagsTheFoundationHasAlwaysRefused', () => {
+  it('RefusedElements_AsExported_AreExactlyTheThirteenTagsRefusedEverywhere', () => {
     // Symmetry alone cannot notice a category dropped from BOTH layers at once,
     // so the membership is stated here: shrinking it has to be done on purpose.
+    // It was fourteen until svg left on purpose: a drawing is no longer refused
+    // everywhere, but built and checked in its own context (el.svg.test.ts),
+    // where el('svg') is still refused and so is every drawing out of place.
     expect([...REFUSED_ELEMENTS].sort()).toEqual([
       'base', 'embed', 'iframe', 'math', 'noembed', 'noframes', 'noscript', 'object',
-      'plaintext', 'script', 'style', 'svg', 'template', 'xmp',
+      'plaintext', 'script', 'style', 'template', 'xmp',
     ]);
   });
 

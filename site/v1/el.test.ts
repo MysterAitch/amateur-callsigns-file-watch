@@ -104,8 +104,10 @@ describe('v1 el() foundation — fail-loud guards', { tags: ['ui'] }, () => {
     }
   });
 
-  it('El_ForeignContentRoots_SvgAndMath_RefusedUntilTheirOwnContextExists', () => {
+  it('El_ForeignContent_SvgAndMath_AreNeverBuiltThroughTheHtmlPath', () => {
+    // A drawing has its own builder (svgEl, el.svg.test.ts); MathML has none.
     expect(() => el('svg')).toThrow(/foreign content/);
+    expect(() => el('rect')).toThrow(/foreign content/);
     expect(() => el('math')).toThrow(/foreign content/);
   });
 
@@ -245,12 +247,14 @@ describe('v1 el() foundation — the platform serialiser', { tags: ['ui'] }, () 
     expect(() => serialise(host)).toThrow(/context-hazard|base/);
   });
 
-  it('Serialise_SmuggledForeignContentSvgNode_RefusedSymmetricallyWithConstruction', () => {
-    // Construction refuses foreign content (svg/math); the serialise re-check
-    // refuses it from the SAME source, so the two layers can never diverge.
+  it('Serialise_SmuggledForeignContentMathNode_RefusedSymmetricallyWithConstruction', () => {
+    // Construction refuses foreign content with no context here (math); the
+    // serialise re-check refuses it from the SAME source, so the two layers can
+    // never diverge. What serialise makes of a smuggled drawing is in
+    // el.svg.test.ts.
     const host = el('div', null, 'x');
-    host.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
-    expect(() => serialise(host)).toThrow(/foreign content|svg/);
+    host.appendChild(document.createElementNS('http://www.w3.org/1998/Math/MathML', 'math'));
+    expect(() => serialise(host)).toThrow(/foreign content|math/);
   });
 
   it('Serialise_SmuggledTemplateNode_RefusedSoItsChildrenCannotBeSilentlyDropped', () => {
