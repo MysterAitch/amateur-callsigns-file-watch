@@ -478,8 +478,9 @@ describe('v1 home - the lookup beside the files', { tags: ['ui'] }, () => {
 
   it('Files_LinkToAllOfThem_StatesTheTotalAndStaysOnTheSite', () => {
     const all = filesOf(withLanes()).querySelector('.files-all a');
-    expect(norm(all?.textContent)).toBe('How to get all 4 files');
-    expect(all?.getAttribute('href')).toBe('how-to-get-the-raw-data.html');
+    expect(norm(all?.textContent)).toBe('See all 4 files');
+    expect(all?.getAttribute('href')).toBe('files.html');
+    expect(fs.existsSync('site/v1/files.html')).toBe(true);
   });
 
   it('Files_BeforeAnyManifest_StatesTheTotalItKnowsAndDrawsNoTable', () => {
@@ -565,7 +566,7 @@ describe('v1 home script over the stamped baseline', { tags: ['ui'] }, () => {
     const root = stampedRoot();
     renderHomeOverBaseline(root, defaultHomeModel());
     expect(filesText(root)).toContain('Newest list: 16 March 2027, with 4,323 callsigns.');
-    expect(filesText(root)).toContain('How to get all 7 files');
+    expect(filesText(root)).toContain('See all 7 files');
     expect(root.querySelectorAll('section[data-section="files"] tbody tr')).toHaveLength(2);
     expect(filesText(root)).not.toContain(`${defaultHomeModel().facts.count} files`);
     expect(sectionIds(root)).toEqual([...HOME_SECTION_ORDER]);
@@ -612,7 +613,7 @@ describe('v1 home script over the stamped baseline', { tags: ['ui'] }, () => {
     newer.publications = [{ vintage: '2027-09-19', kind: 'register-snapshot', letter: 'R', title: 'Ofcom open data, 2027-09-19', rows: 5000, latest: true }];
     remountManifestSections(root, enhanceHomeModel(defaultHomeModel(), newer));
     expect(filesText(root)).toContain('Newest list: 19 September 2027, with 5,000 callsigns.');
-    expect(filesText(root)).toContain('How to get all 8 files');
+    expect(filesText(root)).toContain('See all 8 files');
     expect(filesText(root)).not.toContain('4,323');
     expect(root.querySelectorAll('section[data-section="files"]')).toHaveLength(1);
     expect(sectionIds(root)).toEqual([...HOME_SECTION_ORDER]);

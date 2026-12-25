@@ -88,7 +88,7 @@ describe('skipLinkFaults (the checker itself, on constructed pages)', { tags: ['
 describe('v1 shell - skip link on every page', { tags: ['ui'] }, () => {
   it('V1Pages_TheSetChecked_IsEveryRootServedPage', () => {
     assertNonEmpty(PAGES, 'site/v1/*.html');
-    expect(PAGES).toEqual(expect.arrayContaining(['index.html', 'callsign.html', 'on-this-day.html', 'timeline.html', 'how-to-get-the-raw-data.html', 'glossary.html', 'anatomy.html', '404.html']));
+    expect(PAGES).toEqual(expect.arrayContaining(['index.html', 'files.html', 'callsign.html', 'on-this-day.html', 'timeline.html', 'how-to-get-the-raw-data.html', 'glossary.html', 'anatomy.html', '404.html']));
   });
 
   it('V1Pages_WhenFirstTabbedInto_OfferASkipLinkThatLandsOnTheMainLandmark', () => {

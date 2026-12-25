@@ -127,7 +127,7 @@ describe('build-v1-home-static - the home page served with no script', { tags: [
     const doc = served(dir);
     expect(fileRows(doc)).toEqual(MARCH_2027_ROWS);
     expect(newestList(doc)).toBe('Newest list: 16 March 2027, with 4,323 callsigns.');
-    expect(allFiles(doc)).toBe('How to get all 3 files');
+    expect(allFiles(doc)).toBe('See all 3 files');
   });
 
   it('HomePage_WhenAFileReleasedOnRequestIsNewerThanTheRegister_CountsItAndKeepsTheRegisterAsTheNewestList', () => {
@@ -139,7 +139,7 @@ describe('build-v1-home-static - the home page served with no script', { tags: [
       ['Released on request (Freedom of Information)', '2', '2011 to 2027'],
     ]);
     expect(newestList(doc)).toBe('Newest list: 16 March 2027, with 4,323 callsigns.');
-    expect(allFiles(doc)).toBe('How to get all 4 files');
+    expect(allFiles(doc)).toBe('See all 4 files');
   });
 
   it('HomePage_WhenAPublicationNewerThanTheRegisterIsNotARegister_NeverPresentsTheTwoAsOne', () => {
@@ -209,7 +209,7 @@ describe('build-v1-home-static - publications arriving and edge cases', { tags: 
       ['Released on request (Freedom of Information)', '1', '2011'],
     ]);
     expect(newestList(doc)).toBe('Newest list: 19 September 2027, with 5,000 callsigns.');
-    expect(allFiles(doc)).toBe('How to get all 4 files');
+    expect(allFiles(doc)).toBe('See all 4 files');
     const text = norm(doc.body.textContent);
     expect(text).not.toContain('4,323');
     expect(text).not.toContain('2027-03-16');

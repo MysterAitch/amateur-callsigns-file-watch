@@ -89,12 +89,12 @@ describe('v1 copy — claims bar (JS)', { tags: ['unit'] }, () => {
     // The raw-data page links the archived files and the code that builds the
     // databases; it does not link a download of any built database yet. The
     // card must not send readers there for one. The card is on no page now;
-    // the front page's own link to that page is held to the same promise, and
-    // the page as served must word it as the registry does.
+    // the files page's link to that page is held to the same promise.
     expect(V1_COPY.home.cards.rawData.say.toLowerCase()).not.toContain('download');
-    expect(V1_COPY.home.filesAll.toLowerCase()).not.toContain('download');
-    // This suite runs without a DOM, so the served link is read by pattern.
-    const served = /class="files-all"><a href="how-to-get-the-raw-data\.html">([^<]*)<\/a>/.exec(fs.readFileSync('site/v1/index.html', 'utf8'));
+    expect(V1_COPY.filesPage.howToGet.toLowerCase()).not.toContain('download');
+    // The front page as served must word its link to the files as the registry
+    // does. This suite runs without a DOM, so the served link is read by pattern.
+    const served = /class="files-all"><a href="files\.html">([^<]*)<\/a>/.exec(fs.readFileSync('site/v1/index.html', 'utf8'));
     expect(served?.[1]).toMatch(new RegExp(`^${V1_COPY.home.filesAll.replace('{count}', '[0-9,]+')}$`));
   });
 

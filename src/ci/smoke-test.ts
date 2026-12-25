@@ -246,6 +246,9 @@ async function main(): Promise<void> {
   //    root, and an old pre-move URL that is not part of the v1 surface must
   //    serve the honest static 404 (not a redirect, not a broken link).
   await expectPageContent('../', { include: ['UK amateur radio callsigns', 'Look up'] }, 'root / (v1 home)');
+  // The files page is a placeholder until its list is stamped at deploy, so the
+  // check asks for the list's own table, not only the heading.
+  await expectPageContent('../files.html', { include: ['UK amateur radio callsigns', '<h1>Files</h1>', 'class="files-table"'], exclude: ['The list of files is added when the site is built.'] }, 'root /files.html (v1)');
   await expectPageContent('../callsign.html', { include: ['UK amateur radio callsigns', 'Look up a callsign'] }, 'root /callsign.html (v1)');
   await expectPageContent('../on-this-day.html', { include: ['UK amateur radio callsigns', '<h1>On this day</h1>'] }, 'root /on-this-day.html (v1)');
   await expectPageContent('../timeline.html', { include: ['UK amateur radio callsigns', '<h1>Timeline</h1>'] }, 'root /timeline.html (v1)');

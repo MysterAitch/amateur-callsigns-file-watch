@@ -85,7 +85,7 @@ export function loadPrefixIntroRows(referenceDataDir: string = REFERENCE_DATA_DI
 // The subset of the callsign-shards manifest the home dial needs. Depending on
 // only these fields keeps this build step decoupled from the rest of the shard
 // record's shape.
-interface ManifestDataset {
+export interface ManifestDataset {
   lane: 'open-data' | 'foi';
   vintage: string | null;
   title: string;
@@ -205,7 +205,7 @@ function primaryKind(dataset: ManifestDataset): string {
 // shows one, as the dataset and statistics pages do; the dial's marks once
 // counted keyed rows only and so read "163,341 rows" beside "163,342 callsigns"
 // for the same 2026-09-22 register.
-function recordsInFile(dataset: ManifestDataset): number {
+export function recordsInFile(dataset: ManifestDataset): number {
   return dataset.rows + (dataset.unkeyable ?? 0);
 }
 

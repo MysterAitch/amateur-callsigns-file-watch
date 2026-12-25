@@ -136,6 +136,24 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .files-table tbody tr:hover td{background:none}
 .files-table th:last-child,.files-table td:last-child{padding-right:0;white-space:nowrap}
 
+/* ---- the files page: the two lists, with a side column that wraps beneath ---- */
+.files-page{display:flex;flex-wrap:wrap;gap:0 48px;align-items:flex-start}
+.files-lists{flex:999 1 560px;min-width:0}
+.files-side{flex:1 1 280px;min-width:0;margin-top:40px}
+.files-count{margin:8px 0 0;font-size:28px;line-height:1.3;color:var(--ink)}
+@media(max-width:560px){.files-count{font-size:20px}}
+.files-list{margin-top:40px}
+.files-page h2{margin:0 0 12px;font-size:20px;font-weight:600;line-height:1.3;color:var(--ink)}
+.files-side section+section{margin-top:32px}
+.files-side p{margin:8px 0 0}
+/* In the lists the last column is words (a note, or a count), so it wraps and
+   takes what room is left; the first names the release and never breaks. */
+.files-list .files-table th:last-child,.files-list .files-table td:last-child{white-space:normal}
+.files-list .files-table td:first-child{white-space:nowrap}
+.files-more{margin-top:12px}
+.files-more>summary{cursor:pointer}
+.files-more>table{margin-top:8px}
+
 /* ---- the line under the lookup that says what the values are ---- */
 .trust{display:flex;gap:.7rem;align-items:flex-start;margin:24px 0 0;
   color:var(--muted);font-size:14px;max-width:600px}
