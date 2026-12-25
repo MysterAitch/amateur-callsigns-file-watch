@@ -676,7 +676,7 @@ function mountFiles(host, model) {
       fillTemplate(copy.filesNewest, { date: files.newest.date, records: files.newest.records.toLocaleString('en-GB') })));
   }
   const all = el('p', { class: 'files-all' });
-  all.appendChild(link('how-to-get-the-raw-data.html', fillTemplate(copy.filesAll, { count: files.count.toLocaleString('en-GB') })));
+  all.appendChild(link('files.html', fillTemplate(copy.filesAll, { count: files.count.toLocaleString('en-GB') })));
   host.appendChild(all);
 }
 

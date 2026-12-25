@@ -64,7 +64,7 @@ describe('v1 self-containment', { tags: ['unit'] }, () => {
   it('V1Surface_ShipsTheLaunchedPages_AndTheirChrome', () => {
     // A guard that the walk above is not vacuous: the pages that must exist do.
     const names = new Set(fs.readdirSync(V1_DIR));
-    for (const page of ['index.html', 'callsign.html', 'on-this-day.html', 'timeline.html', 'how-to-get-the-raw-data.html', 'glossary.html', 'anatomy.html', '404.html']) {
+    for (const page of ['index.html', 'files.html', 'callsign.html', 'on-this-day.html', 'timeline.html', 'how-to-get-the-raw-data.html', 'glossary.html', 'anatomy.html', '404.html']) {
       expect(names.has(page), `${page} is missing from site/v1`).toBe(true);
     }
   });

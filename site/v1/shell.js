@@ -41,6 +41,7 @@ function journeys() {
   const j = V1_COPY.journeys;
   return [
     { id: 'home', label: V1_COPY.brand.name, href: 'index.html' },
+    { id: 'files', label: j.files, href: 'files.html' },
     { id: 'lookup', label: j.lookup, href: 'callsign.html' },
     { id: 'onThisDay', label: j.onThisDay, href: 'on-this-day.html' },
     { id: 'timeline', label: j.timeline, href: 'timeline.html' },

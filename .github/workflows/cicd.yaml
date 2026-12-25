@@ -1139,6 +1139,11 @@ jobs:
       # golden-master closure, as the chip stamp does.
       - name: Stamp the home page's no-script baseline
         run: node src/ci/build-v1-home-static.ts _site
+      # Files page: write the list of every file held into the served
+      # files.html from the dataset list at the root. What it refuses, and why
+      # it follows the holdings manifest, is stated in that file.
+      - name: Stamp the files page
+        run: node src/ci/build-v1-files.ts _site
       # v1 history manifests (issue #932): the on-this-day calendar and the
       # event-time timeline are derived here as small, root-served JSON
       # (_site/on-this-day.json, _site/timeline.json), so the v1 history pages

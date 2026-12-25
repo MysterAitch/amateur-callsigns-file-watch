@@ -97,6 +97,7 @@ describe('v1 modules - where a link target is assigned', { tags: ['unit'] }, () 
       'callsign-sections.js: href - through the guard',
       'el.js: an attribute whose name is not written in the source',
       'el.js: an attribute whose name is not written in the source',
+      "files-sections.js: href - fixed text 'how-to-get-the-raw-data.html'",
       "home-sections.js: action - fixed text 'callsign.html'",
       'shell.js: href - through the guard',
       'shell.js: href - through the guard',
@@ -200,6 +201,7 @@ function renderedHome(model: ReturnType<typeof defaultHomeModel>): HTMLElement {
 const HOME_TARGETS = [
   'action=callsign.html',
   'href=callsign.html',
+  'href=files.html',
   'href=how-to-get-the-raw-data.html',
 ];
 

@@ -365,6 +365,30 @@ describe('cicd.yaml structure', { tags: ['unit'] }, () => {
     expect(stamp, 'the home baseline is stamped after the site has been uploaded').toBeLessThan(upload);
   });
 
+  it('FilesPage_IsStampedFromTheDatasetList_AfterItsInputsExistAndBeforeTheSiteIsScannedAndUploaded', () => {
+    // files.html is committed as a placeholder: without this step the page
+    // ships saying its list is still to come. The stamp reads the root dataset
+    // list and checks its total against holdings.json, so all three must be in
+    // place first; and it must run before the built site is scanned, so the
+    // scan reads the page as it will be served.
+    const block = jobBlock(workflow(), 'build-site-databases');
+    const stamp = block.indexOf('node src/ci/build-v1-files.ts _site');
+    expect(stamp, 'the files page stamp step is missing').toBeGreaterThan(-1);
+    const pages = block.indexOf('cp site/v1/*.html site/v1/*.js site/v1/*.css _site/');
+    const dataAtRoot = block.indexOf('cp -al _site/v0/callsign/data/. _site/callsign/data/');
+    const holdings = block.indexOf('node src/ci/build-home-holdings.ts _site');
+    const scan = block.indexOf('src/ci/scan-built-site.ts');
+    const upload = block.indexOf('actions/upload-pages-artifact@');
+    for (const [name, at] of [['pages', pages], ['callsign data', dataAtRoot], ['holdings', holdings], ['scan', scan], ['upload', upload]] as const) {
+      expect(at, `the ${name} step is missing`).toBeGreaterThan(-1);
+    }
+    expect(stamp, 'the files page is stamped before the v1 pages reach the root').toBeGreaterThan(pages);
+    expect(stamp, 'the files page is stamped before the callsign data reaches the root').toBeGreaterThan(dataAtRoot);
+    expect(stamp, 'the files page is stamped before the holdings manifest is built').toBeGreaterThan(holdings);
+    expect(stamp, 'the files page is stamped after the built site has been scanned').toBeLessThan(scan);
+    expect(stamp, 'the files page is stamped after the site has been uploaded').toBeLessThan(upload);
+  });
+
   it('RootDiscoveryFiles_AreBuilt_AtTheDeployRoot', () => {
     // Issue #921: the slim root sitemap + robots.txt for the v1 launch, built
     // into the bare _site root.

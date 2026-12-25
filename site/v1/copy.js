@@ -40,6 +40,7 @@ export const V1_COPY = {
   // v1 surface – the honest state for something not here yet.
   journeys: {
     home: 'Home',
+    files: 'Files',
     lookup: 'Look up',
     onThisDay: 'On this day',
     timeline: 'Timeline',
@@ -58,6 +59,37 @@ export const V1_COPY = {
   notFound: {
     title: 'This address isn’t part of the site',
     lede: 'The record is being migrated to a new home, and this part of it has not moved here yet. Start from one of the pages that has:',
+  },
+
+  // The list of every file held. A release is named as the design names it:
+  // by its date for Ofcom's own lists, and "FOI / <date>" for one released on
+  // request. Dates stay as the release carries them, to the precision it has.
+  filesPage: {
+    title: 'Files',
+    pending: 'The list of files is added when the site is built.',
+    count: '{files} files in {releases} releases, from {first} to {last}.',
+    countNoYears: '{files} files in {releases} releases.',
+    undatedOne: '1 more has no date.',
+    undatedMany: '{undated} more have no date.',
+    publishedLabel: 'Ofcom’s published lists',
+    onRequestLabel: 'Released on request (Freedom of Information)',
+    release: 'Release',
+    callsigns: 'Callsigns',
+    notes: 'Notes',
+    released: 'What Ofcom released',
+    fileCount: 'Files',
+    latest: ' (latest)',
+    foiPrefix: 'FOI / ',
+    noDate: 'date not known',
+    notePartial: 'Incomplete: published as a partial list.',
+    noteOmits: 'Incomplete: leaves out records it should hold.',
+    more: 'and {count} more',
+    none: 'None held.',
+    sourceLabel: 'Where these come from',
+    source: 'Ofcom publishes a list of callsigns and replaces it from time to time. Each one is kept here. The rest were released by Ofcom when people asked.',
+    usingLabel: 'Using the files',
+    howToGet: 'How to get the files',
+    independent: 'An independent archive. Not run by Ofcom.',
   },
 
   home: {
@@ -79,7 +111,7 @@ export const V1_COPY = {
     filesNoYears: 'none',
     filesTotal: '{count} files, {first} to {last}.',
     filesNewest: 'Newest list: {date}, with {records} callsigns.',
-    filesAll: 'How to get all {count} files',
+    filesAll: 'See all {count} files',
     lookupHint: 'Resolved in-browser from a single small fetch – latest register state, parsed anatomy, and every sighting across the archive.',
     trust: 'Every value is a projection of an archived publication – copied straight from one dated file, never merged or reinterpreted; every claim traces to the source byte that asserts it. Nothing is independently verified – and disagreeing sources are both kept, unresolved.',
     waysInLabel: 'ways in',
