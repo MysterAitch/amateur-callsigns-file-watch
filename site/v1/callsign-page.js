@@ -216,15 +216,12 @@ export async function initCallsignPageV1(loadShared = loadSharedModules) {
     // True when the typed form resolved only via its regional-rendering core —
     // the fast-answer note names it so the reader knows which record answered.
     let viaRendering = false;
-    // The shard that answered, for the status line: the core's shard when a
-    // regional rendering resolved through it.
-    let answeredFrom = shardName;
     if (record === null) {
       const core = canonicalCallsign(cleaned);
       if (core !== null && core !== cleaned) {
         const coreShardName = shardNameFor(core, shardNames);
         const coreShard = /** @type {{ callsigns: Record<string, import('../callsign.js').CallsignRecord> }} */ ((await fetchDataJson(`${coreShardName}.json`)).json);
-        if (Object.hasOwn(coreShard.callsigns, core)) { key = core; record = coreShard.callsigns[core]; viaRendering = true; answeredFrom = coreShardName; }
+        if (Object.hasOwn(coreShard.callsigns, core)) { key = core; record = coreShard.callsigns[core]; viaRendering = true; }
       }
     }
     const res = { key, record, cleaned, typed, viaRendering, input };
@@ -259,11 +256,10 @@ export async function initCallsignPageV1(loadShared = loadSharedModules) {
     // disclosures that still open their definitions.
     wireTermPopovers(document);
     syncDialFocus(document);
-    if (status !== null) {
-      status.textContent = model.found
-        ? `Answered ${model.key} from one shard (${answeredFrom}.json) – no database involved.`
-        : `No record found for ${boundedQuery(cleaned).text} – checked shard ${shardName}.json.`;
-    }
+    // The answer, or that nothing is held, is now on the page itself. The
+    // status line is for a lookup in progress or one that failed; it does not
+    // narrate which data file the page read.
+    if (status !== null) status.textContent = '';
   } catch (err) {
     // Nothing was resolved, so the title and breadcrumb keep naming the page,
     // not a callsign the page could not look up.

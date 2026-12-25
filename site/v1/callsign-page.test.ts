@@ -82,14 +82,16 @@ afterEach(() => {
 });
 
 describe('Callsign page entry point', { tags: ['ui'] }, () => {
-  it('CallsignPage_RegionalRenderingResolvedThroughItsCore_TitleBreadcrumbHeadingAndStatusAllNameTheCoreRecord', async () => {
+  it('CallsignPage_RegionalRenderingResolvedThroughItsCore_TitleBreadcrumbAndHeadingAllNameTheCoreRecord', async () => {
     await openPage('?c=MW7TEE');
     const p = page();
     expect(p.alert).toBeNull();
     expect(p.title).toBe(`M7TEE · ${BASE_TITLE}`);
     expect(p.crumb).toEqual(['Home', 'Look up', 'M7TEE']);
     expect(p.h1s).toEqual(['M7TEE']);
-    expect(p.status).toBe('Answered M7TEE from one shard (M7T.json) – no database involved.');
+    // The answer is on the page; the status line does not narrate how the
+    // page fetched it.
+    expect(p.status).toBe('');
   });
 
   it('CallsignPage_LowerCaseWithAnInnerSpace_NamesTheLookedUpKeyEverywhereNotTheRawInput', async () => {
@@ -98,22 +100,28 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     expect(p.title).toBe(`M7TEE · ${BASE_TITLE}`);
     expect(p.crumb).toEqual(['Home', 'Look up', 'M7TEE']);
     expect(p.h1s).toEqual(['M7TEE']);
-    expect(p.status).toContain('M7TEE');
+    expect(p.status).toBe('');
     expect(document.querySelector('.lookup-input')?.textContent).toContain('You entered "m7 tee". This page looked up M7TEE.');
+    // The answer still comes straight under the callsign; what was done to the
+    // typed text is said after it, not between the two.
+    expect(document.querySelector('.cs-answer')?.previousElementSibling?.tagName).toBe('H1');
   });
 
-  it('CallsignPage_AbsentCallsign_NamesTheLookedUpKeyAndTheShardAsked', async () => {
+  it('CallsignPage_AbsentCallsign_NamesTheLookedUpKeyAndNoDataFile', async () => {
     await openPage('?c=g3%20zz');
     const p = page();
     expect(p.title).toBe(`G3ZZ · ${BASE_TITLE}`);
     expect(p.crumb).toEqual(['Home', 'Look up', 'G3ZZ']);
     expect(p.h1s).toEqual(['G3ZZ']);
-    expect(p.status).toBe('No record found for G3ZZ – checked shard irregular.json.');
+    // The page's own answer says nothing is held; the status line names no data file.
+    expect(p.status).toBe('');
+    expect(document.querySelector('[data-section="fast-answer"]')?.textContent).toContain('G3ZZ');
+    expect(document.querySelector('main')?.textContent).not.toContain('.json');
   });
 
-  it('CallsignPage_StatusFromTheNewestRegisterHoldingsNames_DrawsTheDot', async () => {
+  it('CallsignPage_StatusFromTheNewestRegisterHoldingsNames_ShowsTheAnswerAsCurrent', async () => {
     await openPage('?c=M7TEE');
-    expect(document.querySelector('.status-row .led')).not.toBeNull();
+    expect(document.querySelector('.cs-answer[data-current]')).not.toBeNull();
     expect(requested.some((p) => p.endsWith('/holdings.json'))).toBe(true);
   });
 
@@ -121,7 +129,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     failing = ['holdings.json'];
     await openPage('?c=M7TEE');
     expect(page().h1s).toEqual(['M7TEE']);
-    expect(document.querySelector('.status-row .led')).toBeNull();
+    expect(document.querySelector('.cs-answer[data-current]')).toBeNull();
     expect(document.querySelector('[data-section="fast-answer"]')?.textContent).toContain('could not be checked');
   });
 

@@ -348,17 +348,17 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .cs.nil{color:var(--muted);background:var(--bg-2);border-color:var(--line-2)}
 
 /* ---- fast-answer head / status row (callsign) ---- */
-.cshead .ey{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.cshead h1{margin:.35rem 0 0;font-family:var(--mono);font-size:3.1rem;letter-spacing:.06em;font-weight:600;line-height:1;color:var(--ink);overflow-wrap:anywhere}
-/* The currency and "you entered" notes beneath the status grid. */
+.cshead h1{margin:0;font-size:48px;letter-spacing:.02em;font-weight:600;line-height:1.1;color:var(--ink);overflow-wrap:anywhere}
+/* The answer: one sentence under the callsign, at the size of a page's lead
+   line. Where the status is not the newest register's own it is set quieter,
+   so an old status does not read as today's. */
+.cs-answer{margin:8px 0 0;font-size:28px;line-height:1.3;color:var(--muted);overflow-wrap:anywhere}
+.cs-answer[data-current]{color:var(--ink)}
+/* The currency and "you entered" notes beneath the answer. */
 .cshead .note{margin-top:.75rem}
-.status-row{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin:1.15rem 0 0}
-.status-row .c{background:var(--panel);padding:.75rem .9rem}
-.status-row .k{font-family:var(--mono);font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
-.status-row .v{font-size:1.3rem;font-weight:600;margin-top:.2rem;display:flex;align-items:center;gap:.45rem;color:var(--ink)}
-.status-row .v.sm{font-size:1rem;line-height:1.25}
-.status-row .v small{font-family:var(--mono);font-size:11px;font-weight:400;color:var(--ink-2)}
-.status-row .led{width:.55rem;height:.55rem;border-radius:50%;background:var(--ok)}
+/* A lookup that found nothing puts its explanation straight under the heading. */
+.cshead .callout{margin-top:16px}
+@media(max-width:560px){.cshead h1{font-size:28px}.cs-answer{font-size:20px}}
 
 /* ---- event timeline ---- */
 .tl{display:grid;grid-template-columns:8.5rem 1fr;gap:0 1rem}
@@ -744,9 +744,7 @@ details.fold .b p:last-child{margin-bottom:0}
 @media(max-width:44rem){
   .modules{grid-template-columns:1fr}
   .head .title{font-size:1.6rem}
-  .status-row{grid-template-columns:1fr}
   .anat{grid-template-columns:1fr}
-  .cshead h1{font-size:2.4rem}
   .tl{grid-template-columns:1fr}
   .tl .when{text-align:left;margin-bottom:.15rem}
   .tl .track{border-left:0;padding-left:0}
