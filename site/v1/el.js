@@ -348,13 +348,30 @@ function svgChildRefusal(parentTag, child) {
  * prefix, and then the name the checks read and the name a serialiser writes
  * are different names. A prefixed element that passed as its local name was
  * written out under its qualified name and parsed back as something else, so no
- * element with a prefix, or whose two names disagree, is admitted anywhere.
+ * element with a prefix is admitted anywhere.
  * @param {Element} element
  * @returns {string | null}
  */
 function qualifiedNameRefusal(element) {
-  if (element.prefix === null && element.nodeName.toLowerCase() === element.localName.toLowerCase()) return null;
+  if (element.prefix === null) return null;
   return `<${element.nodeName.toLowerCase()}> carries a prefixed name — it would be written out under a different name from the one checked`;
+}
+
+/**
+ * Whether this element will be written out with an `is` attribute it does not
+ * carry. An element made elsewhere with the customised-built-in creation option
+ * has an empty attribute list and is still serialised with that attribute, and
+ * the DOM offers no way to ask for the value - so the element's own start tag
+ * is written and read. A quote inside any attribute value is escaped when
+ * written, so the pattern can match an attribute and nothing else; both
+ * builders refuse a real `is` attribute by name before this is reached.
+ * @param {Element} element
+ * @returns {boolean}
+ */
+function carriesUnlistedIsValue(element) {
+  if (element.hasAttribute('is')) return false;
+  const startTag = /** @type {Element} */ (element.cloneNode(false)).outerHTML;
+  return /^<[^>]*\sis="/.test(startTag);
 }
 
 /**
@@ -664,6 +681,9 @@ function assertSerialisableTree(root) {
     const current = /** @type {Element} */ (stack.pop());
     const named = qualifiedNameRefusal(current);
     if (named !== null) throw new Error(`serialise(): refusing a tree in which ${named}`);
+    if (carriesUnlistedIsValue(current)) {
+      throw new Error(`serialise(): refusing a tree in which <${current.nodeName.toLowerCase()}> was made as a customised built-in — it is written out with an attribute that is not among those it carries, so no check here has seen it`);
+    }
     const inDrawing = current.namespaceURI === SVG_NAMESPACE;
     if (inDrawing) {
       assertDrawingElementGuarded(current);

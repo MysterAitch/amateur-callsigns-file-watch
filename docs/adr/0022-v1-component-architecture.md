@@ -238,11 +238,15 @@ a page and never serialised has had the shallow check alone. `el()` itself
 still refuses the drawing names, and MathML stays refused: it has no context
 and no use here.
 
-An independent review of the first cut found that an element carrying a
-*prefixed* name passed both walks under its local name and was written out
-under its qualified one, parsing back as a different element — in the drawing
-context and, as it turned out, on the HTML path since it was first written. No
-element with a prefix is now admitted by either builder or by serialisation.
+Two things an element made outside the builders can carry are refused by
+name of the fault, because each is checked as one thing and written as another.
+An element with a *prefixed* name passes a check under its local name and is
+written out under its qualified one, parsing back as a different element; no
+element with a prefix is admitted by either builder or by serialisation. An
+element made as a *customised built-in* has no attributes to check and is still
+written out with one; serialisation refuses it. Both held on the HTML path
+before drawings existed, and were found by reviews that built the inputs rather
+than read the code.
 
 **Why this is not the risk the placeholder guarded against.** A chart's
 drawing is made of numbers and fixed wording. The one place free text can enter

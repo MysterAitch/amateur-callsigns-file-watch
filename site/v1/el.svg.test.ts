@@ -270,6 +270,26 @@ describe('v1 el() foundation - a drawing reached without the builder', { tags: [
     expect(() => serialise(document.createElementNS(HTML_NS, 'x:div'))).toThrow(/prefixed name/);
   });
 
+  it('Serialise_ElementMadeAsACustomisedBuiltIn_RefusedThoughItCarriesNoAttributeToCheck', () => {
+    // Made with the "is" creation option, an element has NO attributes, and is
+    // still written out with one: the walk reads the attribute list, and the
+    // attribute is not on it.
+    const html = document.createElement('div', { is: 'x-probe' });
+    expect(html.attributes.length).toBe(0);
+    const host = el('div', null, 'x');
+    host.appendChild(html);
+    expect(() => serialise(host)).toThrow(/customised built-in/);
+    expect(() => serialise(html)).toThrow(/customised built-in/);
+    expect(() => serialise(smuggle((svg) => {
+      svg.querySelector('g')?.appendChild(document.createElementNS(SVG_NS, 'rect', { is: 'x-probe' }));
+    }))).toThrow(/customised built-in/);
+  });
+
+  it('Serialise_OrdinaryTreeWhoseTextMentionsThatAttribute_IsNotMistakenForOne', () => {
+    expect(() => serialise(el('p', { class: 'note' }, 'this is="quoted" text'))).not.toThrow();
+    expect(() => serialise(chart())).not.toThrow();
+  });
+
   it('El_GivenAPrefixedElementAsAChild_Refuses', () => {
     expect(() => el('div', null, document.createElementNS(HTML_NS, 'x:script'))).toThrow(/^el\(\): refusing .*prefixed name/);
     expect(() => svgEl('g', null, document.createElementNS(SVG_NS, 'x:rect'))).toThrow(/^svgEl\(\): refusing .*prefixed name/);
@@ -287,7 +307,7 @@ describe('v1 el() foundation - a drawing reached without the builder', { tags: [
     expect(() => serialise(document.createElementNS(SVG_NS, 'rect'))).toThrow(/outside a drawing/);
   });
 
-  it('SvgEl_GivenAPrebuiltChild_ChecksItsKindButNotItsContents_WhichSerialiseThenRefuses', () => {
+  it('SvgEl_GivenAPrebuiltChildWithRefusedContents_AcceptsItAndLeavesTheRefusalToSerialise', () => {
     // The shallow layer, stated: construction looks at the child it is handed,
     // not inside it. Only serialise() walks the tree.
     const handMade = document.createElementNS(SVG_NS, 'g');
