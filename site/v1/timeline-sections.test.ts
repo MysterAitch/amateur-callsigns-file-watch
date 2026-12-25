@@ -1034,7 +1034,7 @@ describe('v1 timeline - the charts as drawn', { tags: ['ui'] }, () => {
 
   it('ReservationsChart_WhenNoneIsRecorded_SaysSoAndDrawsNoRows', () => {
     const data = makeChartData();
-    const histograms = data.histograms as Record<string, Array<[string, number]>>;
+    const histograms = data.histograms as unknown as Record<string, Array<[string, number]>>;
     histograms['reserved-until'] = (histograms['reserved-until'] ?? []).map(([y]): [string, number] => [y, 0]);
     const fig = charts(serveStatic(data))[3];
     expect(fig?.querySelector('.tl-rows')).toBeNull();
@@ -1123,7 +1123,7 @@ describe('v1 timeline - the charts as drawn', { tags: ['ui'] }, () => {
   it('Chart_WhenPointedAtAYearWithNoEventsAtAll_SaysNoDatesAndNeverZero', () => {
     const data = makeChartData();
     for (const id of ['licence-version-original-start', 'licence-issued', 'licence-original-start']) {
-      const quiet = (data.histograms as Record<string, Array<[string, number]>>)[id]?.find(([year]) => year === '1990');
+      const quiet = (data.histograms as unknown as Record<string, Array<[string, number]>>)[id]?.find(([year]) => year === '1990');
       if (quiet !== undefined) quiet[1] = 0;
     }
     expect(pointAt(charts(serveEnhanced(data))[0], 100 + 405)).toEqual(['1990', `${VERSION}: no dates`, 'licence issued: no dates', 'licence original start: no dates']);
@@ -1131,14 +1131,14 @@ describe('v1 timeline - the charts as drawn', { tags: ['ui'] }, () => {
 
   it('Charts_WhenARecordSkipsAYear_RefuseToDrawRatherThanMisplaceEveryLaterYear', () => {
     const data = makeChartData();
-    const starts = (data.histograms as Record<string, Array<[string, number]>>)['licence-version-original-start'] ?? [];
+    const starts = (data.histograms as unknown as Record<string, Array<[string, number]>>)['licence-version-original-start'] ?? [];
     starts.splice(starts.findIndex(([year]) => year === '1990'), 1);
     expect(() => serveStatic(data)).toThrow(/consecutive/);
   });
 
   it('StartsChart_WhenAYearItDoesNotDrawIsHigherThanAnyItDoes_ClaimsNoYearAsTheMost', () => {
     const data = makeChartData();
-    const starts = (data.histograms as Record<string, Array<[string, number]>>)['licence-version-original-start'] ?? [];
+    const starts = (data.histograms as unknown as Record<string, Array<[string, number]>>)['licence-version-original-start'] ?? [];
     const later = starts.find(([year]) => year === '2030');
     if (later !== undefined) later[1] = 9000;
     const labels = [...(charts(serveStatic(data))[0]?.querySelectorAll('.hx-notable li') ?? [])].map((li) => norm(li.textContent));
@@ -1148,7 +1148,7 @@ describe('v1 timeline - the charts as drawn', { tags: ['ui'] }, () => {
 
   it('CompareChart_WhenAFieldHasDatesAfterTheLastDrawnYear_DoesNotSayItHasNoLaterDatesAndCountsWhatIsNotDrawn', () => {
     const data = makeChartData();
-    const issued = (data.histograms as Record<string, Array<[string, number]>>)['licence-issued'] ?? [];
+    const issued = (data.histograms as unknown as Record<string, Array<[string, number]>>)['licence-issued'] ?? [];
     const later = issued.find(([year]) => year === '2030');
     if (later !== undefined) later[1] = 7;
     const fig = charts(serveStatic(data))[1];
@@ -1161,7 +1161,7 @@ describe('v1 timeline - the charts as drawn', { tags: ['ui'] }, () => {
 
   it('CompareChart_WhenAFieldHasDatesInOneYearOnly_DrawsNoLineForIt', () => {
     const data = makeChartData();
-    const issued = (data.histograms as Record<string, Array<[string, number]>>)['licence-issued'] ?? [];
+    const issued = (data.histograms as unknown as Record<string, Array<[string, number]>>)['licence-issued'] ?? [];
     for (const entry of issued) if (entry[0] !== '2000') entry[1] = 0;
     expect(charts(serveStatic(data))[1]?.querySelectorAll('polyline.hx-line.a').length).toBe(0);
   });
