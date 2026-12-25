@@ -38,29 +38,47 @@ function targetsReadBack(html: string): string[] {
 }
 
 // The renderer remembers a verdict and does not ask the guard twice about one
-// target, so the values noted accumulate over the file and are never cleared:
-// a target read back from any output must be among those the guard has
-// allowed at some point.
-function targetsNeverAllowed(markdown: string): { read: string[]; neverAllowed: string[] } {
+// target, so the values noted accumulate over the file and are never cleared.
+// Two things must then hold of each render: a target read back from its
+// output is among those the guard has allowed at some point (neverAllowed is
+// empty), and a target the guard allowed for the first time during it is
+// among those read back (allowedButNotRead is empty). The second is what
+// catches a target judged in one spelling and written in another even when
+// the spelling read back happens to have been allowed earlier.
+function targetsNeverAllowed(markdown: string): { read: string[]; neverAllowed: string[]; allowedButNotRead: string[] } {
+  const allowedBefore = allowed.length;
   const read = targetsReadBack(renderInline(markdown));
-  return { read, neverAllowed: read.filter(target => !allowed.includes(target)) };
+  return {
+    read,
+    neverAllowed: read.filter(target => !allowed.includes(target)),
+    allowedButNotRead: allowed.slice(allowedBefore).filter(target => !read.includes(target)),
+  };
 }
 
 describe('markdown renderer - the target judged is the target the browser reads', { tags: ['unit'] }, () => {
-  it('RenderInline_GivenFiveThousandGeneratedLinksAndAddresses_EmitsOnlyTargetsTheGuardAllowedAsAParserReadsThemBack', () => {
+  it('RenderInline_GivenFiveThousandGeneratedLinksAndAddresses_JudgesExactlyTheTargetsAParserReadsBack', () => {
     const disagreements: string[] = [];
     let links = 0;
     for (const [number, markdown] of assertNonEmpty(generatedInlineInputs(5000), 'generated inputs').entries()) {
-      const { read, neverAllowed } = targetsNeverAllowed(markdown);
+      const { read, neverAllowed, allowedButNotRead } = targetsNeverAllowed(markdown);
       links += read.length;
-      if (neverAllowed.length > 0) {
-        disagreements.push(`input ${number} ${JSON.stringify(markdown)}: read back ${JSON.stringify(neverAllowed)}, which the guard was never asked about and allowed`);
+      if (neverAllowed.length > 0 || allowedButNotRead.length > 0) {
+        disagreements.push(`input ${number} ${JSON.stringify(markdown)}: read back but never allowed ${JSON.stringify(neverAllowed)}, allowed but not read back ${JSON.stringify(allowedButNotRead)}`);
       }
     }
     expect(disagreements.slice(0, 5)).toEqual([]);
     expect(disagreements.length).toBe(0);
     // The property means nothing if the inputs produced no links.
     expect(links).toBeGreaterThan(2000);
+  });
+
+  it('RenderInline_GivenOneTargetLinkedFiveHundredTimes_AsksTheGuardAboutItOnce', () => {
+    // Remembering the verdict is what keeps a page of repeated links quick
+    // (the cost is recorded beside the store in render-markdown.ts). The
+    // guard notes each allowed asking, so the askings can be counted.
+    const html = renderInline('[n](asked-once.md) '.repeat(500));
+    expect(targetsReadBack(html)).toHaveLength(500);
+    expect(allowed.filter(target => target === 'asked-once.md')).toHaveLength(1);
   });
 
   it('RenderInline_GivenATargetWrittenWithAnAmpersand_JudgesItWithTheAmpersandAndNotItsReference', () => {
