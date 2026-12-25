@@ -183,6 +183,11 @@ function deployProvenance(): string {
 // depth-relative link the shells emit. In the test/dev build the stylesheet is
 // not copied into the scratch output, but nothing depends on it being fetched
 // there; the link is inert and the markup assertions are unaffected.
+// Every generated page is part of the preserved previous version, which is not
+// offered to crawlers. build-root-discovery.ts states why, and refuses a deploy
+// tree holding a page without this.
+const ROBOTS_META = '<meta name="robots" content="noindex">';
+
 function ledgerStylesheetLink(depthToRoot: number): string {
   return `<link rel="stylesheet" href="${'../'.repeat(depthToRoot)}ledger.css">`;
 }
@@ -275,7 +280,7 @@ export function htmlPage(title: string, depthToRoot: number, body: string[], opt
   return [
     '<!DOCTYPE html>',
     '<html lang="en-GB">',
-    `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title>${PAGE_STYLE}${ledgerStylesheetLink(depthToRoot)}</head>`,
+    `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${ROBOTS_META}<title>${escapeHtml(title)}</title>${PAGE_STYLE}${ledgerStylesheetLink(depthToRoot)}</head>`,
     '<body>',
     '<a class="skip" href="#main">Skip to content</a>',
     `<nav><p>${navHtml(depthToRoot, currentNav)}</p></nav>`,
@@ -416,7 +421,7 @@ export function entryPage(title: string, body: string[], options: PageOptions = 
     // where a selector ties on specificity (e.g. the scoped browser's filter
     // pills), the entry shell's later inline rule wins and the interactive
     // components keep their bespoke look.
-    `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title>${ledgerStylesheetLink(depthToRoot)}${ENTRY_STYLE}</head>`,
+    `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${ROBOTS_META}<title>${escapeHtml(title)}</title>${ledgerStylesheetLink(depthToRoot)}${ENTRY_STYLE}</head>`,
     '<body>',
     '<a class="skip" href="#main">Skip to content</a>',
     '<div class="wrap">',

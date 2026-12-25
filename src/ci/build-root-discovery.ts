@@ -4,6 +4,7 @@
  * What the deploy root tells a crawler (issues #921, #1038): a slim sitemap.xml
  * of the v1 pages, a robots.txt that points at it, and the robots meta of each
  * page. All three follow from PAGE_INDEXABILITY and SITE_INDEXABLE below.
+ * It also refuses a tree in which a page below the root is offered to crawlers.
  *
  * The preserved previous version keeps its own, fuller sitemap at
  * /v0/sitemap.xml (built by build-dataset-pages.ts and left untouched); this
@@ -20,6 +21,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { listFilesRelative } from './internal-link-crawl.ts';
 
 const DEFAULT_BASE_URL = 'https://mysteraitch.github.io/amateur-callsigns-file-watch';
 
@@ -75,6 +77,11 @@ export function renderRootSitemap(baseUrl: string): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
 
+// This file does not withhold anything where the site is served today. A
+// crawler reads robots.txt at the root of the host only (RFC 9309), and on a
+// GitHub project site that root belongs to the account, not to this deploy. It
+// would take effect under a domain of the site's own. What withholds a page is
+// its robots meta.
 export function renderRobots(baseUrl: string, indexable: boolean = SITE_INDEXABLE): string {
   const root = baseUrl.replace(/\/+$/, '');
   if (!indexable) {
@@ -112,10 +119,32 @@ function stampRobotsMeta(page: string, html: string, indexable: boolean): string
   return html.replace(ROBOTS_META_RE, `<meta name="robots" content="${indexable ? 'index' : 'noindex'}">`);
 }
 
+// Every page below the deploy root belongs to the preserved previous version
+// (/v0/), and is withheld from crawlers before launch and after it: the root
+// sitemap sends a crawler to the new front door, not to every old deep link.
+// Those pages carry noindex as written, by their source file or their template,
+// and nothing here stamps them; this only refuses a tree where one does not.
+// It reads the assembled tree because the builders that write pages there are
+// many, and a list of them would vouch only for the ones it names (issue #1185:
+// none of those pages carried a robots meta, and nothing noticed).
+function assertPagesBelowTheRootAreWithheld(siteDir: string): void {
+  const exposed = listFilesRelative(siteDir)
+    .filter(rel => rel.includes('/') && rel.endsWith('.html'))
+    .sort()
+    .filter(rel => {
+      const directives = [...fs.readFileSync(path.join(siteDir, rel), 'utf8').matchAll(ROBOTS_META_RE)].map(([, directive]) => directive);
+      return directives.length !== 1 || directives[0] !== 'noindex';
+    });
+  if (exposed.length > 0) {
+    throw new Error(`build-root-discovery: ${exposed.length} page(s) below the deploy root do not carry exactly one robots meta saying noindex:\n${exposed.map(rel => `  ${rel}`).join('\n')}`);
+  }
+}
+
 // Nothing is written until every page has been checked, so a refusal never
 // leaves a half-switched root behind.
 export function buildRootDiscovery(siteDir: string, baseUrl: string = DEFAULT_BASE_URL, siteIndexable: boolean = SITE_INDEXABLE): void {
   assertEveryPageDeclared(siteDir);
+  assertPagesBelowTheRootAreWithheld(siteDir);
   const pages = [...PAGE_INDEXABILITY].map(([page, intent]) => {
     const file = path.join(siteDir, page);
     return { file, html: stampRobotsMeta(page, fs.readFileSync(file, 'utf8'), isIndexable(intent, siteIndexable)) };

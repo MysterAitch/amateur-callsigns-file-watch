@@ -11,6 +11,7 @@ import {
   renderRobots,
   SITE_INDEXABLE,
 } from './build-root-discovery.ts';
+import { entryPage, htmlPage } from './render/page.ts';
 
 // Root discovery files for the v1 launch (issue #921): the slim root sitemap +
 // robots.txt that advertise the v1 pages now owning the deploy root,
@@ -120,6 +121,76 @@ describe('root discovery files', { tags: ['unit'] }, () => {
     const b = build();
     expect(fs.readFileSync(path.join(a.dir, 'sitemap.xml')).equals(fs.readFileSync(path.join(b.dir, 'sitemap.xml')))).toBe(true);
     expect(fs.readFileSync(path.join(a.dir, 'robots.txt')).equals(fs.readFileSync(path.join(b.dir, 'robots.txt')))).toBe(true);
+  });
+});
+
+const V0_SOURCE_DIR = 'site';
+
+// A deploy root whose /v0/ tree holds one page of each kind the deploy puts
+// there: a hand-authored page, and one from each generated-page template.
+function deployRootWithPreviousVersion(): { dir: string; below: string[] } {
+  const dir = deployRoot();
+  const pages: [string, string][] = [
+    ['v0/statistics.html', fs.readFileSync(path.join(V0_SOURCE_DIR, 'statistics.html'), 'utf8')],
+    ['v0/reports/index.html', htmlPage('Reports', 1, ['<p>body</p>'])],
+    ['v0/datasets/foi/example/index.html', entryPage('An entry', ['<p>body</p>'])],
+  ];
+  for (const [rel, html] of pages) {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(dir, rel), html);
+  }
+  return { dir, below: pages.map(([rel]) => rel) };
+}
+
+describe('pages below the deploy root (issue #1185)', { tags: ['unit'] }, () => {
+  it('PreviousVersionSourcePages_AsCommitted_EachCarryExactlyOneNoindexMeta', () => {
+    for (const page of htmlPagesIn(V0_SOURCE_DIR)) {
+      expect(robotsDirectives(V0_SOURCE_DIR, page), page).toEqual(['noindex']);
+    }
+  });
+
+  it.each([
+    ['htmlPage', () => htmlPage('A page', 1, ['<p>body</p>'])],
+    ['entryPage', () => entryPage('An entry', ['<p>body</p>'])],
+  ])('GeneratedPage_FromThe%sTemplate_CarriesExactlyOneNoindexMeta', (_template, render) => {
+    const { document } = new JSDOM(render()).window;
+    expect([...document.querySelectorAll('head > meta[name="robots"]')].map(meta => meta.getAttribute('content'))).toEqual(['noindex']);
+  });
+
+  it.each([
+    ['BeforeLaunch', false],
+    ['AtLaunch', true],
+  ])('PagesBelowTheRoot_%s_AreLeftByteIdenticalAndNoindex', (_scenario, indexable) => {
+    const { dir, below } = deployRootWithPreviousVersion();
+    const before = below.map(rel => fs.readFileSync(path.join(dir, rel), 'utf8'));
+    buildRootDiscovery(dir, BASE, indexable);
+    expect(below.map(rel => fs.readFileSync(path.join(dir, rel), 'utf8'))).toEqual(before);
+    for (const rel of below) expect(robotsDirectives(dir, rel), rel).toEqual(['noindex']);
+  });
+
+  it.each([
+    ['NoRobotsMeta', ''],
+    ['TwoRobotsMetas', '<meta name="robots" content="noindex"><meta name="robots" content="noindex">'],
+    ['AMetaSayingIndex', '<meta name="robots" content="index">'],
+  ])('Build_WhenAPageBelowTheRootCarries%s_FailsNamingThePageAndWritesNothing', (_scenario, replacement) => {
+    const { dir } = deployRootWithPreviousVersion();
+    const rel = 'v0/datasets/foi/example/index.html';
+    const file = path.join(dir, rel);
+    const html = fs.readFileSync(file, 'utf8');
+    expect(html).toContain('<meta name="robots" content="noindex">');
+    fs.writeFileSync(file, html.replace('<meta name="robots" content="noindex">', replacement));
+    expect(() => buildRootDiscovery(dir, BASE, true)).toThrow(/v0\/datasets\/foi\/example\/index\.html/);
+    expect(fs.existsSync(path.join(dir, 'sitemap.xml'))).toBe(false);
+    expect(pagesServedWith(dir, 'index')).toEqual([]);
+  });
+
+  it('Build_WhenSeveralPagesBelowTheRootAreExposed_NamesEveryOne', () => {
+    const { dir } = deployRootWithPreviousVersion();
+    for (const rel of ['v0/added.html', 'v0/series/deep/added.html']) {
+      fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+      fs.writeFileSync(path.join(dir, rel), '<!DOCTYPE html><html><head><title>t</title></head><body></body></html>');
+    }
+    expect(() => buildRootDiscovery(dir, BASE, false)).toThrow(/v0\/added\.html[\s\S]*v0\/series\/deep\/added\.html/);
   });
 });
 
