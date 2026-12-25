@@ -3,7 +3,8 @@ import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { bracketedDate, citedPublication, publicationName } from './publication-name.js';
-import { renderCallsignSections } from './callsign-sections.js';
+import { renderCallsignSections, RETIRED_CALLSIGN_SECTIONS } from './callsign-sections.js';
+import type { CallsignModel } from './callsign-sections.js';
 import { assertedByFold } from './history-common.js';
 import { renderReadout } from './timeline-sections.js';
 import { defaultFoiDir, listFoiEntryKeys, readFoiEntryMeta } from '../../src/shared/foi-archive.ts';
@@ -72,9 +73,11 @@ describe('Publications as the pages name them', { tags: ['ui'] }, () => {
   const bracketed = { title: REGISTER, href: '#', vintage: '2025-03-13', key: 'k', nrows: 1 };
   const plain = { title: 'Number of licences', href: '#', vintage: '2014-01-28', key: 'k2', nrows: 3 };
 
-  function callsignPage(): HTMLElement {
+  // The page as it renders, or - given another mount - one section drawn from
+  // the same record.
+  function callsignPage(mount: (root: HTMLElement, model: CallsignModel) => void = renderCallsignSections): HTMLElement {
     const root = document.createElement('div');
-    renderCallsignSections(root, {
+    mount(root, {
       key: 'G3UO', cleaned: 'G3UO', found: true, viaRendering: false,
       latest: { statuses: ['Allocated'], products: [], types: [], dataset: bracketed },
       seen: null, anatomy: null, twin: null,
@@ -110,7 +113,9 @@ describe('Publications as the pages name them', { tags: ['ui'] }, () => {
     expect([...root.querySelectorAll('[data-section="event-timeline"] .evt-assert li')].map((li) => li.textContent)).toContain('Number of licences (vintage 2014-01-28), 3 rows');
     expect(root.querySelector('.dial-disagree li')?.textContent).toContain(`the ${cited} states`);
     expect(root.querySelector('.dial-disagree li')?.textContent).toContain('the Number of licences (vintage 2014-01-28) states');
-    expect(root.querySelector('.scale .ev.state')?.getAttribute('title')).toContain(cited);
+    // The retired year-axis dial, from the same record: its status marker's tooltip.
+    const dial = callsignPage((host, model) => RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(host, model));
+    expect(dial.querySelector('.scale .ev.state')?.getAttribute('title')).toContain(cited);
     expect(readable(root)).not.toMatch(/\)\s*\(/);
   });
 

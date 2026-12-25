@@ -21,6 +21,7 @@ import {
 } from './home-sections.js';
 import {
   CALLSIGN_SECTION_ORDER,
+  RETIRED_CALLSIGN_SECTIONS,
   CALLSIGN_SECTION_REGISTRY,
   renderCallsignSections,
   buildCallsignModel,
@@ -1175,7 +1176,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(root.textContent ?? '').not.toContain('No dated event-time evidence is held');
   });
 
-  it('RenderCallsignSections_ResolvedRecord_StillShowsTheEvidenceTimelineAndAnatomy', () => {
+  it('RenderCallsignSections_ResolvedRecord_StillShowsTheDatesAndAnatomy', () => {
     // The counterpart to the suppression: a resolved record renders the full set,
     // so the suppression only ever fires on a genuine miss (issue #921, A4).
     const root = document.createElement('div');
@@ -1184,21 +1185,24 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
       anatomy: [{ chars: 'M7', name: 'prefix', meaning: 'a prefix' }],
       dial: { hasEvents: true, events: [{ day: '2018-10-18', label: 'licence issued', state: false, assertedBy: [] }], sightings: [{ vintage: '2026-06-23' }] },
     }));
-    expect(root.querySelector('section[data-section="the-evidence-dial"]')).not.toBeNull();
     expect(root.querySelector('section[data-section="event-timeline"]')).not.toBeNull();
     expect(root.querySelector('section[data-section="anatomy"]')).not.toBeNull();
-    expect(root.querySelector('.scale')).not.toBeNull();
+    expect(root.querySelector('.dates-table')).not.toBeNull();
+    // The retired year-axis dial is not part of the full set.
+    expect(root.querySelector('section[data-section="the-evidence-dial"], .scale')).toBeNull();
   });
 
-  it('RenderCallsignSections_FoundButNoDatedEvidence_ShowsNonObservationInDialAndTimeline', () => {
-    // A resolved record with no event-time claim: both the dial and the
-    // event-timeline must read the non-observation copy, never "no evidence".
+  it('RenderCallsignSections_FoundButNoDatedEvidence_SaysSoOnceUnderDates', () => {
+    // A resolved record with no event-time claim reads the non-observation
+    // copy, never "no evidence" - and once, now that the dial does not repeat it.
     const root = document.createElement('div');
     renderCallsignSections(root, cm({ found: true }));
-    const dial = root.querySelector('section[data-section="the-evidence-dial"]')?.textContent ?? '';
     const timeline = root.querySelector('section[data-section="event-timeline"]')?.textContent ?? '';
-    expect(dial).toContain('No dated event-time evidence is held');
     expect(timeline).toContain('No dated event-time evidence is held');
+    expect((root.textContent ?? '').split('No dated event-time evidence is held')).toHaveLength(2);
+    const dial = document.createElement('div');
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(dial, cm({ found: true }));
+    expect(dial.textContent).toContain('No dated event-time evidence is held');
   });
 
   it('EvidenceDial_WhenMounted_RendersBothBitemporalGlossesVerbatim', () => {
@@ -1212,7 +1216,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
         hasEvents: true,
       },
     });
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, model);
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, model);
     const text = root.textContent ?? '';
     expect(text).toContain(EVENT_TIME_GLOSS);
     expect(text).toContain(ASSERTION_TIME_GLOSS);
@@ -1224,7 +1228,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
       series: 'M7', seriesIntro: '2018-10',
       dial: { events: [{ day: '2021-04-16', label: 'licence issued', state: false, assertedBy: [] }], sightings: [{ vintage: '2026-06-23' }], hasEvents: true },
     });
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, model);
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, model);
     // Record-scoped, series-level wording: names when the SERIES opened, with
     // the month rendered for readers — never a claim about this record.
     expect(root.querySelector('.dial-context')?.textContent).toContain('M7 series opened October 2018');
@@ -1242,7 +1246,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
       seriesIntroSource: { title: 'reference-data/prefix-formats.csv', href: '', vintage: null, nrows: 1 },
       dial: { events: [{ day: '2021-04-16', label: 'licence issued', state: false, assertedBy: [] }], sightings: [{ vintage: '2026-06-23' }], hasEvents: true },
     });
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, model);
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, model);
     const context = root.querySelector('.dial-context');
     const fold = context?.querySelector('details.evt-assert');
     expect(fold).not.toBeNull();
@@ -1262,7 +1266,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
       series: 'M7', seriesIntro: '2018-10', seriesIntroSource: null,
       dial: { events: [{ day: '2021-04-16', label: 'licence issued', state: false, assertedBy: [] }], sightings: [{ vintage: '2026-06-23' }], hasEvents: true },
     });
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, model);
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, model);
     const context = root.querySelector('.dial-context');
     expect(context?.textContent).toContain('M7 series opened October 2018');
     expect(context?.querySelector('details.evt-assert')).toBeNull();
@@ -1274,7 +1278,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
       series: 'M7', seriesIntro: null,
       dial: { events: [{ day: '2021-04-16', label: 'licence issued', state: false, assertedBy: [] }], sightings: [{ vintage: '2026-06-23' }], hasEvents: true },
     });
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, model);
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, model);
     expect(root.querySelector('.dial-context')).toBeNull();
   });
 
@@ -1285,7 +1289,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
       series: 'M7',
       dial: { events: [{ day: '2021-04-16', label: 'licence issued', state: false, assertedBy: [] }], findings: [{ statement, caveats: [] }], hasEvents: true },
     });
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, model);
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, model);
     expect(root.textContent).toContain(statement);
     // Never a bare rule badge: the statement text is present, not just a tag.
     expect(root.querySelector('.dial-finding')?.textContent).toContain(statement);
@@ -1294,7 +1298,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
   it('EvidenceDial_BookkeepingOnlyRecord_ReadsAsSystemPresenceNotNoEvidence', () => {
     const root = document.createElement('div');
     const model = cm({ dial: { hasEvents: false, hasBookkeeping: true } });
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, model);
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, model);
     const text = root.textContent ?? '';
     expect(text).toContain('record-bookkeeping');
     expect(text).not.toContain('No dated event-time evidence is held');
@@ -1315,7 +1319,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
         }],
       },
     });
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, model);
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, model);
     const text = root.querySelector('.dial-disagree')?.textContent ?? '';
     expect(text).toContain('1977-07-09');
     expect(text).toContain('2021-02-23');
@@ -1328,7 +1332,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     const model = cm({
       dial: { events: [{ day: '2021-04-16', label: 'issued', state: false, assertedBy: [] }], sightings: [{ vintage: '2026-06-23' }], hasEvents: true },
     });
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, model);
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, model);
     const buttons = [...root.querySelectorAll('.dial-ctl button')];
     expect(buttons).toHaveLength(3);
     const scale = root.querySelector('.scale');
@@ -1356,7 +1360,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
         sightings: [{ vintage: '2026-06-23' }],
       },
     });
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, model);
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, model);
     const eventMarkers = [...root.querySelectorAll('.scale .ev:not(.state)')];
     expect(eventMarkers).toHaveLength(1);
     // Each event is named on its own stack row, in record order.
@@ -1384,7 +1388,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
         sightings: [{ vintage: '2026-06-23' }],
       },
     });
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, model);
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, model);
     const rows = [...root.querySelectorAll('.scale .ev:not(.state) .vstack .r')].map((r) => r.textContent);
     expect(rows).toHaveLength(4);
   });
@@ -1394,7 +1398,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     const model = cm({
       dial: { hasEvents: true, events: [{ day: '2021-04-16', label: 'licence issued — foundation', state: false, assertedBy: [] }], sightings: [{ vintage: '2026-06-23' }] },
     });
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, model);
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, model);
     const eventMarkers = [...root.querySelectorAll('.scale .ev:not(.state)')];
     expect(eventMarkers).toHaveLength(1);
     const cap = eventMarkers[0].querySelector('.cap')?.textContent ?? '';
@@ -1408,7 +1412,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
       latest: { statuses: ['Allocated'], products: [], types: [], dataset: { title: 't', vintage: '2026-06-23', href: '#' } },
       dial: { hasEvents: true, events: [{ day: '2018-10-18', label: 'licence issued', state: false, assertedBy: [] }], sightings: [{ vintage: '2026-06-23' }] },
     });
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, model);
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, model);
     const stateMarker = root.querySelector('.scale .ev.state');
     expect(stateMarker).not.toBeNull();
     const cap = stateMarker?.querySelector('.cap')?.textContent ?? '';
@@ -1424,7 +1428,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
       latest: null,
       dial: { hasEvents: true, events: [{ day: '2018-10-18', label: 'licence issued', state: false, assertedBy: [] }], sightings: [{ vintage: '2026-06-23' }] },
     });
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, model);
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, model);
     expect(root.querySelector('.scale .ev.state')).toBeNull();
   });
 
@@ -1441,7 +1445,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
         sightings: [{ vintage: '2026-06-23', title: 'Ofcom register snapshot' }],
       },
     });
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, model);
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, model);
     const legend = root.querySelector('.dial-legend');
     expect(legend).not.toBeNull();
     const text = legend?.textContent ?? '';
@@ -1462,7 +1466,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
         sightings: [{ vintage: '2026-06-23' }],
       },
     });
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, model);
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, model);
     const swatch = root.querySelector('.dial-legend .dl-sw[data-kind="licence-issued"]');
     expect(swatch).not.toBeNull();
     expect(root.querySelector('.dial-legend')?.textContent ?? '').toContain('licence issued');
@@ -1472,13 +1476,13 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     // The disputed (hollow) marker is decoded only when the record actually holds
     // a disputed claim, so the legend never names a marker type that is not drawn.
     const undisputed = document.createElement('div');
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(undisputed, cm({
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(undisputed, cm({
       dial: { hasEvents: true, events: [{ day: '2018-10-18', label: 'licence issued', state: false, assertedBy: [] }], sightings: [{ vintage: '2026-06-23' }] },
     }));
     expect(undisputed.querySelector('.dial-legend')?.textContent ?? '').not.toContain('disputed');
 
     const disputed = document.createElement('div');
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(disputed, cm({
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(disputed, cm({
       dial: {
         hasEvents: true,
         events: [{ day: '2021-02-23', label: 'licence-version start', kindId: 'licence-version-original-start', state: false, assertedBy: [] }],
@@ -1497,7 +1501,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
 
   it('EvidenceDial_MicroExample_AppearsInTheFramingCopy', () => {
     const root = document.createElement('div');
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, cm({
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, cm({
       dial: { hasEvents: true, events: [{ day: '2018-10-18', label: 'licence issued', state: false, assertedBy: [] }], sightings: [{ vintage: '2026-06-23' }] },
     }));
     const example = root.querySelector('.dial-example');
@@ -1512,7 +1516,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     // Every marker carries a tooltip and its accessible equivalent (A2): a bare
     // unlabelled dot yields nothing on hover and nothing to assistive tech.
     const root = document.createElement('div');
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, cm({
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, cm({
       dial: { hasEvents: true, events: [{ day: '2021-04-16', label: 'licence issued — foundation', state: false, assertedBy: [] }], sightings: [{ vintage: '2026-06-23' }] },
     }));
     const marker = root.querySelector('.scale .ev:not(.state)');
@@ -1522,7 +1526,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
 
   it('EvidenceDial_SightingMarker_CarriesATooltipNamingThePublicationAndVintage', () => {
     const root = document.createElement('div');
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, cm({
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, cm({
       dial: { hasEvents: true, events: [{ day: '2021-04-16', label: 'licence issued', state: false, assertedBy: [] }], sightings: [{ vintage: '2026-06-23', title: 'Ofcom register snapshot' }] },
     }));
     const pip = root.querySelector('.scale .si');
@@ -1534,7 +1538,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
 
   it('EvidenceDial_SightingMarkerWithoutAPublicationTitle_FallsBackToTheVintageAlone', () => {
     const root = document.createElement('div');
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, cm({
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, cm({
       dial: { hasEvents: true, events: [{ day: '2021-04-16', label: 'licence issued', state: false, assertedBy: [] }], sightings: [{ vintage: '2026-06-23' }] },
     }));
     const title = root.querySelector('.scale .si')?.getAttribute('title') ?? '';
@@ -1546,7 +1550,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     // the edge bands, so their captions anchor inward (data-edge) rather than
     // overflow the scale (issue #921 polish).
     const root = document.createElement('div');
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, cm({
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, cm({
       latest: { statuses: ['Allocated'], products: [], types: [], dataset: { title: 'Ofcom register snapshot', vintage: '2026-06-23', href: '#' } },
       dial: {
         hasEvents: true,
@@ -1563,7 +1567,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
 
   it('EvidenceDial_StateNode_CarriesATooltipNamingTheStatusAndDate', () => {
     const root = document.createElement('div');
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, cm({
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, cm({
       latest: { statuses: ['Allocated'], products: [], types: [], dataset: { title: 'Ofcom register snapshot', vintage: '2026-06-23', href: '#' } },
       dial: { hasEvents: true, events: [{ day: '2018-10-18', label: 'licence issued', state: false, assertedBy: [] }], sightings: [{ vintage: '2026-06-23' }] },
     }));
@@ -1662,6 +1666,41 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(root.textContent).not.toContain('23 June 2026');
   });
 
+  it('Dates_WhenHeldFilesDisagreeAboutADate_SetsOutEachClaimWhereTheDisputedRowsLinkTo', () => {
+    // The explanation lived under the year-axis dial. With the dial off the
+    // page, a "disputed - why?" link must still land on it.
+    const root = document.createElement('div');
+    CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, cm({
+      dial: {
+        hasEvents: true,
+        events: [{ day: '2018-10-18', label: 'licence-version start — the earliest surviving in the asserting vintage', kindId: 'licence-version-original-start', state: false, assertedBy: [] }],
+        disagreements: [{
+          kindLabel: 'licence-version start — the earliest surviving in the asserting vintage',
+          camps: [
+            { day: '1991-07-26', datasets: [{ title: 'earlier vintage', href: '#', vintage: '2020-05-01' }] },
+            { day: '2018-10-18', datasets: [{ title: 'later vintage', href: '#', vintage: '2026-06-23' }] },
+          ],
+        }],
+      },
+    }));
+    const links = [...root.querySelectorAll('.dates-table a.dispute-link')];
+    expect(links.length).toBeGreaterThan(0);
+    for (const a of links) {
+      const target = root.querySelector(a.getAttribute('href') ?? '#none');
+      expect(target).not.toBeNull();
+      expect(target?.textContent).toContain('1991-07-26');
+      expect(target?.textContent).toContain('2018-10-18');
+      expect(target?.textContent).toContain('earlier vintage');
+    }
+    expect(root.querySelectorAll('.dial-disagree')).toHaveLength(1);
+  });
+
+  it('Dates_WhenNoHeldFilesDisagree_SetsOutNoDisagreement', () => {
+    const root = document.createElement('div');
+    CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, cm({ dial: { hasEvents: true, events: [{ day: '2018-10-18', label: 'licence issued', kindId: 'licence-issued', state: false, assertedBy: [] }] } }));
+    expect(root.querySelector('.dial-disagree')).toBeNull();
+  });
+
   it('Dates_GivenEventsOutOfDateOrder_ListsThemOldestFirst', () => {
     const root = document.createElement('div');
     const model = cm({
@@ -1698,6 +1737,8 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     const fold = root.querySelector('details.evt-bookkeeping');
     expect(fold?.hasAttribute('open')).toBe(true);
     expect(root.querySelectorAll('.dates-table')).toHaveLength(1);
+    // The sentence saying these are the only dates held was under the dial.
+    expect(root.textContent).toContain('The only dated evidence held for this callsign is record-bookkeeping');
     expect(fold?.querySelector('.dates-table tbody td.when')?.textContent).toBe('1 January 2019');
     // With a licensing date held as well, the same dates stay folded.
     const both = document.createElement('div');
@@ -1731,7 +1772,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
       latest: { statuses: ['Allocated'], products: [], types: [], dataset: { title: 'Ofcom register snapshot', vintage: '2026-06-23', href: '#' } },
       dial: { hasEvents: true, events: [{ day: '2018-10-18', label: 'licence issued', state: false, assertedBy: [] }], sightings: [{ vintage: '2026-06-23' }] },
     });
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, model);
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, model);
     const title = root.querySelector('.scale .ev.state')?.getAttribute('title') ?? '';
     expect(title).toContain('Ofcom register snapshot');
   });
@@ -1866,7 +1907,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(root.querySelector('.dates-table tr.disputed .dispute-link')?.getAttribute('href')).toBe('#record-disagreements');
     // Dial: the disagreement surfaces remain intact (both camps kept, #467).
     const dialRoot = document.createElement('div');
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(dialRoot, cm({ dial }));
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(dialRoot, cm({ dial }));
     const disagree = dialRoot.querySelector('.dial-disagree')?.textContent ?? '';
     expect(disagree).toContain('1991-07-26');
     expect(disagree).toContain('earlier vintage');
@@ -2482,7 +2523,7 @@ describe('v1 dial/rail round-2 collision treatments (ui, issue #921)', { tags: [
     // The dial keys its tint off data-kind; the event name is always present
     // there and in the dates table, so the tint is never the sole discriminator.
     const dialRoot = document.createElement('div');
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(dialRoot, cm({ dial: { hasEvents: true, events: codated } }));
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(dialRoot, cm({ dial: { hasEvents: true, events: codated } }));
     const dialKinds = [...dialRoot.querySelectorAll('.scale .ev .vstack .r')].map((r) => r.getAttribute('data-kind'));
     expect(dialKinds).toEqual(['licence-issued', 'licence-cancelled']);
 
@@ -2515,7 +2556,7 @@ describe('v1 dial/rail round-2 collision treatments (ui, issue #921)', { tags: [
     // A fresh reader must be able to reconstruct the conflict: each side names its
     // publication, its asserted date, and the record adjudicates neither.
     const root = document.createElement('div');
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, cm({ dial: g8nnz() }));
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, cm({ dial: g8nnz() }));
     const text = root.querySelector('.dial-disagree')?.textContent ?? '';
     expect(text).toContain('1991-07-26');
     expect(text).toContain('2018-10-18');
@@ -2529,7 +2570,7 @@ describe('v1 dial/rail round-2 collision treatments (ui, issue #921)', { tags: [
     // The provenance tag renders as the shared chip (item 6): it is present and
     // labelled, no longer a bare unstyled word.
     const root = document.createElement('div');
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, cm({ dial: g8nnz() }));
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, cm({ dial: g8nnz() }));
     expect(root.querySelector('.dial-disagree .dd-head .tb')?.textContent).toBe('derived');
   });
 
@@ -2538,7 +2579,7 @@ describe('v1 dial/rail round-2 collision treatments (ui, issue #921)', { tags: [
     // is its own hollow disputed marker, and the version-start row inside the
     // 2018 stack reads disputed too — composing with the same-day stack.
     const root = document.createElement('div');
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, cm({ dial: g8nnz() }));
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, cm({ dial: g8nnz() }));
     expect(root.querySelectorAll('.scale .ev.disputed')).toHaveLength(1);
     expect(root.querySelectorAll('.scale .ev.stacked .vstack .r.disputed')).toHaveLength(1);
     // Two competing dated claims are visible on the instrument in total.
@@ -2550,7 +2591,7 @@ describe('v1 dial/rail round-2 collision treatments (ui, issue #921)', { tags: [
     // The camps sit at their true x on the axis — a 1991 marker and a 2018 marker,
     // not one collapsed to the earliest-surviving value.
     const root = document.createElement('div');
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, cm({ dial: g8nnz() }));
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, cm({ dial: g8nnz() }));
     const markers = [...root.querySelectorAll('.scale .ev:not(.state)')];
     expect(markers).toHaveLength(2);
   });
@@ -2605,7 +2646,7 @@ describe('v1 dial/rail round-2 collision treatments (ui, issue #921)', { tags: [
     };
     expect(disputedClaimCount(dial.disagreements)).toBe(5);
     const root = document.createElement('div');
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, cm({ dial }));
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, cm({ dial }));
     // All five distinct claims render as disputed markers — none summarised away.
     expect(root.querySelectorAll('.scale .ev.disputed')).toHaveLength(5);
     // The panel grew to absorb the near-dated density (composed height > default).
@@ -2662,7 +2703,7 @@ describe('v1 round-4 fixes and minors (issue #921)', { tags: ['ui'] }, () => {
       disagreements: [{ kindLabel: 'licence-version start', camps }],
     };
     const root = document.createElement('div');
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, cm({ dial }));
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, cm({ dial }));
     const scale = root.querySelector<HTMLElement>('.scale');
     const axisTop = parseInt(scale?.style.getPropertyValue('--axis-top') ?? '0', 10);
     // The headroom grew, so the axis is pushed below the compact default.
@@ -2799,7 +2840,7 @@ describe('v1 glossary popovers (issue #921, B1)', { tags: ['ui'] }, () => {
 
   it('EvidenceDial_InferredFinding_IsAClickTogglePopoverNotBarePlainText', () => {
     const root = document.createElement('div');
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, cm({
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, cm({
       dial: {
         hasEvents: true,
         events: [{ day: '2021-04-16', label: 'licence issued', state: false, assertedBy: [] }],
@@ -2825,7 +2866,7 @@ describe('v1 glossary popovers (issue #921, B1)', { tags: ['ui'] }, () => {
     // The one-line gloss stays verbatim in the prose (the cue is a trailing
     // sibling), and a "?" cue opens the fuller definition as a popover.
     const root = document.createElement('div');
-    CALLSIGN_SECTION_REGISTRY['the-evidence-dial'].mount(root, cm({
+    RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, cm({
       dial: { hasEvents: true, events: [{ day: '2021-04-16', label: 'licence issued', state: false, assertedBy: [] }], sightings: [{ vintage: '2026-06-23' }] },
     }));
     const evLab = root.querySelector('.tracklab.event');

@@ -16,6 +16,7 @@ import {
 // The browser twin of the copy registry — the mirror test holds the two in
 // lockstep so the wording can never drift between the TS and JS surfaces.
 import { V1_COPY_STRINGS as JS_COPY_STRINGS } from '../../../site/v1/copy.js';
+import { CALLSIGN_SECTION_ORDER as BROWSER_CALLSIGN_SECTION_ORDER } from '../../../site/v1/callsign-sections.js';
 
 // Test names follow Subject_Scenario_Outcome (project convention). This file is
 // the TS half of the v1 section-registry drift guard, the renderSections
@@ -39,6 +40,12 @@ describe('v1 section registries', { tags: ['unit'] }, () => {
 
   it('CallsignSectionOrder_EveryId_HasARegistryEntryAndViceVersa', () => {
     expect(Object.keys(CALLSIGN_SECTIONS).sort()).toEqual([...CALLSIGN_SECTION_ORDER].sort());
+  });
+
+  it('CallsignSectionOrder_OnTheBuildSide_IsTheOrderTheBrowserMounts', () => {
+    // The two lists drifted once: a section added to the browser's order alone
+    // passed every test, because each side was only checked against itself.
+    expect([...CALLSIGN_SECTION_ORDER]).toEqual(BROWSER_CALLSIGN_SECTION_ORDER);
   });
 
   it('RenderSections_UnregisteredId_Throws', () => {

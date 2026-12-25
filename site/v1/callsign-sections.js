@@ -1554,39 +1554,46 @@ function mountEvidenceDial(host, model) {
     surface.appendChild(el('p', { class: 'note' }, model.dial.hasBookkeeping ? V1_COPY.callsign.dial.bookkeepingOnly : V1_COPY.callsign.dial.noEvidence));
   }
 
-  // Cross-vintage disagreements (#467): every camp kept, adjudicated nowhere.
-  // Dataset names render as plain text — the v1 surface links only to itself.
-  if (model.dial.disagreements.length > 0) {
-    const card = el('div', { class: 'dial-disagree' });
-    card.setAttribute('id', DISAGREEMENT_ANCHOR_ID);
-    const dhead = el('div', { class: 'dd-head' });
-    dhead.appendChild(provenanceChip('derived'));
-    dhead.append(` ${V1_COPY.callsign.dial.disagreementLabel}`);
-    card.appendChild(dhead);
-    card.appendChild(el('p', { class: 'note' }, V1_COPY.callsign.dial.disagreementGloss));
-    const ul = el('ul', { class: 'dd-camps' });
-    for (const d of model.dial.disagreements) {
-      // Plain language a fresh reader can reconstruct (issue #921): which held
-      // publication asserts which date for this kind, and that the values cannot
-      // all hold together. Record-scoped, both sides shown, none adjudicated.
-      const li = el('li');
-      const kind = d.kindLabel.split(' — ')[0];
-      d.camps.forEach((camp, i) => {
-        if (i > 0) li.append('; ');
-        const sources = camp.datasets
-          .map((ds) => `the ${citedPublication(ds)}`)
-          .join(' and ');
-        li.append(`${sources} state${camp.datasets.length === 1 ? 's' : ''} the ${kind} as `);
-        li.appendChild(el('b', null, camp.day));
-      });
-      li.append(` – ${V1_COPY.callsign.dial.disagreementResolution}.`);
-      ul.appendChild(li);
-    }
-    card.appendChild(ul);
-    surface.appendChild(card);
-  }
+  const card = disagreementCard(model);
+  if (card !== null) surface.appendChild(card);
 
   host.appendChild(surface);
+}
+
+// Cross-vintage disagreements (#467): every camp kept, adjudicated nowhere.
+// Dataset names render as plain text — the v1 surface links only to itself.
+// The card carries the anchor a "disputed" link points at, so whichever
+// section draws those links must draw this too. Null when nothing disagrees.
+/** @param {CallsignModel} model @returns {HTMLElement | null} */
+function disagreementCard(model) {
+  if (model.dial.disagreements.length === 0) return null;
+  const card = el('div', { class: 'dial-disagree' });
+  card.setAttribute('id', DISAGREEMENT_ANCHOR_ID);
+  const dhead = el('div', { class: 'dd-head' });
+  dhead.appendChild(provenanceChip('derived'));
+  dhead.append(` ${V1_COPY.callsign.dial.disagreementLabel}`);
+  card.appendChild(dhead);
+  card.appendChild(el('p', { class: 'note' }, V1_COPY.callsign.dial.disagreementGloss));
+  const ul = el('ul', { class: 'dd-camps' });
+  for (const d of model.dial.disagreements) {
+    // Plain language a fresh reader can reconstruct (issue #921): which held
+    // publication asserts which date for this kind, and that the values cannot
+    // all hold together. Record-scoped, both sides shown, none adjudicated.
+    const li = el('li');
+    const kind = d.kindLabel.split(' — ')[0];
+    d.camps.forEach((camp, i) => {
+      if (i > 0) li.append('; ');
+      const sources = camp.datasets
+        .map((ds) => `the ${citedPublication(ds)}`)
+        .join(' and ');
+      li.append(`${sources} state${camp.datasets.length === 1 ? 's' : ''} the ${kind} as `);
+      li.appendChild(el('b', null, camp.day));
+    });
+    li.append(` – ${V1_COPY.callsign.dial.disagreementResolution}.`);
+    ul.appendChild(li);
+  }
+  card.appendChild(ul);
+  return card;
 }
 
 // An event's assertion-time provenance, as a compact expandable list — the
@@ -1699,7 +1706,9 @@ function mountEventTimeline(host, model) {
   const hasEvents = events.length > 0;
   const hasBookkeeping = model.dial.bookkeeping.length > 0;
 
-  if (!hasEvents && !hasBookkeeping) surface.appendChild(el('p', { class: 'note muted' }, V1_COPY.callsign.dial.noEvidence));
+  // No dated licensing evidence. Record-keeping dates alone are not the same
+  // as nothing: reading them as "no evidence" would understate the record.
+  if (!hasEvents) surface.appendChild(el('p', { class: 'note muted' }, hasBookkeeping ? V1_COPY.callsign.dial.bookkeepingOnly : V1_COPY.callsign.dial.noEvidence));
 
   // The status has no row here. Its date is the date of the file that gives
   // it, and beside a status in a table of dates that read as the day the
@@ -1731,6 +1740,11 @@ function mountEventTimeline(host, model) {
     note.appendChild(nb);
     surface.appendChild(note);
   }
+
+  // Where held files disagree about a date, each claim is set out here: the
+  // disputed rows above link to it.
+  const disagreement = disagreementCard(model);
+  if (disagreement !== null) surface.appendChild(disagreement);
 
   // Record-keeping dates: when the publisher's system created or changed the
   // record, never licensing events. Folded when dated licensing evidence
@@ -1943,7 +1957,6 @@ function mountExtras(host, model) {
 
 export const CALLSIGN_SECTION_ORDER = [
   'fast-answer',
-  'the-evidence-dial',
   'event-timeline',
   'file-listing',
   'anatomy',
@@ -1959,7 +1972,6 @@ export const CALLSIGN_SECTION_ORDER = [
 // miss. Kept as a set so the suppression is one greppable rule, not a literal id
 // test scattered through the renderer.
 export const RECORD_DEPENDENT_SECTIONS = new Set([
-  'the-evidence-dial',
   'event-timeline',
   'file-listing',
   'anatomy',
@@ -1970,12 +1982,21 @@ export const RECORD_DEPENDENT_SECTIONS = new Set([
 /** @type {Record<string, { id: string, mount: (host: HTMLElement, model: CallsignModel) => void }>} */
 export const CALLSIGN_SECTION_REGISTRY = {
   'fast-answer': { id: 'fast-answer', mount: mountFastAnswer },
-  'the-evidence-dial': { id: 'the-evidence-dial', mount: mountEvidenceDial },
   'event-timeline': { id: 'event-timeline', mount: mountEventTimeline },
   'file-listing': { id: 'file-listing', mount: mountFileListing },
   anatomy: { id: 'anatomy', mount: mountAnatomy },
   'record-fidelity': { id: 'record-fidelity', mount: mountRecordFidelity },
   extras: { id: 'extras', mount: mountExtras },
+};
+
+// Sections no longer on the page, whose code and tests are kept. The year-axis
+// dial came off when the page became an answer, a table of dates, and a table
+// of files: it drew the same dates and file sightings as those tables, with a
+// legend and a worked example needed to read it. It is kept mountable so its
+// tests still hold it to its behaviour; nothing renders it.
+/** @type {Record<string, { id: string, mount: (host: HTMLElement, model: CallsignModel) => void }>} */
+export const RETIRED_CALLSIGN_SECTIONS = {
+  'the-evidence-dial': { id: 'the-evidence-dial', mount: mountEvidenceDial },
 };
 
 /**
