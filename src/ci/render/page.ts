@@ -172,6 +172,11 @@ function deployProvenance(): string {
   return `Regenerated from ${commit}${via}.`;
 }
 
+// Every generated page is part of the preserved previous version, which is not
+// offered to crawlers. build-root-discovery.ts states why, and refuses a deploy
+// tree holding a page without this.
+const ROBOTS_META = '<meta name="robots" content="noindex">';
+
 // The bespoke "ledger" visual language (site/ledger.css, scoped under
 // `.ledger`) is the shared look the hand-authored pages already carry. The
 // generated pages adopt it too (issue #394): they keep their own inline layout
@@ -275,7 +280,7 @@ export function htmlPage(title: string, depthToRoot: number, body: string[], opt
   return [
     '<!DOCTYPE html>',
     '<html lang="en-GB">',
-    `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title>${PAGE_STYLE}${ledgerStylesheetLink(depthToRoot)}</head>`,
+    `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${ROBOTS_META}<title>${escapeHtml(title)}</title>${PAGE_STYLE}${ledgerStylesheetLink(depthToRoot)}</head>`,
     '<body>',
     '<a class="skip" href="#main">Skip to content</a>',
     `<nav><p>${navHtml(depthToRoot, currentNav)}</p></nav>`,
@@ -416,7 +421,7 @@ export function entryPage(title: string, body: string[], options: PageOptions = 
     // where a selector ties on specificity (e.g. the scoped browser's filter
     // pills), the entry shell's later inline rule wins and the interactive
     // components keep their bespoke look.
-    `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title>${ledgerStylesheetLink(depthToRoot)}${ENTRY_STYLE}</head>`,
+    `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${ROBOTS_META}<title>${escapeHtml(title)}</title>${ledgerStylesheetLink(depthToRoot)}${ENTRY_STYLE}</head>`,
     '<body>',
     '<a class="skip" href="#main">Skip to content</a>',
     '<div class="wrap">',
