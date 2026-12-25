@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'js-yaml';
 import { assertNonEmpty } from '../testing/non-vacuity.ts';
+import { SHARD_LABELS_FILE } from './shard-label-reporter.ts';
 
 // CI/CD structure contract (ADR 0019). The unified `cicd.yaml` carries the
 // highest-blast-radius invariants in the repo: the required-check job NAMES (a
@@ -436,7 +437,34 @@ describe('cicd.yaml structure', { tags: ['unit'] }, () => {
       'heavy-shard steps that write a blob report',
     );
     for (const step of reporting) {
-      expect(String(step.env?.VITEST_BLOB_LABEL), 'a shard report with no per-shard label is merged over its sibling shards').toContain('${{ matrix.shard }}');
+      // The exact form: the run summary reads the shard's number back out of it
+      // (`shardNumber` in ci-summary.ts) to name a shard that failed or is absent.
+      expect(step.env?.VITEST_BLOB_LABEL, 'a shard report with no per-shard label is merged over its sibling shards').toBe('shard-${{ matrix.shard }}-of-${{ matrix.total }}');
+    }
+  });
+
+  it('ReportMerge_RunsTheShardLabelReporterAndKeepsItsOutput_SoTheSummaryCanNameAShard', () => {
+    // The merged json report does not say which shard an entry came from. What
+    // the label reporter adds, and why: src/ci/shard-label-reporter.ts.
+    const doc = yaml.load(fs.readFileSync(WORKFLOW, 'utf8')) as {
+      jobs?: Record<string, { steps?: { run?: string; uses?: string; with?: Record<string, unknown> }[] }>;
+    };
+    const steps = doc.jobs?.coverage?.steps ?? [];
+    const merges = assertNonEmpty(
+      steps.filter(step => typeof step.run === 'string' && step.run.includes('--merge-reports')),
+      'coverage steps that merge the per-job reports',
+    );
+    for (const step of merges) {
+      expect(step.run, 'without the label reporter the summary can count a failed or absent shard but not name it').toContain('--reporter=./src/ci/shard-label-reporter.ts');
+    }
+    expect(fs.existsSync(path.join('src', 'ci', 'shard-label-reporter.ts'))).toBe(true);
+    // Kept with the merged report, so a summary can be rendered again from a run's artefacts.
+    const kept = assertNonEmpty(
+      steps.filter(step => step.with?.name === 'ci-run-full-results'),
+      'coverage steps that upload ci-run-full-results',
+    );
+    for (const step of kept) {
+      expect(String(step.with?.path)).toContain(SHARD_LABELS_FILE);
     }
   });
 

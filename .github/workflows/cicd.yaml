@@ -454,7 +454,10 @@ jobs:
           pattern: coverage-blob-*
           merge-multiple: true
           path: .vitest-reports
-      - run: npx vitest --merge-reports=.vitest-reports --coverage --reporter=default --reporter=json --outputFile=.vitest-reports/merged-results.json --coverage.reporter=text --coverage.reporter=json-summary --coverage.reporter=json
+      # The third reporter writes .vitest-reports/merged-shard-labels.json: which
+      # shard each entry of merged-results.json came from, which the json reporter
+      # leaves out (src/ci/shard-label-reporter.ts).
+      - run: npx vitest --merge-reports=.vitest-reports --coverage --reporter=default --reporter=json --reporter=./src/ci/shard-label-reporter.ts --outputFile=.vitest-reports/merged-results.json --coverage.reporter=text --coverage.reporter=json-summary --coverage.reporter=json
       # Fetch the latest successful main run's baseline artefact (read-only,
       # default token) so the summary shows DELTAS vs main — the change is the
       # interesting figure, not the raw number. Best-effort: a missing baseline
@@ -500,6 +503,7 @@ jobs:
           name: ci-run-full-results
           path: |
             .vitest-reports/merged-results.json
+            .vitest-reports/merged-shard-labels.json
             coverage/coverage-summary.json
             coverage/coverage-final.json
           # merged-results.json sits under the .vitest-reports dot-directory, so
