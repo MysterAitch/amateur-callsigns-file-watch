@@ -1748,8 +1748,8 @@ function mountEventTimeline(host, model) {
 
   // Record-keeping dates: when the publisher's system created or changed the
   // record, never licensing events. Folded when dated licensing evidence
-  // carries the story; opened when they are the only dated evidence held — the
-  // summary says what they are, so no separate lead paragraph repeats it.
+  // carries the story; opened when they are the only dated evidence held,
+  // beneath the sentence above that says so.
   if (hasBookkeeping) {
     const details = el('details', { class: 'evt-bookkeeping' });
     if (!hasEvents) details.setAttribute('open', '');
