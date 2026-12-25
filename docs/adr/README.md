@@ -197,7 +197,7 @@ the #431 programme.
     <tr>
       <td><a href="0022-v1-component-architecture.md">ADR 0022</a></td>
       <td>The v1 UI component architecture: frameworkless JSDoc-typed modules, DOM-construction rendering, one implementation across build and browser</td>
-      <td>The record's written tripwire: reactive client-side state driving synchronised re-renders across components. The timeline legend-filter is the named canary — if hand-rolling that wiring becomes painful, or several such surfaces accrue, the fallback is a minimal SSR-plus-islands library, never a full SPA framework</td>
+      <td>The record's written tripwire: reactive client-side state driving synchronised re-renders across components. The timeline legend-filter is the named canary — if hand-rolling that wiring becomes painful, or several such surfaces accrue, the fallback is a minimal SSR-plus-islands library, never a full SPA framework. Its 2026-12-25 amendment lets the builder draw a geometry-only SVG subset; that part is reversed by any need for a drawing attribute that references a resource by address</td>
       <td>accepted</td>
       <td>2026-07-24</td>
     </tr>
