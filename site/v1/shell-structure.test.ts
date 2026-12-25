@@ -263,7 +263,7 @@ describe('v1 shell - headings on every page', { tags: ['ui'] }, () => {
     expect(outlineFaults(root, { h1: 1 })).toEqual([]);
   });
 
-  it('TimelinePage_WhenRenderedFromItsManifest_EverySectionLabelIsAHeadingAndNoneHoldsTheGlossaryCue', () => {
+  it('TimelinePage_WhenRenderedFromItsManifest_EverySectionLabelIsABareHeadingWithNothingRidingBesideIt', () => {
     const surface = renderTimelineStatic({
       schemaVersion: 1,
       asAt: '2020-06-23',
@@ -283,8 +283,12 @@ describe('v1 shell - headings on every page', { tags: ['ui'] }, () => {
     host.append(title, surface);
     assertNonEmpty([...surface.querySelectorAll('.lbl')], 'timeline section labels');
     expect(outlineFaults(host, { h1: 1 })).toEqual([]);
-    // The event-time cue stays beside its label rather than being dropped.
-    expect(surface.querySelector('.lbl details.term.cue')).not.toBeNull();
+    // A section label is the heading itself: a chip or a glossary disclosure
+    // beside one gave the page a second look for the same kind of heading.
+    for (const label of surface.querySelectorAll('.lbl')) {
+      expect(label.tagName).toBe('H2');
+      expect(label.querySelector('details, .ax')).toBeNull();
+    }
   });
 
   it('ShellStylesheet_SectionLabel_IsSetAsASectionHeadingInOneRuleAndNoPageRestatesIt', () => {

@@ -730,17 +730,23 @@ details.fold .b p:last-child{margin-bottom:0}
 .hx-carried{border-left:2px solid var(--signal-dim);padding-left:.7rem;color:var(--ink-2)}
 .hx-caveats,.tl-caveats{display:block;margin-top:.35rem;color:var(--muted);font-size:.86rem}
 .hx-caveats a,.tl-caveats a{color:var(--signal);border-bottom:1px dashed var(--signal-dim)}
-.hx-explainer{margin:.6rem 0 1rem;border:1px solid var(--line);border-radius:6px;background:var(--panel-2)}
-.hx-explainer>summary{cursor:pointer;padding:.55rem .8rem;font-weight:600;font-size:.92rem}
-.hx-explainer .b{padding:0 .9rem .6rem}
+/* The folded explanation is a plain disclosure under a rule, the same look as
+   every other fold on the site: it is reference reading, not a callout. */
+.hx-explainer{margin:40px 0 0;border-top:1px solid var(--line)}
+.hx-explainer>summary{cursor:pointer;padding:12px 0;font-size:16px}
+.hx-explainer .b{padding:0 0 12px;max-width:720px}
 .hx-explainer ul{margin:.2rem 0 0;padding-left:1.1rem}
-.hx-explainer li{margin:.3rem 0;color:var(--ink-2);font-size:.9rem}
+.hx-explainer li{margin:.3rem 0;color:var(--ink-2);font-size:14px}
 .hx-explainer li b{color:var(--ink)}
+/* A history page's one opening sentence, set as the front page's is and close
+   under the title it completes. */
+.surface>.lede{margin:0;font-size:20px;line-height:1.5;max-width:600px;color:var(--ink)}
+.surface>.lede:first-child{margin-top:-16px}
 /* Histograms */
-.hx-chart{margin:0 0 1.3rem}
+.hx-chart{margin:0 0 32px}
 .hx-chart figcaption{display:flex;align-items:baseline;justify-content:space-between;gap:.7rem;
-  font-weight:600;font-size:.92rem;margin:0 0 .4rem}
-.hx-chart .hx-total{font-family:var(--mono);font-size:11px;font-weight:400;color:var(--muted)}
+  font-weight:600;font-size:16px;margin:0 0 .4rem}
+.hx-chart .hx-total{font-size:14px;font-weight:400;color:var(--muted)}
 /* The histograms FIT their panel at every width rather than scrolling. A bar
    with a minimum width and a fixed gap made a 197-year chart 983 px wide, so at
    375 px the visible 293 px showed the earliest, emptiest years and the
@@ -756,7 +762,10 @@ details.fold .b p:last-child{margin-bottom:0}
 @media (max-width:36rem){
   .hx-bars.split{display:block;height:auto;border-bottom:0}
   .hx-part+.hx-part{margin-top:.7rem}
-  .hx-part-bars{height:120px;border-bottom:1px solid var(--line)}
+  /* Rows share one height scale, so the early row is mostly empty; a shorter
+     row keeps that emptiness from filling a phone's first screen. */
+  .hx-part-bars{height:80px;border-bottom:1px solid var(--line)}
+  .hx-chart figcaption{flex-wrap:wrap}
   .hx-part-axis{display:block}
   .hx-bars.split+.hx-axis{display:none}
 }
@@ -767,17 +776,101 @@ details.fold .b p:last-child{margin-bottom:0}
 .hx-axis span,.hx-part-axis span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
 .hx-axis .hx-axis-start,.hx-part-axis .hx-axis-start{left:0;transform:none}
 .hx-axis .hx-axis-end,.hx-part-axis .hx-axis-end{right:0;transform:none}
-.hx-summary,.hx-beyond{margin:.35rem 0 0;font-size:.84rem}
+.hx-summary,.hx-beyond{margin:.35rem 0 0;font-size:14px}
+/* Drawn charts. A drawing carries geometry only, so every colour, line width
+   and dash is set here by class. Lines keep their width however the drawing is
+   stretched, and columns are snapped to whole pixels so neighbours stay apart. */
+.hx-def{max-width:720px;margin:0 0 12px;color:var(--muted)}
+.hx-bars-wrap{position:relative;--plot-h:220px}
+.hx-plot{position:relative;height:var(--plot-h);margin-top:24px;border-bottom:1px solid var(--ink)}
+.hx-svg{display:block;width:100%;height:100%}
+.hx-col{fill:var(--ink);shape-rendering:crispEdges}
+.hx-plot.named .hx-col{fill:var(--line)}
+.hx-plot.named .hx-col.key{fill:var(--ink)}
+.hx-compare .hx-col{fill:var(--line)}
+.hx-grid line{stroke:var(--bg-2);stroke-width:1;vector-effect:non-scaling-stroke}
+.hx-line{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.hx-line.b{stroke-dasharray:5 4}
+/* The value scale sits in a gutter of its own, left of the plot: laid over the
+   plot it covered the first columns. Everything placed by year - the axis and
+   the named years - stays inside the wrapper, so it still lines up. */
+.hx-starts .hx-bars-wrap,.hx-compare .hx-bars-wrap{margin-left:48px}
+.hx-scale span{position:absolute;left:-48px;width:42px;text-align:right;transform:translateY(-50%);font-size:14px;
+  line-height:1.2;color:var(--muted);font-variant-numeric:tabular-nums}
+/* The year under the pointer: a band over its column, and a box of figures
+   beside it. Neither takes the pointer, so moving onto the box cannot end the
+   readout; the named years let it through for the same reason, all but the one
+   link among them. */
+.hx-mark{position:absolute;top:0;bottom:0;background:var(--ink);opacity:.18;pointer-events:none}
+.hx-point{position:absolute;top:0;z-index:2;max-width:calc(100% - 16px);margin:0 6px;padding:6px 10px;box-sizing:border-box;
+  background:var(--bg);border:1px solid var(--ink);font-size:14px;line-height:1.35;font-variant-numeric:tabular-nums;
+  pointer-events:none}
+.hx-point b,.hx-point span{display:block}
+.hx-point[hidden],.hx-mark[hidden]{display:none}
+.hx-notable{list-style:none;margin:12px 0 0;padding:0;font-size:14px}
+.hx-notable li{margin:0 0 4px}
+.hx-notable b{font-weight:600}
+.hx-notable span,.hx-notable a{color:var(--muted)}
+@media (min-width:900px){
+  .hx-notable{margin:0}
+  .hx-notable li{position:absolute;top:calc(24px + var(--y) * var(--plot-h));margin:0;padding:0 8px;max-width:250px;
+    background:var(--bg);line-height:1.3}
+  .hx-notable li.before{text-align:right}
+  .hx-notable b,.hx-notable span,.hx-notable a{display:block}
+  /* Only here do the named years lie over the plot; below this width they are
+     an ordinary list under it and take the pointer as any text does. */
+  .hx-notable li{pointer-events:none}
+  .hx-notable a{pointer-events:auto}
+}
+.hx-legend{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 24px;font-size:14px;color:var(--muted)}
+.hx-key{display:inline-block;vertical-align:middle;margin-right:8px}
+.hx-key.col{width:16px;height:10px;background:var(--line)}
+.hx-key.line{width:24px;height:0;border-top:2px solid var(--ink)}
+.hx-key.line.b{border-top-style:dashed}
+.hx-ahead .tl-rows{max-width:560px}
+.tl-row-bar span.ahead{background:var(--bg);border:1px solid var(--ink);box-sizing:border-box}
 .hx-data{margin-top:.4rem}
-.hx-data>summary{cursor:pointer;color:var(--signal);font-size:.84rem}
+.hx-data>summary{cursor:pointer;color:var(--ink);font-size:14px;text-decoration:underline}
 .hx-data table{margin-top:.4rem;max-width:24rem}
-/* Scrubber + readout */
-.tl-scrubber{margin:1rem 0 1.6rem;padding:.9rem 1.1rem;border:1px solid var(--line);border-radius:10px;background:var(--panel-2)}
+/* Slider + readout. The outline is the page's one box, and it means one thing:
+   everything inside it follows the year slider, and nothing outside it does.
+   A reader once could not tell which parts of the page the slider moved. */
+#timeline-scrubber{margin-top:40px;padding:24px;border:1px solid var(--line)}
+#timeline-scrubber>.lbl{margin-top:0}
+.tl-scrubber{margin:0 0 24px}
 .tl-scrubber label{display:block;font-weight:600;margin-bottom:.4rem}
 .tl-scrubber input[type=range]{width:100%;accent-color:var(--signal)}
-.tl-year{font-variant-numeric:tabular-nums;font-weight:650;margin:.6rem 0 .3rem;font-size:1rem}
-.tl-readout .tl-figure{margin:.35rem 0}
+.tl-year{font-variant-numeric:tabular-nums;font-weight:600;margin:0 0 .3rem;font-size:16px}
+/* The readout is read at a glance: headline numbers at the largest size on the
+   scale, the running total as bars with the years after the chosen one greyed,
+   and labelled bars for the two breakdowns. Its sentences live in the fold. */
+.tl-stats{display:flex;flex-wrap:wrap;gap:16px 48px;margin:16px 0 24px}
+.tl-stat{display:flex;flex-direction:column;min-width:0}
+.tl-stat-n{font-size:48px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.tl-stat-l{font-size:14px;color:var(--muted);max-width:220px}
+.tl-trend{margin:0 0 24px}
+.tl-trend figcaption,.tl-breakdown h4{margin:0 0 8px;font-size:16px;font-weight:600}
+.tl-trend-bars{display:flex;align-items:flex-end;gap:0;height:96px;border-bottom:1px solid var(--line)}
+.tl-trend-bar{flex:1 1 0;min-width:0;background:var(--ink)}
+.tl-trend-bar.later{background:var(--line)}
+.tl-trend-bar.chosen{box-shadow:0 -6px 0 0 var(--ink)}
+.tl-trend-axis{display:flex;justify-content:space-between;margin-top:4px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tl-breakdown{margin:0 0 24px}
+.tl-rows{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,max-content) minmax(40px,1fr) max-content;gap:6px 16px;align-items:center;max-width:720px}
+.tl-rows li{display:contents}
+.tl-row-l{font-size:14px;max-width:340px}
+.tl-row-bar{display:block;height:12px}
+.tl-row-bar span{display:block;height:100%;min-width:1px;background:var(--ink)}
+.tl-row-n{font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+.tl-sources{border-top:1px solid var(--line)}
+.tl-sources>summary{cursor:pointer;padding:12px 0;font-size:14px;text-decoration:underline}
+.tl-readout .tl-figure{margin:.35rem 0;font-size:14px}
 .tl-readout .tl-figure .tb{margin-right:.25rem}
-.tl-assert{color:var(--muted);font-size:.9rem;margin:.35rem 0}
+@media (max-width:560px){
+  .tl-stat-n{font-size:28px}
+  .tl-rows{grid-template-columns:minmax(0,1fr) 64px max-content;gap:6px 8px}
+}
+.tl-assert{color:var(--muted);font-size:14px;margin:.35rem 0}
+@media (max-width:560px){#timeline-scrubber{padding:16px}}
 /* The event-timeline link-out on the callsign page */
 .evt-more{margin-top:1rem;padding-top:.7rem;border-top:1px solid var(--line)}

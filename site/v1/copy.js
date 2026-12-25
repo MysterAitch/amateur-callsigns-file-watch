@@ -509,15 +509,17 @@ export const V1_COPY = {
       loadError: 'Could not load the on-this-day calendar. The framing and reading notes above are the complete record; the timeline offers the same event time by year.',
     },
     timeline: {
-      eyebrow: 'event-time over the years',
       title: 'Timeline',
-      lede: EVENT_TIME_GLOSS + ' The held corpus’s licensing activity along event time: for each licensing kind, how many dated events the archived publications place in each year. Scrub the years to read what the mirror can say as at any instant – each figure naming the publications and vintages that assert it, the assertion time beneath. Counts describe this mirror’s holdings, never “the whole truth”.',
+      // One sentence, and the only prose above the charts. It carries the one
+      // limit a reader must not miss - these are counts from the lists held
+      // here - and leaves the rest to the folded explanation at the foot.
+      lede: 'The licences in the Ofcom lists held here, by the year each began, with the cancellation and reservation dates those lists also state.',
       // The charts, the per-year table and the readout for the record’s own
       // “as at” year are stamped into the served HTML at build time. The note
       // states what the script ADDS – never that the figures are waiting on it.
-      enhanceNote: 'Every figure below is in this page as served, with no script needed to read it: the charts and their data tables, the cumulative figures for every year up to the record’s own “as at” year, and the full readout for that year. The page’s script adds a slider that moves that readout to any of those years.',
-      histogramsLabel: 'activity by year, per licensing kind',
-      histogramsNote: 'Each bar is a count of distinct dated events (one per callsign, kind and day; a date asserted by several vintages is one event). A year with no bar carries no held evidence for that kind – non-observation, never “nothing happened”. The charts run to the record’s own “as at” year; a stated date after it is listed beneath its chart. On a narrow screen a long chart is split into rows of years, and its rows share one height scale. Any year with events is drawn at least a sliver high.',
+      enhanceNote: 'Every figure is in this page as served, with no script needed to read it: the charts and their data tables, the totals for every year up to the record’s own “as at” year, and the full readout for that year. The page’s script adds a slider that moves that readout to any of those years, and shows a year’s figures beside a chart when it is pointed at.',
+      histogramsLabel: 'Events by year',
+      histogramsNote: 'Each bar is a count of distinct dated events (one per callsign, kind and day; a date asserted by several vintages is one event). A year with no bar carries no held evidence for that kind – non-observation, never “nothing happened”. The charts run to the record’s own “as at” year; a stated date after it is listed beneath its chart, except a reservation’s stated end, which is drawn and marked as still to come. On a narrow screen a long chart of plain bars is split into rows of years, and its rows share one height scale. Any year with events is drawn at least a sliver high.',
       histogramTotal: '{count} dated events across the held corpus',
       // Events the record dates after its own "as at" year (stated future ends
       // of reservation windows): counted in the caption total, so never dropped
@@ -529,11 +531,47 @@ export const V1_COPY = {
       // the chart and the start of its accessible name.
       histogramSummary: 'Drawn here: {count} dated events from {first} to {last}; the busiest year is {peak}, with {peakCount}.',
       histogramSummaryNone: 'No dated events fall in the drawn years.',
+      histogramBefore: '{count} dated before {year} are not drawn; the data table lists them.',
+      // The chart of licence starts. Its note says what the date is and what it
+      // leaves out; the labels on its notable years state arithmetic the chart
+      // itself shows and never a cause, which the record does not hold.
+      startsChartLabel: 'Licences by the year they began',
+      startsChartNote: 'The start date the lists from late 2025 onward state for each callsign. It is when the holder’s licence began, which can be earlier than the callsign itself, and a licence that ended before these lists were made is not in them.',
+      notableLabel: '{year}: {count}',
+      notablePeak: 'the most of any year',
+      notablePeakBefore: 'the most before {year}',
+      notablePeakAfter: 'the most after {year}',
+      notableJump: '{factor} times {year}',
+      notableCaveat: 'see the note on dates before {year}',
+      compareLabel: 'The same years in the record’s other start-date fields',
+      compareNote: 'The bars are the chart above. Each line is another date field, taken from other lists, so where a line leaves the bars the lists differ, and where it ends that field has no later dates.',
+      compareStops: '{label} – no dates after {year}',
+      compareOutside: '{count} dated outside {first} to {last} are not drawn; the data table lists them.',
+      // In the pointer readout, for a field with no dates in the year pointed
+      // at. Never a zero: the record holds dates, not a count of licences.
+      pointNone: 'no dates',
+      compareName: '{label}, from {first} to {last}.',
+      compareTable: 'Data table (all of these fields, every year with events)',
+      rowsToCome: '{year} (to come)',
+      rowsLater: 'Also stated, further ahead: {list}.',
+      // Short names for the kinds where a chart has no room for the record's
+      // full label, and the one-line note a kind's own chart carries.
+      kindShort: {
+        'licence-version-original-start': 'licence-version start',
+        'licence-issued': 'licence issued',
+        'licence-original-start': 'licence original start',
+      },
+      kindNotes: {
+        'licence-cancelled': 'A cancellation date is recorded for few licences, so this is not a count of licences that ended.',
+      },
       histogramBeyondCount: 'A further {count} are dated after {year} and not drawn.',
       histogramFiguresBelow: '(Figures are in the table below.)',
       histogramTable: 'Data table (every year with events, including any after the chart ends)',
-      cumulativeLabel: 'as at the end of a year',
-      scrubberLabel: 'Scrub the timeline – as at the end of a year',
+      cumulativeLabel: 'Totals up to the end of a year',
+      // The fold holding the same totals for every year: what the slider
+      // shows one year at a time, readable in full with no script.
+      cumulativeTable: 'Totals for every year, as a table',
+      scrubberLabel: 'Choose a year',
       // The single aggregate announcement the scrubber’s status region makes
       // after a scrub settles – never one announcement per value node.
       scrubberAnnouncement: 'As at end of {year}: {starts} starts to date, {reservations} active reservation windows.',
@@ -543,14 +581,23 @@ export const V1_COPY = {
       // after then" is the reservation-still-open TEST, "stating vintage proven
       // by then" is the proof bound on when that publication's assertion holds.
       readoutReservations: '{count} reservation {subject} stated to still be open at end of {year} (stated end on or after then, stating vintage proven by then) – a reading of the stated bound, never a status.',
-      readoutActivity: 'New dated events in {year}: ',
-      readoutSeries: 'Leading prefix series by starts to date: ',
+      // The readout's glance layer: a short label under each headline number,
+      // a caption for the running-total chart, and a heading over each set of
+      // bars. The exact wording of what the numbers count stays in the two
+      // sentences above, which the readout keeps in its fold.
+      statStarts: 'callsigns with a licence start on record',
+      statReservations: 'reservation windows still open',
+      trendCaption: 'Callsigns with a licence start on record, year by year',
+      trendName: '{caption}, from {first} to {last}: {count} by the end of {year}.',
+      activityLabel: 'Dated in {year}, by kind',
+      seriesLabel: 'Series with the most licence starts so far',
+      sourcesLabel: 'What these figures count, and where they come from',
       readoutAssertedLead: 'This year’s events are asserted by ',
       readoutAssertedNone: 'No new dated event is asserted in {year} – the figures above carry forward from earlier years.',
       readoutCaveats: 'Caveats: ',
       // The folded mechanism explainer; see the on-this-day copy above for the
       // rationale for the three non-caveat background bullets below.
-      explainerLabel: 'How to read this timeline (derived counts, earliest-surviving semantics, non-observation)',
+      explainerLabel: 'How to read this page',
       explainerLead: 'Every figure is derived from what the held vintages assert, and cites the datasets and their vintages that state it – the two time axes are never merged. The caveats the figures can carry:',
       explainerCarriedHistory: 'Carried licence history – a “starts to date” count includes callsigns whose earliest surviving start is the licence chain’s original start, never the callsign’s own issuance date (Ofcom’s Licence-View field dictionary, disclosed under FOI, 2014/15). A recently-introduced series inherits the holder’s existing licence history – M7 from October 2018, M8 and M9 from October 2025 – so some of its counted starts can predate the series’ own introduction by decades: the carried origin is the interesting fact, not a flaw in the count.',
       explainerUnparsedSeries: 'Series whose callsigns the parser reads no prefix series from – visitor M/… renderings, special-event GB… forms – have no slot in these per-series figures; their records remain on the per-callsign page.',

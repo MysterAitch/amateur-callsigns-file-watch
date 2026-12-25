@@ -33,9 +33,9 @@
 // context survive a scrub.
 
 import { V1_COPY } from './copy.js';
-import { el } from './el.js';
-import { fill, ledeWithCue, caveatLinks, explainer, calmNote } from './history-common.js';
-import { inlineTerm, termCue, wireTermPopovers } from './glossary.js';
+import { el, svgEl } from './el.js';
+import { fill, link, caveatLinks, explainer } from './history-common.js';
+import { inlineTerm, wireTermPopovers } from './glossary.js';
 import { bracketedDate } from './publication-name.js';
 
 const EXPLAINER_ID = 'reading-this-timeline';
@@ -209,13 +209,25 @@ function renderAxis(years, cls = 'hx-axis') {
 // elements, never inserts from nothing (ADR 0022's content-vs-command
 // protocol: null is a reversible hide at runtime, never a removal).
 const READOUT_SLOTS = /** @type {const} */ ([
-  // The level directly below the page's h1: the readout year is the first
-  // heading in the page body, so anything deeper would skip a level.
-  ['year', 'h2', 'tl-year'],
+  // One level below the heading of the region the readout sits in (renderStatic
+  // gives that region an h2), so the outline never skips a level.
+  ['year', 'h3', 'tl-year'],
+  // What a reader takes in at a glance: the headline numbers, the running
+  // total drawn for every year with the chosen one marked, and two sets of
+  // bars. A reader once had to read six sentences to find these figures.
+  ['figures', 'div', 'tl-stats'],
+  ['trend', 'figure', 'tl-trend'],
+  ['activity', 'div', 'tl-breakdown'],
+  ['series', 'div', 'tl-breakdown'],
+]);
+
+// The slots held in the readout's fold: the exact wording of what the headline
+// figures count, the publications that state the year's events, and the
+// caveats. They are the same record the figures above summarise, one click
+// away rather than in the reader's path.
+const READOUT_FOLD_SLOTS = /** @type {const} */ ([
   ['starts', 'p', 'tl-figure'],
   ['reservations', 'p', 'tl-figure'],
-  ['activity', 'p', 'tl-figure'],
-  ['series', 'p', 'tl-figure'],
   // A <div>, not a <p>: the assertion line carries vintage popovers, which are
   // <details> — a start tag that implicitly ENDS an open paragraph, so as static
   // HTML the citations would reparse as siblings of the line rather than part
@@ -225,17 +237,54 @@ const READOUT_SLOTS = /** @type {const} */ ([
 ]);
 
 /**
- * The empty readout skeleton: one element per slot, in reading order.
+ * The empty readout skeleton: one element per slot, in reading order, with the
+ * fold and its slots last.
  * @returns {HTMLElement}
  */
 function readoutSkeleton() {
   const host = el('div', { class: 'tl-readout' });
-  for (const [slot, tag, cls] of READOUT_SLOTS) {
-    const node = el(tag, { class: cls });
-    node.setAttribute('data-slot', slot);
-    host.appendChild(node);
-  }
+  /** @param {HTMLElement} parent @param {readonly (readonly [string, string, string])[]} slots */
+  const emit = (parent, slots) => {
+    for (const [slot, tag, cls] of slots) {
+      const node = el(tag, { class: cls });
+      node.setAttribute('data-slot', slot);
+      parent.appendChild(node);
+    }
+  };
+  emit(host, READOUT_SLOTS);
+  const fold = el('details', { class: 'tl-sources' });
+  fold.appendChild(el('summary', null, V1_COPY.history.timeline.sourcesLabel));
+  emit(fold, READOUT_FOLD_SLOTS);
+  host.appendChild(fold);
   return host;
+}
+
+/** A share of `whole` as a CSS percentage, to three places; nothing of nothing is 0. */
+const percentOf = (/** @type {number} */ part, /** @type {number} */ whole) =>
+  (whole > 0 && part > 0 ? `${Number(((part / whole) * 100).toFixed(3))}%` : '0');
+
+/**
+ * A heading over labelled bars, each with its count: the bar is scaled to the
+ * largest count shown, and the number beside it is the figure itself.
+ * @param {string} heading
+ * @param {[string, number][]} rows
+ * @returns {Node[]}
+ */
+function barRows(heading, rows) {
+  const largest = rows.reduce((max, [, n]) => Math.max(max, n), 0);
+  const list = el('ul', { class: 'tl-rows' });
+  for (const [label, n] of rows) {
+    const li = el('li');
+    li.appendChild(el('span', { class: 'tl-row-l' }, label));
+    const track = el('span', { class: 'tl-row-bar' });
+    const bar = el('span');
+    bar.style.width = percentOf(n, largest);
+    track.appendChild(bar);
+    li.appendChild(track);
+    li.appendChild(el('span', { class: 'tl-row-n' }, n.toLocaleString('en-GB')));
+    list.appendChild(li);
+  }
+  return [el('h4', null, heading), list];
 }
 
 /**
@@ -319,33 +368,52 @@ export function fillReadout(host, bucket, data) {
   })]);
 
   const kindEntries = Object.entries(bucket.perKind);
-  if (kindEntries.length === 0) {
-    fillSlot(slots, 'activity', null);
-  } else {
-    /** @type {(Node | string)[]} */
-    const parts = [fill(copy.readoutActivity, { year: bucket.year })];
-    kindEntries.forEach(([kindId, n], i) => {
-      if (i > 0) parts.push('; ');
-      parts.push(`${kindLabels.get(kindId) ?? kindId} × ${n.toLocaleString('en-GB')}`);
-    });
-    parts.push('.');
-    fillSlot(slots, 'activity', parts);
-  }
 
-  // Leading prefix series — plain text (series pages are not part of the v1
-  // surface yet, so the record names them without linking off-surface).
-  if (bucket.topSeries.length === 0) {
-    fillSlot(slots, 'series', null);
-  } else {
-    /** @type {(Node | string)[]} */
-    const parts = [copy.readoutSeries];
-    bucket.topSeries.forEach(([series, n], i) => {
-      if (i > 0) parts.push(', ');
-      parts.push(`${series} (${n.toLocaleString('en-GB')})`);
-    });
-    parts.push('.');
-    fillSlot(slots, 'series', parts);
-  }
+  /** @param {number} n @param {string} label */
+  const stat = (n, label) => {
+    const box = el('div', { class: 'tl-stat' });
+    box.appendChild(el('b', { class: 'tl-stat-n' }, n.toLocaleString('en-GB')));
+    box.appendChild(el('span', { class: 'tl-stat-l' }, label));
+    return box;
+  };
+  // Two figures, and no count of "events this year": several kinds date the
+  // same licence start from different fields, so their sum counted one licence
+  // up to three times. The year's events are shown by kind, below.
+  fillSlot(slots, 'figures', [
+    stat(bucket.startsToDate, copy.statStarts),
+    stat(bucket.activeReservations, copy.statReservations),
+  ]);
+
+  // The running total for every year the page can show, so the chosen year is
+  // read against the whole run: bars after it are greyed, and its own is marked.
+  const largestTotal = data.buckets.reduce((max, b) => Math.max(max, b.startsToDate), 0);
+  const chosenIndex = data.buckets.findIndex((b) => b.year === bucket.year);
+  const firstYear = data.buckets[0]?.year ?? bucket.year;
+  const lastYear = data.buckets[data.buckets.length - 1]?.year ?? bucket.year;
+  const trendBars = el('div', { class: 'tl-trend-bars' });
+  trendBars.setAttribute('role', 'img');
+  trendBars.setAttribute('aria-label', fill(copy.trendName, {
+    caption: copy.trendCaption, first: firstYear, last: lastYear,
+    count: bucket.startsToDate.toLocaleString('en-GB'), year: bucket.year,
+  }));
+  data.buckets.forEach((b, i) => {
+    const bar = el('span', { class: i === chosenIndex ? 'tl-trend-bar chosen' : i > chosenIndex && chosenIndex !== -1 ? 'tl-trend-bar later' : 'tl-trend-bar' });
+    bar.style.height = percentOf(b.startsToDate, largestTotal);
+    trendBars.appendChild(bar);
+  });
+  const trendAxis = el('div', { class: 'tl-trend-axis' });
+  trendAxis.appendChild(el('span', null, firstYear));
+  if (lastYear !== firstYear) trendAxis.appendChild(el('span', null, lastYear));
+  fillSlot(slots, 'trend', [el('figcaption', null, copy.trendCaption), trendBars, trendAxis]);
+
+  fillSlot(slots, 'activity', kindEntries.length === 0 ? null : barRows(
+    fill(copy.activityLabel, { year: bucket.year }),
+    kindEntries.map(([kindId, n]) => [kindLabels.get(kindId) ?? kindId, n]),
+  ));
+
+  // Leading prefix series — plain text labels (series pages are not part of
+  // the v1 surface yet, so the record names them without linking off-surface).
+  fillSlot(slots, 'series', bucket.topSeries.length === 0 ? null : barRows(copy.seriesLabel, bucket.topSeries));
 
   // The assertion-time axis: which publications/vintages state this year's events.
   /** @type {(Node | string)[]} */
@@ -734,30 +802,23 @@ function beyondList(beyond) {
  * @param {Array<[string, number]>} series
  * @param {number} total
  * @param {string} [lastYear]  the last year to draw; omitted, every year is drawn
+ * @param {{ firstYear?: string, note?: string }} [options]  `firstYear`: the
+ *   first year to draw (see firstDrawnYear); `note`: one plain line under the
+ *   caption saying what the chart's date is, or is not
  * @returns {HTMLElement}
  */
-export function renderHistogram(kindLabel, series, total, lastYear) {
+export function renderHistogram(kindLabel, series, total, lastYear, options = {}) {
   const copy = V1_COPY.history.timeline;
   const fig = el('figure', { class: 'hx-chart' });
-  const cap = el('figcaption');
-  cap.append(kindLabel);
-  cap.appendChild(el('span', { class: 'hx-total' }, fill(copy.histogramTotal, { count: total.toLocaleString('en-GB') })));
-  fig.appendChild(cap);
+  fig.appendChild(chartCaption(kindLabel, total));
+  if (options.note !== undefined) fig.appendChild(el('p', { class: 'note hx-def' }, options.note));
 
-  const drawn = lastYear === undefined ? series : series.filter(([year]) => year <= lastYear);
-  const beyond = lastYear === undefined ? [] : series.filter(([year, n]) => year > lastYear && n > 0);
-
+  const words = chartWords(kindLabel, series, lastYear, options.firstYear);
+  const { drawn } = words;
   const max = drawn.reduce((m, [, n]) => (n > m ? n : m), 0);
-  const summary = histogramSummary(drawn);
-  const laterCount = beyond.reduce((sum, [, n]) => sum + n, 0);
-  const later = laterCount > 0 && lastYear !== undefined
-    ? ` ${fill(copy.histogramBeyondCount, { count: laterCount.toLocaleString('en-GB'), year: lastYear })}`
-    : '';
   const bars = el('div', { class: 'hx-bars' });
   bars.setAttribute('role', 'img');
-  // The accessible name states what is DRAWN: a total that includes events
-  // after the drawn span would describe bars that are not there.
-  bars.setAttribute('aria-label', `${kindLabel}: ${summary}${later} ${copy.histogramFiguresBelow}`);
+  bars.setAttribute('aria-label', words.name);
   /** @param {HTMLElement} host @param {[string, number]} entry */
   const addBar = (host, [year, n]) => {
     const col = el('div', { class: 'hx-bar' });
@@ -796,42 +857,593 @@ export function renderHistogram(kindLabel, series, total, lastYear) {
   const axis = renderAxis(drawn.map(([year]) => year));
   if (axis !== null) wrap.appendChild(axis);
   fig.appendChild(wrap);
-  // The same statement as the accessible name, as visible text: a bar's own
-  // figure is in a title attribute, which touch and keyboard cannot reach.
-  fig.appendChild(el('p', { class: 'note hx-summary' }, summary));
+  for (const line of words.lines) fig.appendChild(line);
+  fig.appendChild(dataTable(copy.histogramTable, ['dated events'], [series]));
+  return fig;
+}
 
+/**
+ * A chart's caption: what it shows, and its total across the whole record.
+ * @param {string} label
+ * @param {number} total
+ * @returns {HTMLElement}
+ */
+function chartCaption(label, total) {
+  const cap = el('figcaption');
+  cap.append(label);
+  cap.appendChild(el('span', { class: 'hx-total' }, fill(V1_COPY.history.timeline.histogramTotal, { count: total.toLocaleString('en-GB') })));
+  return cap;
+}
+
+/**
+ * What a year-axis chart says in words, for every form it is drawn in: the
+ * years it draws, its accessible name, and the visible lines beneath it. Events
+ * outside the drawn years are never dropped silently - those before it and
+ * those after it each get a line, and the data table lists them all.
+ * @param {string} label
+ * @param {Array<[string, number]>} series
+ * @param {string} [lastYear]
+ * @param {string} [firstYear]
+ * @returns {{ drawn: Array<[string, number]>, name: string, lines: HTMLElement[] }}
+ */
+function chartWords(label, series, lastYear, firstYear) {
+  const copy = V1_COPY.history.timeline;
+  const upTo = lastYear === undefined ? series : series.filter(([year]) => year <= lastYear);
+  const drawn = firstYear === undefined ? upTo : upTo.filter(([year]) => year >= firstYear);
+  const beyond = lastYear === undefined ? [] : series.filter(([year, n]) => year > lastYear && n > 0);
+  const earlierCount = upTo.reduce((sum, [, n]) => sum + n, 0) - drawn.reduce((sum, [, n]) => sum + n, 0);
+
+  const summary = histogramSummary(drawn);
+  const laterCount = beyond.reduce((sum, [, n]) => sum + n, 0);
+  const later = laterCount > 0 && lastYear !== undefined
+    ? ` ${fill(copy.histogramBeyondCount, { count: laterCount.toLocaleString('en-GB'), year: lastYear })}`
+    : '';
+  const earlier = earlierCount > 0 && firstYear !== undefined
+    ? fill(copy.histogramBefore, { count: earlierCount.toLocaleString('en-GB'), year: firstYear })
+    : null;
+
+  // The same statement as the accessible name, as visible text: a mark's own
+  // figure is not reachable by touch or keyboard.
+  const lines = [el('p', { class: 'note hx-summary' }, summary)];
+  if (earlier !== null) lines.push(el('p', { class: 'note hx-before' }, earlier));
   if (beyond.length > 0 && lastYear !== undefined) {
-    fig.appendChild(el('p', { class: 'note hx-beyond' }, fill(copy.histogramBeyond, {
-      year: lastYear,
-      list: beyondList(beyond),
-    })));
+    lines.push(el('p', { class: 'note hx-beyond' }, fill(copy.histogramBeyond, { year: lastYear, list: beyondList(beyond) })));
   }
+  // The accessible name states what is DRAWN: a total that includes events
+  // outside the drawn span would describe marks that are not there.
+  const name = `${label}: ${summary}${earlier === null ? '' : ` ${earlier}`}${later} ${copy.histogramFiguresBelow}`;
+  return { drawn, name, lines };
+}
 
+/**
+ * A chart's figures as a folded table: one row per year in which any of the
+ * given series has an event, and one column per series. Complete whatever the
+ * chart above it draws.
+ * @param {string} summaryText
+ * @param {string[]} columns  one heading per series
+ * @param {Array<Array<[string, number]>>} seriesList
+ * @returns {HTMLElement}
+ */
+function dataTable(summaryText, columns, seriesList) {
   const details = el('details', { class: 'hx-data' });
-  details.appendChild(el('summary', null, copy.histogramTable));
+  details.appendChild(el('summary', null, summaryText));
   const table = el('table');
   const thead = el('thead');
   const htr = el('tr');
   const th1 = el('th', null, 'year (event time)');
   th1.setAttribute('scope', 'col');
-  const th2 = el('th', { class: 'n' }, 'dated events');
-  th2.setAttribute('scope', 'col');
   htr.appendChild(th1);
-  htr.appendChild(th2);
+  for (const column of columns) {
+    const th = el('th', { class: 'n' }, column);
+    th.setAttribute('scope', 'col');
+    htr.appendChild(th);
+  }
   thead.appendChild(htr);
   table.appendChild(thead);
+  const byYear = seriesList.map((series) => new Map(series));
+  const years = [...new Set(seriesList.flatMap((series) => series.filter(([, n]) => n > 0).map(([year]) => year)))].sort();
   const tbody = el('tbody');
-  for (const [year, n] of series) {
-    if (n === 0) continue;
+  for (const year of years) {
     const tr = el('tr');
     tr.appendChild(el('td', null, year));
-    tr.appendChild(el('td', { class: 'n' }, n.toLocaleString('en-GB')));
+    for (const counts of byYear) tr.appendChild(el('td', { class: 'n' }, (counts.get(year) ?? 0).toLocaleString('en-GB')));
     tbody.appendChild(tr);
   }
   table.appendChild(tbody);
   details.appendChild(table);
-  fig.appendChild(details);
+  return details;
+}
+
+// ---------------------------------------------------------------------------
+// The drawn charts: licence starts with their notable years named, the other
+// start-date fields as lines over the same columns, and the years ahead as
+// rows. Each is a function of the manifest alone, so nothing here names a year
+// or a figure: the record changes on every sweep and the charts follow it.
+
+// The share of a chart's events its leading years may hold and still be left
+// off the axis. The live record has a dozen events across its first forty
+// years: drawn, they pushed everything else into the right-hand half.
+const EARLY_SHARE = 0.005;
+
+/**
+ * The first year a chart draws: the decade in which the record begins to fill,
+ * skipping leading years that together hold a negligible share of the events
+ * (they are stated in words and listed in the data table instead). Never before
+ * the record's own first year.
+ * @param {Array<[string, number]>} series  ascending
+ * @returns {string | undefined}  undefined only when there are no years at all
+ */
+export function firstDrawnYear(series) {
+  if (series.length === 0) return undefined;
+  const first = series[0][0];
+  const total = series.reduce((sum, [, n]) => sum + n, 0);
+  if (total === 0) return first;
+  let running = 0;
+  let fillsFrom = first;
+  for (const [year, n] of series) {
+    running += n;
+    if (running >= total * EARLY_SHARE) { fillsFrom = year; break; }
+  }
+  const decade = String(Math.floor(Number(fillsFrom) / 10) * 10);
+  return decade < first ? first : decade;
+}
+
+/**
+ * The value axis for a chart whose largest year is `largest`: a top that is a
+ * whole number of round steps, with at most five steps to it.
+ * @param {number} largest
+ * @returns {{ max: number, step: number }}
+ */
+export function chartScale(largest) {
+  let step = 1;
+  for (let power = 1; largest / step > 5; power *= 10) {
+    step = [1, 2, 5, 10].map((m) => m * power).find((s) => largest / s <= 5) ?? step;
+    if (largest / step <= 5) break;
+  }
+  return { max: Math.max(step, Math.ceil(largest / step) * step), step };
+}
+
+// Which years a chart names. A chart needs a handful of years before any of
+// them is notable; a jump is a year at least double the one before it and at
+// least a quarter of the highest year (so an early rise from 10 to 40 is not
+// named beside a peak in the thousands); a second high is named only when it is
+// well clear of the highest year in time and close to it in size.
+const NOTABLE_MIN_YEARS = 5;
+const JUMP_FACTOR = 2;
+const JUMP_MIN_SHARE = 0.25;
+const JUMPS_NAMED_MAX = 2;
+const SECOND_PEAK_MIN_GAP = 10;
+const SECOND_PEAK_MIN_SHARE = 0.75;
+
+/**
+ * @typedef {object} NotableYear
+ * @property {string} year
+ * @property {number} count
+ * @property {number} index  position in the series given
+ * @property {'peak' | 'peak-before' | 'peak-after' | 'jump'} why
+ * @property {string} note  what the figures show, in words; never a cause
+ */
+
+/**
+ * The years of a series worth naming on its chart, in year order: the highest
+ * year (the earliest, on a tie), up to two jumps, and one other high. Each note
+ * states arithmetic the series itself supports and nothing else.
+ * @param {Array<[string, number]>} series  consecutive years, ascending
+ * @returns {NotableYear[]}
+ */
+export function notableYears(series) {
+  const copy = V1_COPY.history.timeline;
+  if (series.filter(([, n]) => n > 0).length < NOTABLE_MIN_YEARS) return [];
+  let peakAt = 0;
+  series.forEach(([, n], i) => { if (n > series[peakAt][1]) peakAt = i; });
+  const [peakYear, peakCount] = series[peakAt];
+  /** @type {NotableYear[]} */
+  const named = [{ year: peakYear, count: peakCount, index: peakAt, why: 'peak', note: copy.notablePeak }];
+
+  const jumps = series
+    .map(([year, n], index) => ({ year, n, index, before: index === 0 ? null : series[index - 1] }))
+    .filter(({ year, n, index, before }) => index !== peakAt && before !== null && before[1] > 0
+      && Number(year) - Number(before[0]) === 1 && n >= before[1] * JUMP_FACTOR && n >= peakCount * JUMP_MIN_SHARE)
+    .map((j) => ({ ...j, factor: j.n / (j.before?.[1] ?? 1) }))
+    .sort((a, b) => b.factor - a.factor || a.index - b.index)
+    .slice(0, JUMPS_NAMED_MAX);
+  for (const jump of jumps) {
+    const rounded = Math.round(jump.factor * 10) / 10;
+    named.push({
+      year: jump.year, count: jump.n, index: jump.index, why: 'jump',
+      note: fill(copy.notableJump, { factor: rounded >= 10 ? Math.round(rounded) : rounded, year: jump.before?.[0] ?? '' }),
+    });
+  }
+
+  // "The most before 2020" is a claim about every year on that side of the
+  // peak, so the one candidate per side is the year higher than ALL the others
+  // there - and where two share the highest figure, neither is it. A candidate
+  // is then named only if it is well clear of the peak and near its height.
+  /** @param {number} from @param {number} to  @returns {number} */
+  const highestOnSide = (from, to) => {
+    let at = -1;
+    let shared = false;
+    for (let i = from; i < to; i += 1) {
+      const n = series[i][1];
+      if (at === -1 || n > series[at][1]) { at = i; shared = false; } else if (n === series[at][1]) shared = true;
+    }
+    if (at === -1 || shared) return -1;
+    const clear = Math.abs(Number(series[at][0]) - Number(peakYear)) >= SECOND_PEAK_MIN_GAP;
+    return clear && series[at][1] >= peakCount * SECOND_PEAK_MIN_SHARE ? at : -1;
+  };
+  const sides = [highestOnSide(0, peakAt), highestOnSide(peakAt + 1, series.length)].filter((i) => i !== -1);
+  const second = sides.length === 0 ? -1 : sides.reduce((best, i) => (series[i][1] > series[best][1] ? i : best));
+  if (second !== -1 && !named.some((n) => n.index === second)) {
+    const [year, count] = series[second];
+    const before = year < peakYear;
+    named.push({
+      year, count, index: second, why: before ? 'peak-before' : 'peak-after',
+      note: fill(before ? copy.notablePeakBefore : copy.notablePeakAfter, { year: peakYear }),
+    });
+  }
+  return named.sort((a, b) => a.index - b.index);
+}
+
+/** A number as an SVG coordinate: at most three places, never in exponent form. */
+const coord = (/** @type {number} */ n) => Number(n.toFixed(3));
+
+// The least a year with any events is drawn, as a share of the chart's height:
+// at a peak in the thousands a single event would otherwise draw nothing, which
+// reads as a year the record does not observe.
+const MIN_COLUMN_SHARE = 1;
+
+/** How many neighbouring years on each side decide which side a label sits. */
+const LABEL_NEIGHBOURS = 10;
+
+/**
+ * The plot of a column chart: one column per year on a value scale with
+ * gridlines, as a drawing that stretches to its box. The scale's figures are
+ * HTML beside it, because text inside a stretched drawing is stretched with it.
+ * @param {Array<[string, number]>} drawn
+ * @param {{ max: number, step: number }} scale
+ * @param {string} name  the drawing's accessible name
+ * @param {ReadonlySet<number>} [keyed]  indexes of the columns to mark
+ * @param {SVGElement[]} [overlays]  marks drawn over the columns
+ * @returns {HTMLElement}
+ */
+function columnPlot(drawn, scale, name, keyed = new Set(), overlays = []) {
+  // A column's year is its position: the axis, the named years and the pointer
+  // readout all count from the first one. A record that skipped a year would
+  // put every later year one column out, so it is refused here, at the build.
+  drawn.forEach(([year], i) => {
+    if (i > 0 && Number(year) - Number(drawn[i - 1][0]) !== 1) {
+      throw new Error(`columnPlot(): the years drawn must be consecutive, and ${drawn[i - 1][0]} is followed by ${year}`);
+    }
+  });
+  const grid = svgEl('g', { class: 'hx-grid' });
+  const figures = el('div', { class: 'hx-scale' });
+  figures.setAttribute('aria-hidden', 'true');
+  for (let value = scale.step; value <= scale.max; value += scale.step) {
+    const y = coord(100 - (value / scale.max) * 100);
+    grid.appendChild(svgEl('line', { x1: 0, x2: drawn.length, y1: y, y2: y }));
+    const figure = el('span', { style: `top:${y}%` }, value.toLocaleString('en-GB'));
+    figures.appendChild(figure);
+  }
+  const columns = svgEl('g', { class: 'hx-cols' });
+  drawn.forEach(([, n], i) => {
+    const height = n > 0 ? Math.max(coord((n / scale.max) * 100), MIN_COLUMN_SHARE) : 0;
+    columns.appendChild(svgEl('rect', {
+      class: keyed.has(i) ? 'hx-col key' : 'hx-col',
+      x: coord(i + 0.1), y: coord(100 - height), width: 0.8, height,
+    }));
+  });
+  const drawing = svgEl('svg', {
+    class: 'hx-svg', viewBox: `0 0 ${Math.max(drawn.length, 1)} 100`, preserveAspectRatio: 'none', role: 'img', 'aria-label': name,
+  }, grid, columns, overlays);
+  return el('div', { class: keyed.size > 0 ? 'hx-plot named' : 'hx-plot' }, drawing, figures);
+}
+
+/**
+ * The chart of licence starts: columns, with the notable years marked and named
+ * beside their own columns. Where the page is too narrow for a label to sit by
+ * its column the stylesheet lists the same items under the chart instead - one
+ * list, placed twice by width, never two copies.
+ * @param {string} label  the chart's plain title
+ * @param {Array<[string, number]>} series
+ * @param {number} total
+ * @param {string | undefined} lastYear
+ * @param {string | undefined} firstYear
+ * @param {HistoryCaveat[]} caveats
+ * @returns {HTMLElement}
+ */
+function renderStartsChart(label, series, total, lastYear, firstYear, caveats) {
+  const copy = V1_COPY.history.timeline;
+  const fig = el('figure', { class: 'hx-chart hx-starts' });
+  fig.appendChild(chartCaption(label, total));
+  fig.appendChild(el('p', { class: 'note hx-def' }, copy.startsChartNote));
+
+  const words = chartWords(label, series, lastYear, firstYear);
+  const { drawn } = words;
+  const scale = chartScale(drawn.reduce((m, [, n]) => Math.max(m, n), 0));
+  // "The most" is said of the years drawn. Where a year that is NOT drawn holds
+  // more than any that is, no year is called the most on any terms.
+  const drawnPeak = drawn.reduce((m, [, n]) => Math.max(m, n), 0);
+  const undrawnIsHigher = series.some(([, n]) => n > drawnPeak);
+  const notable = notableYears(drawn).filter((n) => !undrawnIsHigher || n.why === 'jump');
+  const wrap = el('div', { class: 'hx-bars-wrap' });
+  wrap.appendChild(columnPlot(drawn, scale, words.name, new Set(notable.map((n) => n.index))));
+  const axis = renderAxis(drawn.map(([year]) => year));
+  if (axis !== null) wrap.appendChild(axis);
+
+  if (notable.length > 0) {
+    const list = el('ol', { class: 'hx-notable' });
+    /** @param {number} from @param {number} to */
+    const mean = (from, to) => {
+      const side = drawn.slice(Math.max(from, 0), Math.max(to, 0));
+      return side.length === 0 ? Number.POSITIVE_INFINITY : side.reduce((sum, [, n]) => sum + n, 0) / side.length;
+    };
+    for (const { year, count, index, note } of notable) {
+      // Beside the column, on the side whose neighbours are lower, so the label
+      // sits over short columns; never hard against either edge of the chart.
+      const share = index / drawn.length;
+      let before = mean(index - LABEL_NEIGHBOURS, index) <= mean(index + 1, index + 1 + LABEL_NEIGHBOURS);
+      if (before && share < 0.15) before = false;
+      if (!before && share > 0.85) before = true;
+      const edge = before ? coord(((drawn.length - index) / drawn.length) * 100) : coord(((index + 1) / drawn.length) * 100);
+      const item = el('li', { class: before ? 'before' : 'after', style: `--y:${coord(1 - count / scale.max)};${before ? 'right' : 'left'}:${edge}%` },
+        el('b', null, fill(copy.notableLabel, { year, count: count.toLocaleString('en-GB') })),
+        ' ',
+        el('span', null, note));
+      // A caveat named for this very year (pre-1977 for 1977) rides on the
+      // label: without it a records artefact would read as a finding.
+      const caveat = caveats.find((c) => c.id === `pre-${year}`);
+      if (caveat !== undefined) {
+        const cue = link(`#${EXPLAINER_ID}`, fill(copy.notableCaveat, { year }));
+        cue.setAttribute('title', caveat.gloss);
+        item.append(' ');
+        item.appendChild(cue);
+      }
+      list.appendChild(item);
+    }
+    wrap.appendChild(list);
+  }
+  fig.appendChild(wrap);
+  for (const line of words.lines) fig.appendChild(line);
+  fig.appendChild(dataTable(copy.histogramTable, ['dated events'], [series]));
   return fig;
+}
+
+/**
+ * The other start-date fields against the chart of starts: its columns again,
+ * recessive, with each other field as a line on the same scale. A line runs
+ * only across the years its field has dates for, so where one stops is shown
+ * rather than drawn down to zero.
+ * @param {{ label: string, series: Array<[string, number]> }} main
+ * @param {{ label: string, series: Array<[string, number]> }[]} others
+ * @param {string | undefined} lastYear
+ * @param {string | undefined} firstYear
+ * @returns {HTMLElement}
+ */
+function renderCompareChart(main, others, lastYear, firstYear) {
+  const copy = V1_COPY.history.timeline;
+  const fig = el('figure', { class: 'hx-chart hx-compare' });
+  fig.appendChild(el('figcaption', null, copy.compareLabel));
+  fig.appendChild(el('p', { class: 'note hx-def' }, copy.compareNote));
+
+  /** @param {Array<[string, number]>} series */
+  const within = (series) => series.filter(([year]) => (lastYear === undefined || year <= lastYear) && (firstYear === undefined || year >= firstYear));
+  const drawn = within(main.series);
+  const lines = others.map((other) => ({ ...other, drawn: within(other.series) }));
+  const scale = chartScale([drawn, ...lines.map((l) => l.drawn)].flat().reduce((m, [, n]) => Math.max(m, n), 0));
+  const yearIndex = new Map(drawn.map(([year], i) => [year, i]));
+
+  const legend = el('ul', { class: 'hx-legend' });
+  legend.appendChild(el('li', null, el('i', { class: 'hx-key col' }), main.label));
+  /** @type {SVGElement[]} */
+  const overlays = [];
+  lines.forEach((line, n) => {
+    const style = n === 0 ? 'a' : 'b';
+    const populated = line.drawn.filter(([, count]) => count > 0);
+    const from = populated[0]?.[0];
+    const to = populated[populated.length - 1]?.[0];
+    const points = from === undefined || to === undefined ? [] : line.drawn
+      .filter(([year]) => year >= from && year <= to && yearIndex.has(year))
+      .map(([year, count]) => `${coord((yearIndex.get(year) ?? 0) + 0.5)},${coord(100 - (count / scale.max) * 100)}`);
+    // One point is not a line, and draws nothing a reader could see.
+    if (points.length > 1) overlays.push(svgEl('polyline', { class: `hx-line ${style}`, points: points.join(' ') }));
+    const lastDrawn = drawn[drawn.length - 1]?.[0];
+    // "No dates after" is said of the whole field, not of the years drawn: a
+    // field with a date beyond the chart has later dates, and its table says so.
+    const lastOfAll = line.series.filter(([, count]) => count > 0).pop()?.[0];
+    const stops = to !== undefined && lastDrawn !== undefined && to < lastDrawn && lastOfAll === to;
+    legend.appendChild(el('li', null, el('i', { class: `hx-key line ${style}` }),
+      stops ? fill(copy.compareStops, { label: line.label, year: to }) : line.label));
+  });
+
+  const name = fill(copy.compareName, { label: copy.compareLabel, first: drawn[0]?.[0] ?? '', last: drawn[drawn.length - 1]?.[0] ?? '' });
+  const wrap = el('div', { class: 'hx-bars-wrap' });
+  wrap.appendChild(columnPlot(drawn, scale, `${name} ${copy.histogramFiguresBelow}`, new Set(), overlays));
+  const axis = renderAxis(drawn.map(([year]) => year));
+  if (axis !== null) wrap.appendChild(axis);
+  fig.appendChild(wrap);
+  fig.appendChild(legend);
+  const sum = (/** @type {Array<[string, number]>} */ s) => s.reduce((total, [, n]) => total + n, 0);
+  const outside = [main, ...others].reduce((total, field) => total + sum(field.series) - sum(within(field.series)), 0);
+  if (outside > 0 && drawn.length > 0) {
+    fig.appendChild(el('p', { class: 'note hx-before' }, fill(copy.compareOutside, {
+      count: outside.toLocaleString('en-GB'), first: drawn[0][0], last: drawn[drawn.length - 1][0],
+    })));
+  }
+  fig.appendChild(dataTable(copy.compareTable, [main.label, ...others.map((o) => o.label)], [main.series, ...others.map((o) => o.series)]));
+  return fig;
+}
+
+// The longest run of empty years a row chart draws through. The live record
+// states one reservation end seventy years after the rest: as rows, that is
+// seventy empty lines, so a date beyond a gap this long is stated in words.
+const ROWS_GAP_MAX = 5;
+
+/**
+ * A kind whose dates lie ahead by their nature (a reservation's stated end), as
+ * one row per year: the years after the record's as-at year are drawn and
+ * marked as still to come, where a year-axis chart stops at the as-at year.
+ * @param {string} label
+ * @param {Array<[string, number]>} series
+ * @param {number} total
+ * @param {string | undefined} asAtYear
+ * @returns {HTMLElement}
+ */
+function renderAheadChart(label, series, total, asAtYear) {
+  const copy = V1_COPY.history.timeline;
+  const fig = el('figure', { class: 'hx-chart hx-ahead' });
+  fig.appendChild(chartCaption(label, total));
+
+  const populated = series.filter(([, n]) => n > 0);
+  if (populated.length === 0) {
+    fig.appendChild(el('p', { class: 'note hx-summary' }, copy.histogramSummaryNone));
+  } else {
+    let end = populated[0][0];
+    for (const [year] of populated) {
+      if (Number(year) - Number(end) > ROWS_GAP_MAX + 1) break;
+      end = year;
+    }
+    const start = populated[0][0];
+    const run = series.filter(([year]) => year >= start && year <= end);
+    const beyond = populated.filter(([year]) => year > end);
+    const largest = run.reduce((m, [, n]) => Math.max(m, n), 0);
+    const rows = el('ul', { class: 'tl-rows' });
+    for (const [year, n] of run) {
+      const ahead = asAtYear !== undefined && year > asAtYear;
+      const bar = el('span', { class: ahead ? 'ahead' : null });
+      bar.style.width = percentOf(n, largest);
+      rows.appendChild(el('li', null,
+        el('span', { class: 'tl-row-l' }, ahead ? fill(copy.rowsToCome, { year }) : year),
+        el('span', { class: 'tl-row-bar' }, bar),
+        el('span', { class: 'tl-row-n' }, n.toLocaleString('en-GB'))));
+    }
+    fig.appendChild(rows);
+    if (beyond.length > 0) fig.appendChild(el('p', { class: 'note hx-beyond' }, fill(copy.rowsLater, { list: beyondList(beyond) })));
+  }
+  fig.appendChild(dataTable(copy.histogramTable, ['dated events'], [series]));
+  return fig;
+}
+
+/**
+ * Give each drawn chart a readout of the year under the pointer. A drawn column
+ * carries no figure of its own, so the readout is read out of the chart's own
+ * data table: it can state nothing the served page does not already hold. Added
+ * by the page's script, so a page read without script has no empty readout.
+ * @param {HTMLElement} root
+ * @returns {void}
+ */
+function wireChartReadouts(root) {
+  const copy = V1_COPY.history.timeline;
+  for (const plot of root.querySelectorAll('.hx-plot')) {
+    const drawing = plot.querySelector('svg');
+    const fig = plot.closest('figure');
+    const first = Number(fig?.querySelector('.hx-axis .hx-axis-start')?.textContent);
+    const years = plot.querySelectorAll('.hx-col').length;
+    if (drawing === null || fig === null || !Number.isInteger(first) || years === 0) continue;
+    // The chart of licence starts reads from the comparison chart's table where
+    // there is one, so either chart answers with every start-date field.
+    const source = (fig.classList.contains('hx-starts') ? root.querySelector('.hx-compare .hx-data') : null) ?? fig.querySelector('.hx-data');
+    if (source === null) continue;
+    const columns = [...source.querySelectorAll('thead th')].slice(1).map((th) => th.textContent ?? '');
+    /** @type {Map<string, string[]>} */
+    const figures = new Map();
+    for (const row of source.querySelectorAll('tbody tr')) {
+      const cells = [...row.querySelectorAll('td')].map((td) => td.textContent ?? '');
+      figures.set(cells[0] ?? '', cells.slice(1));
+    }
+    const mark = el('i', { class: 'hx-mark' });
+    const readout = el('div', { class: 'hx-point' });
+    for (const added of [mark, readout]) {
+      added.setAttribute('aria-hidden', 'true');
+      added.hidden = true;
+      plot.appendChild(added);
+    }
+    /** @param {Event} event */
+    const point = (event) => {
+      const box = drawing.getBoundingClientRect();
+      if (!(event instanceof MouseEvent) || box.width <= 0) return;
+      // The year is chosen by how far across the plot the pointer is and by
+      // nothing else, so no mark has to be hit to read a year.
+      const index = Math.min(Math.max(Math.floor(((event.clientX - box.left) / box.width) * years), 0), years - 1);
+      const year = String(first + index);
+      const counts = figures.get(year) ?? [];
+      // A year a field has no dates for says so: "0" would read as a count of
+      // licences, and the record holds no such count.
+      readout.replaceChildren(el('b', null, year), ...columns.map((column, i) => {
+        const count = counts[i] ?? '0';
+        return el('span', null, `${column}: ${count === '0' ? copy.pointNone : count}`);
+      }));
+      const left = (index / years) * 100;
+      const width = 100 / years;
+      mark.style.left = `${left}%`;
+      mark.style.width = `${width}%`;
+      // Beside the year, on the side with more room, so it stays in the plot.
+      const onLeftHalf = index < years / 2;
+      readout.style.left = onLeftHalf ? `${left + width}%` : '';
+      readout.style.right = onLeftHalf ? '' : `${100 - left}%`;
+      mark.hidden = false;
+      readout.hidden = false;
+    };
+    drawing.addEventListener('mousemove', point);
+    drawing.addEventListener('click', point);
+    drawing.addEventListener('mouseleave', () => { mark.hidden = true; readout.hidden = true; });
+  }
+}
+
+// The kinds the charts treat by name. Every other kind - one the record gains
+// later included - is drawn as a plain chart, so nothing here can hide a kind.
+const STARTS_KIND = 'licence-version-original-start';
+const COMPARED_KINDS = new Set(['licence-issued', 'licence-original-start']);
+const AHEAD_KINDS = new Set(['reserved-until']);
+
+/**
+ * The page's charts, in order: licence starts with the other start-date fields
+ * against them, then every remaining kind. Without the main start field there
+ * is nothing to compare against, and every kind is drawn on its own.
+ * @param {TimelineData} data
+ * @param {string | undefined} lastYear  the record's as-at year, when it bounds the charts
+ * @returns {HTMLElement[]}
+ */
+function renderCharts(data, lastYear) {
+  const copy = V1_COPY.history.timeline;
+  /** @type {Record<string, string>} */
+  const shortNames = copy.kindShort;
+  /** @type {Record<string, string>} */
+  const notes = copy.kindNotes;
+  /** @param {string} id */
+  const seriesOf = (id) => data.histograms[id] ?? [];
+  /** @param {Array<[string, number]>} series */
+  const upTo = (series) => (lastYear === undefined ? series : series.filter(([year]) => year <= lastYear));
+  /** @param {{ id: string, label: string }} kind */
+  const short = (kind) => (Object.hasOwn(shortNames, kind.id) ? shortNames[kind.id] : kind.label);
+
+  const starts = data.kinds.find((k) => k.id === STARTS_KIND);
+  // One first year for every year-axis chart, so they can be read against each
+  // other: taken from the starts, or from the largest kind when there are none.
+  const yearAxisKinds = data.kinds.filter((k) => !AHEAD_KINDS.has(k.id));
+  const basis = starts ?? [...yearAxisKinds].sort((a, b) => (data.totals[b.id] ?? 0) - (data.totals[a.id] ?? 0))[0];
+  const firstYear = basis === undefined ? undefined : firstDrawnYear(upTo(seriesOf(basis.id)));
+
+  /** @type {HTMLElement[]} */
+  const charts = [];
+  const compared = starts === undefined ? [] : data.kinds.filter((k) => COMPARED_KINDS.has(k.id));
+  if (starts !== undefined) {
+    charts.push(renderStartsChart(copy.startsChartLabel, seriesOf(starts.id), data.totals[starts.id] ?? 0, lastYear, firstYear, data.caveats));
+    if (compared.length > 0) {
+      charts.push(renderCompareChart(
+        { label: short(starts), series: seriesOf(starts.id) },
+        compared.map((k) => ({ label: short(k), series: seriesOf(k.id) })),
+        lastYear, firstYear,
+      ));
+    }
+  }
+  for (const kind of data.kinds) {
+    if (kind === starts || compared.includes(kind)) continue;
+    const total = data.totals[kind.id] ?? 0;
+    charts.push(AHEAD_KINDS.has(kind.id)
+      ? renderAheadChart(kind.label, seriesOf(kind.id), total, lastYear)
+      : renderHistogram(kind.label, seriesOf(kind.id), total, lastYear, { firstYear, note: Object.hasOwn(notes, kind.id) ? notes[kind.id] : undefined }));
+  }
+  return charts;
 }
 
 /**
@@ -842,7 +1454,7 @@ export function renderHistogram(kindLabel, series, total, lastYear) {
  */
 export function renderCumulativeTable(data) {
   const details = el('details', { class: 'hx-data' });
-  details.appendChild(el('summary', null, 'Cumulative figures by year (the scrubber’s figures, complete without interaction)'));
+  details.appendChild(el('summary', null, V1_COPY.history.timeline.cumulativeTable));
   const table = el('table');
   const thead = el('thead');
   const htr = el('tr');
@@ -883,13 +1495,17 @@ export function renderStatic(data) {
   const copy = V1_COPY.history.timeline;
   const surface = el('section', { class: 'surface' });
   surface.setAttribute('data-component', COMPONENT);
-  surface.appendChild(ledeWithCue(copy.lede));
-  surface.appendChild(calmNote(copy.enhanceNote));
-  surface.appendChild(explainer(EXPLAINER_ID, copy.explainerLabel, copy.explainerLead, data.caveats,
-    [copy.explainerCarriedHistory, copy.explainerUnparsedSeries, copy.explainerFurtherWorking]));
+  // The page's order is the reader's: one sentence, the charts, the yearly
+  // totals, and only then how any of it was made. A reader once met several
+  // screens of method before the first figure, so the explanation is folded
+  // and last, with every caveat still in it and still linked from the figures.
+  surface.appendChild(el('p', { class: 'lede' }, copy.lede));
+  const reading = explainer(EXPLAINER_ID, copy.explainerLabel, copy.explainerLead, data.caveats,
+    [copy.histogramsNote, copy.enhanceNote, copy.explainerCarriedHistory, copy.explainerUnparsedSeries, copy.explainerFurtherWorking]);
 
   if (data.kinds.length === 0 || data.buckets.length === 0) {
     surface.appendChild(el('p', { class: 'note' }, copy.empty));
+    surface.appendChild(reading);
     return surface;
   }
 
@@ -899,11 +1515,17 @@ export function renderStatic(data) {
   const readoutData = decodeReadoutData(embedded) ?? bounded;
   surface.setAttribute(EMBEDDED_ATTRIBUTE, embedded);
 
-  // The readout first (the surface's lede figure), then the charts and
-  // cumulative table beneath (the substance). With no script the readout states
-  // the corpus's own "as at" instant; with script the slider lands above it.
+  surface.appendChild(el('h2', { class: 'lbl' }, copy.histogramsLabel));
+  for (const chart of renderCharts(data, lastYear)) surface.appendChild(chart);
+
+  // ONE region holds everything the year slider governs: its heading, the
+  // slider itself (added by the page's script, above the readout), the readout
+  // for the chosen year, and the table of the same totals for every year. The
+  // charts stay outside it, because the slider does not change them - a reader
+  // could not otherwise tell which parts of the page moved with it.
   const scrubberSlot = el('div', null);
   scrubberSlot.id = 'timeline-scrubber';
+  scrubberSlot.appendChild(el('h2', { class: 'lbl' }, copy.cumulativeLabel));
   // The announcement region is for assistive technology only: the readout
   // beneath already SHOWS the same figures, so announcing them a second time on
   // screen would be redundant. Visually hidden rather than display:none, which
@@ -916,24 +1538,10 @@ export function renderStatic(data) {
   const anchor = readoutData.buckets[Math.max(anchorIndex(readoutData), 0)];
   if (anchor !== undefined) fillReadout(readout, anchor, readoutData);
   scrubberSlot.appendChild(readout);
+  scrubberSlot.appendChild(renderCumulativeTable(bounded));
   surface.appendChild(scrubberSlot);
 
-  // The label row holds the heading beside its axis chip, because the chip's
-  // glossary cue is a disclosure and a heading may not contain one.
-  const chartsLbl = el('div', { class: 'lbl' });
-  chartsLbl.appendChild(el('h2', null, copy.histogramsLabel));
-  const ax = el('span', { class: 'ax' }, 'event-time');
-  ax.appendChild(termCue('eventTime'));
-  chartsLbl.appendChild(ax);
-  surface.appendChild(chartsLbl);
-  surface.appendChild(el('p', { class: 'note' }, copy.histogramsNote));
-  for (const kind of data.kinds) {
-    surface.appendChild(renderHistogram(kind.label, data.histograms[kind.id] ?? [], data.totals[kind.id] ?? 0, lastYear));
-  }
-
-  surface.appendChild(el('h2', { class: 'lbl' }, copy.cumulativeLabel));
-  surface.appendChild(renderCumulativeTable(bounded));
-
+  surface.appendChild(reading);
   return surface;
 }
 
@@ -962,6 +1570,7 @@ export function renderTimeline(root, data) {
  */
 export function enhance(root) {
   wireTermPopovers(root);
+  wireChartReadouts(root);
   const embedded = root.getAttribute(EMBEDDED_ATTRIBUTE);
   if (embedded === null) return;
   const data = decodeReadoutData(embedded);
