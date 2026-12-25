@@ -180,6 +180,41 @@ describe('v1 shell - the same header and footer on every page', { tags: ['ui'] }
     expect(new Set(titles.values()).size).toBe(titles.size);
   });
 
+  it('V1Pages_AsServed_NameTheSiteInTheTabAsTheHeaderDoes', () => {
+    // The tab is where a reader finds the page again among others. It named
+    // the site by an internal identifier the header had stopped using.
+    const tabs = new Map(PAGES.map((page) => [page, (parse(read(page)).querySelector('title')?.textContent ?? '').trim()]));
+    for (const [page, tab] of tabs) {
+      expect(tab, page).not.toContain('callsign-record');
+      expect(tab.endsWith('UK amateur radio callsigns'), `${page}: ${tab}`).toBe(true);
+      // What the page is comes first, so it survives a narrow tab.
+      if (page !== 'index.html') expect(tab, page).toMatch(/^.{4,} · UK amateur radio callsigns$/);
+    }
+    expect(tabs.get('index.html')).toBe('UK amateur radio callsigns');
+    expect(new Set(tabs.values()).size).toBe(tabs.size);
+  });
+
+  it('V1Pages_ReachedFromTheHeader_CarryNoBreadcrumbRepeatingTheirName', () => {
+    // The header marks the current page, and the heading names it. A trail of
+    // "Home → this page" said it a third time. The lookup page keeps its
+    // trail: it is the one page with a level beneath it, the callsign.
+    for (const page of PAGES) {
+      const doc = parse(read(page));
+      if (page === 'callsign.html') {
+        expect(doc.querySelector('#breadcrumb'), page).not.toBeNull();
+        continue;
+      }
+      expect(doc.querySelector('#breadcrumb'), page).toBeNull();
+      expect(doc.querySelector('.crumbs'), page).toBeNull();
+    }
+  });
+
+  it('V1Pages_AsServed_PutNothingAboveTheirHeadingToLabelWhatKindOfPageItIs', () => {
+    for (const page of PAGES) {
+      expect(parse(read(page)).querySelector('main header.head .ey'), page).toBeNull();
+    }
+  });
+
   it('V1Pages_AsServed_ShareOneFooterThatSaysWhoDoesNotRunTheSite', () => {
     const footers = new Map(PAGES.map((page) => [page, chromeOf(parse(read(page)), 'footer.sitefoot')]));
     expect(new Set(footers.values()).size, JSON.stringify([...footers], null, 1)).toBe(1);

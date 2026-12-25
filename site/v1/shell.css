@@ -670,7 +670,6 @@ details.fold .b p:last-child{margin-bottom:0}
 
 /* ---- glossary page (issue #930): the definition list ---- */
 /* The glossary page's eyebrow reuses the callsign-head eyebrow grammar. */
-.head .ey{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .gloss{margin:0}
 /* Each term is a deep-linkable heading; its definition sits beneath in one clear
    line. A left accent ties the pair together and gives the :target-highlighted

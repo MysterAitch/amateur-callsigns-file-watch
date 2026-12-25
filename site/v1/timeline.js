@@ -13,7 +13,7 @@
 // (a source tree served directly). It renders through the same renderStatic the
 // build uses, so the two paths cannot produce different content.
 
-import { renderSiteBar, renderBreadcrumb, renderFooter, mountInto } from './shell.js';
+import { renderSiteBar, renderFooter, mountInto } from './shell.js';
 import { V1_COPY } from './copy.js';
 import * as timeline from './timeline-sections.js';
 import { calmNote } from './history-common.js';
@@ -43,10 +43,6 @@ async function ensureTimeline(root) {
 
 if (typeof document !== 'undefined' && document.querySelector('main[data-page="timeline"]') !== null) {
   mountInto('sitebar', renderSiteBar('timeline'));
-  mountInto('breadcrumb', renderBreadcrumb([
-    { label: V1_COPY.journeys.home, href: 'index.html' },
-    { label: V1_COPY.journeys.timeline },
-  ]));
   mountInto('sitefooter', renderFooter());
   // The stamp owns #history-host and nothing else on the page, so the fallback
   // render replaces only what the stamp would have written — the cross-links

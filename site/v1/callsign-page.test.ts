@@ -21,7 +21,7 @@ import * as sharedLedger from '../ledger-query.js';
 const loadShared = () => Promise.resolve({ sharedCallsign, sharedEvents, sharedQuery, sharedLedger });
 
 const PAGE = fs.readFileSync(path.join('site', 'v1', 'callsign.html'), 'utf8');
-const BASE_TITLE = 'Look up a callsign · callsign-record';
+const BASE_TITLE = 'Look up a callsign · UK amateur radio callsigns';
 
 function ds(i: number, vintage: string, rows: number, unkeyable = 0) {
   return { key: `k${i}`, lane: 'open-data', entry: `e${i}`, file: null, vintage, title: `Ofcom open data, ${vintage}`, classes: ['register-snapshot'], href: '#', rows, unkeyable, intendedComplete: true, scopeNotes: '', coverageNote: '' };

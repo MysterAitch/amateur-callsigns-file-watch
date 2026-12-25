@@ -195,11 +195,11 @@ describe('Callsign lookup input: what was typed against what was looked up', { t
   });
 
   it('PageTitle_ForALookup_NamesTheCallsignBeforeThePageName', () => {
-    expect(callsignPageTitle('M7TEE', 'Look up a callsign · callsign-record')).toBe('M7TEE · Look up a callsign · callsign-record');
+    expect(callsignPageTitle('M7TEE', 'Look up a callsign · UK amateur radio callsigns')).toBe('M7TEE · Look up a callsign · UK amateur radio callsigns');
   });
 
   it('PageTitle_ForAnOverlongQuery_CarriesOnlyTheBoundedForm', () => {
-    const title = callsignPageTitle('A'.repeat(3000), 'Look up a callsign · callsign-record');
+    const title = callsignPageTitle('A'.repeat(3000), 'Look up a callsign · UK amateur radio callsigns');
     expect(title.length).toBeLessThan(80);
     expect(title).toContain('...');
   });
