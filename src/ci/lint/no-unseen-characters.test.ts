@@ -85,16 +85,88 @@ describe('Unseen-character lint rule', { tags: ['unit'] }, () => {
     expect(message).toContain('\\u0000');
   }, 120_000);
 
-  it('UnseenKind_ForOrdinaryCharacters_IsUndefined', () => {
-    for (const codePoint of [0x09, 0x0a, 0x0d, 0x20, 0x41, 0x7e, 0xe9, 0x2014, 0x2019, 0x2026, 0x2192, 0x26a0, 0xfe0f]) {
-      expect(unseenKind(codePoint), codePointLabel(codePoint)).toBeUndefined();
-    }
+  it('UnseenCharacter_WhenAByteOrderMarkOpensTheFile_IsReportedOnTheFirstLine', async () => {
+    vi.stubEnv('TSESTREE_SINGLE_RUN', 'false');
+    const [result] = await new ESLint().lintText(`${ch(0xfeff)}export const x = 1;\n`, {
+      filePath: 'src/ci/lint-config.test.ts',
+    });
+    const reports = (result?.messages ?? []).filter((m) => m.ruleId === 'local/no-unseen-characters');
+    expect(reports.map((m) => `${m.line}:${m.column} ${m.messageId ?? ''}`)).toEqual(['1:1 leadingMark']);
+  }, 120_000);
+
+  it('UnseenCharacter_WhenNoByteOrderMarkOpensTheFile_ReportsNothing', async () => {
+    vi.stubEnv('TSESTREE_SINGLE_RUN', 'false');
+    const [result] = await new ESLint().lintText('export const x = 1;\n', {
+      filePath: 'src/ci/lint-config.test.ts',
+    });
+    expect((result?.messages ?? []).filter((m) => m.ruleId === 'local/no-unseen-characters')).toEqual([]);
+  }, 120_000);
+
+  // Both edges of every range the rule names, written out here and not read
+  // from the rule, so dropping or narrowing a range fails by code point.
+  const NAMED: readonly (readonly [number, string])[] = [
+    [0x0000, 'control character'], [0x0008, 'control character'],
+    [0x000b, 'control character'], [0x000c, 'control character'],
+    [0x000e, 'control character'], [0x001f, 'control character'],
+    [0x007f, 'control character'], [0x009f, 'control character'],
+    [0x00a0, 'no-break space'],
+    [0x00ad, 'soft hyphen'],
+    [0x034f, 'invisible joiner'],
+    [0x061c, 'direction mark'],
+    [0x115f, 'invisible filler'], [0x1160, 'invisible filler'],
+    [0x1680, 'unusual space'],
+    [0x17b4, 'invisible vowel'], [0x17b5, 'invisible vowel'],
+    [0x180e, 'invisible separator'],
+    [0x2000, 'unusual space'], [0x200a, 'unusual space'],
+    [0x200b, 'zero-width character'], [0x200d, 'zero-width character'],
+    [0x200e, 'direction mark'], [0x200f, 'direction mark'],
+    [0x2028, 'line or paragraph separator'], [0x2029, 'line or paragraph separator'],
+    [0x202a, 'direction override'], [0x202e, 'direction override'],
+    [0x202f, 'unusual space'],
+    [0x205f, 'unusual space'],
+    [0x2060, 'zero-width character'], [0x2065, 'zero-width character'],
+    [0x2066, 'direction override'], [0x206f, 'direction override'],
+    [0x2800, 'blank pattern'],
+    [0x3000, 'unusual space'],
+    [0x3164, 'invisible filler'],
+    [0xe000, 'private-use character'], [0xf8ff, 'private-use character'],
+    [0xfdd0, 'noncharacter'], [0xfdef, 'noncharacter'],
+    [0xfeff, 'byte order mark'],
+    [0xffa0, 'invisible filler'],
+    [0xfff0, 'unassigned or annotation character'], [0xfffc, 'unassigned or annotation character'],
+    [0xfffd, 'replacement character, the mark of a failed decode'],
+    [0xfffe, 'noncharacter'], [0xffff, 'noncharacter'],
+    [0x1fffe, 'noncharacter'], [0x1ffff, 'noncharacter'],
+    [0x10fffe, 'noncharacter'], [0x10ffff, 'noncharacter'],
+    [0x13430, 'invisible format control'], [0x1343f, 'invisible format control'],
+    [0x1bca0, 'invisible format control'], [0x1bca3, 'invisible format control'],
+    [0x1d173, 'invisible format control'], [0x1d17a, 'invisible format control'],
+    [0xe0000, 'invisible tag character'], [0xe007f, 'invisible tag character'],
+    [0xf0000, 'private-use character'], [0xffffd, 'private-use character'],
+    [0x100000, 'private-use character'], [0x10fffd, 'private-use character'],
+  ];
+
+  it('UnseenKind_AtBothEdgesOfEveryNamedRange_IsThatKind', () => {
+    const got = NAMED.map(([codePoint]) => [codePointLabel(codePoint), unseenKind(codePoint)]);
+    expect(got).toEqual(NAMED.map(([codePoint, what]) => [codePointLabel(codePoint), what]));
   });
 
-  it('UnseenKind_ForEachEdgeOfTheControlRanges_IsNamed', () => {
-    for (const codePoint of [0x00, 0x08, 0x0b, 0x0c, 0x0e, 0x1f, 0x7f, 0x9f, 0xa0, 0xad, 0x200b, 0x202e, 0x2069, 0xfeff, 0xffff]) {
-      expect(unseenKind(codePoint), codePointLabel(codePoint)).toBeTypeOf('string');
-    }
+  // The neighbours just outside those ranges, and the characters the rule
+  // leaves alone on purpose: whitespace, typography, and variation selectors.
+  const ORDINARY: readonly number[] = [
+    0x09, 0x0a, 0x0d, 0x20, 0x41, 0x7e, 0xa1, 0xac, 0xae, 0xe9,
+    0x034e, 0x0350, 0x061b, 0x061d, 0x115e, 0x1161, 0x167f, 0x1681, 0x17b3, 0x17b6,
+    0x180b, 0x180c, 0x180d, 0x180f,
+    0x1fff, 0x2010, 0x2014, 0x2019, 0x2026, 0x2027, 0x2030, 0x205e, 0x2070, 0x2192, 0x26a0,
+    0x27ff, 0x2801, 0x2fff, 0x3001, 0x3163, 0x3165,
+    0xd7ff, 0xf900, 0xfdcf, 0xfdf0, 0xfe00, 0xfe0f, 0xfefe, 0xff00, 0xff9f, 0xffa1, 0xffef,
+    0x10000, 0x1342f, 0x13440, 0x1bc9f, 0x1bca4, 0x1d172, 0x1d17b, 0x1fffd, 0x20000,
+    0xe0080, 0xe0100, 0xe01ef, 0xefffd,
+  ];
+
+  it('UnseenKind_ForOrdinaryCharactersAndNeighboursOfEachRange_IsUndefined', () => {
+    const named = ORDINARY.filter((codePoint) => unseenKind(codePoint) !== undefined).map(codePointLabel);
+    expect(named).toEqual([]);
   });
 
   it('EscapeFor_AboveTheBasicPlane_UsesTheBracedForm', () => {
