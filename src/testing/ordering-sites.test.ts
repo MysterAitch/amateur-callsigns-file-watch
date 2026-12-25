@@ -43,10 +43,6 @@ const REVIEWED_POSITIONAL_READS: Record<string, { reads: string[]; because: stri
     reads: ["readGit('ls-remote', 'origin', `refs/heads/${branch}`).split('\\t')[0]"],
     because: 'git\'s own ls-remote output, which has no header and a fixed order',
   },
-  'src/shared/archive.ts': {
-    reads: ['Object.keys(r)[0]'],
-    because: 'Not guarded: the diff summary takes the first column to be the callsign, so a reordered publication reads as every row changed',
-  },
   'src/shared/foi-normalise.ts': {
     reads: ['a[0]', 'b[0]', 'cells[0]'],
     because: 'the sort runs over rows this module wrote in its own column order; the other names a row in an error message',
@@ -55,13 +51,13 @@ const REVIEWED_POSITIONAL_READS: Record<string, { reads: string[]; because: stri
     reads: ['row[0]'],
     because: 'tests whether a one-cell row is empty, whatever the column',
   },
+  'src/sources/ofcom-amateur/callsign-column.ts': {
+    reads: ['holding.at(0)'],
+    because: 'not a column position: the list is the columns found to hold callsign-shaped values, and two or more has already thrown',
+  },
   'src/sources/ofcom-amateur/normalise.ts': {
     reads: ['Object.keys(mapping)[0]', 'Object.keys(mapping)[0]', 'a[0]', 'b[0]', 'r[0]', 'r[1]'],
     because: 'the rows are in CANONICAL_COLUMNS order, written just above; the mapping names a row in an error message',
-  },
-  'src/sources/ofcom-amateur/process.ts': {
-    reads: ['headers[0]', 'headers[0]'],
-    because: 'the fallback for a file with no recognised callsign column, which logs a warning (ADR 0010)',
   },
   'src/sources/ofcom-amateur/scrape.ts': {
     reads: ['cells[1]'],
