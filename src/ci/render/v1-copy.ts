@@ -342,19 +342,22 @@ export const V1_COPY = {
   // test walks every string here.
   history: {
     onThisDay: {
-      eyebrow: 'event-time calendar',
       title: 'On this day',
-      lede: EVENT_TIME_GLOSS + ' Dated licensing events, arranged by calendar day: for each series, the earliest start evidence and the earliest cancellation evidence the held corpus carries. Every entry cites the publications that assert it – its assertion time – so the two clocks never merge. “Earliest held” describes this mirror’s holdings, never “the first ever”.',
-      enhanceNote: 'Every dated entry below is in this page as served, with no script needed to read it. The page’s script adds one thing: a signpost for the reader’s own calendar day.',
+      lede: 'For each callsign series, the earliest licence start and the earliest cancellation in the Ofcom lists held here, by the day of the year.',
+      enhanceNote: 'Every dated entry is in this page as served, with no script needed to read it. The page’s script adds a note of the reader’s own calendar day and starts the calendar from that month.',
       todayLead: 'Today is {day}',
       todayEntriesLink: '{count} on this day',
-      todayIn: ' in the held record.',
-      todayNone: 'Today is {day}. The held corpus places no first-of-series event on this day – non-observation, never “nothing ever happened on this day”.',
-      leadStart: 'earliest held start evidence',
-      leadCancellation: 'earliest held cancellation evidence',
-      tie: '{count} callsigns tie on this day',
-      assertedByFold: 'asserted by {count} {publication}',
-      carriedHistory: 'This start predates the {series}-series’ own introduction ({month}): it is carried licence history – the original start of the holder’s licence chain, which this later-introduced callsign inherited, not the callsign’s own issuance (the callsign did not exist this early).',
+      todayIn: ' in the calendar below.',
+      todayNone: 'Today is {day}. No series has its earliest start or cancellation on {day}.',
+      todayNext: ' The next day with an entry is ',
+      leadStart: 'earliest {series} start in these lists',
+      leadCancellation: 'earliest {series} cancellation in these lists',
+      tie: ' – {count} callsigns share the date',
+      moreCallsigns: 'and {count} more',
+      sourcesFold: 'Stated in {count} {publication}',
+      sourcesNotes: ', with {count} {note}',
+      fieldsLine: 'Date fields: {list}.',
+      carriedHistory: 'This start is earlier than the {series} series itself ({month}): it is carried licence history – the start of the holder’s licence, which a callsign issued later inherited, not the date this callsign was issued.',
       // Kept string-identical to the browser twin (site/v1/copy.js carries the
       // rationale for the three non-caveat background bullets below).
       explainerLabel: 'How to read these dates (earliest-surviving semantics, reissues, coverage)',
@@ -362,8 +365,8 @@ export const V1_COPY = {
       explainerCarriedHistory: 'Carried licence history – the start dates are the licence chain’s original start, never the callsign’s own issuance date (Ofcom’s Licence-View field dictionary, disclosed under FOI, 2014/15). A recently-introduced series inherits the holder’s existing licence history – M7 from October 2018, M8 and M9 from October 2025 – so its earliest held start can predate the series’ own introduction by decades. Where it does, the entry says so: the carried origin is the interesting fact, not a flaw in the date.',
       explainerUnparsedSeries: 'Series whose callsigns the parser reads no prefix series from – visitor M/… renderings, special-event GB… forms – have no slot here; their records remain on the per-callsign page.',
       explainerFurtherWorking: 'The full working behind these readings – the earliest-surviving inference rules, and how cross-vintage revisions are reconciled – is carried in the project’s committed reports rather than on this page.',
-      countFoot: '{count} entries across {days} calendar days, covering the series the held corpus carries start or cancellation evidence for. Days not listed carry no held evidence – non-observation, never “nothing happened”.',
-      empty: 'No entries. The held corpus carries no per-series licensing-event evidence to place on a calendar – a statement about these holdings, not about history.',
+      countFoot: '{count} entries across {days} days of the year. A day not listed is one on which no series has its earliest start or cancellation. Other dated starts and cancellations in these lists are not shown here.',
+      empty: 'No entries. These lists hold no dated start or cancellation to place on a calendar.',
       loadError: 'Could not load the on-this-day calendar. The framing and reading notes above are the complete record; the timeline offers the same event time by year.',
     },
     timeline: {

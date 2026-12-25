@@ -723,8 +723,22 @@ details.fold .b p:last-child{margin-bottom:0}
   border-radius:2px;padding:.05rem .3rem;vertical-align:.08em}
 .hx-note{color:var(--muted)}
 .otd-calendar{margin-top:1rem}
-.otd-month{font-family:var(--mono);font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;
-  color:var(--muted);margin:1.4rem 0 .7rem;padding-bottom:.25rem;border-bottom:1px solid var(--line)}
+/* A month is a section of the page, so its heading is the page's one section
+   heading style. It was small capitals in grey, the fourth styling of an h2. */
+.otd-month{font-size:20px;font-weight:600;line-height:1.3;color:var(--ink);margin:40px 0 16px;padding-bottom:8px;
+  border-bottom:1px solid var(--line)}
+/* The reader's day, as a plain line above the calendar. */
+.otd-today-note{margin:24px 0 0;padding:12px 16px;border:1px solid var(--line);background:none;font-size:16px}
+/* The callsigns past the first few, and where a date comes from: folds that
+   read as a quiet link until opened. */
+.otd-more{display:inline}
+.otd-more>summary{display:inline;cursor:pointer;color:var(--muted);text-decoration:underline;list-style:none}
+.otd-more>summary::-webkit-details-marker{display:none}
+.otd-calendar .evt-assert{margin-top:4px}
+.otd-calendar .evt-assert>summary{color:var(--muted);font-size:14px}
+.otd-fields{margin:8px 0 0;font-size:14px;color:var(--muted)}
+.otd-script-note{margin-top:12px}
+.otd-calendar .evt-assert .hx-caveats{margin:4px 0 0;font-size:14px}
 .otd-calendar .when.otd-today,.otd-calendar .tl .when:target{color:var(--signal-strong)}
 .otd-count{margin-top:1.2rem}
 .hx-carried{border-left:2px solid var(--signal-dim);padding-left:.7rem;color:var(--ink-2)}
