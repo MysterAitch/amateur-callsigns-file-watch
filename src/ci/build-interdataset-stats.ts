@@ -43,7 +43,7 @@ import { derivedEntryFile } from '../shared/derived-entries.ts';
 import { DIRS } from '../shared/constants.ts';
 import type { ArchiveMeta } from '../shared/utils.ts';
 import { compareStats, flagAssessable, flagRequirementReason, type EntryStats } from '../shared/stats.ts';
-import { escapeHtml, humanDate, entryPage, noticeStrip, tableCaption, zeroCell, absentMarker, notAssessableMarker } from './site-render.ts';
+import { escapeHtml, linkTargetAttribute, humanDate, entryPage, noticeStrip, tableCaption, zeroCell, absentMarker, notAssessableMarker } from './site-render.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
 
 const DEFAULT_BASE_URL = 'https://mysteraitch.github.io/amateur-callsigns-file-watch';
@@ -157,7 +157,7 @@ function pubLabel(p: PubStat): string {
 // than one in the same month (e.g. 2025-06-04 and 2025-06-08) - month-only
 // precision would render both as the indistinguishable "June 2025".
 function entryLink(p: PubStat): string {
-  return `<a href="${ROOT}datasets/open-data/${escapeHtml(p.key)}/index.html">${escapeHtml(humanDate(p.key))}</a>`;
+  return `<a href="${linkTargetAttribute(`${ROOT}datasets/open-data/${p.key}/index.html`)}">${escapeHtml(humanDate(p.key))}</a>`;
 }
 
 // ---- Section 1: blank-product counts across publications (the lead) ----
@@ -197,7 +197,7 @@ function blankProductSection(pubs: PubStat[]): string[] {
           return ` The ${escapeHtml(humanDate(prior.key))} publication had ${num(prior.blankProduct)} blank-product records; ${num(prior.recordCount)} − ${num(prior.blankProduct)} = ${num(expected)}, within ${num(Math.abs(drift))} of the ${num(fc.recordCount)} actually published (normal weeks-of-drift). So roughly ${num(prior.blankProduct)} records — many of them live allocations — were silently omitted from an intended-complete publication.`;
         })()
       : '';
-    const observed = qo !== undefined ? ` This observation is recorded on the <a href="${ROOT}datasets/open-data/${escapeHtml(fc.key)}/index.html">publication's own page</a>, and the register-history timeline no longer treats its absences as evidence (issue #190).` : '';
+    const observed = qo !== undefined ? ` This observation is recorded on the <a href="${linkTargetAttribute(`${ROOT}datasets/open-data/${fc.key}/index.html`)}">publication's own page</a>, and the register-history timeline no longer treats its absences as evidence (issue #190).` : '';
     narratives.push(noticeStrip(true, `<b>${escapeHtml(humanDate(fc.key))} is the blank-product-filter case.</b> It declares <b>complete</b> coverage, yet lists zero records with a blank product.${arithmetic} Declared, not verified.${observed}`));
   }
 

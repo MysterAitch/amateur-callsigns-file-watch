@@ -77,7 +77,7 @@ import {
 import { fidelityNudge, flagAnchor } from './render/fidelity.ts';
 import { reportAffordance } from './render/report.ts';
 import { examineTrail, sourceLineHop, buildCommit, type ExamineHop } from './render/show-working.ts';
-import { REPO_URL } from './render/html.ts';
+import { REPO_URL, linkTargetAttribute } from './render/html.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
 const DEFAULT_BASE_URL = 'https://mysteraitch.github.io/amateur-callsigns-file-watch';
@@ -135,7 +135,7 @@ function disclosureSidebar(currentEntry: string, disclosures: ForbiddenDisclosur
     const inner = `<span class="dpitch"><small class="src">forbidden list</small> <b>${escapeHtml(humanVintage(d.vintage))}</b>${isCurrent ? ' <small class="gap">this page</small>' : ''}</span><small class="dcap">${escapeHtml(caption)}</small>`;
     return isCurrent
       ? `<li class="dcur" aria-current="page">${inner}</li>`
-      : `<li><a href="../${escapeHtml(d.entry)}/index.html">${inner}</a></li>`;
+      : `<li><a href="${linkTargetAttribute(`../${d.entry}/index.html`)}">${inner}</a></li>`;
   };
   return `<nav class="nav-side" aria-label="Forbidden-list disclosures"><h2>Disclosures</h2><ol class="dlist">${disclosures.map(item).join('')}</ol></nav>`;
 }
@@ -345,7 +345,7 @@ function indexPage(h: ForbiddenSuffixHistory, index: SuffixCallsignIndex, ration
     const prev = h.disclosures[i - 1];
     const distinctCell = zeroCell(d.distinctCount, num(d.distinctCount)) + countDelta(d.distinctCount, prev?.distinctCount);
     const rowsCell = zeroCell(d.rowCount, num(d.rowCount)) + countDelta(d.rowCount, prev?.rowCount);
-    return `<tr><td><a href="${escapeHtml(d.entry)}/index.html">${escapeHtml(humanVintage(d.vintage))}</a><br><code>${escapeHtml(d.entry)}</code></td><td>${distinctCell}</td><td>${rowsCell}</td><td>${suffixCodes(d.duplicates)}</td><td>${suffixLinks(d.added, 'index')}</td><td>${suffixLinks(d.removed, 'index')}</td></tr>`;
+    return `<tr><td><a href="${linkTargetAttribute(`${d.entry}/index.html`)}">${escapeHtml(humanVintage(d.vintage))}</a><br><code>${escapeHtml(d.entry)}</code></td><td>${distinctCell}</td><td>${rowsCell}</td><td>${suffixCodes(d.duplicates)}</td><td>${suffixLinks(d.added, 'index')}</td><td>${suffixLinks(d.removed, 'index')}</td></tr>`;
   });
 
   const steady = h.disclosures.filter(d => d.added.length === 0 && d.removed.length === 0);
@@ -540,7 +540,7 @@ export function suffixExamineHtml(suffix: string, commitSha: string): string {
 function suffixHistorySection(suffix: string, h: ForbiddenSuffixHistory, a: SuffixAnalysis, examineHtml: string): string {
   const fk = h.firstKnownForbidden[suffix];
   const rows = a.presence.map(({ disclosure, present }) =>
-    `<tr><td><a href="../../${escapeHtml(disclosure.entry)}/index.html">${escapeHtml(humanVintage(disclosure.vintage))}</a></td><td>${present ? 'on the list' : '<span class="gap">absent</span>'}</td></tr>`);
+    `<tr><td><a href="${linkTargetAttribute(`../../${disclosure.entry}/index.html`)}">${escapeHtml(humanVintage(disclosure.vintage))}</a></td><td>${present ? 'on the list' : '<span class="gap">absent</span>'}</td></tr>`);
   const statusLine = a.currentlyListed
     ? `Still withheld as of the most recent disclosure held (${escapeHtml(humanVintage(h.disclosures[h.disclosures.length - 1].vintage))}).`
     : a.delisting !== undefined

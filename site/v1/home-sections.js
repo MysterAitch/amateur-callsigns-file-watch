@@ -22,12 +22,11 @@ export const HOME_BITEMPORAL_GLOSSES = [EVENT_TIME_GLOSS, ASSERTION_TIME_GLOSS];
 // sections into the no-script page from this same code
 // (src/ci/build-v1-home-static.ts).
 
+// The target goes to el() with the element, never onto the element afterwards:
+// el() guards the attributes it is handed, and nothing guards a setAttribute
+// on the node it returns.
 /** @param {string} href @param {string} label @param {string | null} [cls] */
-const link = (href, label, cls = null) => {
-  const a = el('a', { class: cls || null }, label);
-  a.setAttribute('href', href);
-  return a;
-};
+const link = (href, label, cls = null) => el('a', { class: cls || null, href }, label);
 
 // The archive figures, centralised in one place. The dated-fact newest-date and
 // publications-held pair is READ from the single build-injected source of truth
