@@ -21,6 +21,8 @@
  * All content is HTML-escaped before inline markup is applied.
  */
 
+import { passesSchemeAllowlist } from '../ci/render/html.ts';
+
 function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -45,7 +47,8 @@ function escapeHtml(text: string): string {
 // simply does not match, so a malformed/dangling span is left safely
 // escaped rather than partially unescaped into something that could break
 // the surrounding table.
-const SPARKLINE_ATTR = '[\\w\\s:;,.·-]*';
+const SPARKLINE_ATTR_CHAR = '[\\w\\s:;,.·-]';
+const SPARKLINE_ATTR = `${SPARKLINE_ATTR_CHAR}*`;
 const SPARKLINE_SPAN_RE = new RegExp(
   `&lt;span role=&quot;img&quot; aria-label=&quot;(${SPARKLINE_ATTR})&quot; title=&quot;(${SPARKLINE_ATTR})&quot;&gt;([^&<>\\n]*)&lt;/span&gt;`,
   'g',
@@ -62,9 +65,17 @@ const SPARKLINE_SPAN_RE = new RegExp(
 // runs, so they appear here as the live tag, not its escaped form). Anything
 // outside this fixed shape is left safely escaped, same rationale as the
 // span above.
+//
+// The body is ONE character of the pair text or one line break, repeated,
+// and the two cannot begin alike, so there is one way to read any body. It
+// was once a RUN of pair text or a line break, repeated: a run can be cut
+// into shorter runs in a number of ways that doubles with each character,
+// and the pattern tried them all whenever the closing tag did not follow. A
+// real disclosure from the value catalogue with one character changed never
+// returned, in a build with no time limit (issue #1204).
 const SPARKLINE_DISCLOSURE_SUMMARY = 'Per-publication counts';
 const SPARKLINE_DETAILS_RE = new RegExp(
-  `&lt;details&gt;&lt;summary&gt;${SPARKLINE_DISCLOSURE_SUMMARY}&lt;/summary&gt;((?:${SPARKLINE_ATTR}|<br>)*)&lt;/details&gt;`,
+  `&lt;details&gt;&lt;summary&gt;${SPARKLINE_DISCLOSURE_SUMMARY}&lt;/summary&gt;((?:${SPARKLINE_ATTR_CHAR}|<br>)*)&lt;/details&gt;`,
   'g',
 );
 
@@ -94,14 +105,258 @@ function allocateHeadingId(text: string, seen: Map<string, number>): string {
   return count === 0 ? base : `${base}-${count}`;
 }
 
+// ---- Protected spans ----
+// A finished span (a code span, an anchor) is taken out of the working text
+// and a mark left in its place - the sentinel, the span's index, the sentinel
+// - so later passes cannot read markup as text. The scheme is safe only if a
+// mark can be written by nothing but this module, and it once could be
+// written by the input: text holding the sentinel forged a mark, so an
+// in-range index spliced another span's markup in where the author wrote
+// none, an out-of-range one printed the word "undefined", and a sentinel
+// that completed no mark kept a restore-until-none-left loop running for
+// ever (issue #1204). Hence, at both exported entry points, the sentinel is
+// replaced in the input before anything else happens. U+FFFD is what an HTML
+// parser itself makes of a NUL in most places, and unlike deleting the
+// character it leaves the reader a visible sign that something was there.
+const SENTINEL = '\u0000';
+const SENTINEL_IN_INPUT_BECOMES = '\uFFFD';
+const MARK_RE = /\u0000(\d+)\u0000/g;
+
+function withoutSentinel(text: string): string {
+  return text.replaceAll(SENTINEL, SENTINEL_IN_INPUT_BECOMES);
+}
+
+// ---- Link targets ----
+// The text is escaped before links are looked for, so a target is captured in
+// its escaped spelling, which is also exactly what goes into the attribute.
+// The browser decodes it on reading, and it is the decoded value that must be
+// judged: these four references are the only ones escapeHtml writes, so
+// undoing them (the ampersand last) gives back what the browser will hold.
+function asTheBrowserReadsIt(escapedTarget: string): string {
+  return escapedTarget.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+}
+
+// The shared guard's verdict on a target as the browser reads it, remembered.
+// The guard resolves a relative target against stand-in pages, at some 85
+// microseconds a time, and report pages repeat the same few targets
+// thousands of times: 596,000 characters of links to one file took 1.4 to
+// 3.3 seconds unremembered. The verdict depends on the target alone, so
+// remembering it changes no answer.
+//
+// What the store may hold is bounded three ways, each for something it once
+// let through. It is emptied when it holds VERDICTS_REMEMBERED targets, so a
+// page of all-different targets cannot grow it without limit. A target
+// longer than LONGEST_TARGET_REMEMBERED is judged every time and never kept,
+// because a count of targets bounds nothing if one target can be a megabyte.
+// And the key is a copy: the target handed in is cut from the paragraph it
+// was found in, and the engine keeps the whole paragraph alive for as long as
+// a piece cut from it is reachable - 300 paragraphs of a megabyte, each with
+// its own 27-character target, left 301 MB in use. Splitting and joining
+// makes a string that owns its characters and changes none of them; adding
+// an empty string does not (measured on Node 25: 40 MB kept for 40 such
+// paragraphs without the copy, about 1 MB with it).
+const VERDICTS_REMEMBERED = 4096;
+const LONGEST_TARGET_REMEMBERED = 256;
+const verdicts = new Map<string, boolean>();
+function isAnAllowedTarget(escapedTarget: string): boolean {
+  const target = asTheBrowserReadsIt(escapedTarget);
+  if (target.length > LONGEST_TARGET_REMEMBERED) return passesSchemeAllowlist(target);
+  const remembered = verdicts.get(target);
+  if (remembered !== undefined) return remembered;
+  if (verdicts.size >= VERDICTS_REMEMBERED) verdicts.clear();
+  const verdict = passesSchemeAllowlist(target);
+  verdicts.set(target.split('').join(''), verdict);
+  return verdict;
+}
+
+// What a target may be made of: escaped text and nothing else, so the first
+// of these characters ends it. Stopping at the sentinel is what keeps a
+// protected span out of an attribute. A bare address once swallowed the mark
+// of a file link written straight after it; the link's markup was restored
+// INSIDE the address's href, its first quote closed that attribute, and the
+// browser read the link's own target as attributes of the outer anchor - an
+// event handler, from text with no unusual character in it (issue #1204).
+// The angle brackets keep out the few live tags the pass-throughs in
+// renderInline put back: a target that ran on into one would carry the tag
+// into its attribute and close, inside the link, an element opened outside
+// it. Either bracket alone is enough for that, since a target cannot begin
+// inside a tag. The quote is defence in depth and has no test, because no
+// input reaches it: the only live quotes are inside the sparkline's opening
+// tag, behind its opening bracket and after white space.
+const NOT_TARGET_CHAR_RE = /[)\s\u0000<>"]/g;
+
+// ---- Markdown links: [label](target) ----
+// The targets linked: absolute http(s) links, relative ./ ../ paths
+// (sibling-entry links resolve identically from the rendered page's
+// location), in-page #fragment anchors (issue #701 - the heading pass emits
+// matching ids; the crawl fails the build on a dangling one), and bare
+// relative file links with known extensions.
+const TARGET_OPENING_RE = /^(?:https?:\/\/.|\.{1,2}\/|#)/;
+const LONGEST_TARGET_OPENING = 'https://'.length + 1;
+const FILE_EXTENSION_RE = /\.(?:md|html|csv|json|pdf|xlsx|zip)/g;
+
+// The index of the first match of a global pattern at or after a position,
+// or the length of the text where there is none. It remembers its last
+// answer: asked about a position between the last one and the match found
+// from it, the answer is the same match, and the text is not read again.
+// That memory is what keeps the scan below proportionate to the text - the
+// same far-off match is otherwise searched for from every bracket before it.
+function firstMatchFinder(pattern: RegExp, text: string): (from: number) => number {
+  let askedFrom = -1;
+  let found = -1;
+  return (from: number): number => {
+    if (from < askedFrom || from > found) {
+      pattern.lastIndex = from;
+      found = pattern.exec(text)?.index ?? text.length;
+      askedFrom = from;
+      scanEffort.charactersRead += found - from + 1;
+    }
+    return found;
+  };
+}
+
+// How many characters the two link scans below have read, over the life of
+// the process. Nothing in the renderer reads it. It exists so that a test can
+// ask the question a clock answers badly - is the work in proportion to the
+// text? - and get the same answer on every machine (what the clock got
+// wrong is beside READS_PER_CHARACTER_AT_MOST in the safety corpus, where
+// the bound is set). Every search either scan makes adds the stretch it
+// covered, so a search repeated from each of many starting points shows as a
+// count that outgrows the text. It does not see the patterns of the other
+// passes, the shared guard, or the building of the output.
+export const scanEffort = { charactersRead: 0 };
+
+// Replaces each [label](target) with what `link` returns for it, or leaves it
+// as written where `link` returns null. A link begins at the first opening
+// bracket whose label (anything but a closing bracket, at least one
+// character) is closed and followed at once by a bracketed target of one of
+// the forms above.
+//
+// Written as a scan because the pattern it replaces looked for a link afresh
+// from every opening bracket and read on to the end of the text each time it
+// failed: 64,000 opening brackets took 5 seconds, and a thousand labels each
+// beginning an unclosed target of file names did not finish in a minute, in
+// a build with no time limit (issue #1204). Here every bracket before one
+// closing bracket shares that bracket's verdict, and each look-ahead
+// remembers its answer.
+function replaceMarkdownLinks(text: string, link: (target: string, label: string) => string | null): string {
+  const targetEndFrom = firstMatchFinder(NOT_TARGET_CHAR_RE, text);
+  const fileExtensionFrom = firstMatchFinder(FILE_EXTENSION_RE, text);
+  let result = '';
+  let copied = 0;
+  let from = 0;
+  let close = -1;
+  for (;;) {
+    const open = text.indexOf('[', from);
+    scanEffort.charactersRead += (open === -1 ? text.length : open + 1) - from;
+    if (open === -1) break;
+    if (close <= open) {
+      close = text.indexOf(']', open + 1);
+      scanEffort.charactersRead += (close === -1 ? text.length : close) - open;
+    }
+    if (close === -1) break;
+    if (close === open + 1) {
+      // An empty label; the next opening bracket lies beyond this closing one.
+      from = close + 1;
+      continue;
+    }
+    const targetStart = close + 2;
+    const targetEnd = targetEndFrom(targetStart);
+    const isALink = text[close + 1] === '(' && text[targetEnd] === ')'
+      && (TARGET_OPENING_RE.test(text.slice(targetStart, Math.min(targetStart + LONGEST_TARGET_OPENING, targetEnd))) || fileExtensionFrom(targetStart + 1) < targetEnd);
+    if (!isALink) {
+      // No bracket before this closing bracket can begin a link either.
+      from = close + 1;
+      continue;
+    }
+    const whole = text.slice(open, targetEnd + 1);
+    result += text.slice(copied, open) + (link(text.slice(targetStart, targetEnd), text.slice(open + 1, close)) ?? whole);
+    copied = targetEnd + 1;
+    from = copied;
+  }
+  return result + text.slice(copied);
+}
+
+// ---- Bare addresses ----
+// Bare URLs autolink (correspondence tables carry witness URLs as plain
+// text). An address begins at the start of the text or after white space or
+// an opening bracket, and runs to white space or the end; sentence
+// punctuation at its end, and a closing bracket, stay outside the link.
+const ADDRESS_START_RE = /(?:^|[\s(])https?:\/\//g;
+// Where an address stops: at anything a target may not hold, and at the
+// reference for an angle bracket or a double quote - every ampersand in
+// escaped text begins a reference, and only the ampersand's own is part of
+// an address. So a reference is either wholly inside the address or wholly
+// outside it. It once could be cut: the closing semicolon of a reference was
+// taken for sentence punctuation, the target ended in the stump, the judge
+// read the stump as literal text while a browser decoded it, and the
+// semicolon was left standing in the sentence. An address followed directly
+// by an angle bracket was enough (issue #1204).
+const ADDRESS_STOP_RE = /[)\s\u0000<>"]|&(?!amp;)/g;
+const ENDS_AN_ADDRESS_RE = /^(?:$|\s|&(?:lt|gt|quot);)/;
+const TRAILING_PUNCTUATION = '.,;:';
+
+// Replaces each bare address with what `link` returns for it, or leaves it as
+// written where `link` returns null.
+//
+// Written as a scan for the reason replaceMarkdownLinks is: the pattern it
+// replaces tried an address from every opening bracket in a run of them, and
+// each try read to the end of the run - 64,800 characters of bracketed
+// addresses ending in a code span took 4 seconds. Every start inside one run
+// shares the run's end and so its verdict, and is asked once.
+function replaceBareAddresses(text: string, link: (target: string) => string | null): string {
+  const stopFrom = firstMatchFinder(ADDRESS_STOP_RE, text);
+  let result = '';
+  let copied = 0;
+  let noAddressBefore = 0;
+  ADDRESS_START_RE.lastIndex = 0;
+  for (;;) {
+    const searchedFrom = ADDRESS_START_RE.lastIndex;
+    const found = ADDRESS_START_RE.exec(text);
+    scanEffort.charactersRead += (found === null ? text.length : found.index + found[0].length) - searchedFrom;
+    if (found === null) break;
+    const start = found[0].startsWith('h') ? found.index : found.index + 1;
+    const bodyStart = found.index + found[0].length;
+    // Every start before this point lies in a run already found unable to
+    // end; without the skip each of them walks the run's closing brackets
+    // again, and a run of starts followed by as long a run of brackets takes
+    // time with the square of its length.
+    if (start < noAddressBefore) continue;
+    const stop = stopFrom(bodyStart);
+    if (stop === bodyStart) continue;
+    // Closing brackets and punctuation may follow the address before it ends.
+    let after = stop;
+    while (text[after] === ')' || (after > stop && TRAILING_PUNCTUATION.includes(text[after] ?? ' '))) after += 1;
+    scanEffort.charactersRead += after - stop;
+    if (!ENDS_AN_ADDRESS_RE.test(text.slice(after, after + 6))) {
+      noAddressBefore = stop;
+      continue;
+    }
+    // Punctuation at the end of the address is the sentence's, down to one
+    // last character; the semicolon that closes a reference is not.
+    let end = stop;
+    while (end > bodyStart + 1 && TRAILING_PUNCTUATION.includes(text[end - 1]) && !(text[end - 1] === ';' && text.startsWith('&amp', end - 5))) end -= 1;
+    scanEffort.charactersRead += stop - end;
+    const anchor = link(text.slice(start, end));
+    if (anchor !== null) {
+      result += text.slice(copied, start) + anchor;
+      copied = end;
+    }
+    ADDRESS_START_RE.lastIndex = after;
+  }
+  return result + text.slice(copied);
+}
+
 // Inline markup over already-escaped text: code spans first (their content
-// is protected from further markup), then markdown links, bold, italic,
-// and finally bare-URL autolinking (which must not touch the hrefs the
-// link pass just created - anchors are placeholder-protected like code).
+// is protected from further markup), then markdown links, bare-URL
+// autolinking, bold, and italic. Every anchor is built by the one function
+// below, from a target that holds no protected span; a link it will not
+// build is left as the escaped text it was written as, like any other
+// construct the renderer does not recognise.
 // Exported for single-line markdown-bearing strings (flag-registry
 // meanings on entry pages rendered their ** and backticks literally).
 export function renderInline(text: string): string {
-  const escaped = escapeHtml(text)
+  const escaped = escapeHtml(withoutSentinel(text))
     // Allow back through the two safe, attribute-less inline tags our generated
     // reports use inside table cells — a count with a de-emphasised delta, e.g.
     // `152084<br><small>-6234 (-3.9%)</small>` — so they render rather than
@@ -117,36 +372,52 @@ export function renderInline(text: string): string {
     // (issue #742) - see SPARKLINE_DETAILS_RE above for the allowlist rationale.
     .replace(SPARKLINE_DETAILS_RE, (_, pairs: string) =>
       `<details><summary>${SPARKLINE_DISCLOSURE_SUMMARY}</summary>${pairs}</details>`);
-  const protectedSpans: string[] = [];
-  const protect = (htmlSpan: string): string => {
-    protectedSpans.push(htmlSpan);
-    return `\u0000${protectedSpans.length - 1}\u0000`;
+  const spans: string[] = [];
+  const protect = (html: string): string => {
+    spans.push(html);
+    return `${SENTINEL}${spans.length - 1}${SENTINEL}`;
   };
+  // Only this function wrote the marks, so an index with no span behind it
+  // means the scheme itself is broken; stopping says so, where carrying on
+  // would publish a page with a hole in it.
+  const spanAt = (index: string): string => {
+    const span = spans.at(Number(index));
+    if (span === undefined) throw new Error(`markdown renderer: protected-span mark ${index} names no span (${spans.length} held)`);
+    return span;
+  };
+  // One pass, no loop: a span is stored with its own marks already restored
+  // (see anchorOrNull), so restoring never uncovers another mark.
+  const restore = (marked: string): string => marked.replace(MARK_RE, (_, index: string) => spanAt(index));
+  // The only place an anchor is written. null means "not a link": the target
+  // is one the site's shared link-target guard refuses.
+  //
+  // The label is not checked for an anchor of its own, because it cannot hold
+  // one: a markdown link's label is cut from text in which the only marks are
+  // code spans (the link pass makes one pass and never reads its own output),
+  // and a bare address is its own label, which like any target holds no mark
+  // at all. A check here could not be made to fire by any input, and so could
+  // not be tested; what would break the rule is a new pass that writes
+  // anchors before these two, and the every-construct-in-every-position test
+  // is what would catch that.
+  const anchorOrNull = (escapedTarget: string, label: string): string | null => {
+    if (!isAnAllowedTarget(escapedTarget)) return null;
+    return protect(`<a href="${escapedTarget}">${restore(label)}</a>`);
+  };
+
   let out = escaped.replace(/`([^`]+)`/g, (_, code: string) => protect(`<code>${code}</code>`));
-  // Absolute http(s) links, relative ./ ../ paths (sibling-entry links
-  // resolve identically from the rendered page's location), in-page
-  // #fragment anchors (issue #701 - the heading pass emits matching ids;
-  // the crawl fails the build on a dangling one), and bare relative file
-  // links with known extensions.
-  out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|\.{1,2}\/[^)\s]*|#[^)\s]*|[^)\s]+\.(?:md|html|csv|json|pdf|xlsx|zip)[^)\s]*)\)/g,
-    (_, label: string, href: string) => protect(`<a href="${href}">${label}</a>`));
-  // Bare URLs autolink (correspondence tables carry witness URLs as plain
-  // text). Trailing sentence punctuation stays outside the link.
-  out = out.replace(/(^|[\s(])(https?:\/\/[^\s<>")]+?)([.,;:)]*)(?=$|\s)/g,
-    (_, lead: string, url: string, trail: string) => `${lead}${protect(`<a href="${url}">${url}</a>`)}${trail}`);
+  out = replaceMarkdownLinks(out, anchorOrNull);
+  out = replaceBareAddresses(out, address => anchorOrNull(address, address));
   out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   out = out.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
-  // Restore until stable: protected spans nest (code inside link text).
-  while (out.includes('\u0000')) {
-    out = out.replace(/\u0000(\d+)\u0000/g, (_, index: string) => protectedSpans[Number(index)]);
-  }
+  out = restore(out);
+  if (out.includes(SENTINEL)) throw new Error('markdown renderer: a protected-span mark was left unrestored');
   return out;
 }
 
 const TABLE_SEPARATOR_RE = /^\|[\s:|-]+\|$/;
 
 export function renderMarkdown(markdown: string): string {
-  const lines = markdown.split(/\r?\n/);
+  const lines = withoutSentinel(markdown).split(/\r?\n/);
   const html: string[] = [];
   // Logical-text accumulators: rendered on flush, never per physical line.
   let paragraph: string[] = [];
