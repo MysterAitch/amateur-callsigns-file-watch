@@ -60,7 +60,7 @@ const HOSTILE_CORPUS: readonly { name: string; value: string }[] = [
   { name: 'rtl override', value: '\u202Egnp.tacobat' },
   { name: 'mathematical alphanumerics', value: '𝕊𝕥𝕣𝕚𝕟𝕘 𝔴𝔦𝔱𝔥 𝖘𝖙𝖞𝖑𝖊' },
   { name: 'zero-width joiners', value: 'a\u200D\u200Cb' },
-  { name: 'emoji zwj sequence', value: '👨‍👩‍👧‍👦 🏴󠁧󠁢󠁥󠁮󠁧󠁿' },
+  { name: 'emoji zwj sequence', value: '👨\u200D👩\u200D👧\u200D👦 🏴\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}' },
   { name: 'combining marks', value: 'Źàl̂g̃ō' },
 ];
 

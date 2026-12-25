@@ -412,7 +412,7 @@ const appendRawToken = (parent, str) => {
   let run = '';
   const flush = () => { if (run) { parent.append(run); run = ''; } };
   for (const ch of str) {
-    if (ch === ' ' || ch === ' ') { flush(); parent.append(el('span', 'nbsp', '␠')); }
+    if (ch === ' ' || ch === '\u00A0') { flush(); parent.append(el('span', 'nbsp', '␠')); }
     else run += ch;
   }
   flush();

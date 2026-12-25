@@ -175,7 +175,7 @@ describe('xlsx extractor - cell rendering', { tags: ['unit'] }, () => {
       { sharedStrings: ['A &amp; B &lt;C&gt; &#xa0;'] },
     );
     const [sheet] = extractWorkbook(workbook);
-    expect(sheet.rows).toEqual([['A & B <C>  ']]);
+    expect(sheet.rows).toEqual([['A & B <C> \u00A0']]);
   });
 });
 

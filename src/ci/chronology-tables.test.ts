@@ -69,7 +69,7 @@ describe('FormatEvolutionTable', { tags: ['unit'] }, () => {
   it('FormatEvolutionRows_WhenBuiltFromArchive_AreOrderedByVintageAscending', () => {
     const rows = buildFormatEvolutionRows(foiDir, archiveDir);
     expect(rows.length).toBeGreaterThan(30);
-    const vintages = rows.map(r => r.vintage ?? '￿');
+    const vintages = rows.map(r => r.vintage ?? '\uFFFF');
     const sorted = [...vintages].sort((a, b) => a.localeCompare(b));
     expect(vintages).toEqual(sorted);
     // The oldest export is the 2013 available list.

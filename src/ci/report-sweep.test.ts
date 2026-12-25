@@ -272,7 +272,7 @@ describe.skipIf(!duckDbAvailable())('runReportSweep', { tags: ['data-validity'] 
     // is a distinct row.
     const withAnomalies = SALESFORCE_RAW
       + 'M7 ODD,,Available,Call Sign - Amateur,21/01/2019,21/01/2019\n'
-      + 'M7NBS ,,Available,Call Sign - Amateur,21/01/2019,21/01/2019\n';
+      + 'M7NBS\u00A0,,Available,Call Sign - Amateur,21/01/2019,21/01/2019\n';
     deriveEntry(tmpRoot, '2026-01-01', withAnomalies);
     runReportSweep();
 
@@ -360,7 +360,7 @@ describe.skipIf(!duckDbAvailable())('runReportSweep', { tags: ['data-validity'] 
     // - the phenomenon's continuity over time, complementing the raw table's
     // per-codepoint precision.
     const withSpace = SALESFORCE_RAW + 'M7 AAA,,Available,Call Sign - Amateur,21/01/2019,21/01/2019\n';
-    const withNbsp = SALESFORCE_RAW + 'M7 BBB,,Available,Call Sign - Amateur,21/01/2019,21/01/2019\n';
+    const withNbsp = SALESFORCE_RAW + 'M7\u00A0BBB,,Available,Call Sign - Amateur,21/01/2019,21/01/2019\n';
     deriveEntry(tmpRoot, '2026-01-01', withSpace);
     deriveEntry(tmpRoot, '2026-02-02', withNbsp);
     runReportSweep();
@@ -515,8 +515,8 @@ describe.skipIf(!duckDbAvailable())('runReportSweep', { tags: ['data-validity'] 
     // so a leading-NBSP callsign still parses into the matrix, and any
     // enumerated appearance renders the exploded {U+00A0} marker.
     const mixed = SALESFORCE_RAW
-      + ' M7LED,Amateur Foundation Radio Licence,Allocated,Call Sign - Amateur,21/01/2019,21/01/2019\n'
-      + ' NOPE,,Allocated,Call Sign - Amateur,21/01/2019,21/01/2019\n';
+      + '\u00A0M7LED,Amateur Foundation Radio Licence,Allocated,Call Sign - Amateur,21/01/2019,21/01/2019\n'
+      + '\u00A0NOPE,,Allocated,Call Sign - Amateur,21/01/2019,21/01/2019\n';
     deriveEntry(tmpRoot, '2026-02-02', mixed);
     runReportSweep();
 

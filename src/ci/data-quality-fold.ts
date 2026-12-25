@@ -271,7 +271,7 @@ export function assembleDataQualityFold(
 
   // The offender tokens per (date, flag), for the five flag-backed detectors.
   const offendersByDateFlag = new Map<string, string[]>();
-  const offenderKey = (date: string, flag: string): string => `${date} ${flag}`;
+  const offenderKey = (date: string, flag: string): string => `${date}\u0000${flag}`;
   for (const r of offenderRows) {
     const key = offenderKey(r.date, r.flag);
     const list = offendersByDateFlag.get(key) ?? [];

@@ -34,7 +34,7 @@ function sampleClaims(count: number): Claim[] {
   // A multi-byte value, so the byte-level line splitting is proven safe for
   // non-ASCII content (0x0A never occurs inside a UTF-8 continuation).
   claims.push({
-    layer: 'raw', rawSubject: 'G0TQK ', predicate: 'Licensee', object: 'Ofcom — £ ✓',
+    layer: 'raw', rawSubject: 'G0TQK\u00A0', predicate: 'Licensee', object: 'Ofcom — £ ✓',
     provenance: { sourceFile: 'synthetic/stream.csv', ordinal: count, vintage: '2026-01-01' },
   });
   return claims;

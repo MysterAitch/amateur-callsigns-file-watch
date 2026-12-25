@@ -205,7 +205,7 @@ describe('callsignCharMarker', { tags: ['ui'] }, () => {
   });
   it('CharMarker_Whitespace_UsesFriendlyName', () => {
     expect(callsignCharMarker(' ')).toBe('{SP}');       // U+0020 plain space
-    expect(callsignCharMarker(' ')).toBe('{NBSP}'); // non-breaking space
+    expect(callsignCharMarker('\u00A0')).toBe('{NBSP}'); // non-breaking space
     expect(callsignCharMarker('\t')).toBe('{TAB}');
     expect(callsignCharMarker(String.fromCodePoint(0x200b))).toBe('{ZWSP}'); // zero-width space, friendly-named (#610)
   });

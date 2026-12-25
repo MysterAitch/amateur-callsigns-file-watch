@@ -182,7 +182,7 @@ async function waitForText(page: Page, selector: string, timeout: number): Promi
 // transition changes the string. The selector is passed as DATA, never evaluated.
 async function regionText(page: Page, selector: string): Promise<string> {
   const texts = await page.locator(selector).allTextContents();
-  return texts.map(t => t.trim()).filter(t => t !== '').join(' ');
+  return texts.map(t => t.trim()).filter(t => t !== '').join('\u0000');
 }
 
 // The default flow for a page whose result region starts EMPTY: fire the

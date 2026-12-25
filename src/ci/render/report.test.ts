@@ -54,10 +54,10 @@ describe('report issue URL (issue #439)', { tags: ['unit'] }, () => {
     // Non-happy path: a visitor form (slashes) whose raw token carries a
     // non-breaking space and the site's space marker. URLSearchParams must
     // percent-encode all of it into a valid URL that decodes back exactly.
-    const awkward = 'M/PA0 TEST␠/P';
+    const awkward = 'M/PA0\u00A0TEST␠/P';
     const url = reportIssueUrl({ ...BASE, subject: awkward });
     // The raw reserved/invisible characters never appear literally in the URL.
-    expect(url).not.toContain(' ');
+    expect(url).not.toContain('\u00A0');
     expect(url).not.toContain('␠');
     expect(url).toContain('title=Data+report');
     // ...and the query decodes back to the exact subject.

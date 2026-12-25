@@ -4,6 +4,14 @@
 // skipped notification or state save.
 import tseslint from 'typescript-eslint';
 import globals from 'globals';
+import { noUnseenCharacters } from './src/ci/lint/no-unseen-characters.ts';
+
+// Rules written for this repository. Each rule's rationale is in its own file.
+const localPlugin = {
+  rules: {
+    'no-unseen-characters': noUnseenCharacters,
+  },
+};
 
 // Parse-safety boundary (#812): `JSON.parse(...) as SomeType` lets tsc and
 // type-aware lint both stay silent while a null/string/array reaches a field
@@ -44,6 +52,9 @@ const sharedTypeAwareRules = {
   // site/ test unreported while lint stayed green (lint-config.test.ts).
   // A JSDoc cast in a .js file is neither selector's node and is not covered.
   'no-restricted-syntax': ['error', ...noAssertedJsonParseRules],
+  // Shared for the same reason. Exercised per tree by
+  // src/ci/lint/no-unseen-characters.test.ts.
+  'local/no-unseen-characters': 'error',
 };
 
 export default tseslint.config(
@@ -51,6 +62,9 @@ export default tseslint.config(
     ignores: ['dist/', 'node_modules/', 'archive/', 'docs/', '*.mjs'],
   },
   ...tseslint.configs.recommendedTypeChecked,
+  {
+    plugins: { local: localPlugin },
+  },
   {
     // The node-side pipeline (src/): one tsc program (tsconfig.json), so
     // typescript-eslint's project service can auto-discover it per file.

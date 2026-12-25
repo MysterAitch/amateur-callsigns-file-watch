@@ -96,7 +96,7 @@ describe('Environment loading', { tags: ['unit'] }, () => {
   });
 
   it('LoadEnv_WhenFileHasAByteOrderMark_LoadsTheSameValues', () => {
-    expect(run({ cwd: '﻿' + ENV_FILE }).added).toEqual(LOADED_WITH_ALREADY_KEPT);
+    expect(run({ cwd: '\uFEFF' + ENV_FILE }).added).toEqual(LOADED_WITH_ALREADY_KEPT);
   });
 
   it('LoadEnv_WhenNoEnvFile_LoadsNothingAndPrintsNothing', () => {

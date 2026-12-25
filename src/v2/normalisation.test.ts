@@ -39,7 +39,7 @@ describe('G0TQK NBSP twin', { tags: ['unit'] }, () => {
     expect(twinRows.length).toBe(2);
     expect(new Set(rawTokens).size).toBe(2);
     expect(rawTokens.some(token => token === 'G0TQK')).toBe(true);
-    expect(rawTokens.some(token => token.includes(' '))).toBe(true);
+    expect(rawTokens.some(token => token.includes('\u00A0'))).toBe(true);
 
     const source: SourceObservationSet = {
       sourceFile: RAW_EXTRACT,
@@ -97,7 +97,7 @@ describe('serialisation', { tags: ['unit'] }, () => {
     vintage: '2026-07-11',
     columns: ['callsign', 'status'],
     subjectColumn: 'callsign',
-    rows: [{ callsign: 'M7TEE', status: 'Allocated' }, { callsign: 'G0TQK ', status: 'Reserved' }],
+    rows: [{ callsign: 'M7TEE', status: 'Allocated' }, { callsign: 'G0TQK\u00A0', status: 'Reserved' }],
   };
 
   it('CanonicalJsonl_WhenSerialisedThenParsed_RoundTripsClaimsLosslessly', () => {
@@ -112,7 +112,7 @@ describe('serialisation', { tags: ['unit'] }, () => {
     const ledger = emitLedger(source, REF);
     const nquads = serialiseNQuads(ledger);
     // The NBSP-bearing raw token survives verbatim into the RDF literal.
-    expect(nquads).toContain('"G0TQK "');
+    expect(nquads).toContain('"G0TQK\u00A0"');
     // Every quad terminates with the mandated ' .' and every derived edge
     // carries its named rule.
     expect(nquads.trim().split('\n').every(line => line.endsWith(' .'))).toBe(true);
