@@ -171,6 +171,5 @@ describe('v1 glossary static/JS parity (issue #930)', { tags: ['unit'] }, () => 
     const html = fs.readFileSync('site/v1/glossary.html', 'utf8');
     expect(html).toContain(V1_COPY.glossaryPage.lede);
     expect(html).toContain(V1_COPY.glossaryPage.foot);
-    expect(html).toContain(V1_COPY.glossaryPage.eyebrow);
   });
 });

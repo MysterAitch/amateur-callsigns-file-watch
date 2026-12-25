@@ -14,8 +14,7 @@
 // sections stay as the deploy stamped them from the same manifest
 // (renderHomeOverBaseline), so a failed fetch never shows hand-written figures.
 
-import { renderSiteBar, renderBreadcrumb, renderFooter, mountInto } from './shell.js';
-import { V1_COPY } from './copy.js';
+import { renderSiteBar, renderFooter, mountInto } from './shell.js';
 import { renderHomeOverBaseline, defaultHomeModel, enhanceHomeModel, parseHoldings, remountManifestSections } from './home-sections.js';
 
 /** @param {HTMLElement} root */
@@ -38,7 +37,6 @@ async function enhanceFromHoldings(root) {
 if (typeof document !== 'undefined' && document.querySelector('main[data-page="home"]') !== null) {
   const model = defaultHomeModel();
   mountInto('sitebar', renderSiteBar('home'));
-  mountInto('breadcrumb', renderBreadcrumb([{ label: V1_COPY.journeys.home }]));
   mountInto('sitefooter', renderFooter());
   const root = document.getElementById('sections');
   if (root !== null) {

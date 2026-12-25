@@ -6,16 +6,11 @@
 // re-mount from the single V1_COPY.glossary registry the inline popovers also
 // open, so the page and the popovers can never drift.
 
-import { renderSiteBar, renderBreadcrumb, renderFooter, mountInto } from './shell.js';
-import { V1_COPY } from './copy.js';
+import { renderSiteBar, renderFooter, mountInto } from './shell.js';
 import { renderGlossarySections } from './glossary-sections.js';
 
 if (typeof document !== 'undefined' && document.querySelector('main[data-page="glossary"]') !== null) {
   mountInto('sitebar', renderSiteBar('glossary'));
-  mountInto('breadcrumb', renderBreadcrumb([
-    { label: V1_COPY.journeys.home, href: 'index.html' },
-    { label: V1_COPY.journeys.glossary },
-  ]));
   mountInto('sitefooter', renderFooter());
   const root = document.getElementById('sections');
   if (root !== null) {

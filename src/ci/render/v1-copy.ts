@@ -299,7 +299,6 @@ export const V1_COPY = {
   // walked by the claims-bar test like every other string. Kept string-identical
   // to the browser twin (site/v1/copy.js); the mirror drift-guard holds the two.
   glossaryPage: {
-    eyebrow: 'plain-language reference',
     title: 'Glossary',
     lede: 'Plain-language definitions of the terms this record uses – the vocabulary of the two-clock instrument, what the record holds, how the record reads a date, how each value is produced, and the parts of a callsign. Each entry is deep-linkable by its #anchor, and is the very definition the inline popovers open.',
     readingLabel: 'reading the record',
@@ -319,7 +318,6 @@ export const V1_COPY = {
   // Record-scoped, plain-English, no verdict words. Kept string-identical to the
   // browser twin (site/v1/copy.js); the mirror drift-guard holds the two.
   anatomyPage: {
-    eyebrow: 'explainer · plain-english background',
     title: 'Anatomy',
     lede: 'The parts of a UK amateur callsign, which characters belong in one, and who decides what is allowed – background for the notes shown across the record. This is not official guidance; for that, see Ofcom. Each fact below carries its source and how confident the reading is.',
     howToReadSources: 'How to read the sources – authoritative means stated in an Ofcom-published document; best available means a reputable secondary source where the primary is silent; institutional knowledge means widely known but not sourced here.',

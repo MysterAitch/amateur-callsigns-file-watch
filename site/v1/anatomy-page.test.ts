@@ -129,7 +129,6 @@ describe('v1 anatomy page — static baseline (issue #931)', { tags: ['unit'] },
   it('AnatomyPage_FramingCopy_IsTheCopyRegistryCopy', () => {
     // The claims-bar wording gate walks V1_COPY; the page must carry that exact
     // copy rather than a drifted hand copy.
-    expect(ANATOMY_HTML).toContain(V1_COPY.anatomyPage.eyebrow);
     expect(ANATOMY_HTML).toContain(V1_COPY.anatomyPage.lede);
     expect(ANATOMY_HTML).toContain(V1_COPY.anatomyPage.foot);
     // The "how to read the sources" key is emphasised with inline <b> in the
