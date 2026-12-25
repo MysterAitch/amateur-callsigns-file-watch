@@ -1033,6 +1033,55 @@ describe('v1 timeline - the charts as drawn', { tags: ['ui'] }, () => {
     expect([...parsed.querySelectorAll('svg *')].every((n) => n.namespaceURI === 'http://www.w3.org/2000/svg')).toBe(true);
   });
 
+  // A drawn column has no figure of its own to point at, so the page's script
+  // reads the year under the pointer out of the chart's own data table.
+  const pointAt = (fig: Element | undefined, clientX: number, type = 'mousemove'): string => {
+    const svg = fig?.querySelector('svg');
+    if (svg === null || svg === undefined) throw new Error('the chart has no drawing');
+    // Ten pixels a year: the constructed record draws 77 years.
+    svg.getBoundingClientRect = () => ({ left: 100, width: 770, top: 0, height: 220, right: 870, bottom: 220, x: 100, y: 0, toJSON: () => ({}) });
+    svg.dispatchEvent(new MouseEvent(type, { clientX, bubbles: true }));
+    return norm(fig?.querySelector('.hx-point')?.textContent);
+  };
+
+  it('StartsChart_WhenPointedAt_ReadsOutThatYearsFigureFromItsOwnTable', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[0];
+    expect(pointAt(fig, 100 + 275)).toBe('1977: 1,000');
+    expect(pointAt(fig, 100 + 5)).toBe('1950: 100');
+    expect(pointAt(fig, 100 + 769)).toBe('2026: 100');
+    // A tap reads out the same way a pointer does.
+    expect(pointAt(fig, 100 + 705, 'click')).toBe('2020: 1,500');
+  });
+
+  it('StartsChart_WhenPointedPastEitherEdge_ReadsOutTheNearestYearAndNeverOneItDoesNotDraw', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[0];
+    expect(pointAt(fig, 0)).toBe('1950: 100');
+    expect(pointAt(fig, 5000)).toBe('2026: 100');
+  });
+
+  it('StartsChart_WhenThePointerLeaves_ClearsTheReadout', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[0];
+    pointAt(fig, 375);
+    expect(pointAt(fig, 0, 'mouseleave')).toBe('');
+  });
+
+  it('CompareChart_WhenPointedAt_ReadsOutEveryFieldForThatYearIncludingAZero', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[1];
+    expect(pointAt(fig, 100 + 705)).toBe('2020: licence-version start 1,500; licence issued 0; licence original start 1,500');
+  });
+
+  it('Chart_WhenPointedAtAYearWithNoEventsAtAll_ReadsOutZero', () => {
+    const data = makeChartData();
+    const starts = (data.histograms as Record<string, Array<[string, number]>>)['licence-version-original-start'] ?? [];
+    const quiet = starts.find(([year]) => year === '1990');
+    if (quiet !== undefined) quiet[1] = 0;
+    expect(pointAt(charts(serveEnhanced(data))[0], 100 + 405)).toBe('1990: 0');
+  });
+
+  it('Chart_AsServedWithoutScript_CarriesNoReadoutWaitingToBeFilled', () => {
+    expect(serveStatic(makeChartData()).querySelector('.hx-point')).toBeNull();
+  });
+
   it('TimelineStylesheet_Drawings_ArePaintedByClassAndKeepTheirLineWidthAtAnySize', () => {
     const css = fs.readFileSync('site/v1/shell.css', 'utf8').replace(/\/\*[^]*?\*\//g, '');
     expect(css).toMatch(/\.hx-col\{[^}]*fill:var\(--ink\)/);

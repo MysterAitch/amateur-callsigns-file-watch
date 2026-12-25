@@ -1291,6 +1291,49 @@ function renderAheadChart(label, series, total, asAtYear) {
   return fig;
 }
 
+/**
+ * Give each drawn chart a readout of the year under the pointer. A drawn column
+ * carries no figure of its own, so the readout is read out of the chart's own
+ * data table: it can state nothing the served page does not already hold. Added
+ * by the page's script, so a page read without script has no empty readout.
+ * @param {HTMLElement} root
+ * @returns {void}
+ */
+function wireChartReadouts(root) {
+  const copy = V1_COPY.history.timeline;
+  for (const plot of root.querySelectorAll('.hx-plot')) {
+    const drawing = plot.querySelector('svg');
+    const fig = plot.closest('figure');
+    const first = Number(fig?.querySelector('.hx-axis .hx-axis-start')?.textContent);
+    const years = plot.querySelectorAll('.hx-col').length;
+    if (drawing === null || fig === null || !Number.isInteger(first) || years === 0) continue;
+    const columns = [...fig.querySelectorAll('.hx-data thead th')].slice(1).map((th) => th.textContent ?? '');
+    /** @type {Map<string, string[]>} */
+    const figures = new Map();
+    for (const row of fig.querySelectorAll('.hx-data tbody tr')) {
+      const cells = [...row.querySelectorAll('td')].map((td) => td.textContent ?? '');
+      figures.set(cells[0] ?? '', cells.slice(1));
+    }
+    const readout = el('p', { class: 'hx-point' });
+    readout.setAttribute('aria-hidden', 'true');
+    plot.appendChild(readout);
+    /** @param {Event} event */
+    const point = (event) => {
+      const box = drawing.getBoundingClientRect();
+      if (!(event instanceof MouseEvent) || box.width <= 0) return;
+      const index = Math.min(Math.max(Math.floor(((event.clientX - box.left) / box.width) * years), 0), years - 1);
+      const year = String(first + index);
+      const counts = figures.get(year) ?? columns.map(() => '0');
+      readout.textContent = columns.length === 1
+        ? fill(copy.notableLabel, { year, count: counts[0] ?? '0' })
+        : `${year}: ${columns.map((column, i) => `${column} ${counts[i] ?? '0'}`).join('; ')}`;
+    };
+    drawing.addEventListener('mousemove', point);
+    drawing.addEventListener('click', point);
+    drawing.addEventListener('mouseleave', () => { readout.textContent = ''; });
+  }
+}
+
 // The kinds the charts treat by name. Every other kind - one the record gains
 // later included - is drawn as a plain chart, so nothing here can hide a kind.
 const STARTS_KIND = 'licence-version-original-start';
@@ -1472,6 +1515,7 @@ export function renderTimeline(root, data) {
  */
 export function enhance(root) {
   wireTermPopovers(root);
+  wireChartReadouts(root);
   const embedded = root.getAttribute(EMBEDDED_ATTRIBUTE);
   if (embedded === null) return;
   const data = decodeReadoutData(embedded);

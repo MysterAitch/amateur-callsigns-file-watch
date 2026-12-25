@@ -379,7 +379,7 @@ export const V1_COPY = {
       histogramSummaryNone: 'No dated events fall in the drawn years.',
       histogramBefore: '{count} dated before {year} are not drawn; the data table lists them.',
       startsChartLabel: 'Licences by the year they began',
-      startsChartNote: 'The start date held for each callsign on the current register. It is when the holder’s licence began, which can be earlier than the callsign itself, and a licence that ended before these lists were made is not in them.',
+      startsChartNote: 'The start date the lists from late 2025 onward state for each callsign. It is when the holder’s licence began, which can be earlier than the callsign itself, and a licence that ended before these lists were made is not in them.',
       notableLabel: '{year}: {count}',
       notablePeak: 'the most of any year',
       notablePeakBefore: 'the most before {year}',

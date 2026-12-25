@@ -791,15 +791,21 @@ details.fold .b p:last-child{margin-bottom:0}
 .hx-grid line{stroke:var(--bg-2);stroke-width:1;vector-effect:non-scaling-stroke}
 .hx-line{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .hx-line.b{stroke-dasharray:5 4}
-.hx-scale span{position:absolute;left:0;transform:translateY(-100%);padding-right:4px;font-size:14px;line-height:1.2;
-  color:var(--muted);background:var(--bg);font-variant-numeric:tabular-nums}
+/* The value scale sits in a gutter of its own, left of the plot: laid over the
+   plot it covered the first columns. Everything placed by year - the axis and
+   the named years - stays inside the wrapper, so it still lines up. */
+.hx-starts .hx-bars-wrap,.hx-compare .hx-bars-wrap{margin-left:48px}
+.hx-scale span{position:absolute;left:-48px;width:42px;text-align:right;transform:translateY(-50%);font-size:14px;
+  line-height:1.2;color:var(--muted);font-variant-numeric:tabular-nums}
+/* The year under the pointer, written above the plot where it covers no mark. */
+.hx-point{position:absolute;right:0;top:-22px;margin:0;font-size:14px;line-height:1.2;font-variant-numeric:tabular-nums}
 .hx-notable{list-style:none;margin:12px 0 0;padding:0;font-size:14px}
 .hx-notable li{margin:0 0 4px}
 .hx-notable b{font-weight:600}
 .hx-notable span,.hx-notable a{color:var(--muted)}
 @media (min-width:900px){
   .hx-notable{margin:0}
-  .hx-notable li{position:absolute;top:calc(24px + var(--y) * var(--plot-h));margin:0;padding:0 8px;max-width:220px;
+  .hx-notable li{position:absolute;top:calc(24px + var(--y) * var(--plot-h));margin:0;padding:0 8px;max-width:250px;
     background:var(--bg);line-height:1.3}
   .hx-notable li.before{text-align:right}
   .hx-notable b,.hx-notable span,.hx-notable a{display:block}
