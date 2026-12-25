@@ -23,13 +23,13 @@ import { el } from './el.js';
  * One release made on request, however many files it holds.
  * @typedef {object} RequestedRelease
  * @property {string | null} date
- * @property {string} title           what Ofcom released, in the release's own words
+ * @property {string} title           the title the dataset list gives the release
  * @property {number} files
  */
 /**
  * @typedef {object} FilesModel
  * @property {number} files           dated files held: the count the page header also states
- * @property {number} releases        published lists, plus releases on request
+ * @property {number} releases        published lists, plus releases on request, that hold a dated file
  * @property {number} undated         files with no date, listed and counted apart
  * @property {number | null} firstYear
  * @property {number | null} lastYear

@@ -88,13 +88,22 @@ describe('build-v1-files - what the list says of the files held', { tags: ['unit
   });
 
   it('FilesModel_WhenAFileHasNoDate_ListsItLastAndCountsItApart', () => {
-    // Known answers: 6 dated files as before, 1 more with no date, listed after
-    // every dated release on request.
+    // Known answers: 6 dated files in 5 releases as before, and 1 more file
+    // with no date, listed after every dated release on request. The undated
+    // file's release is counted with it, apart: "6 files in 6 releases" would
+    // count a release whose only file the same sentence leaves out.
     const model = filesModel([...SIX_FILES, { ...base, lane: 'foi', entry: 'r-undated', vintage: null, title: 'Undated letter', rows: 3 }]);
     expect(model.files).toBe(6);
     expect(model.undated).toBe(1);
     expect(model.onRequest.at(-1)).toEqual({ date: null, title: 'Undated letter', files: 1 });
-    expect(model.releases).toBe(6);
+    expect(model.releases).toBe(5);
+  });
+
+  it('FilesModel_WhenOneReleasesFilesAreNamedDifferently_RefusesToNameTheReleaseAfterOneOfThem', () => {
+    // A release is one row under one name. Were its files to carry different
+    // names, the row would pass one sheet's name off as the whole release's.
+    const split = SIX_FILES.map((d, i) => (i === 1 ? { ...d, title: 'Reserved callsigns' } : d));
+    expect(() => filesModel(split)).toThrow(/r-one.*Available callsigns.*Reserved callsigns/s);
   });
 
   it('FilesModel_WhenNothingIsHeld_IsEmptyAndGuessesNoYears', () => {
@@ -152,7 +161,7 @@ describe('build-v1-files - the page as served', { tags: ['unit'] }, () => {
     const dir = scaffold([...SIX_FILES, { ...base, lane: 'foi', entry: 'r-undated', vintage: null, title: 'Undated letter', rows: 3 }]);
     buildV1Files(dir);
     const doc = served(dir);
-    expect(norm(doc.querySelector('.files-count')?.textContent)).toBe('6 files in 6 releases, from 2011 to 2027. 1 more has no date.');
+    expect(norm(doc.querySelector('.files-count')?.textContent)).toBe('6 files in 5 releases, from 2011 to 2027. 1 more has no date.');
     expect(rowsOf(doc, 'on-request').at(-1)).toEqual(['FOI / date not known', 'Undated letter', '1']);
   });
 

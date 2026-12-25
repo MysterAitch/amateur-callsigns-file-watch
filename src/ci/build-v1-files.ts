@@ -84,6 +84,11 @@ export function filesModel(datasets: readonly FilesDataset[]): FilesModel {
     if (seen === undefined) {
       releases.set(d.entry, { date, title: d.title, files: 1 });
     } else {
+      // A release is one row under one name. Files of one release named
+      // differently would have one sheet's name stand for the whole release.
+      if (seen.title !== d.title) {
+        throw new Error(`build-v1-files: the files of release ${d.entry} carry different titles ("${seen.title}" and "${d.title}") - the list names a release once, so it cannot say which`);
+      }
       seen.files += 1;
       // A release is dated by the newest date any of its files carries.
       if (date !== null && (seen.date === null || date > seen.date)) seen.date = date;
@@ -95,7 +100,9 @@ export function filesModel(datasets: readonly FilesDataset[]): FilesModel {
   const dated = datasets.filter(isDated).length;
   return {
     files: dated,
-    releases: published.length + onRequest.length,
+    // Releases holding a dated file, to agree with `files`: an undated file
+    // and its release are both counted apart, in `undated`.
+    releases: published.filter(p => p.date !== null).length + onRequest.filter(r => r.date !== null).length,
     undated: datasets.length - dated,
     firstYear: years.length > 0 ? Math.min(...years) : null,
     lastYear: years.length > 0 ? Math.max(...years) : null,
