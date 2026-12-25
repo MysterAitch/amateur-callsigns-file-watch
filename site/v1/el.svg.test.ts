@@ -7,10 +7,11 @@ import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
 // content handled in its own context"). A drawing is GEOMETRY ONLY: a short
 // list of shape elements, a short list of attributes whose values are numbers
 // or path data, and one text-bearing element. Every input below is built to
-// break that, with its expected outcome stated beside it; serialised output is
-// always RE-PARSED and compared as a tree, never as a string, because a drawing
-// that survives construction but reparses into something else is the hazard a
-// build-time render carries.
+// break that, with its expected outcome stated beside it. Where a drawing is
+// accepted it is serialised, RE-PARSED and compared as a tree, never as a
+// string, because a drawing that survives construction but reparses into
+// something else is the hazard a build-time render carries; where it is
+// refused, the test names the layer that must refuse it.
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const HTML_NS = 'http://www.w3.org/1999/xhtml';
@@ -64,10 +65,49 @@ describe('v1 el() foundation - drawings', { tags: ['ui'] }, () => {
     expect(shape(roundTrip(built))).toEqual(shape(built));
   });
 
-  it('Drawing_InsideAnHtmlFigure_SerialisesWhereTheHtmlPathAloneStillRefusesIt', () => {
+  it('Drawing_InsideAnHtmlElement_SerialisesWhereTheHtmlPathAloneStillRefusesEveryDrawingName', () => {
     expect(() => serialise(chart())).not.toThrow();
-    expect(() => el('svg')).toThrow(/svgEl/);
+    for (const tag of assertNonEmpty([...SVG_ELEMENTS], 'drawing elements')) {
+      expect(() => el(tag), tag).toThrow(/^el\(\): .*svgEl/);
+    }
     expect(() => el('math')).toThrow(/foreign content/);
+  });
+
+  it('Drawing_WithNegativeAndFractionalGeometry_SerialisesAndParsesBackUnchanged', () => {
+    const built = el('div', null, svgEl('svg', { viewBox: '-10 -5.5 100 40' },
+      svgEl('line', { x1: -10, y1: -0.25, x2: 90, y2: 34.5 }),
+      svgEl('path', { d: 'M-10,-5.5 L0,0 A5,5 0 0 1 10,10 Z' })));
+    expect(shape(roundTrip(built))).toEqual(shape(built));
+  });
+
+  it('Drawing_AsTheWholeTreeHandedToSerialise_IsAccepted', () => {
+    expect(() => serialise(svgEl('svg', { viewBox: '0 0 1 1' }, svgEl('rect', { x: 0 })))).not.toThrow();
+  });
+
+  it('SvgEl_ForANumberJavaScriptWritesInExponentForm_RefusesSoTheCallerMustRound', () => {
+    // The residue of ordinary arithmetic: 0.1 * 3 - 0.3 is written 5.55e-17.
+    expect(String(0.1 * 3 - 0.3)).toContain('e-');
+    expect(() => svgEl('rect', { x: 0.1 * 3 - 0.3 })).toThrow(/^svgEl\(\)/);
+    expect(() => svgEl('rect', { x: 1e21 })).toThrow(/^svgEl\(\)/);
+    expect(() => svgEl('polyline', { points: `0,0 1,${String(1e-7)}` })).toThrow(/^svgEl\(\)/);
+    expect(() => svgEl('rect', { x: Number((0.1 * 3 - 0.3).toFixed(3)) })).not.toThrow();
+  });
+
+  it('SvgEl_ForAValueWithALineBreakOrControlCharacterAtEitherEnd_Refuses', () => {
+    const edges = ['\n', '\r', '\u2028', '\u0000'];
+    for (const edge of edges) {
+      for (const [tag, name, value] of [['rect', 'x', '1'], ['svg', 'viewBox', '0 0 1 1'], ['path', 'd', 'M0,0'], ['g', 'class', 'bars'], ['svg', 'role', 'img']] as const) {
+        expect(() => svgEl(tag, { [name]: `${value}${edge}` }), `${name} + trailing ${JSON.stringify(edge)}`).toThrow(/^svgEl\(\)/);
+        expect(() => svgEl(tag, { [name]: `${edge}${value}` }), `${name} + leading ${JSON.stringify(edge)}`).toThrow(/^svgEl\(\)/);
+      }
+    }
+  });
+
+  it('SvgEl_ForAClassThatIsNotPlainLowercaseNames_Refuses', () => {
+    for (const value of ['Bars', 'a_b', 'a  b', ' a', 'a;b', '1a', 'a:b']) {
+      expect(() => svgEl('g', { class: value }), value).toThrow(/^svgEl\(\)/);
+    }
+    expect(() => svgEl('g', { class: 'hx-col key' })).not.toThrow();
   });
 
   it('SvgElements_AsExported_AreExactlyTheEightGeometryElements', () => {
@@ -140,8 +180,14 @@ describe('v1 el() foundation - drawings', { tags: ['ui'] }, () => {
 
   it('El_GivenADrawingPartThatIsNotTheRoot_Refuses', () => {
     // A <rect> directly inside HTML reparses as an unknown HTML element.
-    expect(() => el('div', null, svgEl('rect', { x: 0 }))).toThrow(/el\(\)/);
+    const part = svgEl('rect', { x: 0 });
+    expect(() => el('div', null, part)).toThrow(/^el\(\): refusing the drawing part <rect>/);
     expect(() => el('div', null, svgEl('svg'))).not.toThrow();
+  });
+
+  it('El_GivenAnElementFromNoNamespaceOrAnotherOne_Refuses', () => {
+    expect(() => el('div', null, document.createElementNS(null, 'div'))).toThrow(/^el\(\): refusing/);
+    expect(() => el('div', null, document.createElementNS('http://www.w3.org/1998/Math/MathML', 'mi'))).toThrow(/^el\(\): refusing/);
   });
 
   it('El_GivenADrawingInsideAParagraph_AcceptsItBecauseItDoesNotEndTheParagraph', () => {
@@ -200,6 +246,54 @@ describe('v1 el() foundation - a drawing reached without the builder', { tags: [
     for (const [name, mutate] of assertNonEmpty(cases, 'smuggled drawing attributes')) {
       expect(() => serialise(smuggle((svg) => { mutate(svg.querySelector('rect') ?? svg); })), name).toThrow(/serialise\(\)/);
     }
+  });
+
+  it('Serialise_PermittedAttributeNamePlacedInANamespace_Refused', () => {
+    // The name is on the list; only its namespace is wrong.
+    expect(() => serialise(smuggle((svg) => { svg.querySelector('rect')?.setAttributeNS('urn:example', 'x', '1'); }))).toThrow(/in a namespace/);
+  });
+
+  it('Serialise_ElementWhosePrefixedNameHidesAPermittedLocalName_Refused', () => {
+    // A serialiser writes the qualified name, which parses back as an element
+    // that is not on any list: a prefixed rect in a drawing, a prefixed svg
+    // root in HTML, and prefixed HTML elements whose local names are refused
+    // or would end a paragraph.
+    expect(() => serialise(smuggle((svg) => { svg.querySelector('g')?.appendChild(document.createElementNS(SVG_NS, 'x:rect')); }))).toThrow(/prefixed name/);
+    const drawingRoot = el('div', null, 'x');
+    drawingRoot.appendChild(document.createElementNS(SVG_NS, 'x:svg'));
+    expect(() => serialise(drawingRoot)).toThrow(/prefixed name/);
+    for (const local of ['script', 'base', 'template', 'svg', 'div']) {
+      const host = el('p', null, 'x');
+      host.appendChild(document.createElementNS(HTML_NS, `x:${local}`));
+      expect(() => serialise(host), local).toThrow(/prefixed name/);
+    }
+    expect(() => serialise(document.createElementNS(HTML_NS, 'x:div'))).toThrow(/prefixed name/);
+  });
+
+  it('El_GivenAPrefixedElementAsAChild_Refuses', () => {
+    expect(() => el('div', null, document.createElementNS(HTML_NS, 'x:script'))).toThrow(/^el\(\): refusing .*prefixed name/);
+    expect(() => svgEl('g', null, document.createElementNS(SVG_NS, 'x:rect'))).toThrow(/^svgEl\(\): refusing .*prefixed name/);
+  });
+
+  it('Serialise_ElementInsideADrawingsTextOrInsideAShape_Refused', () => {
+    expect(() => serialise(smuggle((svg) => {
+      const text = svg.appendChild(document.createElementNS(SVG_NS, 'text'));
+      text.appendChild(document.createElementNS(SVG_NS, 'g'));
+    }))).toThrow(/holds text only/);
+    expect(() => serialise(smuggle((svg) => { svg.querySelector('rect')?.appendChild(document.createElementNS(SVG_NS, 'rect')); }))).toThrow(/a shape holds nothing/);
+  });
+
+  it('Serialise_DrawingPartAsTheWholeTree_Refused', () => {
+    expect(() => serialise(document.createElementNS(SVG_NS, 'rect'))).toThrow(/outside a drawing/);
+  });
+
+  it('SvgEl_GivenAPrebuiltChild_ChecksItsKindButNotItsContents_WhichSerialiseThenRefuses', () => {
+    // The shallow layer, stated: construction looks at the child it is handed,
+    // not inside it. Only serialise() walks the tree.
+    const handMade = document.createElementNS(SVG_NS, 'g');
+    handMade.setAttribute('onload', 'x');
+    const svg = svgEl('svg', null, handMade);
+    expect(() => serialise(el('div', null, svg))).toThrow(/^serialise\(\)/);
   });
 
   it('Serialise_DrawingAttributeValueChangedAfterConstruction_Refused', () => {

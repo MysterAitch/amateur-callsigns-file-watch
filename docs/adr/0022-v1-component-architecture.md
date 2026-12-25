@@ -230,10 +230,19 @@ outline:
   HTML start tag inside a drawing makes a parser leave it — the tree read back
   from the static page would not be the tree the render built.
 
-As with `el()`, every rule is applied at construction and again at
-serialisation to the tree as it stands, from the same source. `el()` itself
+As with `el()`, there are two layers reading the same rules, of different
+depth: construction checks what it is given (its tag, its attributes, each
+direct child's kind and place), and serialisation checks the whole tree as it
+stands. Only the second looks inside a prebuilt child, so a drawing mounted in
+a page and never serialised has had the shallow check alone. `el()` itself
 still refuses the drawing names, and MathML stays refused: it has no context
 and no use here.
+
+An independent review of the first cut found that an element carrying a
+*prefixed* name passed both walks under its local name and was written out
+under its qualified one, parsing back as a different element — in the drawing
+context and, as it turned out, on the HTML path since it was first written. No
+element with a prefix is now admitted by either builder or by serialisation.
 
 **Why this is not the risk the placeholder guarded against.** A chart's
 drawing is made of numbers and fixed wording. The one place free text can enter

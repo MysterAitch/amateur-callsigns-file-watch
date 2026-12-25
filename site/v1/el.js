@@ -245,13 +245,24 @@ const EVENT_HANDLER_NAME = /^on/i;
 //   - text: only inside <text>, and <text> holds text only. Everything else
 //     holds drawing elements only, and the shapes hold nothing;
 //   - placement: <svg> is the one drawing element HTML may hold, and it holds
-//     no <svg> and no HTML. An HTML start tag inside a drawing makes an HTML
-//     parser LEAVE the drawing, so the tree the reader gets would not be the
-//     tree the render built.
+//     no <svg> and no HTML. Many HTML start tags inside a drawing make an HTML
+//     parser LEAVE the drawing, and the rest become unknown drawing elements;
+//     either way the tree the reader gets would not be the tree the render
+//     built.
+//
+// Numbers are plain decimals: no exponent, unit, sign prefix or bare point.
+// JavaScript writes a very small number in exponent form (the residue of
+// 0.1 * 3 - 0.3 is one), so a caller rounds a computed coordinate before
+// passing it; an unrounded one fails loud here rather than drawing wrongly.
 //
 // Names here are case-sensitive (viewBox is not viewbox), so this context never
-// lowercases a name before comparing it. Every rule is read by svgEl() at
-// construction and again by serialise() from the tree as it stands.
+// lowercases a name before comparing it.
+//
+// As with el(), there are two layers of different depth. svgEl() checks what it
+// is GIVEN: its tag, its attributes, and each direct child's kind and place. It
+// does not look inside a prebuilt child. serialise() checks the whole tree as
+// it STANDS, from the same rules, and is the only layer that does - so a tree
+// mounted in a page and never serialised has had the shallow check alone.
 
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
@@ -322,11 +333,28 @@ function svgChildRefusal(parentTag, child) {
   const element = /** @type {Element} */ (child);
   if (element.nodeType !== ELEMENT_NODE) return `a non-element, non-text node inside <${parentTag}>`;
   if (element.namespaceURI !== SVG_NAMESPACE) {
-    return `<${element.nodeName.toLowerCase()}> inside <${parentTag}> is not a drawing element — an HTML start tag inside a drawing makes a parser leave the drawing, so the markup would reparse as a different tree`;
+    return `<${element.nodeName.toLowerCase()}> inside <${parentTag}> is not a drawing element — HTML inside a drawing reparses as a different tree`;
   }
+  const named = qualifiedNameRefusal(element);
+  if (named !== null) return named;
   if (!SVG_ELEMENTS.has(element.localName)) return `<${element.localName}> is not an element a drawing may hold`;
   if (element.localName === SVG_ROOT) return `<svg> inside <${parentTag}> — a drawing holds no drawing`;
   return null;
+}
+
+/**
+ * Why an element's NAME is refused, or null when it may stand. Every check in
+ * this module reads an element's name; an element made elsewhere can carry a
+ * prefix, and then the name the checks read and the name a serialiser writes
+ * are different names. A prefixed element that passed as its local name was
+ * written out under its qualified name and parsed back as something else, so no
+ * element with a prefix, or whose two names disagree, is admitted anywhere.
+ * @param {Element} element
+ * @returns {string | null}
+ */
+function qualifiedNameRefusal(element) {
+  if (element.prefix === null && element.nodeName.toLowerCase() === element.localName.toLowerCase()) return null;
+  return `<${element.nodeName.toLowerCase()}> carries a prefixed name — it would be written out under a different name from the one checked`;
 }
 
 /**
@@ -337,6 +365,8 @@ function svgChildRefusal(parentTag, child) {
  * @returns {string | null}
  */
 function foreignChildRefusal(element) {
+  const named = qualifiedNameRefusal(element);
+  if (named !== null) return named;
   if (element.namespaceURI === HTML_NAMESPACE) return null;
   if (element.namespaceURI !== SVG_NAMESPACE) return `<${element.nodeName.toLowerCase()}> from a namespace with no context here`;
   if (element.localName !== SVG_ROOT) return `the drawing part <${element.localName}> outside a drawing — only <svg> may sit in HTML`;
@@ -632,6 +662,8 @@ function assertSerialisableTree(root) {
   const stack = [root];
   while (stack.length > 0) {
     const current = /** @type {Element} */ (stack.pop());
+    const named = qualifiedNameRefusal(current);
+    if (named !== null) throw new Error(`serialise(): refusing a tree in which ${named}`);
     const inDrawing = current.namespaceURI === SVG_NAMESPACE;
     if (inDrawing) {
       assertDrawingElementGuarded(current);

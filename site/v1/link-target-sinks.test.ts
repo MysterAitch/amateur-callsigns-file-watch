@@ -89,10 +89,13 @@ function propertyAssignmentsAndNavigations(): string[] {
 describe('v1 modules - where a link target is assigned', { tags: ['unit'] }, () => {
   it('NavigableAttribute_WhereverAV1ModuleSetsOneDirectly_IsFixedTextOrPassesThroughTheGuard', () => {
     // The whole inventory, so that a new direct assignment is a decision made
-    // here and not a line that slipped past. el() itself is the one module that
-    // sets an attribute by a name held in a variable; it guards by name there.
+    // here and not a line that slipped past. el.js is the one module that sets
+    // an attribute by a name held in a variable, and it does so twice: in el(),
+    // which guards by name there, and in svgEl(), whose names come from a list
+    // that holds no link target at all.
     expect(attributeAssignments()).toEqual([
       'callsign-sections.js: href - through the guard',
+      'el.js: an attribute whose name is not written in the source',
       'el.js: an attribute whose name is not written in the source',
       "home-sections.js: action - fixed text 'callsign.html'",
       'shell.js: href - through the guard',
