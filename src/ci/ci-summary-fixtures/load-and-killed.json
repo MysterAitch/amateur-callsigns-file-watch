@@ -1,0 +1,37 @@
+{
+  "about": "Shard 2 throws while its test file loads, and shard 4's runner process is killed before it writes a report; both jobs exit 1. Known answer: shards 1 and 3 ran 8 results, 6 distinct tests. The file run whole is absent from this capture: the killed runner left the miniature's one shared coverage directory locked, so the whole-file job that followed refused to start. Jobs in CI do not share a directory.",
+  "shardLabels": [
+    {"name":"/runner/repo/src/mini-sharded.test.ts","label":"shard-2-of-4","tests":0},
+    {"name":"/runner/repo/src/mini-sharded.test.ts","label":"shard-1-of-4","tests":4},
+    {"name":"/runner/repo/src/mini-sharded.test.ts","label":"shard-3-of-4","tests":4}
+  ],
+  "mergedResults": {
+    "numTotalTestSuites": 5,
+    "numPassedTestSuites": 4,
+    "numFailedTestSuites": 1,
+    "numPendingTestSuites": 0,
+    "numTotalTests": 8,
+    "numPassedTests": 8,
+    "numFailedTests": 0,
+    "numPendingTests": 0,
+    "numTodoTests": 0,
+    "snapshot": {"added":0,"failure":false,"filesAdded":0,"filesRemoved":0,"filesRemovedList":[],"filesUnmatched":0,"filesUpdated":0,"matched":0,"total":0,"unchecked":0,"uncheckedKeysByFile":[],"unmatched":0,"updated":0,"didUpdate":false},
+    "startTime": 1798152163019,
+    "success": false,
+    "testResults": [
+      {"startTime":1798152163019,"endTime":1798152163019,"status":"failed","message":"archive source s9 could not be resolved","name":"/runner/repo/src/mini-sharded.test.ts", "assertionResults": []},
+      {"startTime":1798151972728,"endTime":1798151972738.6772,"status":"passed","message":"","name":"/runner/repo/src/mini-sharded.test.ts", "assertionResults": [
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Fixed_One_Holds","status":"passed","title":"Fixed_One_Holds","duration":5.8692999999993845,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Fixed_Two_Holds","status":"passed","title":"Fixed_Two_Holds","duration":0.8759000000000015,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Source_s0_Reconstructs","status":"passed","title":"Source_s0_Reconstructs","duration":2.621900000000096,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Source_s4_Reconstructs","status":"passed","title":"Source_s4_Reconstructs","duration":0.6773000000002867,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]}
+      ]},
+      {"startTime":1798152044324,"endTime":1798152044328.317,"status":"passed","message":"","name":"/runner/repo/src/mini-sharded.test.ts", "assertionResults": [
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Fixed_One_Holds","status":"passed","title":"Fixed_One_Holds","duration":2.827299999999923,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Fixed_Two_Holds","status":"passed","title":"Fixed_Two_Holds","duration":0.37249999999994543,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Source_s2_Reconstructs","status":"passed","title":"Source_s2_Reconstructs","duration":0.3169000000000324,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},
+        {"ancestorTitles":["mini oracle"],"fullName":"mini oracle Source_s6_Reconstructs","status":"passed","title":"Source_s6_Reconstructs","duration":0.25949999999988904,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]}
+      ]}
+    ]
+  }
+}

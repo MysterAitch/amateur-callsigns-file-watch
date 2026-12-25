@@ -445,7 +445,10 @@ describe('the CI run summary for a test file run in shards', { tags: ['unit'] },
     const md = summaryOf(mergedOf([repeated, repeated, entry(WHOLE, WHOLE_CASES, 500, 8_000), repeated, repeated]));
     expect(md).toContain('`src/sharded.test.ts` has results from 1 of its 4 shards.');
     expect(md).toContain('The merged report lists it 4 times, and 3 of those repeat another entry exactly.');
-    expect(md).toContain('| 4 | 4 | 0 | 0 |');
+    // Shard 2's 2 tests and the whole file's 2, and a failure for each of the
+    // three shards with no results of their own.
+    expect(md).toContain('| 7 | 4 | 3 | 0 |');
+    expect(md).toContain('- `src/sharded.test.ts`: 3 of its 4 shards have no results');
     expect(md).toContain('| `src/sharded.test.ts` | 20.0s (1 of 4 shards) |');
     expect(md).toContain('| this run | 28.0s | 2 |');
   });
@@ -453,7 +456,8 @@ describe('the CI run summary for a test file run in shards', { tags: ['unit'] },
   it('ShardedFile_WhenNoShardReports_SaysNoneOfFour', () => {
     const md = summaryOf(mergedOf([entry(WHOLE, WHOLE_CASES, 500, 8_000)]));
     expect(md).toContain('> **Shard results incomplete.** `src/sharded.test.ts` has results from none of its 4 shards.');
-    expect(md).toContain('| 2 | 2 | 0 | 0 |');
+    // The whole file's 2 tests, and a failure for each of the four absent shards.
+    expect(md).toContain('| 6 | 2 | 4 | 0 |');
   });
 
   it('ShardedFile_WhenMoreShardsReportThanAreDeclared_SaysTheCountsDisagree', () => {
@@ -556,6 +560,244 @@ describe('the CI run summary for a test file run in shards', { tags: ['unit'] },
     expect(md).not.toContain(only(4));
     expect(md).toContain('`src/sharded.test.ts` is not like for like with the baseline: this run is missing shards.');
     expect(md).toContain('(3 of 4 shards) | not comparable |');
+  });
+});
+
+// Reports captured from a real merge, not written by hand: a miniature of the
+// CI fan-out, run on 2026-12-24 with the test runner this repository pins and
+// the workflow's own reporters and merge command. One file ran as four
+// labelled shards and one file ran whole:
+//
+//   src/mini-sharded.test.ts   every shard: Fixed_One_Holds, Fixed_Two_Holds
+//                              shard i:     Source_s<k>_Reconstructs, k % 4 = i - 1
+//                              (8 sources, so 2 per shard: 16 results, 10 distinct)
+//   src/mini-whole.test.ts     3 tests
+//
+// Each capture plants one fault, named by the file and stated in its `about`
+// with the answer known before the merge ran. `mergedResults` is the json
+// reporter's file and `shardLabels` the label reporter's, as written, with two
+// changes: the directory the miniature ran in reads `/runner/repo`, and a
+// failure message keeps its first line only.
+const CAPTURED_SHARDED = 'src/mini-sharded.test.ts';
+const CAPTURED_WHOLE = 'src/mini-whole.test.ts';
+const CAPTURED_DECLARED = [{ file: CAPTURED_SHARDED, shards: 4 }];
+
+interface Capture {
+  shardLabels: NonNullable<Parameters<typeof renderSummary>[5]>;
+  mergedResults: NonNullable<Parameters<typeof renderSummary>[0]>;
+}
+
+function capture(name: string): Capture {
+  const file = path.join('src', 'ci', 'ci-summary-fixtures', `${name}.json`);
+  const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (typeof parsed !== 'object' || parsed === null || !('shardLabels' in parsed) || !('mergedResults' in parsed)) throw new Error(`${file} is not a capture`);
+  const { shardLabels, mergedResults } = parsed;
+  if (!Array.isArray(shardLabels) || typeof mergedResults !== 'object' || mergedResults === null || !('testResults' in mergedResults)) throw new Error(`${file} is not a capture`);
+  return { shardLabels: shardLabels as Capture['shardLabels'], mergedResults: mergedResults as Capture['mergedResults'] };
+}
+
+// The summary of a capture. `labels: false` renders it as a merge that wrote no
+// shard labels would leave it.
+function capturedSummary(name: string, options: { labels?: boolean; baseline?: Parameters<typeof renderSummary>[2] } = {}): string {
+  const { shardLabels, mergedResults } = capture(name);
+  return renderSummary(mergedResults, coverage, options.baseline, ROOT, CAPTURED_DECLARED, options.labels === false ? undefined : shardLabels);
+}
+
+const headline = (md: string): string | undefined => md.split('\n').find((line) => /^\| \d+ \| \d+ \| \d+ \| \d+ \|$/.test(line));
+// Whatever stands above the first figure of the summary.
+const aboveTheFigures = (md: string): string => md.slice(0, md.indexOf('| total |'));
+const failedSection = (md: string): string => md.slice(md.indexOf('### Failed'), md.indexOf('## Test duration'));
+
+// Lines that present the sharded file as complete. None may appear when a
+// shard did not run its tests or sent no report.
+function expectNothingReadsAsWhole(md: string): void {
+  expect(md).not.toContain('ran in 4 shards');
+  expect(md).not.toContain('sum of 4 shards');
+  expect(md).toContain('> **Shard results incomplete.**');
+  expect(md.indexOf('> **Shard results incomplete.**')).toBeLessThan(md.indexOf('| total |'));
+}
+
+describe('the CI run summary over reports captured from a real merge', { tags: ['unit'] }, () => {
+  it('CapturedRun_WhenEveryShardPasses_ReadsAsItDidBeforeShardsWereNamed', () => {
+    // Known answer: 10 distinct tests in the sharded file and 3 in the whole one.
+    const md = capturedSummary('healthy');
+    expect(headline(md)).toBe('| 13 | 13 | 0 | 0 |');
+    expect(md).toContain('`src/mini-sharded.test.ts` ran in 4 shards: 16 results, 10 distinct tests.');
+    expect(md).toContain('| `src/mini-sharded.test.ts` | under 0.1s (sum of 4 shards) |');
+    expect(md).not.toContain('Shard results incomplete');
+    expect(md).not.toContain('### Failed');
+    expect(md).not.toContain('not a failed test');
+    // With every shard healthy, naming the shards changes nothing on the page.
+    expect(md).toBe(capturedSummary('healthy', { labels: false }).replace(/\n_Shard labels unavailable[^\n]*\n/, ''));
+  });
+
+  it('CapturedRun_WhenOneShardErrorsWhileLoading_NamesThatShardAboveTheFirstFigureAndCountsAFailure', () => {
+    // Known answer: shard 2 ran nothing and its job exited 1. Shards 1, 3, and 4
+    // ran 8 distinct tests; with the whole file's 3 that is 11 passed.
+    const md = capturedSummary('load-one');
+    expectNothingReadsAsWhole(md);
+    expect(aboveTheFigures(md)).toContain('`src/mini-sharded.test.ts` has results from 3 of its 4 shards.');
+    expect(aboveTheFigures(md)).toContain('Shard 2 failed without running any of its tests (`archive source s9 could not be resolved`).');
+    expect(headline(md)).toBe('| 12 | 11 | 1 | 0 |');
+    expect(failedSection(md)).toContain('- `src/mini-sharded.test.ts` shard 2 of 4 did not run its tests: `archive source s9 could not be resolved`');
+    expect(md).toContain('| `src/mini-sharded.test.ts` | under 0.1s (3 of 4 shards) |');
+  });
+
+  it('CapturedRun_WhenEveryShardErrorsWhileLoading_NamesAllFourAndNeverSaysOneShardRan', () => {
+    // Known answer: no test of the sharded file ran; the whole file's 3 passed.
+    // The four entries are identical in the merged report, which once read as
+    // one shard listed four times.
+    const md = capturedSummary('load-all');
+    expectNothingReadsAsWhole(md);
+    expect(aboveTheFigures(md)).toContain('`src/mini-sharded.test.ts` has results from none of its 4 shards.');
+    for (const shard of [1, 2, 3, 4]) {
+      expect(aboveTheFigures(md)).toContain(`Shard ${shard} failed without running any of its tests`);
+      expect(failedSection(md)).toContain(`- \`src/mini-sharded.test.ts\` shard ${shard} of 4 did not run its tests`);
+    }
+    expect(md).not.toContain('repeat another entry');
+    expect(md).not.toContain('1 of its 4 shards');
+    expect(headline(md)).toBe('| 7 | 3 | 4 | 0 |');
+  });
+
+  it('CapturedRun_WhenAShardFailsInBeforeAll_NamesThatShardAndCountsAFailureThoughItsTestsOnlyShowSkipped', () => {
+    // Known answer: shard 3 ran none of its 4 tests. The runner lists them as
+    // skipped, fails the file entry, and gives no message. The two only shard 3
+    // runs stay skipped; the two fixed ones passed elsewhere. 8 + 3 passed.
+    const md = capturedSummary('beforeall-one');
+    expectNothingReadsAsWhole(md);
+    expect(aboveTheFigures(md)).toContain('Shard 3 failed without running any of its tests (the merged report gives no error message: see the job log).');
+    expect(headline(md)).toBe('| 14 | 11 | 1 | 2 |');
+    expect(failedSection(md)).toContain('- `src/mini-sharded.test.ts` shard 3 of 4 did not run its tests');
+    // A test skipped only because its shard never started is not a mixed result.
+    expect(md).not.toContain('skipped in some shards');
+  });
+
+  it('CapturedRun_WhenAShardIsKilledBeforeItWritesAReport_NamesTheShardWithNoReportAndCountsAFailure', () => {
+    // Known answer: shard 4's runner was killed while the file loaded, so three
+    // reports reached the merge. 8 distinct tests + 3.
+    const md = capturedSummary('killed-one');
+    expectNothingReadsAsWhole(md);
+    expect(aboveTheFigures(md)).toContain('`src/mini-sharded.test.ts` has results from 3 of its 4 shards.');
+    expect(aboveTheFigures(md)).toContain('There is no report from shard 4.');
+    expect(headline(md)).toBe('| 12 | 11 | 1 | 0 |');
+    expect(failedSection(md)).toContain('- `src/mini-sharded.test.ts` shard 4 of 4 sent no report');
+  });
+
+  it('CapturedRun_WhenOneShardErrorsWhileLoadingAndAnotherSendsNoReport_SaysWhichIsWhich', () => {
+    // Known answer: shard 2 threw at load, shard 4 was killed. Shards 1 and 3
+    // ran 6 distinct tests. This capture holds no file run whole (its `about`
+    // says why), so those 6 and the two failures are the whole headline.
+    const md = capturedSummary('load-and-killed');
+    expectNothingReadsAsWhole(md);
+    expect(aboveTheFigures(md)).toContain('`src/mini-sharded.test.ts` has results from 2 of its 4 shards.');
+    expect(aboveTheFigures(md)).toContain('Shard 2 failed without running any of its tests');
+    expect(aboveTheFigures(md)).toContain('There is no report from shard 4.');
+    expect(headline(md)).toBe('| 8 | 6 | 2 | 0 |');
+  });
+
+  it('CapturedRun_WhenAShardFailsInAfterAll_CountsAFailureAndNamesTheShardThoughEveryTestPassed', () => {
+    // Known answer: all 16 results passed, and shard 3's job exited 1 on its
+    // teardown. Every shard ran its tests, so the file is whole.
+    const md = capturedSummary('afterall-one');
+    expect(headline(md)).toBe('| 14 | 13 | 1 | 0 |');
+    expect(md).toContain('`src/mini-sharded.test.ts` ran in 4 shards: 16 results, 10 distinct tests.');
+    expect(failedSection(md)).toContain('- `src/mini-sharded.test.ts` shard 3 of 4 failed outside its tests');
+  });
+
+  it('CapturedRun_WhenATestFailsInOneShard_SaysWhichShard', () => {
+    // Known answer: one extra test, in shard 3 alone, fails. 11 distinct + 3.
+    const md = capturedSummary('test-one');
+    expect(headline(md)).toBe('| 14 | 13 | 1 | 0 |');
+    expect(failedSection(md)).toContain('- `mini oracle Planted_InShard3_Fails` (/runner/repo/src/mini-sharded.test.ts) - ran in shard 3 only');
+  });
+
+  it('CapturedRun_WhenATestIsSkippedInOneShardAndPassesInTheOthers_CountsItPassedAndSaysWhereItWasSkipped', () => {
+    // Known answer: Fixed_Two_Holds is skipped in shard 1 and passes in 2 to 4.
+    const md = capturedSummary('skip-one');
+    expect(headline(md)).toBe('| 13 | 13 | 0 | 0 |');
+    expect(md).toContain('1 test of `src/mini-sharded.test.ts` was skipped in some shards and run in others, and is counted by the shards that ran it: `mini oracle Fixed_Two_Holds` (skipped in shard 1).');
+  });
+
+  it('CapturedRun_WhenTwoTestsOfOneNameFailInAShard_CountsBothFailures', () => {
+    // Known answer: shard 2 has two tests named Duplicate_Name_Fails, and both
+    // fail. 10 + 2 distinct tests in the sharded file, + 3.
+    const md = capturedSummary('dupfail-one');
+    expect(headline(md)).toBe('| 15 | 13 | 2 | 0 |');
+    expect(failedSection(md).split('`mini oracle Duplicate_Name_Fails`')).toHaveLength(3);
+    expect(md).toContain('`src/mini-sharded.test.ts` ran in 4 shards: 18 results, 12 distinct tests.');
+  });
+
+  it('CapturedRun_WhenAFileRunWholeErrorsWhileLoading_NamesItAboveTheFirstFigureAndCountsAFailure', () => {
+    // Known answer: the whole file ran nothing and its job exited 1; the
+    // sharded file's 10 tests passed.
+    const md = capturedSummary('whole-load');
+    expect(aboveTheFigures(md)).toContain('> **Test file did not run its tests.** `src/mini-whole.test.ts` failed without running any of its tests (`the whole file could not load`).');
+    expect(headline(md)).toBe('| 11 | 10 | 1 | 0 |');
+    expect(failedSection(md)).toContain('- `src/mini-whole.test.ts` did not run its tests: `the whole file could not load`');
+    expect(md).toContain('`src/mini-sharded.test.ts` ran in 4 shards: 16 results, 10 distinct tests.');
+  });
+
+  it('CapturedRun_WhenAFailureIsCountedThatIsNotATest_SaysSoUnderTheHeadline', () => {
+    expect(capturedSummary('load-one')).toContain('_Failed and total each include 1 that is not a failed test:');
+    expect(capturedSummary('load-all')).toContain('_Failed and total each include 4 that are not failed tests:');
+  });
+
+  it('CapturedRun_WhenTheMergeWroteNoShardLabels_StillCountsTheFailureAndSaysTheShardCannotBeNamed', () => {
+    const md = capturedSummary('load-one', { labels: false });
+    expectNothingReadsAsWhole(md);
+    expect(aboveTheFigures(md)).toContain('A shard failed without running any of its tests (`archive source s9 could not be resolved`); it cannot be named, because the shard labels are unavailable.');
+    expect(headline(md)).toBe('| 12 | 11 | 1 | 0 |');
+    expect(md).not.toContain('Shard 2');
+  });
+
+  it('CapturedRun_WhenEveryShardErrorsAndThereAreNoLabels_SaysAtLeastOneRatherThanClaimingAShardRan', () => {
+    // Without labels the four identical entries cannot be told apart from one
+    // entry listed four times, so one failure is certain and three shards are
+    // unaccounted for: 1 + 3 failures, and the whole file's 3 tests.
+    const md = capturedSummary('load-all', { labels: false });
+    expectNothingReadsAsWhole(md);
+    expect(aboveTheFigures(md)).toContain('has results from none of its 4 shards.');
+    expect(headline(md)).toBe('| 7 | 3 | 4 | 0 |');
+  });
+
+  it.each([
+    ['ListAnEntryFewer', (labels: Capture['shardLabels']) => labels.slice(1)],
+    ['NameADifferentFile', (labels: Capture['shardLabels']) => labels.map((l, i) => i === 0 ? { ...l, name: '/runner/repo/src/other.test.ts' } : l)],
+    ['CountDifferentTests', (labels: Capture['shardLabels']) => labels.map((l, i) => i === 0 ? { ...l, tests: l.tests + 1 } : l)],
+  ])('CapturedRun_WhenTheShardLabels%s_TreatsThemAsUnavailableRatherThanNamingTheWrongShard', (_label, spoil) => {
+    const { shardLabels, mergedResults } = capture('load-one');
+    const md = renderSummary(mergedResults, coverage, undefined, ROOT, CAPTURED_DECLARED, spoil(shardLabels));
+    expect(md).toContain('it cannot be named, because the shard labels are unavailable.');
+    expect(md).not.toContain('Shard 2');
+    expect(headline(md)).toBe('| 12 | 11 | 1 | 0 |');
+  });
+
+  it('CapturedRun_WhenAShardDidNotRun_IsNotComparedWithABaselineThatHasEveryShard', () => {
+    const healthy = capture('healthy');
+    const baseline = currentBaseline(healthy.mergedResults, coverage, 'abcdef0123456789', { sharded: CAPTURED_DECLARED, root: ROOT, labels: healthy.shardLabels });
+    const md = capturedSummary('load-one', { baseline });
+    // Left to a plain comparison, shard 2's own tests would be listed as removed.
+    expect(md).not.toContain('### Tests added');
+    expect(md).not.toContain('Source_s1_Reconstructs');
+    expect(md).toContain('`src/mini-sharded.test.ts` is not like for like with the baseline: this run is missing shards.');
+    expect(md).toContain('(3 of 4 shards) | not comparable |');
+  });
+
+  it('CurrentBaseline_WhenAShardDidNotRunItsTests_RecordsThreeOfFourShardsAndTheFailure', () => {
+    const { shardLabels, mergedResults } = capture('load-one');
+    const b = currentBaseline(mergedResults, coverage, 'deadbeef', { sharded: CAPTURED_DECLARED, root: ROOT, labels: shardLabels });
+    expect(b?.shards).toEqual({ [`${ROOT}/${CAPTURED_SHARDED}`]: { present: 3, expected: 4 } });
+    expect(b?.tests).toEqual({ total: 12, passed: 11, failed: 1, skipped: 0 });
+  });
+
+  it('CurrentBaseline_WhenEveryShardPasses_RecordsTheSameFiguresWithOrWithoutLabels', () => {
+    const { shardLabels, mergedResults } = capture('healthy');
+    const context = { sharded: CAPTURED_DECLARED, root: ROOT, recordedAt: '2026-12-24T00:00:00.000Z' };
+    const withLabels = currentBaseline(mergedResults, coverage, 'deadbeef', { ...context, labels: shardLabels });
+    expect(withLabels).toEqual(currentBaseline(mergedResults, coverage, 'deadbeef', context));
+    expect(withLabels?.tests).toEqual({ total: 13, passed: 13, failed: 0, skipped: 0 });
+    expect(withLabels?.shards).toEqual({ [`${ROOT}/${CAPTURED_SHARDED}`]: { present: 4, expected: 4 } });
+    expect(Object.keys(withLabels?.durations?.byFile ?? {})).toEqual([`${ROOT}/${CAPTURED_SHARDED}`, `${ROOT}/${CAPTURED_WHOLE}`]);
   });
 });
 

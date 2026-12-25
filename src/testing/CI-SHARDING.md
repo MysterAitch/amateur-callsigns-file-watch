@@ -99,6 +99,23 @@ shard failed it, and the file's time is its shards' spans added up. The expected
 number of shards is read from `sharded-tests.json`, so a shard that reported
 nothing is announced as missing and never passed off as the whole file.
 
+`merged-results.json` does not say which shard an entry came from, so the merge
+also runs `src/ci/shard-label-reporter.ts`, which writes each entry's label to
+`merged-shard-labels.json`. The summary reads the shard's number out of the
+label, which is why the label's form is pinned by `cicd-workflow-structure.test.ts`.
+Without that file the summary still counts, and says it cannot name the shard.
+
+A shard that fails **without running its tests** is not a shard that reported.
+The usual cause is an error while the test file loads: this file resolves its
+archive sources at collection, before any test exists. In the merged report such
+a shard is an entry marked failed with no test in it, or, after a failed
+`beforeAll`, with every test marked skipped; either way it has no failed test.
+The summary treats it as it treats a shard with no report: named above the first
+figure, counted as a failure, and left out of the count of shards present, so no
+line can read as the whole file. What each case looks like in the report was
+captured from a real merge of a miniature of this fan-out, kept in
+`src/ci/ci-summary-fixtures/`.
+
 ## How to change it
 
 - **Add a source** → nothing to do. It joins the corpus at runtime; each shard just
