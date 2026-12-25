@@ -152,7 +152,7 @@ describe('v1 el() foundation — URL-valued attributes route through the scheme 
   });
 
   it('El_HrefWithObfuscatedJavascriptScheme_TabsNewlinesMixedCase_Neutralised', () => {
-    for (const url of ['JaVaScRiPt:alert(1)', 'java\tscript:alert(1)', 'java\nscript:alert(1)', ' javascript:alert(1)', 'javascript:alert(1)']) {
+    for (const url of ['JaVaScRiPt:alert(1)', 'java\tscript:alert(1)', 'java\nscript:alert(1)', ' javascript:alert(1)', '\u0001javascript:alert(1)']) {
       expect(el('a', { href: url }, 'x').getAttribute('href'), JSON.stringify(url)).toBe('#');
     }
   });

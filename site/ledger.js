@@ -117,7 +117,7 @@ const appendRawToken = (parent, str) => {
   let run = '';
   const flush = () => { if (run) { parent.append(run); run = ''; } };
   for (const ch of str) {
-    if (ch === ' ' || ch === ' ') { flush(); parent.append(el('span', 'nbsp', '␠')); }
+    if (ch === '\u00A0' || ch === ' ') { flush(); parent.append(el('span', 'nbsp', '␠')); }
     else run += ch;
   }
   flush();
@@ -322,7 +322,7 @@ const renderSourceList = (sources) => {
 };
 
 /** @param {string} t */
-const showRaw = t => t.replace(/ /g, '[NBSP]').replace(/ /g, '[SP]');
+const showRaw = t => t.replace(/\u00A0/g, '[NBSP]').replace(/ /g, '[SP]');
 
 // The primary event class of a folded observation, driving its spine dot's
 // appearance. A real licence-state move (change) leads, then a first sighting

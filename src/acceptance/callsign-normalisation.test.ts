@@ -27,8 +27,8 @@ describe('cleaned join key (acceptance criterion A3)', { tags: ['data-validity']
     expect(cleanedCallsign('g0jrk')).toBe('G0JRK');
     expect(cleanedCallsign('2e1GTD')).toBe('2E1GTD');
     expect(cleanedCallsign('G0TQK ')).toBe('G0TQK');
-    expect(cleanedCallsign('2E1HON ')).toBe('2E1HON');
-    expect(cleanedCallsign('G0TQK�')).toBe('G0TQK');
+    expect(cleanedCallsign('2E1HON\u00A0')).toBe('2E1HON');
+    expect(cleanedCallsign('G0TQK\uFFFD')).toBe('G0TQK');
     expect(cleanedCallsign('M/EI-8-DJ')).toBe('M/EI8DJ');
     expect(cleanedCallsign('M/#PT2FM')).toBe('M/PT2FM');
     expect(cleanedCallsign('')).toBe('');
@@ -94,14 +94,14 @@ describe('tolerant-then-honest parsing (acceptance criteria A4 / A6 / E5 / E12)'
   });
 
   it('Parse_WhenTrailingNonBreakingSpace_ParsedOnCleanedValueAndFlagged', () => {
-    const r = parse('2E1HON ', 'Amateur Intermediate Radio Licence');
+    const r = parse('2E1HON\u00A0', 'Amateur Intermediate Radio Licence');
     expect(r.parseStatus).toBe('parsed');
     expect(r.suffix).toBe('HON');
     expect(r.flags).toContain('whitespace');
   });
 
   it('Parse_WhenReplacementCharacterPresent_ParsedOnCleanedValueAndFlagged', () => {
-    const r = parse('G0TQK�', 'Amateur Full Radio Licence');
+    const r = parse('G0TQK\uFFFD', 'Amateur Full Radio Licence');
     expect(r.parseStatus).toBe('parsed');
     expect(r.suffix).toBe('TQK');
     expect(r.flags).toContain('encoding-failure');
@@ -133,7 +133,7 @@ describe('stripped-collision cross-row finding (acceptance criteria E1 / E3)', {
     // rows; the register effectively lists one callsign twice, and that stays
     // visible as a flag rather than being silently merged.
     const rows = componentsFlagsForRows([
-      parseCallsign('G0TQK ', 'Amateur Full Radio Licence', REF),
+      parseCallsign('G0TQK\u00A0', 'Amateur Full Radio Licence', REF),
       parseCallsign('G0TQK', 'Amateur Full Radio Licence', REF),
       parseCallsign('M7TEE', 'Amateur Foundation Radio Licence', REF),
     ]);

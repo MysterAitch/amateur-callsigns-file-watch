@@ -137,7 +137,7 @@ describe('the four representative lookup queries', { tags: ['data-validity'] }, 
       ).all(G0TQK_ENTITY) as { vintage: string; raw_subject: string; object: string }[];
       expect(statuses).toEqual([
         { vintage: V_2016, raw_subject: 'G0TQK', object: 'Reserved' },
-        { vintage: V_2022, raw_subject: 'G0TQK ', object: 'Allocated' },
+        { vintage: V_2022, raw_subject: 'G0TQK\u00A0', object: 'Allocated' },
         { vintage: V_2022, raw_subject: 'G0TQK', object: 'Reserved' },
       ]);
       // The dossier spans both vintages and both layers (raw claims plus the
@@ -160,7 +160,7 @@ describe('the four representative lookup queries', { tags: ['data-validity'] }, 
       // silent merge.
       const variants = (db.prepare('SELECT DISTINCT raw_subject FROM claims WHERE entity = ? ORDER BY raw_subject').all(G0TQK_ENTITY) as { raw_subject: string }[]).map(r => r.raw_subject);
       expect(variants).toContain('G0TQK');
-      expect(variants).toContain('G0TQK ');
+      expect(variants).toContain('G0TQK\u00A0');
       expect(variants.length).toBe(2);
     } finally {
       db.close();
@@ -329,7 +329,7 @@ describe('deterministic build', { tags: ['data-validity'] }, () => {
     const db = openDb(rebuiltPath);
     try {
       const variants = (db.prepare('SELECT DISTINCT raw_subject FROM claims WHERE entity = ? ORDER BY raw_subject').all(G0TQK_ENTITY) as { raw_subject: string }[]).map(r => r.raw_subject);
-      expect(variants).toEqual(['G0TQK', 'G0TQK ']);
+      expect(variants).toEqual(['G0TQK', 'G0TQK\u00A0']);
     } finally {
       db.close();
     }

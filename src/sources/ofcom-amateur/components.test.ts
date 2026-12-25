@@ -305,11 +305,11 @@ describe('parseCallsign', { tags: ['unit'] }, () => {
     // callsigns). A join key, not an identity - G6 FMU and G6FMU
     // deliberately collide, and that visible collision is the
     // stripped-collision finding.
-    expect(cleanedCallsign('2E1HON ')).toBe('2E1HON');
+    expect(cleanedCallsign('2E1HON\u00A0')).toBe('2E1HON');
     expect(cleanedCallsign('G6 FMU')).toBe('G6FMU');
     expect(cleanedCallsign('G6FMU')).toBe('G6FMU');
     expect(cleanedCallsign('g0jrk')).toBe('G0JRK');
-    expect(cleanedCallsign('G0TQK�')).toBe('G0TQK');
+    expect(cleanedCallsign('G0TQK\uFFFD')).toBe('G0TQK');
     expect(cleanedCallsign('M/EI-8-DJ')).toBe('M/EI8DJ');
     expect(cleanedCallsign('')).toBe('');
   });

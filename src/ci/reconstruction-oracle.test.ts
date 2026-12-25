@@ -84,7 +84,7 @@ function shardResolved(resolved: readonly ResolvedLedgerSource[]): ResolvedLedge
 describe('the cosmetic normaliser ignores exactly the declared axes', { tags: ['unit'] }, () => {
   it('CsvText_WhenDifferingOnlyByBomLineEndingsQuotingAndTrailingNewline_CanonicaliseEqual', () => {
     const crlf = 'Value,Status\r\nM7TEE,Allocated\r\n';
-    const withBom = '﻿Value,Status\nM7TEE,Allocated';
+    const withBom = '\uFEFFValue,Status\nM7TEE,Allocated';
     const overQuoted = '"Value","Status"\n"M7TEE","Allocated"\n';
     const canonical = canonicaliseCsvText(crlf);
     expect(canonicaliseCsvText(withBom)).toBe(canonical);

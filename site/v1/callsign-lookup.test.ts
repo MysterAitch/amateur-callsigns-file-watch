@@ -103,7 +103,7 @@ describe('Callsign lookup input: what was typed against what was looked up', { t
     ['/', '/', [], false, 'empty'],
     ['АБВ', '', ['А', 'Б', 'В'], false, 'empty'],
     ['١٢', '', ['١', '٢'], false, 'empty'],
-    ['​', '', ['U+200B'], false, 'empty'],
+    ['\u200B', '', ['U+200B'], false, 'empty'],
     ['', '', [], false, 'empty'],
     ['   ', '', [], false, 'empty'],
   ];
@@ -144,7 +144,7 @@ describe('Callsign lookup input: what was typed against what was looked up', { t
   });
 
   it('LookupInput_RightToLeftOverride_IsNamedAndNeverShownRaw', () => {
-    const input = describeLookupInput('M7TEE‮', cleanCallsign);
+    const input = describeLookupInput('M7TEE\u202E', cleanCallsign);
     expect(input.removed).toEqual(['U+202E']);
     expect(input.shown).toBe('M7TEE[U+202E]');
   });
@@ -152,7 +152,7 @@ describe('Callsign lookup input: what was typed against what was looked up', { t
   // Inputs with nothing to look up are labelled in fixed words, never by echoing
   // the input: a variation selector or a Hangul filler is invisible however it is
   // escaped, and would leave the heading, breadcrumb, and title blank.
-  for (const typed of ['​', '️', 'ㅤ', '!?!', '/']) {
+  for (const typed of ['\u200B', '️', '\u3164', '!?!', '/']) {
     it(`LookupLabel_NothingToLookUpIn${JSON.stringify(typed)}_IsFixedWordsNeverBlank`, () => {
       expect(lookupLabel(describeLookupInput(typed, cleanCallsign))).toBe('Nothing to look up');
     });
@@ -238,10 +238,10 @@ describe('Callsign page: input that is not a held callsign', { tags: ['ui'] }, (
   }
 
   it('FastAnswer_OnlyAZeroWidthSpace_QuotesItByCodePointUnderAFixedHeading', () => {
-    const root = render(null, ARCHIVE, '​');
+    const root = render(null, ARCHIVE, '\u200B');
     expect(root.querySelector('h1')?.textContent).toBe('Nothing to look up');
     expect(root.querySelector('.callout bdi')?.textContent).toBe('[U+200B]');
-    expect(root.textContent ?? '').not.toContain('​');
+    expect(root.textContent ?? '').not.toContain('\u200B');
   });
 
   it('FastAnswer_AccentedLetterLeftOut_ShowsWhatWasEnteredWhatWasLookedUpAndWhatWasLeftOut', () => {
@@ -259,10 +259,10 @@ describe('Callsign page: input that is not a held callsign', { tags: ['ui'] }, (
   });
 
   it('FastAnswer_RightToLeftOverrideInTheInput_QuotesItIsolatedAndNamedNeverRaw', () => {
-    const root = render(null, ARCHIVE, 'M7TEE‮');
+    const root = render(null, ARCHIVE, 'M7TEE\u202E');
     const note = root.querySelector('.lookup-input');
     expect(note?.querySelector('bdi')?.textContent).toBe('M7TEE[U+202E]');
-    expect(root.textContent ?? '').not.toContain('‮');
+    expect(root.textContent ?? '').not.toContain('\u202E');
   });
 
   it('FastAnswer_InnerSpaceInAFoundCallsign_SaysSpacesWereIgnored', () => {

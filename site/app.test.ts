@@ -192,7 +192,7 @@ describe('lookup component links adopt the shared callsign-part wrappers (#658)'
     // Non-happy path: a suffix is raw text lifted verbatim from a
     // publication/register row - the same transparency guarantee a whole
     // callsign carries, now shared via appendMarkedChars.
-    const link = suffixLink('TE E');
+    const link = suffixLink('TE\u00A0E');
     const markers = [...link.querySelectorAll('.marker')];
     expect(markers.length).toBe(1);
     expect(markers[0].textContent).toBe('{NBSP}');

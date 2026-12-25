@@ -85,12 +85,12 @@ describe('stripped-collision tier — within-source cross-row equivalence to com
     // row); the clean row and an unrelated row do not - mirroring the legacy
     // componentsFlagsForRows exactly.
     const rows = [
-      { [SUBJECT]: 'G0TQK ' },
+      { [SUBJECT]: 'G0TQK\u00A0' },
       { [SUBJECT]: 'G0TQK' },
       { [SUBJECT]: 'M7TEE' },
     ];
     const claims = emitStrippedCollisionClaims(sourceOf(rows, [SUBJECT]));
-    expect(strippedCollisionSubjects(claims)).toEqual(['G0TQK ']);
+    expect(strippedCollisionSubjects(claims)).toEqual(['G0TQK\u00A0']);
   });
 
   it('StrippedCollision_WhenTwoDistinctJunkTokensShareACleanTwin_FlagsBoth', () => {
@@ -99,10 +99,10 @@ describe('stripped-collision tier — within-source cross-row equivalence to com
     const rows = [
       { [SUBJECT]: 'G6FMU' },
       { [SUBJECT]: 'G6 FMU' },
-      { [SUBJECT]: 'G6 FMU' },
+      { [SUBJECT]: 'G6\u00A0FMU' },
     ];
     const claims = emitStrippedCollisionClaims(sourceOf(rows, [SUBJECT]));
-    expect(strippedCollisionSubjects(claims)).toEqual(['G6 FMU', 'G6 FMU']);
+    expect(strippedCollisionSubjects(claims)).toEqual(['G6 FMU', 'G6\u00A0FMU']);
   });
 
   it('StrippedCollision_WhenStrippedFormAbsentAsItsOwnRow_FlagsNothing', () => {
@@ -122,7 +122,7 @@ describe('stripped-collision tier — within-source cross-row equivalence to com
     // set must equal the legacy componentsFlagsForRows output over the same rows,
     // proving the emit LIFTS the pass rather than approximating it.
     const rows = [
-      { [SUBJECT]: 'G0TQK ' },
+      { [SUBJECT]: 'G0TQK\u00A0' },
       { [SUBJECT]: 'G0TQK' },
       { [SUBJECT]: 'G7IWE ' },
       { [SUBJECT]: 'G7IWE' },
@@ -154,7 +154,7 @@ describe('stripped-collision tier — within-source cross-row equivalence to com
   });
 
   it('StrippedCollision_EveryClaim_IsDerivedRuleAttributedAndReadsOutComputed', () => {
-    const rows = [{ [SUBJECT]: 'G0TQK ' }, { [SUBJECT]: 'G0TQK' }];
+    const rows = [{ [SUBJECT]: 'G0TQK\u00A0' }, { [SUBJECT]: 'G0TQK' }];
     const claims = emitStrippedCollisionClaims(sourceOf(rows, [SUBJECT]));
     expect(claims.length).toBe(1);
     for (const claim of claims) {
@@ -291,7 +291,7 @@ describe('both new tiers — the no-inflation invariant (ADR 0014)', { tags: ['u
     // meaningful: a collision pair plus a post-list forbidden-suffix issue.
     const columns = [SUBJECT, PRODUCT, START_DATE];
     const rows = [
-      { [SUBJECT]: 'G0TQK ', [PRODUCT]: 'Amateur Full Radio Licence', [START_DATE]: '' },
+      { [SUBJECT]: 'G0TQK\u00A0', [PRODUCT]: 'Amateur Full Radio Licence', [START_DATE]: '' },
       { [SUBJECT]: 'G0TQK', [PRODUCT]: 'Amateur Full Radio Licence', [START_DATE]: '' },
       { [SUBJECT]: 'M7ASS', [PRODUCT]: 'Amateur Foundation Radio Licence', [START_DATE]: '2020-05-01' },
     ];
@@ -301,7 +301,7 @@ describe('both new tiers — the no-inflation invariant (ADR 0014)', { tags: ['u
       originalStartDateColumn: START_DATE,
     };
     const ledger = emitLedger(source, REF);
-    expect(strippedCollisionSubjects(ledger)).toEqual(['G0TQK ']);
+    expect(strippedCollisionSubjects(ledger)).toEqual(['G0TQK\u00A0']);
     expect(hasTemporalFlag(ledger, 'M7ASS')).toBe(true);
     expect(checkNoInflationClaims(ledger)).toEqual([]);
   });
@@ -316,7 +316,7 @@ describe('both new tiers — compact-DB parity', { tags: ['unit'] }, () => {
     try {
       const columns = [SUBJECT, PRODUCT, START_DATE];
       const rows = [
-        { [SUBJECT]: 'G0TQK ', [PRODUCT]: 'Amateur Full Radio Licence', [START_DATE]: '' },
+        { [SUBJECT]: 'G0TQK\u00A0', [PRODUCT]: 'Amateur Full Radio Licence', [START_DATE]: '' },
         { [SUBJECT]: 'G0TQK', [PRODUCT]: 'Amateur Full Radio Licence', [START_DATE]: '' },
         { [SUBJECT]: 'M7ASS', [PRODUCT]: 'Amateur Foundation Radio Licence', [START_DATE]: '2020-05-01' },
       ];

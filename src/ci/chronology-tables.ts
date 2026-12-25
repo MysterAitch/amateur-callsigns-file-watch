@@ -145,7 +145,7 @@ function firstHeaderLine(filePath: string): string | null {
     return null;
   }
   const newline = text.indexOf('\n');
-  const line = (newline === -1 ? text : text.slice(0, newline)).replace(/\r$/, '').replace(/^﻿/, '');
+  const line = (newline === -1 ? text : text.slice(0, newline)).replace(/\r$/, '').replace(/^\uFEFF/, '');
   return line.includes(',') ? line : null;
 }
 
@@ -160,8 +160,8 @@ function listOpenDataKeys(archiveDir: string): string[] {
 // falling back to the key so entries sharing a vintage stay deterministic and
 // undated entries sort last rather than jumping the sequence.
 function byVintageThenKey(a: { vintage: string | null; key: string }, b: { vintage: string | null; key: string }): number {
-  const av = a.vintage ?? '￿';
-  const bv = b.vintage ?? '￿';
+  const av = a.vintage ?? '\uFFFF';
+  const bv = b.vintage ?? '\uFFFF';
   return av === bv ? a.key.localeCompare(b.key) : av.localeCompare(bv);
 }
 

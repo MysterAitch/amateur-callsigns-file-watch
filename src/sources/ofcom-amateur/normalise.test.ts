@@ -21,7 +21,7 @@ const FRIENDLY_LABELS =
   'M7ACX,Amateur Foundation Radio Licence,Allocated,Call Sign - Amateur,21/01/2019 16:50,03/08/2024 8:22\n';
 
 const LICENCE_VERSION_BOM =
-  '﻿Callsign,Product__c,Status,Type__c,Licence_Version.LastModifiedDate,Licence_Version.Original_start_date__c\n' +
+  '\uFEFFCallsign,Product__c,Status,Type__c,Licence_Version.LastModifiedDate,Licence_Version.Original_start_date__c\n' +
   'M0IVB,Amateur Full Radio Licence,Allocated,Call Sign - Amateur,11/10/2025,20/01/2019\n' +
   '20DLQ,Amateur Intermediate Radio Licence,Allocated,Call Sign - Amateur,11/10/2025,29/05/2015\n';
 
@@ -34,7 +34,7 @@ const MMSI_LABELLED =
 // dates) - never auto-detected (the headers collide), so an entry binds it
 // explicitly. Exercises the ISO intake branch's calendar validation.
 const LICENCE_VERSION_ISO =
-  '﻿Callsign,Product__c,Status,Type__c,Licence_Version.LastModifiedDate,Licence_Version.Original_start_date__c\n' +
+  '\uFEFFCallsign,Product__c,Status,Type__c,Licence_Version.LastModifiedDate,Licence_Version.Original_start_date__c\n' +
   'M0IVB,Amateur Full Radio Licence,Allocated,Call Sign - Amateur,2025-10-11,2019-01-20\n' +
   '20DLQ,Amateur Intermediate Radio Licence,Allocated,Call Sign - Amateur,2025-10-11,2015-05-29\n';
 const ISO_VARIANT = 'v2026-licence-version-iso';

@@ -208,7 +208,7 @@ function fixtureLedgerDir(): string {
   const source = openDataSource('2025-01-01', [
     { 'Call Sign': 'M7ABC', Product: 'Amateur Foundation Radio Licence' },
     { 'Call Sign': '20-Jan', Product: '' },
-    { 'Call Sign': 'G0ABC�', Product: '' },
+    { 'Call Sign': 'G0ABC\uFFFD', Product: '' },
     { 'Call Sign': 'G6 FMU', Product: '' },
     { 'Call Sign': 'G6FMU', Product: '' },
     { 'Call Sign': 'g0jrk', Product: '' },

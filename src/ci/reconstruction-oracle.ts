@@ -114,7 +114,7 @@ export const MARKDOWN_PROSE_SCOPE_NOTE = 'table region only; surrounding prose i
 // Every SIGNIFICANT byte (cell values, column set/order, row count/order,
 // furniture content/position) survives, so a real difference still diverges.
 export function canonicaliseCsvText(text: string): string {
-  const withoutBom = text.replace(/^﻿/, '');
+  const withoutBom = text.replace(/^\uFEFF/, '');
   const lf = withoutBom.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   // relax_column_count: the footer furniture (and, defensively, any ragged
   // line) must not abort the canonicalisation - the row simply re-renders as-is.

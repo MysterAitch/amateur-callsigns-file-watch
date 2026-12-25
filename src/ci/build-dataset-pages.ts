@@ -131,7 +131,7 @@ function csvHeaderFields(filePath: string): { name: string; type: string }[] | u
     const buffer = Buffer.alloc(64 * 1024);
     const read = fs.readSync(fd, buffer, 0, buffer.length, 0);
     const text = buffer.toString('utf8', 0, read);
-    const firstLine = text.split(/\r?\n/, 1)[0]?.replace(/^﻿/, '');
+    const firstLine = text.split(/\r?\n/, 1)[0]?.replace(/^\uFEFF/, '');
     if (firstLine === undefined || firstLine.length === 0) return undefined;
     // Header rows in this repository's derived CSVs are unquoted; raw
     // sources may not be - a quoted header falls back to no schema rather

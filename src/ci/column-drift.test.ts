@@ -129,7 +129,7 @@ describe('column-drift — the pure divergence detector', { tags: ['unit'] }, ()
 
   it('CharacterVanished_WhenAContaminantIsCleaned_RendersNonPrintableAsMarker', () => {
     // A non-breaking space contaminating half the values, then cleaned.
-    const prev = fingerprintOf('v1', 'callsign', ['M0AAA ', 'M0AAB ', 'M0AAC', 'M0AAD']);
+    const prev = fingerprintOf('v1', 'callsign', ['M0AAA\u00A0', 'M0AAB\u00A0', 'M0AAC', 'M0AAD']);
     const cur = fingerprintOf('v2', 'callsign', ['M0AAA', 'M0AAB', 'M0AAC', 'M0AAD']);
     const vanished = detectDrift(twoVintages(prev, cur), TEST_PARAMS).find(s => s.kind === 'character-vanished');
     expect(vanished?.detail).toContain('U+00A0');
