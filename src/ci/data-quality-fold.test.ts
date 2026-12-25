@@ -5,10 +5,12 @@ import * as path from 'path';
 import {
   foldDataQuality,
   buildDataQualityFold,
-  EMPTY_DETECTOR_KEY,
+  assembleDataQualityFold,
+  DETECTOR_SOURCES,
   type DataQualityFold,
+  type DetectorKey,
 } from './data-quality-fold.ts';
-import { renderDataQualityRollup } from './report-sweep.ts';
+import { renderDataQualityRollup, DATA_QUALITY_DETECTOR_LABELS } from './report-sweep.ts';
 import { buildFoiUnkeyableSummary } from './foi-unkeyable-fold.ts';
 import { emitLedger, type SourceObservationSet } from '../v2/claim.ts';
 import { serialiseClaimsJsonl } from '../v2/serialise.ts';
@@ -25,6 +27,155 @@ import { loadReferenceData } from '../sources/ofcom-amateur/components.ts';
 
 const REF = loadReferenceData();
 const DATA_QUALITY_PATH = 'reports/data-quality.md';
+
+// --- The detector lists, without the engine ----------------------------------
+//
+// Neither suite below this one runs without DuckDB, so these cover what can be
+// known without it: which detectors the fold and the report carry, in which
+// order, and that leaving one out or misspelling it is refused by the type check.
+
+describe('data-quality rollup - detector lists', { tags: ['unit'] }, () => {
+  // Two publications' worth of the four query results, as DuckDB returns them
+  // (ascending by date, then object, then token). The newer one trips every
+  // detector, with eight whitespace offenders against the example cap of five;
+  // the older one trips only lower-case, with a repeated token, and has no
+  // blank callsign.
+  function assembledFold(): DataQualityFold {
+    return assembleDataQualityFold(
+      [
+        { date: '2025-01-01', records: 90, empties: 0 },
+        { date: '2025-02-01', records: 100, empties: 2 },
+      ],
+      [
+        { date: '2025-01-01', object: 'lowercase', records: 3 },
+        { date: '2025-02-01', object: 'encoding-failure', records: 1 },
+        { date: '2025-02-01', object: 'excel-date-shape', records: 1 },
+        { date: '2025-02-01', object: 'forbidden-suffix', records: 7 },
+        { date: '2025-02-01', object: 'lowercase', records: 2 },
+        { date: '2025-02-01', object: 'stripped-collision', records: 1 },
+        { date: '2025-02-01', object: 'whitespace', records: 8 },
+      ],
+      [
+        { date: '2025-01-01', object: 'parsed', records: 90 },
+        { date: '2025-02-01', object: 'parsed', records: 97 },
+        { date: '2025-02-01', object: 'unparseable', records: 1 },
+      ],
+      [
+        { date: '2025-01-01', flag: 'lowercase', rawSubject: 'g0jrk' },
+        { date: '2025-01-01', flag: 'lowercase', rawSubject: 'g0jrk' },
+        { date: '2025-01-01', flag: 'lowercase', rawSubject: 'm7abc' },
+        { date: '2025-02-01', flag: 'encoding-failure', rawSubject: 'G0ABC\uFFFD' },
+        { date: '2025-02-01', flag: 'excel-date-shape', rawSubject: '20-Jan' },
+        { date: '2025-02-01', flag: 'lowercase', rawSubject: '20-Jan' },
+        { date: '2025-02-01', flag: 'lowercase', rawSubject: 'g0jrk' },
+        { date: '2025-02-01', flag: 'stripped-collision', rawSubject: 'G6 FMU' },
+        ...['G1 A', 'G2 A', 'G3 A', 'G4 A', 'G5 A', 'G6 A', 'G6 FMU', 'G7 A']
+          .map(rawSubject => ({ date: '2025-02-01', flag: 'whitespace', rawSubject })),
+      ],
+    );
+  }
+
+  it('DetectorMatrix_AssembledFromQueryRows_CarriesEveryDetectorForEveryPublication', () => {
+    const fold = assembledFold();
+    expect(fold.dates).toEqual(['2025-02-01', '2025-01-01']);
+    const figures = [...fold.detectors].map(([detector, byDate]) => [detector, Object.fromEntries(byDate)]);
+    expect(figures).toEqual([
+      ['excelDateShaped', {
+        '2025-02-01': { count: 1, examples: ['20-Jan'] },
+        '2025-01-01': { count: 0, examples: [] },
+      }],
+      ['encodingFailure', {
+        '2025-02-01': { count: 1, examples: ['G0ABC{U+FFFD}'] },
+        '2025-01-01': { count: 0, examples: [] },
+      }],
+      ['whitespaceBearing', {
+        '2025-02-01': { count: 8, examples: ['G1{U+0020}A', 'G2{U+0020}A', 'G3{U+0020}A', 'G4{U+0020}A', 'G5{U+0020}A'] },
+        '2025-01-01': { count: 0, examples: [] },
+      }],
+      ['postNormalisationDuplicates', {
+        '2025-02-01': { count: 1, examples: ['G6{U+0020}FMU'] },
+        '2025-01-01': { count: 0, examples: [] },
+      }],
+      ['emptyCallsign', {
+        '2025-02-01': { count: 2, examples: [''] },
+        '2025-01-01': { count: 0, examples: [] },
+      }],
+      ['lowercaseBearing', {
+        '2025-02-01': { count: 2, examples: ['20-Jan', 'g0jrk'] },
+        '2025-01-01': { count: 3, examples: ['g0jrk', 'm7abc'] },
+      }],
+    ]);
+    // A flag no detector folds from stays in the flag registry and out of the matrix.
+    expect(fold.flags.get('forbidden-suffix')?.get('2025-02-01')).toBe(7);
+    // The recovered empty bucket appears only for the publication that had one.
+    expect(Object.fromEntries(fold.parseStatuses.get('empty') ?? [])).toEqual({ '2025-02-01': 2 });
+  });
+
+  it('DataQualityReport_RenderedFromAFold_ListsEveryDetectorOnceInTheReportsOwnOrder', () => {
+    // The compiler requires every detector to have a label but says nothing
+    // about their order, which is the order a reader sees. This report puts
+    // the empty-callsign row before the lower-case one.
+    const lines = renderDataQualityRollup(assembledFold()).split('\n');
+    const matrixStart = lines.indexOf('| _records_ | 100 | 90 |');
+    expect(matrixStart).toBeGreaterThan(-1);
+    expect(lines.slice(matrixStart + 1, lines.indexOf('', matrixStart))).toEqual([
+      '| Excel-date-shaped callsigns | 1 | 0 |',
+      '| encoding-failure characters | 1 | 0 |',
+      '| whitespace/invisible-bearing | 8 | 0 |',
+      '| post-normalisation duplicates | 1 | 0 |',
+      '| empty callsigns | 2 | 0 |',
+      '| lowercase-bearing | 2 | 3 |',
+    ]);
+    expect(lines.filter(line => line.startsWith('<summary>Examples: '))).toEqual([
+      '<summary>Examples: Excel-date-shaped callsigns</summary>',
+      '<summary>Examples: encoding-failure characters</summary>',
+      '<summary>Examples: whitespace/invisible-bearing</summary>',
+      '<summary>Examples: post-normalisation duplicates</summary>',
+      '<summary>Examples: empty callsigns</summary>',
+      '<summary>Examples: lowercase-bearing</summary>',
+    ]);
+  });
+
+  it('DataQualityReport_WhenTheFoldCarriesNoPublications_StillListsEveryDetectorRow', () => {
+    const empty: DataQualityFold = { dates: [], recordCounts: new Map(), detectors: new Map(), flags: new Map(), parseStatuses: new Map() };
+    const lines = renderDataQualityRollup(empty).split('\n');
+    const matrixStart = lines.indexOf('| _records_ |  |');
+    expect(matrixStart).toBeGreaterThan(-1);
+    expect(lines.slice(matrixStart + 1, lines.indexOf('', matrixStart))).toEqual([
+      '| Excel-date-shaped callsigns |  |',
+      '| encoding-failure characters |  |',
+      '| whitespace/invisible-bearing |  |',
+      '| post-normalisation duplicates |  |',
+      '| empty callsigns |  |',
+      '| lowercase-bearing |  |',
+    ]);
+    expect(lines.some(line => line.startsWith('<summary>Examples: '))).toBe(false);
+  });
+
+  it('DetectorLists_WhenADetectorIsLeftOutOrMisspelt_AreRefusedByTheTypeCheck', () => {
+    // The assertions that matter here are made by `npm run typecheck`, which
+    // covers this file: each directive below fails the type check if the line
+    // under it starts to compile, which is what loosening either list's type
+    // back to plain strings would cause. `typeof` ties each probe to the list's
+    // declared type, not to a copy of it.
+    const { emptyCallsign: droppedSource, ...sourcesWithoutEmpty } = DETECTOR_SOURCES;
+    const { emptyCallsign: droppedLabel, ...labelsWithoutEmpty } = DATA_QUALITY_DETECTOR_LABELS;
+
+    // @ts-expect-error - a detector with no source named must not compile.
+    const sourceMissing: typeof DETECTOR_SOURCES = sourcesWithoutEmpty;
+    // @ts-expect-error - a misspelt detector key must not compile.
+    const sourceMisspelt: typeof DETECTOR_SOURCES = { ...DETECTOR_SOURCES, emptyCallsine: droppedSource };
+    // @ts-expect-error - a detector with no label must not compile.
+    const labelMissing: typeof DATA_QUALITY_DETECTOR_LABELS = labelsWithoutEmpty;
+    // @ts-expect-error - a misspelt detector key must not compile.
+    const labelMisspelt: typeof DATA_QUALITY_DETECTOR_LABELS = { ...DATA_QUALITY_DETECTOR_LABELS, emptyCallsine: droppedLabel };
+
+    // At run time the two lists name the same detectors in the same order.
+    expect(Object.keys(DETECTOR_SOURCES)).toEqual(Object.keys(DATA_QUALITY_DETECTOR_LABELS));
+    expect(Object.keys(sourceMissing)).toEqual(Object.keys(labelMissing));
+    expect(Object.keys(sourceMisspelt)).toEqual(Object.keys(labelMisspelt));
+  });
+});
 
 // --- Fold logic on a controlled ledger --------------------------------------
 //
@@ -78,7 +229,7 @@ describe.skipIf(!duckDbAvailable())('data-quality rollup fold — fixture ledger
       const fold = foldDataQuality(dir);
       expect(fold.dates).toEqual(['2025-01-01']);
       expect(fold.recordCounts.get('2025-01-01')).toBe(7);
-      const count = (detector: string): number | undefined => fold.detectors.get(detector)?.get('2025-01-01')?.count;
+      const count = (detector: DetectorKey): number | undefined => fold.detectors.get(detector)?.get('2025-01-01')?.count;
       expect(count('excelDateShaped')).toBe(1);
       expect(count('encodingFailure')).toBe(1);
       expect(count('whitespaceBearing')).toBe(1);
@@ -103,7 +254,7 @@ describe.skipIf(!duckDbAvailable())('data-quality rollup fold — fixture ledger
     const dir = fixtureLedgerDir();
     try {
       const fold = foldDataQuality(dir);
-      const empty = fold.detectors.get(EMPTY_DETECTOR_KEY)?.get('2025-01-01');
+      const empty = fold.detectors.get('emptyCallsign')?.get('2025-01-01');
       expect(empty?.count).toBe(1);
       expect(empty?.examples).toEqual(['']);
       expect(fold.parseStatuses.get('empty')?.get('2025-01-01')).toBe(1);

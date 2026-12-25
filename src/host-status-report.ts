@@ -10,7 +10,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { describeCommit, readText } from './shared/checkout-commit.ts';
 import { cleanText as clean } from './shared/clean-text.ts';
-import { SCHEDULED_HHMM, WINDOW_MIN, fetchWindowAt, nextFetchWindow } from './shared/fetch-schedule.ts';
+import { FETCH_POLICIES, fetchWindowAt, nextFetchWindow } from './shared/fetch-schedule.ts';
 import { REQUIRED_TIME_ZONE, SERVICE_USER, SET_ASIDE, STAGING, STATE_FILE, WHAT_TO_DO, formatTime, localTimeZone } from './shared/host-deployment.ts';
 import { checkInstalledPackages, countByMeaning, problemLines } from './shared/installed-packages.ts';
 import { isPlainObject } from './shared/json-shape.ts';
@@ -99,8 +99,8 @@ export function wrongOwners(
 // Time
 //
 
-// Local time with its zone and, where local is not the zone the schedule is
-// written for, the time there as well.
+// Local time with its zone and, where local is not the zone the slots are in,
+// the time there as well.
 export function timeInBothZones(date: Date, zone: string): string {
   if (Number.isNaN(date.getTime())) return 'an unreadable time';
   let local: string;
@@ -120,7 +120,7 @@ export interface ZoneFacts {
 }
 
 // Switches this process to the zone the runner's last tick recorded, so that the
-// schedule below is the runner's own. Must come before any local time is read.
+// times below are the runner's own. Must come before any local time is read.
 export function adoptRunnerZone(root: string): ZoneFacts {
   const shellZone = localTimeZone();
   const recorded = readObject(path.join(root, STATE_FILE))?.lastTickTimeZone;
@@ -146,7 +146,7 @@ function fetchWindowLines(now: Date, zones: ZoneFacts): string[] {
   ];
   if (zone !== REQUIRED_TIME_ZONE) {
     lines.push(
-      `  WARNING    the schedule is written for ${REQUIRED_TIME_ZONE}; in ${clean(zone)} the slots fall at other times in London`,
+      `  WARNING    the runner should be on ${REQUIRED_TIME_ZONE}, not ${clean(zone)}; the slots stay on London time either way`,
     );
   }
   if (recordedByRunner && zone !== shellZone) {
@@ -155,18 +155,12 @@ function fetchWindowLines(now: Date, zones: ZoneFacts): string[] {
     lines.push("  Note       the service's zone can differ from this shell's.");
   }
 
-  lines.push(`  Slots      ${SCHEDULED_HHMM.join(', ')} local, each open ${WINDOW_MIN} minutes either side`);
-  if (zone !== REQUIRED_TIME_ZONE) {
-    const inLondon = SCHEDULED_HHMM.map((hhmm) => {
-      const [h, m] = hhmm.split(':').map(Number);
-      return formatTime(new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m), REQUIRED_TIME_ZONE)
-        .split(' ').slice(-2).join(' ');
-    });
-    lines.push(`             today in London: ${inLondon.join(', ')}`);
+  for (const { slots, windowMin } of Object.values(FETCH_POLICIES)) {
+    lines.push(`  Slots      ${slots.join(', ')} in London, each open ${windowMin} minutes either side`);
   }
 
   const open = fetchWindowAt(now);
-  lines.push(`  Now        ${show(now)}: ${open === null ? 'no window open' : `WINDOW OPEN for ${open.windowId}`}`);
+  lines.push(`  Now        ${show(now)}: ${open === null ? 'no window open' : `WINDOW OPEN for ${open.windowId} in London`}`);
   if (open !== null) lines.push(`  Closes     ${show(open.closesAt)}`);
   const next = nextFetchWindow(now);
   lines.push(`  Next       opens ${show(next.opensAt)}`, `             closes ${show(next.closesAt)}`);
@@ -197,7 +191,7 @@ function lastRunLines(root: string, now: Date, zone: string): string[] {
   ];
   const success = typeof state.lastSuccessAt === 'string' ? new Date(state.lastSuccessAt) : null;
   lines.push(`  Success    ${success === null ? 'none recorded' : Number.isNaN(success.getTime()) ? 'recorded at an unreadable time' : timeInBothZones(success, zone)}`);
-  lines.push(`  Window     ${typeof state.lastRunWindowId === 'string' ? `${clean(state.lastRunWindowId)} was the last one run` : 'none recorded'}`);
+  lines.push(`  Window     ${typeof state.lastRunWindowId === 'string' ? `${clean(state.lastRunWindowId)} in London was the last one run` : 'none recorded'}`);
   const failures = state.consecutiveFailures;
   if (typeof failures !== 'number' || !Number.isSafeInteger(failures) || failures < 0) {
     lines.push('  WARNING    the failure count is unreadable');

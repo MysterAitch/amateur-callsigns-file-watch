@@ -255,6 +255,9 @@ jobs:
           HEAVY_FILE: ${{ matrix.file }}
           JOB_INDEX: ${{ strategy.job-index }}
           RECON_SHARD: ${{ matrix.shard }}/${{ matrix.total }}
+          # Keeps this shard's results apart from its siblings' in the merged
+          # report: src/testing/CI-SHARDING.md, "How the shards come back together".
+          VITEST_BLOB_LABEL: shard-${{ matrix.shard }}-of-${{ matrix.total }}
           COVERAGE_SKIP_THRESHOLDS: '1'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
@@ -451,7 +454,10 @@ jobs:
           pattern: coverage-blob-*
           merge-multiple: true
           path: .vitest-reports
-      - run: npx vitest --merge-reports=.vitest-reports --coverage --reporter=default --reporter=json --outputFile=.vitest-reports/merged-results.json --coverage.reporter=text --coverage.reporter=json-summary --coverage.reporter=json
+      # The third reporter writes .vitest-reports/merged-shard-labels.json: which
+      # shard each entry of merged-results.json came from, which the json reporter
+      # leaves out (src/ci/shard-label-reporter.ts).
+      - run: npx vitest --merge-reports=.vitest-reports --coverage --reporter=default --reporter=json --reporter=./src/ci/shard-label-reporter.ts --outputFile=.vitest-reports/merged-results.json --coverage.reporter=text --coverage.reporter=json-summary --coverage.reporter=json
       # Fetch the latest successful main run's baseline artefact (read-only,
       # default token) so the summary shows DELTAS vs main — the change is the
       # interesting figure, not the raw number. Best-effort: a missing baseline
@@ -497,6 +503,7 @@ jobs:
           name: ci-run-full-results
           path: |
             .vitest-reports/merged-results.json
+            .vitest-reports/merged-shard-labels.json
             coverage/coverage-summary.json
             coverage/coverage-final.json
           # merged-results.json sits under the .vitest-reports dot-directory, so
@@ -579,7 +586,10 @@ jobs:
           # parity suite; #448 owns any re-home of the validators.
           keys=""
           if [ -n "${GITHUB_BASE_REF:-}" ]; then
-            keys="$(git diff --name-only "origin/$GITHUB_BASE_REF"...HEAD -- 'archive/' | cut -d/ -f2 | sort -u)"
+            # The base is named in full: a short name such as origin/main is
+            # read as a tag first, and a tag of that name on this pull
+            # request's own tip would leave no entries to parse deeply.
+            keys="$(git diff --name-only "refs/remotes/origin/$GITHUB_BASE_REF"...HEAD -- 'archive/' | cut -d/ -f2 | sort -u)"
           fi
           # shellcheck disable=SC2086 # archive keys are date-shaped, never contain spaces
           node src/ci/validate-data.ts $keys
@@ -1153,6 +1163,14 @@ jobs:
       # launched v1 URLs and a robots.txt pointing at it.
       - name: Build the root discovery files
         run: node src/ci/build-root-discovery.ts _site https://mysteraitch.github.io/amateur-callsigns-file-watch
+      # Last look at the tree before it can be published (issue #1204): every
+      # page is parsed as a browser parses it, and a link target the scheme
+      # allowlist refuses, or an inline event handler, fails the job here. Why
+      # it reads the finished pages rather than trusting each emitter is stated
+      # in the script. It must stay the last step that touches _site and must
+      # run on pull requests too; cicd-workflow-structure.test.ts holds both.
+      - name: Scan the assembled site for refused link targets
+        run: node src/ci/scan-built-site.ts _site
       # Pages upload is a deploy-only concern: gated to main so a PR builds and
       # assembles _site (the pre-merge coverage) but never uploads an artefact.
       - if: github.ref == 'refs/heads/main'

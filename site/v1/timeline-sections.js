@@ -33,7 +33,8 @@
 // context survive a scrub.
 
 import { V1_COPY } from './copy.js';
-import { el, fill, ledeWithCue, caveatLinks, explainer, calmNote } from './history-common.js';
+import { el } from './el.js';
+import { fill, ledeWithCue, caveatLinks, explainer, calmNote } from './history-common.js';
 import { inlineTerm, termCue, wireTermPopovers } from './glossary.js';
 import { bracketedDate } from './publication-name.js';
 
@@ -179,7 +180,7 @@ function axisTicks(years) {
 function renderAxis(years, cls = 'hx-axis') {
   const ticks = axisTicks(years);
   if (ticks.length === 0) return null;
-  const axis = el('div', cls);
+  const axis = el('div', { class: cls });
   axis.setAttribute('aria-hidden', 'true');
   for (const { year, index } of ticks) {
     const label = el('span', null, year);
@@ -228,9 +229,9 @@ const READOUT_SLOTS = /** @type {const} */ ([
  * @returns {HTMLElement}
  */
 function readoutSkeleton() {
-  const host = el('div', 'tl-readout');
+  const host = el('div', { class: 'tl-readout' });
   for (const [slot, tag, cls] of READOUT_SLOTS) {
-    const node = el(tag, cls);
+    const node = el(tag, { class: cls });
     node.setAttribute('data-slot', slot);
     host.appendChild(node);
   }
@@ -303,7 +304,7 @@ export function fillReadout(host, bucket, data) {
   fillSlot(slots, 'year', [fill(copy.readoutAsAt, { year: bucket.year })]);
 
   fillSlot(slots, 'starts', [
-    el('span', 'tb d', 'derived'),
+    el('span', { class: 'tb d' }, 'derived'),
     ' ' + fill(copy.readoutStarts, {
       count: bucket.startsToDate.toLocaleString('en-GB'),
       subject: bucket.startsToDate === 1 ? 'callsign has' : 'callsigns have',
@@ -559,7 +560,7 @@ export function buildScrubber(slot, data) {
   const status = slot.querySelector('.tl-status');
   if (!(readout instanceof HTMLElement)) return null;
 
-  const wrap = el('div', 'tl-scrubber');
+  const wrap = el('div', { class: 'tl-scrubber' });
   const label = el('label', null, copy.scrubberLabel);
   label.setAttribute('for', 'tl-range');
   wrap.appendChild(label);
@@ -737,10 +738,10 @@ function beyondList(beyond) {
  */
 export function renderHistogram(kindLabel, series, total, lastYear) {
   const copy = V1_COPY.history.timeline;
-  const fig = el('figure', 'hx-chart');
+  const fig = el('figure', { class: 'hx-chart' });
   const cap = el('figcaption');
   cap.append(kindLabel);
-  cap.appendChild(el('span', 'hx-total', fill(copy.histogramTotal, { count: total.toLocaleString('en-GB') })));
+  cap.appendChild(el('span', { class: 'hx-total' }, fill(copy.histogramTotal, { count: total.toLocaleString('en-GB') })));
   fig.appendChild(cap);
 
   const drawn = lastYear === undefined ? series : series.filter(([year]) => year <= lastYear);
@@ -752,15 +753,15 @@ export function renderHistogram(kindLabel, series, total, lastYear) {
   const later = laterCount > 0 && lastYear !== undefined
     ? ` ${fill(copy.histogramBeyondCount, { count: laterCount.toLocaleString('en-GB'), year: lastYear })}`
     : '';
-  const bars = el('div', 'hx-bars');
+  const bars = el('div', { class: 'hx-bars' });
   bars.setAttribute('role', 'img');
   // The accessible name states what is DRAWN: a total that includes events
   // after the drawn span would describe bars that are not there.
   bars.setAttribute('aria-label', `${kindLabel}: ${summary}${later} ${copy.histogramFiguresBelow}`);
   /** @param {HTMLElement} host @param {[string, number]} entry */
   const addBar = (host, [year, n]) => {
-    const col = el('div', 'hx-bar');
-    const fillEl = el('div', 'hx-bar-fill');
+    const col = el('div', { class: 'hx-bar' });
+    const fillEl = el('div', { class: 'hx-bar-fill' });
     // A year with events always shows: at a peak in the thousands a single
     // event rounds to 0% and drew nothing, which reads as non-observation.
     const share = max > 0 ? Math.round((n / max) * 100) : 0;
@@ -778,9 +779,9 @@ export function renderHistogram(kindLabel, series, total, lastYear) {
   if (parts.length > 1) {
     bars.classList.add('split');
     for (const part of parts) {
-      const partEl = el('div', 'hx-part');
+      const partEl = el('div', { class: 'hx-part' });
       partEl.style.flexGrow = String(part.length);
-      const partBars = el('div', 'hx-part-bars');
+      const partBars = el('div', { class: 'hx-part-bars' });
       for (const entry of part) addBar(partBars, entry);
       partEl.appendChild(partBars);
       const partAxis = renderAxis(part.map(([year]) => year), 'hx-part-axis');
@@ -790,30 +791,30 @@ export function renderHistogram(kindLabel, series, total, lastYear) {
   } else {
     for (const entry of drawn) addBar(bars, entry);
   }
-  const wrap = el('div', 'hx-bars-wrap');
+  const wrap = el('div', { class: 'hx-bars-wrap' });
   wrap.appendChild(bars);
   const axis = renderAxis(drawn.map(([year]) => year));
   if (axis !== null) wrap.appendChild(axis);
   fig.appendChild(wrap);
   // The same statement as the accessible name, as visible text: a bar's own
   // figure is in a title attribute, which touch and keyboard cannot reach.
-  fig.appendChild(el('p', 'note hx-summary', summary));
+  fig.appendChild(el('p', { class: 'note hx-summary' }, summary));
 
   if (beyond.length > 0 && lastYear !== undefined) {
-    fig.appendChild(el('p', 'note hx-beyond', fill(copy.histogramBeyond, {
+    fig.appendChild(el('p', { class: 'note hx-beyond' }, fill(copy.histogramBeyond, {
       year: lastYear,
       list: beyondList(beyond),
     })));
   }
 
-  const details = el('details', 'hx-data');
+  const details = el('details', { class: 'hx-data' });
   details.appendChild(el('summary', null, copy.histogramTable));
   const table = el('table');
   const thead = el('thead');
   const htr = el('tr');
   const th1 = el('th', null, 'year (event time)');
   th1.setAttribute('scope', 'col');
-  const th2 = el('th', 'n', 'dated events');
+  const th2 = el('th', { class: 'n' }, 'dated events');
   th2.setAttribute('scope', 'col');
   htr.appendChild(th1);
   htr.appendChild(th2);
@@ -824,7 +825,7 @@ export function renderHistogram(kindLabel, series, total, lastYear) {
     if (n === 0) continue;
     const tr = el('tr');
     tr.appendChild(el('td', null, year));
-    tr.appendChild(el('td', 'n', n.toLocaleString('en-GB')));
+    tr.appendChild(el('td', { class: 'n' }, n.toLocaleString('en-GB')));
     tbody.appendChild(tr);
   }
   table.appendChild(tbody);
@@ -840,13 +841,13 @@ export function renderHistogram(kindLabel, series, total, lastYear) {
  * @returns {HTMLElement}
  */
 export function renderCumulativeTable(data) {
-  const details = el('details', 'hx-data');
+  const details = el('details', { class: 'hx-data' });
   details.appendChild(el('summary', null, 'Cumulative figures by year (the scrubber’s figures, complete without interaction)'));
   const table = el('table');
   const thead = el('thead');
   const htr = el('tr');
   for (const [txt, cls] of [['as at year end', ''], ['starts to date', 'n'], ['active reservation windows', 'n']]) {
-    const th = el('th', cls || null, txt);
+    const th = el('th', { class: cls || null }, txt);
     th.setAttribute('scope', 'col');
     htr.appendChild(th);
   }
@@ -856,8 +857,8 @@ export function renderCumulativeTable(data) {
   for (const b of data.buckets) {
     const tr = el('tr');
     tr.appendChild(el('td', null, b.year));
-    tr.appendChild(el('td', 'n', b.startsToDate.toLocaleString('en-GB')));
-    tr.appendChild(el('td', 'n', b.activeReservations.toLocaleString('en-GB')));
+    tr.appendChild(el('td', { class: 'n' }, b.startsToDate.toLocaleString('en-GB')));
+    tr.appendChild(el('td', { class: 'n' }, b.activeReservations.toLocaleString('en-GB')));
     tbody.appendChild(tr);
   }
   table.appendChild(tbody);
@@ -880,7 +881,7 @@ export function renderCumulativeTable(data) {
  */
 export function renderStatic(data) {
   const copy = V1_COPY.history.timeline;
-  const surface = el('section', 'surface');
+  const surface = el('section', { class: 'surface' });
   surface.setAttribute('data-component', COMPONENT);
   surface.appendChild(ledeWithCue(copy.lede));
   surface.appendChild(calmNote(copy.enhanceNote));
@@ -888,7 +889,7 @@ export function renderStatic(data) {
     [copy.explainerCarriedHistory, copy.explainerUnparsedSeries, copy.explainerFurtherWorking]));
 
   if (data.kinds.length === 0 || data.buckets.length === 0) {
-    surface.appendChild(el('p', 'note', copy.empty));
+    surface.appendChild(el('p', { class: 'note' }, copy.empty));
     return surface;
   }
 
@@ -907,7 +908,7 @@ export function renderStatic(data) {
   // beneath already SHOWS the same figures, so announcing them a second time on
   // screen would be redundant. Visually hidden rather than display:none, which
   // some assistive technology treats as not present and never announces.
-  const status = el('p', 'tl-status visually-hidden');
+  const status = el('p', { class: 'tl-status visually-hidden' });
   status.setAttribute('role', 'status');
   scrubberSlot.appendChild(status);
   const readout = readoutSkeleton();
@@ -919,18 +920,18 @@ export function renderStatic(data) {
 
   // The label row holds the heading beside its axis chip, because the chip's
   // glossary cue is a disclosure and a heading may not contain one.
-  const chartsLbl = el('div', 'lbl');
+  const chartsLbl = el('div', { class: 'lbl' });
   chartsLbl.appendChild(el('h2', null, copy.histogramsLabel));
-  const ax = el('span', 'ax', 'event-time');
+  const ax = el('span', { class: 'ax' }, 'event-time');
   ax.appendChild(termCue('eventTime'));
   chartsLbl.appendChild(ax);
   surface.appendChild(chartsLbl);
-  surface.appendChild(el('p', 'note', copy.histogramsNote));
+  surface.appendChild(el('p', { class: 'note' }, copy.histogramsNote));
   for (const kind of data.kinds) {
     surface.appendChild(renderHistogram(kind.label, data.histograms[kind.id] ?? [], data.totals[kind.id] ?? 0, lastYear));
   }
 
-  surface.appendChild(el('h2', 'lbl', copy.cumulativeLabel));
+  surface.appendChild(el('h2', { class: 'lbl' }, copy.cumulativeLabel));
   surface.appendChild(renderCumulativeTable(bounded));
 
   return surface;

@@ -8,6 +8,10 @@
 archive/**/raw.*           binary
 latest-raw.*               binary
 amateur-callsigns-raw.csv  binary
+# A publication kept and not processed (kept-publication.ts): the same bytes
+# rule, on the branch that holds it.
+kept-publications/**/raw.*         binary
+kept-publications/**/refusal.json  text eol=lf
 
 # FOI lane (ADR 0004): data attachments are preserved verbatim under their
 # original served filenames, so the whole lane defaults to binary; the text
@@ -73,3 +77,8 @@ reference-data/forbidden-suffix-rationale.csv  text eol=lf
 # The Node pin: exactly one version and one LF, which other readers rely on
 # (docs/node-version.md) - never smudge to CRLF on checkout.
 .nvmrc  text eol=lf
+
+# Pinned markup (src/testing/pinned-markup.ts): compared byte for byte against
+# a serialised render, so a checkout that smudged the line ending to CRLF would
+# fail every pin on Windows - pin LF.
+src/testing/pinned-markup/**  text eol=lf

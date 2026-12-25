@@ -166,12 +166,28 @@ export function foldQuery<Row>(sql: string): Row[] {
   return trimmed === '' ? [] : parseJsonArray(trimmed, `${binary} -json result`) as Row[];
 }
 
-// A DuckDB list literal of file paths for read_csv([...]). Paths are normalised
-// to forward slashes (DuckDB accepts them on every platform) and are repo-
-// internal archive paths, so no quote-escaping beyond the single quotes is
-// needed.
+// A file path as ONE DuckDB string literal, quotes included: forward slashes
+// (DuckDB accepts them on every platform) and every single quote doubled.
+//
+// Every path placed in query text goes through here. A path is not trusted
+// text: a disclosure's worksheet names become file names
+// (normalised--<sheet>.csv), a data branch is pushed by a machine and folded by
+// CI before anyone reads it, and until 24 December 2026 this module's list
+// builder wrapped each name in quotes without doubling the ones inside it, so
+// a name could end its own literal and continue as SQL.
+export function sqlPathLiteral(file: string): string {
+  return sqlStringLiteral(file.replace(/\\/g, '/'));
+}
+
+// Any text read from the archive (a metadata field, say) as ONE DuckDB string
+// literal, quotes included. Same reason as sqlPathLiteral: it is not ours.
+export function sqlStringLiteral(text: string): string {
+  return `'${text.replace(/'/g, "''")}'`;
+}
+
+// A DuckDB list literal of file paths for read_csv([...]).
 export function csvFileList(files: readonly string[]): string {
-  return `[${files.map(file => `'${file.replace(/\\/g, '/')}'`).join(', ')}]`;
+  return `[${files.map(sqlPathLiteral).join(', ')}]`;
 }
 
 // The claim-ledger column schema every fold reads, DECLARED rather than sniffed:
@@ -212,10 +228,9 @@ export function claimsRelation(source: ClaimsSource): string {
 
 function bareClaimsRelation(source: ClaimsSource): string {
   if (source.kind === 'parquet') {
-    return `read_parquet('${source.path.replace(/\\/g, '/').replace(/'/g, "''")}')`;
+    return `read_parquet(${sqlPathLiteral(source.path)})`;
   }
-  const glob = path.join(source.dir, '*.jsonl').replace(/\\/g, '/').replace(/'/g, "''");
-  return `read_json('${glob}', format='newline_delimited', columns=${LEDGER_COLUMNS})`;
+  return `read_json(${sqlPathLiteral(path.join(source.dir, '*.jsonl'))}, format='newline_delimited', columns=${LEDGER_COLUMNS})`;
 }
 
 // The claim-side half of the archive scope (scopeArchiveKeys,

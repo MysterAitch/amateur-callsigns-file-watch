@@ -549,7 +549,7 @@ function aggCte(): string {
 // TRUE when a compared statistic lands inside a detected episode's window.
 function episodeMembershipExpr(column: string, episodes: readonly Episode[]): string {
   if (episodes.length === 0) return 'FALSE';
-  return episodes.map(e => `(${column} >= '${e.start}' AND ${column} <= '${e.end}')`).join(' OR ');
+  return episodes.map(e => `(${column} >= ${sqlLiteral(e.start)} AND ${column} <= ${sqlLiteral(e.end)})`).join(' OR ');
 }
 
 // The consecutive-observation classification: per (subject, kind), each

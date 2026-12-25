@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { escapeHtml, passesSchemeAllowlist, neutraliseDisallowedScheme, externalLink } from './html.ts';
+import { passesSchemeAllowlist as shippedPassesSchemeAllowlist } from '../../../site/v1/safe-url.js';
+import { JSDOM } from 'jsdom';
+import { findUnsafeSinks } from '../output-safety-scan.ts';
+import { LINK_TARGET_CORPUS, MARKUP_SPELT_CORPUS } from '../../testing/link-target-corpus.ts';
+import { assertNonEmpty } from '../../testing/non-vacuity.ts';
 
 // The lowest-level render helpers carry two security contracts (issues #966,
 // #969): escapeHtml neutralises every HTML metacharacter that could break out
@@ -85,8 +90,103 @@ describe('externalLink href neutralisation', { tags: ['unit'] }, () => {
     expect(html).not.toContain('javascript:');
   });
 
-  it('ExternalLink_WhenHrefIsHttps_IsPreservedVerbatim', () => {
-    const html = externalLink('https://web.archive.org/web/x?a=1&amp;b=2', 'archived copy');
+  it('ExternalLink_WhenTheUrlHasAQuerySeparator_WritesItSoTheBrowserReadsTheUrlBack', () => {
+    const url = 'https://web.archive.org/web/x?a=1&b=2';
+    const html = externalLink(url, 'archived copy');
     expect(html).toContain('href="https://web.archive.org/web/x?a=1&amp;b=2"');
+    expect(linkAsTheBrowserReadsIt(html).href).toBe(url);
+  });
+
+  it('ExternalLink_WhenTheCallerHasAlreadyEscapedTheUrl_KeepsTheEscapedTextAsTheUrlAndDoesNotDecodeIt', () => {
+    // The argument is a URL, never markup. Text that arrives already escaped
+    // is therefore taken literally: the link is wrong, visibly, but nothing in
+    // it is decoded into a value that was not judged.
+    const html = externalLink('https://web.archive.org/web/x?a=1&amp;b=2', 'archived copy');
+    expect(linkAsTheBrowserReadsIt(html).href).toBe('https://web.archive.org/web/x?a=1&amp;b=2');
+  });
+});
+
+// The link as the reader's browser holds it once the page is parsed: the
+// anchor's href, and whether the markup is still the one anchor externalLink
+// builds - href, target, and rel, the label, and the two marker spans.
+interface LinkAsRead {
+  href: string | null;
+  faults: string[];
+}
+
+function linkAsTheBrowserReadsIt(html: string): LinkAsRead {
+  const body = new JSDOM(`<!doctype html><body>${html}</body>`).window.document.body;
+  const anchor = body.querySelector('a');
+  if (anchor === null) return { href: null, faults: ['no anchor'] };
+  const faults: string[] = [];
+  if (body.childNodes.length !== 1 || body.firstChild !== anchor) faults.push('markup beside the anchor');
+  const names = anchor.getAttributeNames().join(',');
+  if (names !== 'href,target,rel') faults.push(`attributes ${names}`);
+  if (anchor.querySelectorAll('*').length !== 2 || anchor.children.length !== 2) faults.push('elements inside the anchor other than the two marker spans');
+  return { href: anchor.getAttribute('href'), faults };
+}
+
+// Everything wrong with one emitted link, judged from the reader's side: the
+// markup's shape, the href the browser holds against the one expected, the
+// guard's verdict on that href, and the build's own output scan.
+function faultsOfEmittedLink(html: string, expectedHref: string): string[] {
+  const read = linkAsTheBrowserReadsIt(html);
+  const faults = [...read.faults];
+  if (read.href !== expectedHref) faults.push('the browser holds a different href from the one judged');
+  if (read.href !== null && !passesSchemeAllowlist(read.href)) faults.push('the href the browser holds is one the guard refuses');
+  if (findUnsafeSinks(html, { allowInlineScripts: false }).length > 0) faults.push('the output scan reports an unsafe sink');
+  return faults;
+}
+
+describe('externalLink - the link the browser reads back', { tags: ['unit'] }, () => {
+  it('ExternalLink_GivenAnyMarkupSpeltValue_HandsTheBrowserTheValueItJudgedInsideOneIntactAnchor', () => {
+    const disagreements = assertNonEmpty(MARKUP_SPELT_CORPUS, 'markup-spelt corpus')
+      .map(entry => ({ name: entry.name, faults: faultsOfEmittedLink(externalLink(entry.written, 'label'), entry.guarded === 'as-written' ? entry.written : '#') }))
+      .filter(result => result.faults.length > 0)
+      .map(result => `${result.name}: ${result.faults.join('; ')}`);
+    expect(disagreements).toEqual([]);
+  });
+
+  it('ExternalLink_GivenAnyLinkTargetCorpusValue_HandsTheBrowserTheValueOrTheInertHash', () => {
+    const disagreements = assertNonEmpty(LINK_TARGET_CORPUS, 'link-target corpus')
+      .map(entry => ({ name: entry.name, faults: faultsOfEmittedLink(externalLink(entry.value, 'label'), entry.verdict === 'allow' ? entry.value : '#') }))
+      .filter(result => result.faults.length > 0)
+      .map(result => `${result.name}: ${result.faults.join('; ')}`);
+    expect(disagreements).toEqual([]);
+  });
+
+  it('ExternalLink_GivenALabelThatIsNotToBeEscaped_StillWritesTheUrlEscaped', () => {
+    const html = externalLink('https://elsewhere.example/x?a=1&b=2', '<code>raw</code>', { escapeText: false });
+    expect(html).toContain('href="https://elsewhere.example/x?a=1&amp;b=2"');
+    expect(html).toContain('<code>raw</code>');
+  });
+});
+
+// The guard against the link-target corpus, whose answers say what a browser
+// does with each value and are confirmed in two parsers by the corpus's own
+// test.
+describe('neutraliseDisallowedScheme against the link-target corpus', { tags: ['unit'] }, () => {
+  for (const entry of LINK_TARGET_CORPUS) {
+    if (entry.verdict === 'refuse') {
+      it(`NeutraliseDisallowedScheme_WhenABrowserReadsTheValueAs_${entry.outcome}_NeutralisesToHash [${entry.name}]`, () => {
+        expect(passesSchemeAllowlist(entry.value)).toBe(false);
+        expect(neutraliseDisallowedScheme(entry.value)).toBe('#');
+      });
+    } else {
+      it(`NeutraliseDisallowedScheme_WhenABrowserReadsTheValueAs_${entry.outcome}_KeepsTheValueUnchanged [${entry.name}]`, () => {
+        expect(passesSchemeAllowlist(entry.value)).toBe(true);
+        expect(neutraliseDisallowedScheme(entry.value)).toBe(entry.value);
+      });
+    }
+  }
+
+  // The build's guard and the one the pages ship are two copies of one rule.
+  // Held to each other here over every corpus value, so that a change to one
+  // copy alone fails rather than drifting.
+  it('PassesSchemeAllowlist_BuildCopyAndShippedCopy_AgreeOnEveryCorpusValue', () => {
+    const disagreements = assertNonEmpty(LINK_TARGET_CORPUS, 'link-target corpus')
+      .filter(entry => passesSchemeAllowlist(entry.value) !== shippedPassesSchemeAllowlist(entry.value))
+      .map(entry => entry.name);
+    expect(disagreements).toEqual([]);
   });
 });

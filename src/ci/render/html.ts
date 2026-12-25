@@ -3,9 +3,6 @@
  * the repository URL, HTML escaping, and the leave-the-site external-link
  * affordance. Kept dependency-free so any sibling render module can import
  * these without a cycle.
- *
- * No behaviour of its own - these are the same helpers the dataset-pages build
- * has always emitted, so the generated HTML is byte-for-byte unchanged.
  */
 
 export const REPO_URL = 'https://github.com/MysterAitch/amateur-callsigns-file-watch';
@@ -24,59 +21,45 @@ export function escapeHtml(text: string): string {
 
 // ---- URL scheme allowlist (issue #969) ----
 // URL-typed, witness- and meta-derived values are UNTRUSTED and reach href/src
-// sinks. They are validated by PARSING (the WHATWG URL parser, the same
-// normalisation a browser applies - it strips tabs, newlines and leading
-// control characters and lower-cases the scheme) and then ALLOWLISTING the
-// scheme. Allowlisting, not denylisting, is what makes this obfuscation-proof:
-// a mangled `java\tscript:` either parses to the javascript scheme (not on the
-// allowlist) or fails to parse (not an allowed absolute URL). Relative
-// references (path / query / fragment) are ordinary same-site navigation and
-// are allowed; a protocol-relative `//host` inherits the page scheme and is
-// refused so callers must be explicit. The allowed absolute schemes are http,
-// https and mailto: none can execute script, so the dangerous ones
-// (javascript:/data:/vbscript:/…) are refused. http is included because the
-// archived FOI correspondence carries legitimate historical http:// links,
-// rendered verbatim - a safe (if insecure-transport) scheme, never an XSS
-// vector.
+// sinks. This is the build's copy of the guard the pages ship as
+// site/v1/safe-url.js; the rule, why it judges the parser's result and not the
+// text, and what a pass does and does not establish (issue #990) are stated
+// there, once. The two copies are held to each other over the link-target
+// corpus by html.test.ts.
 //
-// WHAT THIS ESTABLISHES, AND WHAT IT DOES NOT (issue #990). These functions are
-// named for their MECHANISM — a scheme allowlist — and not for a verdict about
-// the URL, because the property they establish is narrower than "safe":
-//
-//   - the SCHEME is cleared, the DESTINATION is not. An allowlisted scheme says
-//     nothing about where the URL points: `https://<hostile-host>/…` passes, as
-//     does an authority carrying credentials. Anything needing a trusted
-//     destination — an outbound redirect target, say — needs its own host check
-//     ON TOP of this one; this is not that check.
-//   - a relative reference passes by DEFAULT, not by verification. It has no
-//     parseable absolute scheme, so there is no scheme to refuse; the pass is a
-//     deliberate default-allow for ordinary same-site navigation rather than a
-//     positive finding about the value.
-//
-// So a `true` result means "this value will not execute script by virtue of its
-// scheme" — no more. Callers must not read it as a general safety verdict.
+// http is on the allowlist because the archived FOI correspondence carries
+// legitimate historical http:// links, rendered verbatim - a safe (if
+// insecure-transport) scheme, never an XSS vector.
 const ALLOWED_URL_SCHEMES = new Set(['http:', 'https:', 'mailto:']);
 
-// Whether the value's scheme, if it has a parseable one, is on the allowlist.
-// NOT a judgement that the URL is safe - see the note above.
-export function passesSchemeAllowlist(url: string): boolean {
-  // Normalise backslashes to forward slashes as a browser does before resolving
-  // a URL, so `/\host` or `\\host` - which a browser treats as the
-  // protocol-relative `//host` (an open-redirect vector) - cannot masquerade as
-  // an ordinary relative path and slip through as "relative".
-  const raw = url.trim().replace(/\\/g, '/');
-  if (raw === '') return true; // an empty href/src is inert, not a scheme vector
-  if (raw.startsWith('//')) return false; // protocol-relative: inherits page scheme
-  let parsed: URL | null = null;
+// Stand-ins for the page that carries the value; why there are two is stated
+// beside their twins in site/v1/safe-url.js.
+const STAND_IN_PAGES = ['https://page-one.invalid/section/page.html', 'http://page-two.invalid/section/page.html'];
+
+// null where the parser refuses the value.
+function parseOrNull(value: string, base?: string): URL | null {
   try {
-    parsed = new URL(raw);
+    return new URL(value, base);
   } catch {
-    parsed = null;
+    return null;
   }
-  // No parseable absolute scheme => a relative reference: ordinary same-site
-  // navigation, allowed by default rather than positively verified.
-  if (parsed === null) return true;
-  return ALLOWED_URL_SCHEMES.has(parsed.protocol);
+}
+
+function parsesToAnAllowedSchemeOrThePageOrigin(value: string): boolean {
+  const withOwnScheme = parseOrNull(value);
+  if (withOwnScheme !== null) return ALLOWED_URL_SCHEMES.has(withOwnScheme.protocol);
+  return STAND_IN_PAGES.every((page) => {
+    const resolved = parseOrNull(value, page);
+    return resolved !== null && resolved.origin === new URL(page).origin;
+  });
+}
+
+// Whether the value names an allowed scheme or, naming none, stays on the
+// origin of its page. NOT a judgement that the URL is safe. The value is
+// judged as given and again trimmed, for the reason given in
+// site/v1/safe-url.js.
+export function passesSchemeAllowlist(url: string): boolean {
+  return parsesToAnAllowedSchemeOrThePageOrigin(url) && parsesToAnAllowedSchemeOrThePageOrigin(url.trim());
 }
 
 // Returns the url unchanged when its scheme is on the allowlist, or the inert
@@ -85,6 +68,35 @@ export function passesSchemeAllowlist(url: string): boolean {
 // vet the destination (see the note above).
 export function neutraliseDisallowedScheme(url: string): string {
   return passesSchemeAllowlist(url) ? url : '#';
+}
+
+// ---- Writing a link target into markup (issue #1204) ----
+// The text to put between the double quotes of an href or src, for a link
+// target handed over as a URL. The value is judged and then escaped, in that
+// order and in this one place, so that the value the guard judged and the
+// value the browser decodes are the same value.
+//
+// The argument is the URL ITSELF, never markup: a caller must not escape it
+// first. externalLink once took "pre-built (already entity-safe)" text, judged
+// it as given, and wrote it unescaped. Over the markup-spelt half of the
+// link-target corpus that handed the browser a refused target for sixteen of
+// twenty-nine values (two slashes or a script scheme's colon spelt as
+// character references pass a guard that reads them as text and are decoded by
+// the page), and let four more end the attribute with a double quote and add
+// attributes or elements of their own. Escaping after judging removes the
+// difference; escaping text that is already escaped only yields a link that is
+// visibly wrong, never one that was not judged.
+//
+// A carriage return and a NUL are the two characters escapeHtml leaves as
+// themselves that an HTML parser does not: written raw, they are read back as
+// a line feed and U+FFFD. A value holding either would not be published as the
+// value that was judged, so it becomes the inert '#'.
+const CARRIAGE_RETURN = String.fromCharCode(13);
+const NUL = String.fromCharCode(0);
+
+export function linkTargetAttribute(url: string): string {
+  if (url.includes(CARRIAGE_RETURN) || url.includes(NUL)) return '#';
+  return escapeHtml(neutraliseDisallowedScheme(url));
 }
 
 // ---- Shared affordances (issue #310) ----
@@ -101,11 +113,7 @@ export function neutraliseDisallowedScheme(url: string): string {
 // generalises the one-off series-nav ↗ into a single reusable convention.
 export function externalLink(href: string, text: string, options: { escapeText?: boolean } = {}): string {
   const label = options.escapeText === false ? text : escapeHtml(text);
-  // The href is neutralised through the scheme allowlist (issue #969): callers
-  // pass pre-built (already entity-safe) hrefs, so it is not re-escaped here,
-  // but a hostile scheme reaching this shared external-link affordance is
-  // defanged to '#' rather than emitted.
-  return `<a href="${neutraliseDisallowedScheme(href)}" target="_blank" rel="noopener">${label} <span class="ext-marker" aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span></a>`;
+  return `<a href="${linkTargetAttribute(href)}" target="_blank" rel="noopener">${label} <span class="ext-marker" aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span></a>`;
 }
 
 // A deep link into the interactive Explore SQL console (site/explore.js),

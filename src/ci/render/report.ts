@@ -24,7 +24,7 @@
  * same template shape — the two are deliberately kept in step.
  */
 
-import { escapeHtml, externalLink, REPO_URL } from './html.ts';
+import { externalLink, linkTargetAttribute, REPO_URL } from './html.ts';
 import { fidelityHref } from './fidelity.ts';
 
 // What a report is ABOUT, gathered so the pre-filled issue is locatable to its
@@ -90,14 +90,6 @@ export function reportIssueUrl(context: ReportContext): string {
   return `${REPO_URL}/issues/new?${params.toString()}`;
 }
 
-// Embed a composed URL in a double-quoted HTML attribute: the single `&`
-// query-parameter separators become `&amp;` so the attribute is valid HTML (a
-// browser decodes them back to `&` on read), matching the site's other
-// deep-link affordances (exploreDeepLink).
-function attrUrl(url: string): string {
-  return url.replace(/&/g, '&amp;');
-}
-
 // The rendered affordance: a calm one-line invitation. The link opens the
 // pre-filled issue in a new tab (the shared external-link affordance); the
 // sentence is honest that a report is an observation, offers the non-GitHub
@@ -106,14 +98,13 @@ function attrUrl(url: string): string {
 // own depth below the site root.
 export function reportAffordance(context: ReportContext, depthToRoot: number, options: { label?: string } = {}): string {
   const label = options.label ?? 'Report or examine this record';
-  const issueHref = attrUrl(reportIssueUrl(context));
   const reportingHref = fidelityHref(depthToRoot, 'reporting');
   return '<p class="report-affordance">'
-    + externalLink(issueHref, label)
+    + externalLink(reportIssueUrl(context), label)
     + ' — opens a pre-filled GitHub issue that already names this page and record, so a report '
     + 'arrives located to its exact place. A report is an observation for investigation, not a '
     + 'verdict. No GitHub account? Filing needs a free one; you can still '
     + externalLink(`${REPO_URL}/issues`, 'read the issues already filed')
-    + `. <a href="${escapeHtml(reportingHref)}">What happens to a report</a>.`
+    + `. <a href="${linkTargetAttribute(reportingHref)}">What happens to a report</a>.`
     + '</p>';
 }

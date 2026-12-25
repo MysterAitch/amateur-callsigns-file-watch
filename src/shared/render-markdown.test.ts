@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 import { renderMarkdown } from './render-markdown.ts';
 
@@ -309,6 +311,27 @@ describe('Markdown renderer', { tags: ['unit'] }, () => {
       expect(html).toContain('<a href="#overview">overview</a>');
       expect(html).toContain('<a href="data.csv">the source</a>');
       expect(html).toContain('<a href="https://example.test/spec">the spec</a>');
+    });
+  });
+
+  describe('source file', () => {
+    // The protected-span sentinel was once typed as raw NUL bytes. A raw
+    // control character is invisible in review, and it made the file
+    // unreadable to editors that treat NUL as the mark of a binary file, which
+    // blocked an unrelated safety fix. Written as an escape it does the same
+    // job and can be seen.
+    it('RenderMarkdownSource_WhenRead_HoldsNoRawControlCharacters', () => {
+      const source = readFileSync(fileURLToPath(new URL('./render-markdown.ts', import.meta.url)));
+      const raw = [...source].filter(byte => byte < 0x20 && byte !== 0x09 && byte !== 0x0a && byte !== 0x0d);
+      expect(raw).toEqual([]);
+    });
+
+    it('RenderMarkdown_CodeSpanBesideOtherInlineMarkup_IsRestoredIntact', () => {
+      const html = renderMarkdown('Use `a*b*c` and *stress* and `x_y_z`.');
+      expect(html).toContain('<code>a*b*c</code>');
+      expect(html).toContain('<code>x_y_z</code>');
+      expect(html).toContain('<em>stress</em>');
+      expect(html).not.toContain(String.fromCharCode(0));
     });
   });
 });

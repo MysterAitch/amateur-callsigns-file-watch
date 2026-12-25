@@ -46,7 +46,7 @@ import { loadReferenceData } from '../sources/ofcom-amateur/components.ts';
 import { traceSweepEvent, traceSweepTask } from './sweep-trace.ts';
 import { writeValueCatalogue } from './value-catalogue.ts';
 import { buildQualityReportFold, type PrefixDistributionFold, type MismatchFold, type RegionalIdentifierFold, type CallsignPatternSeriesFold } from './quality-report-fold.ts';
-import { buildDataQualityFold, type DataQualityFold } from './data-quality-fold.ts';
+import { buildDataQualityFold, type DataQualityFold, type DetectorKey } from './data-quality-fold.ts';
 import { buildFoiUnkeyableSummary, type FoiUnkeyableSummary } from './foi-unkeyable-fold.ts';
 import { writeCrossDatasetInvariants } from './cross-dataset-invariants.ts';
 import { writeForbiddenSuffixHistory } from './forbidden-suffix-history.ts';
@@ -1028,6 +1028,20 @@ function renderFoiUnkeyableSection(foi: FoiUnkeyableSummary | undefined): string
   ];
 }
 
+// The data-quality rollup's detector rows. A Record over every detector, not a
+// list of pairs, so a detector added to CallsignQuality does not compile until
+// it has a label here and therefore a row in the report, and a misspelt key
+// does not compile at all. The key order is the row order, and it is this
+// report's own: the empty-callsign row comes before the lower-case one.
+export const DATA_QUALITY_DETECTOR_LABELS: Readonly<Record<DetectorKey, string>> = {
+  excelDateShaped: 'Excel-date-shaped callsigns',
+  encodingFailure: 'encoding-failure characters',
+  whitespaceBearing: 'whitespace/invisible-bearing',
+  postNormalisationDuplicates: 'post-normalisation duplicates',
+  emptyCallsign: 'empty callsigns',
+  lowercaseBearing: 'lowercase-bearing',
+};
+
 // The data-quality rollup markdown, rendered from the raw-keyed claim ledger fold
 // (data-quality-fold.ts), plus the FOI-lane addendum above (folded separately -
 // foi-unkeyable-fold.ts - since it is not open-data/claim-ledger sourced). A
@@ -1035,19 +1049,12 @@ function renderFoiUnkeyableSection(foi: FoiUnkeyableSummary | undefined): string
 // the same fold shape identically - the retirement gate the oracle pins.
 export function renderDataQualityRollup(dq: DataQualityFold, foiUnkeyable?: FoiUnkeyableSummary): string {
   const columns = dq.dates;
-  const detectorLabels: readonly [string, string][] = [
-    ['excelDateShaped', 'Excel-date-shaped callsigns'],
-    ['encodingFailure', 'encoding-failure characters'],
-    ['whitespaceBearing', 'whitespace/invisible-bearing'],
-    ['postNormalisationDuplicates', 'post-normalisation duplicates'],
-    ['emptyCallsign', 'empty callsigns'],
-    ['lowercaseBearing', 'lowercase-bearing'],
-  ];
-  const detectorCell = (detectorKey: string, date: string): string => {
+  const detectorLabels = Object.entries(DATA_QUALITY_DETECTOR_LABELS) as [DetectorKey, string][];
+  const detectorCell = (detectorKey: DetectorKey, date: string): string => {
     const result = dq.detectors.get(detectorKey)?.get(date);
     return result === undefined ? '—' : String(result.count);
   };
-  const countRow = (detectorKey: string, label: string): string =>
+  const countRow = (detectorKey: DetectorKey, label: string): string =>
     `| ${label} | ${columns.map(k => detectorCell(detectorKey, k)).join(' | ')} |`;
 
   const exampleSections = detectorLabels.flatMap(([detectorKey, label]) => {

@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'js-yaml';
 import { assertNonEmpty } from '../testing/non-vacuity.ts';
+import { SHARD_LABELS_FILE } from './shard-label-reporter.ts';
 
 // CI/CD structure contract (ADR 0019). The unified `cicd.yaml` carries the
 // highest-blast-radius invariants in the repo: the required-check job NAMES (a
@@ -371,6 +372,33 @@ describe('cicd.yaml structure', { tags: ['unit'] }, () => {
     expect(block, 'the root discovery build step is missing').toContain(
       'node src/ci/build-root-discovery.ts _site https://mysteraitch.github.io/amateur-callsigns-file-watch',
     );
+    // The step also stamps each page's robots meta, so it needs the pages in
+    // place, and stamping after the upload would leave every page noindex.
+    const discovery = block.indexOf('node src/ci/build-root-discovery.ts');
+    const pages = block.indexOf('cp site/v1/*.html');
+    expect(pages, 'the v1 copy step is missing').toBeGreaterThan(-1);
+    expect(discovery, 'root discovery runs before the v1 pages reach the root').toBeGreaterThan(pages);
+    const upload = block.indexOf('actions/upload-pages-artifact@');
+    expect(upload, 'the Pages upload step is missing').toBeGreaterThan(-1);
+    expect(discovery, 'root discovery runs after the site has been uploaded').toBeLessThan(upload);
+  });
+
+  it('AssembledSite_IsScannedForRefusedLinkTargets_AfterTheLastStepThatWritesAPageAndBeforeTheUploadOnEveryTrigger', () => {
+    // Issue #1204: the scan reads the tree that is about to be published, so
+    // it has to follow every step that writes or stamps a page, and a page it
+    // refuses must never reach the upload. It is not gated to main: a pull
+    // request has to meet the refusal before it merges.
+    const block = stripComments(jobBlock(workflow(), 'build-site-databases'));
+    const scan = block.indexOf('node src/ci/scan-built-site.ts _site');
+    expect(scan, 'the assembled-site scan step is missing').toBeGreaterThan(-1);
+    const writers = [...block.matchAll(/node src\/ci\/build-[a-z0-9-]+\.ts|cp (?:-al )?(?:site|_site)\S*/g)].map(m => ({ step: m[0], at: m.index }));
+    expect(writers.length, 'no page-writing steps were found to order the scan against').toBeGreaterThan(10);
+    expect(writers.filter(writer => writer.at > scan).map(writer => writer.step), 'steps that write into the site after it was scanned').toEqual([]);
+    const upload = block.indexOf('actions/upload-pages-artifact@');
+    expect(upload, 'the Pages upload step is missing').toBeGreaterThan(-1);
+    expect(scan, 'the site is scanned after it has been uploaded').toBeLessThan(upload);
+    const step = block.slice(block.lastIndexOf('\n      - ', scan), scan);
+    expect(step, 'the scan step is gated to main').not.toContain(MAIN_GATE);
   });
 
   it('BuildCaches_UseTheTestExcludingClosureHash_NotBareHashFiles', () => {
@@ -413,6 +441,49 @@ describe('cicd.yaml structure', { tags: ['unit'] }, () => {
       offenders,
       'these upload-artifact steps have a dot-directory path but no include-hidden-files: true — they upload nothing',
     ).toEqual([]);
+  });
+
+  it('HeavyShardReports_EachCarryTheirShardInTheBlobLabel_SoTheMergeKeepsEveryShard', () => {
+    // #1188: an unlabelled shard report is merged over its sibling shards, and
+    // the merged report then shows one shard as the whole file. Why, and what
+    // was measured: `foldShards` in ci-summary.ts and src/testing/CI-SHARDING.md.
+    const doc = yaml.load(fs.readFileSync(WORKFLOW, 'utf8')) as {
+      jobs?: Record<string, { steps?: { run?: string; env?: Record<string, unknown> }[] }>;
+    };
+    const reporting = assertNonEmpty(
+      (doc.jobs?.['heavy-shard']?.steps ?? []).filter(step => typeof step.run === 'string' && step.run.includes('--reporter=blob')),
+      'heavy-shard steps that write a blob report',
+    );
+    for (const step of reporting) {
+      // The exact form: the run summary reads the shard's number back out of it
+      // (`shardNumber` in ci-summary.ts) to name a shard that failed or is absent.
+      expect(step.env?.VITEST_BLOB_LABEL, 'a shard report with no per-shard label is merged over its sibling shards').toBe('shard-${{ matrix.shard }}-of-${{ matrix.total }}');
+    }
+  });
+
+  it('ReportMerge_RunsTheShardLabelReporterAndKeepsItsOutput_SoTheSummaryCanNameAShard', () => {
+    // The merged json report does not say which shard an entry came from. What
+    // the label reporter adds, and why: src/ci/shard-label-reporter.ts.
+    const doc = yaml.load(fs.readFileSync(WORKFLOW, 'utf8')) as {
+      jobs?: Record<string, { steps?: { run?: string; uses?: string; with?: Record<string, unknown> }[] }>;
+    };
+    const steps = doc.jobs?.coverage?.steps ?? [];
+    const merges = assertNonEmpty(
+      steps.filter(step => typeof step.run === 'string' && step.run.includes('--merge-reports')),
+      'coverage steps that merge the per-job reports',
+    );
+    for (const step of merges) {
+      expect(step.run, 'without the label reporter the summary can count a failed or absent shard but not name it').toContain('--reporter=./src/ci/shard-label-reporter.ts');
+    }
+    expect(fs.existsSync(path.join('src', 'ci', 'shard-label-reporter.ts'))).toBe(true);
+    // Kept with the merged report, so a summary can be rendered again from a run's artefacts.
+    const kept = assertNonEmpty(
+      steps.filter(step => step.with?.name === 'ci-run-full-results'),
+      'coverage steps that upload ci-run-full-results',
+    );
+    for (const step of kept) {
+      expect(String(step.with?.path)).toContain(SHARD_LABELS_FILE);
+    }
   });
 
   it('GoldenMasterClosurePaths_CoverTheReportSweepImportGraph_SoNarrowingCannotSilentlyOvercache', () => {

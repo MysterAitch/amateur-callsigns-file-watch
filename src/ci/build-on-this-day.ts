@@ -38,7 +38,7 @@ import { contributionOf, EARLIEST_SURVIVING_KINDS, isMonthPrecisionVintage, type
 import { CAVEAT_LABELS, caveatLabelOf, kindLabelOf } from './build-callsign-event-shards.ts';
 import { datasetIndexOf, type EventDatasetRef, type EventTimeProjection } from './event-time-projection.ts';
 import { parseCallsign, loadReferenceData, type ReferenceData } from '../sources/ofcom-amateur/components.ts';
-import { htmlPage, escapeHtml, callsignPill, dateTime, epistemicsPill, glossaryTerm, REPO_URL, externalLink } from './site-render.ts';
+import { htmlPage, escapeHtml, linkTargetAttribute, callsignPill, dateTime, epistemicsPill, glossaryTerm, REPO_URL, externalLink } from './site-render.ts';
 
 export type OnThisDayEvent = 'first-start' | 'first-cancellation';
 
@@ -189,7 +189,7 @@ export function dayAnchor(monthDay: string): string {
 function citation(datasets: readonly EventDatasetRef[], idx: number): string {
   const ref = datasets[idx];
   if (ref === undefined) throw new Error(`renderOnThisDay: dataset index ${idx} outside the projection's dataset list`);
-  return `<a href="${escapeHtml(ref.href)}">${escapeHtml(ref.title)}</a> (${glossaryTerm('vintage', 0)} ${dateTime(ref.vintage, { precision: 'full-date', exactLabel: 'Assertion time (vintage)' })})`;
+  return `<a href="${linkTargetAttribute(ref.href)}">${escapeHtml(ref.title)}</a> (${glossaryTerm('vintage', 0)} ${dateTime(ref.vintage, { precision: 'full-date', exactLabel: 'Assertion time (vintage)' })})`;
 }
 
 function entryHtml(entry: OnThisDayEntry, datasets: readonly EventDatasetRef[]): string {

@@ -4,6 +4,9 @@ import { foldEventTimeProjection, type EventTimeProjection } from './event-time-
 import type { ResolvedLedgerSource } from '../v2/collectors/types.ts';
 import type { SourceObservationSet } from '../v2/claim.ts';
 import { assertNonEmpty } from '../testing/non-vacuity.ts';
+import { parse } from 'parse5';
+import { findUnsafeSinks } from './output-safety-scan.ts';
+import { LINK_TARGET_CORPUS, MARKUP_SPELT_CORPUS } from '../testing/link-target-corpus.ts';
 
 // The on-this-day surface (issue #726 surface 2): per prefix series, the
 // earliest held start and cancellation evidence, arranged by calendar day —
@@ -249,5 +252,41 @@ describe('on-this-day page render (issue #726)', { tags: ['unit'] }, () => {
     const projection = fixtureProjection();
     const html = renderOnThisDayPage(computeOnThisDayEntries(projection), projection);
     expect(html).toMatch(/non-observation, never “nothing happened”/);
+  });
+
+  it('OnThisDayPage_GivenAnyCorpusValueAsADatasetTarget_CitesTheDatasetAtTheValueOrTheInertHash', () => {
+    const base = fixtureProjection();
+    // The citation links of a page: every anchor whose whole content is the
+    // dataset title, with the attributes the parser gave it.
+    interface ParsedNode { nodeName: string; value?: string; attrs?: { name: string; value: string }[]; childNodes?: ParsedNode[] }
+    const citationsOf = (html: string): { name: string; value: string }[][] => {
+      const found: { name: string; value: string }[][] = [];
+      const walk = (node: ParsedNode): void => {
+        const children = node.childNodes ?? [];
+        if (node.nodeName === 'a' && children.length === 1 && children[0]?.nodeName === '#text' && children[0].value === 'entry-a') found.push(node.attrs ?? []);
+        children.forEach(walk);
+      };
+      walk(parse(html) as unknown as ParsedNode);
+      return found;
+    };
+    const ordinary = citationsOf(renderOnThisDayPage(computeOnThisDayEntries(base), base)).length;
+    expect(ordinary).toBeGreaterThan(0);
+    const probes = [
+      ...LINK_TARGET_CORPUS.map(entry => ({ name: entry.name, value: entry.value, expectedHref: entry.verdict === 'allow' ? entry.value : '#' })),
+      ...MARKUP_SPELT_CORPUS.map(entry => ({ name: entry.name, value: entry.written, expectedHref: entry.guarded === 'as-written' ? entry.written : '#' })),
+    ];
+    const disagreements: string[] = [];
+    for (const probe of assertNonEmpty(probes, 'link-target probes')) {
+      const projection = { ...base, datasets: base.datasets.map(dataset => ({ ...dataset, href: probe.value })) };
+      const html = renderOnThisDayPage(computeOnThisDayEntries(projection), projection);
+      const citations = citationsOf(html);
+      const faults: string[] = [];
+      if (citations.length !== ordinary) faults.push(`${citations.length} citations where ${ordinary} were built`);
+      if (citations.some(attrs => attrs.map(attr => attr.name).join(',') !== 'href')) faults.push('a citation carries attributes the value added');
+      if (citations.some(attrs => attrs[0]?.value !== probe.expectedHref)) faults.push('the browser holds a different href from the one judged');
+      if (findUnsafeSinks(html, { allowInlineScripts: true }).length > 0) faults.push('the output scan reports an unsafe sink');
+      if (faults.length > 0) disagreements.push(`${probe.name}: ${faults.join('; ')}`);
+    }
+    expect(disagreements).toEqual([]);
   });
 });

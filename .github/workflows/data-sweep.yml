@@ -21,7 +21,8 @@ on:
     # A schedule of every 15 minutes was never honoured: about 30 runs a day
     # at best (July 2026), then from 27 August 2026 a step down, reaching
     # under 3 a day by December, with gaps of up to ten hours.
-    # A publication pushed on 24 December 2026 waited over six hours for a run.
+    # A publication pushed on 24 December 2026 waited 5 hours 41 minutes, and
+    # the run that ended the wait was started by hand, not by this schedule.
     # GitHub's documentation says schedules are delayed and can be dropped
     # under load, names the start of each hour as a busy time, and advises
     # another minute; it says nothing of a quiet repository being run less.
@@ -57,14 +58,39 @@ jobs:
           set -euo pipefail
           git fetch origin '+refs/heads/data/*:refs/remotes/origin/data/*' || true
 
-          for ref in $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/data/*'); do
-            branch="${ref#origin/}"
+          # EVERY ref below is named in full (refs/remotes/origin/...), never
+          # by a short name such as origin/main. Git reads a short name as a
+          # tag before it reads it as a remote branch, this checkout fetches
+          # tags, and the key that pushes data branches can push tags. With
+          # short names, a tag called origin/main placed on a branch's own
+          # earlier commit hid that commit from the data-only judgement, and
+          # one placed on its tip had the branch deleted as a leftover.
+          main_ref="refs/remotes/origin/main"
+          failed=0
+          for ref in $(git for-each-ref --format='%(refname)' 'refs/remotes/origin/data/*'); do
+            # Each branch is handled in its own subshell, so that NOTHING one
+            # branch does - an error, a refusal, an unreadable history - can
+            # end the step before a later branch is judged. Without this, a
+            # branch with no history in common with main, sorted first, ended
+            # the step at its diff every hour, and an auto-merging pull
+            # request after it was never re-judged. The subshell's failure is
+            # recorded and the step fails at the end.
+            set +e
+            (
+            set -e
+            branch="${ref#refs/remotes/origin/}"
 
             # Fully merged (or empty) branches are leftovers - clean them up.
-            if [ -z "$(git rev-list "origin/main..$ref" -- 2>/dev/null)" ]; then
+            # An unreadable answer is not "nothing ahead": only a rev-list
+            # that succeeded and printed nothing marks a leftover.
+            if ! ahead="$(git rev-list "$main_ref..$ref" --)"; then
+              echo "::error::Could not compare $branch with main; leaving it alone."
+              exit 1
+            fi
+            if [ -z "$ahead" ]; then
               echo "::notice::$branch is fully merged into main; deleting."
-              git push origin --delete "$branch" || true
-              continue
+              git push origin --delete "refs/heads/$branch" || true
+              exit 0
             fi
 
             # A pull request this sweep finished setting up always carries at
@@ -85,25 +111,50 @@ jobs:
             tip="$(git rev-parse "$ref")"
             own_pr='map(select((.isCrossRepository | not) and .headRefOid == "'"$tip"'")) | .[0] // empty'
             existing="$(gh pr list --head "$branch" --state open \
-              --json url,isCrossRepository,headRefOid,autoMergeRequest,assignees,comments \
-              --jq "$own_pr"' | [.url, ((.autoMergeRequest != null) or ((.assignees | length) > 0) or ((.comments | length) > 0))] | @tsv')"
+              --json url,isCrossRepository,headRefOid,autoMergeRequest,assignees,comments,isDraft \
+              --jq "$own_pr"' | [.url, ((.autoMergeRequest != null) or ((.assignees | length) > 0) or ((.comments | length) > 0)), (.autoMergeRequest != null), (.isDraft == true)] | @tsv')"
             pr_url=""
+            set_up=false
+            auto_merging=false
+            is_draft=false
             if [ -n "$existing" ]; then
-              pr_url="${existing%%$'\t'*}"
-              if [ "${existing##*$'\t'}" = "true" ]; then
-                echo "PR already open for $branch."
-                continue
-              fi
-              echo "::warning::$pr_url is open but was never set up; finishing it now."
+              IFS=$'\t' read -r pr_url set_up auto_merging is_draft <<< "$existing"
             fi
 
             # Allowlist mirrors the paths gitCommitAndPush stages (and the
             # archive tree). Anything outside it means the branch is not a
             # pure data publication and must not auto-merge.
-            changed="$(git diff --name-only "origin/main...$ref")"
-            echo "Changes on $branch:"
-            echo "$changed"
+            # --no-renames: read as a rename, a source file moved under
+            # archive/ lists only its archive path, and the deletion of the
+            # source file goes unjudged.
             data_only=true
+            # A diff that cannot be made (no history in common with main) is
+            # not "nothing changed": the branch is not a plain publication,
+            # and the judgement goes on so that a pull request for it is still
+            # held.
+            if ! changed="$(git diff --no-renames --name-only "$main_ref...$ref")"; then
+              echo "::warning::$branch cannot be compared with main; not a plain publication."
+              changed=""
+              data_only=false
+            fi
+            echo "Changes on $branch:"
+            # Indented: a path is the branch's to choose, and a line that
+            # BEGINS with two colons is read by the runner as a command.
+            while IFS= read -r p; do printf '  %s\n' "$p"; done <<< "$changed"
+            # The list above is measured from the branch's merge base with
+            # main. A merge commit on the branch can give it two, and then the
+            # list describes whichever git picked, not what merging the branch
+            # does to main: a branch built that way listed one archive file
+            # and reverted a change on main when merged. The fetch host
+            # rebases and never merges, so neither is a plain publication.
+            if [ -n "$(git rev-list --merges "$main_ref..$ref" --)" ]; then
+              echo "::warning::$branch holds a merge commit; not a plain publication."
+              data_only=false
+            fi
+            if [ "$(git merge-base --all "$main_ref" "$ref" | wc -l)" -ne 1 ]; then
+              echo "::warning::$branch does not have exactly one merge base with main."
+              data_only=false
+            fi
             while IFS= read -r p; do
               [ -z "$p" ] && continue
               case "$p" in
@@ -114,11 +165,200 @@ jobs:
               esac
             done <<< "$changed"
 
+            # A kept publication: a file the fetch host downloaded and could
+            # not process, pushed whole on a branch of its own so that it is
+            # not only on the host. It is not a publication and is never
+            # merged, so its pull request says so in place of a publication's
+            # steps: given those, it told its reader to commit the reports,
+            # merge, and publish. The name is the branch's to choose, so the
+            # branch is described this way only where every path it changes
+            # is that one kept publication's own folder. Being outside the
+            # allowlist above is still what keeps it from auto-merge.
+            kept=false
+            kept_name="${branch#data/kept-}"
+            if [ "$kept_name" != "$branch" ] && [[ "$kept_name" =~ ^[0-9a-f]{12}$ ]] && [ -n "$changed" ]; then
+              kept=true
+              while IFS= read -r p; do
+                case "$p" in
+                  "kept-publications/$kept_name/"*) ;;
+                  *) kept=false ;;
+                esac
+              done <<< "$changed"
+            fi
+
+            # The judgement above is repeated on EVERY sweep, for a pull
+            # request already set up as much as for a new one. It used to be
+            # made once: after auto-merge was enabled, a later sweep saw
+            # "already open" and looked no further, while the key that pushed
+            # the branch could push to it again and the pull request followed.
+            # So a pull request that is auto-merging a branch which no longer
+            # passes has auto-merge turned off. If that cannot be done it is
+            # made a draft, which cannot merge; if neither can be done the job
+            # fails naming it. One branch's failure is recorded and the loop
+            # goes on, so it never leaves a later branch unjudged.
+            #
+            # This narrows the gap to the time between two sweeps; it does not
+            # close it. A push that lands and passes its checks inside that
+            # time merges unjudged.
+            #
+            # A pull request already judged once as a plain publication is
+            # held to a second, wider judgement, because a real publication
+            # then gains two things by hand: the regenerated reports and the
+            # status file, and main merged in to bring it up to date. So this
+            # one does not refuse a merge commit, and does not read the
+            # branch's own commits. It asks what merging the branch would DO
+            # to main: main is merged with the tip here, and the entries that
+            # differ from main are judged. A merge that quietly drops or
+            # alters something main gained shows up as an entry, whatever the
+            # commits list. A branch that ARRIVES with reports is still judged
+            # by the list above.
+            #
+            # The generated paths are accepted only in the forms CI can hold
+            # to a fresh regeneration. That check compares TRACKED files with
+            # what regeneration writes, so it sees a report that was edited
+            # and does not see a file regeneration never writes: an extra
+            # file under reports/ passed it, and a report's file name reaches
+            # the public site. So: an existing report or the status file may
+            # be modified, as a plain file; nothing may be deleted, linked, or
+            # made executable; and the one file that may be ADDED is the entry
+            # report of a publication this same branch adds to the archive.
+            still_ok="$data_only"
+            if [ "$set_up" = "true" ] && [ "$data_only" = false ]; then
+              still_ok=true
+              if [ "$(git merge-base --all "$main_ref" "$ref" | wc -l)" -ne 1 ]; then
+                still_ok=false
+              elif ! merged="$(git merge-tree --write-tree "$main_ref" "$ref" 2>/dev/null)"; then
+                echo "::warning::$branch does not merge cleanly into main."
+                still_ok=false
+              elif ! entries="$(git diff --no-renames --raw "$main_ref" "$merged")"; then
+                echo "::warning::The merge of $branch into main could not be compared with main."
+                still_ok=false
+              else
+                plain_edit() { [ "$status" = M ] && [ "$new_mode" = 100644 ]; }
+                while IFS=$'\t' read -r meta q; do
+                  [ -z "$meta" ] && continue
+                  read -r _ new_mode _ _ status <<< "$meta"
+                  case "$q" in
+                    archive/*) ;;
+                    latest-raw.csv|latest-raw-sorted.csv|latest.json|latest-raw-sorted.json|latest-meta.json) ;;
+                    amateur-callsigns-raw.csv|metadata-download-info.json) ;;
+                    docs/dataset-status.md) plain_edit || still_ok=false ;;
+                    reports/entries/*.md)
+                      key="${q#reports/entries/}"
+                      key="${key%.md}"
+                      if plain_edit; then
+                        :
+                      elif [ "$status" = A ] && [ "$new_mode" = 100644 ] \
+                        && [[ "$key" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}(--[0-9a-f]+)?$ ]] \
+                        && git cat-file -e "$merged:archive/$key/meta.json" 2>/dev/null \
+                        && ! git cat-file -e "$main_ref:archive/$key/meta.json" 2>/dev/null; then
+                        :
+                      else
+                        still_ok=false
+                      fi
+                      ;;
+                    reports/*) plain_edit || still_ok=false ;;
+                    *) still_ok=false ;;
+                  esac
+                done <<< "$entries"
+              fi
+            fi
+
+            if [ "$set_up" = "true" ]; then
+              hold_failed=0
+              if [ "$auto_merging" = "true" ] && [ "$still_ok" = false ]; then
+                why="Merging this branch would now change something on main other than data, the regenerated reports in the form the build can check, and the dataset status file (or it no longer merges cleanly)."
+                if gh pr merge --disable-auto "$pr_url"; then
+                  echo "::warning::$pr_url no longer passes as a plain publication; auto-merge turned off."
+                  gh pr comment "$pr_url" --body "$why So auto-merge has been turned off. It needs a person to review and merge it." || hold_failed=1
+                elif [ "$is_draft" = "true" ]; then
+                  # Already held as a draft by an earlier sweep, which said so
+                  # then. Turning auto-merge off is retried every sweep; the
+                  # comment is not repeated.
+                  echo "::error::Auto-merge on $pr_url still cannot be turned off; it remains a draft."
+                  hold_failed=1
+                elif gh pr ready --undo "$pr_url"; then
+                  echo "::error::Auto-merge on $pr_url could not be turned off; it has been made a draft instead."
+                  gh pr comment "$pr_url" --body "$why Auto-merge could not be turned off, so this pull request has been made a draft, which cannot merge. Auto-merge is STILL ON: turn it off before marking this ready. It needs a person to review it." || true
+                  hold_failed=1
+                else
+                  echo "::error::Auto-merge on $pr_url could not be turned off and it could not be made a draft: $pr_url can still merge."
+                  hold_failed=1
+                fi
+              else
+                echo "PR already open for $branch."
+              fi
+              exit "$hold_failed"
+            fi
+            if [ -n "$pr_url" ]; then
+              echo "::warning::$pr_url is open but was never set up; finishing it now."
+            fi
+
+            if [ -z "$pr_url" ] && [ "$kept" = true ]; then
+              # A draft, which cannot merge. The reason is the host's own
+              # words from its commit, indented so that they are shown as
+              # written and not read as formatting.
+              why_kept="$(git log -1 --format=%b "$ref" | while IFS= read -r l; do printf '    %s\n' "$l"; done)"
+              title="Do not merge: a publication kept and not processed ($kept_name)"
+              body="$(printf '%s\n' \
+                "This branch (\`$branch\`) holds a file Ofcom published that the mirror could not process, exactly as it was downloaded: \`kept-publications/$kept_name/raw.csv\`, with \`refusal.json\` beside it giving its sha256 and the reason. It was opened by the scheduled data sweep. Nothing was archived, and the site is unchanged." \
+                "" \
+                "## Do not merge this" \
+                "" \
+                "It is where the file is kept, not a publication. Merging it would put an unprocessed file on main and add nothing to the archive or the site. It is a draft so that it cannot merge." \
+                "" \
+                "## Why it was kept" \
+                "" \
+                "The mirror could not determine which column holds the callsigns, and does not guess. In its own words:" \
+                "" \
+                "$why_kept" \
+                "" \
+                "## What to do" \
+                "" \
+                "1. Look at the header and a few rows of the kept file." \
+                "2. **Change the processing rules** to fit it, in a pull request of their own. Once that merges, the fetch host downloads the file again and judges it by the new rules; nothing more is needed here." \
+                "3. When the publication is on main, close this pull request without merging and delete its branch." \
+                "" \
+                "The full steps: [A publication was kept and not processed](https://github.com/$GITHUB_REPOSITORY/blob/main/README.md#a-publication-was-kept-and-not-processed).")"
+              if pr_url="$(gh pr create --draft --head "$branch" --base main \
+                --title "$title" \
+                --body "$body")"; then
+                echo "Opened $pr_url"
+              else
+                pr_url="$(gh pr list --head "$branch" --state open \
+                  --json url,isCrossRepository,headRefOid --jq "$own_pr"' | .url')"
+                if [ -z "$pr_url" ]; then
+                  echo "::error::Could not open a pull request for $branch."
+                  exit 1
+                fi
+                echo "::warning::Creating the pull request for $branch reported a failure, but $pr_url exists; continuing with it."
+              fi
+            fi
+
             if [ -z "$pr_url" ]; then
               title="$(git log -1 --format=%s "$ref")"
+              # The body lists every step a publication still needs from a
+              # person. They are met months apart and nothing else on the
+              # pull request says they exist: on 24 December 2026 each one was
+              # found by its failure, and the site went unpublished after the
+              # merge until the build was started by hand (issue #1091).
+              body="$(printf '%s\n' \
+                "Automated data publication (branch \`$branch\`), opened by the scheduled data sweep. Merge method is merge-commit so the fetcher's per-publication commit messages are preserved on main." \
+                "" \
+                "## Steps that need a person" \
+                "" \
+                "Before it can merge:" \
+                "" \
+                "1. **Approve the workflow run.** A pull request opened by a workflow has its checks held until someone approves them; the button is on this pull request." \
+                "2. **Commit the regenerated reports.** A new publication changes the reports under \`reports/\`, so \`golden-master\` fails first time. Its run attaches them as the \`regenerated-goldens\` artifact: commit that, unedited, to this branch." \
+                "3. **Commit the dataset status file.** Run \`npm run dataset:status\` on this branch and commit \`docs/dataset-status.md\`." \
+                "" \
+                "After it merges:" \
+                "" \
+                "4. **Publish the site:** run the CI/CD workflow on main by hand (Actions, CI/CD, Run workflow, branch \`main\`). A merge made by auto-merge starts no build, so the site is not published until then.")"
               if pr_url="$(gh pr create --head "$branch" --base main \
                 --title "$title" \
-                --body "Automated data publication (branch \`$branch\`), opened by the scheduled data sweep. Merge method is merge-commit so the fetcher's per-publication commit messages are preserved on main.")"; then
+                --body "$body")"; then
                 echo "Opened $pr_url"
               else
                 # A failed create is not proof that nothing was created, so
@@ -170,7 +410,21 @@ jobs:
                 digest_number="${digest_url##*/}"
               fi
               gh issue comment "$digest_number" --body "$(date -u +%Y-%m-%dT%H:%M:%SZ) - $pr_url (\`$branch\`) - data-only diff, auto-merge enabled (merges once required checks are green)."
+            elif [ "$kept" = true ]; then
+              gh pr comment "$pr_url" --body "Do not merge this pull request. It holds a publication that was kept and not processed. It needs a person: what to do is in its description."
             else
               gh pr comment "$pr_url" --body "Diff touches non-data paths - auto-merge NOT enabled. This needs human review."
             fi
+            )
+            branch_status=$?
+            set -e
+            if [ "$branch_status" -ne 0 ]; then
+              echo "::error::Handling ${ref#refs/remotes/origin/} did not finish (status $branch_status)."
+              failed=1
+            fi
           done
+
+          if [ "$failed" -ne 0 ]; then
+            echo "::error::At least one data branch could not be handled or held; see the errors above."
+            exit 1
+          fi

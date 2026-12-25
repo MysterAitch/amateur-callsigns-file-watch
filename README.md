@@ -138,7 +138,7 @@ No npm version is required anywhere: **use the npm that comes with that Node**, 
 
 ## Automation
 
-The orchestrator is designed to be invoked frequently by a boring, always-on timer (every 5 minutes by default). A pure decision function `shouldRunNow(state, now)` inside the orchestrator decides whether that particular tick actually touches Ofcom. Current policy: 4× per day at 03:00, 10:00, 14:00, 18:00 local, with a ±15-min window and per-window deduplication. **All schedule policy lives in code: the slots and the window in `src/shared/fetch-schedule.ts`, the decision in `src/scheduled-run.ts`.** The systemd timer is just "wake me up every 5 minutes; forget everything else."
+The orchestrator is designed to be invoked frequently by a boring, always-on timer (every 5 minutes by default). A pure decision function `shouldRunNow(state, now)` inside the orchestrator decides whether that particular tick actually touches Ofcom. Current policy: 4× per day at 03:00, 10:00, 14:00, and 18:00 London time, whatever zone the host is in, with a ±15-min window and per-window deduplication. **All schedule policy lives in code: each source's slots and window in `src/shared/fetch-schedule.ts`, the decision in `src/scheduled-run.ts`.** The systemd timer is just "wake me up every 5 minutes; forget everything else."
 
 ### Prerequisites
 
@@ -170,8 +170,8 @@ Every command from here on is typed as root. Those that begin with `mirror`, def
 apt update && apt upgrade -y
 apt install -y curl git ca-certificates gnupg nano
 
-# Timezone - so the scheduled local-time slots honour BST/GMT automatically.
-# Required: the slots are read in the host's local time.
+# Timezone - so that the host's log shows the times the fetch slots are given in.
+# The slots themselves are on London time whatever this is set to.
 timedatectl set-timezone Europe/London
 
 # Node 26 from NodeSource - Debian 13's default repos ship Node 20/22.
@@ -326,7 +326,7 @@ Come here from an alert? It leads to the heading for what it reports, below; do 
    | Git pull, rebase, or push failing | Not shown, but for the commit: `mirror git status -sb` |
    | Unexpected local changes | Not shown: `mirror git status` |
    | Service files out of date | Not shown |
-   | New Ofcom data, Publication stuck, Publication not live, Ofcom file changed silently | Not shown |
+   | New Ofcom data, Publication stuck, Publication not live, Ofcom file changed silently, Publication kept | Not shown |
 
 4. **Then follow the heading** the alert led to. Where one says no fetch window may be open, the status command says whether one is, and when the next opens.
 
@@ -339,7 +339,7 @@ mirror npm ls --omit=dev
 
 `--omit=dev` because development packages are not installed there: without it, `npm ls` reports each of them as missing, and fails.
 
-**The status command** prints the checkout and commit, the fetch windows and the time zone they are in, the last tick and runs, Node and npm versions and whether that Node is the pinned one, and whether the installed packages match the lock and belong to the service user. It can be run at any time, including during a tick: it only reads files, so it never contacts Ofcom, notifies anybody, or writes anything, and it works with `node_modules` missing. It refuses to run as root. It states facts only: take commands for root from this page as published rather than from what the host prints or sends, because the service user can change the code that writes it. That user can change the facts it states, too.
+**The status command** prints the checkout and commit, the fetch windows and the time zone the runner is in, the last tick and runs, Node and npm versions and whether that Node is the pinned one, and whether the installed packages match the lock and belong to the service user. It can be run at any time, including during a tick: it only reads files, so it never contacts Ofcom, notifies anybody, or writes anything, and it works with `node_modules` missing. It refuses to run as root. It states facts only: take commands for root from this page as published rather than from what the host prints or sends, because the service user can change the code that writes it. That user can change the facts it states, too.
 
 #### Install packages
 
@@ -523,6 +523,27 @@ journalctl -u amateur-callsigns-mirror.service --since today
 - **No link found, more than one, or missing columns:** Ofcom changed the page or the file, and the code needs changing to match. [Open an issue](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues).
 - **A record count regression:** the file has less than half the records of the one before, and was refused. Compare the two by hand.
 
+A file whose callsign column cannot be determined is not a failing run, and is not tried again: it is [kept and not processed](#a-publication-was-kept-and-not-processed), and has an alert of its own.
+
+#### A publication was kept and not processed
+
+Ofcom published a file, and the mirror could not determine which of its columns holds the callsigns: none could be, or more than one could. That includes a file whose callsign column has the title it always had, where another column now holds callsigns too (a "previous callsign" column, say, filled for even one record), or where the titled column no longer holds callsigns. Records are sorted, matched, and counted on that column, so the mirror does not guess. Nothing was archived and the site is unchanged. **New processing rules are needed for that file**; until the code has them, nothing processes it.
+
+Where the file is, whole and with its sha256 beside it in `refusal.json`:
+
+- **On GitHub**, unless the alert says it could not be sent: a branch named `data/kept-` and the first twelve characters of the file's sha256, holding `kept-publications/<those twelve>/raw.csv`. The sweep opens a draft pull request for it among the [open pull requests](https://github.com/MysterAitch/amateur-callsigns-file-watch/pulls), titled "Do not merge: a publication kept and not processed", which says why it was kept. It does not merge by itself, because it changes a path that is not a publication's. Do not merge it: it is where the file is kept, not a publication.
+- **On the host**, in `.kept-publications/` in the checkout, which git ignores.
+
+What to do:
+
+1. First: [which machine, how to log in, and the status command](#8-check-the-host-and-install-updates). The log says what was found, in counts: `journalctl -u amateur-callsigns-mirror.service --since today`, as root.
+2. Open the kept `raw.csv` and look at its header and a few rows. `refusal.json` lists the header as published. Either a column was renamed, or a second column now holds callsigns.
+3. Change the rules to fit it, in an ordinary clone and by pull request: the column titles the mirror knows are in `src/sources/ofcom-amateur/normalise.ts`, and how a column is determined is in `src/sources/ofcom-amateur/callsign-column.ts`.
+4. Nothing more is needed on the host. Once the change is merged the host receives it on its next tick, and at its next window downloads the file once more and judges it by the new rules. If they fit, it is archived as any publication is. If they do not, it stays kept and nothing more is said.
+5. Close the kept file's pull request and delete its branch once the publication is on `main`. The host's copy can be deleted then too.
+
+The alert repeats once a day until a publication is processed. The mirror does not download the kept file again while its `?v=` number and the rules are unchanged. If Ofcom replaces the kept file under the same number, the weekly re-download finds different bytes and treats them as a new publication: archived if the rules fit it, kept beside the first if they do not. That can take up to a week to be seen; nothing looks sooner.
+
 #### A publication is stuck
 
 A run archived a publication that is not known to be on GitHub. First: [which machine, how to log in, and the status command](#8-check-the-host-and-install-updates). Then by what the alert says:
@@ -540,9 +561,11 @@ It was fetched and committed on the host, and is not on `main`. Look at the [ope
 
 The file's contents changed and its `?v=` number did not, so the mirror kept the last good file and refused the new one. It checks again each week and refuses again, until the number changes. Download the file from Ofcom's page, compare it with `latest-raw.csv`, and [open an issue](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues) with what differs: nothing accepts the new file automatically.
 
+`latest-raw.csv` is the right file to compare with because this alert is only ever about a file that was archived. A replacement for a file that was [kept and not processed](#a-publication-was-kept-and-not-processed) is not reported here: it is judged as a new publication.
+
 #### The time zone
 
-The slots are read in the host's local time, so the status command warns when that is not Europe/London. To set it: `timedatectl set-timezone Europe/London`.
+The slots are on London time whatever zone the host is in. The status command still warns when that is not Europe/London, for two reasons: `journalctl` shows the host's times, which can differ from the slots' (on a UTC host, by an hour, during summer time only); and where Ofcom's page gives no date for the file, the mirror records the host's own date. To set it: `timedatectl set-timezone Europe/London`.
 
 Watch fires live, as root:
 
@@ -562,6 +585,7 @@ Every alert's title ends "on" and the machine's name. Except for the last row, i
 | Publication stuck DATE | Ofcom published, and it is not known to be on GitHub. | [Put it right](#a-publication-is-stuck) | HIGH: today. |
 | Publication not live, day N | A publication is not on `main` a day or more after it was fetched: its pull request may be waiting for approval, or it was never pushed. | [Find where it stopped](#a-publication-is-not-live) | DEFAULT, then HIGH: within two days, then today. Repeats. |
 | Ofcom file changed silently | The file changed and its version number did not; the change was refused. | [Compare the two](#ofcom-changed-its-file-silently) | HIGH: within the week. |
+| Publication kept, not processed | Ofcom published a file whose callsign column could not be determined. It is kept whole, and nothing was archived. | [Write rules for it](#a-publication-was-kept-and-not-processed) | HIGH, then DEFAULT: within the week. Repeats daily. |
 | Mirror run failed once | One run failed. | Nothing yet; if it goes on, [find out why](#a-run-is-failing) | LOW: it is tried again. |
 | Mirror run failed twice | Two runs in a row failed. | Nothing yet; if it goes on, [find out why](#a-run-is-failing) | DEFAULT: it is tried again. |
 | Mirror run failed 3 times | Three runs in a row failed. | [Find out why](#a-run-is-failing) | HIGH: today. |
@@ -630,8 +654,8 @@ Open work items are tracked as [GitHub Issues](https://github.com/MysterAitch/am
 Selected rationale worth knowing before making changes:
 
 - **Archive shape**: `archive/{ofcom-open-data-date}/` holds the raw file (`raw.csv`, or `raw.xlsx` for a workbook), any mechanical extract of it (`raw-extract*.csv`), and `meta.json`. Entries in the frozen baseline also hold derived files (`normalised.csv`, `components.csv`, `stats.json`); later entries do not ([ADR 0021](docs/adr/0021-frozen-derived-baseline.md)). The sorted CSV lives only at `latest-raw-sorted.csv`, not per publication — inside `archive/`, sort variants have no git-diff value (each entry is a fresh directory on commit).
-- **Sort key**: the callsign column, resolved by **name** through the shared header-variant registry (`callsignColumnFor`), so an upstream column reorder cannot silently change what `latest-raw-sorted.csv` is sorted by. A raw file carrying no recognised callsign column falls back to the first column and warns — the warning is itself a data-quality signal, since an unrecognised callsign header means the publication's shape is new. See [ADR 0010](docs/adr/0010-archive-contract.md) for why the derivative exists and why the sort must stay stable.
-- **Diff summary in `meta.json`** is a *snapshot at write time*. If publications are ever retroactively inserted between existing entries, older `meta.json` files are NOT rewritten. Consumers needing an authoritative up-to-date diff should re-derive from the raw CSVs.
+- **Sort key**: the callsign column, determined once at intake and never taken by position, so an upstream column reorder cannot silently change what `latest-raw-sorted.csv` is sorted by. How it is determined, by its values with the title only naming it, is stated on `resolveCallsignColumn` in `src/sources/ofcom-amateur/callsign-column.ts`. A file in which it cannot be determined is [kept and not processed](#a-publication-was-kept-and-not-processed). [ADR 0010](docs/adr/0010-archive-contract.md) says why the derivative exists and why the sort must stay stable; its sentence that such a file "falls back to the first column and warns" describes intake as it was before, and is not what the code does now.
+- **Diff summary in `meta.json`** is a *snapshot at write time*. If publications are ever retroactively inserted between existing entries, older `meta.json` files are NOT rewritten. Consumers needing an authoritative up-to-date diff should re-derive from the raw CSVs. What each count means, and how a summary stored before column changes were counted apart is told from a later one, is stated on the `DiffSummary` type in `src/shared/utils.ts`.
 - **Sanity gates are load-bearing**: HTML/challenge-page detection (in scrape), header-token check (in scrape), record-count regression check (in process, refuses commits where the current publication has less than 50% of the previous record count), and the archive-key `?v=` verification anomaly path — all exist because Ofcom has historically published truncated / broken datasets and silently mirroring them would be worse than an honest crash.
 - **Raw-bytes preservation**: `.gitattributes` marks raw source files as `binary` so their exact bytes survive checkout on any platform. The archive idempotence check hashes the staging CSV against archived `raw.csv` hashes; line-ending normalisation would break that invariant.
 

@@ -331,6 +331,20 @@ row of a large source buys little and costs minutes of CI. Pinning an exact
 derived total is not this defect either; it fails loudly on drift, which is the
 opposite behaviour.
 
+### Coverage is a by-product, never a target
+
+Coverage may rise only because of tests worth having for their own sake. A test
+written to move the percentage - code executed with nothing asserted, a trivial
+getter called for the counter - is worse than no test: it costs maintenance and
+gives false confidence. Review a pull request that raises coverage as tests first
+and numbers second.
+
+The floor in `vitest.config.ts` follows coverage up. Where measured coverage is
+more than about 2 points above a metric's floor, raise that floor to the measured
+value minus 1, rounded down, in its own pull request that names the merged work
+the growth came from. The comment beside the floor says which run to measure and
+when it may be lowered.
+
 ### Naming
 
 Test names read `Subject_Scenario_Outcome`, describing a scenario a reader would
