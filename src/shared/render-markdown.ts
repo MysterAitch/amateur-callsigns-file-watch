@@ -176,8 +176,13 @@ function isAnAllowedTarget(escapedTarget: string): boolean {
 // INSIDE the address's href, its first quote closed that attribute, and the
 // browser read the link's own target as attributes of the outer anchor - an
 // event handler, from text with no unusual character in it (issue #1204).
-// The angle brackets and the quote keep out the few live tags the
-// pass-throughs in renderInline put back.
+// The angle brackets keep out the few live tags the pass-throughs in
+// renderInline put back: a target that ran on into one would carry the tag
+// into its attribute and close, inside the link, an element opened outside
+// it. Either bracket alone is enough for that, since a target cannot begin
+// inside a tag. The quote is defence in depth and has no test, because no
+// input reaches it: the only live quotes are inside the sparkline's opening
+// tag, behind its opening bracket and after white space.
 const NOT_TARGET_CHAR_RE = /[)\s\u0000<>"]/g;
 
 // ---- Markdown links: [label](target) ----

@@ -277,6 +277,20 @@ export const CHARACTER_REFERENCE_CASES: readonly RendererSafetyCase[] = [
     text: 'See http://one.example/a<more> then.',
   },
   {
+    // Nothing is left to link once the address stops before the bracket. The
+    // renderer once linked the scheme with the stump of the reference.
+    name: 'scheme directly followed by a closing angle bracket',
+    markdown: 'Write to https://> today.',
+    anchors: [],
+    text: 'Write to https://> today.',
+  },
+  {
+    name: 'scheme directly followed by a double quote and more text',
+    markdown: 'See http://"quoted" then.',
+    anchors: [],
+    text: 'See http://"quoted" then.',
+  },
+  {
     name: 'address inside double quotes',
     markdown: 'He wrote "see http://one.example" today.',
     anchors: [{ href: 'http://one.example', text: 'http://one.example' }],
@@ -338,6 +352,39 @@ export const CHARACTER_REFERENCE_CASES: readonly RendererSafetyCase[] = [
     markdown: 'See [the document](http://a<b.example/x.md) for more.',
     anchors: [{ href: 'http://a', text: 'http://a' }],
     text: 'See [the document](http://a<b.example/x.md) for more.',
+  },
+];
+
+// ---- Links and addresses that run into a tag the renderer lets through ----
+// A line break, a small element, and the value catalogue's sparkline are put
+// back as live tags before links are looked for. A target that ran on into
+// one would carry the tag into its attribute and its label, and an element
+// opened outside the link would be closed inside it. The known answer for
+// each is no link, and the tags where they were written.
+export const PASSED_THROUGH_TAG_CASES: readonly RendererSafetyCase[] = [
+  {
+    name: 'file link whose target runs into a line-break tag',
+    markdown: 'See [the document](two.md<br>) for more.',
+    anchors: [],
+    text: 'See [the document](two.md) for more.',
+  },
+  {
+    name: 'file link begun inside a small element whose target runs into its closing tag',
+    markdown: '<small>[the document](two.md</small>) for more.',
+    anchors: [],
+    text: '[the document](two.md) for more.',
+  },
+  {
+    name: 'address directly followed by a line-break tag',
+    markdown: 'See http://one.example/a<br>next line.',
+    anchors: [],
+    text: 'See http://one.example/anext line.',
+  },
+  {
+    name: 'address inside a small element',
+    markdown: '152084<br><small>see http://one.example/a</small>',
+    anchors: [],
+    text: '152084see http://one.example/a',
   },
 ];
 

@@ -6,6 +6,7 @@ import {
   CHARACTER_REFERENCE_CASES,
   COMPOSITION_FRAGMENTS,
   COMPOSITION_FRAMES,
+  PASSED_THROUGH_TAG_CASES,
   LINK_TARGET_CASES,
   NESTED_CONSTRUCT_CASES,
   SENTINEL,
@@ -119,6 +120,22 @@ describe('markdown renderer - addresses beside characters it escapes', { tags: [
     // is whole, with no semicolon left on its own.
     expect(renderInline('Write to http://one.example> today.'))
       .toBe('Write to <a href="http://one.example">http://one.example</a>&gt; today.');
+  });
+});
+
+describe('markdown renderer - links and addresses that run into a tag it lets through', { tags: ['unit'] }, () => {
+  for (const testCase of assertNonEmpty(PASSED_THROUGH_TAG_CASES, 'passed-through tag cases')) {
+    it(`RenderInline_Given${pascal(testCase.name)}_GivesTheReaderTheRecordedAnchorsAndText`, () => {
+      expectKnownAnswer(testCase);
+    });
+  }
+
+  it('RenderInline_GivenAnAddressInsideASmallElement_KeepsTheElementWholeAndTheAddressInsideIt', () => {
+    // The parsed shape, which the text alone does not show: the small element
+    // holds the address and is closed where it was written.
+    const body = parsed(renderInline('152084<br><small>see http://one.example/a</small>'));
+    expect([...body.querySelectorAll('*')].map(element => element.localName)).toEqual(['br', 'small']);
+    expect(body.querySelector('small')?.textContent).toBe('see http://one.example/a');
   });
 });
 
