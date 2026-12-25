@@ -163,8 +163,25 @@ export const V1_COPY = {
     fastAnswerLabel: 'fast answer',
     evidenceLabel: 'the evidence',
     evidenceLead: 'One shared year axis. The event readings are the primary scale, above; the publication sightings are the calibration beneath – how the reading was taken. Highlight one clock to read it alone.',
-    eventTimelineLabel: 'what happened',
-    eventTimelineLead: EVENT_TIME_GLOSS + ' Each event names the source that asserts it.',
+    eventTimelineLabel: 'Dates',
+    dates: {
+      colWhat: 'What',
+      colDate: 'Date',
+      colFiles: 'Which files say so',
+      oneFile: '1 file',
+      manyFiles: '{count} files',
+      noFile: 'No file named',
+      kinds: {
+        'licence-issued': 'Licence issued',
+        'licence-original-start': 'Licence first started',
+        'licence-version-original-start': 'This version of the licence started',
+        'licence-cancelled': 'Licence cancelled',
+        'reserved-until': 'Reserved until',
+      },
+      startCaveat: 'A start date is the earliest one that survives in the file that gives it. It may not be the original.',
+      bookkeepingOne: 'Record-keeping dates ({count} line) – when the publisher’s system created or changed the record, not licensing events',
+      bookkeepingMany: 'Record-keeping dates ({count} lines) – when the publisher’s system created or changed the record, not licensing events',
+    },
     // The link-out to the deeper event-time surfaces (issue #932): the same
     // event-first hierarchy, zoomed out to the whole record.
     eventTimelineMoreLead: 'Zoom out to the whole record along event time: ',
@@ -216,7 +233,7 @@ export const V1_COPY = {
       originSemantic: {
         title: 'Licence origin',
         equiv: '= issuance',
-        coincide: 'The record’s licence-issued, original-start and version-start dates coincide on this day. Each is listed below with the publication that asserts it; the record reads them as one origin and adjudicates nothing.',
+        coincide: 'The record’s licence-issued, original-start and version-start dates coincide. Each is listed above with the files that give it; the record reads them as one origin and adjudicates nothing.',
         // An attested interpretation of the original-start field, carried from
         // held research (issue #921): sourced to Ofcom's own field dictionary and
         // hedged, since it is confirmed for the field's DEFINITION but not for
