@@ -350,7 +350,11 @@ describe('Callsign page: a status against the newest register snapshot held', { 
     const root = render(STALE, ARCHIVE, 'G3UO');
     const section = root.querySelector('[data-section="file-listing"]');
     expect(section?.querySelector('h2')?.textContent).toBe('In 1 of the 3 files we hold');
-    expect([...(section?.querySelectorAll('tbody td') ?? [])].map((c) => c.textContent)).toEqual(['20 September 2016', '1', 'Allocated.']);
+    expect([...(section?.querySelectorAll('tbody td') ?? [])].map((c) => c.textContent)).toEqual([
+      '20 September 2016', '1', 'Allocated.',
+      // Two files of one date read as that date, not as a range from it to itself.
+      '22 September 2026', '2', 'Not listed.',
+    ]);
     expect(section?.querySelector('.files-rest')?.textContent).toBe('The other 2 files do not list G3UO. The earliest file we hold is from September 2016.');
   });
 

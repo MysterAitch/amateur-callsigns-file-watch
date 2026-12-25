@@ -82,10 +82,26 @@ describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, ()
     expect(rows(mounted('O.O', manifest))).toEqual([['12 September 2019 to January 2021', '2', 'Allocated.']]);
   });
 
-  it('FileListing_GivenFilesBeforeTheFirstListingAndAfterTheLast_GivesThemNoRows', () => {
-    const listing = fileListing('..OO..', SIX);
+  it('FileListing_GivenFilesBeforeTheFirstListing_GivesThemNoRows', () => {
+    const listing = fileListing('..OOOO', SIX);
     expect(listing.runs).toHaveLength(1);
-    expect(listing.runs[0]).toMatchObject({ marker: 'O', count: 2, from: '2019-09-12', to: '2020-03' });
+    expect(listing.runs[0]).toMatchObject({ marker: 'O', count: 4, from: '2019-09-12', to: '2026-12-24' });
+  });
+
+  it('FileListing_WhenTheNewestRegistersNoLongerListTheCallsign_EndsOnANotListedRow', () => {
+    // A callsign that has dropped out of the newest files must not have a
+    // table whose last word is "Allocated."
+    expect(rows(mounted('..OO..', SIX))).toEqual([
+      ['12 September 2019 to March 2020', '2', 'Allocated.'],
+      ['1 October 2024 to 24 December 2026', '2', 'Not listed.'],
+    ]);
+    const manifest = holdings([file('2026-06-23'), file('2026-09-22', ADDENDUM), file('2026-12-24', REGISTER, 159653)]);
+    expect(rows(mounted('O..', manifest))).toEqual([
+      ['23 June 2026', '1', 'Allocated.'],
+      ['24 December 2026', '1', 'Not listed in File of 2026-12-24, which has 159,653 rows.'],
+    ]);
+    // Silence only from files that were never going to list it adds nothing.
+    expect(rows(mounted('O.', holdings([file('2026-06-23'), file('2026-09-22', ADDENDUM)])))).toEqual([['23 June 2026', '1', 'Allocated.']]);
   });
 
   it('FileListing_GivenMarkersOtherThanAStatus_SaysEachInPlainWords', () => {

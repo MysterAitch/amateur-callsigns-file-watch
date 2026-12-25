@@ -463,11 +463,13 @@ export function buildCallsignModel(deps) {
 // Which of the held files list a callsign, grouped into runs of neighbouring
 // files that say the same thing. Files are taken in the manifest's own order.
 //
-// Only what lies between the first and the last listing is grouped. Inside
-// that span a file that does not list the callsign gets a row only when it is
-// a register snapshot; any other kind of file (a list of club licences, say)
-// was never going to list it, so its silence neither gets a row nor splits the
-// run around it.
+// Grouping starts at the first file that lists the callsign and runs to the
+// newest file held, so a callsign that has dropped out of the newest files
+// ends on a "not listed" row rather than on its last status. From the first
+// listing on, a file that does not list the callsign gets a row only when it
+// is a register snapshot; any other kind of file (a list of club licences,
+// say) was never going to list it, so its silence neither gets a row nor
+// splits the run around it.
 //
 // A history string and a manifest of different lengths come from different
 // builds, and counting either would be a guess, so that throws.
@@ -484,8 +486,7 @@ export function fileListing(h, manifest) {
   /** @type {FileListing['files']} */
   const files = [];
   const first = [...h].findIndex((c) => c !== '.');
-  const last = h.length - 1 - [...h].reverse().findIndex((c) => c !== '.');
-  for (let i = first; first !== -1 && i <= last; i += 1) {
+  for (let i = first; first !== -1 && i < h.length; i += 1) {
     const marker = h[i];
     const dataset = datasets[i];
     if (marker !== '.') files.push({ vintage: dataset.vintage, title: dataset.title, marker });
@@ -1802,7 +1803,7 @@ function mountFileListing(host, model) {
     const from = run.from === null ? c.undated : dayInWords(run.from);
     const to = run.to === null ? c.undated : dayInWords(run.to);
     const tr = el('tr');
-    tr.appendChild(el('td', { class: 'when' }, run.count === 1 ? from : fillTemplate(c.dateRange, { from, to })));
+    tr.appendChild(el('td', { class: 'when' }, from === to ? from : fillTemplate(c.dateRange, { from, to })));
     tr.appendChild(el('td', { class: 'n' }, count(run.count)));
     tr.appendChild(el('td', null, run.lone !== null ? fillTemplate(c.notListedIn, { title: run.lone.title, rows: count(run.lone.rows) }) : says(run.marker)));
     body.appendChild(tr);
