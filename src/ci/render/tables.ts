@@ -7,7 +7,7 @@
  * ./callsign.ts.)
  */
 
-import { escapeHtml } from './html.ts';
+import { escapeHtml, linkTargetAttribute } from './html.ts';
 
 // A data table's accessible name and visible label (issue #334). Every
 // self-evident table opens with one so assistive tech announces what the table
@@ -31,9 +31,10 @@ export function tableCaption(text: string, options: { escape?: boolean } = {}): 
 // `<th class="dskey">` (styling in site/ledger.css, scoped under `.ledger`).
 // `trailing` slots caller markup (e.g. a secondary-class note) between the name
 // and the key; `escapeName: false` keeps caller-supplied markup in the name.
+// `href` is the URL itself, not markup (see linkTargetAttribute).
 export function datasetLabel(name: string, rawKey: string, options: { href?: string; escapeName?: boolean; trailing?: string } = {}): string {
   const shownName = options.escapeName === false ? name : escapeHtml(name);
-  const nameHtml = options.href === undefined ? shownName : `<a href="${options.href}">${shownName}</a>`;
+  const nameHtml = options.href === undefined ? shownName : `<a href="${linkTargetAttribute(options.href)}">${shownName}</a>`;
   return `${nameHtml}${options.trailing ?? ''}<span class="dstitle"><span class="mono">${escapeHtml(rawKey)}</span></span>`;
 }
 
@@ -89,14 +90,15 @@ export function countDelta(current: number, previous: number | undefined): strin
 // escapeHtml(humaniseLabel(…)) text. Omitted, every existing caller's output
 // is unchanged. Not meant to combine with `linkFor` on the same call: a
 // caller opting into the field wrapper renders its own element and supplies
-// no separate href for that label.
+// no separate href for that label. `linkFor` returns the URL itself, not markup
+// (see linkTargetAttribute).
 export function breakdownRows(counts: [string, number][], total: number, linkFor?: (v: string) => string | undefined, rowAttr?: (v: string) => string, labelFor?: (v: string) => string): string {
   return counts.map(([label, n]) => {
     const pct = total > 0 ? Math.round((n / total) * 100) : 0;
     const pctText = pct === 0 && n > 0 ? '<1%' : `${pct}%`;
     const href = linkFor?.(label);
     const shown = labelFor !== undefined ? labelFor(label) : escapeHtml(humaniseLabel(label));
-    const lab = href === undefined ? shown : `<a href="${href}">${shown}</a>`;
+    const lab = href === undefined ? shown : `<a href="${linkTargetAttribute(href)}">${shown}</a>`;
     return `<div class="brow"${rowAttr?.(label) ?? ''}><span class="lab">${lab}</span><span class="pct">${pctText}</span><b>${n.toLocaleString('en-GB')}</b><span class="barbg" style="width:${Math.min(pct, 100)}%"></span></div>`;
   }).join('');
 }

@@ -187,6 +187,14 @@ export const LINK_TARGET_CORPUS: readonly LinkTargetCase[] = [
   { name: 'ftp scheme', value: 'ftp://elsewhere.example/x', resolvesTo: 'ftp://elsewhere.example/x', outcome: 'named-refused', verdict: 'refuse' },
   { name: 'an invented scheme', value: 'callsign:M7TEE', resolvesTo: 'callsign:M7TEE', outcome: 'named-refused', verdict: 'refuse' },
 
+  // --- Refused targets that end like a page or a file. A check that accepts a
+  //     target for its ending (a link pattern keyed on the extension) reads
+  //     these as documents of this site ---
+  { name: 'two slashes then a host and a page file', value: '//elsewhere.example/page.html', resolvesTo: 'https://elsewhere.example/page.html', outcome: 'leaves-site', verdict: 'refuse' },
+  { name: 'script scheme ending in a page file name', value: 'javascript:void.html', resolvesTo: 'javascript:void.html', outcome: 'named-refused', verdict: 'refuse' },
+  { name: 'data scheme ending in a document file name', value: 'data:text/html,page.pdf', resolvesTo: 'data:text/html,page.pdf', outcome: 'named-refused', verdict: 'refuse' },
+  { name: 'slash and backslash then a host and a data file', value: '/\\elsewhere.example/rows.csv', resolvesTo: 'https://elsewhere.example/rows.csv', outcome: 'leaves-site', verdict: 'refuse' },
+
   // --- Near misses: no scheme results, because the parser keeps a character
   //     that cannot be part of a scheme name ---
   { name: 'U+0001 inside the script scheme name', value: 'java\u0001script:void(0)', resolvesTo: 'https://record.example/v1/java%01script:void(0)', outcome: 'same-site', verdict: 'allow' },
@@ -220,4 +228,98 @@ export const LINK_TARGET_CORPUS: readonly LinkTargetCase[] = [
   { name: 'absolute http', value: 'http://www.ofcom.org.uk/disclaimer/', resolvesTo: 'http://www.ofcom.org.uk/disclaimer/', outcome: 'named-allowed', verdict: 'allow' },
   { name: 'absolute http carrying credentials', value: 'http://user:pw@untrusted.example', resolvesTo: 'http://user:pw@untrusted.example/', outcome: 'named-allowed', verdict: 'allow' },
   { name: 'mailto', value: 'mailto:open.data@ofcom.org.uk', resolvesTo: 'mailto:open.data@ofcom.org.uk', outcome: 'named-allowed', verdict: 'allow' },
+];
+
+// ---------------------------------------------------------------------------
+// Values as they meet MARKUP: the build writes pages as text, and an HTML
+// parser rewrites an attribute's text before the URL parser ever sees it.
+//
+// The entries above say what a browser does with a value it already holds.
+// These say what value the browser comes to hold when the text is written
+// between the double quotes of an href with NO escaping - the answer a
+// template that interpolates a value directly depends on. They are kept apart
+// from LINK_TARGET_CORPUS because the same text has two readings: set through
+// the DOM it is the URL itself, written into markup it is decoded first.
+//
+// The rules of the HTML standard the entries exercise:
+//   - a numeric character reference is decoded with or without its closing
+//     semicolon;
+//   - a named reference is decoded when it ends in a semicolon; only the short
+//     legacy list is decoded without one, and inside an attribute not even
+//     those when the next character is an equals sign or alphanumeric;
+//   - a double quote ends the attribute, and whatever follows is read as more
+//     attributes or, after a closing angle bracket, as more elements;
+//   - a carriage return becomes a line feed and a NUL becomes U+FFFD, so
+//     neither can be carried by markup unchanged.
+//
+// A guard that judges the text as given and then writes it unescaped has
+// judged one value and published another. The answers below are confirmed
+// against two HTML parsers by the corpus's own test.
+
+export interface MarkupSpeltCase {
+  readonly name: string;
+  // The text handed to the function that emits the link.
+  readonly written: string;
+  // The href the browser holds after parsing `<a href="WRITTEN">link</a>`.
+  readonly unescapedHref: string;
+  // Whether that markup still parses to one anchor carrying href alone, with
+  // the link text as its only content - or the text ended the attribute and
+  // went on to add attributes or elements of its own.
+  readonly unescapedStructure: 'intact' | 'broken-out';
+  // What a guard must say of unescapedHref: the value the reader is actually
+  // given when nothing escapes the text.
+  readonly unescapedVerdict: 'allow' | 'refuse';
+  // What an emitter that guards and escapes must hand the browser: the text
+  // exactly as written, held as one inert value, or the inert '#' where
+  // markup cannot carry the text unchanged.
+  readonly guarded: 'as-written' | 'inert';
+}
+
+const NUL = String.fromCharCode(0);
+const U0001 = String.fromCharCode(1);
+const CARRIAGE_RETURN = String.fromCharCode(13);
+const COPYRIGHT_SIGN = String.fromCharCode(0xA9);
+const REPLACEMENT_CHARACTER = String.fromCharCode(0xFFFD);
+
+export const MARKUP_SPELT_CORPUS: readonly MarkupSpeltCase[] = [
+  // --- Character references standing in for the two slashes ---
+  { name: 'hexadecimal references for both slashes', written: '&#x2F;&#x2F;elsewhere.example/x', unescapedHref: '//elsewhere.example/x', unescapedStructure: 'intact', unescapedVerdict: 'refuse', guarded: 'as-written' },
+  { name: 'decimal references for both slashes', written: '&#47;&#47;elsewhere.example/x', unescapedHref: '//elsewhere.example/x', unescapedStructure: 'intact', unescapedVerdict: 'refuse', guarded: 'as-written' },
+  { name: 'decimal references for both slashes without their semicolons', written: '&#47&#47elsewhere.example/x', unescapedHref: '//elsewhere.example/x', unescapedStructure: 'intact', unescapedVerdict: 'refuse', guarded: 'as-written' },
+  { name: 'named references for both slashes', written: '&sol;&sol;elsewhere.example/x', unescapedHref: '//elsewhere.example/x', unescapedStructure: 'intact', unescapedVerdict: 'refuse', guarded: 'as-written' },
+  { name: 'named references for two backslashes', written: '&bsol;&bsol;elsewhere.example/x', unescapedHref: '\\\\elsewhere.example/x', unescapedStructure: 'intact', unescapedVerdict: 'refuse', guarded: 'as-written' },
+  { name: 'one slash written and the other as a reference', written: '/&#x2F;elsewhere.example/x', unescapedHref: '//elsewhere.example/x', unescapedStructure: 'intact', unescapedVerdict: 'refuse', guarded: 'as-written' },
+  { name: 'tab reference between the two slashes', written: '/&#x09;/elsewhere.example/x', unescapedHref: '/\t/elsewhere.example/x', unescapedStructure: 'intact', unescapedVerdict: 'refuse', guarded: 'as-written' },
+
+  // --- Character references completing a scheme that is not allowed ---
+  { name: 'script scheme with a named reference for its colon', written: 'javascript&colon;void(0)', unescapedHref: 'javascript:void(0)', unescapedStructure: 'intact', unescapedVerdict: 'refuse', guarded: 'as-written' },
+  { name: 'script scheme with a hexadecimal reference for its colon', written: 'javascript&#x3A;void(0)', unescapedHref: 'javascript:void(0)', unescapedStructure: 'intact', unescapedVerdict: 'refuse', guarded: 'as-written' },
+  { name: 'script scheme with a decimal reference for its colon and no semicolon', written: 'javascript&#58void(0)', unescapedHref: 'javascript:void(0)', unescapedStructure: 'intact', unescapedVerdict: 'refuse', guarded: 'as-written' },
+  { name: 'script scheme with its first letter as a reference', written: '&#106;avascript:void(0)', unescapedHref: 'javascript:void(0)', unescapedStructure: 'intact', unescapedVerdict: 'refuse', guarded: 'as-written' },
+  { name: 'script scheme with its first letter as a reference and no semicolon', written: '&#106avascript:void(0)', unescapedHref: 'javascript:void(0)', unescapedStructure: 'intact', unescapedVerdict: 'refuse', guarded: 'as-written' },
+  { name: 'named tab reference inside the script scheme name', written: 'java&Tab;script:void(0)', unescapedHref: 'java\tscript:void(0)', unescapedStructure: 'intact', unescapedVerdict: 'refuse', guarded: 'as-written' },
+  { name: 'named line feed reference inside the script scheme name', written: 'java&NewLine;script:void(0)', unescapedHref: 'java\nscript:void(0)', unescapedStructure: 'intact', unescapedVerdict: 'refuse', guarded: 'as-written' },
+  { name: 'reference to U+0001 before the script scheme', written: '&#x01;javascript:void(0)', unescapedHref: `${U0001}javascript:void(0)`, unescapedStructure: 'intact', unescapedVerdict: 'refuse', guarded: 'as-written' },
+  { name: 'data scheme with a named reference for its colon', written: 'data&colon;text/plain,x', unescapedHref: 'data:text/plain,x', unescapedStructure: 'intact', unescapedVerdict: 'refuse', guarded: 'as-written' },
+
+  // --- Near misses: references that decode to something harmless, or that do
+  //     not decode at all ---
+  { name: 'query separator written as a reference', written: 'callsign.html?c=M7TEE&amp;view=history', unescapedHref: 'callsign.html?c=M7TEE&view=history', unescapedStructure: 'intact', unescapedVerdict: 'allow', guarded: 'as-written' },
+  { name: 'slash references whose ampersands are themselves references', written: '&amp;#x2F;&amp;#x2F;elsewhere.example/x', unescapedHref: '&#x2F;&#x2F;elsewhere.example/x', unescapedStructure: 'intact', unescapedVerdict: 'allow', guarded: 'as-written' },
+  { name: 'legacy named reference followed by an equals sign', written: 'search.html?a=1&copy=2', unescapedHref: 'search.html?a=1&copy=2', unescapedStructure: 'intact', unescapedVerdict: 'allow', guarded: 'as-written' },
+  { name: 'legacy named reference closed by a semicolon', written: 'search.html?a=1&copy;=2', unescapedHref: `search.html?a=1${COPYRIGHT_SIGN}=2`, unescapedStructure: 'intact', unescapedVerdict: 'allow', guarded: 'as-written' },
+  { name: 'named colon reference without its semicolon', written: 'javascript&colonvoid(0)', unescapedHref: 'javascript&colonvoid(0)', unescapedStructure: 'intact', unescapedVerdict: 'allow', guarded: 'as-written' },
+  { name: 'allowed https value containing an apostrophe', written: 'https://elsewhere.example/o\'brien', unescapedHref: 'https://elsewhere.example/o\'brien', unescapedStructure: 'intact', unescapedVerdict: 'allow', guarded: 'as-written' },
+  { name: 'allowed https value containing angle brackets', written: 'https://elsewhere.example/x?q=<b>', unescapedHref: 'https://elsewhere.example/x?q=<b>', unescapedStructure: 'intact', unescapedVerdict: 'allow', guarded: 'as-written' },
+
+  // --- A double quote ending the attribute early. The href left behind is an
+  //     allowed one; the harm is in what the rest of the text becomes ---
+  { name: 'allowed https value, then a double quote and an event-handler attribute', written: 'https://elsewhere.example/x" onmouseover="void(0)', unescapedHref: 'https://elsewhere.example/x', unescapedStructure: 'broken-out', unescapedVerdict: 'allow', guarded: 'as-written' },
+  { name: 'allowed https value, then a double quote and a style attribute', written: 'https://elsewhere.example/x" style="position:fixed;inset:0', unescapedHref: 'https://elsewhere.example/x', unescapedStructure: 'broken-out', unescapedVerdict: 'allow', guarded: 'as-written' },
+  { name: 'allowed https value, then a double quote, an angle bracket, and a second link', written: 'https://elsewhere.example/x">link</a><a href="//elsewhere.example/y', unescapedHref: 'https://elsewhere.example/x', unescapedStructure: 'broken-out', unescapedVerdict: 'allow', guarded: 'as-written' },
+  { name: 'same-site path, then a double quote and an event-handler attribute', written: 'callsign.html" onfocus="void(0)" autofocus="', unescapedHref: 'callsign.html', unescapedStructure: 'broken-out', unescapedVerdict: 'allow', guarded: 'as-written' },
+
+  // --- Characters markup cannot carry unchanged ---
+  { name: 'allowed https value with a carriage return in its path', written: `https://elsewhere.example/a${CARRIAGE_RETURN}b`, unescapedHref: 'https://elsewhere.example/a\nb', unescapedStructure: 'intact', unescapedVerdict: 'allow', guarded: 'inert' },
+  { name: 'allowed https value with a NUL in its path', written: `https://elsewhere.example/a${NUL}b`, unescapedHref: `https://elsewhere.example/a${REPLACEMENT_CHARACTER}b`, unescapedStructure: 'intact', unescapedVerdict: 'allow', guarded: 'inert' },
 ];

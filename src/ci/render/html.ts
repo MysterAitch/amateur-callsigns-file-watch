@@ -3,9 +3,6 @@
  * the repository URL, HTML escaping, and the leave-the-site external-link
  * affordance. Kept dependency-free so any sibling render module can import
  * these without a cycle.
- *
- * No behaviour of its own - these are the same helpers the dataset-pages build
- * has always emitted, so the generated HTML is byte-for-byte unchanged.
  */
 
 export const REPO_URL = 'https://github.com/MysterAitch/amateur-callsigns-file-watch';
@@ -73,6 +70,35 @@ export function neutraliseDisallowedScheme(url: string): string {
   return passesSchemeAllowlist(url) ? url : '#';
 }
 
+// ---- Writing a link target into markup (issue #1204) ----
+// The text to put between the double quotes of an href or src, for a link
+// target handed over as a URL. The value is judged and then escaped, in that
+// order and in this one place, so that the value the guard judged and the
+// value the browser decodes are the same value.
+//
+// The argument is the URL ITSELF, never markup: a caller must not escape it
+// first. externalLink once took "pre-built (already entity-safe)" text, judged
+// it as given, and wrote it unescaped. Over the markup-spelt half of the
+// link-target corpus that handed the browser a refused target for sixteen of
+// twenty-nine values (two slashes or a script scheme's colon spelt as
+// character references pass a guard that reads them as text and are decoded by
+// the page), and let four more end the attribute with a double quote and add
+// attributes or elements of their own. Escaping after judging removes the
+// difference; escaping text that is already escaped only yields a link that is
+// visibly wrong, never one that was not judged.
+//
+// A carriage return and a NUL are the two characters escapeHtml leaves as
+// themselves that an HTML parser does not: written raw, they are read back as
+// a line feed and U+FFFD. A value holding either would not be published as the
+// value that was judged, so it becomes the inert '#'.
+const CARRIAGE_RETURN = String.fromCharCode(13);
+const NUL = String.fromCharCode(0);
+
+export function linkTargetAttribute(url: string): string {
+  if (url.includes(CARRIAGE_RETURN) || url.includes(NUL)) return '#';
+  return escapeHtml(neutraliseDisallowedScheme(url));
+}
+
 // ---- Shared affordances (issue #310) ----
 // One definition each, reused across sections, so a given kind of link or
 // value looks and behaves the same site-wide. Static, no JS: they emit plain
@@ -87,11 +113,7 @@ export function neutraliseDisallowedScheme(url: string): string {
 // generalises the one-off series-nav ↗ into a single reusable convention.
 export function externalLink(href: string, text: string, options: { escapeText?: boolean } = {}): string {
   const label = options.escapeText === false ? text : escapeHtml(text);
-  // The href is neutralised through the scheme allowlist (issue #969): callers
-  // pass pre-built (already entity-safe) hrefs, so it is not re-escaped here,
-  // but a hostile scheme reaching this shared external-link affordance is
-  // defanged to '#' rather than emitted.
-  return `<a href="${neutraliseDisallowedScheme(href)}" target="_blank" rel="noopener">${label} <span class="ext-marker" aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span></a>`;
+  return `<a href="${linkTargetAttribute(href)}" target="_blank" rel="noopener">${label} <span class="ext-marker" aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span></a>`;
 }
 
 // A deep link into the interactive Explore SQL console (site/explore.js),

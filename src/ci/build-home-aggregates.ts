@@ -29,7 +29,7 @@ import {
   flagAssessable,
   flagRequirementReason,
 } from '../shared/stats.ts';
-import { humanDate, monthYear, humaniseLabel, tableCaption, callsignField, callsignDisplay, prefixSeriesField, absentMarker, notAssessableMarker, escapeHtml } from './site-render.ts';
+import { humanDate, monthYear, humaniseLabel, tableCaption, callsignField, callsignDisplay, prefixSeriesField, absentMarker, notAssessableMarker, escapeHtml, linkTargetAttribute } from './site-render.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
@@ -162,7 +162,7 @@ export function renderFlagsTableHtml(): string {
   // page - the aggregate connects to its provenance in one click.
   const table = tableHtml(
     'Data-quality flag counts for every archived open-data publication, newest first',
-    ['flag', ...datasets.map(d => `<a href="datasets/open-data/${d.key}/index.html">${d.key}</a>`)],
+    ['flag', ...datasets.map(d => `<a href="${linkTargetAttribute(`datasets/open-data/${d.key}/index.html`)}">${d.key}</a>`)],
     [
       ['records', ...datasets.map(d => d.recordCount)],
       ...flagNames.map(flag => [flag, ...datasets.map(d => flagCell(flag, d))]),
@@ -294,7 +294,7 @@ export function renderLatestProfileHtml(): string {
       // Month precision (#551): this headline names ONE publication (the
       // newest), never a list, so there is no disambiguation to earn a full
       // date - the exact key is already the visible link text regardless.
-      ['Publication', `<a href="datasets/open-data/${key}/index.html">${escapeHtml(key)}</a> (${escapeHtml(monthYear(key))})`],
+      ['Publication', `<a href="${linkTargetAttribute(`datasets/open-data/${key}/index.html`)}">${escapeHtml(key)}</a> (${escapeHtml(monthYear(key))})`],
       ['Records', total.toLocaleString('en-GB')],
       ['Non-empty records', `${stats.nonEmptyRecords.toLocaleString('en-GB')} (${sharePct(stats.nonEmptyRecords, total)})`],
       ['Empty records', stats.emptyRecords === 0 ? 'none' : `${stats.emptyRecords.toLocaleString('en-GB')} (${sharePct(stats.emptyRecords, total)})`],

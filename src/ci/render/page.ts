@@ -12,7 +12,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { escapeHtml, externalLink, REPO_URL } from './html.ts';
+import { escapeHtml, externalLink, linkTargetAttribute, REPO_URL } from './html.ts';
 import { humanDate } from './format.ts';
 
 // This module lives one level below src/ci; the repo root is three parents up.
@@ -238,10 +238,11 @@ export function navHtml(depthToRoot: number, currentNav?: string): string {
 
 // A breadcrumb trail above the H1 on deep pages (e.g. entry pages), telling
 // the visitor where they are within the site's hierarchy. Ancestors link;
-// the final crumb (the current page) is plain, marked aria-current.
+// the final crumb (the current page) is plain, marked aria-current. Each href
+// is the URL itself, not markup (see linkTargetAttribute).
 export function breadcrumbHtml(crumbs: [label: string, href: string | undefined][]): string {
   const parts = crumbs.map(([label, href]) =>
-    href === undefined ? `<span aria-current="page">${escapeHtml(label)}</span>` : `<a href="${href}">${escapeHtml(label)}</a>`);
+    href === undefined ? `<span aria-current="page">${escapeHtml(label)}</span>` : `<a href="${linkTargetAttribute(href)}">${escapeHtml(label)}</a>`);
   return `<nav class="breadcrumb" aria-label="Breadcrumb">${parts.join(' › ')}</nav>`;
 }
 
@@ -262,7 +263,7 @@ function footerHtml(metaJsonHref?: string, sourcePath?: string): string {
     sourceLink = ` ${externalLink(href, text)}.`;
   }
   const lead = isEntry
-    ? `Derived from the committed archive; provenance and integrity hashes live in this entry's <a href="${metaJsonHref}"><code>meta.json</code></a>.`
+    ? `Derived from the committed archive; provenance and integrity hashes live in this entry's <a href="${linkTargetAttribute(metaJsonHref)}"><code>meta.json</code></a>.`
     : 'Generated from the committed archive.';
   // A <footer> landmark, not a bare <p><small>, so every generated page - entry
   // or otherwise - exposes the same single contentinfo region (#650).

@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { JSDOM } from 'jsdom';
+import { parseFragment } from 'parse5';
 import {
   ALLOWED_BY_TRIM_FIRST_CHECK_AND_NOW_REFUSED,
   LINK_TARGET_BASE,
   LINK_TARGET_CORPUS,
+  MARKUP_SPELT_CORPUS,
   trimFirstCheck,
   type LinkTargetOutcome,
 } from './link-target-corpus.ts';
@@ -91,6 +93,93 @@ describe('link-target corpus - recorded answers against two URL parsers', { tags
     const source = readFileSync(new URL('./link-target-corpus.ts', import.meta.url), 'utf8');
     expect(source.length).toBeGreaterThan(0);
     expect(source.match(/[\u0000-\u0009\u000B\u000C\u000E-\u001F\u00A0\u2028\uFEFF]/g)).toBeNull();
+  });
+});
+
+// What an HTML parser makes of `<a href="WRITTEN">link</a>`: the href the
+// first anchor holds, and whether the markup is still that one anchor with
+// href alone and the link text as its only content.
+interface ParsedUnescaped {
+  href: string | null;
+  structure: 'intact' | 'broken-out';
+}
+
+function unescapedMarkup(written: string): string {
+  return `<a href="${written}">link</a>`;
+}
+
+function parsedByJsdom(written: string): ParsedUnescaped {
+  const body = new JSDOM(`<!doctype html><body>${unescapedMarkup(written)}</body>`).window.document.body;
+  const anchor = body.querySelector('a');
+  const intact = anchor !== null
+    && body.childNodes.length === 1
+    && body.firstChild === anchor
+    && anchor.getAttributeNames().join(',') === 'href'
+    && anchor.childNodes.length === 1
+    && anchor.textContent === 'link';
+  return { href: anchor?.getAttribute('href') ?? null, structure: intact ? 'intact' : 'broken-out' };
+}
+
+interface Parse5Node {
+  nodeName: string;
+  value?: string;
+  attrs?: { name: string; value: string }[];
+  childNodes?: Parse5Node[];
+}
+
+function parsedByParse5(written: string): ParsedUnescaped {
+  const top = (parseFragment(unescapedMarkup(written)) as unknown as Parse5Node).childNodes ?? [];
+  const anchor = top.find(node => node.nodeName === 'a');
+  const attrs = anchor?.attrs ?? [];
+  const children = anchor?.childNodes ?? [];
+  const intact = anchor !== undefined
+    && top.length === 1
+    && attrs.map(attr => attr.name).join(',') === 'href'
+    && children.length === 1
+    && children[0].nodeName === '#text'
+    && children[0].value === 'link';
+  return { href: attrs.find(attr => attr.name === 'href')?.value ?? null, structure: intact ? 'intact' : 'broken-out' };
+}
+
+describe('markup-spelt corpus - recorded answers against two HTML parsers', { tags: ['unit'] }, () => {
+  for (const entry of MARKUP_SPELT_CORPUS) {
+    it(`MarkupSpeltCorpus_RecordedUnescapedReading_MatchesJsdom [${entry.name}]`, () => {
+      expect(parsedByJsdom(entry.written)).toEqual({ href: entry.unescapedHref, structure: entry.unescapedStructure });
+    });
+
+    it(`MarkupSpeltCorpus_RecordedUnescapedReading_MatchesParse5 [${entry.name}]`, () => {
+      expect(parsedByParse5(entry.written)).toEqual({ href: entry.unescapedHref, structure: entry.unescapedStructure });
+    });
+
+    it(`MarkupSpeltCorpus_RecordedUnescapedVerdict_MatchesWhereTheUrlParserTakesTheDecodedValue [${entry.name}]`, () => {
+      const harmless = ['same-site', 'named-allowed'].includes(outcomeByParsing(entry.unescapedHref));
+      expect(harmless ? 'allow' : 'refuse').toBe(entry.unescapedVerdict);
+    });
+  }
+
+  it('MarkupSpeltCorpus_EveryEntryWrittenAsGiven_IsHarmlessAsAUrlInItsOwnRight', () => {
+    // The property that makes these entries a trap: a guard shown the text as
+    // written has nothing to refuse, so only the decoded reading can tell.
+    const harmful = MARKUP_SPELT_CORPUS
+      .filter(entry => !['same-site', 'named-allowed'].includes(outcomeByParsing(entry.written)))
+      .map(entry => entry.name);
+    expect(MARKUP_SPELT_CORPUS.length).toBeGreaterThan(0);
+    expect(harmful).toEqual([]);
+  });
+
+  it('MarkupSpeltCorpus_AcrossItsEntries_HoldsEveryKindOfUnescapedReading', () => {
+    const held = new Set(MARKUP_SPELT_CORPUS.map(entry => `${entry.unescapedStructure}/${entry.unescapedVerdict}/${entry.guarded}`));
+    expect([...held].sort()).toEqual([
+      'broken-out/allow/as-written',
+      'intact/allow/as-written',
+      'intact/allow/inert',
+      'intact/refuse/as-written',
+    ]);
+  });
+
+  it('MarkupSpeltCorpus_EntryNames_AreUnique', () => {
+    const names = MARKUP_SPELT_CORPUS.map(entry => entry.name);
+    expect(new Set(names).size).toBe(names.length);
   });
 });
 
