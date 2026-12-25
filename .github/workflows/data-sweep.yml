@@ -165,6 +165,27 @@ jobs:
               esac
             done <<< "$changed"
 
+            # A kept publication: a file the fetch host downloaded and could
+            # not process, pushed whole on a branch of its own so that it is
+            # not only on the host. It is not a publication and is never
+            # merged, so its pull request says so in place of a publication's
+            # steps: given those, it told its reader to commit the reports,
+            # merge, and publish. The name is the branch's to choose, so the
+            # branch is described this way only where every path it changes
+            # is that one kept publication's own folder. Being outside the
+            # allowlist above is still what keeps it from auto-merge.
+            kept=false
+            kept_name="${branch#data/kept-}"
+            if [ "$kept_name" != "$branch" ] && [[ "$kept_name" =~ ^[0-9a-f]{12}$ ]] && [ -n "$changed" ]; then
+              kept=true
+              while IFS= read -r p; do
+                case "$p" in
+                  "kept-publications/$kept_name/"*) ;;
+                  *) kept=false ;;
+                esac
+              done <<< "$changed"
+            fi
+
             # The judgement above is repeated on EVERY sweep, for a pull
             # request already set up as much as for a new one. It used to be
             # made once: after auto-merge was enabled, a later sweep saw
@@ -273,6 +294,47 @@ jobs:
               echo "::warning::$pr_url is open but was never set up; finishing it now."
             fi
 
+            if [ -z "$pr_url" ] && [ "$kept" = true ]; then
+              # A draft, which cannot merge. The reason is the host's own
+              # words from its commit, indented so that they are shown as
+              # written and not read as formatting.
+              why_kept="$(git log -1 --format=%b "$ref" | while IFS= read -r l; do printf '    %s\n' "$l"; done)"
+              title="Do not merge: a publication kept and not processed ($kept_name)"
+              body="$(printf '%s\n' \
+                "This branch (\`$branch\`) holds a file Ofcom published that the mirror could not process, exactly as it was downloaded: \`kept-publications/$kept_name/raw.csv\`, with \`refusal.json\` beside it giving its sha256 and the reason. It was opened by the scheduled data sweep. Nothing was archived, and the site is unchanged." \
+                "" \
+                "## Do not merge this" \
+                "" \
+                "It is where the file is kept, not a publication. Merging it would put an unprocessed file on main and add nothing to the archive or the site. It is a draft so that it cannot merge." \
+                "" \
+                "## Why it was kept" \
+                "" \
+                "The mirror could not determine which column holds the callsigns, and does not guess. In its own words:" \
+                "" \
+                "$why_kept" \
+                "" \
+                "## What to do" \
+                "" \
+                "1. Look at the header and a few rows of the kept file." \
+                "2. **Change the processing rules** to fit it, in a pull request of their own. Once that merges, the fetch host downloads the file again and judges it by the new rules; nothing more is needed here." \
+                "3. When the publication is on main, close this pull request without merging and delete its branch." \
+                "" \
+                "The full steps: [A publication was kept and not processed](https://github.com/$GITHUB_REPOSITORY/blob/main/README.md#a-publication-was-kept-and-not-processed).")"
+              if pr_url="$(gh pr create --draft --head "$branch" --base main \
+                --title "$title" \
+                --body "$body")"; then
+                echo "Opened $pr_url"
+              else
+                pr_url="$(gh pr list --head "$branch" --state open \
+                  --json url,isCrossRepository,headRefOid --jq "$own_pr"' | .url')"
+                if [ -z "$pr_url" ]; then
+                  echo "::error::Could not open a pull request for $branch."
+                  exit 1
+                fi
+                echo "::warning::Creating the pull request for $branch reported a failure, but $pr_url exists; continuing with it."
+              fi
+            fi
+
             if [ -z "$pr_url" ]; then
               title="$(git log -1 --format=%s "$ref")"
               # The body lists every step a publication still needs from a
@@ -348,6 +410,8 @@ jobs:
                 digest_number="${digest_url##*/}"
               fi
               gh issue comment "$digest_number" --body "$(date -u +%Y-%m-%dT%H:%M:%SZ) - $pr_url (\`$branch\`) - data-only diff, auto-merge enabled (merges once required checks are green)."
+            elif [ "$kept" = true ]; then
+              gh pr comment "$pr_url" --body "Do not merge this pull request. It holds a publication that was kept and not processed. It needs a person: what to do is in its description."
             else
               gh pr comment "$pr_url" --body "Diff touches non-data paths - auto-merge NOT enabled. This needs human review."
             fi

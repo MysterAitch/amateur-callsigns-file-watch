@@ -390,6 +390,93 @@ describe.skipIf(!RUNS_HERE)('data sweep step, executed', { tags: ['unit'] }, () 
     expect(calls()).toEqual(['pr list', 'pr create', 'pr comment']);
   });
 
+  // A publication the fetch host kept and did not process arrives on a data
+  // branch that adds its two kept files and nothing else (sendKeptPublication
+  // in scheduled-run.ts). It must reach a person and must never merge by
+  // itself: that its path is outside the allowlist is the whole of what stops
+  // it.
+  function pushKeptBranch(...alsoChanging: string[]): void {
+    const kept = path.join(host, 'kept-publications', 'abababababab');
+    fs.mkdirSync(kept, { recursive: true });
+    fs.writeFileSync(path.join(kept, 'raw.csv'), 'a refused publication\r\n');
+    fs.writeFileSync(path.join(kept, 'refusal.json'), '{}\n');
+    for (const file of alsoChanging) {
+      fs.mkdirSync(path.dirname(path.join(host, file)), { recursive: true });
+      fs.writeFileSync(path.join(host, file), 'something else\n');
+    }
+    git(host, 'add', '-A');
+    git(host, 'commit', '-m', 'Keep a publication that was not processed (sha256 abab)', '-m', '2 columns hold values shaped like callsigns');
+    git(host, 'push', 'origin', 'HEAD:refs/heads/data/kept-abababababab');
+    gh.setTip(git(host, 'rev-parse', 'HEAD'));
+  }
+
+  it('DataBranch_WhenItHoldsOnlyAKeptPublication_IsOpenedForReviewAndNeverAutoMerged', () => {
+    pushKeptBranch();
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(0);
+    expect(calls()).toEqual(['pr list', 'pr create', 'pr comment']);
+    expect(callLines().some((line) => line.startsWith('pr merge'))).toBe(false);
+  });
+
+  it('DataBranch_WhenItHoldsOnlyAKeptPublication_IsOpenedAsADraftThatSaysWhatItIsAndNotToMergeIt', () => {
+    // Given a publication's own text, this pull request told its reader to
+    // commit the reports, then merge and publish - for a file that was never
+    // processed, and beside a README that says not to merge it.
+    pushKeptBranch();
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(0);
+    const created = callLines().find((line) => line.startsWith('pr create')) ?? '';
+    expect(created).toContain('--draft');
+    expect(created).toContain('--title Do not merge: a publication kept and not processed (abababababab)');
+    for (const said of [
+      'a file Ofcom published that the mirror could not process',
+      '## Do not merge this',
+      'kept-publications/abababababab/raw.csv',
+      '## Why it was kept',
+      '2 columns hold values shaped like callsigns',
+      '## What to do',
+      'Change the processing rules',
+      'close this pull request without merging',
+      '#a-publication-was-kept-and-not-processed',
+    ]) expect(created, said).toContain(said);
+    // None of a publication's steps: there is nothing here to merge or publish.
+    for (const unsaid of ['Automated data publication', 'regenerated-goldens', 'npm run dataset:status', 'After it merges', 'Publish the site']) {
+      expect(created, unsaid).not.toContain(unsaid);
+    }
+    const comment = callLines().find((line) => line.startsWith('pr comment')) ?? '';
+    expect(comment).toContain('Do not merge');
+  });
+
+  it('DataBranch_WhenItHoldsOnlyAKeptPublication_IsLeftAsItIsByTheNextSweep', () => {
+    // As the first sweep leaves it: open, with the sweep's comment on it.
+    pushKeptBranch();
+    openPullRequest({ comments: ['Do not merge this pull request.'] });
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(0);
+    expect(calls()).toEqual(['pr list']);
+  });
+
+  it('DataBranch_WhenNamedAsKeptButChangingOtherPaths_IsNotGivenTheKeptTextAndIsHeldForReview', () => {
+    // The name is the branch's to choose. Only a branch whose every change is
+    // under kept-publications/ is described as a kept publication.
+    pushKeptBranch('src/smuggled.ts');
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(0);
+    const created = callLines().find((line) => line.startsWith('pr create')) ?? '';
+    expect(created).not.toContain('a publication kept and not processed (abababababab)');
+    expect(created).not.toContain('--draft');
+    expect(callLines().some((line) => line.startsWith('pr merge'))).toBe(false);
+    expect(callLines().find((line) => line.startsWith('pr comment')) ?? '').toContain('needs human review');
+  });
+
   it('DataBranch_WhenAutoMergeCannotBeWithdrawn_IsMadeADraftSoItCannotMergeAndTheJobFails', () => {
     pushDataBranch('2026-07-06', 'src/smuggled.ts');
     openPullRequest({ autoMerge: true, assignees: ['the-owner'] });

@@ -134,6 +134,12 @@ export const ALERTS = {
     priority: 'high',
     link: readme('ofcom-changed-its-file-silently'),
   },
+  'publication-kept': {
+    title: 'Publication kept, not processed',
+    priority: 'high',
+    link: readme('a-publication-was-kept-and-not-processed'),
+    button: ['Pull requests', PULL_REQUESTS],
+  },
 } as const satisfies Record<string, AlertEntry>;
 
 export type AlertKind = keyof typeof ALERTS;
@@ -713,7 +719,19 @@ export interface NewData {
   archiveKey: string;
   ofcomDate?: string;
   records: number;
-  changes?: { since: string; added: number; removed: number; changed: number; examplesAdded: readonly string[] };
+  // `changed` counts records with a value altered in a column both publications
+  // have. `columns` is given where the publication's columns are not the
+  // previous one's: how many it gained and lost, and how many records differ in
+  // that alone. Counts only - a column name is the publisher's text, and nothing
+  // here needs to show it.
+  changes?: {
+    since: string; added: number; removed: number; changed: number; examplesAdded: readonly string[];
+    columns?: { gained: number; lost: number; recordsDifferingOnlyInThat: number };
+  };
+  // True where intake recognised no column title and found the callsign column
+  // by its values (callsign-column.ts): the publication's shape is new, and
+  // the figures rest on that reading.
+  callsignColumnFoundByValues?: boolean;
 }
 
 // What has to be done about a publication that is not on GitHub.
@@ -789,9 +807,23 @@ export function newDataAlert(context: AlertContext, data: NewData, conflicts: bo
 function newDataLines(data: NewData): string[] {
   const count = (n: number): string => n.toLocaleString('en-GB');
   const lines = [`Ofcom published new callsign data${data.ofcomDate === undefined ? '' : `, which it dates ${quoted(data.ofcomDate, 40)}`}: ${count(data.records)} records.`];
+  if (data.callsignColumnFoundByValues === true) {
+    lines.push('No column title was recognised: the callsign column was found by its values. Look that the figures are sensible.');
+  }
   if (data.changes !== undefined) {
-    const { since, added, removed, changed, examplesAdded } = data.changes;
+    const { since, added, removed, changed, examplesAdded, columns } = data.changes;
     lines.push(`Since ${quoted(since, 40)}: ${count(added)} added, ${count(removed)} removed, ${count(changed)} changed.`);
+    // A new column changes every record. Folded into "changed" it once made a
+    // publication read as 158,054 changed records where 6,259 had a value
+    // altered, so the two are said apart.
+    if (columns !== undefined) {
+      const moved = [
+        ...(columns.gained > 0 ? [`gained ${plural(columns.gained, 'column')}`] : []),
+        ...(columns.lost > 0 ? [`lost ${plural(columns.lost, 'column')}`] : []),
+      ].join(' and ');
+      const only = columns.recordsDifferingOnlyInThat;
+      lines.push(`The file ${moved}: ${count(only)} more ${only === 1 ? 'record differs' : 'records differ'} only in that.`);
+    }
     if (examplesAdded.length > 0) {
       lines.push(`Added, for example: ${examplesAdded.slice(0, 3).map((callsign) => quoted(callsign, 20)).join(', ')}.`);
     }
@@ -808,6 +840,35 @@ export function changedSilentlyAlert(context: AlertContext, version: string | un
     ],
     effect: 'The changed file was not kept. The archive and the site still hold the last good data.',
     action: ['Compare the two within the week: the mirror does not take the new file until the version changes.'],
+  });
+}
+
+// A publication intake refused: kept whole, and not processed. Written from
+// the reason alone, never from intake's own detail or the file's header, which
+// are the publisher's text; those are in the log and beside the kept file.
+export function publicationKeptAlert(
+  context: AlertContext,
+  kept: { reason: 'none' | 'several'; sent: boolean; keptAt: Date | null; repeating: boolean },
+): Alert {
+  return write('publication-kept', context, {
+    priority: kept.repeating ? 'default' : 'high',
+    happened: [
+      'Ofcom published a file that was kept and not processed.',
+      kept.reason === 'several'
+        ? 'More than one of its columns could be the callsign column, and nothing says which.'
+        : 'No callsign column could be determined in it.',
+      kept.sent
+        ? 'The file is whole on GitHub, on a branch of its own, and on the host.'
+        : 'The file is whole on the host only: sending it to GitHub failed, and is tried again.',
+    ],
+    effect: 'The archive and the site still hold the last good data.',
+    action: [
+      'Look within the week: new processing rules are needed for this file.',
+      kept.repeating
+        ? 'This repeats daily until a publication is processed.'
+        : 'It is not downloaded again until the file or the rules change.',
+    ],
+    since: kept.keptAt === null ? undefined : `Kept ${alertTime(kept.keptAt)}.`,
   });
 }
 

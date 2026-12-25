@@ -167,6 +167,13 @@ describe('archiveKeyForDate', { tags: ['unit'] }, () => {
   });
 });
 
+// Stands in for a source family's callsign-column lookup: the comparison is
+// handed one rather than knowing any publisher's header names. It matches
+// through a leading byte-order mark and returns the header as the file has it.
+const BOM = '\uFEFF';
+const CALLSIGN_NAMES = new Set(['Callsign', 'Value__c']);
+const byName = { callsignColumnFor: (headers: readonly string[]): string | undefined => headers.find(h => CALLSIGN_NAMES.has(h.replace(BOM, ''))) };
+
 describe('buildDiffSummary', { tags: ['unit'] }, () => {
   const currentRecords = [
     { Callsign: 'M0AAA', Product: 'A', Status: 'Active' },
@@ -175,7 +182,7 @@ describe('buildDiffSummary', { tags: ['unit'] }, () => {
   ];
 
   it('BuildDiff_WhenNoPreviousArchiveExists_ReturnsCountOnlySummary', () => {
-    const diff = buildDiffSummary(currentRecords, null, undefined);
+    const diff = buildDiffSummary(currentRecords, null, undefined, byName);
     expect(diff.currentRecordCount).toBe(3);
     expect(diff.previousRecordCount).toBeUndefined();
     expect(diff.added).toBeUndefined();
@@ -184,7 +191,7 @@ describe('buildDiffSummary', { tags: ['unit'] }, () => {
   });
 
   it('BuildDiff_WhenIdenticalRecords_ReportsAllUnchanged', () => {
-    const diff = buildDiffSummary(currentRecords, currentRecords, '2025-01-01');
+    const diff = buildDiffSummary(currentRecords, currentRecords, '2025-01-01', byName);
     expect(diff.unchanged).toBe(3);
     expect(diff.fieldChanged).toBe(0);
     expect(diff.added).toBe(0);
@@ -198,7 +205,7 @@ describe('buildDiffSummary', { tags: ['unit'] }, () => {
       { Callsign: 'M0BBB', Product: 'A', Status: 'Suspended' }, // status differs
       { Callsign: 'M0CCC', Product: 'A', Status: 'Active' },
     ];
-    const diff = buildDiffSummary(currentRecords, previous, 'prev');
+    const diff = buildDiffSummary(currentRecords, previous, 'prev', byName);
     expect(diff.unchanged).toBe(2);
     expect(diff.fieldChanged).toBe(1);
     expect(diff.added).toBe(0);
@@ -209,7 +216,7 @@ describe('buildDiffSummary', { tags: ['unit'] }, () => {
     const previous = [
       { Callsign: 'M0AAA', Product: 'A', Status: 'Active' },
     ];
-    const diff = buildDiffSummary(currentRecords, previous, 'prev');
+    const diff = buildDiffSummary(currentRecords, previous, 'prev', byName);
     expect(diff.added).toBe(2);
     expect(diff.removed).toBe(0);
     expect(diff.sampleAdded).toEqual(['M0BBB', 'M0CCC']);
@@ -223,7 +230,7 @@ describe('buildDiffSummary', { tags: ['unit'] }, () => {
       { Callsign: 'M0DDD', Product: 'A', Status: 'Active' }, // gone
       { Callsign: 'M0EEE', Product: 'A', Status: 'Active' }, // gone
     ];
-    const diff = buildDiffSummary(currentRecords, previous, 'prev');
+    const diff = buildDiffSummary(currentRecords, previous, 'prev', byName);
     expect(diff.added).toBe(0);
     expect(diff.removed).toBe(2);
     expect(diff.sampleRemoved).toEqual(['M0DDD', 'M0EEE']);
@@ -240,7 +247,7 @@ describe('buildDiffSummary', { tags: ['unit'] }, () => {
       { Callsign: 'F', Product: 'X', Status: 'Y' },
       { Callsign: 'G', Product: 'X', Status: 'Y' },
     ];
-    const diff = buildDiffSummary(manyAdded, previous, 'prev', 3);
+    const diff = buildDiffSummary(manyAdded, previous, 'prev', { ...byName, sampleSize: 3 });
     expect(diff.added).toBe(7); // total count is accurate
     expect(diff.sampleAdded).toHaveLength(3); // samples are capped
   });
@@ -253,10 +260,246 @@ describe('buildDiffSummary', { tags: ['unit'] }, () => {
       { Callsign: 'M0AAA', Product: 'A', Status: 'Active' },
       { Callsign: 'M0BBB', Product: 'A', Status: 'Active' },
     ];
-    const diff = buildDiffSummary(reordered, currentRecords, 'prev');
+    const diff = buildDiffSummary(reordered, currentRecords, 'prev', byName);
     expect(diff.unchanged).toBe(3);
     expect(diff.added).toBe(0);
     expect(diff.removed).toBe(0);
     expect(diff.fieldChanged).toBe(0);
+  });
+});
+
+// Each scenario is a constructed pair of publications whose answer was decided
+// before the input was written, and is recorded beside it. A callsign present in
+// both publications falls into exactly one of three counts:
+//   unchanged            - same columns, same values
+//   columnSetChangedOnly - the publications' columns differ, and every value
+//                          in the columns both have is the same
+//   fieldChanged         - a value differs in a column both have
+describe('publication comparison when the columns differ', { tags: ['unit'] }, () => {
+  const matched = (diff: ReturnType<typeof buildDiffSummary>): number =>
+    (diff.unchanged ?? 0) + (diff.columnSetChangedOnly ?? 0) + (diff.fieldChanged ?? 0);
+
+  it('PublicationComparison_WhenColumnsAreReordered_EveryRecordIsUnchanged', () => {
+    // Known answer: the same three records, so 3 unchanged and nothing else.
+    // Matching on the first column reported 0 unchanged, 2 added, and 3 removed
+    // here, taking the licence class for the callsign.
+    const previous = [
+      { Callsign: 'G0AAA', Product: 'Full', Status: 'Allocated' },
+      { Callsign: 'G0BBB', Product: 'Full', Status: 'Allocated' },
+      { Callsign: 'G0CCC', Product: 'Club', Status: 'Allocated' },
+    ];
+    const current = previous.map(r => ({ Product: r.Product, Callsign: r.Callsign, Status: r.Status }));
+    const diff = buildDiffSummary(current, previous, 'prev', byName);
+    expect(diff).toMatchObject({ unchanged: 3, columnSetChangedOnly: 0, fieldChanged: 0, added: 0, removed: 0, columnsAdded: [], columnsRemoved: [] });
+    expect(diff.sampleAdded).toBeUndefined();
+    expect(diff.sampleRemoved).toBeUndefined();
+  });
+
+  it('PublicationComparison_WhenAColumnIsAdded_SeparatesRecordsThatOnlyGainedItFromThoseWhoseValuesChanged', () => {
+    // Known answer, of the four callsigns in both: G0AAA and G0BBB carry the
+    // same values and only gain the column (G0BBB with nothing in it - the
+    // column still exists for that record), G0CCC changes status, and G0DDD
+    // changes licence class. G0EEE is new; G0FFF is gone.
+    const previous = [
+      { Callsign: 'G0AAA', Product: 'Full', Status: 'Allocated' },
+      { Callsign: 'G0BBB', Product: 'Full', Status: 'Available' },
+      { Callsign: 'G0CCC', Product: 'Full', Status: 'Allocated' },
+      { Callsign: 'G0DDD', Product: 'Foundation', Status: 'Allocated' },
+      { Callsign: 'G0FFF', Product: 'Full', Status: 'Allocated' },
+    ];
+    const current = [
+      { Callsign: 'G0AAA', Product: 'Full', Status: 'Allocated', Issued: '01/02/2020' },
+      { Callsign: 'G0BBB', Product: 'Full', Status: 'Available', Issued: '' },
+      { Callsign: 'G0CCC', Product: 'Full', Status: 'Revoked', Issued: '03/04/2021' },
+      { Callsign: 'G0DDD', Product: 'Full', Status: 'Allocated', Issued: '05/06/2022' },
+      { Callsign: 'G0EEE', Product: 'Full', Status: 'Allocated', Issued: '07/08/2023' },
+    ];
+    const diff = buildDiffSummary(current, previous, 'prev', byName);
+    expect(diff).toMatchObject({
+      unchanged: 0, columnSetChangedOnly: 2, fieldChanged: 2, added: 1, removed: 1,
+      columnsAdded: ['Issued'], columnsRemoved: [],
+      sampleAdded: ['G0EEE'], sampleRemoved: ['G0FFF'],
+    });
+    expect(matched(diff)).toBe(4);
+  });
+
+  it('PublicationComparison_WhenAColumnIsRemoved_SeparatesRecordsThatOnlyLostItFromThoseWhoseValuesChanged', () => {
+    // Known answer: G0AAA only loses the column; G0BBB also changes status.
+    const previous = [
+      { Callsign: 'G0AAA', Product: 'Full', Status: 'Allocated', Type: 'Amateur' },
+      { Callsign: 'G0BBB', Product: 'Full', Status: 'Allocated', Type: 'Amateur' },
+    ];
+    const current = [
+      { Callsign: 'G0AAA', Product: 'Full', Status: 'Allocated' },
+      { Callsign: 'G0BBB', Product: 'Full', Status: 'Revoked' },
+    ];
+    const diff = buildDiffSummary(current, previous, 'prev', byName);
+    expect(diff).toMatchObject({ unchanged: 0, columnSetChangedOnly: 1, fieldChanged: 1, added: 0, removed: 0, columnsAdded: [], columnsRemoved: ['Type'] });
+    expect(matched(diff)).toBe(2);
+  });
+
+  it('PublicationComparison_WhenAColumnIsRenamed_ReportsOneRemovedAndOneAddedAndDoesNotCompareAcrossTheRename', () => {
+    // A rename is reported as what the files show: one name gone, one arrived.
+    // Nothing is inferred from the values, so G0BBB's status change under the
+    // renamed column is NOT seen as a value change - that is the stated limit.
+    // Known answer: G0AAA and G0BBB differ only by the column set; G0CCC
+    // changes licence class, a column both have.
+    const previous = [
+      { Callsign: 'G0AAA', Product: 'Full', Status__c: 'Allocated' },
+      { Callsign: 'G0BBB', Product: 'Full', Status__c: 'Allocated' },
+      { Callsign: 'G0CCC', Product: 'Foundation', Status__c: 'Allocated' },
+    ];
+    const current = [
+      { Callsign: 'G0AAA', Product: 'Full', Status: 'Allocated' },
+      { Callsign: 'G0BBB', Product: 'Full', Status: 'Revoked' },
+      { Callsign: 'G0CCC', Product: 'Full', Status: 'Allocated' },
+    ];
+    const diff = buildDiffSummary(current, previous, 'prev', byName);
+    expect(diff).toMatchObject({ unchanged: 0, columnSetChangedOnly: 2, fieldChanged: 1, added: 0, removed: 0, columnsAdded: ['Status'], columnsRemoved: ['Status__c'] });
+  });
+
+  it('PublicationComparison_WhenTheCallsignColumnIsRenamed_StillMatchesRecordsAndReportsTheRename', () => {
+    // The callsign column is found in each publication separately, so records
+    // still pair up. Known answer: both callsigns matched, none added or removed.
+    const previous = [
+      { Value__c: 'G0AAA', Product: 'Full' },
+      { Value__c: 'G0BBB', Product: 'Full' },
+    ];
+    const current = [
+      { Callsign: 'G0AAA', Product: 'Full' },
+      { Callsign: 'G0BBB', Product: 'Foundation' },
+    ];
+    const diff = buildDiffSummary(current, previous, 'prev', byName);
+    expect(diff).toMatchObject({ unchanged: 0, columnSetChangedOnly: 1, fieldChanged: 1, added: 0, removed: 0, columnsAdded: ['Callsign'], columnsRemoved: ['Value__c'] });
+  });
+
+  it('PublicationComparison_WhenOnlyOneFileCarriesAByteOrderMark_DoesNotReadItAsAColumnChange', () => {
+    // A parse that keeps the byte-order mark puts it on the first header. The
+    // real pair this guards: one publication's first header carried the mark
+    // and the next one's did not. Known answer: 2 unchanged, no column change.
+    const previous = [
+      { [`${BOM}Callsign`]: 'G0AAA', Product: 'Full' },
+      { [`${BOM}Callsign`]: 'G0BBB', Product: 'Full' },
+    ];
+    const current = [
+      { Callsign: 'G0AAA', Product: 'Full' },
+      { Callsign: 'G0BBB', Product: 'Full' },
+    ];
+    const diff = buildDiffSummary(current, previous, 'prev', byName);
+    expect(diff).toMatchObject({ unchanged: 2, columnSetChangedOnly: 0, fieldChanged: 0, added: 0, removed: 0, columnsAdded: [], columnsRemoved: [] });
+  });
+
+  it('PublicationComparison_WhenTheMarkedFirstColumnIsNotTheCallsign_StillComparesItsValues', () => {
+    // The mark lands on whichever column comes first. Known answer: the marked
+    // column is the same column as the unmarked one, and G0BBB's value in it
+    // changed.
+    const previous = [
+      { [`${BOM}Product`]: 'Full', Callsign: 'G0AAA' },
+      { [`${BOM}Product`]: 'Full', Callsign: 'G0BBB' },
+    ];
+    const current = [
+      { Callsign: 'G0AAA', Product: 'Full' },
+      { Callsign: 'G0BBB', Product: 'Foundation' },
+    ];
+    const diff = buildDiffSummary(current, previous, 'prev', byName);
+    expect(diff).toMatchObject({ unchanged: 1, columnSetChangedOnly: 0, fieldChanged: 1, added: 0, removed: 0, columnsAdded: [], columnsRemoved: [] });
+  });
+
+  it('PublicationComparison_WhenAValueDiffersOnlyInCaseOrSpacing_CountsItAsChanged', () => {
+    // Values are compared as published. Known answer: both differ.
+    const previous = [
+      { Callsign: 'G0AAA', Product: 'Full' },
+      { Callsign: 'G0BBB', Product: 'Full' },
+    ];
+    const current = [
+      { Callsign: 'G0AAA', Product: 'full' },
+      { Callsign: 'G0BBB', Product: 'Full ' },
+    ];
+    const diff = buildDiffSummary(current, previous, 'prev', byName);
+    expect(diff).toMatchObject({ unchanged: 0, columnSetChangedOnly: 0, fieldChanged: 2 });
+  });
+
+  it('PublicationComparison_WhenACallsignIsListedMoreThanOnce_ComparesAllOfItsRowsAndCountsTheCallsignOnce', () => {
+    // One archived publication lists 213 callsigns twice. Counts are of
+    // callsigns, so they sum to the distinct callsigns, not to the rows.
+    // Known answer:
+    //   G0AAA - the same two rows in the other order            -> unchanged
+    //   G0BBB - two rows before, one of them now                -> changed
+    //   G0CCC - listed once before, twice now with a second row -> changed
+    //   G0DDD - one row, the same                                -> unchanged
+    // Keeping only the last row seen per callsign would call G0BBB unchanged.
+    const previous = [
+      { Callsign: 'G0AAA', Product: 'Full', Status: 'Allocated' },
+      { Callsign: 'G0AAA', Product: 'Club', Status: 'Allocated' },
+      { Callsign: 'G0BBB', Product: 'Foundation', Status: 'Revoked' },
+      { Callsign: 'G0BBB', Product: 'Full', Status: 'Allocated' },
+      { Callsign: 'G0CCC', Product: 'Full', Status: 'Allocated' },
+      { Callsign: 'G0DDD', Product: 'Full', Status: 'Allocated' },
+    ];
+    const current = [
+      { Callsign: 'G0AAA', Product: 'Club', Status: 'Allocated' },
+      { Callsign: 'G0AAA', Product: 'Full', Status: 'Allocated' },
+      { Callsign: 'G0BBB', Product: 'Full', Status: 'Allocated' },
+      { Callsign: 'G0CCC', Product: 'Full', Status: 'Allocated' },
+      { Callsign: 'G0CCC', Product: 'Club', Status: 'Allocated' },
+      { Callsign: 'G0DDD', Product: 'Full', Status: 'Allocated' },
+    ];
+    const diff = buildDiffSummary(current, previous, 'prev', byName);
+    expect(diff).toMatchObject({
+      currentRecordCount: 6, previousRecordCount: 6,
+      unchanged: 2, columnSetChangedOnly: 0, fieldChanged: 2, added: 0, removed: 0,
+    });
+    expect(matched(diff)).toBe(4);
+  });
+
+  it('PublicationComparison_WhenThePreviousPublicationIsEmpty_CountsEveryCallsignAsAddedAndClaimsNothingAboutColumns', () => {
+    // A publication with no records shows no header, so its columns are not
+    // known: nothing is said to have been added or removed.
+    const current = [
+      { Callsign: 'G0AAA', Product: 'Full' },
+      { Callsign: 'G0BBB', Product: 'Full' },
+    ];
+    const diff = buildDiffSummary(current, [], 'prev', byName);
+    expect(diff).toMatchObject({ currentRecordCount: 2, previousRecordCount: 0, unchanged: 0, columnSetChangedOnly: 0, fieldChanged: 0, added: 2, removed: 0 });
+    expect(diff.columnsAdded).toBeUndefined();
+    expect(diff.columnsRemoved).toBeUndefined();
+  });
+
+  it('PublicationComparison_WhenTheCurrentPublicationIsEmpty_CountsEveryCallsignAsRemoved', () => {
+    const previous = [
+      { Callsign: 'G0AAA', Product: 'Full' },
+      { Callsign: 'G0BBB', Product: 'Full' },
+    ];
+    const diff = buildDiffSummary([], previous, 'prev', byName);
+    expect(diff).toMatchObject({ currentRecordCount: 0, previousRecordCount: 2, unchanged: 0, columnSetChangedOnly: 0, fieldChanged: 0, added: 0, removed: 2 });
+    expect(diff.columnsAdded).toBeUndefined();
+  });
+
+  it('PublicationComparison_WhenBothPublicationsAreEmpty_ReportsNothingChanged', () => {
+    const diff = buildDiffSummary([], [], 'prev', byName);
+    expect(diff).toMatchObject({ currentRecordCount: 0, previousRecordCount: 0, unchanged: 0, columnSetChangedOnly: 0, fieldChanged: 0, added: 0, removed: 0 });
+  });
+
+  it('PublicationComparison_WhenTheCurrentPublicationHasNoRecognisedCallsignColumn_RefusesRatherThanMatchingOnTheFirstColumn', () => {
+    // The first column holds the callsigns here, under a name nobody has
+    // recognised: matching on position would look right until it did not.
+    const previous = [{ Callsign: 'G0AAA', Product: 'Full' }];
+    const current = [{ SomethingNew: 'G0AAA', Product: 'Full' }];
+    expect(() => buildDiffSummary(current, previous, 'prev', byName))
+      .toThrow(/no recognised callsign column in the current publication.*SomethingNew, Product/s);
+  });
+
+  it('PublicationComparison_WhenThePreviousPublicationHasNoRecognisedCallsignColumn_RefusesAndNamesIt', () => {
+    const previous = [{ SomethingOld: 'G0AAA', Product: 'Full' }];
+    const current = [{ Callsign: 'G0AAA', Product: 'Full' }];
+    expect(() => buildDiffSummary(current, previous, '2020-01-01', byName))
+      .toThrow(/no recognised callsign column in the previous publication \(2020-01-01\).*SomethingOld, Product/s);
+  });
+
+  it('PublicationComparison_WhenThereIsNoPreviousPublication_DoesNotNeedACallsignColumn', () => {
+    // Nothing is matched, so nothing can be mismatched: a first publication
+    // under an unrecognised header still gets its record count.
+    const diff = buildDiffSummary([{ SomethingNew: 'G0AAA' }], null, undefined, byName);
+    expect(diff).toEqual({ currentRecordCount: 1 });
   });
 });
