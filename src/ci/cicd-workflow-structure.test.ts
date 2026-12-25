@@ -383,6 +383,24 @@ describe('cicd.yaml structure', { tags: ['unit'] }, () => {
     expect(discovery, 'root discovery runs after the site has been uploaded').toBeLessThan(upload);
   });
 
+  it('AssembledSite_IsScannedForRefusedLinkTargets_AfterTheLastStepThatWritesAPageAndBeforeTheUploadOnEveryTrigger', () => {
+    // Issue #1204: the scan reads the tree that is about to be published, so
+    // it has to follow every step that writes or stamps a page, and a page it
+    // refuses must never reach the upload. It is not gated to main: a pull
+    // request has to meet the refusal before it merges.
+    const block = stripComments(jobBlock(workflow(), 'build-site-databases'));
+    const scan = block.indexOf('node src/ci/scan-built-site.ts _site');
+    expect(scan, 'the assembled-site scan step is missing').toBeGreaterThan(-1);
+    const writers = [...block.matchAll(/node src\/ci\/build-[a-z0-9-]+\.ts|cp (?:-al )?(?:site|_site)\S*/g)].map(m => ({ step: m[0], at: m.index }));
+    expect(writers.length, 'no page-writing steps were found to order the scan against').toBeGreaterThan(10);
+    expect(writers.filter(writer => writer.at > scan).map(writer => writer.step), 'steps that write into the site after it was scanned').toEqual([]);
+    const upload = block.indexOf('actions/upload-pages-artifact@');
+    expect(upload, 'the Pages upload step is missing').toBeGreaterThan(-1);
+    expect(scan, 'the site is scanned after it has been uploaded').toBeLessThan(upload);
+    const step = block.slice(block.lastIndexOf('\n      - ', scan), scan);
+    expect(step, 'the scan step is gated to main').not.toContain(MAIN_GATE);
+  });
+
   it('BuildCaches_UseTheTestExcludingClosureHash_NotBareHashFiles', () => {
     // #517: build-cache keys are the test-excluding closure hash, so a test-only
     // change no longer rebuilds the corpus. A regression to `hashFiles(...)` would

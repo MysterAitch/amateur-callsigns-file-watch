@@ -39,7 +39,7 @@ import {
   type Holding,
 } from './build-publisher-pages.ts';
 import { humaniseClassKey } from './dataset-class-overviews.ts';
-import { humanDate, monthYear, dateTimeDisplay, escapeHtml } from './site-render.ts';
+import { humanDate, monthYear, dateTimeDisplay, escapeHtml, linkTargetAttribute } from './site-render.ts';
 import { type EntryStats } from '../shared/stats.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
 
@@ -163,7 +163,7 @@ function mapCell(h: Holding, latestKey: string | undefined): string {
     `data-coverage-affecting="${h.coverageAffecting === true ? 'true' : 'false'}"`,
   ].join(' ');
   const latest = h.key === latestKey ? ' hold-cell--latest' : '';
-  return `<li><a class="hold-cell${latest}" ${dataAttrs} href="${escapeHtml(holdingEntryHref(h))}" aria-label="${escapeHtml(ariaParts.join(' — '))}"><span aria-hidden="true">${escapeHtml(kindLetter(cls))}</span></a></li>`;
+  return `<li><a class="hold-cell${latest}" ${dataAttrs} href="${linkTargetAttribute(holdingEntryHref(h))}" aria-label="${escapeHtml(ariaParts.join(' — '))}"><span aria-hidden="true">${escapeHtml(kindLetter(cls))}</span></a></li>`;
 }
 
 // Render the corpus-wide holdings map for the home page (depth 0 — index.html
