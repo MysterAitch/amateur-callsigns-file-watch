@@ -98,7 +98,9 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 /* ---- the top of a page: its title, a lead line, and the lookup form ---- */
 .head{margin-top:40px}
 .head h1{margin:0;font-size:48px;font-weight:600;line-height:1.1;color:var(--ink)}
-.head h1 .path{color:var(--ink)}
+/* The front page's title is a sentence, so it is held to a measure that breaks
+   it into even lines. */
+.head.hero h1{max-width:640px}
 @media(max-width:560px){.head h1{font-size:28px}}
 .head.hero .lede{margin:24px 0 0;font-size:20px;line-height:1.5;max-width:600px;color:var(--ink)}
 .lookup{margin-top:32px}
