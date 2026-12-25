@@ -198,6 +198,20 @@ describe('intake of a publication whose columns differ from the previous one', {
     await expectKeptAndNothingArchived([PREVIOUS_KEY], 'several');
   });
 
+  it('Intake_WhenTwoColumnsAreBothTitledCallsignBelowABlankFirstLine_KeepsTheBytesAndArchivesNothing', async () => {
+    // The header is the first RECORD, not the first line: blank lines are
+    // skipped when the records are read, so they must be when the header is.
+    stage([
+      '',
+      'Callsign,Callsign,Status',
+      'G0AAA,G0DDD,Allocated',
+      'G0BBB,G0CCC,Allocated',
+      'G0CCC,G0BBB,Allocated',
+      'G0DDD,G0AAA,Allocated',
+    ]);
+    await expectKeptAndNothingArchived([PREVIOUS_KEY], 'several');
+  });
+
   it('Intake_WhenNoColumnHoldsCallsigns_KeepsTheBytesAndArchivesNothing', async () => {
     stage([
       'Callsign_Reference,Status',

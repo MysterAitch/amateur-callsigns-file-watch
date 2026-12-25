@@ -103,8 +103,11 @@ async function processStagedCsv(downloadMetadata: CsvDownloadMetadata | null): P
   // resolveCallsignColumn.
   const headers = Object.keys(records[0]);
   // The header row as published: `headers` has already lost any column whose
-  // name another column repeats.
-  const [publishedHeader = headers] = parse(rawContent, { skip_empty_lines: true, to_line: 1 }) as string[][];
+  // name another column repeats. It is the first RECORD, read as the records
+  // above are, and not the first line: bounded by line, a blank line ahead of
+  // the header gave nothing here, and a title carried by two columns went
+  // unseen.
+  const [publishedHeader = headers] = parse(rawContent, { skip_empty_lines: true, to: 1 }) as string[][];
   let callsignColumn: CallsignColumn;
   try {
     callsignColumn = resolveCallsignColumn(headers, records, publishedHeader);
