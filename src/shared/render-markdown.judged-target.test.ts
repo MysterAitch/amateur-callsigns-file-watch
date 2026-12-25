@@ -104,9 +104,10 @@ describe('markdown renderer - the target judged is the target the browser reads'
 
   it('RenderInline_GivenFortyParagraphsOfAMillionCharactersEachWithItsOwnShortTarget_KeepsNoneOfTheParagraphs', () => {
     // A remembered target is cut from the paragraph it was found in, and a
-    // cut string can keep the whole of what it was cut from alive: 300 such
-    // paragraphs once left 301 MB in use. Forty would leave 40 MB; the store
-    // holding forty copied targets leaves next to nothing.
+    // cut string can keep the whole of what it was cut from alive (the
+    // measurement is beside the store in render-markdown.ts). Forty such
+    // paragraphs kept would be 40 MB; forty copied targets are next to
+    // nothing.
     const kept = heapKeptAfterRenderingInChild({
       entry: 'renderInline',
       filler: 'ordinary words ',

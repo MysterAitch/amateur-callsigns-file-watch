@@ -218,9 +218,9 @@ function firstMatchFinder(pattern: RegExp, text: string): (from: number) => numb
 // How many characters the two link scans below have read, over the life of
 // the process. Nothing in the renderer reads it. It exists so that a test can
 // ask the question a clock answers badly - is the work in proportion to the
-// text? - and get the same answer on every machine: a clock-based test of
-// these scans failed 2 runs in 12 on unchanged code, and passed a scan made
-// quadratic on purpose. Every search either scan makes adds the stretch it
+// text? - and get the same answer on every machine (what the clock got
+// wrong is beside READS_PER_CHARACTER_AT_MOST in the safety corpus, where
+// the bound is set). Every search either scan makes adds the stretch it
 // covered, so a search repeated from each of many starting points shows as a
 // count that outgrows the text. It does not see the patterns of the other
 // passes, the shared guard, or the building of the output.
