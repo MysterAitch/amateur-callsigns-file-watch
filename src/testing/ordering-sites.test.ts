@@ -11,6 +11,10 @@ import { findOrderingSites, programOf, repositoryProgram } from './ordering-site
 // Every read of a row or header by fixed position, and what makes it safe.
 // "Not guarded" marks the ones where a reordered source would be misread.
 const REVIEWED_POSITIONAL_READS: Record<string, { reads: string[]; because: string }> = {
+  'site/v1/timeline-sections.js': {
+    reads: ['cells[0]'],
+    because: 'not a source row: the page reads back the table of figures this same module rendered under the chart, whose first cell it wrote as the year',
+  },
   'src/ci/build-forbidden-section.ts': {
     reads: ["(lines[0] ?? '').split(',', 1)[0]", "line.split(',', 1)[0]"],
     because: 'the first is the check that the first column is `suffix`, and the second runs only after it',
