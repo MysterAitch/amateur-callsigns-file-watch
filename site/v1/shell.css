@@ -4,9 +4,12 @@
    and footer, and the components the pages are built from.
    Loads after tokens.css.
 
-   The type scale has five sizes: 14px for secondary text, 16px
-   for text, 20px for a section heading, 28px for a lead line,
-   and 48px for a page title.
+   The page, header, footer, headings, and lookup form are set on
+   one scale: 14px for secondary text, 16px for text, 20px for a
+   section heading and a lead line, 24px for the lookup's field
+   and button, and 48px for a page title (28px on a narrow
+   screen). The components further down this file still carry
+   their own sizes.
    ============================================================ */
 
 *{box-sizing:border-box}
@@ -286,7 +289,7 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 /* ---- callsign entity affordance ---- */
 .cs{font-family:var(--mono);font-size:.92em;letter-spacing:.03em;color:var(--signal-strong);
   background:var(--signal-tint);border:1px solid var(--signal-dim);border-radius:2px;padding:.02em .34em;text-decoration:none;white-space:nowrap}
-.cs:hover{background:#c7e6ea;color:var(--signal-strong);text-decoration:none}
+.cs:hover{background:var(--line);color:var(--signal-strong);text-decoration:none}
 .cs.nil{color:var(--muted);background:var(--bg-2);border-color:var(--line-2)}
 
 /* ---- fast-answer head / status row (callsign) ---- */
@@ -310,7 +313,7 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .tl:last-child .track{padding-bottom:.1rem}
 .tl .track::before{content:"";position:absolute;left:-.44rem;top:.18rem;width:.72rem;height:.72rem;border-radius:50%;
   background:var(--signal);border:2px solid var(--panel);box-shadow:0 0 0 1px var(--signal-dim)}
-.tl.state .track::before{background:var(--ok);box-shadow:0 0 0 1px #9dcbb2}
+.tl.state .track::before{background:var(--ok);box-shadow:0 0 0 1px var(--line)}
 /* A last-recorded state is not current; see the dial's state terminus. */
 .tl.state[data-currency="last-recorded"] .track::before{background:var(--panel);box-shadow:0 0 0 2px var(--ink-2)}
 .tl.context .track::before{background:var(--panel);box-shadow:0 0 0 1px var(--signal-dim)}
@@ -622,7 +625,7 @@ td.date,.num{font-family:var(--mono);white-space:nowrap;color:var(--ink-2)}
    after the hyphen, leaving the cue's target reaching into "event-" above it. */
 .lbl .ax{white-space:nowrap}
 .term.cue>summary::-webkit-details-marker{display:none}
-.term.cue>summary:hover::before{background:#c7e6ea;border-color:var(--signal)}
+.term.cue>summary:hover::before{background:var(--line);border-color:var(--signal)}
 .term.cue>summary:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
 /* Provenance-chip term (issue #921, B1): the .tb chip itself is the affordance,
    so the summary carries no dashed underline — only a help cursor and a small
@@ -634,7 +637,7 @@ td.date,.num{font-family:var(--mono);white-space:nowrap;color:var(--ink-2)}
 .term.prov-term>summary:focus-visible{outline:2px solid var(--signal);outline-offset:2px;border-radius:2px}
 .term.prov-term .tb{margin-right:0}
 .term.prov-term>summary .tb::after{content:"?";margin-left:.28em;font-weight:700;opacity:.75}
-.term.prov-term>summary:hover .tb{border-color:var(--signal);background:#c7e6ea}
+.term.prov-term>summary:hover .tb{border-color:var(--signal);background:var(--line)}
 
 /* ---- folded disclosure ---- */
 details.fold{margin-top:40px;border-top:1px solid var(--line)}
