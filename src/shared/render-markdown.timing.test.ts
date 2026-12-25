@@ -5,6 +5,7 @@ import { renderInline } from './render-markdown.ts';
 import { renderInChild, timeInChild } from './render-markdown.child-process.ts';
 import {
   DISCLOSURE_TIMING_SHAPES,
+  LINK_TIMING_SHAPES,
   MALFORMED_DISCLOSURE,
   OUTSIDE_THE_DISCLOSURE_SET,
   TIMING_BUDGET,
@@ -74,6 +75,14 @@ describe('markdown renderer - time taken on a sparkline disclosure', { tags: ['u
     expect(outputs, 'the render did not return and was killed').not.toBeNull();
     expect(outputs).toEqual(broken.map(markdown => markdown.replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('&lt;br&gt;', '<br>')));
   });
+});
+
+describe('markdown renderer - time taken on markdown links begun and not finished', { tags: ['unit'] }, () => {
+  for (const shape of assertNonEmpty(LINK_TIMING_SHAPES, 'link timing shapes')) {
+    it(`${shape.entry === 'renderInline' ? 'RenderInline' : 'RenderMarkdown'}_Given${pascal(shape.name)}AtTwoSizes_TakesTimeInProportionToItsLength`, () => {
+      expectProportionateGrowth(shape);
+    });
+  }
 });
 
 // A shape name as the scenario part of a test name.

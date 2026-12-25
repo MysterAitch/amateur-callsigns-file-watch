@@ -424,6 +424,102 @@ export const DISCLOSURE_TIMING_SHAPES: readonly TimingShape[] = [
   },
 ];
 
+// Markdown links begun and not finished. The link pass once looked for a
+// link afresh from every opening bracket, reading on to the end of the text
+// each time it failed.
+export const LINK_TIMING_SHAPES: readonly TimingShape[] = [
+  {
+    name: 'ordinary text dense with file links',
+    entry: 'renderInline',
+    repeats: 400,
+    build: repeats => '[label](two.md) and '.repeat(repeats),
+  },
+  {
+    name: 'a label closed and a target of file names never closed',
+    entry: 'renderInline',
+    repeats: 2000,
+    build: repeats => `[a](${'a.md'.repeat(repeats)}`,
+  },
+  {
+    name: 'many closed labels each with a target never closed',
+    entry: 'renderInline',
+    repeats: 1600,
+    build: repeats => '[a](x'.repeat(repeats),
+  },
+  {
+    name: 'many closed labels each beginning a target of file names never closed',
+    entry: 'renderInline',
+    repeats: 1000,
+    build: repeats => '[a](a.md'.repeat(repeats),
+  },
+  {
+    name: 'many closed labels sharing one closing bracket far away',
+    entry: 'renderInline',
+    repeats: 1600,
+    build: repeats => `${'[a](x'.repeat(repeats)})`,
+  },
+  {
+    name: 'unclosed labels hard-wrapped at 75 columns',
+    entry: 'renderMarkdown',
+    repeats: 107,
+    build: repeats => `[${'a'.repeat(73)}\n`.repeat(repeats),
+  },
+  {
+    name: 'opening brackets and nothing else',
+    entry: 'renderInline',
+    repeats: 8000,
+    build: repeats => '['.repeat(repeats),
+  },
+  {
+    name: 'closed labels with no target',
+    entry: 'renderInline',
+    repeats: 2000,
+    build: repeats => '[a] '.repeat(repeats),
+  },
+];
+
+// Bare addresses that cannot end where an address may. The bare-address pass
+// once looked for an address afresh from every opening bracket in a run, and
+// each attempt read to the end of the run.
+export const ADDRESS_TIMING_SHAPES: readonly TimingShape[] = [
+  {
+    name: 'ordinary text dense with bare addresses',
+    entry: 'renderInline',
+    repeats: 260,
+    build: repeats => 'see http://one.example/a, then '.repeat(repeats),
+  },
+  {
+    name: 'a run of bracketed addresses ending in a code span',
+    entry: 'renderInline',
+    repeats: 900,
+    build: repeats => `${'(http://a'.repeat(repeats)}\`x\``,
+  },
+  {
+    name: 'a run of bracketed addresses ending in a line-break tag',
+    entry: 'renderInline',
+    repeats: 900,
+    build: repeats => `${'(http://a'.repeat(repeats)}<br>`,
+  },
+  {
+    name: 'a run of bracketed addresses ending in a closing bracket and a letter',
+    entry: 'renderInline',
+    repeats: 900,
+    build: repeats => `${'(http://a'.repeat(repeats)})x`,
+  },
+  {
+    name: 'an address followed by a long run of punctuation and a letter',
+    entry: 'renderInline',
+    repeats: 1600,
+    build: repeats => `http://one.example/${'.,;:)'.repeat(repeats)}x`,
+  },
+  {
+    name: 'an address with a long query of ampersands',
+    entry: 'renderInline',
+    repeats: 2000,
+    build: repeats => `http://one.example/?${'a=1&'.repeat(repeats)}`,
+  },
+];
+
 // A short malformed disclosure with its exact output: left as escaped text.
 export const MALFORMED_DISCLOSURE = {
   markdown: `${DISCLOSURE_OPEN}${'a'.repeat(48)}!${DISCLOSURE_CLOSE}`,

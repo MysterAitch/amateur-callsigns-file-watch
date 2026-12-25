@@ -145,30 +145,93 @@ function asTheBrowserReadsIt(escapedTarget: string): string {
 // unusual character in it (issue #1204). The angle brackets and the quote
 // keep out the few live tags the pass-throughs in renderInline put back.
 const TARGET_CHAR = '[^)\\s\\u0000<>"]';
-// Absolute http(s) links, relative ./ ../ paths (sibling-entry links resolve
-// identically from the rendered page's location), in-page #fragment anchors
-// (issue #701 - the heading pass emits matching ids; the crawl fails the
-// build on a dangling one), and bare relative file links with known
-// extensions.
-const MARKDOWN_LINK_RE = new RegExp(
-  `\\[([^\\]]+)\\]\\((https?://${TARGET_CHAR}+|\\.{1,2}/${TARGET_CHAR}*|#${TARGET_CHAR}*|${TARGET_CHAR}+\\.(?:md|html|csv|json|pdf|xlsx|zip)${TARGET_CHAR}*)\\)`,
-  'g',
-);
+const NOT_TARGET_CHAR_RE = /[)\s\u0000<>"]/g;
 // Bare URLs autolink (correspondence tables carry witness URLs as plain
 // text). Trailing sentence punctuation stays outside the link.
 const BARE_ADDRESS_RE = new RegExp(`(^|[\\s(])(https?://${TARGET_CHAR}+?)([.,;:)]*)(?=$|\\s)`, 'g');
 
-interface ProtectedSpan {
-  readonly html: string;
-  readonly holdsAnchor: boolean;
+// ---- Markdown links: [label](target) ----
+// The targets linked: absolute http(s) links, relative ./ ../ paths
+// (sibling-entry links resolve identically from the rendered page's
+// location), in-page #fragment anchors (issue #701 - the heading pass emits
+// matching ids; the crawl fails the build on a dangling one), and bare
+// relative file links with known extensions.
+const TARGET_OPENING_RE = /^(?:https?:\/\/.|\.{1,2}\/|#)/;
+const LONGEST_TARGET_OPENING = 'https://'.length + 1;
+const FILE_EXTENSION_RE = /\.(?:md|html|csv|json|pdf|xlsx|zip)/g;
+
+// The index of the first match of a global pattern at or after a position,
+// or the length of the text where there is none. It remembers its last
+// answer: asked about a position between the last one and the match found
+// from it, the answer is the same match, and the text is not read again.
+// That memory is what keeps the scan below proportionate to the text - the
+// same far-off match is otherwise searched for from every bracket before it.
+function firstMatchFinder(pattern: RegExp, text: string): (from: number) => number {
+  let askedFrom = -1;
+  let found = -1;
+  return (from: number): number => {
+    if (from < askedFrom || from > found) {
+      pattern.lastIndex = from;
+      found = pattern.exec(text)?.index ?? text.length;
+      askedFrom = from;
+    }
+    return found;
+  };
+}
+
+// Replaces each [label](target) with what `link` returns for it, or leaves it
+// as written where `link` returns null. A link begins at the first opening
+// bracket whose label (anything but a closing bracket, at least one
+// character) is closed and followed at once by a bracketed target of one of
+// the forms above.
+//
+// Written as a scan because the pattern it replaces looked for a link afresh
+// from every opening bracket and read on to the end of the text each time it
+// failed: 64,000 opening brackets took 5 seconds, and a thousand labels each
+// beginning an unclosed target of file names did not finish in a minute, in
+// a build with no time limit (issue #1204). Here every bracket before one
+// closing bracket shares that bracket's verdict, and each look-ahead
+// remembers its answer.
+function replaceMarkdownLinks(text: string, link: (target: string, label: string) => string | null): string {
+  const targetEndFrom = firstMatchFinder(NOT_TARGET_CHAR_RE, text);
+  const fileExtensionFrom = firstMatchFinder(FILE_EXTENSION_RE, text);
+  let result = '';
+  let copied = 0;
+  let from = 0;
+  let close = -1;
+  for (;;) {
+    const open = text.indexOf('[', from);
+    if (open === -1) break;
+    if (close <= open) close = text.indexOf(']', open + 1);
+    if (close === -1) break;
+    if (close === open + 1) {
+      // An empty label; the next opening bracket lies beyond this closing one.
+      from = close + 1;
+      continue;
+    }
+    const targetStart = close + 2;
+    const targetEnd = targetEndFrom(targetStart);
+    const isALink = text[close + 1] === '(' && text[targetEnd] === ')'
+      && (TARGET_OPENING_RE.test(text.slice(targetStart, Math.min(targetStart + LONGEST_TARGET_OPENING, targetEnd))) || fileExtensionFrom(targetStart + 1) < targetEnd);
+    if (!isALink) {
+      // No bracket before this closing bracket can begin a link either.
+      from = close + 1;
+      continue;
+    }
+    const whole = text.slice(open, targetEnd + 1);
+    result += text.slice(copied, open) + (link(text.slice(targetStart, targetEnd), text.slice(open + 1, close)) ?? whole);
+    copied = targetEnd + 1;
+    from = copied;
+  }
+  return result + text.slice(copied);
 }
 
 // Inline markup over already-escaped text: code spans first (their content
 // is protected from further markup), then markdown links, bare-URL
 // autolinking, bold, and italic. Every anchor is built by the one function
-// below, from a target that holds no protected span and a label that holds
-// no anchor; a link it will not build is left as the escaped text it was
-// written as, like any other construct the renderer does not recognise.
+// below, from a target that holds no protected span; a link it will not
+// build is left as the escaped text it was written as, like any other
+// construct the renderer does not recognise.
 // Exported for single-line markdown-bearing strings (flag-registry
 // meanings on entry pages rendered their ** and backticks literally).
 export function renderInline(text: string): string {
@@ -188,35 +251,40 @@ export function renderInline(text: string): string {
     // (issue #742) - see SPARKLINE_DETAILS_RE above for the allowlist rationale.
     .replace(SPARKLINE_DETAILS_RE, (_, pairs: string) =>
       `<details><summary>${SPARKLINE_DISCLOSURE_SUMMARY}</summary>${pairs}</details>`);
-  const spans: ProtectedSpan[] = [];
-  const protect = (html: string, holdsAnchor: boolean): string => {
-    spans.push({ html, holdsAnchor });
+  const spans: string[] = [];
+  const protect = (html: string): string => {
+    spans.push(html);
     return `${SENTINEL}${spans.length - 1}${SENTINEL}`;
   };
   // Only this function wrote the marks, so an index with no span behind it
   // means the scheme itself is broken; stopping says so, where carrying on
   // would publish a page with a hole in it.
-  const spanAt = (index: string): ProtectedSpan => {
+  const spanAt = (index: string): string => {
     const span = spans.at(Number(index));
     if (span === undefined) throw new Error(`markdown renderer: protected-span mark ${index} names no span (${spans.length} held)`);
     return span;
   };
   // One pass, no loop: a span is stored with its own marks already restored
   // (see anchorOrNull), so restoring never uncovers another mark.
-  const restore = (marked: string): string => marked.replace(MARK_RE, (_, index: string) => spanAt(index).html);
-  const holdsAnAnchor = (marked: string): boolean => [...marked.matchAll(MARK_RE)].some(mark => spanAt(mark[1]).holdsAnchor);
+  const restore = (marked: string): string => marked.replace(MARK_RE, (_, index: string) => spanAt(index));
   // The only place an anchor is written. null means "not a link": the target
-  // is one the site's shared link-target guard refuses, or the label already
-  // holds an anchor, and an anchor inside an anchor is not something a
-  // browser will keep as written.
+  // is one the site's shared link-target guard refuses.
+  //
+  // The label is not checked for an anchor of its own, because it cannot hold
+  // one: a markdown link's label is cut from text in which the only marks are
+  // code spans (the link pass makes one pass and never reads its own output),
+  // and a bare address is its own label, which like any target holds no mark
+  // at all. A check here could not be made to fire by any input, and so could
+  // not be tested; what would break the rule is a new pass that writes
+  // anchors before these two, and the every-construct-in-every-position test
+  // is what would catch that.
   const anchorOrNull = (escapedTarget: string, label: string): string | null => {
     if (!passesSchemeAllowlist(asTheBrowserReadsIt(escapedTarget))) return null;
-    if (holdsAnAnchor(label)) return null;
-    return protect(`<a href="${escapedTarget}">${restore(label)}</a>`, true);
+    return protect(`<a href="${escapedTarget}">${restore(label)}</a>`);
   };
 
-  let out = escaped.replace(/`([^`]+)`/g, (_, code: string) => protect(`<code>${code}</code>`, false));
-  out = out.replace(MARKDOWN_LINK_RE, (whole: string, label: string, target: string) => anchorOrNull(target, label) ?? whole);
+  let out = escaped.replace(/`([^`]+)`/g, (_, code: string) => protect(`<code>${code}</code>`));
+  out = replaceMarkdownLinks(out, anchorOrNull);
   out = out.replace(BARE_ADDRESS_RE, (whole: string, lead: string, url: string, trail: string) => {
     const anchor = anchorOrNull(url, url);
     return anchor === null ? whole : `${lead}${anchor}${trail}`;
