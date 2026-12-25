@@ -99,6 +99,7 @@ describe('v1 modules - where a link target is assigned', { tags: ['unit'] }, () 
       'el.js: an attribute whose name is not written in the source',
       "files-sections.js: href - fixed text 'how-to-get-the-raw-data.html'",
       "home-sections.js: action - fixed text 'callsign.html'",
+      "shell.js: action - fixed text 'callsign.html'",
       'shell.js: href - through the guard',
       'shell.js: href - through the guard',
     ]);

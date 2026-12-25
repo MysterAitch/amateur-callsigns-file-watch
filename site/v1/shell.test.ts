@@ -50,6 +50,44 @@ describe('v1 shell - the chrome as rendered', { tags: ['ui'] }, () => {
     expect(children.filter(c => c.tagName !== 'A')).toEqual([]);
   });
 
+  it('SiteBar_OnAPageWithNoLookupOfItsOwn_OffersOneThatSendsTheCallsignToTheLookupPage', () => {
+    const bar = renderSiteBar('timeline', FACTS);
+    const forms = [...bar.querySelectorAll('form')];
+    expect(forms).toHaveLength(1);
+    const form = forms[0];
+    expect(form.getAttribute('action')).toBe('callsign.html');
+    expect(form.getAttribute('method')).toBe('get');
+    expect(form.getAttribute('role')).toBe('search');
+    // The lookup page reads the callsign from ?c=, as the front page's form sends it.
+    const inputs = [...form.querySelectorAll('input')];
+    expect(inputs.map(i => i.getAttribute('name'))).toEqual(['c']);
+    expect(form.querySelector('button[type="submit"]')?.textContent).toBe('Look up');
+  });
+
+  it('SiteBar_LookupForm_NamesItsBoxWithAVisibleLabelAndAnIdNoPageFormUses', () => {
+    // The front page and the lookup page each hold a form whose box is #csq.
+    // The header's box must not share that id, or a label would name the wrong one.
+    const form = renderSiteBar('timeline', FACTS).querySelector('form');
+    const input = form?.querySelector('input');
+    const label = form?.querySelector('label');
+    expect(label?.textContent).toBe('Callsign');
+    expect(input?.getAttribute('id')).toBeTruthy();
+    expect(label?.getAttribute('for')).toBe(input?.getAttribute('id'));
+    expect(input?.getAttribute('id')).not.toBe('csq');
+  });
+
+  it('SiteBar_OnTheFrontPageAndOnTheLookupPage_LeavesTheLookupToThePagesOwnForm', () => {
+    expect(renderSiteBar('home', FACTS).querySelector('form')).toBeNull();
+    expect(renderSiteBar('lookup', FACTS).querySelector('form')).toBeNull();
+  });
+
+  it('SiteBar_AsRendered_OffersTheLookupAsAFormAndNotAlsoAsALink', () => {
+    for (const page of ['home', 'lookup', 'timeline']) {
+      const hrefs = [...renderSiteBar(page, FACTS).querySelectorAll('nav a')].map(a => a.getAttribute('href'));
+      expect(hrefs, page).not.toContain('callsign.html');
+    }
+  });
+
   it('SiteBar_AsRendered_CarriesNoIdentityStripBesideTheSiteName', () => {
     const bar = renderSiteBar('timeline', FACTS);
     expect(bar.querySelector('.topbar')).toBeNull();

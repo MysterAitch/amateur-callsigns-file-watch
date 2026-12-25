@@ -56,6 +56,13 @@ export const V1_COPY = {
   // The honest 404 for an address the v1 surface does not serve. Record-scoped:
   // it states that the record is being migrated and this part has not moved
   // yet, and offers only the pages that DO exist. No verdict wording.
+  // The lookup form in the header of every page that has no lookup of its own.
+  barLookup: {
+    name: 'Look up a callsign',
+    label: 'Callsign',
+    button: 'Look up',
+  },
+
   notFound: {
     title: 'This address isn’t part of the site',
     lede: 'The record is being migrated to a new home, and this part of it has not moved here yet. Start from one of the pages that has:',
