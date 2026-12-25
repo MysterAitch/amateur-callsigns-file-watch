@@ -58,7 +58,9 @@ main[tabindex="-1"]:focus{outline:none}
 /* The dated fact in the header — a build-derived fact, never a self-assessed
    freshness claim. Its text template lives in the copy registry. It sits at the
    far end of the header row as secondary text. */
-.chip.asof{margin-left:auto}
+/* Set as running text, not as a row of boxes: as boxes, a narrow screen broke
+   the sentence into three pieces side by side, each wrapping on its own. */
+.chip.asof{display:block;margin-left:auto}
 .chip.asof b{font-weight:400}
 
 /* ---- the pages, as links in the header row ---- */
@@ -68,6 +70,21 @@ nav.journeys a{font-size:16px;white-space:nowrap}
 nav.journeys a.brand{font-weight:600;text-decoration:none}
 nav.journeys a[aria-current="page"]{text-decoration-thickness:2px}
 nav.journeys a.brand[aria-current="page"]{text-decoration:none}
+
+/* The header's lookup: pushed to the far end of the links' row where there is
+   room, and on a row of its own where there is not. */
+.bar-lookup{margin:0 0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.bar-lookup label{font-size:14px;color:var(--muted)}
+.bar-lookup input{width:150px;box-sizing:border-box;padding:10px 12px;font-family:var(--sans);font-size:16px;
+  color:var(--ink);background:var(--panel);border:1px solid var(--ink);border-radius:0;text-transform:uppercase}
+.bar-lookup input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.bar-lookup button{padding:10px 16px;font-family:var(--sans);font-size:16px;font-weight:600;cursor:pointer;white-space:nowrap;
+  color:var(--panel);background:var(--ink);border:1px solid var(--ink);border-radius:0}
+.bar-lookup button:hover{background:var(--muted);border-color:var(--muted)}
+/* Below the width at which the links and the form share a row, the form
+   starts its own row at the left, where a reader's eye returns to. */
+@media(max-width:1279px){.bar-lookup{margin-left:0}}
+@media(max-width:560px){.bar-lookup{flex:1 1 100%}.bar-lookup input{flex:1 1 120px;width:auto;min-width:0}}
 
 /* ---- breadcrumb (depth) ---- */
 /* Breadcrumb, status line, callsign heading and notes can all echo a visitor's

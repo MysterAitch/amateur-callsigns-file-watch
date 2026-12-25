@@ -1951,7 +1951,12 @@ describe('v1 odd-count grids (issue #921, C1)', { tags: ['ui'] }, () => {
     // journey link's href must have a matching route card, and vice versa, so
     // the next journey added to the nav fails this test until its card exists.
     const doc = new DOMParser().parseFromString(fs.readFileSync('site/v1/404.html', 'utf8'), 'text/html');
-    const navHrefs = [...doc.querySelectorAll('nav.journeys a')].map(a => a.getAttribute('href'));
+    // The lookup is in the header as a form, not a link, so its page counts
+    // through the form's target.
+    const navHrefs = [
+      ...[...doc.querySelectorAll('nav.journeys a')].map(a => a.getAttribute('href')),
+      ...[...doc.querySelectorAll('header.sitebar form')].map(f => f.getAttribute('action')),
+    ];
     const cardHrefs = [...doc.querySelectorAll('.modules .mod a')].map(a => a.getAttribute('href'));
     expect(navHrefs.length).toBeGreaterThan(0);
     expect([...cardHrefs].sort()).toEqual([...navHrefs].sort());

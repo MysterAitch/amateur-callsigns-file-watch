@@ -42,13 +42,47 @@ function journeys() {
   return [
     { id: 'home', label: V1_COPY.brand.name, href: 'index.html' },
     { id: 'files', label: j.files, href: 'files.html' },
-    { id: 'lookup', label: j.lookup, href: 'callsign.html' },
     { id: 'onThisDay', label: j.onThisDay, href: 'on-this-day.html' },
     { id: 'timeline', label: j.timeline, href: 'timeline.html' },
     { id: 'raw', label: j.raw, href: 'how-to-get-the-raw-data.html' },
     { id: 'glossary', label: j.glossary, href: 'glossary.html' },
     { id: 'anatomy', label: j.anatomy, href: 'anatomy.html' },
   ];
+}
+
+// The lookup is offered in the header as a form, not as a link to a page that
+// holds a form: one step to an answer from anywhere. The front page and the
+// lookup page each hold a lookup form of their own, so the header leaves it to
+// them; two on one page would be two boxes asking the same question.
+const PAGES_WITH_THEIR_OWN_LOOKUP = ['home', 'lookup'];
+
+// The box's id is the header's own: the pages' forms use `csq`, and a label
+// names one box.
+const BAR_LOOKUP_ID = 'csq-bar';
+
+/** @returns {HTMLElement} */
+function renderBarLookup() {
+  const copy = V1_COPY.barLookup;
+  const form = el('form', { class: 'bar-lookup' });
+  form.setAttribute('role', 'search');
+  form.setAttribute('aria-label', copy.name);
+  form.setAttribute('action', 'callsign.html');
+  form.setAttribute('method', 'get');
+  const label = el('label', null, copy.label);
+  label.setAttribute('for', BAR_LOOKUP_ID);
+  form.appendChild(label);
+  const input = el('input');
+  input.setAttribute('id', BAR_LOOKUP_ID);
+  // The lookup page reads ?c=, as the front page's form sends it.
+  input.setAttribute('name', 'c');
+  input.setAttribute('type', 'text');
+  input.setAttribute('autocomplete', 'off');
+  input.setAttribute('spellcheck', 'false');
+  form.appendChild(input);
+  const go = el('button', null, copy.button);
+  go.setAttribute('type', 'submit');
+  form.appendChild(go);
+  return form;
 }
 
 // ---------------------------------------------------------------------------
@@ -83,6 +117,8 @@ export function renderSiteBar(currentJourney, facts = RECORD_FACTS) {
     nav.appendChild(a);
   }
   wrap.appendChild(nav);
+
+  if (!PAGES_WITH_THEIR_OWN_LOOKUP.includes(currentJourney)) wrap.appendChild(renderBarLookup());
 
   if (facts !== null) {
     wrap.appendChild(chip.renderStatic(facts));

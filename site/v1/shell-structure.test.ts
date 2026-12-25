@@ -140,6 +140,9 @@ function chromeOf(doc: Document, selector: string): string {
   const node = doc.querySelector(selector)?.cloneNode(true) as Element | undefined;
   if (node === undefined) return '(none)';
   node.querySelector('.chip')?.remove();
+  // The header's lookup form is on some pages and not others, by a rule held
+  // in its own test below.
+  node.querySelector('form')?.remove();
   for (const a of node.querySelectorAll('a[aria-current]')) a.removeAttribute('aria-current');
   return (node.outerHTML).replace(/\s+/g, ' ').replace(/> </g, '><');
 }
@@ -164,7 +167,32 @@ describe('v1 shell - the same header and footer on every page', { tags: ['ui'] }
     for (const page of PAGES) {
       const current = [...parse(read(page)).querySelectorAll('header.sitebar a[aria-current="page"]')];
       expect(current.length, page).toBeLessThanOrEqual(1);
-      if (page !== '404.html') expect(current.map((a) => a.getAttribute('href')), page).toEqual([page]);
+      // The not-found page is no page of the header's; the lookup page is
+      // reached through the header's form, not a link.
+      if (page !== '404.html' && page !== 'callsign.html') expect(current.map((a) => a.getAttribute('href')), page).toEqual([page]);
+      if (page === 'callsign.html') expect(current, page).toEqual([]);
+    }
+  });
+
+  it('V1Pages_AsServed_OfferALookupInTheHeaderUnlessThePageHoldsItsOwn', () => {
+    // One lookup a page: the front page and the lookup page hold a form of
+    // their own (its box is #csq), and every other page offers one in the
+    // header. Two on a page would be two boxes asking the same question.
+    const withOwn = PAGES.filter((page) => parse(read(page)).querySelector('main #csq') !== null);
+    expect(withOwn.sort()).toEqual(['callsign.html', 'index.html']);
+    for (const page of PAGES) {
+      const doc = parse(read(page));
+      const forms = [...doc.querySelectorAll('header.sitebar form')];
+      expect(forms.length, page).toBe(withOwn.includes(page) ? 0 : 1);
+      for (const form of forms) {
+        expect(form.getAttribute('action'), page).toBe('callsign.html');
+        expect(form.getAttribute('method'), page).toBe('get');
+        expect([...form.querySelectorAll('input')].map((i) => i.getAttribute('name')), page).toEqual(['c']);
+        const id = form.querySelector('input')?.getAttribute('id');
+        expect(doc.querySelectorAll(`[id="${id}"]`).length, page).toBe(1);
+        expect(form.querySelector('label')?.getAttribute('for'), page).toBe(id);
+      }
+      expect(doc.querySelector('header.sitebar nav a[href="callsign.html"]'), page).toBeNull();
     }
   });
 

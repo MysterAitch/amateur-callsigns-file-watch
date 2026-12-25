@@ -39,6 +39,12 @@ export const V1_COPY = {
     line: 'An independent archive. Not run by Ofcom, and not endorsed by it. Values are shown as published and have not been checked.',
   },
 
+  barLookup: {
+    name: 'Look up a callsign',
+    label: 'Callsign',
+    button: 'Look up',
+  },
+
   notFound: {
     title: 'This address isn’t part of the site',
     lede: 'The record is being migrated to a new home, and this part of it has not moved here yet. Start from one of the pages that has:',
