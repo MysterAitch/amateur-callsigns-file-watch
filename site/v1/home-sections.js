@@ -538,9 +538,7 @@ const fillTemplate = (tpl, vals) =>
 /** @param {HTMLElement} host */
 function mountLookupHero(host) {
   const head = el('header', { class: 'head hero' });
-  const h1 = el('h1', null, V1_COPY.brand.id);
-  h1.appendChild(el('span', { class: 'path' }, ' / home'));
-  head.appendChild(h1);
+  head.appendChild(el('h1', null, V1_COPY.home.title));
   head.appendChild(el('p', { class: 'lede' }, V1_COPY.home.lede));
 
   const form = el('form', { class: 'lookup' });

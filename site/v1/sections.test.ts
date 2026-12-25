@@ -2458,16 +2458,23 @@ describe('v1 round-4 fixes and minors (issue #921)', { tags: ['ui'] }, () => {
     expect(shellCss).toMatch(/\.anat \.m \.role\{[^}]*display:block[^}]*\}/);
   });
 
-  it('SurfaceElevation_Token_IsBumpedForVisibleLiftOnThePlainGround', () => {
-    // C2: the near-flat original shadow lost the floating-card intent on the
-    // plain ground; the elevation token now carries more alpha and a wider,
-    // softer second layer.
-    expect(tokensCss).toMatch(/--elevation:0 1px 2px rgba\(17,24,35,\.16\),0 4px 12px rgba\(17,24,35,\.11\)/);
+  it('SurfaceElevation_Token_DrawsNoShadowSoRegionsAreSeparatedByRulesAndSpace', () => {
+    // A region is told from its neighbour by a rule or by space. Every rule
+    // that still names the token therefore draws nothing.
+    expect(tokensCss).toMatch(/--elevation:none;/);
   });
 
-  it('PrimaryNav_Stylesheet_SitsAtA14pxReadingAboveTheLegibilityFloor', () => {
-    // C3: the top-level journey nav was at the ~12px floor; it now reads at 14px.
-    expect(shellCss).toMatch(/nav\.journeys a\{[^}]*font-size:14px/);
+  it('Tokens_Palette_HoldsNoColourOtherThanBlackWhiteAndGrey', () => {
+    // Nothing is carried by hue: every colour in the palette has equal red,
+    // green, and blue.
+    const colours = [...tokensCss.replace(/\/\*[^]*?\*\//g, '').matchAll(/#([0-9a-f]{6})\b/gi)].map(m => m[1] ?? '');
+    expect(colours.length).toBeGreaterThan(5);
+    expect(colours.filter(c => !(c.slice(0, 2) === c.slice(2, 4) && c.slice(2, 4) === c.slice(4, 6)))).toEqual([]);
+  });
+
+  it('PrimaryNav_Stylesheet_IsSetAtTheSizeOfBodyText', () => {
+    // The links to the other pages read at the size of the text, not smaller.
+    expect(shellCss).toMatch(/nav\.journeys a\{[^}]*font-size:16px/);
   });
 
   it('MobileDial_Stylesheet_SignalsHorizontalScrollAndGivesControls44pxTouchTargets', () => {

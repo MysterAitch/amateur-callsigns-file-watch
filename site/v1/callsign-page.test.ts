@@ -141,7 +141,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
       failing = [file];
       await openPage('?c=M7TEE');
       const p = page();
-      expect(p.h1s).toEqual(['callsign-record / look up']);
+      expect(p.h1s).toEqual(['Look up a callsign']);
       expect(p.title).toBe(BASE_TITLE);
       expect(p.crumb).toEqual(['Home', 'Look up']);
       expect(p.status).toBe('Could not look this up.');

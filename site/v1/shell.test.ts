@@ -26,6 +26,44 @@ describe('v1 shell - the chrome as rendered', { tags: ['ui'] }, () => {
     expect(bar.querySelector('nav a[aria-current]')).toBeNull();
   });
 
+  it('SiteBar_AsRendered_LeadsWithTheSiteNameLinkedToTheFrontPage', () => {
+    const first = renderSiteBar('timeline', FACTS).querySelector('a');
+    expect(first?.textContent).toBe('UK amateur radio callsigns');
+    expect(first?.getAttribute('href')).toBe('index.html');
+    expect(first?.classList.contains('brand')).toBe(true);
+  });
+
+  it('SiteBar_AsRendered_OffersTheFrontPageOnceRatherThanAlsoAsAHomeLink', () => {
+    const hrefs = [...renderSiteBar('timeline', FACTS).querySelectorAll('a')].map(a => a.getAttribute('href'));
+    expect(hrefs.filter(h => h === 'index.html')).toEqual(['index.html']);
+  });
+
+  it('SiteBar_OnTheFrontPage_MarksTheSiteNameAndNoOtherLinkAsCurrent', () => {
+    const current = [...renderSiteBar('home', FACTS).querySelectorAll('a[aria-current]')];
+    expect(current.map(a => a.textContent)).toEqual(['UK amateur radio callsigns']);
+  });
+
+  it('SiteBar_AsRendered_HoldsOnlyLinksInItsNavSoNoSeparatorIsReadOut', () => {
+    const nav = renderSiteBar('timeline', FACTS).querySelector('nav');
+    const children = [...(nav?.children ?? [])];
+    expect(children.length).toBeGreaterThan(1);
+    expect(children.filter(c => c.tagName !== 'A')).toEqual([]);
+  });
+
+  it('SiteBar_AsRendered_CarriesNoIdentityStripBesideTheSiteName', () => {
+    const bar = renderSiteBar('timeline', FACTS);
+    expect(bar.querySelector('.topbar')).toBeNull();
+    expect(bar.textContent).not.toContain('callsign-record');
+    expect(bar.textContent).not.toContain('register mirror');
+  });
+
+  it('Footer_AsRendered_SaysInOneSentenceWhoDoesNotRunTheSite', () => {
+    const text = renderFooter().textContent ?? '';
+    expect(text).toContain('Not run by Ofcom');
+    expect(text).not.toContain('callsign-record');
+    expect(text).not.toContain('claim ledger');
+  });
+
   it('SiteBar_GivenNoFacts_OmitsTheChipAndKeepsTheRest', () => {
     const bar = renderSiteBar('home', null);
     expect(bar.querySelector('.chip')).toBeNull();

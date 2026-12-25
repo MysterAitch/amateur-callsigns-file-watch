@@ -1,39 +1,36 @@
 /* ============================================================
-   v1 DESIGN TOKENS — LANGUAGE B-LIGHT
-   "Instrument panel, on a light ground" — a lab-notebook /
-   technical-datasheet identity: monospace edge, status chips,
-   tabular numerals, readout tiles, on a cool near-white ground.
-   Owner-settled after four iteration rounds (issue #921).
+   v1 DESIGN TOKENS
+   A plain page: black text on white, one grey for secondary
+   text, one grey for rules, and one typeface. Nothing is carried
+   by colour, shadow, or a second font; emphasis is size and
+   weight alone.
 
-   These are the mockups' :root tokens MINUS the graph-paper
-   ground: the v1 body is a plain untextured --bg, and surfaces
-   earn their separation from --elevation shadows rather than a
-   ruling. The --grid token and its background-image gradients
-   are deliberately absent (see shell.css body/header/footer).
+   The names predate this palette and are kept so the component
+   rules in shell.css need no renaming. Several now share a
+   value: where two names resolve to the same colour, the
+   distinction they once drew is no longer drawn.
    ============================================================ */
 :root{
-  --bg:#eef1f5;            /* cool near-white ground (plain, untextured) */
-  --bg-2:#e4e9ef;          /* deeper inset */
-  --panel:#ffffff;         /* datasheet card */
-  --panel-2:#f6f8fb;       /* alt row / hover */
-  --ink:#111823;           /* near-black, ~16:1 on white */
-  --ink-2:#38424f;         /* secondary, ~9:1 */
-  --muted:#54606f;         /* labels, ~5.4:1 on white */
-  --line:#cdd5de;          /* hairline */
-  --line-2:#aab4c0;        /* stronger hairline */
-  --signal:#0a6a76;        /* teal signal — the "go/ready" (~6:1) */
-  --signal-strong:#074851;
-  --signal-tint:#dceef1;   /* chip fill */
-  --signal-dim:#8dc0c8;    /* chip / entity border */
-  --ok:#176b43;--ok-tint:#dcefe3;
-  --warn:#7d570c;--warn-tint:#f3e9d3;--warn-line:#d9b463;
-  --flag:#a8341f;--flag-tint:#f2ddd7;
-  --mono:ui-monospace,"Cascadia Code","SF Mono","JetBrains Mono",Consolas,monospace;
+  --bg:#ffffff;            /* the page */
+  --bg-2:#f2f2f2;          /* an inset region */
+  --panel:#ffffff;         /* a region on the page; same as the page */
+  --panel-2:#f2f2f2;       /* alternate row, hover */
+  --ink:#111111;           /* text, ~19:1 on white */
+  --ink-2:#555555;         /* secondary text, ~7.5:1 on white */
+  --muted:#555555;         /* labels; same as secondary text */
+  --line:#bdbdbd;          /* rules between rows and regions */
+  --line-2:#bdbdbd;
+  --signal:#111111;        /* links and focus are the text colour; links are underlined */
+  --signal-strong:#111111;
+  --signal-tint:#f2f2f2;
+  --signal-dim:#bdbdbd;
+  --ok:#111111;--ok-tint:#f2f2f2;
+  --warn:#111111;--warn-tint:#f2f2f2;--warn-line:#bdbdbd;
+  --flag:#111111;--flag-tint:#f2f2f2;
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  /* The surface elevation shadow. On the plain untextured ground the earlier
-     low-alpha value read almost flat, so the floating-card intent was lost; this
-     is a deliberate bump — a touch more alpha and a wider, softer second layer —
-     so surfaces lift off the ground legibly while staying calm, not glossy
-     (issue #921, C2). */
-  --elevation:0 1px 2px rgba(17,24,35,.16),0 4px 12px rgba(17,24,35,.11);
+  /* One typeface: what was set in a monospace face is set in the same face as
+     everything else. */
+  --mono:var(--sans);
+  /* Regions are separated by rules and space, not by a shadow. */
+  --elevation:none;
 }

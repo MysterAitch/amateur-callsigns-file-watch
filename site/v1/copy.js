@@ -20,6 +20,8 @@ export const ASSERTION_TIME_GLOSS = 'Assertion time — when each publication sa
 
 export const V1_COPY = {
   brand: {
+    // The site's name as the header shows it, linked to the front page.
+    name: 'UK amateur radio callsigns',
     id: 'callsign-record',
     tagline: 'uk amateur register mirror',
   },
@@ -47,8 +49,7 @@ export const V1_COPY = {
   },
 
   footer: {
-    provenance: 'provenance carried to the byte in the raw-keyed claim ledger · values as published, not independently verified',
-    notAffiliated: 'not affiliated with or endorsed by Ofcom',
+    line: 'An independent archive. Not run by Ofcom, and not endorsed by it. Values are shown as published and have not been checked.',
   },
 
   // The honest 404 for an address the v1 surface does not serve. Record-scoped:
@@ -60,7 +61,8 @@ export const V1_COPY = {
   },
 
   home: {
-    lede: 'Look up any UK amateur callsign’s recorded history.',
+    title: 'Every UK amateur radio callsign Ofcom has published',
+    lede: 'Ofcom’s lists since 2013, kept as they were published. Look up a callsign, or take the files.',
     lookupLabel: 'Look up a callsign',
     placeholder: 'e.g. M7TEE',
     lookupHint: 'Resolved in-browser from a single small fetch – latest register state, parsed anatomy, and every sighting across the archive.',
