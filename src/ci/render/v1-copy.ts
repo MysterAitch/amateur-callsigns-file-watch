@@ -44,7 +44,8 @@ export const V1_COPY = {
   },
 
   home: {
-    lede: 'Look up any UK amateur callsign’s recorded history.',
+    title: 'Every UK amateur radio callsign Ofcom has published',
+    lede: 'Ofcom’s lists since 2013, kept as they were published. Look up a callsign, or take the files.',
     lookupLabel: 'Look up a callsign',
     placeholder: 'e.g. M7TEE',
     lookupHint: 'Resolved in-browser from a single small fetch – latest register state, parsed anatomy, and every sighting across the archive.',

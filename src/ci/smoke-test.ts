@@ -245,13 +245,13 @@ async function main(): Promise<void> {
   //    root is one level up. The v1 pages must serve the real v1 shell at the
   //    root, and an old pre-move URL that is not part of the v1 surface must
   //    serve the honest static 404 (not a redirect, not a broken link).
-  await expectPageContent('../', { include: ['callsign-record', 'Look up'] }, 'root / (v1 home)');
-  await expectPageContent('../callsign.html', { include: ['Look up a callsign'] }, 'root /callsign.html (v1)');
-  await expectPageContent('../on-this-day.html', { include: ['callsign-record', 'On this day'] }, 'root /on-this-day.html (v1)');
-  await expectPageContent('../timeline.html', { include: ['callsign-record', 'Timeline'] }, 'root /timeline.html (v1)');
-  await expectPageContent('../how-to-get-the-raw-data.html', { include: ['get the raw data'] }, 'root /how-to-get-the-raw-data.html (v1)');
-  await expectPageContent('../glossary.html', { include: ['callsign-record', 'reading the record'] }, 'root /glossary.html (v1)');
-  await expectPageContent('../anatomy.html', { include: ['callsign-record', 'The parts of a UK amateur callsign'] }, 'root /anatomy.html (v1)');
+  await expectPageContent('../', { include: ['UK amateur radio callsigns', 'Look up'] }, 'root / (v1 home)');
+  await expectPageContent('../callsign.html', { include: ['UK amateur radio callsigns', 'Look up a callsign'] }, 'root /callsign.html (v1)');
+  await expectPageContent('../on-this-day.html', { include: ['UK amateur radio callsigns', '<h1>On this day</h1>'] }, 'root /on-this-day.html (v1)');
+  await expectPageContent('../timeline.html', { include: ['UK amateur radio callsigns', '<h1>Timeline</h1>'] }, 'root /timeline.html (v1)');
+  await expectPageContent('../how-to-get-the-raw-data.html', { include: ['UK amateur radio callsigns', '<h1>Get the raw data</h1>'] }, 'root /how-to-get-the-raw-data.html (v1)');
+  await expectPageContent('../glossary.html', { include: ['UK amateur radio callsigns', 'reading the record'] }, 'root /glossary.html (v1)');
+  await expectPageContent('../anatomy.html', { include: ['UK amateur radio callsigns', 'The parts of a UK amateur callsign'] }, 'root /anatomy.html (v1)');
   // The root-served history manifests the two pages fetch (issue #932).
   await expectOk('../on-this-day.json', 'root /on-this-day.json (v1 history data)');
   await expectOk('../timeline.json', 'root /timeline.json (v1 history data)');

@@ -168,6 +168,18 @@ describe('v1 shell - the same header and footer on every page', { tags: ['ui'] }
     }
   });
 
+  it('V1Pages_AsServed_AreTitledWithWhatThePageIsAndNotWithTheSiteNameAndAPath', () => {
+    const titles = new Map(PAGES.map((page) => [page, (parse(read(page)).querySelector('main h1')?.textContent ?? '').trim()]));
+    for (const [page, title] of titles) {
+      expect(title.length, page).toBeGreaterThan(3);
+      expect(title, page).not.toContain('callsign-record');
+      expect(title, page).not.toContain(' / ');
+      expect(title[0], page).toBe(title[0]?.toUpperCase());
+      expect(parse(read(page)).querySelector('main h1 .path'), page).toBeNull();
+    }
+    expect(new Set(titles.values()).size).toBe(titles.size);
+  });
+
   it('V1Pages_AsServed_ShareOneFooterThatSaysWhoDoesNotRunTheSite', () => {
     const footers = new Map(PAGES.map((page) => [page, chromeOf(parse(read(page)), 'footer.sitefoot')]));
     expect(new Set(footers.values()).size, JSON.stringify([...footers], null, 1)).toBe(1);
