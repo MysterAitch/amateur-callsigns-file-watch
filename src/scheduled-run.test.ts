@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildCommitMessage, shouldRunNow, shouldNotifyDrift, shouldNotifyGitFailure, type NotifyState } from './scheduled-run.ts';
-import { FETCH_POLICIES, fetchWindowAt, type FetchPolicy } from './shared/fetch-schedule.ts';
+import { FETCH_POLICIES, type FetchPolicy } from './shared/fetch-schedule.ts';
 import { OFCOM_AMATEUR_SOURCE_KEY } from './sources/ofcom-amateur/constants.ts';
 
 // Test names follow Subject_Scenario_Outcome per project convention. The
@@ -158,83 +158,6 @@ describe('fetching each source by its own policy', { tags: ['unit'] }, () => {
 
   it('FetchPolicy_OfTheOfcomSource_IsTheOneItHadWhenThereWasOnlyOne', () => {
     expect(FETCH_POLICIES[OFCOM_AMATEUR_SOURCE_KEY]).toEqual({ slots: ['03:00', '10:00', '14:00', '18:00'], windowMin: 15 });
-  });
-});
-
-// The host pulls this code between two ticks, and its stored lastRunWindowId was
-// made by the code before: slots on the host's own clocks. On a host kept on
-// London time those are the same slots (fetch-schedule.test.ts compares them), so
-// what is left to show is a host on UTC. Every tick of a day is tried as the last
-// one to run the earlier code. The slots are those of that pull, given here so
-// that a later change to the schedule does not reach these tests. They describe
-// one event, and can be deleted once the fetch host has pulled past it.
-describe('fetching across the pull that moves the slots to London time', { tags: ['unit'] }, () => {
-  const TICK_MS = 5 * 60_000;
-  const SLOTS = ['03:00', '10:00', '14:00', '18:00'];
-
-  // The earlier rule, on a host whose own clocks are UTC's.
-  function windowOnAUtcHost(now: number): string | null {
-    const date = new Date(now).toISOString().slice(0, 10);
-    const slot = SLOTS.find((hhmm) => Math.abs(now - Date.parse(`${date}T${hhmm}:00Z`)) <= 15 * 60_000);
-    return slot === undefined ? null : `${date}T${slot}`;
-  }
-
-  const windowInLondon = (now: number): string | null => fetchWindowAt(new Date(now), [{ slots: SLOTS, windowMin: 15 }])?.windowId ?? null;
-
-  // The windows fetched in on three days, the pull being made by the tick at
-  // `pulledAt` on the second.
-  function fetchedIn(ticks: readonly number[], pulledAt: number): string[] {
-    const fetched: string[] = [];
-    for (const now of ticks) {
-      const windowId = now <= pulledAt ? windowOnAUtcHost(now) : windowInLondon(now);
-      // Both rules skip the window they last ran in, and only that one.
-      if (windowId === null || windowId === fetched.at(-1)) continue;
-      fetched.push(windowId);
-    }
-    return fetched;
-  }
-
-  // What each possible moment of the pull costs, for the days around `day`. The
-  // timer starts a tick up to 15 seconds late (RandomizedDelaySec), and a tick due
-  // as a window closes then comes after it.
-  function outcomes(day: string, lateMs: number): Array<{ pulledAt: string; missed: string[]; repeated: string[] }> {
-    const start = Date.parse(`${day}T00:00:00Z`) - 24 * 3_600_000;
-    const all = Array.from({ length: 3 * 24 * 12 }, (_, i) => start + i * TICK_MS + lateMs);
-    const dates = [0, 1, 2].map((i) => new Date(start + i * 24 * 3_600_000).toISOString().slice(0, 10));
-    const wanted = dates.flatMap((date) => SLOTS.map((slot) => `${date}T${slot}`));
-    // Only a tick in a window under one rule or the other can fetch.
-    const ticks = all.filter((now) => windowOnAUtcHost(now) !== null || windowInLondon(now) !== null);
-    return all.slice(288, 576).map((pulledAt) => {
-      const fetched = fetchedIn(ticks, pulledAt);
-      return {
-        pulledAt: new Date(pulledAt).toISOString().slice(11, 16),
-        missed: wanted.filter((id) => !fetched.includes(id)),
-        repeated: fetched.filter((id, i) => fetched.indexOf(id) !== i),
-      };
-    });
-  }
-
-  it('SlotsMovedToLondonTime_WhenPulledAtAnyTickOfAWinterDay_FetchesInEveryWindowOnce', () => {
-    for (const [day, lateMs] of [['2026-12-24', 0], ['2026-12-24', 10_000], ['2027-02-14', 10_000]] as const) {
-      const all = outcomes(day, lateMs);
-      expect(all).toHaveLength(288);
-      expect(all.filter(({ missed, repeated }) => missed.length + repeated.length > 0)).toEqual([]);
-    }
-  });
-
-  // Each slot comes an hour earlier than the host had it. One is lost where the
-  // pull falls between the end of its new window and the start of its old one.
-  it('SlotsMovedToLondonTime_WhenPulledInSummer_NeverRepeatsAndMissesOneSlotOnlyJustBeforeItsOldWindow', () => {
-    const minutes = ['15', '20', '25', '30', '35', '40'];
-    for (const [lateMs, missedAt] of [[0, minutes], [10_000, ['10', ...minutes]]] as const) {
-      const all = outcomes('2026-07-01', lateMs);
-      expect(all).toHaveLength(288);
-      expect(all.filter(({ repeated }) => repeated.length > 0)).toEqual([]);
-      expect(all.filter(({ missed }) => missed.length > 0), `${lateMs} ms late`).toEqual(SLOTS.flatMap((slot) => {
-        const before = String(Number(slot.slice(0, 2)) - 1).padStart(2, '0');
-        return missedAt.map((minute) => ({ pulledAt: `${before}:${minute}`, missed: [`2026-07-01T${slot}`], repeated: [] }));
-      }));
-    }
   });
 });
 
