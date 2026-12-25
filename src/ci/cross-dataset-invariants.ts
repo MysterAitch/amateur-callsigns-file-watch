@@ -91,7 +91,7 @@ function hasCallsignColumn(file: string): boolean {
   try {
     const buffer = Buffer.alloc(8192);
     const read = fs.readSync(fd, buffer, 0, buffer.length, 0);
-    const header = buffer.toString('utf8', 0, read).split(/\r?\n/)[0].replace(/^﻿/, '');
+    const header = buffer.toString('utf8', 0, read).split(/\r?\n/)[0].replace(/^\uFEFF/, '');
     return header.split(',').map(cell => cell.trim()).includes('callsign');
   } finally {
     fs.closeSync(fd);

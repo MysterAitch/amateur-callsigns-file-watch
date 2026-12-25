@@ -34,7 +34,7 @@ describe('observeEntryHeader', { tags: ['unit'] }, () => {
   it('ObserveEntryHeader_BomPrefixedHeaderRow_StillDetects', () => {
     // Real exports have arrived BOM-prefixed; the observation must read the
     // same post-BOM-strip headers the converter lane reads.
-    const dir = stageEntry('bom', '﻿Value,Status,Type');
+    const dir = stageEntry('bom', '\uFEFFValue,Status,Type');
     try {
       expect(observeEntryHeader(dir, {}).variant).toBe('v2022-minimal');
     } finally {

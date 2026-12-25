@@ -41,8 +41,8 @@ describe('callsignField wrapper', { tags: ['unit'] }, () => {
     // The transparency rule: whitespace and other invisibles in a published
     // callsign must never hide - they render as highlighted, named markers.
     expect(callsignField('G6 FMU')).toBe(`<code class="${CALLSIGN_CLASS}">G6<span class="marker">{SP}</span>FMU</code>`);
-    expect(callsignField('M7 TEE')).toContain('<span class="marker">{NBSP}</span>');
-    expect(callsignField('M7​TEE')).toContain('<span class="marker">{ZWSP}</span>');
+    expect(callsignField('M7\u00A0TEE')).toContain('<span class="marker">{NBSP}</span>');
+    expect(callsignField('M7\u200BTEE')).toContain('<span class="marker">{ZWSP}</span>');
   });
 
   it('CallsignField_WhenValueCarriesAVisibleStray_HighlightsItWithoutRenamingIt', () => {
@@ -145,7 +145,7 @@ describe('callsignDisplay marking conventions', { tags: ['unit'] }, () => {
 
   it('CallsignDisplay_ReplacementCharacter_CarriesItsNamedMarker', () => {
     // Encoding damage (U+FFFD) is named, matching the browser convention.
-    expect(callsignDisplay('G0ABC�')).toBe('G0ABC<span class="marker">{U+FFFD}</span>');
+    expect(callsignDisplay('G0ABC\uFFFD')).toBe('G0ABC<span class="marker">{U+FFFD}</span>');
   });
 
   it('CallsignDisplay_PreMarkedTextAroundMarkers_IsEscapedButNotReMarked', () => {
@@ -163,10 +163,10 @@ describe('callsignCharMarker (re-exported from the single source site/browser-qu
 
   it('CallsignCharMarker_NamedInvisibles_ReturnFriendlyNames', () => {
     expect(callsignCharMarker(' ')).toBe('{SP}');
-    expect(callsignCharMarker(' ')).toBe('{NBSP}');
+    expect(callsignCharMarker('\u00A0')).toBe('{NBSP}');
     expect(callsignCharMarker('\t')).toBe('{TAB}');
     expect(callsignCharMarker(String.fromCodePoint(0x200b))).toBe('{ZWSP}'); // zero-width space (#610)
-    expect(callsignCharMarker('�')).toBe('{U+FFFD}');
+    expect(callsignCharMarker('\uFFFD')).toBe('{U+FFFD}');
   });
 
   it('CallsignCharMarker_UnnamedInvisibles_ReturnCodepointMarkers', () => {

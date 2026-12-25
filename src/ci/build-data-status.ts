@@ -707,7 +707,7 @@ export function renderInventoryGrid(rows: DatasetRow[]): string {
   for (const classKey of groups) {
     const members = rows
       .filter(r => r.primaryClass === classKey)
-      .sort((a, b) => (a.vintage ?? '￿').localeCompare(b.vintage ?? '￿') || a.key.localeCompare(b.key));
+      .sort((a, b) => (a.vintage ?? '\uFFFF').localeCompare(b.vintage ?? '\uFFFF') || a.key.localeCompare(b.key));
     if (members.length === 0) continue;
     const label = CLASS_LABELS[classKey] ?? classKey;
     // The heading names the dataset class and links out to its glossary

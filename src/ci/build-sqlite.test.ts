@@ -20,7 +20,7 @@ describe('FOI observations component enrichment', { tags: ['unit'] }, () => {
   fillObservations(db, [
     obs('M7TEE', { licence_class: 'Amateur Foundation Radio Licence' }),
     obs('M6ABC', { licence_class: 'Amateur Full Radio Licence' }), // prefix says Foundation, class says Full
-    obs('G0TQK '),                                            // trailing non-breaking space (U+00A0)
+    obs('G0TQK\u00A0'),                                            // trailing non-breaking space (U+00A0)
     obs('M/PT2FM', { licence_class: 'Amateur Temporary Reciprocal Radio Licence' }),
   ]);
   const get = (callsign: string): Record<string, string> =>
@@ -37,13 +37,13 @@ describe('FOI observations component enrichment', { tags: ['unit'] }, () => {
   });
 
   it('Observations_WhitespaceDamagedCallsign_Flagged', () => {
-    expect(get('G0TQK ').flags.split(';')).toContain('whitespace');
+    expect(get('G0TQK\u00A0').flags.split(';')).toContain('whitespace');
   });
 
   it('Observations_NoDisclosedClass_CannotFireMismatch', () => {
     // Per-schema: without a licence_class the class-product-mismatch flag
     // simply does not apply (never assumed universal).
-    expect(get('G0TQK ').flags.split(';')).not.toContain('class-product-mismatch');
+    expect(get('G0TQK\u00A0').flags.split(';')).not.toContain('class-product-mismatch');
   });
 
   it('Observations_VisitorCallsign_ParsedAsVisitorWithPlaceholder', () => {

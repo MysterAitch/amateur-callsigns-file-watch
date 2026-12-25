@@ -576,7 +576,7 @@ ORDER BY value, membership NULLS FIRST, isTotal DESC, src`;
 // Ordered by record count desc then value (the same order every field table uses),
 // with the membership tag breaking a tie so the ordering is total and byte-stable.
 function assembleMembershipCatalogue(field: string, rows: readonly FieldMembershipRow[]): FieldCatalogue {
-  const composite = (value: string, membership: string | null): string => `${membership ?? ''} ${value}`;
+  const composite = (value: string, membership: string | null): string => `${membership ?? ''}\u0000${value}`;
   const byKey = new Map<string, ValueTally>();
   for (const row of rows) {
     if (row.isTotal !== 1) continue;

@@ -52,7 +52,7 @@ const VISITOR_CALL = 'MW/F1ABC';
 const SPECIAL_EVENT = 'GB0SES';
 // A trailing NON-BREAK SPACE (the documented NBSP artefact): the raw-form pattern
 // must surface the {U+00A0} marker the taxonomy exists to expose.
-const WHITESPACE_CALL = 'M7TEE ';
+const WHITESPACE_CALL = 'M7TEE\u00A0';
 const UNPARSEABLE = '12345';
 
 const FIXTURE_ROWS: readonly Record<string, string>[] = [

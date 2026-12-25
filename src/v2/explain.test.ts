@@ -48,7 +48,7 @@ function fixtureSource(): SourceObservationSet {
       { 'Call Sign': 'm7tee', 'Product': '', 'Original Start Date': '' },
       { 'Call Sign': 'M0ASS', 'Product': '', 'Original Start Date': '2020-01-01' },
       { 'Call Sign': 'M7XYZ', 'Product': 'Amateur Full Radio Licence', 'Original Start Date': '2020-01-01' },
-      { 'Call Sign': 'M7TEE ', 'Product': '', 'Original Start Date': '' },
+      { 'Call Sign': 'M7TEE\u00A0', 'Product': '', 'Original Start Date': '' },
       { 'Call Sign': 'MW7TEE', 'Product': 'Amateur Foundation Radio Licence', 'Original Start Date': '2020-01-01' },
     ],
   };
@@ -204,7 +204,7 @@ describe('the parse-callsign fan-out reconstructs each attribute and flag', { ta
 describe('the stripped-collision rule resolves a sibling observation over the source ledger', { tags: ['unit'] }, () => {
   it('StrippedCollisionFlag_WhenExplained_PointsToTheSiblingRowWhoseSubjectIsTheStrippedForm', () => {
     const ledger = ledgerFor(fixtureSource());
-    const claim = ledger.find(c => c.rule === STRIPPED_COLLISION_RULE && c.rawSubject === 'M7TEE ');
+    const claim = ledger.find(c => c.rule === STRIPPED_COLLISION_RULE && c.rawSubject === 'M7TEE\u00A0');
     expect(claim).toBeDefined();
     if (claim === undefined) return;
     const working = explain(claim, ledger, REF);

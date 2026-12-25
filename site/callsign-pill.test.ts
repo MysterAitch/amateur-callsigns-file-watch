@@ -151,7 +151,7 @@ describe('appendMarkedChars', { tags: ['ui'] }, () => {
 
   it('AppendMarkedChars_WhenValueCarriesMixedCleanAndOddCharacters_MarksOnlyTheOddOnes', () => {
     const host = el('span');
-    appendMarkedChars(el, host, 'M7 TEE');
+    appendMarkedChars(el, host, 'M7\u00A0TEE');
     const markers = [...host.querySelectorAll('.marker')];
     expect(markers.length).toBe(1);
     expect(markers[0].textContent).toBe('{NBSP}');

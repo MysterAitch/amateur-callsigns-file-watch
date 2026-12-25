@@ -201,7 +201,7 @@ describe('FOI CSV normaliser - value preservation', { tags: ['unit'] }, () => {
     ]);
     const result = convertFoiSource(input, register);
     expect(result.csv).toContain('G0TQK,Allocated,Full,2018-02-12');
-    expect(result.csv).not.toContain('�');
+    expect(result.csv).not.toContain('\uFFFD');
     expect(result.notes.nbspCellCount).toBe(1);
     expect(result.notes.trimmedCellCount).toBe(1);
   });
@@ -730,7 +730,7 @@ describe('FOI CSV normaliser - Salesforce __c register shape (2024-04)', { tags:
     ]);
     const result = convertFoiSource(input, sfRegister);
     expect(result.csv).toContain('G7IWE,Allocated');
-    expect(result.csv).not.toContain('�');
+    expect(result.csv).not.toContain('\uFFFD');
     expect(result.notes.nbspCellCount).toBe(1);
     expect(result.notes.trimmedCellCount).toBe(1);
   });
