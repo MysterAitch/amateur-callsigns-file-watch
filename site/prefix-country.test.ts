@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { countryForCallsign, stripVisitorPrefix, parseSeries } from './prefix-country.js';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { parse } from 'csv-parse/sync';
+import { countryForCallsign, holderOfPrefix, stripVisitorPrefix, parseSeries } from './prefix-country.js';
 
 // The prefix-country resolver names the ITU-allocated holder of a visitor call
 // sign's international series, from the Appendix 42 series ranges. These pin the
@@ -172,5 +175,75 @@ describe('countryForCallsign — RSL placeholder and hash artifact', { tags: ['u
     expect(r.status).toBe('malformed');
     expect(r.country).toBeNull();
     expect(r.artifact).toBeNull();
+  });
+});
+
+describe('holderOfPrefix', { tags: ['ui'] }, () => {
+  const REAL = parse<{ series: string; allocated_to: string }>(fs.readFileSync(path.join('reference-data', 'itu-call-sign-series.csv'), 'utf8'), { columns: true, skip_empty_lines: true });
+
+  // Each answer was read from the table before the function existed: the
+  // holder where every series the prefix covers has one, null where the
+  // table names none or more than one.
+  const KNOWN: [string, string | null][] = [
+    ['F', 'France'],
+    ['G', 'United Kingdom of Great Britain and Northern Ireland'],
+    ['W', 'United States of America'],
+    ['EA', 'Spain'],
+    ['EA8', 'Spain'],
+    ['EI', 'Ireland'],
+    ['9A', 'Croatia (Republic of)'],
+    ['Z2', 'Zimbabwe (Republic of)'],
+    ['SU', 'Egypt (Arab Republic of)'],
+    ['SSA', 'Egypt (Arab Republic of)'],
+    ['SSN', 'Sudan (Republic of the)'],
+    ['W1', 'United States of America'],
+    ['SS', null],
+    ['PJ2', null],
+    ['3D', null],
+    ['3D2', null],
+    ['S', null],
+    ['Q', null],
+    ['1', null],
+  ];
+
+  it('PrefixStandingAlone_AgainstTheRealTable_NamesTheHolderOnlyWhereTheTableGivesOne', () => {
+    const got = KNOWN.map(([prefix]) => [prefix, holderOfPrefix(prefix, REAL)?.holder ?? null]);
+    expect(got).toEqual(KNOWN);
+  });
+
+  it('PrefixStandingAlone_WhenItIsNotAPrefix_NamesNoHolder', () => {
+    // Empty, too long to be a prefix, lower case, punctuation, and no table.
+    for (const text of ['', 'F1ABC', 'EA8X', 'f', 'F/', ' F']) expect(holderOfPrefix(text, REAL), JSON.stringify(text)).toBeNull();
+    expect(holderOfPrefix('F', [])).toBeNull();
+    expect(holderOfPrefix('F', null)).toBeNull();
+    // A series cell that cannot be read is passed over, not guessed at.
+    expect(holderOfPrefix('F', [{ series: 'FAA to FAZ', allocated_to: 'France' }])).toBeNull();
+  });
+
+  it('PrefixStandingAlone_ForEveryBlockInTheRealTable_NeverDisagreesWithTheHomeCallsignResolver', () => {
+    // The two functions answer different questions (a prefix alone; a whole
+    // home callsign), but where both name a holder for the same two
+    // characters they must name the same one.
+    const blocks = [...new Set(REAL.map((r) => r.series.slice(0, 2)))];
+    // Every row covers one block; three blocks sit on more than one row (two
+    // split on the third letter, one given whole to three holders).
+    const repeated = blocks.filter((block) => REAL.filter((r) => r.series.startsWith(block)).length > 1);
+    expect(repeated.sort()).toEqual(['3D', 'PJ', 'SS']);
+    for (const block of repeated) expect(holderOfPrefix(block, REAL), block).toBeNull();
+    let both = 0;
+    const disagreements: string[] = [];
+    const lostByNew: string[] = [];
+    for (const block of blocks) {
+      const old = countryForCallsign(`${block}1AB`, REAL);
+      const now = holderOfPrefix(block, REAL);
+      if (old.status === 'resolved' && now === null) lostByNew.push(block);
+      if (old.status === 'resolved' && now !== null) {
+        both += 1;
+        if (old.country !== now.holder) disagreements.push(`${block}: ${String(old.country)} / ${now.holder}`);
+      }
+    }
+    expect(disagreements).toEqual([]);
+    expect(lostByNew).toEqual([]);
+    expect(both).toBeGreaterThan(500);
   });
 });

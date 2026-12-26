@@ -27,6 +27,27 @@ describe('v1 shared-module deployment', { tags: ['unit'] }, () => {
     }
   });
 
+  it('SharedEntryPoints_AreExactlyTheModulesTheNewPagesImportFromTheSiteRoot', () => {
+    // The pages import these by a computed path, which the closure walk
+    // cannot see. A module imported and not listed is not deployed, and the
+    // lookup page loads them all before it answers anything: every lookup
+    // would fail, not only the one that needed the missing module.
+    const imported = new Set<string>();
+    const pages = assertNonEmpty(fs.readdirSync(path.join(SITE_DIR, 'v1')).filter((f) => f.endsWith('.js')), 'v1 page scripts');
+    for (const file of pages) {
+      const src = fs.readFileSync(path.join(SITE_DIR, 'v1', file), 'utf8');
+      for (const m of src.matchAll(/import\(`\.\/\$\{SHARED_MODULE_BASE\}([a-z0-9-]+\.js)`\)/g)) imported.add(m[1]);
+    }
+    expect([...imported].sort()).toEqual([...V1_SHARED_ENTRYPOINTS].sort());
+    // And no page loads a module at run time in any other way. (A type's
+    // import('...') in a comment is not awaited, so is not counted.)
+    for (const file of pages) {
+      const src = fs.readFileSync(path.join(SITE_DIR, 'v1', file), 'utf8');
+      const computed = [...src.matchAll(/await import\(([^)]*)\)/g)].map((m) => m[1]).filter((spec) => !/^['"]\.\/[a-z0-9-]+\.js['"]$/.test(spec));
+      for (const spec of computed) expect(spec, `${file} imports by a computed path`).toMatch(/^`\.\/\$\{SHARED_MODULE_BASE\}[a-z0-9-]+\.js`$/);
+    }
+  });
+
   it('SharedModuleClosure_IsComplete_EveryModuleImportsOnlyOtherClosureMembers', () => {
     // The closure is closed under import: no module in it imports a relative
     // module outside the set (which would 404 when the browser followed it).

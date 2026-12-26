@@ -249,6 +249,8 @@ export const V1_COPY = {
       partsLink: 'The parts of a callsign',
       temporaryLetter: 'Letters outside our table have been used in this place for a time, to mark an occasion.',
       slashed: '{base} is the callsign here. What is written before or after a slash is added when operating, and is not part of the callsign in the files.',
+      prefixHolder: ' In the international table of call-sign series, every series beginning {covered} is allocated to {holder}.',
+      whoLink: 'Who decides what is allowed',
       lookUp: 'Look up {base}',
       slashesLink: 'Operating away or abroad',
     },

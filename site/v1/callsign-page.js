@@ -21,7 +21,7 @@
 
 import { renderSiteBar, renderBreadcrumb, renderFooter, mountInto, SHARED_MODULE_BASE } from './shell.js';
 import { V1_COPY } from './copy.js';
-import { buildCallsignModel, renderCallsignSections, describeLookupInput, callsignPageTitle, boundedQuery, lookupShape, lookupLabel, syncScrollerFocus, holdStateInView } from './callsign-sections.js';
+import { buildCallsignModel, renderCallsignSections, prefixBeforeCallsign, describeLookupInput, callsignPageTitle, boundedQuery, lookupShape, lookupLabel, syncScrollerFocus, holdStateInView } from './callsign-sections.js';
 import { wireTermPopovers } from './glossary.js';
 
 // The prefix-sharded static data, deployed at the root beside this page.
@@ -119,6 +119,7 @@ function syncDialFocus(doc) {
  * @property {typeof import('../callsign-events.js')} sharedEvents
  * @property {typeof import('../browser-query.js')} sharedQuery
  * @property {typeof import('../ledger-query.js')} sharedLedger
+ * @property {typeof import('../prefix-country.js')} sharedPrefix
  */
 
 /**
@@ -139,7 +140,9 @@ async function loadSharedModules() {
   const sharedQuery = /** @type {typeof import('../browser-query.js')} */ (await import(`./${SHARED_MODULE_BASE}browser-query.js`));
   // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- non-literal import() specifier types as any; re-typed by the JSDoc cast on this line
   const sharedLedger = /** @type {typeof import('../ledger-query.js')} */ (await import(`./${SHARED_MODULE_BASE}ledger-query.js`));
-  return { sharedCallsign, sharedEvents, sharedQuery, sharedLedger };
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- non-literal import() specifier types as any; re-typed by the JSDoc cast on this line
+  const sharedPrefix = /** @type {typeof import('../prefix-country.js')} */ (await import(`./${SHARED_MODULE_BASE}prefix-country.js`));
+  return { sharedCallsign, sharedEvents, sharedQuery, sharedLedger, sharedPrefix };
 }
 
 /**
@@ -173,7 +176,7 @@ export async function initCallsignPageV1(loadShared = loadSharedModules) {
   if (status !== null) status.textContent = V1_COPY.callsign.lookup.statusLookingUp;
 
   try {
-    const { sharedCallsign, sharedEvents, sharedQuery, sharedLedger } = await loadShared();
+    const { sharedCallsign, sharedEvents, sharedQuery, sharedLedger, sharedPrefix } = await loadShared();
     const { shardNameFor, latestSummary, seenSummary, anatomyFigureParts, twinConflict } = sharedCallsign;
     const { stripModel } = sharedEvents;
     const { canonicalCallsign, callsignParts, callsignTextFlags } = sharedQuery;
@@ -245,8 +248,26 @@ export async function initCallsignPageV1(loadShared = loadSharedModules) {
       }
     }
 
+    // The international table is asked for only when there is no record and
+    // the text has a prefix before a slash to place. Failing to fetch it
+    // costs the one sentence it would have added, never the answer.
+    /** @type {{ holder: string, covered: string } | null} */
+    let prefixHolder = null;
+    const foreignPrefix = record === null ? prefixBeforeCallsign(cleaned, callsignParts) : null;
+    if (foreignPrefix !== null) {
+      try {
+        const table = /** @type {{ series: { series: string, allocated_to: string }[] }} */ ((await fetchDataJson('itu-series.json')).json);
+        // Read by its first two characters at most: the sentence this feeds
+        // says "every series beginning ...", which is true of one or two
+        // characters and not of three (a series contains EAB; none begins so).
+        prefixHolder = sharedPrefix.holderOfPrefix(foreignPrefix.slice(0, 2), table.series);
+      } catch {
+        prefixHolder = null;
+      }
+    }
+
     const newestRegister = await newestRegisterPending;
-    const model = buildCallsignModel({ res, manifest, eventRecord, eventMeta, latestSummary, seenSummary, anatomyFigureParts, twinConflict, stripModel, newestRegister, callsignParts, callsignTextFlags, flagNotes, segmentsText: /** @type {(segments: never[]) => string} */ (segmentsText) });
+    const model = buildCallsignModel({ res, manifest, eventRecord, eventMeta, latestSummary, seenSummary, anatomyFigureParts, twinConflict, stripModel, newestRegister, callsignParts, callsignTextFlags, prefixHolder, flagNotes, segmentsText: /** @type {(segments: never[]) => string} */ (segmentsText) });
     root.textContent = '';
     renderCallsignSections(/** @type {HTMLElement} */ (root), model);
     // A regional rendering resolves to its core record: name the record shown.

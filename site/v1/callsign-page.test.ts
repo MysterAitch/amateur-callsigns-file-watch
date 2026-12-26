@@ -15,10 +15,11 @@ import * as sharedCallsign from '../callsign.js';
 import * as sharedEvents from '../callsign-events.js';
 import * as sharedQuery from '../browser-query.js';
 import * as sharedLedger from '../ledger-query.js';
+import * as sharedPrefix from '../prefix-country.js';
 
 // The same shared modules the deployed page imports from beside itself, handed
 // in by static import (see initCallsignPageV1).
-const loadShared = () => Promise.resolve({ sharedCallsign, sharedEvents, sharedQuery, sharedLedger });
+const loadShared = () => Promise.resolve({ sharedCallsign, sharedEvents, sharedQuery, sharedLedger, sharedPrefix });
 
 const PAGE = fs.readFileSync(path.join('site', 'v1', 'callsign.html'), 'utf8');
 const BASE_TITLE = 'Look up a callsign · UK amateur radio callsigns';
@@ -52,6 +53,20 @@ const DATA: Record<string, unknown> = {
     },
   },
   'callsign/data/irregular.json': { callsigns: {} },
+  // A slice of the international table, in the rows' own form: a whole first
+  // letter with one holder, a two-character block, a block split on its
+  // third letter, and a block that opens with a digit.
+  'callsign/data/itu-series.json': {
+    series: [
+      { series: 'FAA - FAZ', allocated_to: 'France' },
+      { series: 'FBA - FBZ', allocated_to: 'France' },
+      { series: 'EAA - EAZ', allocated_to: 'Spain' },
+      { series: 'EIA - EIZ', allocated_to: 'Ireland' },
+      { series: '3DA - 3DM', allocated_to: 'Eswatini (Kingdom of)' },
+      { series: '3DN - 3DZ', allocated_to: 'Fiji (Republic of)' },
+      { series: '9AA - 9AZ', allocated_to: 'Croatia (Republic of)' },
+    ],
+  },
   'holdings.json': { latestRegister: { vintage: '2026-09-22', records: 163342 } },
 };
 
@@ -259,13 +274,57 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
   });
 
   it('CallsignPage_ForACallsignTypedWithSomethingBeforeASlash_NamesTheCallsignAndOffersToLookItUp', async () => {
-    for (const [query, base] of [['?c=F/M7TEE', 'M7TEE'], ['?c=F/GW3ZZ', 'GW3ZZ'], ['?c=EA8/G3ZZ', 'G3ZZ']] as const) {
+    // Q begins no series in the international table; 3D is split between two
+    // holders there; and EA8 here stands after the callsign, where it is an
+    // addition made when operating and not a prefix. None is given a holder.
+    // 3DB falls inside one holder's series, but the page reads a prefix by
+    // at most its first two characters, and 3D is split.
+    for (const [query, base] of [['?c=Q/M7TEE', 'M7TEE'], ['?c=3D/GW3ZZ', 'GW3ZZ'], ['?c=3DB/M7TEE', 'M7TEE'], ['?c=G3ZZ/EA8', 'G3ZZ']] as const) {
       await openPage(query);
       expect(formItems(), query).toEqual([{
         text: `${base} is the callsign here. What is written before or after a slash is added when operating, and is not part of the callsign in the files.`,
         links: [`Look up ${base} -> callsign.html?c=${base}`, 'Operating away or abroad -> anatomy.html#slashes'],
       }]);
     }
+  });
+
+  it('CallsignPage_ForAPrefixBeforeTheSlashThatTheInternationalTablePlaces_SaysWhoItsSeriesAreAllocatedTo', async () => {
+    // The holder is named as the table spells it. EA8 is read as EA: no
+    // series begins EA8, and every series beginning EA has the one holder.
+    for (const [query, base, covered, holder] of [
+      ['?c=F/M7TEE', 'M7TEE', 'F', 'France'],
+      ['?c=EA8/G3ZZ', 'G3ZZ', 'EA', 'Spain'],
+      ['?c=9A/GW3ZZ', 'GW3ZZ', '9A', 'Croatia (Republic of)'],
+      // Three letters are read by their first two, so that "every series
+      // beginning ..." stays true: no series begins EAB, one contains it.
+      ['?c=EAB/G3ZZ', 'G3ZZ', 'EA', 'Spain'],
+    ] as const) {
+      await openPage(query);
+      expect(formItems(), query).toEqual([{
+        text: `${base} is the callsign here. What is written before or after a slash is added when operating, and is not part of the callsign in the files. In the international table of call-sign series, every series beginning ${covered} is allocated to ${holder}.`,
+        links: [`Look up ${base} -> callsign.html?c=${base}`, 'Operating away or abroad -> anatomy.html#slashes', 'Who decides what is allowed -> anatomy.html#who'],
+      }]);
+    }
+  });
+
+  it('CallsignPage_InternationalTable_IsFetchedOnlyForAPrefixBeforeASlash', async () => {
+    const asked = async (query: string) => {
+      requested.length = 0;
+      await openPage(query);
+      return requested.some((p) => p.endsWith('/itu-series.json'));
+    };
+    for (const query of ['?c=M7TEE', '?c=G3ZZ', '?c=GB3ZZ', '?c=G0A', '?c=M7TEE/P', '?c=G3ZZ/EA8', '?c=M/F1ABC', '?c=M/G3ZZ', '?c=MW/G3ZZ', '?c=A/B']) expect(await asked(query), query).toBe(false);
+    for (const query of ['?c=F/M7TEE', '?c=Q/M7TEE']) expect(await asked(query), query).toBe(true);
+  });
+
+  it('CallsignPage_WhenTheInternationalTableCannotBeFetched_StillNamesTheCallsignAndSaysNothingOfAHolder', async () => {
+    failing = ['callsign/data/itu-series.json'];
+    await openPage('?c=F/M7TEE');
+    expect(answerText()).toContain('No record for F/M7TEE');
+    expect(formItems()).toEqual([{
+      text: 'M7TEE is the callsign here. What is written before or after a slash is added when operating, and is not part of the callsign in the files.',
+      links: ['Look up M7TEE -> callsign.html?c=M7TEE', 'Operating away or abroad -> anatomy.html#slashes'],
+    }]);
   });
 
   it('CallsignPage_ForACallsignTypedWithAnOperatingSuffix_KeepsTheOneHintItAlreadyHadAndSaysItOnce', async () => {
@@ -315,7 +374,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
         if (fragment !== null) used.add(fragment[1]);
       }
     }
-    expect([...used].sort()).toEqual(['parts', 'slashes', 'special']);
+    expect([...used].sort()).toEqual(['parts', 'slashes', 'special', 'who']);
     for (const fragment of used) expect(headings, fragment).toContain(fragment);
   });
 

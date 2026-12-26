@@ -135,6 +135,17 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
     expect(manifest.contestCallsigns?.updated).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
+  it('ShardBuild_AsBuilt_WritesTheInternationalTableBesideTheManifestAndNotInIt', () => {
+    // The lookup page fetches this file by name; were it not written, a
+    // prefix before a slash would be given no holder and nothing would fail.
+    const table = readJson<{ series: { series: string; allocated_to: string }[] }>(outA, 'itu-series.json');
+    expect(table.series.length).toBeGreaterThan(900);
+    expect(table.series).toContainEqual({ series: 'FAA - FAZ', allocated_to: 'France' });
+    expect(JSON.stringify(manifest)).not.toContain('FAA - FAZ');
+    // It is not a shard, so no lookup is sent to it for a callsign.
+    expect(manifest.shards).not.toContain('itu-series');
+  });
+
   it('Manifest_DatasetList_IsVintageOrderedAndAccountsForEveryRow', () => {
     expect(manifest.datasets.length).toBe(manifest.counts.datasets);
     for (let i = 1; i < manifest.datasets.length; i += 1) {
