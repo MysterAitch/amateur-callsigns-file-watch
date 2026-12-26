@@ -270,7 +270,7 @@ async function main(): Promise<void> {
   for (const lane of ['open-data', 'foi']) {
     const page = await firstReleasePageLinked(lane);
     if (page === null) { fail(`release page (${lane})`, 'the files page links to none'); continue; }
-    await expectPageContent(`../${page}`, { include: ['UK amateur radio callsigns', 'class="file-get"', 'Get the file'], exclude: ['This page is filled in when the site is built.'] }, `root /${page} (v1)`);
+    await expectPageContent(`../${page}`, { include: ['UK amateur radio callsigns', 'class="file-get"', 'href="https://github.com/MysterAitch/amateur-callsigns-file-watch/raw/main/archive/'], exclude: ['This page is filled in when the site is built.'] }, `root /${page} (v1)`);
   }
   await expectPageContent('../callsign.html', { include: ['UK amateur radio callsigns', 'Look up a callsign'] }, 'root /callsign.html (v1)');
   await expectPageContent('../on-this-day.html', { include: ['UK amateur radio callsigns', '<h1>On this day</h1>'] }, 'root /on-this-day.html (v1)');
