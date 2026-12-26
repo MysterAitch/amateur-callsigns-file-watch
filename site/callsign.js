@@ -52,6 +52,7 @@ import { renderEventStrip } from './callsign-events.js';
  * @property {{ product: string[], type: string[], impliedClass: string[] }} vocab
  * @property {string[]} shards
  * @property {ShardDataset[]} datasets
+ * @property {Record<string, { region: string, scope: string }>} [regionalLetters]  each regional letter's place and who uses it; absent from data built before it was sent
  */
 
 /**

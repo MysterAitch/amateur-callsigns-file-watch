@@ -34,6 +34,7 @@ const DATA: Record<string, unknown> = {
     legend: { statuses: { O: 'Allocated' }, markers: {} },
     vocab: { product: [], type: [], impliedClass: [] },
     shards: ['M7T', 'G3U'],
+    regionalLetters: { W: { region: 'Wales', scope: 'all' }, C: { region: 'Wales', scope: 'full-club-only' } },
     datasets: [ds(0, '2016-09-20', 139758), ds(1, '2026-09-22', 163341, 1)],
   },
   'callsign/data/M7T.json': { callsigns: { M7TEE: { h: '.O', l: { d: 1, s: ['O'] }, a: { pre: 'M7', sfx: 'TEE', ph: 'M#7TEE' } } } },
@@ -118,6 +119,94 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
   it('CallsignPage_RegionalRenderingOfTheSameHeldCallsign_IsStillAnsweredWithItsRecord', async () => {
     await openPage('?c=GW3UO');
     expect(page().h1s).toEqual(['G3UO']);
+  });
+
+  // No record is held for G3ZZ, but its text is a callsign's, and says things.
+  const anatomy = () => document.querySelector('[data-section="anatomy"]');
+  const anatomyParts = () => [...(anatomy()?.querySelectorAll('.anat .p') ?? [])].map((p) => ({
+    chars: p.querySelector('.g')?.textContent ?? '',
+    role: p.querySelector('.role')?.textContent ?? '',
+    meaning: p.querySelector('.d')?.textContent ?? '',
+  }));
+  const answerText = () => document.querySelector('[data-section="fast-answer"]')?.textContent ?? '';
+
+  it('CallsignPage_ForAWellFormedCallsignWithNoRecord_StillShowsItsPartsAndSaysTheyAreReadFromTheTextAlone', async () => {
+    await openPage('?c=G3ZZ');
+    expect(answerText()).toContain('No record for G3ZZ');
+    expect(anatomyParts().map((p) => p.chars)).toEqual(['G', '3', 'ZZ']);
+    expect(anatomy()?.textContent).toContain('read from its text alone');
+    expect(anatomy()?.textContent).toContain('says nothing about whether it was ever issued');
+    // The answer comes first; the parts follow it.
+    expect(anatomy()?.previousElementSibling?.getAttribute('data-section')).toBe('fast-answer');
+  });
+
+  it('CallsignPage_ForACallsignWithNoRecordThatCarriesARegionalLetter_NamesTheLettersPlace', async () => {
+    await openPage('?c=GW3ZZ');
+    expect(answerText()).toContain('No record for GW3ZZ');
+    const parts = anatomyParts();
+    expect(parts.map((p) => p.chars)).toEqual(['G', 'W', '3', 'ZZ']);
+    expect(parts[1].role).toBe('Regional Secondary Locator');
+    expect(parts[1].meaning).toBe('W is the regional letter for Wales.');
+  });
+
+  it('CallsignPage_ForARegionalLetterKeptForClubs_SaysSo', async () => {
+    await openPage('?c=GC3ZZ');
+    expect(anatomyParts()[1].meaning).toBe('C is the regional letter for Wales, for club callsigns under a Full licence.');
+  });
+
+  it('CallsignPage_ForALetterInThatPlaceThatIsNotInOurTable_SaysItIsNotAndDoesNotGuessAPlace', async () => {
+    await openPage('?c=GQ3ZZ');
+    const parts = anatomyParts();
+    expect(parts.map((p) => p.chars)).toEqual(['G', 'Q', '3', 'ZZ']);
+    expect(parts[1].role).toBe('Second letter');
+    expect(parts[1].meaning).toBe('Q is not a regional letter in our table.');
+    // Nothing in the section calls it regional or gives it a place.
+    expect(anatomy()?.textContent).not.toMatch(/Regional Secondary Locator|nation letter|regional letter for/);
+  });
+
+  it('CallsignPage_ForTheSpecialEventPrefixsLetterAfterAnM_DoesNotCallItRegionalEither', async () => {
+    await openPage('?c=MB3ZZ');
+    const parts = anatomyParts();
+    expect(parts.map((p) => p.chars)).toEqual(['M', 'B', '3', 'ZZ']);
+    expect(parts[1].role).toBe('Second letter');
+    expect(parts[1].meaning).toBe('B is not a regional letter in our table.');
+  });
+
+  it('CallsignPage_ForTextThatIsNotOfACallsignsShape_ShowsNoPartsAtAll', async () => {
+    for (const query of ['?c=GB3ZZ', '?c=HELLO', '?c=M/F1ABC']) {
+      await openPage(query);
+      expect(anatomy(), query).toBeNull();
+    }
+  });
+
+  it('CallsignPage_WhenTheDataHoldsNoTableOfRegionalLetters_StillShowsThePartsAndClaimsNothingAboutTheLetter', async () => {
+    const manifest = DATA['callsign/data/datasets.json'] as Record<string, unknown>;
+    const kept = manifest.regionalLetters;
+    delete manifest.regionalLetters;
+    try {
+      await openPage('?c=GW3ZZ');
+      const parts = anatomyParts();
+      expect(parts.map((p) => p.chars)).toEqual(['G', 'W', '3', 'ZZ']);
+      expect(parts[1].role).toBe('Second letter');
+      expect(parts[1].meaning).toBe('The letter between the country letter and the digit.');
+      expect(anatomy()?.textContent).not.toMatch(/Wales|Regional Secondary Locator|nation letter|regional letter/);
+    } finally {
+      manifest.regionalLetters = kept;
+    }
+  });
+
+  it('CallsignPage_RegionalFormOfAHeldCallsign_NamesTheLettersPlaceInItsNote', async () => {
+    await openPage('?c=MW7TEE');
+    expect(page().h1s).toEqual(['M7TEE']);
+    expect(answerText()).toContain('W is the regional letter for Wales.');
+  });
+
+  it('CallsignPage_FormOfAHeldCallsignWithALetterNotInOurTable_DoesNotCallItRegional', async () => {
+    await openPage('?c=MQ7TEE');
+    expect(page().h1s).toEqual(['M7TEE']);
+    expect(answerText()).toContain('Shown is the record for M7TEE');
+    expect(answerText()).toContain('Q is not a regional letter in our table');
+    expect(answerText()).not.toContain('is a regional rendering');
   });
 
   const noted = () => document.querySelector('[data-section="noted"]');

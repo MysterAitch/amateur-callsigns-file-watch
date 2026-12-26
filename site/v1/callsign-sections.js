@@ -131,6 +131,7 @@ const link = (href, label, cls = null) => {
  * @property {FileListing | null} [files]  which held files list the callsign
  * @property {string | null} [filesProblem]  why that listing could not be built, when it could not
  * @property {NotedThing[]} [noted]  what was noted about the record when its rows were read, in the order recorded
+ * @property {{ listed: boolean, text: string } | null} [typedLetter]  what the middle letter of the callsign as typed means, when it has one and the data carries the table that says
  */
 
 /**
@@ -140,6 +141,48 @@ const link = (href, label, cls = null) => {
  * @property {string} label  the flag in plain words, or its token when there is no wording for it
  * @property {string} text  what it means and does not mean; empty when there is no wording for it
  */
+
+/**
+ * What the letter between a callsign's country letter and its digit means,
+ * by the table of regional letters the data carries; null when the data
+ * carries no such table, so nothing is claimed either way. A letter the table
+ * does not list is said to be unlisted, never given a place: letters used for
+ * a time are not in the table, and a guess would state a place as fact.
+ * @param {string} letter
+ * @param {Record<string, { region: string, scope: string }> | undefined} table
+ * @returns {{ listed: boolean, text: string } | null}
+ */
+function regionalLetterMeaning(letter, table) {
+  if (table === undefined || letter === '') return null;
+  const c = V1_COPY.callsign.regionalLetter;
+  if (!Object.hasOwn(table, letter)) return { listed: false, text: fillTemplate(c.unlisted, { letter }) };
+  const { region, scope } = table[letter];
+  return { listed: true, text: fillTemplate(scope === 'full-club-only' ? c.club : c.all, { letter, region }) };
+}
+
+/**
+ * The anatomy to draw for a callsign's text, with its middle letter's meaning
+ * filled in from the table where the table can say.
+ * @param {string} text  the callsign as its parts spell it
+ * @param {{ pre?: string, rsl?: string, sfx?: string, ps?: string }} parts
+ * @param {typeof import('../callsign.js').anatomyFigureParts} anatomyFigureParts
+ * @param {Record<string, { region: string, scope: string }> | undefined} table
+ * @returns {{ chars: string, name: string, meaning: string }[] | null}
+ */
+function anatomyOf(text, parts, anatomyFigureParts, table) {
+  const figure = anatomyFigureParts(text, parts);
+  if (figure === null) return null;
+  const c = V1_COPY.callsign.regionalLetter;
+  return figure.map((p) => {
+    if (p.token !== 'rsl') return { chars: p.chars, name: p.name, meaning: p.meaning };
+    // The build and the browser both take ANY letter in this place, so the
+    // letter is called regional only where the table lists it. Unlisted, or
+    // with no table to ask, it is named for where it sits and nothing more.
+    const letter = regionalLetterMeaning(p.chars, table);
+    if (letter !== null && letter.listed) return { chars: p.chars, name: p.name, meaning: letter.text };
+    return { chars: p.chars, name: c.plainName, meaning: letter === null ? c.unknown : letter.text };
+  });
+}
 
 /**
  * A record's flags as things noted. The wording is the shared flag-notes
@@ -334,6 +377,7 @@ function twinLabel(conflict) {
  * @param {NewestRegister | null} [deps.newestRegister]  holdings.json's latestRegister; null or absent when it could not be read
  * @param {Record<string, { label: string, gloss: unknown[] }>} [deps.flagNotes]  the shared wording for each flag
  * @param {(segments: never[]) => string} [deps.segmentsText]  the shared reading of that wording as plain text
+ * @param {(value: string) => { pre: string, rsl: string, sfx: string } | null} [deps.callsignParts]  the shared split of a callsign's text into its parts
  * @returns {CallsignModel}
  */
 export function buildCallsignModel(deps) {
@@ -343,16 +387,19 @@ export function buildCallsignModel(deps) {
   const viaRendering = res.viaRendering ?? false;
   const input = res.input ?? null;
   const registerIndices = newestRegisterIndices(manifest, deps.newestRegister ?? null);
+  // What the typed text itself says, record or no record: its parts, and what
+  // its middle letter means.
+  const typedParts = deps.callsignParts === undefined ? null : deps.callsignParts(res.cleaned);
+  const typedLetter = typedParts === null ? null : regionalLetterMeaning(typedParts.rsl, manifest.regionalLetters);
   if (record === null || key === null) {
     const currency = { known: registerIndices.length > 0, asOf: null, newest: registerIndices.length > 0 ? (deps.newestRegister?.vintage ?? null) : null, inNewest: false, statusFromNewest: false };
-    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: null, dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input };
+    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: typedParts === null ? null : anatomyOf(res.cleaned, typedParts, deps.anatomyFigureParts, manifest.regionalLetters), typedLetter, dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input };
   }
 
   const latest = deps.latestSummary(record, manifest);
   const currency = statusCurrency(record, registerIndices, deps.newestRegister ?? null, latest === null ? null : latest.dataset);
   const seen = deps.seenSummary(record, manifest);
-  const anatomyParts = deps.anatomyFigureParts(key, record.a ?? {});
-  const anatomy = anatomyParts === null ? null : anatomyParts.map((p) => ({ chars: p.chars, name: p.name, meaning: p.meaning }));
+  const anatomy = anatomyOf(key, record.a ?? {}, deps.anatomyFigureParts, manifest.regionalLetters);
 
   // Sightings (assertion axis): every dataset where the history string marks a
   // presence, with that dataset's vintage. The lower calibration track.
@@ -467,7 +514,7 @@ export function buildCallsignModel(deps) {
     filesProblem = err instanceof Error ? err.message : String(err);
   }
 
-  return { key, cleaned: res.cleaned, found: true, viaRendering, latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem, noted: notedThings(record.f, deps.flagNotes, deps.segmentsText) };
+  return { key, cleaned: res.cleaned, found: true, viaRendering, latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem, noted: notedThings(record.f, deps.flagNotes, deps.segmentsText), typedLetter };
 }
 
 /**
@@ -1223,7 +1270,12 @@ function mountFastAnswer(host, model) {
   // record, so name which record answered (issue #921 review item 3).
   if (model.viaRendering) {
     const note = el('p', { class: 'note muted' });
-    note.append(c.viaRenderingNote.replace('{cleaned}', model.cleaned).replace('{key}', model.key));
+    const letter = model.typedLetter ?? null;
+    // Called regional only where the table says the letter is; a letter it
+    // does not list is said to be unlisted, and the record shown is named
+    // either way.
+    if (letter !== null && !letter.listed) note.append(fillTemplate(c.viaUnlistedLetterNote, { cleaned: model.cleaned, key: model.key, meaning: letter.text }));
+    else note.append(c.viaRenderingNote.replace('{cleaned}', model.cleaned).replace('{key}', model.key) + (letter === null ? '' : ` ${letter.text}`));
     head.appendChild(note);
   }
   host.appendChild(head);
@@ -1886,6 +1938,9 @@ function mountAnatomy(host, model) {
     host.appendChild(surface);
     return;
   }
+  // With no record, the parts are all the page has: say where they come from,
+  // and what they cannot show.
+  if (!model.found) surface.appendChild(el('p', { class: 'note muted' }, fillTemplate(V1_COPY.callsign.anatomyFromText, { key: model.key })));
   const grid = el('div', { class: 'anat' });
   for (const part of model.anatomy) {
     const p = el('div', { class: 'p' });
@@ -2024,17 +2079,17 @@ export const CALLSIGN_SECTION_ORDER = [
 ];
 
 // Sections that only make sense with a resolved record (issue #921, A4). On a
-// no-record lookup these are suppressed entirely, so the no-record card stands
-// alone rather than fronting an empty evidence instrument, a bare axis and an
-// undrawable anatomy — which read as broken and undercut the clean no-record
-// message. Only 'fast-answer' (which carries the no-record callout) survives a
-// miss. Kept as a set so the suppression is one greppable rule, not a literal id
-// test scattered through the renderer.
+// no-record lookup these are suppressed entirely, so the no-record card does
+// not front an empty evidence instrument or a bare axis — which read as broken
+// and undercut the clean no-record message. Kept as a set so the suppression
+// is one greppable rule, not a literal id test scattered through the renderer.
+// The anatomy is not among them (issue #1232): what a callsign's own text says
+// needs no record, so it is drawn for a miss whenever the text has parts to
+// draw, and left out when it has none.
 export const RECORD_DEPENDENT_SECTIONS = new Set([
   'noted',
   'event-timeline',
   'file-listing',
-  'anatomy',
   'record-fidelity',
   'extras',
 ]);
@@ -2051,7 +2106,9 @@ export const CALLSIGN_SECTION_REGISTRY = {
   noted: { id: 'noted', mount: mountNoted, shown: (model) => (model.noted ?? []).length > 0 },
   'event-timeline': { id: 'event-timeline', mount: mountEventTimeline },
   'file-listing': { id: 'file-listing', mount: mountFileListing },
-  anatomy: { id: 'anatomy', mount: mountAnatomy },
+  // With a record, always (it says so when the record's parts could not be
+  // read). Without one, only when the typed text has parts to draw.
+  anatomy: { id: 'anatomy', mount: mountAnatomy, shown: (model) => model.found || (model.anatomy !== null && model.anatomy.length > 0) },
   'record-fidelity': { id: 'record-fidelity', mount: mountRecordFidelity },
   extras: { id: 'extras', mount: mountExtras },
 };

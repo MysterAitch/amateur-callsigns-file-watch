@@ -195,6 +195,24 @@ export function placeholderOf(value) {
   return null;
 }
 
+// The parts of a callsign of the standard shape - the prefix series (country
+// letter and digit), the letter between them if there is one, and the suffix -
+// or null for any other shape. Read from the text alone: it says what the
+// characters are, not whether the callsign was ever issued, nor whether the
+// middle letter is a regional one (the reference table says that). It takes
+// the same text for a callsign as placeholderOf does, and is held to the
+// build's own split (parseCallsign) by a test over a whole list. Expects the
+// cleaned, upper-case form.
+/**
+ * @param {string} value
+ * @returns {{ pre: string, rsl: string, sfx: string } | null}
+ */
+export function callsignParts(value) {
+  if (value.startsWith('GB')) return null;
+  const m = /^([GM2])([A-Z])?(\d)([A-Z]+)$/.exec(value);
+  return m === null ? null : { pre: `${m[1]}${m[3]}`, rsl: m[2] ?? '', sfx: m[4] };
+}
+
 // The canonical RSL-less register core of a callsign rendering: the register
 // stores this form (the placeholder with the RSL slot removed), so matching a
 // search's core against a `callsign` column resolves a regional variant to its

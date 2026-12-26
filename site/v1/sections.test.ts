@@ -1161,10 +1161,11 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
   });
 
   it('RenderCallsignSections_NoRecordLookup_SuppressesTheRecordDependentSections', () => {
-    // A no-record lookup (e.g. ZZ9ZZZ) must NOT render the evidence instrument,
-    // the event timeline or the anatomy beneath the no-record card — an empty
-    // axis reads as broken and undercuts the clean message (issue #921, A4). The
-    // no-record card stands alone.
+    // A no-record lookup (e.g. ZZ9ZZZ) must NOT render the evidence instrument
+    // or the event timeline beneath the no-record card — an empty axis reads as
+    // broken and undercuts the clean message (issue #921, A4). ZZ9ZZZ is not of
+    // a UK callsign's shape, so it has no parts to draw either, and the card
+    // stands alone. A miss whose text does have parts is the next test.
     const root = document.createElement('div');
     renderCallsignSections(root, cm({ found: false, key: 'ZZ9ZZZ' }));
     expect(root.querySelector('section[data-section="fast-answer"]')).not.toBeNull();
@@ -1173,6 +1174,24 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(root.querySelector('section[data-section="anatomy"]')).toBeNull();
     // No dangling axis, dial or non-observation copy for a callsign with no record.
     expect(root.querySelector('.scale')).toBeNull();
+    expect(root.textContent ?? '').not.toContain('No dated event-time evidence is held');
+  });
+
+  it('RenderCallsignSections_NoRecordLookupWhoseTextHasParts_ShowsThePartsAndStillNoDatesOrFiles', () => {
+    // What a callsign's own text says needs no record (issue #1232, which
+    // reverses the part of A4 that kept the anatomy off a miss). The sections
+    // that need a record stay off.
+    const root = document.createElement('div');
+    renderCallsignSections(root, cm({
+      found: false, key: 'G3ZZ',
+      anatomy: [{ chars: 'G', name: 'Prefix', meaning: 'a prefix' }, { chars: '3', name: 'Digit', meaning: 'a digit' }, { chars: 'ZZ', name: 'Suffix', meaning: 'a suffix' }],
+    }));
+    const anatomy = root.querySelector('section[data-section="anatomy"]');
+    expect([...(anatomy?.querySelectorAll('.anat .p .g') ?? [])].map((g) => g.textContent)).toEqual(['G', '3', 'ZZ']);
+    expect(anatomy?.textContent).toContain('read from its text alone');
+    expect(root.querySelector('section[data-section="event-timeline"]')).toBeNull();
+    expect(root.querySelector('section[data-section="file-listing"]')).toBeNull();
+    expect(root.querySelector('section[data-section="noted"]')).toBeNull();
     expect(root.textContent ?? '').not.toContain('No dated event-time evidence is held');
   });
 
