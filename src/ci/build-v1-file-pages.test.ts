@@ -249,6 +249,57 @@ describe('build-v1-file-pages - the pages as served', { tags: ['unit'] }, () => 
     expect(norm(doc.querySelector('h1')?.textContent)).toBe('Register <img src=x onerror=1> & more');
     expect(norm(doc.querySelector('title')?.textContent)).toBe('Register <img src=x onerror=1> & more · Files · UK amateur radio callsigns');
   });
+
+  it('FilePage_WhenATitleCarriesADollarPattern_StatesItAsWrittenAndKeepsTheRestOfThePageWhereItWas', () => {
+    // A title put in place by a text replacement is read for patterns: one
+    // stands for the text replaced, another for everything after it. Either
+    // would move part of the page into its own title.
+    const priced = SIX_FILES.map(d => (d.entry === 'r-two' ? { ...d, title: "Fees $& $' $` $$ list" } : d));
+    const { site, archiveDir } = scaffold(priced, ARCHIVE);
+    buildV1FilePages(site, archiveDir);
+    const doc = page(site, 'file-foi-r-two.html');
+    expect(norm(doc.querySelector('title')?.textContent)).toBe("Fees $& $' $` $$ list · Files · UK amateur radio callsigns");
+    expect(doc.querySelectorAll('title').length).toBe(1);
+    expect(norm(doc.querySelector('h1')?.textContent)).toBe("Fees $& $' $` $$ list");
+  });
+});
+
+describe('build-v1-file-pages - records it will not build a page from', { tags: ['unit'] }, () => {
+  it('FilePageModels_WhenTwoPublishedListsShareOneReleaseName_FailsRatherThanWriteOnePageOverTheOther', () => {
+    const twice = [...SIX_FILES, { ...SIX_FILES[5], title: 'Ofcom open data, 2027-03-16 (again)', rows: 1 }];
+    expect(() => filePageModels(twice, reader(ARCHIVE))).toThrow(/file-open-data-2027-03-16\.html/);
+  });
+
+  it('FilePageModels_WhenAListedFileIsNamedLikeSomethingEveryRecordHas_FailsAsAFileThatIsNotThere', () => {
+    // "constructor" is found on any record that is looked up without asking
+    // whether the record itself holds it.
+    const odd = SIX_FILES.map(d => (d.entry === 'r-two' ? { ...d, file: 'constructor' } : d));
+    expect(() => filePageModels(odd, reader(ARCHIVE))).toThrow(/no file named "constructor"/);
+  });
+
+  it('FilePageModels_WhenAFileIsSaidToBeMadeFromOneNamedLikeSomethingEveryRecordHas_FailsAsAFileThatIsNotThere', () => {
+    const odd = { ...ARCHIVE, 'foi/r-two': { 'register.csv': { bytes: 999, normalisedFrom: 'toString' } } };
+    expect(() => filePageModels(SIX_FILES, reader(odd))).toThrow(/no file named "toString"/);
+  });
+
+  it('FilePageModels_WhenAnOriginalsNameWouldLeadOutOfItsOwnFolder_FailsNamingIt', () => {
+    // The link is the folder plus the name. A name with a path in it, or one
+    // that means "the folder above", would point at something else.
+    for (const name of ['..', '.', 'sub/sheet.xlsx', '../r-one/Two Sheets (final).xlsx', 'back\\slash.csv']) {
+      const odd = { ...ARCHIVE, 'foi/r-two': { [name]: { bytes: 5 }, 'register.csv': { bytes: 999, extractOf: name } } };
+      expect(() => filePageModels(SIX_FILES, reader(odd)), name).toThrow(/is not a plain file name/);
+    }
+  });
+
+  it('FilePageModels_WhenAFileSaysItWasBothExtractedFromOneFileAndNormalisedFromAnother_FailsRatherThanChoose', () => {
+    const both = { ...ARCHIVE, 'foi/r-two': { 'a.xlsx': { bytes: 1 }, 'b.xlsx': { bytes: 2 }, 'register.csv': { bytes: 999, extractOf: 'a.xlsx', normalisedFrom: 'b.xlsx' } } };
+    expect(() => filePageModels(SIX_FILES, reader(both))).toThrow(/register\.csv.*a\.xlsx.*b\.xlsx|register\.csv.*b\.xlsx.*a\.xlsx/);
+  });
+
+  it('FilePageModels_WhenAPublishedListsRawFileHasNoExtension_FailsRatherThanOfferAFileOfNoKind', () => {
+    const bare = { ...ARCHIVE, 'open-data/2026-11-02': { 'raw.': { bytes: 5 } } };
+    expect(() => filePageModels(SIX_FILES, reader(bare))).toThrow(/2026-11-02/);
+  });
 });
 
 describe('build-v1-file-pages - refusing to build from a broken site root', { tags: ['unit'] }, () => {

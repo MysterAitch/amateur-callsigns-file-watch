@@ -22,10 +22,14 @@
  *
  * WHAT IT REFUSES. A release with no archive record; a listed file the record
  * does not hold; a file said to be made from one that is not there, or from
- * itself by any route; a published list with no single raw file; a release
- * whose name would not make a plain file name; a template that has lost its
- * markers or its title. In each case no page is written at all: a set of pages
- * with one missing is a dead link on the files page.
+ * itself by any route, or from two different files; an original whose name is
+ * not a plain file name with an extension; a published list with no single raw
+ * file; a release whose name would not make a plain file name; two releases
+ * that would share a page; a template that has lost its markers or its title.
+ * Each of these is found before the first page is written, so none is: a set
+ * of pages with one missing is a dead link on the files page. A write that
+ * fails part-way is not among them, and can leave some pages beside the
+ * template; the discovery step refuses a root in that state.
  *
  * Usage: node src/ci/build-v1-file-pages.ts <site-root> [archive-dir]
  *   reads    <site-root>/callsign/data/datasets.json, <site-root>/file.html,
@@ -83,9 +87,14 @@ function originalOf(name: string, files: ArchiveFiles, where: string): string {
       throw new Error(`build-v1-file-pages: ${where}: ${seen.join(' <- ')} <- ${current} never reaches a file made from nothing else`);
     }
     seen.push(current);
-    const record = files[current];
-    if (record === undefined) {
+    // Asked of the record itself: a plain lookup also finds what every record
+    // inherits, and would take a file named "constructor" for one that is held.
+    if (!Object.hasOwn(files, current)) {
       throw new Error(`build-v1-file-pages: ${where}: the archive record holds no file named "${current}"${seen.length > 1 ? ` (which "${seen[seen.length - 2]}" says it was made from)` : ''}`);
+    }
+    const record = files[current];
+    if (record.normalisedFrom !== undefined && record.extractOf !== undefined && record.normalisedFrom !== record.extractOf) {
+      throw new Error(`build-v1-file-pages: ${where}: "${current}" says it was made from both "${record.extractOf}" and "${record.normalisedFrom}" - there is one way back to an original, and this names two`);
     }
     const from = record.normalisedFrom ?? record.extractOf;
     if (from === undefined) return current;
@@ -94,11 +103,21 @@ function originalOf(name: string, files: ArchiveFiles, where: string): string {
 }
 
 function original(lane: string, entry: string, name: string, files: ArchiveFiles): Original {
+  const where = `${lane}/${entry}`;
+  // The link is the release's folder plus this name, encoded whole. A name with
+  // a path in it, or one that means a folder, would lead somewhere else.
+  if (name === '.' || name === '..' || name.includes('/') || name.includes('\\')) {
+    throw new Error(`build-v1-file-pages: ${where}: "${name}" is not a plain file name - a link built from it would leave the release's own folder`);
+  }
   const dot = name.lastIndexOf('.');
+  const format = dot === -1 ? '' : name.slice(dot + 1).toUpperCase();
+  if (format === '') {
+    throw new Error(`build-v1-file-pages: ${where}: "${name}" has no extension - the page says what kind of file it offers, and this one does not say`);
+  }
   const dir = lane === 'foi' ? `foi/${entry}` : entry;
   return {
     name,
-    format: dot === -1 ? '' : name.slice(dot + 1).toUpperCase(),
+    format,
     bytes: files[name].bytes,
     href: `${HELD_FILES}/${dir}/${encodeURIComponent(name)}`,
   };
@@ -169,6 +188,12 @@ export function filePageModels(datasets: readonly FilePagesDataset[], read: Read
       },
     });
   });
+  // One page each. Two rows of a list that lead to one page would be written
+  // one over the other, and the count of pages would still look right.
+  const shared = out.map(p => p.page).filter((page, i, all) => all.indexOf(page) !== i);
+  if (shared.length > 0) {
+    throw new Error(`build-v1-file-pages: more than one release would be written to ${[...new Set(shared)].join(', ')} - each release has a page of its own`);
+  }
   return out.sort((a, b) => (a.page < b.page ? -1 : a.page > b.page ? 1 : 0));
 }
 
@@ -221,7 +246,11 @@ export function buildV1FilePages(siteRoot: string, archiveDir: string = 'archive
     if (stamped.replaced !== 1) {
       throw new Error(`build-v1-file-pages: expected exactly one region in ${template}, rewrote ${stamped.replaced}`);
     }
-    return { page, html: stamped.html.replace(templateTitle, `<title>${escapeText(pageTitle(model))}</title>`) };
+    // A function, not a string: a replacement string is read for patterns, so a
+    // title holding a dollar sign and an ampersand would pull the template's
+    // own title, or the rest of the page, into the new one.
+    const title = `<title>${escapeText(pageTitle(model))}</title>`;
+    return { page, html: stamped.html.replace(templateTitle, () => title) };
   });
 
   for (const { page, html } of pages) fs.writeFileSync(path.join(siteRoot, page), html);

@@ -87,9 +87,6 @@ async function expectOk(pathRel: string, label = pathRel): Promise<void> {
   }
 }
 
-// A page must load 200 and its body must carry every `include` marker and none
-// of the `exclude` markers - the content check that tells a served v1 page
-// apart from the redirect stub that used to own the same URL (issue #921).
 // The first release page of one kind that the served files page links to, or
 // null where it links to none (or cannot be read: the files page's own check
 // reports that).
@@ -104,6 +101,9 @@ async function firstReleasePageLinked(lane: string): Promise<string | null> {
   }
 }
 
+// A page must load 200 and its body must carry every `include` marker and none
+// of the `exclude` markers - the content check that tells a served v1 page
+// apart from the redirect stub that used to own the same URL (issue #921).
 async function expectPageContent(
   pathRel: string,
   markers: { include?: string[]; exclude?: string[] },
