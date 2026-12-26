@@ -2018,9 +2018,8 @@ function mountEventTimeline(host, model) {
 
   // No dated licensing evidence. Record-keeping dates alone are not the same
   // as nothing: reading them as "no evidence" would understate the record.
-  // The sentence about record-keeping dates is placed further down, directly
-  // above the fold it introduces: above the line it would sit over the dates
-  // of files and contradict them.
+  // The sentence about record-keeping dates is placed beneath the line:
+  // above it, it would sit over the dates of files and contradict them.
   if (!hasEvents && !hasBookkeeping) surface.appendChild(el('p', { class: 'note muted' }, V1_COPY.callsign.dial.noEvidence));
 
   // The status has no row here. Its date is the date of the file that gives
@@ -2050,7 +2049,10 @@ function mountEventTimeline(host, model) {
   if (hasEvents && hasBookkeeping && line !== null) {
     const box = /** @type {HTMLInputElement} */ (el('input', { type: 'checkbox' }));
     const toggle = el('label', { class: 'dates-kept-toggle' }, box);
-    toggle.append(fillTemplate(kept.length === 1 ? c.keptShowOne : c.keptShowMany, { count: String(kept.length) }));
+    // The control counts dates, which is what appears on the line: several
+    // record-keeping entries can share one.
+    const keptDays = new Set(kept.map((entry) => entry.day)).size;
+    toggle.append(fillTemplate(keptDays === 1 ? c.keptShowOne : c.keptShowMany, { count: String(keptDays) }));
     // The breaks depend on what is on the line, so it is drawn again.
     box.addEventListener('change', () => {
       const next = lineWith(box.checked);

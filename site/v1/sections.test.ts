@@ -2008,6 +2008,19 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(root.querySelector('.dates-kept-toggle')?.textContent).toBe('Show the 1 record-keeping date – when the publisher’s system created or changed the record, not licensing events');
   });
 
+  it('Dates_WhenSeveralRecordKeepingEntriesShareADay_CountsDatesNotEntriesInTheControl', () => {
+    // Three entries on two days: two on 18 June 2024, one on the licensing
+    // day. The control promises dates, so it says 2, and 2 is what appears.
+    const root = mountDates(keptModel(
+      [{ day: '2018-10-18', label: 'licence issued' }],
+      [{ day: '2024-06-18', label: 'record created' }, { day: '2018-10-18', label: 'register record created' }, { day: '2024-06-18', label: 'record last modified' }],
+    ));
+    expect(root.querySelector('.dates-kept-toggle')?.textContent).toBe('Show the 2 record-keeping dates – when the publisher’s system created or changed the record, not licensing events');
+    setKept(root, true);
+    expect(days(root).filter((d) => d.querySelector('.dates-event.kept') !== null)).toHaveLength(2);
+    expect(whens(root)).toEqual(['18 October 2018', '18 June 2024']);
+  });
+
   it('Dates_WhenRecordKeepingDatesAreShown_WorksOutTheBreaksAgainFromWhatIsOnTheLine', () => {
     // 2001 to 2019 is eighteen years: one break. A record-keeping date in
     // 2010 splits it into two stretches of nine years, each still a break.
