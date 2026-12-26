@@ -504,6 +504,8 @@ export const V1_COPY = {
       compareStops: '{label} – no dates after {year}',
       compareOutside: '{count} dated outside {first} to {last} are not drawn; the data table lists them.',
       pointNone: 'no dates',
+      rowPick: 'Show {year} on the chart',
+      rowPickTotals: 'Show the totals up to the end of {year}',
       compareName: '{label}, from {first} to {last}.',
       compareTable: 'Data table (all of these fields, every year with events)',
       rowsToCome: '{year} (to come)',

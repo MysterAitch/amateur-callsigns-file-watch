@@ -122,7 +122,10 @@ export function caveatLinks(caveatIds, legend, explainerHref, caveatsLabel) {
   caveatIds.forEach((id, i) => {
     if (i > 0) span.append('; ');
     const caveat = legend.get(id);
-    const a = link(explainerHref, caveat === undefined ? id.replace(/-/g, ' ') : caveat.label);
+    // To the caveat's own note (explainer() gives each one this id), so the
+    // reader lands on it. A caveat the page does not explain has no note, and
+    // leads to the fold the notes are in.
+    const a = link(caveat === undefined ? explainerHref : `${explainerHref}-${id}`, caveat === undefined ? id.replace(/-/g, ' ') : caveat.label);
     a.setAttribute('title', caveat === undefined ? 'This caveat is not in the page legend; see the explainer.' : caveat.gloss);
     span.appendChild(a);
   });
@@ -187,6 +190,43 @@ export function explainer(explainerId, labelText, leadText, caveats, backgroundB
   body.appendChild(ul);
   details.appendChild(body);
   return details;
+}
+
+/**
+ * Make a link to something inside a closed fold open that fold. A link whose
+ * target sits in a shut `<details>` otherwise lands on the fold's summary, or
+ * nowhere, and the reader is left to guess that the answer is inside. Covers a
+ * link followed on the page and a page opened at such an address. Without
+ * script the link still leads to the fold, which the reader opens.
+ * @param {HTMLElement} root  the component root; only targets inside it are opened
+ * @returns {void}
+ */
+export function wireFoldLinks(root) {
+  /** @param {string} hash  a fragment, with its leading '#' */
+  const reveal = (hash) => {
+    if (hash.length < 2) return null;
+    let id;
+    try {
+      id = decodeURIComponent(hash.slice(1));
+    } catch {
+      return null;
+    }
+    const target = root.ownerDocument.getElementById(id);
+    if (target === null || !root.contains(target)) return null;
+    for (let fold = target.closest('details'); fold !== null; fold = fold.parentElement?.closest('details') ?? null) {
+      fold.open = true;
+    }
+    return target;
+  };
+  root.addEventListener('click', (event) => {
+    const a = event.target instanceof Element ? event.target.closest('a[href^="#"]') : null;
+    // Opened before the browser follows the link, so it scrolls to the note itself.
+    if (a !== null) reveal(a.getAttribute('href') ?? '');
+  });
+  const view = root.ownerDocument.defaultView;
+  const opened = view === null ? null : reveal(view.location.hash);
+  // The browser looked for the target before the fold was open; look again.
+  if (opened !== null && typeof opened.scrollIntoView === 'function') opened.scrollIntoView();
 }
 
 /**

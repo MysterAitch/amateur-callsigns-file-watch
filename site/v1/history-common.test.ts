@@ -102,6 +102,9 @@ describe('v1 history - shared helpers as served', { tags: ['ui'] }, () => {
     const span = caveatLinks(['earliest-surviving', 'not-in-legend'], legend, '#reading-these-dates', 'Caveats: ');
     if (span === null) throw new Error('two caveat ids rendered no caveat links');
     expect([...span.querySelectorAll('a')].map(a => a.textContent)).toEqual(['earliest surviving date', 'not in legend']);
+    // A caveat the page explains leads to its own note. One it does not explain
+    // has no note to lead to, so it leads to the fold the notes are in.
+    expect([...span.querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual(['#reading-these-dates-earliest-surviving', '#reading-these-dates']);
     expectPinnedMarkup('history-caveat-links', span.outerHTML);
   });
 

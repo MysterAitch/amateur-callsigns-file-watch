@@ -34,7 +34,7 @@
 
 import { V1_COPY } from './copy.js';
 import { el, svgEl } from './el.js';
-import { fill, link, caveatLinks, explainer } from './history-common.js';
+import { fill, link, caveatLinks, explainer, wireFoldLinks } from './history-common.js';
 import { inlineTerm, wireTermPopovers } from './glossary.js';
 import { bracketedDate } from './publication-name.js';
 
@@ -401,6 +401,15 @@ export function fillReadout(host, bucket, data) {
     bar.style.height = percentOf(b.startsToDate, largestTotal);
     trendBars.appendChild(bar);
   });
+  // The chosen year, marked by where it is across the chart. A mark on the
+  // year's own bar was a speck at the foot of the chart for an early year and
+  // could not be told from the bars beside it for a late one.
+  if (chosenIndex !== -1) {
+    const mark = el('i', { class: 'tl-trend-mark' });
+    mark.style.left = `${(chosenIndex / data.buckets.length) * 100}%`;
+    mark.style.width = `${100 / data.buckets.length}%`;
+    trendBars.appendChild(mark);
+  }
   const trendAxis = el('div', { class: 'tl-trend-axis' });
   trendAxis.appendChild(el('span', null, firstYear));
   if (lastYear !== firstYear) trendAxis.appendChild(el('span', null, lastYear));
@@ -701,7 +710,31 @@ export function buildScrubber(slot, data) {
       keepInAddress(bucket);
     }, ANNOUNCE_DELAY_MS);
   };
-  input.addEventListener('input', show);
+  // The slider, the chart of totals, and the table of totals are three ways to
+  // one year: each of the other two moves the slider and lets it do the rest.
+  /** @param {number} idx */
+  const moveTo = (idx) => {
+    input.value = String(Math.min(Math.max(idx, 0), data.buckets.length - 1));
+    show();
+    markRow();
+  };
+  const rows = pickableRows(slot.querySelector('.hx-data'), copy.rowPickTotals, (year) => {
+    const idx = data.buckets.findIndex((b) => b.year === year);
+    if (idx !== -1) moveTo(idx);
+  });
+  function markRow() {
+    rows.mark(data.buckets[Number(input.value) | 0]?.year ?? null);
+  }
+  input.addEventListener('input', () => { show(); markRow(); });
+  readout.classList.add('tl-live');
+  readout.addEventListener('click', (event) => {
+    const bars = event.target instanceof Element ? event.target.closest('.tl-trend-bars') : null;
+    const box = bars?.getBoundingClientRect();
+    if (!(event instanceof MouseEvent) || box === undefined || box.width <= 0) return;
+    // By how far across the chart the tap is, so no bar has to be hit: the
+    // earliest years' bars are too short to touch.
+    moveTo(Math.floor(((event.clientX - box.left) / box.width) * data.buckets.length));
+  });
   // Open without announcing: the reader has not moved anything yet. On the
   // as-at year the readout on screen is already the one the static HTML
   // carried; an address naming another year refills it once, silently.
@@ -710,6 +743,7 @@ export function buildScrubber(slot, data) {
     if (requested !== -1) render(openingBucket);
     else input.setAttribute('aria-valuetext', fill(copy.readoutAsAt, { year: openingBucket.year }));
   }
+  markRow();
   return { input, readout };
 }
 
@@ -829,6 +863,8 @@ export function renderHistogram(kindLabel, series, total, lastYear, options = {}
     fillEl.style.height = n > 0 ? `${Math.max(share, MIN_BAR_PERCENT)}%` : '0';
     if (n === 0) col.classList.add('zero');
     col.setAttribute('title', `${year}: ${n.toLocaleString('en-GB')} dated ${n === 1 ? 'event' : 'events'}`);
+    // The year, for the page's script: a touch screen never shows a title.
+    col.setAttribute('data-year', year);
     col.appendChild(fillEl);
     host.appendChild(col);
   };
@@ -1193,7 +1229,8 @@ function renderStartsChart(label, series, total, lastYear, firstYear, caveats) {
       // label: without it a records artefact would read as a finding.
       const caveat = caveats.find((c) => c.id === `pre-${year}`);
       if (caveat !== undefined) {
-        const cue = link(`#${EXPLAINER_ID}`, fill(copy.notableCaveat, { year }));
+        // To the note itself; explainer() gives each caveat this id.
+        const cue = link(`#${EXPLAINER_ID}-${caveat.id}`, fill(copy.notableCaveat, { year }));
         cue.setAttribute('title', caveat.gloss);
         item.append(' ');
         item.appendChild(cue);
@@ -1333,12 +1370,51 @@ function renderAheadChart(label, series, total, asAtYear) {
  */
 function wireChartReadouts(root) {
   const copy = V1_COPY.history.timeline;
-  for (const plot of root.querySelectorAll('.hx-plot')) {
-    const drawing = plot.querySelector('svg');
-    const fig = plot.closest('figure');
-    const first = Number(fig?.querySelector('.hx-axis .hx-axis-start')?.textContent);
-    const years = plot.querySelectorAll('.hx-col').length;
-    if (drawing === null || fig === null || !Number.isInteger(first) || years === 0) continue;
+  for (const fig of root.querySelectorAll('figure.hx-chart')) {
+    const plot = fig.querySelector('.hx-plot');
+    const bars = fig.querySelector('.hx-bars');
+    /** Where a year is drawn, as a share of the box it is drawn in; null where the chart does not draw it. @type {(year: string) => { host: Element, left: number, width: number } | null} */
+    let place;
+    /** The year a pointer event is over, or null. @type {(event: Event) => string | null} */
+    let yearAt;
+    /** What takes the pointer. @type {Element} */
+    let surface;
+    if (plot !== null) {
+      const drawing = plot.querySelector('svg');
+      const first = Number(fig.querySelector('.hx-axis .hx-axis-start')?.textContent);
+      const years = plot.querySelectorAll('.hx-col').length;
+      if (drawing === null || !Number.isInteger(first) || years === 0) continue;
+      surface = drawing;
+      place = (year) => {
+        const index = Number(year) - first;
+        return Number.isInteger(index) && index >= 0 && index < years ? { host: plot, left: (index / years) * 100, width: 100 / years } : null;
+      };
+      yearAt = (event) => {
+        const box = drawing.getBoundingClientRect();
+        if (!(event instanceof MouseEvent) || box.width <= 0) return null;
+        // The year is chosen by how far across the plot the pointer is and by
+        // nothing else, so no mark has to be hit to read a year.
+        return String(first + Math.min(Math.max(Math.floor(((event.clientX - box.left) / box.width) * years), 0), years - 1));
+      };
+    } else if (bars !== null) {
+      // A chart of bars may be served in parts, stacked on a narrow screen, so
+      // a year is found by its own bar and placed within the part that holds
+      // it: how far across the whole chart says nothing once the rows stack.
+      const all = [...bars.querySelectorAll('.hx-bar')];
+      if (all.length === 0) continue;
+      surface = bars;
+      place = (year) => {
+        const bar = all.find((b) => b.getAttribute('data-year') === year);
+        const host = bar?.parentElement;
+        if (bar === undefined || host === null || host === undefined) return null;
+        const inHost = [...host.children].filter((c) => c.classList.contains('hx-bar'));
+        return { host, left: (inHost.indexOf(bar) / inHost.length) * 100, width: 100 / inHost.length };
+      };
+      yearAt = (event) => (event.target instanceof Element ? event.target.closest('.hx-bar')?.getAttribute('data-year') ?? null : null);
+    } else {
+      continue;
+    }
+    const fallbackHost = plot ?? bars ?? fig;
     // The chart of licence starts reads from the comparison chart's table where
     // there is one, so either chart answers with every start-date field.
     const source = (fig.classList.contains('hx-starts') ? root.querySelector('.hx-compare .hx-data') : null) ?? fig.querySelector('.hx-data');
@@ -1355,16 +1431,11 @@ function wireChartReadouts(root) {
     for (const added of [mark, readout]) {
       added.setAttribute('aria-hidden', 'true');
       added.hidden = true;
-      plot.appendChild(added);
+      fallbackHost.appendChild(added);
     }
-    /** @param {Event} event */
-    const point = (event) => {
-      const box = drawing.getBoundingClientRect();
-      if (!(event instanceof MouseEvent) || box.width <= 0) return;
-      // The year is chosen by how far across the plot the pointer is and by
-      // nothing else, so no mark has to be hit to read a year.
-      const index = Math.min(Math.max(Math.floor(((event.clientX - box.left) / box.width) * years), 0), years - 1);
-      const year = String(first + index);
+    const hide = () => { mark.hidden = true; readout.hidden = true; };
+    /** @param {string} year */
+    const show = (year) => {
       const counts = figures.get(year) ?? [];
       // A year a field has no dates for says so: "0" would read as a count of
       // licences, and the record holds no such count.
@@ -1372,21 +1443,82 @@ function wireChartReadouts(root) {
         const count = counts[i] ?? '0';
         return el('span', null, `${column}: ${count === '0' ? copy.pointNone : count}`);
       }));
-      const left = (index / years) * 100;
-      const width = 100 / years;
+      const at = place(year);
+      const host = at?.host ?? fallbackHost;
+      if (mark.parentElement !== host) host.append(mark, readout);
+      // A year the chart does not draw is still read out, from the chart's
+      // near edge, with no column marked: its row is in the table all the same.
+      const left = at?.left ?? 0;
+      const width = at?.width ?? 0;
       mark.style.left = `${left}%`;
       mark.style.width = `${width}%`;
       // Beside the year, on the side with more room, so it stays in the plot.
-      const onLeftHalf = index < years / 2;
+      const onLeftHalf = left < 50;
       readout.style.left = onLeftHalf ? `${left + width}%` : '';
       readout.style.right = onLeftHalf ? '' : `${100 - left}%`;
-      mark.hidden = false;
+      mark.hidden = at === null;
       readout.hidden = false;
     };
-    drawing.addEventListener('mousemove', point);
-    drawing.addEventListener('click', point);
-    drawing.addEventListener('mouseleave', () => { mark.hidden = true; readout.hidden = true; });
+    // One chosen year for the chart and its table. Passing a pointer over
+    // another year is a look and changes nothing; a tap, or a row of the table,
+    // chooses, and choosing the chosen year again lets it go.
+    /** @type {string | null} */
+    let chosen = null;
+    const rows = pickableRows(fig.querySelector('.hx-data'), copy.rowPick, (year) => { choose(year); });
+    /** @param {string} year */
+    function choose(year) {
+      chosen = chosen === year ? null : year;
+      rows.mark(chosen);
+      if (chosen === null) hide();
+      else show(chosen);
+    }
+    surface.addEventListener('mousemove', (event) => {
+      const year = yearAt(event);
+      if (year !== null) show(year);
+    });
+    surface.addEventListener('click', (event) => {
+      const year = yearAt(event);
+      if (year !== null) choose(year);
+    });
+    surface.addEventListener('mouseleave', () => {
+      if (chosen === null) hide();
+      else show(chosen);
+    });
   }
+}
+
+/**
+ * Make each row of a data table a way to choose its year: the year becomes a
+ * button, and the chosen year's row is marked. Done by the page's script, so a
+ * page read without it offers no control that would do nothing.
+ * @param {Element | null} details  the fold holding the table
+ * @param {string} labelTemplate  what choosing a row does, with `{year}`
+ * @param {(year: string) => void} onPick
+ * @returns {{ mark: (year: string | null) => void }}
+ */
+function pickableRows(details, labelTemplate, onPick) {
+  /** @type {Map<string, { row: Element, button: HTMLElement }>} */
+  const byYear = new Map();
+  for (const row of details?.querySelectorAll('tbody tr') ?? []) {
+    const cell = row.querySelector('td');
+    const year = (cell?.textContent ?? '').trim();
+    if (cell === null || year === '') continue;
+    const button = el('button', { class: 'row-pick' }, year);
+    button.setAttribute('type', 'button');
+    button.setAttribute('aria-label', fill(labelTemplate, { year }));
+    button.setAttribute('aria-pressed', 'false');
+    button.addEventListener('click', () => { onPick(year); });
+    cell.replaceChildren(button);
+    byYear.set(year, { row, button });
+  }
+  return {
+    mark(year) {
+      for (const [y, { row, button }] of byYear) {
+        row.classList.toggle('chosen', y === year);
+        button.setAttribute('aria-pressed', y === year ? 'true' : 'false');
+      }
+    },
+  };
 }
 
 // The kinds the charts treat by name. Every other kind - one the record gains
@@ -1570,6 +1702,7 @@ export function renderTimeline(root, data) {
  */
 export function enhance(root) {
   wireTermPopovers(root);
+  wireFoldLinks(root);
   wireChartReadouts(root);
   const embedded = root.getAttribute(EMBEDDED_ATTRIBUTE);
   if (embedded === null) return;

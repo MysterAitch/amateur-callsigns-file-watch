@@ -680,6 +680,8 @@ export const V1_COPY = {
       // In the pointer readout, for a field with no dates in the year pointed
       // at. Never a zero: the record holds dates, not a count of licences.
       pointNone: 'no dates',
+      rowPick: 'Show {year} on the chart',
+      rowPickTotals: 'Show the totals up to the end of {year}',
       compareName: '{label}, from {first} to {last}.',
       compareTable: 'Data table (all of these fields, every year with events)',
       rowsToCome: '{year} (to come)',
