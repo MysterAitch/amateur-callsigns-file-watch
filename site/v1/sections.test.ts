@@ -2666,7 +2666,8 @@ describe('v1 callsign model (reusing the shared pure functions)', { tags: ['ui']
     expect(model.anatomy?.length).toBeGreaterThan(0);
     // Each sighting carries the publication that recorded it, so its dial pip can
     // name it in a tooltip (issue #921, A2).
-    expect(model.dial.sightings).toEqual([{ vintage: '2026-06-23', title: 'Ofcom register snapshot' }]);
+    // And the file's page on this site, so it can be linked.
+    expect(model.dial.sightings).toEqual([{ vintage: '2026-06-23', title: 'Ofcom register snapshot', page: 'file-open-data-2026-06-23.html' }]);
     // The finding statement is carried verbatim from the event shard.
     expect(model.dial.findings[0].statement).toBe('One licence: originated 2021-04-16, still allocated');
     // Each event carries its assertion-time provenance.

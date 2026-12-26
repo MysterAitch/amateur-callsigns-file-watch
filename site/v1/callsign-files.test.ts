@@ -58,7 +58,7 @@ describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, ()
   it('FileListing_WhenARegisterBetweenTwoListingsOmitsTheCallsign_GivesItsOwnRowWithTheFilesSize', () => {
     const manifest = holdings([file('2025-04-08'), file('2025-05-27', REGISTER, 1074), file('2025-06-04')]);
     const listing = fileListing('O.O', manifest);
-    expect(listing.runs.map((r) => [r.marker, r.count, r.lone])).toEqual([['O', 1, null], ['.', 1, { title: 'File of 2025-05-27', rows: 1074 }], ['O', 1, null]]);
+    expect(listing.runs.map((r) => [r.marker, r.count, r.lone])).toEqual([['O', 1, null], ['.', 1, { title: 'File of 2025-05-27', rows: 1074, page: 'file-foi-e-2025-05-27.html' }], ['O', 1, null]]);
     expect(rows(mounted('O.O', manifest))).toEqual([
       ['8 April 2025', '1', 'Allocated.'],
       ['27 May 2025', '1', 'Not listed in File of 2025-05-27, which has 1,074 rows.'],
