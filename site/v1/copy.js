@@ -243,6 +243,16 @@ export const V1_COPY = {
       noFile: 'No file named',
       gap: '{years} years',
       gapAbout: 'about {years} years',
+      // The dates of the earliest and newest files that list the callsign.
+      // Worded as dates of files, never as something that happened: "first
+      // listed" would read as an event the files do not record.
+      seenEarliest: 'Earliest file we hold that lists this callsign',
+      seenNewest: 'Newest file we hold that lists this callsign',
+      seenOnly: 'The only dated file we hold that lists this callsign',
+      seenBoth: 'Earliest and newest files we hold that list this callsign',
+      oneFileOfDate: '1 file of this date',
+      manyFilesOfDate: '{count} files of this date',
+      seenNote: 'The date of a file is when the file is dated, not when anything happened to the licence.',
       kinds: {
         'licence-issued': 'Licence issued',
         'licence-original-start': 'Licence first started',

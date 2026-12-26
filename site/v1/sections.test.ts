@@ -1718,20 +1718,130 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(days(root)[0]?.querySelectorAll('.dates-event')).toHaveLength(3);
   });
 
+  // The dates of the earliest and newest files that list the callsign go on
+  // the line too, so that it has two points wherever the files allow and
+  // reads as a line. They are dates of files, not of anything that happened
+  // to the licence: each is named as a file's date, the day is marked apart
+  // where it holds nothing else, and one sentence beneath says the difference.
+  const seenLine = (events: { day: string, label: string, kindId?: string }[], sightings: { vintage: string, title?: string }[]): HTMLElement => {
+    const root = document.createElement('div');
+    CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, cm({ dial: { hasEvents: events.length > 0, events: events.map((e) => ({ ...e, state: false, assertedBy: [] })), sightings } }));
+    return root;
+  };
+  const issued2018 = { day: '2018-10-18', label: 'licence issued', kindId: 'licence-issued' };
+  const EARLIEST = 'Earliest file we hold that lists this callsign';
+  const NEWEST = 'Newest file we hold that lists this callsign';
+
+  it('Dates_ForARecordListedInFilesOfDifferentDates_AddsTheEarliestAndNewestFileDatesAndNoneBetween', () => {
+    const root = seenLine([issued2018], [{ vintage: '2021-01-05', title: 'Middle list' }, { vintage: '2019-08-12', title: 'First list' }, { vintage: '2026-12-24', title: 'Newest list' }]);
+    expect(whens(root)).toEqual(['18 October 2018', '12 August 2019', '24 December 2026']);
+    expect(whats(root)).toEqual(['Licence issued', EARLIEST, NEWEST]);
+    // 12 August 2019 to 24 December 2026 is seven whole years, but files are
+    // held between the two (they are only left off the line), so it is not
+    // a stretch with no dates and the line does not break there.
+    expect([...(root.querySelector('.dates-line')?.children ?? [])].map((li) => li.className)).toEqual(['dates-day', 'dates-day seen-only', 'dates-day seen-only']);
+    expect(gaps(root)).toEqual([]);
+    // Each names its file, one click away, and not the files between.
+    expect(entries(root).slice(1).map((e) => e.querySelector('.evt-assert summary')?.textContent)).toEqual(['1 file of this date', '1 file of this date']);
+    expect(entries(root).slice(1).map((e) => [...e.querySelectorAll('.evt-assert li')].map((li) => li.textContent))).toEqual([['First list (vintage 2019-08-12)'], ['Newest list (vintage 2026-12-24)']]);
+    expect(root.textContent).not.toContain('Middle list');
+    expect(root.querySelector('.dates-seen-note')?.textContent).toBe('The date of a file is when the file is dated, not when anything happened to the licence.');
+  });
+
+  it('Dates_WhenDatesAreFarApart_BreaksTheLineOnlyOutsideTheYearsTheFilesCover', () => {
+    // Files from September 2016 to December 2026. 1965 to 2016 is outside
+    // them: a break, and approximate because one end is a month. 2016 to
+    // February 2026 is nine years but inside them: no break.
+    const root = seenLine(
+      [{ day: '1965-03-29', label: 'licence issued', kindId: 'licence-issued' }, { day: '2026-02-18', label: 'version started', kindId: 'licence-version-start' }],
+      [{ vintage: '2016-09' }, { vintage: '2026-12-24' }],
+    );
+    expect(whens(root)).toEqual(['29 March 1965', 'September 2016', '18 February 2026', '24 December 2026']);
+    expect([...(root.querySelector('.dates-line')?.children ?? [])].map((li) => li.className)).toEqual(['dates-day', 'dates-gap', 'dates-day seen-only', 'dates-day', 'dates-day seen-only']);
+    expect(gaps(root)).toEqual(['about 51 years']);
+    // A date after the newest file is outside them too.
+    const after = seenLine([{ day: '2030-06-01', label: 'licence issued', kindId: 'licence-issued' }], [{ vintage: '2019-08-12' }, { vintage: '2020-03-26' }]);
+    expect(gaps(after)).toEqual(['10 years']);
+  });
+
+  it('Dates_ForARecordWithOneDateAndFilesOfTwoDates_HasThreePointsNotOne', () => {
+    // The common case this exists for: one licensing day, which alone would
+    // be a single mark with no line.
+    const root = seenLine([issued2018], [{ vintage: '2019-08-12' }, { vintage: '2020-03-26' }]);
+    expect(days(root)).toHaveLength(3);
+  });
+
+  it('Dates_ForARecordListedInOneDatedFile_SaysItIsTheOnlyOne', () => {
+    const one = seenLine([issued2018], [{ vintage: '2026-06-23', title: 'Only list' }]);
+    expect(whats(one)).toEqual(['Licence issued', 'The only dated file we hold that lists this callsign']);
+    // Several files of one date are both the earliest and the newest.
+    const sameDay = seenLine([issued2018], [{ vintage: '2026-06-23', title: 'A' }, { vintage: '2026-06-23', title: 'B' }]);
+    expect(whats(sameDay)).toEqual(['Licence issued', 'Earliest and newest files we hold that list this callsign']);
+    expect(entries(sameDay)[1]?.querySelector('.evt-assert summary')?.textContent).toBe('2 files of this date');
+    // A file with no usable date cannot be placed on the line, and is not counted.
+    const undated = seenLine([issued2018], [{ vintage: 'undated' }, { vintage: '2026-06-23' }]);
+    expect(whats(undated)).toEqual(['Licence issued', 'The only dated file we hold that lists this callsign']);
+  });
+
+  it('Dates_WhenAFileIsDatedTheSameDayAsALicensingDate_SharesTheDayAndIsNotMarkedApart', () => {
+    const root = seenLine([issued2018], [{ vintage: '2018-10-18' }, { vintage: '2020-03-26' }]);
+    expect(whens(root)).toEqual(['18 October 2018', '26 March 2020']);
+    expect(days(root).map((d) => d.className)).toEqual(['dates-day', 'dates-day seen-only']);
+    expect([...(days(root)[0]?.querySelectorAll('.what') ?? [])].map((w) => w.textContent)).toEqual(['Licence issued', EARLIEST]);
+  });
+
+  it('Dates_ForARecordNoDatedFileLists_AddsNoFileDatesAndNoSentenceAboutThem', () => {
+    const root = seenLine([issued2018], []);
+    expect(whats(root)).toEqual(['Licence issued']);
+    expect(root.querySelector('.dates-seen-note')).toBeNull();
+    expect(root.querySelector('.seen-only')).toBeNull();
+  });
+
   it('Dates_WhenRecordHasAStatus_HasNoRowForIt', () => {
-    // A status beside a file's date in a table of dates reads as "allocated on
+    // A status beside a file's date in a list of dates reads as "allocated on
     // that day". The status and the file it comes from are stated at the top
-    // of the page; this table holds only dates the files give for events.
+    // of the page; here the file's date appears only as the date of a file.
     const root = document.createElement('div');
     const model = cm({
       latest: { statuses: ['Allocated'], products: [], types: [], dataset: { title: 't', vintage: '2026-06-23', href: '#' } },
       dial: { hasEvents: true, events: [{ day: '2018-10-18', label: 'licence issued', state: false, assertedBy: [] }], sightings: [{ vintage: '2026-06-23' }] },
     });
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, model);
-    expect(entries(root)).toHaveLength(1);
+    expect(whats(root)).toEqual(['licence issued', 'The only dated file we hold that lists this callsign']);
     expect(root.textContent).not.toContain('Allocated');
     expect(root.textContent).not.toContain('current state');
-    expect(root.textContent).not.toContain('23 June 2026');
+  });
+
+  it('Dates_WhenFourFilesGiveThreeDifferentDatesForOneEvent_PutsEachClaimedDateOnTheLineWithTheFilesThatSayIt', () => {
+    // A 2002 file says first issued in 1958, a 2006 file says 1985, a 2024
+    // file says 1958 again, and a 2026 file says 2025. Three claimed dates,
+    // each on the line once and each marked disputed; 1958 names both files
+    // that give it. The files' own dates appear only as earliest and newest.
+    const file = (year: string) => ({ title: `${year} file`, href: '#', vintage: `${year}-05-01` });
+    const label = 'licence issued';
+    const root = document.createElement('div');
+    CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, cm({
+      dial: {
+        hasEvents: true,
+        events: [{ day: '1958-03-01', label, kindId: 'licence-issued', state: false, assertedBy: [{ ...file('2002'), nrows: 1 }, { ...file('2024'), nrows: 1 }] }],
+        disagreements: [{
+          kindLabel: label,
+          camps: [
+            { day: '1958-03-01', datasets: [file('2002'), file('2024')] },
+            { day: '1985-06-01', datasets: [file('2006')] },
+            { day: '2025-04-01', datasets: [file('2026')] },
+          ],
+        }],
+        sightings: ['2002', '2006', '2024', '2026'].map((y) => ({ vintage: `${y}-05-01`, title: `${y} file` })),
+      },
+    }));
+    expect(whens(root)).toEqual(['1 March 1958', '1 June 1985', '1 May 2002', '1 April 2025', '1 May 2026']);
+    expect(entries(root).map((e) => e.classList.contains('disputed'))).toEqual([true, true, false, true, false]);
+    expect(entries(root).map((e) => e.querySelector('.evt-assert summary')?.textContent)).toEqual(['2 files say so', '1 file says so', '1 file of this date', '1 file says so', '1 file of this date']);
+    // 1958 to 1985 and 1985 to 2002 are before the earliest file: breaks.
+    // 2002 to 2025 is inside the years the files cover: none.
+    expect(gaps(root)).toEqual(['27 years', '16 years']);
+    expect(root.querySelectorAll('.dates-line a.dispute-link')).toHaveLength(3);
   });
 
   it('Dates_WhenHeldFilesDisagreeAboutADate_SetsOutEachClaimWhereTheDisputedRowsLinkTo', () => {
@@ -1824,7 +1934,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(datesFor('12345678', 'licence-original-start').querySelector('.dates-pre1977')).toBeNull();
   });
 
-  it('Dates_WhenBookkeepingOnlyRecord_OpensTheRecordKeepingDatesAndHasNoOtherLine', () => {
+  it('Dates_WhenBookkeepingOnlyRecord_OpensTheRecordKeepingDatesAndTheOtherLineHoldsOnlyAFilesDate', () => {
     const root = document.createElement('div');
     const model = cm({
       latest: { statuses: ['Allocated'], products: [], types: [], dataset: { title: 'Ofcom register snapshot', vintage: '2026-06-23', href: '#' } },
@@ -1837,7 +1947,13 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, model);
     const fold = root.querySelector('details.evt-bookkeeping');
     expect(fold?.hasAttribute('open')).toBe(true);
-    expect(root.querySelectorAll('.dates-line')).toHaveLength(1);
+    // Outside the fold, the one file that lists it gives the only point.
+    expect([...root.querySelectorAll('.cs-dates > .dates-line .what')].map((w) => w.textContent)).toEqual(['The only dated file we hold that lists this callsign']);
+    expect(fold?.querySelectorAll('.dates-line')).toHaveLength(1);
+    expect(fold?.querySelector('.seen-only')).toBeNull();
+    // The sentence about record-keeping dates introduces the fold: it comes
+    // after the file's date, not above it where the two would contradict.
+    expect([...(root.querySelector('.cs-dates')?.children ?? [])].map((n) => n.className.split(' ').pop()).slice(1, 5)).toEqual(['dates-line', 'dates-seen-note', 'dates-kept-only', 'evt-bookkeeping']);
     expect(root.querySelector('table')).toBeNull();
     // The sentence saying these are the only dates held was under the dial.
     expect(root.textContent).toContain('The only dated evidence held for this callsign is record-bookkeeping');
@@ -1869,7 +1985,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(gaps(root)).toEqual(['16 years']);
   });
 
-  it('Dates_WhenSightingsOnlyRecordHasStatus_SaysNoDatedEvidenceIsHeldAndDrawsNoLine', () => {
+  it('Dates_WhenSightingsOnlyRecordHasStatus_SaysNoDatedEvidenceIsHeldAndShowsOnlyTheFilesDate', () => {
     const root = document.createElement('div');
     const model = cm({
       latest: { statuses: ['Allocated'], products: [], types: [], dataset: { title: 'Ofcom register snapshot', vintage: '2026-06-23', href: '#' } },
@@ -1877,7 +1993,14 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     });
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, model);
     expect(root.textContent).toContain('No dated event-time evidence is held');
-    expect(root.querySelector('.dates-line')).toBeNull();
+    // The line holds the file's date and nothing that could pass for an event.
+    expect(whats(root)).toEqual(['The only dated file we hold that lists this callsign']);
+    expect(days(root).map((d) => d.className)).toEqual(['dates-day seen-only']);
+    expect(root.textContent).not.toContain('Allocated');
+    // And with no file listing it either, there is still no line.
+    const bare = document.createElement('div');
+    CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(bare, cm({ dial: { hasEvents: false, hasBookkeeping: false, sightings: [] } }));
+    expect(bare.querySelector('.dates-line')).toBeNull();
   });
 
   it('EvidenceDial_StateTerminus_CarriesAssertionProvenanceInItsTitle', () => {

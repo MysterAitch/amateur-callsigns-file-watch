@@ -1838,14 +1838,48 @@ function assertedByFold(assertedBy, summary) {
 
 // The files that give a date: their count, with the list one click away. A
 // date no file is named for says so rather than showing nothing.
-/** @param {AssertedBy[]} assertedBy @returns {HTMLElement} */
-function filesOfDate(assertedBy) {
+/** @param {AssertedBy[]} assertedBy @param {boolean} [seen]  the entry is the date of the files themselves @returns {HTMLElement} */
+function filesOfDate(assertedBy, seen = false) {
   const c = V1_COPY.callsign.dates;
   const files = el('span', { class: 'files' });
   const n = assertedBy.length;
-  if (n === 0) files.append(c.noFile);
-  else files.appendChild(assertedByFold(assertedBy, n === 1 ? c.oneFileSays : fillTemplate(c.manyFilesSay, { count: String(n) })));
+  const count = String(n);
+  if (seen) {
+    // The entry already says a file lists the callsign; with no file named
+    // there is nothing further to add.
+    if (n > 0) files.appendChild(assertedByFold(assertedBy, n === 1 ? c.oneFileOfDate : fillTemplate(c.manyFilesOfDate, { count })));
+  } else if (n === 0) files.append(c.noFile);
+  else files.appendChild(assertedByFold(assertedBy, n === 1 ? c.oneFileSays : fillTemplate(c.manyFilesSay, { count })));
   return files;
+}
+
+/**
+ * The dates of the earliest and the newest dated files that list the
+ * callsign, as entries for the line of dates. They are there so the line has
+ * two points wherever the files allow: most records have one licensing day,
+ * which alone is a single mark and no line. A file's date is not an event,
+ * so each entry is worded as the date of a file, and files between the two
+ * are left to the table of files further down the page. A file whose date
+ * is not a year, a year and month, or a day cannot be placed, and is left out.
+ * @param {DialSighting[]} sightings
+ * @returns {DatedEntry[]}
+ */
+function fileDateEntries(sightings) {
+  const c = V1_COPY.callsign.dates;
+  const dated = sightings.filter((s) => wholeYearsBetween(s.vintage, s.vintage) !== null);
+  if (dated.length === 0) return [];
+  const sorted = [...dated].sort((a, b) => (a.vintage < b.vintage ? -1 : a.vintage > b.vintage ? 1 : 0));
+  const first = sorted[0].vintage;
+  const last = sorted[sorted.length - 1].vintage;
+  /** @param {string} day @param {string} what @returns {DatedEntry} */
+  const entry = (day, what) => ({
+    day,
+    what,
+    seen: true,
+    assertedBy: sorted.filter((s) => s.vintage === day && s.title !== undefined && s.title !== '').map((s) => ({ title: s.title ?? '', href: '', vintage: s.vintage, nrows: 1 })),
+  });
+  if (first === last) return [entry(first, sorted.length === 1 ? c.seenOnly : c.seenBoth)];
+  return [entry(first, c.seenEarliest), entry(last, c.seenNewest)];
 }
 
 // Two dates no closer than this many whole years get a break in the line
@@ -1893,6 +1927,7 @@ export function wholeYearsBetween(earlier, later) {
  * @property {string} what
  * @property {AssertedBy[]} assertedBy
  * @property {boolean} [disputed]  the held files disagree about this date
+ * @property {boolean} [seen]  the date of a file that lists the callsign, not of anything the files date
  */
 
 // The dates as a line down the page, oldest first: each day once, with what
@@ -1900,29 +1935,40 @@ export function wholeYearsBetween(earlier, later) {
 // are a substantial time apart. The break states the length and nothing
 // else: the files give no dates in between, which is not to say nothing
 // happened.
-/** @param {DatedEntry[]} entries  in date order @returns {HTMLElement} */
-function datesLine(entries) {
+//
+// The stretch from the earliest to the newest file that lists the callsign
+// never breaks. Files are held through it and only left off the line, so a
+// break there would say no dates are held where they are.
+/**
+ * @param {DatedEntry[]} entries  in date order
+ * @param {{ from: string, to: string } | null} [covered]  the dates of the earliest and newest files on the line
+ * @returns {HTMLElement}
+ */
+function datesLine(entries, covered = null) {
   const c = V1_COPY.callsign.dates;
   const line = el('ol', { class: 'dates-line' });
   /** @type {string | null} */
   let previous = null;
   for (const group of groupEventsByDay(entries)) {
-    const gap = previous === null ? null : wholeYearsBetween(previous, group.day);
+    const within = covered !== null && previous !== null && previous >= covered.from && group.day <= covered.to;
+    const gap = previous === null || within ? null : wholeYearsBetween(previous, group.day);
     if (gap !== null && gap.years >= SUBSTANTIAL_GAP_YEARS) {
       line.appendChild(el('li', { class: 'dates-gap' }, fillTemplate(gap.exact ? c.gap : c.gapAbout, { years: String(gap.years) })));
     }
     previous = group.day;
-    const day = el('li', { class: 'dates-day' });
+    // A day holding only the date of a file is marked apart from a day the
+    // files date something to.
+    const day = el('li', { class: group.events.every((entry) => entry.seen === true) ? 'dates-day seen-only' : 'dates-day' });
     day.appendChild(el('p', { class: 'when' }, dayInWords(group.day)));
     const list = el('ul', { class: 'dates-events' });
     for (const entry of group.events) {
-      const item = el('li', { class: entry.disputed === true ? 'dates-event disputed' : 'dates-event' });
+      const item = el('li', { class: entry.disputed === true ? 'dates-event disputed' : entry.seen === true ? 'dates-event seen' : 'dates-event' });
       item.appendChild(el('span', { class: 'what' }, entry.what));
       if (entry.disputed === true) {
         item.append(' ');
         item.appendChild(link(`#${DISAGREEMENT_ANCHOR_ID}`, V1_COPY.callsign.dial.disputeLink, 'dispute-link'));
       }
-      item.appendChild(filesOfDate(entry.assertedBy));
+      item.appendChild(filesOfDate(entry.assertedBy, entry.seen === true));
       list.appendChild(item);
     }
     day.appendChild(list);
@@ -1968,13 +2014,23 @@ function mountEventTimeline(host, model) {
 
   // No dated licensing evidence. Record-keeping dates alone are not the same
   // as nothing: reading them as "no evidence" would understate the record.
-  if (!hasEvents) surface.appendChild(el('p', { class: 'note muted' }, hasBookkeeping ? V1_COPY.callsign.dial.bookkeepingOnly : V1_COPY.callsign.dial.noEvidence));
+  // The sentence about record-keeping dates is placed further down, directly
+  // above the fold it introduces: above the line it would sit over the dates
+  // of files and contradict them.
+  if (!hasEvents && !hasBookkeeping) surface.appendChild(el('p', { class: 'note muted' }, V1_COPY.callsign.dial.noEvidence));
 
   // The status has no row here. Its date is the date of the file that gives
   // it, and beside a status in a table of dates that read as the day the
   // callsign was allocated. The status and its file are stated at the top of
   // the page; this line holds only dates the files give for events.
-  if (hasEvents) surface.appendChild(datesLine(events.map(eventEntry)));
+  // The dates of the earliest and newest files listing the callsign join the
+  // line as dates of files (see fileDateEntries), after anything the files
+  // date to the same day.
+  const fileDates = fileDateEntries(model.dial.sightings);
+  const onLine = [...events.map(eventEntry), ...fileDates].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+  const covered = fileDates.length === 0 ? null : { from: fileDates[0].day, to: fileDates[fileDates.length - 1].day };
+  if (onLine.length > 0) surface.appendChild(datesLine(onLine, covered));
+  if (fileDates.length > 0) surface.appendChild(el('p', { class: 'note dates-seen-note' }, c.seenNote));
 
   // The plain row names leave out a caveat the data's own names carry, so it
   // is said once here, and only where a start date is shown.
@@ -2012,8 +2068,9 @@ function mountEventTimeline(host, model) {
   // Record-keeping dates: when the publisher's system created or changed the
   // record, never licensing events. Folded when dated licensing evidence
   // carries the story; opened when they are the only dated evidence held,
-  // beneath the sentence above that says so.
+  // beneath the sentence that says so.
   if (hasBookkeeping) {
+    if (!hasEvents) surface.appendChild(el('p', { class: 'note muted dates-kept-only' }, V1_COPY.callsign.dial.bookkeepingOnly));
     const details = el('details', { class: 'evt-bookkeeping' });
     if (!hasEvents) details.setAttribute('open', '');
     const n = model.dial.bookkeeping.length;
