@@ -527,8 +527,25 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     }
   });
 
-  const SUFFIX_23C = 'M7TEE/23C ends in /23C. The RSGB records that /23C could be added to a callsign in May and June 2023, for the Coronation, without a Notice of Variation. That is about the suffix, not about this callsign, and our table may not hold every occasion.';
-  const onward = (): string[] => [...document.querySelectorAll('[data-section="fast-answer"] p.note.suffix-used-for-a-time > a')].map((a) => `${a.textContent} -> ${a.getAttribute('href')}`);
+  const SUFFIX_23C = 'Good to knowM7TEE/23C ends in /23C. The RSGB records that /23C could be added to a callsign in May and June 2023, for the Coronation, without a Notice of Variation. That is about the suffix, not about this callsign, and our table may not hold every occasion.';
+  // The way onward answers "No record", so it sits with it in the box; what
+  // is said of the suffix is an aside, labelled as one, and holds no link
+  // (but the glossary's own, inside its definition of a term).
+  const onward = (): string[] => [...document.querySelectorAll('[data-section="fast-answer"] .callout > p.callout-action > a')].map((a) => `${a.textContent} -> ${a.getAttribute('href')}`);
+  const asides = (): { label: string, links: number }[] => [...document.querySelectorAll('[data-section="fast-answer"] aside.good-to-know')]
+    .map((aside) => ({ label: aside.querySelector('.good-to-know-label')?.textContent ?? '', links: aside.querySelectorAll('a:not(details.term a)').length }));
+
+  it('CallsignPage_ForACallsignTypedWithAnOperatingSuffix_OffersTheCallsignInTheBoxAndKeepsTheHintAsAnAside', async () => {
+    await openPage('?c=M7TEE/P');
+    expect(onward()).toEqual(['Look up M7TEE instead -> callsign.html?c=M7TEE']);
+    expect(asides()).toEqual([{ label: 'Good to know', links: 0 }]);
+    // The box says the miss and then the way onward, in that order.
+    expect(document.querySelector('[data-section="fast-answer"] .callout')?.textContent).toMatch(/^No record for M7TEE\/P .*Look up M7TEE instead$/);
+    // A plain miss has nothing to offer and no aside.
+    await openPage('?c=G3ZZ');
+    expect(onward()).toEqual([]);
+    expect(asides()).toEqual([]);
+  });
 
   it('CallsignPage_ForACallsignTypedWithASuffixOurSourcesSayWasUsedForATime_SaysWhenAndWhatForAndOffersTheCallsign', async () => {
     for (const query of ['?c=M7TEE/23C', '?c=m7tee/23c']) {
@@ -536,6 +553,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
       expect(answerText(), query).toContain(SUFFIX_23C);
       expect(onward(), query).toEqual(['Look up M7TEE instead -> callsign.html?c=M7TEE']);
       expect(answerText(), query).not.toContain('operating suffix');
+      expect(asides(), query).toEqual([{ label: 'Good to know', links: 0 }]);
       expect(form(), query).toBeNull();
     }
   });
@@ -551,7 +569,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     await openPage('?c=M7TEE/23C/P');
     expect(answerText()).toContain('ends in what looks like an operating suffix (/P)');
     expect(answerText()).not.toContain('ends in /23C');
-    expect(onward()).toEqual([]);
+    expect(onward()).toEqual(['Look up M7TEE/23C instead -> callsign.html?c=M7TEE%2F23C']);
     expect(form()).toBeNull();
   });
 
@@ -603,8 +621,6 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     expect(cues().map((cue) => cue.querySelector('summary')?.getAttribute('aria-label'))).toEqual(['operating suffix – glossary definition']);
     expect(cues()[0]?.closest('p')?.textContent).toContain('ends in what looks like an operating suffix (/P)');
     expect(cues()[0]?.textContent).toContain('An optional addition after a forward slash');
-    // Still one way onward to the callsign itself.
-    expect([...(cues()[0]?.closest('p')?.querySelectorAll(':scope > a') ?? [])].map((a) => a.textContent)).toEqual(['Look up M7TEE instead']);
     // No hint, no cue: a held callsign, a plain miss, and a prefix before a slash.
     for (const query of ['?c=M7TEE', '?c=G3ZZ', '?c=F/M7TEE']) {
       await openPage(query);

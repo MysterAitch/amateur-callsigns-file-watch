@@ -1370,7 +1370,8 @@ function appendMiss(head, model) {
     // What is recorded of this very suffix is said in place of the guess
     // that it "looks like" an operating suffix.
     const letter = V1_COPY.callsign.regionalLetter;
-    const p = el('p', { class: 'note suffix-used-for-a-time' });
+    callout.appendChild(wayOnward(used.base));
+    const p = el('p', { class: 'suffix-used-for-a-time' });
     p.append(fillTemplate(c.suffixUsedForATime, { lookedUp, suffix: used.suffix }));
     for (const use of used.uses) {
       p.append(fillTemplate(c.suffixUse, {
@@ -1382,23 +1383,39 @@ function appendMiss(head, model) {
       }));
     }
     p.append(c.suffixNotThisCallsign);
-    p.appendChild(link(`callsign.html?c=${encodeURIComponent(used.base)}`, fillTemplate(c.operatingSuffixTry, { base: boundedQuery(used.base).text })));
-    p.append('.');
-    head.appendChild(p);
+    head.appendChild(goodToKnow(p));
     return;
   }
   const split = operatingSuffixOf(model.cleaned);
   if (split !== null) {
-    const p = el('p', { class: 'note' });
+    callout.appendChild(wayOnward(split.base));
+    const p = el('p');
     p.append(fillTemplate(c.operatingSuffix, { lookedUp, suffix: split.suffix }));
     // The hint uses the term without defining it: the glossary's definition
     // is offered beside it, and not restated here.
     p.appendChild(termCue('operatingSuffix'));
-    p.append(' ');
-    p.appendChild(link(`callsign.html?c=${encodeURIComponent(split.base)}`, fillTemplate(c.operatingSuffixTry, { base: boundedQuery(split.base).text })));
-    p.append('.');
-    head.appendChild(p);
+    head.appendChild(goodToKnow(p));
   }
+}
+
+// The way onward from a miss: what to look up instead. It answers the miss,
+// so it sits in the same box, and what is merely worth knowing about the
+// typed text is kept apart from it (goodToKnow).
+/** @param {string} base @returns {HTMLElement} */
+function wayOnward(base) {
+  const p = el('p', { class: 'callout-action' });
+  p.appendChild(link(`callsign.html?c=${encodeURIComponent(base)}`, fillTemplate(V1_COPY.callsign.lookup.operatingSuffixTry, { base: boundedQuery(base).text })));
+  return p;
+}
+
+// Something worth knowing that is not the answer and asks nothing of the
+// reader: labelled as an aside, and holding no way onward of its own.
+/** @param {HTMLElement} body @returns {HTMLElement} */
+function goodToKnow(body) {
+  const aside = el('aside', { class: 'good-to-know' });
+  aside.appendChild(el('p', { class: 'good-to-know-label' }, V1_COPY.callsign.lookup.goodToKnow));
+  aside.appendChild(body);
+  return aside;
 }
 
 // Which register snapshot the latest status row came from, and whether the

@@ -584,7 +584,9 @@ export const V1_COPY = {
       // used for a time (callsign.regionalLetter), for the same reason.
       suffixUsedForATime: '{lookedUp} ends in /{suffix}. ',
       suffixUse: '{recordedBy} records that /{suffix} could be added to a callsign in {period}, {reason}{notice}. ',
-      suffixNotThisCallsign: 'That is about the suffix, not about this callsign, and our table may not hold every occasion. ',
+      suffixNotThisCallsign: 'That is about the suffix, not about this callsign, and our table may not hold every occasion.',
+      // The label over an aside: worth knowing, not the answer.
+      goodToKnow: 'Good to know',
       noRecord: 'No record for {lookedUp} in any of the publications this mirror holds. Absence here is never evidence about the register – this mirror holds only what has been published or disclosed.',
     },
     // Blank-but-present value wording (never a bare em dash).

@@ -855,6 +855,14 @@ details.fold .b p:last-child{margin-bottom:0}
   padding:.7rem .9rem;font-size:.92rem;color:var(--ink)}
 .callout{border:1px solid var(--warn-line);border-left:3px solid var(--warn);background:var(--warn-tint);
   padding:.9rem 1.1rem;font-size:.95rem;color:var(--ink)}
+/* What to do about what the box says: set apart from its wording, and plainly
+   the thing to tap. */
+.callout .callout-action{margin:.7rem 0 0;font-weight:600}
+/* An aside: worth knowing, not the answer. Quieter than the box above it and
+   labelled, so it is not read as part of what the page found. */
+.good-to-know{margin:1rem 0 0;padding-left:.8rem;border-left:2px solid var(--line);color:var(--ink-2);font-size:14px;overflow-wrap:anywhere}
+.good-to-know p{margin:0}
+.good-to-know .good-to-know-label{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:.25rem}
 .muted{color:var(--muted)}
 
 /* ---- glossary popover link-out (issue #930) ---- */
