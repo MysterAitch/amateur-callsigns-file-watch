@@ -420,6 +420,23 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     }
   });
 
+  it('CallsignPage_ForACallsignTypedWithAnOperatingSuffix_OffersTheGlossarysDefinitionOfOneBesideTheHint', async () => {
+    // The hint uses the term; the glossary is where it is defined, so the
+    // hint carries the glossary's own cue and not a second definition.
+    const cues = () => [...document.querySelectorAll('[data-section="fast-answer"] details.term.cue')];
+    await openPage('?c=M7TEE/P');
+    expect(cues().map((cue) => cue.querySelector('summary')?.getAttribute('aria-label'))).toEqual(['operating suffix – glossary definition']);
+    expect(cues()[0]?.closest('p')?.textContent).toContain('ends in what looks like an operating suffix (/P)');
+    expect(cues()[0]?.textContent).toContain('An optional addition after a forward slash');
+    // Still one way onward to the callsign itself.
+    expect([...(cues()[0]?.closest('p')?.querySelectorAll(':scope > a') ?? [])].map((a) => a.textContent)).toEqual(['Look up M7TEE instead']);
+    // No hint, no cue: a held callsign, a plain miss, and a prefix before a slash.
+    for (const query of ['?c=M7TEE', '?c=G3ZZ', '?c=F/M7TEE']) {
+      await openPage(query);
+      expect(cues(), query).toEqual([]);
+    }
+  });
+
   it('CallsignPage_ForSlashedTextWithNoOneCallsignInIt_OffersNothing', async () => {
     // No callsign; two callsigns; and a visitor's form, which is a shape of
     // its own that the files do hold.

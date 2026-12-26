@@ -1326,6 +1326,10 @@ function appendMiss(head, model) {
   if (split !== null) {
     const p = el('p', { class: 'note' });
     p.append(fillTemplate(c.operatingSuffix, { lookedUp, suffix: split.suffix }));
+    // The hint uses the term without defining it: the glossary's definition
+    // is offered beside it, and not restated here.
+    p.appendChild(termCue('operatingSuffix'));
+    p.append(' ');
     p.appendChild(link(`callsign.html?c=${encodeURIComponent(split.base)}`, fillTemplate(c.operatingSuffixTry, { base: boundedQuery(split.base).text })));
     p.append('.');
     head.appendChild(p);
