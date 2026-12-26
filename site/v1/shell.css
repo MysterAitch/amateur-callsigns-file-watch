@@ -390,7 +390,11 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .dates-event:last-child{padding-bottom:0}
 .dates-event .files{display:block;font-size:14px;color:var(--muted)}
 .dates-event .evt-assert>summary{cursor:pointer}
-.dates-event .evt-assert ul{margin:6px 0 0;padding-left:18px;font-size:14px;color:var(--ink-2)}
+/* The files sit inside the fold that opens them: set in from its marker and
+   ruled down the side, where bullets lined up with the marker and read as its
+   siblings. */
+.dates-event .evt-assert ul{list-style:none;margin:6px 0 4px 5px;padding:2px 0 2px 14px;border-left:2px solid var(--line);font-size:14px;color:var(--ink-2)}
+.dates-event .evt-assert li{margin:4px 0}
 .dates-event .dispute-link{font-size:14px;white-space:nowrap}
 /* A break: the rule stops above and starts again below, with a dotted run
    between and the length beside it. */
@@ -401,16 +405,48 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .dates-day:has(+ .dates-gap)::before{display:none}
 .dates-day:has(+ .dates-gap){padding-bottom:8px}
 /* ---- file reference ----
-   The name of a file held, as a link to that file's page. It reads apart from
-   a callsign (monospace, boxed) and from a glossary term (dashed underline):
-   body type, a solid underline, and a small outline of a page before it. The
-   page is drawn, not a character, so it cannot fail to display. */
-.fileref{color:var(--signal-strong);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
-.fileref::before{content:"";display:inline-block;box-sizing:border-box;width:.62em;height:.8em;margin-right:.35em;vertical-align:-.06em;
-  border:1.5px solid currentColor;border-radius:1px;
-  clip-path:polygon(0 0,62% 0,100% 30%,100% 100%,0 100%)}
-.fileref:hover{background:var(--line);text-decoration-thickness:2px}
+   A tag that links to a file's page, built by file-ref.js, which says what it
+   holds and why. It is shaded all over, the kind a little darker, so it reads
+   as something to press: apart from a callsign (monospace) and from a
+   glossary term (dashed underline). */
+.fileref-wrap{display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px 4px;max-width:100%;vertical-align:middle}
+.fileref{display:inline-flex;align-items:stretch;min-width:0;max-width:100%;overflow:hidden;
+  border:1px solid var(--line);border-radius:3px;background:var(--bg-2);
+  font-family:var(--sans);font-size:14px;line-height:1.55;color:var(--ink);text-decoration:none}
+.fileref>span{padding:0 .5em;white-space:nowrap}
+.fileref-kind{display:inline-flex;align-items:center;font-size:.9em;color:var(--ink-2);
+  background:color-mix(in srgb,var(--line) 45%,var(--bg-2))}
+/* The title gives way first: it shrinks to nothing before the kind or the date do. */
+.fileref-title{flex:0 1 auto;min-width:0;max-width:30ch;overflow:hidden;text-overflow:ellipsis}
+.fileref-title+.fileref-date{border-left:1px solid var(--line);color:var(--ink-2)}
+.fileref:hover{border-color:var(--signal);background:var(--line)}
 .fileref:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+/* The warning is a drawn triangle holding the mark, not a character, so it
+   cannot fail to display or arrive as a coloured picture. */
+.fileref-warn{display:inline-flex;align-items:flex-end;justify-content:center;width:1.25em;height:1.1em;padding-bottom:.06em;
+  font-size:12px;font-weight:700;line-height:1;color:var(--bg);background:var(--ink);clip-path:polygon(50% 0,100% 100%,0 100%)}
+/* On a phone the title is cut shorter, so the "?" stays on the tag's line; in
+   the files table, whose column is narrower still, the tag is kind and date. */
+@media(max-width:560px){.fileref-title{max-width:11ch}.listing-table .fileref-title{display:none}}
+.fileref-name{display:block;margin-bottom:.25rem;font-weight:600;color:var(--ink)}
+.fileref-about .pop-more{display:block;width:fit-content}
+.fileref-doubt{display:block;margin:.5rem 0 0;padding:.35rem .5rem;border-left:3px solid var(--ink);background:var(--bg-2);color:var(--ink)}
+/* ---- the dates the files disagree about ----
+   A row for each date given, the files that give it beside it. The first
+   column stays narrow enough to sit beside the files on a phone. */
+.dd-camp{margin-top:12px}
+.dd-says{margin:0 0 6px}
+.dd-table{width:100%;table-layout:fixed;border-collapse:collapse;border:0;background:none;font-size:16px}
+.dd-table th,.dd-table td{padding:8px 16px 8px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.dd-table thead th{font-family:var(--sans);font-size:14px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted);
+  border-top:1px solid var(--line);background:none}
+.dd-table tbody tr:last-child td{border-bottom:1px solid var(--line)}
+.dd-table thead th:first-child{width:184px}
+.dd-table .dd-day{font-weight:600;color:var(--ink)}
+.dd-table td{padding-right:0}
+.dd-files{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.dd-end{margin:8px 0 0}
+@media(max-width:560px){.dd-table thead th:first-child{width:92px}.dd-table th,.dd-table td{padding-right:12px}.dd-table td{padding-right:0}}
 /* A day that holds only record-keeping dates: a square open mark, apart from
    both a licensing day and a file's date. */
 .dates-day.kept-only::after{background:var(--bg);border:2px solid var(--ink);box-sizing:border-box;border-radius:0}
@@ -446,10 +482,16 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .listing-table tbody tr:hover td{background:none}
 .listing-table td.when,.listing-table td.n{font-variant-numeric:tabular-nums}
 .listing-table td.when{white-space:nowrap}
-@media(max-width:560px){.listing-table td.when{white-space:normal}}
+/* On a phone the columns are given their widths, not sized by what they
+   hold: a file reference's title does not wrap, and a table sized by its
+   content grew 142px wider than a 360px screen to fit one. */
+@media(max-width:560px){.listing-table td.when{white-space:normal}
+  .listing-table{table-layout:fixed}
+  .listing-table th:first-child{width:27%}.listing-table th:nth-child(2){width:11%}}
 .listing-table th:last-child,.listing-table td:last-child{padding-right:0}
 .cs-files .files-all{margin-top:16px}
 .cs-files .files-all ul{margin:8px 0 0;padding-left:18px;font-size:14px;color:var(--ink-2)}
+.cs-files .files-all li{margin:3px 0}
 .cs-files .files-rest{margin-top:16px}
 /* A lookup that found nothing puts its explanation straight under the heading. */
 .cshead .callout{margin-top:16px}

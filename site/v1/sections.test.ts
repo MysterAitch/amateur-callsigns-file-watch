@@ -1340,8 +1340,8 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     });
     RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, model);
     const text = root.querySelector('.dial-disagree')?.textContent ?? '';
-    expect(text).toContain('1977-07-09');
-    expect(text).toContain('2021-02-23');
+    expect(text).toContain('9 July 1977');
+    expect(text).toContain('23 February 2021');
     expect(text).toContain('entry-a register');
     expect(text).toContain('entry-b register');
   });
@@ -1868,8 +1868,8 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     for (const a of links) {
       const target = root.querySelector(a.getAttribute('href') ?? '#none');
       expect(target).not.toBeNull();
-      expect(target?.textContent).toContain('1991-07-26');
-      expect(target?.textContent).toContain('2018-10-18');
+      expect(target?.textContent).toContain('26 July 1991');
+      expect(target?.textContent).toContain('18 October 2018');
       expect(target?.textContent).toContain('earlier vintage');
     }
     expect(root.querySelectorAll('.dial-disagree')).toHaveLength(1);
@@ -2227,7 +2227,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     const dialRoot = document.createElement('div');
     RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(dialRoot, cm({ dial }));
     const disagree = dialRoot.querySelector('.dial-disagree')?.textContent ?? '';
-    expect(disagree).toContain('1991-07-26');
+    expect(disagree).toContain('26 July 1991');
     expect(disagree).toContain('earlier vintage');
   });
 
@@ -2667,7 +2667,11 @@ describe('v1 callsign model (reusing the shared pure functions)', { tags: ['ui']
     // Each sighting carries the publication that recorded it, so its dial pip can
     // name it in a tooltip (issue #921, A2).
     // And the file's page on this site, so it can be linked.
-    expect(model.dial.sightings).toEqual([{ vintage: '2026-06-23', title: 'Ofcom register snapshot', page: 'file-open-data-2026-06-23.html' }]);
+    expect(model.dial.sightings).toEqual([{
+      vintage: '2026-06-23',
+      title: 'Ofcom register snapshot',
+      ref: { page: 'file-open-data-2026-06-23.html', kind: 'published', title: null, fullTitle: 'Ofcom register snapshot', date: '23 Jun 2026', doubt: null },
+    }]);
     // The finding statement is carried verbatim from the event shard.
     expect(model.dial.findings[0].statement).toBe('One licence: originated 2021-04-16, still allocated');
     // Each event carries its assertion-time provenance.
@@ -2877,12 +2881,12 @@ describe('v1 dial/rail round-2 collision treatments (ui, issue #921)', { tags: [
     const root = document.createElement('div');
     RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, cm({ dial: g8nnz() }));
     const text = root.querySelector('.dial-disagree')?.textContent ?? '';
-    expect(text).toContain('1991-07-26');
-    expect(text).toContain('2018-10-18');
+    expect(text).toContain('26 July 1991');
+    expect(text).toContain('18 October 2018');
     expect(text).toContain('2020 register');
     expect(text).toContain('2024 register');
     expect(text).toContain('disagree');
-    expect(text).toContain('neither is adjudicated');
+    expect(text).toContain('None is taken as the right one.');
   });
 
   it('EvidenceDial_DisagreementHead_CarriesAStyledDerivedTag', () => {

@@ -36,6 +36,7 @@ import * as path from 'path';
 import { JSDOM } from 'jsdom';
 import { parseJsonObject } from '../shared/json-shape.ts';
 import { serialise, setBuildDocument } from '../../site/v1/el.js';
+import { incompleteNote } from '../../site/v1/file-ref.js';
 import { renderStatic } from '../../site/v1/files-sections.js';
 import { newestWholeRegister, recordsInFile, yearOf, type ManifestDataset } from './build-home-holdings.ts';
 import { assertBalancedRegions, assertReparsesIdentically, stampMarkedRegion } from './static-region.ts';
@@ -73,9 +74,7 @@ export function filesModel(datasets: readonly FilesDataset[]): FilesModel {
       date: isDated(d) ? d.vintage : null,
       records: recordsInFile(d),
       latest: d === newestWhole,
-      // One note a row. A list published as partial is not then also faulted
-      // for what a partial list leaves out.
-      note: d.intendedComplete === false ? 'partial' as const : (d.coverageNote ?? '') !== '' ? 'omits' as const : null,
+      note: incompleteNote(d),
     }))
     .sort(byDateNewestFirst);
 

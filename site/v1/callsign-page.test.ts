@@ -336,7 +336,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     expect(fileRefs('.status-currency')).toEqual(['file-open-data-e1.html']);
     expect(fileRefs('.dates-line')).toEqual(['file-open-data-e1.html']);
     expect(fileRefs('.files-all')).toEqual(['file-open-data-e1.html']);
-    expect(document.querySelector('.dates-line a.fileref')?.textContent).toBe('Ofcom open data, 2026-09-22 (vintage 2026-09-22)');
+    expect(document.querySelector('.dates-line a.fileref')?.textContent).toBe('Ofcom open data 22 Sep 2026');
     expect(document.querySelectorAll('a[href="#"]')).toHaveLength(0);
     expect(document.querySelectorAll('a[href^="datasets/"]')).toHaveLength(0);
   });
@@ -346,7 +346,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     // G3UO is listed in the first file and not in the second.
     expect(fileRefs('.cs-files table')).toEqual(['file-open-data-e1.html']);
     expect(fileRefs('.files-all')).toEqual(['file-open-data-e0.html']);
-    expect(document.querySelector('.cs-files table a.fileref')?.textContent).toBe('Ofcom open data, 2026-09-22');
+    expect(document.querySelector('.cs-files table a.fileref')?.textContent).toBe('Ofcom open data 22 Sep 2026');
   });
 
   it('CallsignPage_ForAHeldVisitorsCallsign_NamesTheHomeCallsignAndWhoItsSeriesAreAllocatedTo', async () => {
@@ -448,7 +448,8 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
   it('CallsignPage_ForACallsignTypedWithAnOperatingSuffix_OffersTheGlossarysDefinitionOfOneBesideTheHint', async () => {
     // The hint uses the term; the glossary is where it is defined, so the
     // hint carries the glossary's own cue and not a second definition.
-    const cues = () => [...document.querySelectorAll('[data-section="fast-answer"] details.term.cue')];
+    // (A reference to a file has a "?" of its own, which is not the glossary's.)
+    const cues = () => [...document.querySelectorAll('[data-section="fast-answer"] details.term.cue:not(.fileref-about)')];
     await openPage('?c=M7TEE/P');
     expect(cues().map((cue) => cue.querySelector('summary')?.getAttribute('aria-label'))).toEqual(['operating suffix – glossary definition']);
     expect(cues()[0]?.closest('p')?.textContent).toContain('ends in what looks like an operating suffix (/P)');

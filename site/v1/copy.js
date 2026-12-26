@@ -68,6 +68,20 @@ export const V1_COPY = {
     lede: 'The record is being migrated to a new home, and this part of it has not moved here yet. Start from one of the pages that has:',
   },
 
+  // A reference to one file held, wherever a page names it: a tag of the kind
+  // of file, a release on request's title, and the file's date. The kind in
+  // full is the files page's own label for that list.
+  fileRef: {
+    published: 'Ofcom open data',
+    onRequest: 'FOI',
+    noDate: 'date not known',
+    about: 'About this file',
+    dated: '{kind}, dated {date}.',
+    undated: '{kind}.',
+    incomplete: 'Known to be incomplete',
+    open: 'Open this file’s page',
+  },
+
   // The list of every file held. A release is named as the design names it:
   // by its date for Ofcom's own lists, and "FOI / <date>" for one released on
   // request. Dates stay as the release carries them, to the precision it has.
@@ -285,6 +299,7 @@ export const V1_COPY = {
       showAll: 'Show all {listed} files, one by one',
       showOne: 'Show the file',
       fileLine: '{date} – {title}: {says}',
+      fileLineRef: '{title}: {says}',
       restOne: 'The other file does not list {callsign}.',
       restMany: 'The other {others} files do not list {callsign}.',
       earliest: 'The earliest file we hold is from {month}.',
@@ -459,9 +474,13 @@ export const V1_COPY = {
       // The cross-vintage disagreement block (#467): every camp kept, adjudicated nowhere.
       disagreementLabel: 'The held vintages disagree about this record’s dates',
       disagreementGloss: 'Different vintages assert different dates for the same past event. Every camp is listed with its asserting datasets; the record adjudicates none of them – a later assertion is not automatically the truer one.',
-      // The plain-language resolution appended to each disagreement (issue #921):
-      // it names the mechanism (the publications disagree), never a verdict.
-      disagreementResolution: 'the held publications disagree; both values are shown and neither is adjudicated',
+      // Each kind of date the files disagree about is a table: a row per date
+      // given, the files that give it beside it (issue #921). The closing line
+      // names what is shown, never a verdict.
+      disagreementSays: 'The files give {count} dates for the {kind}:',
+      disagreementDate: 'Date given',
+      disagreementFiles: 'Files that give it',
+      disagreementEnd: 'Every date is shown. None is taken as the right one.',
       // The disputed-entry link and the high-density "examine" nudge (issue #921):
       // where held vintages assert competing dates, every claim renders on the
       // instrument and links to the narrative. Record-scoped, no verdict – the

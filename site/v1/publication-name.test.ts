@@ -111,8 +111,10 @@ describe('Publications as the pages name them', { tags: ['ui'] }, () => {
     const cited = 'Amateur callsigns register (Ofcom FOI disclosure log, March 2025; vintage 2025-03-13)';
     expect([...root.querySelectorAll('.dates-line .evt-assert li')].map((li) => li.textContent)).toContain(cited);
     expect([...root.querySelectorAll('[data-section="event-timeline"] .evt-assert li')].map((li) => li.textContent)).toContain('Number of licences (vintage 2014-01-28), 3 rows');
-    expect(root.querySelector('.dial-disagree li')?.textContent).toContain(`the ${cited} states`);
-    expect(root.querySelector('.dial-disagree li')?.textContent).toContain('the Number of licences (vintage 2014-01-28) states');
+    // These files have no page here, so each is named in plain words.
+    const disputing = [...root.querySelectorAll('.dial-disagree .dd-files li')].map((li) => li.textContent);
+    expect(disputing).toContain(cited);
+    expect(disputing).toContain('Number of licences (vintage 2014-01-28)');
     // The retired year-axis dial, from the same record: its status marker's tooltip.
     const dial = callsignPage((host, model) => RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(host, model));
     expect(dial.querySelector('.scale .ev.state')?.getAttribute('title')).toContain(cited);

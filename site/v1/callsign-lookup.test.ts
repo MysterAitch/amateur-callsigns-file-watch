@@ -25,6 +25,7 @@ import { cleanCallsign } from '../ledger-query.js';
 import { lookupBreadcrumb } from './callsign-page.js';
 import { latestSummary, seenSummary, anatomyFigureParts, twinConflict } from '../callsign.js';
 import { stripModel } from '../callsign-events.js';
+import { readingText } from '../../src/testing/reading-text.ts';
 
 type CallsignRecord = import('../callsign.js').CallsignRecord;
 type ShardManifest = import('../callsign.js').ShardManifest;
@@ -446,7 +447,10 @@ describe('Callsign page: a status against the newest register snapshot held', { 
     const root = render(STALE, ARCHIVE, 'G3UO');
     const head = fastAnswer(root);
     expect(head).toContain('Allocated');
-    expect(head).toContain('Status as recorded in Amateur callsign database, 20 September 2016.');
+    // The register is a reference to its file: its kind and date in the
+    // sentence, its name one tap away.
+    expect(readingText(root.querySelector('.status-currency'))).toContain('Status as recorded in Ofcom open data 20 Sep 2016.');
+    expect(root.querySelector('.status-currency .fileref-name')?.textContent).toBe('Amateur callsign database, 20 September 2016');
     expect(head).toContain('Not in the newest register snapshot held, dated 2026-09-22.');
     expect(head).toContain('This is the last status recorded for it in a register snapshot held, not a reading of the register today.');
     expect(head).toContain('Absence from one publication is never evidence about the register.');
@@ -470,7 +474,7 @@ describe('Callsign page: a status against the newest register snapshot held', { 
   it('FastAnswer_StatusFromTheNewestRegister_IsShownAsCurrentAndSaysItIsTheNewest', () => {
     const root = render(CURRENT, ARCHIVE, 'G3UO');
     expect(root.querySelector('.cs-answer[data-current]')).not.toBeNull();
-    expect(fastAnswer(root)).toContain('Status as recorded in Ofcom open data, 2026-09-22, the newest register snapshot held.');
+    expect(readingText(root.querySelector('.status-currency'))).toContain('Status as recorded in Ofcom open data 22 Sep 2026, the newest register snapshot held.');
     expect(fastAnswer(root)).not.toContain('Not in the newest');
   });
 
@@ -479,7 +483,7 @@ describe('Callsign page: a status against the newest register snapshot held', { 
     const root = render({ h: '-..', l: { d: 0 } }, ARCHIVE, 'G1BWQ');
     const head = fastAnswer(root);
     expect(root.querySelector('.cs-answer')?.textContent).toBe('No status or licence type recorded.');
-    expect(head).toContain('Amateur callsign database, 20 September 2016 lists it with no status recorded.');
+    expect(readingText(root.querySelector('.status-currency'))).toContain('Ofcom open data 20 Sep 2016 lists it with no status recorded.');
     expect(head).toContain('Not in the newest register snapshot held, dated 2026-09-22.');
     expect(head).not.toContain('Status as recorded in');
     expect(head).not.toContain('last status');
@@ -490,7 +494,7 @@ describe('Callsign page: a status against the newest register snapshot held', { 
     // G1RRV's live shape: in the September 2026 register with a blank status.
     const root = render({ h: '.-.', l: { d: 1 } }, ARCHIVE, 'G1RRV');
     const head = fastAnswer(root);
-    expect(head).toContain('The newest register snapshot held, Ofcom open data, 2026-09-22, lists it with no status recorded.');
+    expect(readingText(root.querySelector('.status-currency'))).toContain('The newest register snapshot held, Ofcom open data 22 Sep 2026, lists it with no status recorded.');
     expect(head).not.toContain('Status as recorded in');
     expect(root.querySelector('.cs-answer[data-current]')).toBeNull();
   });
