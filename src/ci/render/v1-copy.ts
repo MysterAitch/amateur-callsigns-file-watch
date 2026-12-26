@@ -50,6 +50,17 @@ export const V1_COPY = {
     lede: 'The record is being migrated to a new home, and this part of it has not moved here yet. Start from one of the pages that has:',
   },
 
+  fileRef: {
+    published: 'Ofcom open data',
+    onRequest: 'FOI',
+    noDate: 'date not known',
+    about: 'About this file',
+    dated: '{kind}, dated {date}.',
+    undated: '{kind}.',
+    incomplete: 'Known to be incomplete',
+    open: 'Open this file’s page',
+  },
+
   filesPage: {
     title: 'Files',
     pending: 'The list of files is added when the site is built.',
@@ -342,9 +353,12 @@ export const V1_COPY = {
       bookkeepingOnly: 'The only dated evidence held for this callsign is record-bookkeeping – the register’s own created and last-modified stamps. These attest system presence by a date, not a licensing event.',
       disagreementLabel: 'The held vintages disagree about this record’s dates',
       disagreementGloss: 'Different vintages assert different dates for the same past event. Every camp is listed with its asserting datasets; the record adjudicates none of them – a later assertion is not automatically the truer one.',
-      // Plain-language resolution + disputed link + high-density nudge (issue #921;
+      // The disagreement table's words + disputed link + high-density nudge (issue #921;
       // see site/v1/copy.js). Kept string-identical to the browser copy.
-      disagreementResolution: 'the held publications disagree; both values are shown and neither is adjudicated',
+      disagreementSays: 'The files give {count} dates for the {kind}:',
+      disagreementDate: 'Date given',
+      disagreementFiles: 'Files that give it',
+      disagreementEnd: 'Every date is shown. None is taken as the right one.',
       disputeLink: 'disputed – why?',
       disputeNudge: 'This record carries {count} conflicting dated claims – the instrument shows every one.',
       disputeNudgeCta: 'examine the disagreements',
