@@ -5,7 +5,7 @@ import * as path from 'path';
 import { parse } from 'csv-parse/sync';
 import { callsignParts, callsignTextFlags, canonicalCallsign } from '../../site/browser-query.js';
 import { holderOfPrefix } from '../../site/prefix-country.js';
-import { contestCallsignTable, internationalSeriesTable, lookupTables, regionalLetterTable } from './build-callsign-shards.ts';
+import { contestCallsignTable, internationalSeriesTable, lookupTables, regionalLetterTable, temporaryLetterTable } from './build-callsign-shards.ts';
 import { DIRS } from '../shared/constants.ts';
 import { loadReferenceData, parseCallsign } from '../sources/ofcom-amateur/components.ts';
 
@@ -222,6 +222,68 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
     // and B, the special-event prefix's second letter, is not one.
     expect(Object.hasOwn(table, 'Q')).toBe(false);
     expect(Object.hasOwn(table, 'B')).toBe(false);
+  });
+
+  it('TemporaryLetterTable_FromTheReferenceData_NamesTheCoronationLetterAndWhenItCouldBeUsed', () => {
+    expect(temporaryLetterTable()).toEqual({ R: [{ occasion: 'the Coronation', period: 'May and June 2023', notice: 'required', recordedBy: 'The RSGB' }] });
+  });
+
+  it('TemporaryLetterTable_ForALetterUsedOnMoreThanOneOccasion_CarriesEachInTheFilesOrder', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'temp-letters-many-'));
+    const file = path.join(dir, 'many.csv');
+    const src = 'https://example.org/a';
+    fs.writeFileSync(file, 'letter,occasion,period,notice_of_variation,recorded_by,sources\n'
+      + `Q,a jubilee,June 2002,not-stated,A society,${src}\n`
+      + `R,the Coronation,May 2023,required,The RSGB,${src}\n`
+      + `Q,another jubilee,June 2022,not-required,Ofcom,${src} ${src}\n`);
+    try {
+      expect(temporaryLetterTable(file, {})).toEqual({
+        Q: [
+          { occasion: 'a jubilee', period: 'June 2002', notice: 'not-stated', recordedBy: 'A society' },
+          { occasion: 'another jubilee', period: 'June 2022', notice: 'not-required', recordedBy: 'Ofcom' },
+        ],
+        R: [{ occasion: 'the Coronation', period: 'May 2023', notice: 'required', recordedBy: 'The RSGB' }],
+      });
+    } finally {
+      fs.rmSync(dir, { recursive: true });
+    }
+  });
+
+  it('TemporaryLetterTable_FromFilesThatAreWrong_RefusesEachAndNamesWhatIsWrong', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'temp-letters-'));
+    const head = 'letter,occasion,period,notice_of_variation,recorded_by,sources\n';
+    const csv = (name: string, body: string): string => {
+      const file = path.join(dir, `${name}.csv`);
+      fs.writeFileSync(file, head + body);
+      return file;
+    };
+    const regional = { W: { region: 'Wales', scope: 'all' } };
+    const src = 'https://example.org/a';
+    try {
+      expect(() => temporaryLetterTable(csv('shape', `RR,the Coronation,May 2023,required,The RSGB,${src}\n`), regional)).toThrow(/not one capital letter: "RR"/);
+      // One occasion entered twice would be said twice on the page.
+      expect(() => temporaryLetterTable(csv('twice', `R,the Coronation,May 2023,required,The RSGB,${src}\nR,the Coronation,May 2023,required,Ofcom,${src}\n`), regional)).toThrow(/letter R.*the Coronation.*May 2023.*twice/);
+      // A letter cannot both stand for a place and be said to stand for none.
+      expect(() => temporaryLetterTable(csv('both', `W,the Coronation,May 2023,required,The RSGB,${src}\n`), regional)).toThrow(/letter W.*regional letter/);
+      expect(() => temporaryLetterTable(csv('nowhy', `R,,May 2023,required,The RSGB,${src}\n`), regional)).toThrow(/no occasion for the letter R/);
+      expect(() => temporaryLetterTable(csv('nowhen', `R,the Coronation,,required,The RSGB,${src}\n`), regional)).toThrow(/no period for the letter R/);
+      // The page has words for three answers and no others.
+      expect(() => temporaryLetterTable(csv('nonov', `R,the Coronation,May 2023,optional,The RSGB,${src}\n`), regional)).toThrow(/letter R.*"optional"/);
+      expect(() => temporaryLetterTable(csv('blanknov', `R,the Coronation,May 2023,,The RSGB,${src}\n`), regional)).toThrow(/letter R.*""/);
+      // What the page says is what somebody else published: it names them,
+      // and no source means no row.
+      expect(() => temporaryLetterTable(csv('nobody', `R,the Coronation,May 2023,required,,${src}\n`), regional)).toThrow(/does not say who records.*letter R/);
+      expect(() => temporaryLetterTable(csv('nosource', 'R,the Coronation,May 2023,required,The RSGB,\n'), regional)).toThrow(/no source for the letter R/);
+      expect(() => temporaryLetterTable(csv('badsource', 'R,the Coronation,May 2023,required,The RSGB,rsgb.org\n'), regional)).toThrow(/no source for the letter R/);
+      // The control: a right file is read, letters in order, and the sources stay behind.
+      expect(temporaryLetterTable(csv('good', `R,the Coronation,May 2023,required,The RSGB,${src}\nA,an occasion,June 2001,not-stated,Ofcom,${src} ${src}\n`), regional))
+        .toEqual({
+          A: [{ occasion: 'an occasion', period: 'June 2001', notice: 'not-stated', recordedBy: 'Ofcom' }],
+          R: [{ occasion: 'the Coronation', period: 'May 2023', notice: 'required', recordedBy: 'The RSGB' }],
+        });
+    } finally {
+      fs.rmSync(dir, { recursive: true });
+    }
   });
 
   it('LookupTables_FromTheReferenceData_CarryEachSeriesAndEveryWithheldSuffix', () => {

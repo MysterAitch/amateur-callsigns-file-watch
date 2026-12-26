@@ -291,6 +291,13 @@ export const V1_COPY = {
       all: '{letter} is the regional letter for {region}.',
       club: '{letter} is the regional letter for {region}, for club callsigns under a Full licence.',
       unlisted: '{letter} is not a regional letter in our table.',
+      usedForATime: '{recordedBy} records that it could be used in callsigns in {period}, for {occasion}{notice}.',
+      usedForATimeNotice: {
+        required: ', with a Notice of Variation',
+        'not-required': ', without a Notice of Variation',
+        'not-stated': '',
+      },
+      usedForATimeNotThisCallsign: 'That is about the letter, not about this callsign, and our table may not hold every occasion.',
       plainName: 'Second letter',
       unknown: 'The letter between the country letter and the digit.',
     },

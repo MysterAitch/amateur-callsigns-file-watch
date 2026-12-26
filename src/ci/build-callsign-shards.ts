@@ -482,6 +482,53 @@ export function regionalLetterTable(file: string = RSL_TABLE_FILE): Record<strin
   return Object.fromEntries(Object.entries(table).sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
+const TEMPORARY_LETTER_FILE = path.resolve(import.meta.dirname, '..', '..', 'reference-data', 'temporary-letters.csv');
+
+/**
+ * The letters that could be used for a time in a regional letter's place,
+ * for the lookup page to say of such a letter more than that it is unlisted.
+ * One row is one occasion: a letter may have several, kept in the file's
+ * order, each with its period, whether a Notice of Variation was needed, and
+ * the body whose pages record it. Kept apart from the regional letters
+ * because these stand for no place. Fails on a row without a source, and on a
+ * letter the regional table also lists: the page would then say of one letter
+ * both that it stands for a place and that it does not.
+ */
+export function temporaryLetterTable(
+  file: string = TEMPORARY_LETTER_FILE,
+  regional: Record<string, unknown> = regionalLetterTable(),
+): Record<string, TemporaryLetterUse[]> {
+  const rows = parseCsvCached(file, { columns: true, skip_empty_lines: true }) as Record<string, string>[];
+  const table: Record<string, TemporaryLetterUse[]> = {};
+  for (const row of rows) {
+    const letter = row.letter ?? '';
+    const occasion = row.occasion ?? '';
+    const period = row.period ?? '';
+    const notice = row.notice_of_variation ?? '';
+    const recordedBy = row.recorded_by ?? '';
+    const sources = (row.sources ?? '').split(' ').filter((s) => s !== '');
+    if (!/^[A-Z]$/.test(letter)) throw new Error(`temporaryLetterTable: ${file} has a letter that is not one capital letter: ${JSON.stringify(letter)}`);
+    if (Object.hasOwn(regional, letter)) throw new Error(`temporaryLetterTable: ${file} lists the letter ${letter}, which the table of regional letters gives a place: it is a regional letter or it is not`);
+    if (occasion === '') throw new Error(`temporaryLetterTable: ${file} gives no occasion for the letter ${letter}`);
+    if (period === '') throw new Error(`temporaryLetterTable: ${file} gives no period for the letter ${letter}`);
+    // The page has words for these three and no others; a fourth would be
+    // shown in the words for one of them.
+    if (!TEMPORARY_LETTER_NOTICES.includes(notice)) throw new Error(`temporaryLetterTable: ${file} gives the letter ${letter} a notice of variation the lookup page has no words for: ${JSON.stringify(notice)}`);
+    if (recordedBy === '') throw new Error(`temporaryLetterTable: ${file} does not say who records the use of the letter ${letter}`);
+    if (sources.length === 0 || sources.some((s) => !/^https:\/\/\S+$/.test(s))) throw new Error(`temporaryLetterTable: ${file} gives no source for the letter ${letter}, or one that is not an https address`);
+    const uses = Object.hasOwn(table, letter) ? table[letter] : [];
+    if (uses.some((u) => u.occasion === occasion && u.period === period)) throw new Error(`temporaryLetterTable: ${file} lists the letter ${letter} for ${occasion} in ${period} twice`);
+    table[letter] = [...uses, { occasion, period, notice, recordedBy }];
+  }
+  return Object.fromEntries(Object.entries(table).sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+/** One occasion on which a letter could be used, as the lookup page is sent it. */
+export interface TemporaryLetterUse { occasion: string; period: string; notice: string; recordedBy: string }
+
+/** What a row may say of a Notice of Variation: the three the lookup page has words for. */
+const TEMPORARY_LETTER_NOTICES: readonly string[] = ['required', 'not-required', 'not-stated'];
+
 const CONTEST_TABLE_FILE = path.resolve(import.meta.dirname, '..', '..', 'reference-data', 'rsgb-special-contest-calls.csv');
 const CONTEST_META_FILE = path.resolve(import.meta.dirname, '..', '..', 'reference-data', 'rsgb-special-contest-calls.meta.json');
 
@@ -766,6 +813,7 @@ export function buildCallsignShards(
     schemaVersion: 1,
     generator: 'src/ci/build-callsign-shards.ts (issue #594)',
     regionalLetters: regionalLetterTable(),
+    temporaryLetters: temporaryLetterTable(),
     ...lookupTables(ref),
     contestCallsigns: contestCallsignTable(),
     counts: { datasets: datasetCount, callsigns: entities.size, shards: shards.size, unkeyableRows },
