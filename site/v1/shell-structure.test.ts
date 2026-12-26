@@ -169,7 +169,10 @@ describe('v1 shell - the same header and footer on every page', { tags: ['ui'] }
       expect(current.length, page).toBeLessThanOrEqual(1);
       // The not-found page is no page of the header's; the lookup page is
       // reached through the header's form, not a link.
-      if (page !== '404.html' && page !== 'callsign.html') expect(current.map((a) => a.getAttribute('href')), page).toEqual([page]);
+      // The page of one release (file.html is its template) is not in the
+      // header; it sits under Files, which is the link it marks.
+      const marks = page === 'file.html' ? 'files.html' : page;
+      if (page !== '404.html' && page !== 'callsign.html') expect(current.map((a) => a.getAttribute('href')), page).toEqual([marks]);
       if (page === 'callsign.html') expect(current, page).toEqual([]);
     }
   });

@@ -23,6 +23,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { parse } from 'parse5';
 import { listFilesRelative } from './internal-link-crawl.ts';
+import { expectedFilePages } from './build-v1-file-pages.ts';
+import { readDatasets } from './build-v1-files.ts';
 
 const DEFAULT_BASE_URL = 'https://mysteraitch.github.io/amateur-callsigns-file-watch';
 
@@ -66,15 +68,29 @@ function isIndexable(intent: IndexabilityIntent, siteIndexable: boolean): boolea
 // pages that are indexable at launch. It is the same list before launch, when
 // robots.txt does not advertise it. The home page is listed as the directory
 // root (a clean canonical URL), the others by filename.
-export function rootDiscoveryUrls(baseUrl: string): string[] {
+export function rootDiscoveryUrls(baseUrl: string, releasePages: readonly string[] = []): string[] {
   const root = baseUrl.replace(/\/+$/, '');
-  return [...PAGE_INDEXABILITY]
+  return [...PAGE_INDEXABILITY, ...releasePages.map(page => [page, RELEASE_PAGE_INTENT] as const)]
     .filter(([, intent]) => isIndexable(intent, true))
     .map(([page]) => (page === 'index.html' ? `${root}/` : `${root}/${page}`));
 }
 
-export function renderRootSitemap(baseUrl: string): string {
-  const urls = rootDiscoveryUrls(baseUrl)
+// The page of one release (build-v1-file-pages.ts) is real content, like the
+// files page that lists them, and is held back only until launch.
+const RELEASE_PAGE_INTENT: IndexabilityIntent = 'withheld-pre-launch';
+
+// The release pages this deploy root must hold: one for each release in the
+// dataset list at the root, and no others. They are not listed by hand because
+// a new publication adds one. A root with no dataset list is owed none, so any
+// page named like one is then undeclared; the files page's own step refuses
+// such a root before this one runs.
+function releasePagesOwed(siteDir: string): string[] {
+  if (!fs.existsSync(path.join(siteDir, 'callsign', 'data', 'datasets.json'))) return [];
+  return expectedFilePages(readDatasets(siteDir));
+}
+
+export function renderRootSitemap(baseUrl: string, releasePages: readonly string[] = []): string {
+  const urls = rootDiscoveryUrls(baseUrl, releasePages)
     .map(loc => `  <url><loc>${loc}</loc></url>`)
     .join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
@@ -98,15 +114,19 @@ export function renderRobots(baseUrl: string, indexable: boolean = SITE_INDEXABL
 // The declaration and the deploy root must name the same pages: an undeclared
 // page would ship with whatever meta it happened to carry, and a declared page
 // that is absent would put a dead URL in the sitemap.
-function assertEveryPageDeclared(siteDir: string): void {
+function assertEveryPageDeclared(siteDir: string, releasePages: readonly string[]): void {
   const served = fs.readdirSync(siteDir).filter(name => name.endsWith('.html'));
-  const undeclared = served.filter(page => !PAGE_INDEXABILITY.has(page));
+  const undeclared = served.filter(page => !PAGE_INDEXABILITY.has(page) && !releasePages.includes(page));
   if (undeclared.length > 0) {
-    throw new Error(`build-root-discovery: no indexability intent declared for ${undeclared.join(', ')} - add each to PAGE_INDEXABILITY`);
+    throw new Error(`build-root-discovery: no indexability intent declared for ${undeclared.join(', ')} - add each to PAGE_INDEXABILITY (a release's page is declared by the dataset list, and is none of these)`);
   }
   const missing = [...PAGE_INDEXABILITY.keys()].filter(page => !served.includes(page));
   if (missing.length > 0) {
     throw new Error(`build-root-discovery: PAGE_INDEXABILITY declares ${missing.join(', ')}, not found in ${siteDir}`);
+  }
+  const unwritten = releasePages.filter(page => !served.includes(page));
+  if (unwritten.length > 0) {
+    throw new Error(`build-root-discovery: the dataset list holds ${releasePages.length} release(s) and ${unwritten.length} have no page in ${siteDir}: ${unwritten.join(', ')} - the files page links to each`);
   }
 }
 
@@ -183,19 +203,20 @@ export function buildRootDiscovery(
   siteIndexable: boolean = SITE_INDEXABLE,
   { expectPagesBelowRoot = false }: { expectPagesBelowRoot?: boolean } = {},
 ): number {
-  assertEveryPageDeclared(siteDir);
+  const releasePages = releasePagesOwed(siteDir);
+  assertEveryPageDeclared(siteDir, releasePages);
   const withheldBelow = assertPagesBelowTheRootAreWithheld(siteDir);
   if (expectPagesBelowRoot && withheldBelow === 0) {
     throw new Error(`build-root-discovery: no pages below the root of ${siteDir} - refusing to report a tree it did not check as withheld`);
   }
-  const pages = [...PAGE_INDEXABILITY].map(([page, intent]) => {
+  const pages = [...PAGE_INDEXABILITY, ...releasePages.map(page => [page, RELEASE_PAGE_INTENT] as const)].map(([page, intent]) => {
     const file = path.join(siteDir, page);
     return { file, html: stampRobotsMeta(page, fs.readFileSync(file, 'utf8'), isIndexable(intent, siteIndexable)) };
   });
   for (const { file, html } of pages) fs.writeFileSync(file, html);
-  fs.writeFileSync(path.join(siteDir, 'sitemap.xml'), renderRootSitemap(baseUrl));
+  fs.writeFileSync(path.join(siteDir, 'sitemap.xml'), renderRootSitemap(baseUrl, releasePages));
   fs.writeFileSync(path.join(siteDir, 'robots.txt'), renderRobots(baseUrl, siteIndexable));
-  console.log(`root discovery: wrote sitemap.xml (${rootDiscoveryUrls(baseUrl).length} URLs), robots.txt and the robots meta of ${pages.length} pages into ${siteDir}; ${withheldBelow} pages below the root all say noindex`);
+  console.log(`root discovery: wrote sitemap.xml (${rootDiscoveryUrls(baseUrl, releasePages).length} URLs), robots.txt and the robots meta of ${pages.length} pages into ${siteDir}; ${withheldBelow} pages below the root all say noindex`);
   return withheldBelow;
 }
 
