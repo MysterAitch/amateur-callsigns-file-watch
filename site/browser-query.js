@@ -199,10 +199,10 @@ export function placeholderOf(value) {
 // letter and digit), the letter between them if there is one, and the suffix -
 // or null for any other shape. Read from the text alone: it says what the
 // characters are, not whether the callsign was ever issued, nor whether the
-// middle letter is a regional one (the reference table says that). It takes
-// the same text for a callsign as placeholderOf does, and is held to the
-// build's own split (parseCallsign) by a test over a whole list. Expects the
-// cleaned, upper-case form.
+// middle letter is a regional one (the reference table says that). Held by
+// test to the build's own split (parseCallsign), and to placeholderOf: what
+// this splits, that resolves to the same callsign without its middle letter.
+// Expects the cleaned, upper-case form.
 /**
  * @param {string} value
  * @returns {{ pre: string, rsl: string, sfx: string } | null}

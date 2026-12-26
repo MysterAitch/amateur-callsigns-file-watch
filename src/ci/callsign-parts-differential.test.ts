@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { parse } from 'csv-parse/sync';
-import { callsignParts } from '../../site/browser-query.js';
+import { callsignParts, canonicalCallsign } from '../../site/browser-query.js';
 import { regionalLetterTable } from './build-callsign-shards.ts';
 import { DIRS } from '../shared/constants.ts';
 import { loadReferenceData, parseCallsign } from '../sources/ofcom-amateur/components.ts';
@@ -108,6 +108,19 @@ describe('callsign parts - the browser split against the build split', { tags: [
       if (browser !== null) split += 1;
       if (browser !== null && browser.rsl !== '') withMiddleLetter += 1;
       if (JSON.stringify(browser) !== JSON.stringify(build)) disagreements.push(`${JSON.stringify(typed)}: build ${JSON.stringify(build)}, browser ${JSON.stringify(browser)}`);
+      // The lookup resolves a typed form through canonicalCallsign and names
+      // its middle letter through callsignParts: the two must be speaking of
+      // the same callsign, or the note on a resolved form names the wrong one.
+      // The one shape the lookup resolves that has no parts to split is the
+      // visitor's (M/..., with a slash); anything else unsplit resolves to
+      // nothing.
+      const resolved = canonicalCallsign(typed);
+      if (browser !== null) {
+        const expected = `${browser.pre[0]}${browser.pre[1]}${browser.sfx}`;
+        if (resolved !== expected) disagreements.push(`${JSON.stringify(typed)}: resolves to ${JSON.stringify(resolved)}, parts spell ${JSON.stringify(expected)}`);
+      } else if (resolved !== null && !resolved.includes('/')) {
+        disagreements.push(`${JSON.stringify(typed)}: resolves to ${JSON.stringify(resolved)} but has no parts`);
+      }
     }
     expect(disagreements.slice(0, 10)).toEqual([]);
     // The counts are worked out from the grid, not read off a run, so a grid
