@@ -1736,14 +1736,32 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     const root = seenLine([issued2018], [{ vintage: '2021-01-05', title: 'Middle list' }, { vintage: '2019-08-12', title: 'First list' }, { vintage: '2026-12-24', title: 'Newest list' }]);
     expect(whens(root)).toEqual(['18 October 2018', '12 August 2019', '24 December 2026']);
     expect(whats(root)).toEqual(['Licence issued', EARLIEST, NEWEST]);
-    // 12 August 2019 to 24 December 2026 is seven whole years.
-    expect([...(root.querySelector('.dates-line')?.children ?? [])].map((li) => li.className)).toEqual(['dates-day', 'dates-day seen-only', 'dates-gap', 'dates-day seen-only']);
-    expect(gaps(root)).toEqual(['7 years']);
+    // 12 August 2019 to 24 December 2026 is seven whole years, but files are
+    // held between the two (they are only left off the line), so it is not
+    // a stretch with no dates and the line does not break there.
+    expect([...(root.querySelector('.dates-line')?.children ?? [])].map((li) => li.className)).toEqual(['dates-day', 'dates-day seen-only', 'dates-day seen-only']);
+    expect(gaps(root)).toEqual([]);
     // Each names its file, one click away, and not the files between.
     expect(entries(root).slice(1).map((e) => e.querySelector('.evt-assert summary')?.textContent)).toEqual(['1 file of this date', '1 file of this date']);
     expect(entries(root).slice(1).map((e) => [...e.querySelectorAll('.evt-assert li')].map((li) => li.textContent))).toEqual([['First list (vintage 2019-08-12)'], ['Newest list (vintage 2026-12-24)']]);
     expect(root.textContent).not.toContain('Middle list');
     expect(root.querySelector('.dates-seen-note')?.textContent).toBe('The date of a file is when the file is dated, not when anything happened to the licence.');
+  });
+
+  it('Dates_WhenDatesAreFarApart_BreaksTheLineOnlyOutsideTheYearsTheFilesCover', () => {
+    // Files from September 2016 to December 2026. 1965 to 2016 is outside
+    // them: a break, and approximate because one end is a month. 2016 to
+    // February 2026 is nine years but inside them: no break.
+    const root = seenLine(
+      [{ day: '1965-03-29', label: 'licence issued', kindId: 'licence-issued' }, { day: '2026-02-18', label: 'version started', kindId: 'licence-version-start' }],
+      [{ vintage: '2016-09' }, { vintage: '2026-12-24' }],
+    );
+    expect(whens(root)).toEqual(['29 March 1965', 'September 2016', '18 February 2026', '24 December 2026']);
+    expect([...(root.querySelector('.dates-line')?.children ?? [])].map((li) => li.className)).toEqual(['dates-day', 'dates-gap', 'dates-day seen-only', 'dates-day', 'dates-day seen-only']);
+    expect(gaps(root)).toEqual(['about 51 years']);
+    // A date after the newest file is outside them too.
+    const after = seenLine([{ day: '2030-06-01', label: 'licence issued', kindId: 'licence-issued' }], [{ vintage: '2019-08-12' }, { vintage: '2020-03-26' }]);
+    expect(gaps(after)).toEqual(['10 years']);
   });
 
   it('Dates_ForARecordWithOneDateAndFilesOfTwoDates_HasThreePointsNotOne', () => {
@@ -1792,6 +1810,38 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(whats(root)).toEqual(['licence issued', 'The only dated file we hold that lists this callsign']);
     expect(root.textContent).not.toContain('Allocated');
     expect(root.textContent).not.toContain('current state');
+  });
+
+  it('Dates_WhenFourFilesGiveThreeDifferentDatesForOneEvent_PutsEachClaimedDateOnTheLineWithTheFilesThatSayIt', () => {
+    // A 2002 file says first issued in 1958, a 2006 file says 1985, a 2024
+    // file says 1958 again, and a 2026 file says 2025. Three claimed dates,
+    // each on the line once and each marked disputed; 1958 names both files
+    // that give it. The files' own dates appear only as earliest and newest.
+    const file = (year: string) => ({ title: `${year} file`, href: '#', vintage: `${year}-05-01` });
+    const label = 'licence issued';
+    const root = document.createElement('div');
+    CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, cm({
+      dial: {
+        hasEvents: true,
+        events: [{ day: '1958-03-01', label, kindId: 'licence-issued', state: false, assertedBy: [{ ...file('2002'), nrows: 1 }, { ...file('2024'), nrows: 1 }] }],
+        disagreements: [{
+          kindLabel: label,
+          camps: [
+            { day: '1958-03-01', datasets: [file('2002'), file('2024')] },
+            { day: '1985-06-01', datasets: [file('2006')] },
+            { day: '2025-04-01', datasets: [file('2026')] },
+          ],
+        }],
+        sightings: ['2002', '2006', '2024', '2026'].map((y) => ({ vintage: `${y}-05-01`, title: `${y} file` })),
+      },
+    }));
+    expect(whens(root)).toEqual(['1 March 1958', '1 June 1985', '1 May 2002', '1 April 2025', '1 May 2026']);
+    expect(entries(root).map((e) => e.classList.contains('disputed'))).toEqual([true, true, false, true, false]);
+    expect(entries(root).map((e) => e.querySelector('.evt-assert summary')?.textContent)).toEqual(['2 files say so', '1 file says so', '1 file of this date', '1 file says so', '1 file of this date']);
+    // 1958 to 1985 and 1985 to 2002 are before the earliest file: breaks.
+    // 2002 to 2025 is inside the years the files cover: none.
+    expect(gaps(root)).toEqual(['27 years', '16 years']);
+    expect(root.querySelectorAll('.dates-line a.dispute-link')).toHaveLength(3);
   });
 
   it('Dates_WhenHeldFilesDisagreeAboutADate_SetsOutEachClaimWhereTheDisputedRowsLinkTo', () => {
@@ -1901,6 +1951,9 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect([...root.querySelectorAll('.cs-dates > .dates-line .what')].map((w) => w.textContent)).toEqual(['The only dated file we hold that lists this callsign']);
     expect(fold?.querySelectorAll('.dates-line')).toHaveLength(1);
     expect(fold?.querySelector('.seen-only')).toBeNull();
+    // The sentence about record-keeping dates introduces the fold: it comes
+    // after the file's date, not above it where the two would contradict.
+    expect([...(root.querySelector('.cs-dates')?.children ?? [])].map((n) => n.className.split(' ').pop()).slice(1, 5)).toEqual(['dates-line', 'dates-seen-note', 'dates-kept-only', 'evt-bookkeeping']);
     expect(root.querySelector('table')).toBeNull();
     // The sentence saying these are the only dates held was under the dial.
     expect(root.textContent).toContain('The only dated evidence held for this callsign is record-bookkeeping');

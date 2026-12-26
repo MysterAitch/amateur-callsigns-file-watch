@@ -1935,14 +1935,23 @@ export function wholeYearsBetween(earlier, later) {
 // are a substantial time apart. The break states the length and nothing
 // else: the files give no dates in between, which is not to say nothing
 // happened.
-/** @param {DatedEntry[]} entries  in date order @returns {HTMLElement} */
-function datesLine(entries) {
+//
+// The stretch from the earliest to the newest file that lists the callsign
+// never breaks. Files are held through it and only left off the line, so a
+// break there would say no dates are held where they are.
+/**
+ * @param {DatedEntry[]} entries  in date order
+ * @param {{ from: string, to: string } | null} [covered]  the dates of the earliest and newest files on the line
+ * @returns {HTMLElement}
+ */
+function datesLine(entries, covered = null) {
   const c = V1_COPY.callsign.dates;
   const line = el('ol', { class: 'dates-line' });
   /** @type {string | null} */
   let previous = null;
   for (const group of groupEventsByDay(entries)) {
-    const gap = previous === null ? null : wholeYearsBetween(previous, group.day);
+    const within = covered !== null && previous !== null && previous >= covered.from && group.day <= covered.to;
+    const gap = previous === null || within ? null : wholeYearsBetween(previous, group.day);
     if (gap !== null && gap.years >= SUBSTANTIAL_GAP_YEARS) {
       line.appendChild(el('li', { class: 'dates-gap' }, fillTemplate(gap.exact ? c.gap : c.gapAbout, { years: String(gap.years) })));
     }
@@ -2005,7 +2014,10 @@ function mountEventTimeline(host, model) {
 
   // No dated licensing evidence. Record-keeping dates alone are not the same
   // as nothing: reading them as "no evidence" would understate the record.
-  if (!hasEvents) surface.appendChild(el('p', { class: 'note muted' }, hasBookkeeping ? V1_COPY.callsign.dial.bookkeepingOnly : V1_COPY.callsign.dial.noEvidence));
+  // The sentence about record-keeping dates is placed further down, directly
+  // above the fold it introduces: above the line it would sit over the dates
+  // of files and contradict them.
+  if (!hasEvents && !hasBookkeeping) surface.appendChild(el('p', { class: 'note muted' }, V1_COPY.callsign.dial.noEvidence));
 
   // The status has no row here. Its date is the date of the file that gives
   // it, and beside a status in a table of dates that read as the day the
@@ -2016,7 +2028,8 @@ function mountEventTimeline(host, model) {
   // date to the same day.
   const fileDates = fileDateEntries(model.dial.sightings);
   const onLine = [...events.map(eventEntry), ...fileDates].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
-  if (onLine.length > 0) surface.appendChild(datesLine(onLine));
+  const covered = fileDates.length === 0 ? null : { from: fileDates[0].day, to: fileDates[fileDates.length - 1].day };
+  if (onLine.length > 0) surface.appendChild(datesLine(onLine, covered));
   if (fileDates.length > 0) surface.appendChild(el('p', { class: 'note dates-seen-note' }, c.seenNote));
 
   // The plain row names leave out a caveat the data's own names carry, so it
@@ -2055,8 +2068,9 @@ function mountEventTimeline(host, model) {
   // Record-keeping dates: when the publisher's system created or changed the
   // record, never licensing events. Folded when dated licensing evidence
   // carries the story; opened when they are the only dated evidence held,
-  // beneath the sentence above that says so.
+  // beneath the sentence that says so.
   if (hasBookkeeping) {
+    if (!hasEvents) surface.appendChild(el('p', { class: 'note muted dates-kept-only' }, V1_COPY.callsign.dial.bookkeepingOnly));
     const details = el('details', { class: 'evt-bookkeeping' });
     if (!hasEvents) details.setAttribute('open', '');
     const n = model.dial.bookkeeping.length;
