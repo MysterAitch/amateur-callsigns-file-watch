@@ -94,6 +94,24 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     expect(p.status).toBe('');
   });
 
+  // G3UO is held. GB3UO is a different callsign - GB is the special-event
+  // prefix, not G with a regional letter - and nothing is held under it.
+  it('CallsignPage_SpecialEventCallsignWhoseLettersMatchAHeldOne_IsNotAnsweredWithTheOtherCallsignsRecord', async () => {
+    await openPage('?c=GB3UO');
+    const p = page();
+    expect(p.alert).toBeNull();
+    expect(p.title).toBe(`GB3UO · ${BASE_TITLE}`);
+    expect(p.crumb).toEqual(['Home', 'Look up', 'GB3UO']);
+    expect(p.h1s).toEqual(['GB3UO']);
+    expect(document.querySelector('[data-section="fast-answer"]')?.textContent).not.toContain('G3UO');
+    expect(requested.some((r) => r.endsWith('/G3U.json'))).toBe(false);
+  });
+
+  it('CallsignPage_RegionalRenderingOfTheSameHeldCallsign_IsStillAnsweredWithItsRecord', async () => {
+    await openPage('?c=GW3UO');
+    expect(page().h1s).toEqual(['G3UO']);
+  });
+
   it('CallsignPage_LowerCaseWithAnInnerSpace_NamesTheLookedUpKeyEverywhereNotTheRawInput', async () => {
     await openPage('?c=m7%20tee');
     const p = page();

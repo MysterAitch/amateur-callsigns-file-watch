@@ -180,6 +180,12 @@ export function quote(value) { return `'${String(value).replace(/'/g, "''")}'`; 
 // upper-case user input before calling).
 /** @param {string} value */
 export function placeholderOf(value) {
+  // GB is the special-event prefix, not G with a regional letter: the build's
+  // parser (parseCallsign) sets such a callsign apart before it looks for a
+  // regional letter and gives it no placeholder, so none is made here. Read
+  // as regional, GB0IWM became G0IWM and a lookup of one was answered with the
+  // other's record.
+  if (value.startsWith('GB')) return null;
   const gm = /^([GM])(?:([A-Z#])?)(\d)([A-Z]+)$/.exec(value);
   if (gm) return `${gm[1]}#${gm[3]}${gm[4]}`;
   const two = /^2(?:([A-Z#])?)(\d)([A-Z]+)$/.exec(value);
