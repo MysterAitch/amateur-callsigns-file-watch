@@ -167,10 +167,21 @@ describe('v1 on-this-day — calendar render', { tags: ['unit'] }, () => {
     const surface = serveStatic(makeData());
     expect(surface.querySelector('#reading-these-dates')).not.toBeNull();
     const caveatLink = surface.querySelector('.hx-caveats a');
-    expect(caveatLink?.getAttribute('href')).toBe('#reading-these-dates');
+    // Each link leads to its own note inside the fold, and that note is there.
+    const href = caveatLink?.getAttribute('href') ?? '';
+    expect(href).toMatch(/^#reading-these-dates-[a-z0-9-]+$/);
+    expect(surface.querySelector(href)?.tagName).toBe('LI');
     expect((caveatLink?.getAttribute('title') ?? '').length).toBeGreaterThan(0);
-    // The explainer's bullet ids match the caveat ids, so the links resolve.
     expect(surface.querySelector('#reading-these-dates-earliest-surviving')).not.toBeNull();
+  });
+
+  it('CaveatLink_WhenFollowedOnThePageWithItsScriptRun_OpensTheFoldItsNoteIsIn', () => {
+    const surface = serveStatic(makeData());
+    enhance(surface);
+    const fold = surface.querySelector<HTMLDetailsElement>('#reading-these-dates');
+    expect(fold?.open).toBe(false);
+    surface.querySelector<HTMLAnchorElement>('.hx-caveats a')?.click();
+    expect(fold?.open).toBe(true);
   });
 
   it('Caveats_ForAnEntry_LeadWithTheRegistryLabelNotAHardcodedString', () => {
@@ -375,7 +386,7 @@ describe('v1 on-this-day — a calendar read at a glance', { tags: ['unit'] }, (
     expect(norm(fold?.querySelector('summary')?.textContent)).toBe('Stated in 1 publication, with 1 note');
     expect(norm(fold?.textContent)).toContain('Amateur register — 23 June 2024');
     expect(norm(fold?.querySelector('.otd-fields')?.textContent)).toBe('Date fields: licence issued.');
-    expect(fold?.querySelector('.hx-caveats a')?.getAttribute('href')).toBe('#reading-these-dates');
+    expect(fold?.querySelector('.hx-caveats a')?.getAttribute('href')).toMatch(/^#reading-these-dates-[a-z0-9-]+$/);
     // Nothing of the three stands outside the fold.
     expect(evt?.querySelectorAll('.hx-caveats')).toHaveLength(1);
     expect([...(evt?.children ?? [])].map((c) => c.className)).toEqual(['ttl', 'dsc', 'evt-assert']);

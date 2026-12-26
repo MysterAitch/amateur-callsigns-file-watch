@@ -348,9 +348,9 @@ describe('v1 timeline — readout content', { tags: ['unit'] }, () => {
     expect(norm(readoutHost(makeData(), 2).textContent)).toContain('No new dated event is asserted in 2020');
   });
 
-  it('Readout_ForABucket_NamesItsCaveatsLinkedToTheExplainerNeverBare', () => {
+  it('Readout_ForABucket_NamesItsCaveatsEachLinkedToItsOwnNoteNeverBare', () => {
     const caveatLink = readoutHost(makeData(), 0).querySelector('.tl-caveats a');
-    expect(caveatLink?.getAttribute('href')).toBe('#reading-this-timeline');
+    expect(caveatLink?.getAttribute('href')).toBe('#reading-this-timeline-earliest-surviving');
     expect((caveatLink?.getAttribute('title') ?? '').length).toBeGreaterThan(0);
   });
 
@@ -913,7 +913,7 @@ describe('v1 timeline - the charts as drawn', { tags: ['ui'] }, () => {
   it('StartsChart_WhenANotableYearHasACaveatNamedForIt_LinksThatCaveatFromItsLabel', () => {
     const fig = charts(serveStatic(makeChartData()))[0];
     const links = [...(fig?.querySelectorAll('.hx-notable li') ?? [])].map((li) => li.querySelector('a')?.getAttribute('href') ?? null);
-    expect(links).toEqual(['#reading-this-timeline', null, null]);
+    expect(links).toEqual(['#reading-this-timeline-pre-1977', null, null]);
     expect(norm(fig?.querySelector('.hx-notable li a')?.textContent)).toBe('see the note on dates before 1977');
   });
 
@@ -1502,6 +1502,376 @@ describe('v1 timeline - the year in the address', { tags: ['ui'] }, () => {
     const surface = openAt('?year=2019');
     expect(surface.querySelector('.tl-status')?.textContent).toBe('');
     expect(surface.querySelector('input[type=range]')?.getAttribute('aria-valuetext')).toContain('2019');
+  });
+});
+
+// Constructed record (makeChartData): 77 years drawn, 1950 to 2026, so 1977 is
+// the 28th and 2000 the 51st. The cancelled chart holds 5 a year from 1960 to
+// 2020, and is served in two parts, of 39 and 38 years. Every start-date field
+// holds 1 a year before 1950, which no chart draws.
+describe('v1 timeline - choosing a year', { tags: ['ui'] }, () => {
+  const copy = V1_COPY.history.timeline;
+  const charts = (surface: Element) => [...surface.querySelectorAll('figure.hx-chart')];
+  const VERSION = 'licence-version start';
+  const lines = (fig: Element | undefined): string[] => {
+    const box = [...(fig?.querySelectorAll<HTMLElement>('.hx-point') ?? [])].find((b) => !b.hidden);
+    return box === undefined ? [] : [...box.children].map((line) => norm(line.textContent));
+  };
+  const shownMark = (fig: Element | undefined): HTMLElement | undefined =>
+    [...(fig?.querySelectorAll<HTMLElement>('.hx-mark') ?? [])].find((m) => !m.hidden);
+  const rowButton = (scope: Element | null | undefined, year: string): HTMLButtonElement => {
+    const button = [...(scope?.querySelectorAll<HTMLButtonElement>('.hx-data button.row-pick') ?? [])].find((b) => norm(b.textContent) === year);
+    if (button === undefined) throw new Error(`no row for ${year} can be chosen`);
+    return button;
+  };
+  const chosenRows = (scope: Element | null | undefined): string[] =>
+    [...(scope?.querySelectorAll('.hx-data tr.chosen') ?? [])].map((tr) => norm(tr.querySelector('td')?.textContent));
+  const pointAt = (fig: Element | undefined, clientX: number, type = 'mousemove'): void => {
+    const svg = fig?.querySelector('svg');
+    if (svg === null || svg === undefined) throw new Error('the chart has no drawing');
+    svg.getBoundingClientRect = () => ({ left: 100, width: 770, top: 0, height: 220, right: 870, bottom: 220, x: 100, y: 0, toJSON: () => ({}) });
+    svg.dispatchEvent(new MouseEvent(type, { clientX, bubbles: true }));
+  };
+
+  afterEach(() => {
+    window.history.replaceState(null, '', window.location.pathname);
+  });
+
+  it('NotableYear_ItsLinkToTheNoteOnDatesBefore1977_LeadsToThatNoteAndNotToTheFoldAroundIt', () => {
+    const surface = serveStatic(makeChartData());
+    const href = charts(surface)[0]?.querySelector('.hx-notable li a')?.getAttribute('href');
+    expect(href).toBe('#reading-this-timeline-pre-1977');
+    const note = surface.querySelector('#reading-this-timeline-pre-1977');
+    expect(note?.tagName).toBe('LI');
+    expect(norm(note?.textContent)).toContain('Dates before 1977 are unreliable.');
+  });
+
+  it('NoteLink_WhenFollowed_OpensTheFoldItsNoteIsIn', () => {
+    const surface = serveEnhanced(makeChartData());
+    const fold = surface.querySelector<HTMLDetailsElement>('#reading-this-timeline');
+    expect(fold?.open).toBe(false);
+    charts(surface)[0]?.querySelector<HTMLAnchorElement>('.hx-notable li a')?.click();
+    expect(fold?.open).toBe(true);
+  });
+
+  it('TimelinePage_OpenedAtTheAddressOfANote_OpensTheFoldThatNoteIsIn', () => {
+    window.history.replaceState(null, '', '#reading-this-timeline-pre-1977');
+    const surface = serveEnhanced(makeChartData());
+    expect(surface.querySelector<HTMLDetailsElement>('#reading-this-timeline')?.open).toBe(true);
+  });
+
+  it('TimelinePage_OpenedAtAnAddressThatNamesNoNote_LeavesTheFoldShut', () => {
+    window.history.replaceState(null, '', '#no-such-note');
+    const surface = serveEnhanced(makeChartData());
+    expect(surface.querySelector<HTMLDetailsElement>('#reading-this-timeline')?.open).toBe(false);
+  });
+
+  it('TotalsChart_ForTheFirstAMiddleAndTheLastYear_MarksTheChosenYearByItsPlaceAcrossTheChartAndNotOnItsBar', () => {
+    const data = makeData();
+    // Three years: each is a third of the chart, however tall its own bar is.
+    for (const [index, left] of [[0, 0], [1, 100 / 3], [2, 200 / 3]] as const) {
+      const host = readoutHost(data, index);
+      const marks = [...host.querySelectorAll<HTMLElement>('.tl-trend-mark')];
+      expect(marks, `year ${index}`).toHaveLength(1);
+      expect(marks[0].parentElement?.className, `year ${index}`).toBe('tl-trend-bars');
+      expect(Number.parseFloat(marks[0].style.left), `year ${index}`).toBeCloseTo(left, 2);
+      expect(Number.parseFloat(marks[0].style.width), `year ${index}`).toBeCloseTo(100 / 3, 2);
+      expect(marks[0].style.height, `year ${index}`).toBe('');
+    }
+  });
+
+  it('TotalsChart_WhenAYearIsTapped_ChoosesThatYearAsTheSliderWould', () => {
+    const surface = serveEnhanced(makeData());
+    const bars = surface.querySelector<HTMLElement>('#tl-readout .tl-trend-bars');
+    if (bars === null) throw new Error('the totals chart is not drawn');
+    bars.getBoundingClientRect = () => ({ left: 0, width: 300, top: 0, height: 96, right: 300, bottom: 96, x: 0, y: 0, toJSON: () => ({}) });
+    // 300 wide, three years: 50 across is in the first.
+    bars.dispatchEvent(new MouseEvent('click', { clientX: 50, bubbles: true }));
+    expect(surface.querySelector<HTMLInputElement>('input[type=range]')?.value).toBe('0');
+    expect(norm(surface.querySelector('#tl-readout')?.textContent)).toContain('As at end of 2018');
+  });
+
+  it('TotalsChart_WhenTappedAtTheEdgesOfAYear_ChoosesTheYearThatPartOfTheChartBelongsTo', () => {
+    const surface = serveEnhanced(makeData());
+    const slider = surface.querySelector<HTMLInputElement>('input[type=range]');
+    // 300 wide, three years of 100 each: 2018, 2019, 2020.
+    for (const [clientX, index] of [[0, '0'], [99, '0'], [100, '1'], [150, '1'], [199, '1'], [200, '2'], [299, '2'], [300, '2'], [50, '0']] as const) {
+      // Found afresh each time: the chart is drawn again for each year shown.
+      const bars = surface.querySelector<HTMLElement>('#tl-readout .tl-trend-bars');
+      if (bars === null) throw new Error('the totals chart is not drawn');
+      bars.getBoundingClientRect = () => ({ left: 0, width: 300, top: 0, height: 96, right: 300, bottom: 96, x: 0, y: 0, toJSON: () => ({}) });
+      bars.dispatchEvent(new MouseEvent('click', { clientX, bubbles: true }));
+      expect(slider?.value, `a tap ${clientX} across`).toBe(index);
+    }
+  });
+
+  it('ComparisonTable_WhenARowIsTappedOnAFigure_ReadsThatYearOutOnItsChart', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[1];
+    rowButton(fig, '1977').closest('tr')?.querySelector<HTMLElement>('td.n')?.click();
+    expect(lines(fig)[0]).toBe('1977');
+    expect(chosenRows(fig)).toEqual(['1977']);
+  });
+
+  it('ChartTable_WhenAFigureIsDoubleClickedAsIfToCopyIt_LeavesItsYearChosen', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[2];
+    const cell = rowButton(fig, '1977').closest('tr')?.querySelector<HTMLElement>('td.n');
+    // A double click is two clicks, the second counted as such.
+    cell?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    cell?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+    expect(chosenRows(fig)).toEqual(['1977']);
+    expect(lines(fig)[0]).toBe('1977');
+  });
+
+  it('ReservationsChart_WhenARowIsDoubleClicked_LeavesItsYearChosen', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[3];
+    const cell = fig?.querySelector<HTMLElement>('.tl-rows li[data-year="2020"] .tl-row-n');
+    cell?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    cell?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+    expect(chosenRows(fig)).toEqual(['2020']);
+  });
+
+  it('TotalsTable_WhenTheYearShownIsChosenAgain_StaysOnItAndSaysItIsTheCurrentYearNotAToggle', () => {
+    const surface = serveEnhanced(makeData());
+    const totals = surface.querySelector('#timeline-scrubber');
+    // The slider always shows a year, so a row here cannot be let go.
+    expect(totals?.querySelectorAll('button.row-pick[aria-pressed]')).toHaveLength(0);
+    rowButton(totals, '2019').click();
+    rowButton(totals, '2019').click();
+    expect(chosenRows(totals)).toEqual(['2019']);
+    expect([...(totals?.querySelectorAll('button.row-pick[aria-current="true"]') ?? [])].map((b) => norm(b.textContent))).toEqual(['2019']);
+  });
+
+  it('ChartTable_WhenAYearIsChosenAndLetGo_SaysSoOnItsButtonAsPressedAndNotPressed', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[2];
+    expect(rowButton(fig, '1977').getAttribute('aria-pressed')).toBe('false');
+    rowButton(fig, '1977').click();
+    expect(rowButton(fig, '1977').getAttribute('aria-pressed')).toBe('true');
+    rowButton(fig, '1977').click();
+    expect(rowButton(fig, '1977').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  describe('with the browser scrolling watched', () => {
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+    const scrolled: string[] = [];
+    afterEach(() => {
+      scrolled.length = 0;
+      if (original === undefined) Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+      else Object.defineProperty(Element.prototype, 'scrollIntoView', original);
+    });
+    const watch = (): void => {
+      Object.defineProperty(Element.prototype, 'scrollIntoView', {
+        configurable: true,
+        value(this: Element) { scrolled.push(this.id); },
+      });
+    };
+
+    it('TimelinePage_OpenedAtTheAddressOfANoteInAShutFold_BringsTheNoteIntoViewOnce', () => {
+      watch();
+      window.history.replaceState(null, '', '#reading-this-timeline-pre-1977');
+      serveEnhanced(makeChartData());
+      expect(scrolled).toEqual(['reading-this-timeline-pre-1977']);
+    });
+
+    it('TimelinePage_OpenedAtTheAddressOfSomethingInNoFold_LeavesTheScrollingToTheBrowser', () => {
+      watch();
+      window.history.replaceState(null, '', '#timeline-scrubber');
+      const surface = serveEnhanced(makeChartData());
+      expect(surface.querySelector('#timeline-scrubber')).not.toBeNull();
+      expect(scrolled).toEqual([]);
+    });
+
+    it('TimelinePage_WhenTheAddressChangesToANoteAfterLoading_OpensTheFoldAndBringsTheNoteIntoView', () => {
+      watch();
+      const surface = serveEnhanced(makeChartData());
+      const fold = surface.querySelector<HTMLDetailsElement>('#reading-this-timeline');
+      expect(fold?.open).toBe(false);
+      // As the back button or a typed address would.
+      window.history.replaceState(null, '', '#reading-this-timeline-pre-1977');
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      expect(fold?.open).toBe(true);
+      expect(scrolled).toEqual(['reading-this-timeline-pre-1977']);
+    });
+  });
+
+  it('TimelinePage_OpenedAtTheAddressOfSomethingOutsideIt_LeavesThatFoldAlone', () => {
+    const outside = document.createElement('details');
+    outside.innerHTML = '<summary>Elsewhere</summary><p id="elsewhere-note">Not this page\'s.</p>';
+    document.body.appendChild(outside);
+    try {
+      window.history.replaceState(null, '', '#elsewhere-note');
+      serveEnhanced(makeChartData());
+      expect(outside.open).toBe(false);
+    } finally {
+      outside.remove();
+    }
+  });
+
+  it('CancelledChart_WhenAYearIsTapped_ReadsOutThatYearAndMarksItWithinItsOwnPart', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[2];
+    const tap = (year: string): HTMLElement => {
+      const bar = fig?.querySelector<HTMLElement>(`.hx-bar[data-year="${year}"]`);
+      if (bar === null || bar === undefined) throw new Error(`no bar for ${year}`);
+      bar.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      return bar;
+    };
+    const first = tap('1977');
+    expect(lines(fig)).toEqual(['1977', 'dated events: 5']);
+    expect(shownMark(fig)?.parentElement).toBe(first.parentElement);
+    expect(Number.parseFloat(shownMark(fig)?.style.left ?? '')).toBeCloseTo((27 / 39) * 100, 2);
+    expect(Number.parseFloat(shownMark(fig)?.style.width ?? '')).toBeCloseTo(100 / 39, 2);
+    // 2000 is the 12th year of the second part, not the 51st of one row.
+    const second = tap('2000');
+    expect(second.parentElement).not.toBe(first.parentElement);
+    expect(lines(fig)).toEqual(['2000', 'dated events: 5']);
+    expect(shownMark(fig)?.parentElement).toBe(second.parentElement);
+    expect(Number.parseFloat(shownMark(fig)?.style.left ?? '')).toBeCloseTo((11 / 38) * 100, 2);
+  });
+
+  it('CancelledChart_WhenAYearWithNothingRecordedIsTapped_SaysNoDatesRatherThanACountOfNought', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[2];
+    fig?.querySelector<HTMLElement>('.hx-bar[data-year="1955"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(lines(fig)).toEqual(['1955', `dated events: ${copy.pointNone}`]);
+  });
+
+  it('Chart_WhenAYearIsTapped_MarksThatYearsRowInItsTable', () => {
+    const [starts, , cancelled] = charts(serveEnhanced(makeChartData()));
+    pointAt(starts, 100 + 275, 'click');
+    expect(chosenRows(starts)).toEqual(['1977']);
+    cancelled?.querySelector<HTMLElement>('.hx-bar[data-year="2000"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(chosenRows(cancelled)).toEqual(['2000']);
+    // One chart's choice is its own.
+    expect(chosenRows(starts)).toEqual(['1977']);
+  });
+
+  it('ChartTable_WhenAYearsRowIsChosen_MarksThatYearOnTheChartAndReadsItOut', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[0];
+    const button = rowButton(fig, '1977');
+    button.click();
+    expect(lines(fig)).toEqual(['1977', `${VERSION}: 1,000`, 'licence issued: 1,000', 'licence original start: 1,000']);
+    expect(Number.parseFloat(shownMark(fig)?.style.left ?? '')).toBeCloseTo((27 / 77) * 100, 2);
+    expect(chosenRows(fig)).toEqual(['1977']);
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('ChartTable_WhenARowIsChosenForAYearTheChartDoesNotDraw_ReadsItOutAndMarksNoColumn', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[0];
+    rowButton(fig, '1945').click();
+    expect(lines(fig)).toEqual(['1945', `${VERSION}: 1`, 'licence issued: 1', 'licence original start: 1']);
+    expect(shownMark(fig)).toBeUndefined();
+    expect(chosenRows(fig)).toEqual(['1945']);
+  });
+
+  it('Chart_AfterAYearIsChosen_ReturnsToItWhenThePointerLeavesAndClearsItWhenChosenAgain', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[0];
+    rowButton(fig, '1977').click();
+    pointAt(fig, 100 + 705);
+    expect(lines(fig)[0]).toBe('2020');
+    // Passing over another year is a look, not a choice.
+    expect(chosenRows(fig)).toEqual(['1977']);
+    pointAt(fig, 0, 'mouseleave');
+    expect(lines(fig)[0]).toBe('1977');
+    rowButton(fig, '1977').click();
+    expect(lines(fig)).toEqual([]);
+    expect(shownMark(fig)).toBeUndefined();
+    expect(chosenRows(fig)).toEqual([]);
+    expect(rowButton(fig, '1977').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('TotalsTable_WhenAYearsRowIsChosen_MovesTheSliderAndTheFiguresToThatYear', () => {
+    const surface = serveEnhanced(makeData());
+    const totals = surface.querySelector('#timeline-scrubber');
+    rowButton(totals, '2018').click();
+    expect(surface.querySelector<HTMLInputElement>('input[type=range]')?.value).toBe('0');
+    expect(norm(surface.querySelector('#tl-readout')?.textContent)).toContain('As at end of 2018');
+    expect(chosenRows(totals)).toEqual(['2018']);
+  });
+
+  it('TotalsTable_AsTheSliderMoves_MarksTheRowOfTheYearShown', () => {
+    const surface = serveEnhanced(makeData());
+    const totals = surface.querySelector('#timeline-scrubber');
+    expect(chosenRows(totals)).toEqual(['2020']);
+    const input = surface.querySelector<HTMLInputElement>('input[type=range]');
+    if (input === null) throw new Error('no slider');
+    input.value = '1';
+    input.dispatchEvent(new Event('input'));
+    expect(chosenRows(totals)).toEqual(['2019']);
+  });
+
+  it('ChartTable_WhenARowIsTappedAnywhereAlongIt_ChoosesThatYearOnceAsItsButtonWould', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[2];
+    const row = rowButton(fig, '1977').closest('tr');
+    // The count, not the year: the whole row answers, or a tap beside the year
+    // lights the row up and does nothing.
+    row?.querySelector<HTMLElement>('td.n')?.click();
+    expect(lines(fig)).toEqual(['1977', 'dated events: 5']);
+    expect(chosenRows(fig)).toEqual(['1977']);
+    // The button is inside the row: one press is one choice, not two.
+    rowButton(fig, '1980').click();
+    expect(chosenRows(fig)).toEqual(['1980']);
+    expect(lines(fig)[0]).toBe('1980');
+  });
+
+  it('TotalsTable_WhenARowIsTappedOnAFigure_MovesTheSliderToThatYear', () => {
+    const surface = serveEnhanced(makeData());
+    const totals = surface.querySelector('#timeline-scrubber');
+    rowButton(totals, '2019').closest('tr')?.querySelector<HTMLElement>('td.n')?.click();
+    expect(surface.querySelector<HTMLInputElement>('input[type=range]')?.value).toBe('1');
+    expect(chosenRows(totals)).toEqual(['2019']);
+  });
+
+  // The reservations chart is rows, one a year: 2016 to 2026 at 10 each, then
+  // 2028 (4) and 2029 (6) still to come, and one in 2099 stated in words only.
+  it('ReservationsChart_WhenAYearIsChosenInItsTable_MarksThatYearsRowOfTheChart', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[3];
+    const marked = () => [...(fig?.querySelectorAll('.tl-rows li.chosen') ?? [])].map((li) => li.getAttribute('data-year'));
+    rowButton(fig, '2028').click();
+    expect(marked()).toEqual(['2028']);
+    expect(chosenRows(fig)).toEqual(['2028']);
+    rowButton(fig, '2028').click();
+    expect(marked()).toEqual([]);
+    expect(chosenRows(fig)).toEqual([]);
+  });
+
+  it('ReservationsChart_WhenAYearsRowOfTheChartIsTapped_MarksItsRowInTheTable', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[3];
+    fig?.querySelector<HTMLElement>('.tl-rows li[data-year="2020"] .tl-row-n')?.click();
+    expect(chosenRows(fig)).toEqual(['2020']);
+    expect([...(fig?.querySelectorAll('.tl-rows li.chosen') ?? [])].map((li) => li.getAttribute('data-year'))).toEqual(['2020']);
+  });
+
+  it('ReservationsChart_WhenAYearTheChartStatesOnlyInWordsIsChosen_MarksItsTableRowAndNoRowOfTheChart', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[3];
+    rowButton(fig, '2099').click();
+    expect(chosenRows(fig)).toEqual(['2099']);
+    expect(fig?.querySelectorAll('.tl-rows li.chosen')).toHaveLength(0);
+  });
+
+  it('EveryTable_OnceThePagesScriptHasRun_AnswersATapOnEachOfItsRows', () => {
+    const surface = serveEnhanced(makeChartData());
+    const tables = [...surface.querySelectorAll('table')];
+    // Three chart tables (the starts chart, the comparison, cancellations),
+    // the reservations table, and the table of totals.
+    expect(tables).toHaveLength(5);
+    for (const table of tables) {
+      const rows = [...table.querySelectorAll('tbody tr')];
+      expect(rows.length, 'a table with no rows proves nothing').toBeGreaterThan(0);
+      expect(table.classList.contains('pickable')).toBe(true);
+      expect(rows.every((tr) => tr.querySelector('button.row-pick') !== null)).toBe(true);
+    }
+  });
+
+  it('Tables_OnThePageAsServed_OfferNoRowToChooseBecauseNothingWouldAnswer', () => {
+    const surface = serveStatic(makeChartData());
+    expect(surface.querySelectorAll('button.row-pick')).toHaveLength(0);
+    expect(surface.querySelectorAll('.hx-data tr.chosen')).toHaveLength(0);
+  });
+
+  it('TableRows_OnceThePagesScriptHasRun_AreButtonsNamedForWhatChoosingThemDoes', () => {
+    const surface = serveEnhanced(makeChartData());
+    const chartRow = rowButton(charts(surface)[2], '1977');
+    expect(chartRow.getAttribute('type')).toBe('button');
+    expect(chartRow.getAttribute('aria-label')).toBe('Show 1977 on the chart');
+    expect(rowButton(surface.querySelector('#timeline-scrubber'), '1977').getAttribute('aria-label')).toBe('Show the totals up to the end of 1977');
   });
 });
 

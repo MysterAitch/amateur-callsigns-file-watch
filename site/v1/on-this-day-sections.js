@@ -21,7 +21,7 @@
 
 import { V1_COPY } from './copy.js';
 import { el } from './el.js';
-import { link, fill, assertedByFold, caveatLinks, explainer } from './history-common.js';
+import { link, fill, assertedByFold, caveatLinks, explainer, wireFoldLinks } from './history-common.js';
 import { wireTermPopovers } from './glossary.js';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
@@ -281,6 +281,7 @@ export function renderOnThisDay(root, data) {
  */
 export function enhance(root) {
   wireTermPopovers(root);
+  wireFoldLinks(root);
   enhanceToday(root);
 }
 

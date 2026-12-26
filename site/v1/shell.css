@@ -908,16 +908,20 @@ details.fold .b p:last-child{margin-bottom:0}
 .hx-starts .hx-bars-wrap,.hx-compare .hx-bars-wrap{margin-left:48px}
 .hx-scale span{position:absolute;left:-48px;width:42px;text-align:right;transform:translateY(-50%);font-size:14px;
   line-height:1.2;color:var(--muted);font-variant-numeric:tabular-nums}
-/* The year under the pointer: a band over its column, and a box of figures
-   beside it. Neither takes the pointer, so moving onto the box cannot end the
+/* The year under the pointer: a band over its column with a cap above the
+   chart, and a box of figures beside it. The cap is what shows the year where
+   its column is black, or empty. Neither takes the pointer, so moving onto the box cannot end the
    readout; the named years let it through for the same reason, all but the one
    link among them. */
-.hx-mark{position:absolute;top:0;bottom:0;background:var(--ink);opacity:.18;pointer-events:none}
+.hx-mark{position:absolute;top:-10px;bottom:0;min-width:3px;background:rgba(0,0,0,.14);border-top:6px solid var(--ink);
+  box-sizing:border-box;pointer-events:none}
 .hx-point{position:absolute;top:0;z-index:2;max-width:calc(100% - 16px);margin:0 6px;padding:6px 10px;box-sizing:border-box;
   background:var(--bg);border:1px solid var(--ink);font-size:14px;line-height:1.35;font-variant-numeric:tabular-nums;
   pointer-events:none}
 .hx-point b,.hx-point span{display:block}
 .hx-point[hidden],.hx-mark[hidden]{display:none}
+/* A chart of bars holds the same band and box, in the row the year is in. */
+.hx-bars,.hx-part-bars{position:relative}
 .hx-notable{list-style:none;margin:12px 0 0;padding:0;font-size:14px}
 .hx-notable li{margin:0 0 4px}
 .hx-notable b{font-weight:600}
@@ -964,7 +968,23 @@ details.fold .b p:last-child{margin-bottom:0}
 .tl-trend-bars{display:flex;align-items:flex-end;gap:0;height:96px;border-bottom:1px solid var(--line)}
 .tl-trend-bar{flex:1 1 0;min-width:0;background:var(--ink)}
 .tl-trend-bar.later{background:var(--line)}
-.tl-trend-bar.chosen{box-shadow:0 -6px 0 0 var(--ink)}
+/* The chosen year: a band the height of the chart with a cap above it, placed
+   by the year's position and not on its bar. A cap on the bar itself sat at the
+   foot of the chart for the early years and was lost among the bars for the
+   late ones. */
+.tl-trend-bars{position:relative;margin-top:14px}
+.tl-trend-mark{position:absolute;top:-10px;bottom:0;min-width:3px;background:rgba(0,0,0,.14);border-top:6px solid var(--ink);
+  box-sizing:border-box;pointer-events:none}
+.tl-live .tl-trend-bars{cursor:pointer}
+/* A year chosen in a table, and the button that chooses it. */
+.hx-data tr.chosen td{background:var(--panel-2);font-weight:600}
+.hx-data table.pickable tbody tr,.tl-rows.pickable{cursor:pointer}
+/* The same in a chart of rows, whose rows are not boxes of their own. */
+.tl-rows li.chosen>.tl-row-l,.tl-rows li.chosen>.tl-row-n{font-weight:600;background:var(--panel-2);outline:3px solid var(--panel-2)}
+.row-pick{all:unset;cursor:pointer;text-decoration:underline;font-variant-numeric:tabular-nums}
+.row-pick:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+/* A note reached by its own link. */
+.hx-explainer li:target{background:var(--panel-2);outline:6px solid var(--panel-2)}
 .tl-trend-axis{display:flex;justify-content:space-between;margin-top:4px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
 .tl-breakdown{margin:0 0 24px}
 .tl-rows{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,max-content) minmax(40px,1fr) max-content;gap:6px 16px;align-items:center;max-width:720px}
