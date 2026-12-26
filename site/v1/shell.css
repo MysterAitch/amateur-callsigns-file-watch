@@ -165,6 +165,14 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .file-page .crumbs{padding:0}
 .file-summary{margin:8px 0 0;font-size:28px;line-height:1.3;color:var(--ink)}
 @media(max-width:560px){.file-summary{font-size:20px}}
+/* What the release records for the callsign the page was reached from. */
+.file-entry{margin:32px 0 0;padding:16px 20px;border:1px solid var(--line);border-left:4px solid var(--ink);background:var(--bg-2)}
+.file-entry h2{margin:0;font-size:16px;font-weight:600}
+.file-entry-says{margin:6px 0 0;font-size:22px;line-height:1.3;color:var(--ink)}
+.file-entry-files{margin:8px 0 0;padding-left:18px}
+.file-entry-files li{margin:4px 0;overflow-wrap:anywhere}
+.file-entry .note{margin:10px 0 0}
+.file-entry-back{margin:10px 0 0;font-size:14px}
 .file-get{list-style:none;margin:32px 0 0;padding:0}
 .file-get li{margin:0 0 8px;overflow-wrap:anywhere}
 .file-held{margin:8px 0 0}

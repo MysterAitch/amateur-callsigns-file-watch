@@ -1,0 +1,139 @@
+// @ts-check
+// WHAT A RELEASE RECORDS FOR ONE CALLSIGN, on the release's own page. A page
+// reached from a callsign's page carries that callsign in its address, and
+// says here what each file of the release records for it.
+//
+// This is the site's reading of the files, taken from the same per-callsign
+// data the callsign page reads: one mark for each file held. It is not a line
+// of a file, and the page says so. No lines of any file are published here.
+
+import { el } from './el.js';
+import { V1_COPY } from './copy.js';
+import { filePageName } from './file-page-name.js';
+import { incompleteNote } from './file-ref.js';
+import { neutraliseDisallowedScheme } from './safe-url.js';
+
+// The longest cleaned callsign looked up from a page's address. Longer than
+// any callsign held, so nothing real is refused, and short enough that a
+// crafted address cannot put a sentence of its own choosing in the heading.
+// The same figure as the callsign page's QUERY_DISPLAY_MAX; a test holds the
+// two together.
+export const ENTRY_CALLSIGN_MAX = 24;
+
+/** @param {string} template @param {Record<string, string>} values */
+function fill(template, values) {
+  return template.replace(/\{(\w+)\}/g, (whole, /** @type {string} */ name) => (Object.hasOwn(values, name) ? values[name] : whole));
+}
+
+/**
+ * A file's mark for a callsign, in words: one of the marks every file can
+ * give (not listed, listed with no status column, and so on), else the
+ * publisher's status the mark stands for, else the mark itself, named as one
+ * this site has no words for.
+ * @param {string} marker
+ * @param {Record<string, string>} statuses  the publisher's statuses, by mark
+ * @returns {string}
+ */
+export function markInWords(marker, statuses) {
+  const c = V1_COPY.callsign.files;
+  const markers = /** @type {Record<string, string>} */ (c.markers);
+  if (Object.hasOwn(markers, marker)) return markers[marker];
+  if (Object.hasOwn(statuses, marker)) return `${statuses[marker]}.`;
+  return fill(c.unnamedStatus, { marker });
+}
+
+/**
+ * What one file of a release records for a callsign.
+ * @typedef {object} FileEntry
+ * @property {string} title
+ * @property {string} marker                    the file's mark for the callsign
+ * @property {'partial' | 'omits' | null} note  how the file is known to be incomplete, where it is
+ */
+
+/**
+ * The files of the release a page is for, each with its mark for a callsign.
+ *
+ * A callsign's history has one character for each file held, in the order of
+ * the list of files. Null when that cannot be relied on: the history is not
+ * the list's length, so which file a character belongs to is not known; or
+ * the page is of no release in the list. A callsign in no file at all has no
+ * history, and every file's mark is then "not listed".
+ * @param {string} pageName  the page's own file name
+ * @param {ReadonlyArray<{ lane?: unknown, entry?: unknown, file?: unknown, title?: unknown, intendedComplete?: unknown, coverageNote?: unknown }>} datasets  the list of files held
+ * @param {string | null} history  the callsign's history; null when it is in no file
+ * @returns {FileEntry[] | null}
+ */
+export function entriesFor(pageName, datasets, history) {
+  if (history !== null && history.length !== datasets.length) return null;
+  /** @type {(FileEntry & { fileName: string | null })[]} */
+  const entries = [];
+  datasets.forEach((file, at) => {
+    if (typeof file.lane !== 'string' || typeof file.entry !== 'string') return;
+    if (filePageName(file.lane, file.entry) !== pageName) return;
+    entries.push({
+      title: typeof file.title === 'string' ? file.title : '',
+      fileName: typeof file.file === 'string' ? file.file : null,
+      marker: history === null ? '.' : history.charAt(at),
+      note: incompleteNote(file),
+    });
+  });
+  if (entries.length === 0) return null;
+  // The sheets of one release mostly share the release's title. Where the
+  // titles do not tell the files apart, each is called by its file name.
+  const distinct = new Set(entries.map((entry) => entry.title)).size === entries.length;
+  return entries.map(({ fileName, ...entry }) => (distinct || fileName === null ? entry : { ...entry, title: fileNameInWords(fileName) }));
+}
+
+/**
+ * A held file's name as words: without the mark of a file this site
+ * normalised, without its extension, and with spaces for its hyphens.
+ * "normalised--sheet-1-foundation.csv" is "sheet 1 foundation".
+ * @param {string} fileName
+ * @returns {string}
+ */
+export function fileNameInWords(fileName) {
+  return fileName.replace(/^normalised--/, '').replace(/\.[A-Za-z0-9]+$/, '').replace(/-+/g, ' ').trim();
+}
+
+/**
+ * @param {FileEntry} entry
+ * @param {Record<string, string>} statuses
+ * @returns {string}
+ */
+function says(entry, statuses) {
+  const said = markInWords(entry.marker, statuses);
+  // Not being listed in a file known to be incomplete says little, so the
+  // reader is told. A file that does list the callsign is not faulted for it.
+  if (entry.marker !== '.' || entry.note === null) return said;
+  return `${said} ${entry.note === 'partial' ? V1_COPY.filesPage.notePartial : V1_COPY.filesPage.noteOmits}`;
+}
+
+/**
+ * @param {string} callsign  cleaned
+ * @param {FileEntry[] | null} entries  null when it could not be read (see entriesFor)
+ * @param {Record<string, string>} statuses
+ * @returns {HTMLElement}
+ */
+export function renderEntry(callsign, entries, statuses) {
+  const copy = V1_COPY.filePage;
+  const section = el('section', { class: 'file-entry' });
+  if (entries === null) {
+    section.appendChild(el('p', { class: 'note' }, fill(copy.entryUnchecked, { callsign })));
+    return section;
+  }
+  section.appendChild(el('h2', null, fill(copy.entryHeading, { callsign })));
+  if (entries.length === 1) {
+    section.appendChild(el('p', { class: 'file-entry-says' }, says(entries[0], statuses)));
+  } else {
+    const list = el('ul', { class: 'file-entry-files' });
+    for (const entry of entries) list.appendChild(el('li', null, fill(copy.entryLine, { title: entry.title, says: says(entry, statuses) })));
+    section.appendChild(list);
+  }
+  section.appendChild(el('p', { class: 'note file-entry-reading' }, copy.entryReading));
+  const back = el('p', { class: 'file-entry-back' });
+  const a = el('a', null, fill(copy.entryBack, { callsign }));
+  a.setAttribute('href', neutraliseDisallowedScheme(`callsign.html?c=${encodeURIComponent(callsign)}`));
+  back.appendChild(a);
+  section.appendChild(back);
+  return section;
+}

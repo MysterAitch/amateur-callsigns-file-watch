@@ -332,10 +332,13 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
 
   it('CallsignPage_ForAHeldCallsign_EveryFileItNamesLinksToThatFilesPage', async () => {
     await openPage('?c=M7TEE');
-    // M7TEE is listed in the second file only.
-    expect(fileRefs('.status-currency')).toEqual(['file-open-data-e1.html']);
-    expect(fileRefs('.dates-line')).toEqual(['file-open-data-e1.html']);
-    expect(fileRefs('.files-all')).toEqual(['file-open-data-e1.html']);
+    // M7TEE is listed in the second file only. Each link carries the
+    // callsign, so the file's page can say what the file records for it.
+    expect(fileRefs('.status-currency')).toEqual(['file-open-data-e1.html?c=M7TEE']);
+    expect(fileRefs('.dates-line')).toEqual(['file-open-data-e1.html?c=M7TEE']);
+    expect(fileRefs('.files-all')).toEqual(['file-open-data-e1.html?c=M7TEE']);
+    // The link inside a reference's detail leads to the same place.
+    expect([...document.querySelectorAll('.files-all a.fileref-open')].map((a) => a.getAttribute('href'))).toEqual(['file-open-data-e1.html?c=M7TEE']);
     expect(document.querySelector('.dates-line a.fileref')?.textContent).toBe('Ofcom open data 22 Sep 2026');
     expect(document.querySelectorAll('a[href="#"]')).toHaveLength(0);
     expect(document.querySelectorAll('a[href^="datasets/"]')).toHaveLength(0);
@@ -344,8 +347,8 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
   it('CallsignPage_ForACallsignThatALaterFileDoesNotList_LinksTheFileThatDoesNotListItToo', async () => {
     await openPage('?c=G3UO');
     // G3UO is listed in the first file and not in the second.
-    expect(fileRefs('.cs-files table')).toEqual(['file-open-data-e1.html']);
-    expect(fileRefs('.files-all')).toEqual(['file-open-data-e0.html']);
+    expect(fileRefs('.cs-files table')).toEqual(['file-open-data-e1.html?c=G3UO']);
+    expect(fileRefs('.files-all')).toEqual(['file-open-data-e0.html?c=G3UO']);
     expect(document.querySelector('.cs-files table a.fileref')?.textContent).toBe('Ofcom open data 22 Sep 2026');
   });
 
