@@ -1682,6 +1682,69 @@ describe('v1 timeline - choosing a year', { tags: ['ui'] }, () => {
     expect(chosenRows(totals)).toEqual(['2019']);
   });
 
+  it('ChartTable_WhenARowIsTappedAnywhereAlongIt_ChoosesThatYearOnceAsItsButtonWould', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[2];
+    const row = rowButton(fig, '1977').closest('tr');
+    // The count, not the year: the whole row answers, or a tap beside the year
+    // lights the row up and does nothing.
+    row?.querySelector<HTMLElement>('td.n')?.click();
+    expect(lines(fig)).toEqual(['1977', 'dated events: 5']);
+    expect(chosenRows(fig)).toEqual(['1977']);
+    // The button is inside the row: one press is one choice, not two.
+    rowButton(fig, '1980').click();
+    expect(chosenRows(fig)).toEqual(['1980']);
+    expect(lines(fig)[0]).toBe('1980');
+  });
+
+  it('TotalsTable_WhenARowIsTappedOnAFigure_MovesTheSliderToThatYear', () => {
+    const surface = serveEnhanced(makeData());
+    const totals = surface.querySelector('#timeline-scrubber');
+    rowButton(totals, '2019').closest('tr')?.querySelector<HTMLElement>('td.n')?.click();
+    expect(surface.querySelector<HTMLInputElement>('input[type=range]')?.value).toBe('1');
+    expect(chosenRows(totals)).toEqual(['2019']);
+  });
+
+  // The reservations chart is rows, one a year: 2016 to 2026 at 10 each, then
+  // 2028 (4) and 2029 (6) still to come, and one in 2099 stated in words only.
+  it('ReservationsChart_WhenAYearIsChosenInItsTable_MarksThatYearsRowOfTheChart', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[3];
+    const marked = () => [...(fig?.querySelectorAll('.tl-rows li.chosen') ?? [])].map((li) => li.getAttribute('data-year'));
+    rowButton(fig, '2028').click();
+    expect(marked()).toEqual(['2028']);
+    expect(chosenRows(fig)).toEqual(['2028']);
+    rowButton(fig, '2028').click();
+    expect(marked()).toEqual([]);
+    expect(chosenRows(fig)).toEqual([]);
+  });
+
+  it('ReservationsChart_WhenAYearsRowOfTheChartIsTapped_MarksItsRowInTheTable', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[3];
+    fig?.querySelector<HTMLElement>('.tl-rows li[data-year="2020"] .tl-row-n')?.click();
+    expect(chosenRows(fig)).toEqual(['2020']);
+    expect([...(fig?.querySelectorAll('.tl-rows li.chosen') ?? [])].map((li) => li.getAttribute('data-year'))).toEqual(['2020']);
+  });
+
+  it('ReservationsChart_WhenAYearTheChartStatesOnlyInWordsIsChosen_MarksItsTableRowAndNoRowOfTheChart', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[3];
+    rowButton(fig, '2099').click();
+    expect(chosenRows(fig)).toEqual(['2099']);
+    expect(fig?.querySelectorAll('.tl-rows li.chosen')).toHaveLength(0);
+  });
+
+  it('EveryTable_OnceThePagesScriptHasRun_AnswersATapOnEachOfItsRows', () => {
+    const surface = serveEnhanced(makeChartData());
+    const tables = [...surface.querySelectorAll('table')];
+    // Three chart tables (the starts chart, the comparison, cancellations),
+    // the reservations table, and the table of totals.
+    expect(tables).toHaveLength(5);
+    for (const table of tables) {
+      const rows = [...table.querySelectorAll('tbody tr')];
+      expect(rows.length, 'a table with no rows proves nothing').toBeGreaterThan(0);
+      expect(table.classList.contains('pickable')).toBe(true);
+      expect(rows.every((tr) => tr.querySelector('button.row-pick') !== null)).toBe(true);
+    }
+  });
+
   it('Tables_OnThePageAsServed_OfferNoRowToChooseBecauseNothingWouldAnswer', () => {
     const surface = serveStatic(makeChartData());
     expect(surface.querySelectorAll('button.row-pick')).toHaveLength(0);

@@ -978,6 +978,9 @@ details.fold .b p:last-child{margin-bottom:0}
 .tl-live .tl-trend-bars{cursor:pointer}
 /* A year chosen in a table, and the button that chooses it. */
 .hx-data tr.chosen td{background:var(--panel-2);font-weight:600}
+.hx-data table.pickable tbody tr,.tl-rows.pickable{cursor:pointer}
+/* The same in a chart of rows, whose rows are not boxes of their own. */
+.tl-rows li.chosen>.tl-row-l,.tl-rows li.chosen>.tl-row-n{font-weight:600;background:var(--panel-2);outline:3px solid var(--panel-2)}
 .row-pick{all:unset;cursor:pointer;text-decoration:underline;font-variant-numeric:tabular-nums}
 .row-pick:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 /* A note reached by its own link. */

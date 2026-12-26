@@ -1348,7 +1348,8 @@ function renderAheadChart(label, series, total, asAtYear) {
       const ahead = asAtYear !== undefined && year > asAtYear;
       const bar = el('span', { class: ahead ? 'ahead' : null });
       bar.style.width = percentOf(n, largest);
-      rows.appendChild(el('li', null,
+      // The year on its own, for the page's script: the label may say more.
+      rows.appendChild(el('li', { 'data-year': year },
         el('span', { class: 'tl-row-l' }, ahead ? fill(copy.rowsToCome, { year }) : year),
         el('span', { class: 'tl-row-bar' }, bar),
         el('span', { class: 'tl-row-n' }, n.toLocaleString('en-GB'))));
@@ -1412,6 +1413,25 @@ function wireChartReadouts(root) {
       };
       yearAt = (event) => (event.target instanceof Element ? event.target.closest('.hx-bar')?.getAttribute('data-year') ?? null : null);
     } else {
+      // A chart of rows states each year's figure in the row itself, so there
+      // is nothing to read out: its chosen year is marked in both places.
+      const list = fig.querySelector('.tl-rows');
+      if (list === null) continue;
+      const items = [...list.querySelectorAll('li[data-year]')];
+      /** @type {string | null} */
+      let chosenRow = null;
+      /** @param {string} year */
+      const chooseRow = (year) => {
+        chosenRow = chosenRow === year ? null : year;
+        tableRows.mark(chosenRow);
+        for (const li of items) li.classList.toggle('chosen', li.getAttribute('data-year') === chosenRow);
+      };
+      const tableRows = pickableRows(fig.querySelector('.hx-data'), copy.rowPick, chooseRow);
+      list.classList.add('pickable');
+      list.addEventListener('click', (event) => {
+        const year = event.target instanceof Element ? event.target.closest('li[data-year]')?.getAttribute('data-year') ?? null : null;
+        if (year !== null) chooseRow(year);
+      });
       continue;
     }
     const fallbackHost = plot ?? bars ?? fig;
@@ -1507,10 +1527,15 @@ function pickableRows(details, labelTemplate, onPick) {
     button.setAttribute('type', 'button');
     button.setAttribute('aria-label', fill(labelTemplate, { year }));
     button.setAttribute('aria-pressed', 'false');
-    button.addEventListener('click', () => { onPick(year); });
+    // The whole row answers, not the year alone: a row lights up under a
+    // pointer wherever it is touched, and one that then did nothing is what
+    // this replaces. The button is for a keyboard, and sits inside the row, so
+    // its press arrives here too and is one choice.
+    row.addEventListener('click', () => { onPick(year); });
     cell.replaceChildren(button);
     byYear.set(year, { row, button });
   }
+  if (byYear.size > 0) details?.querySelector('table')?.classList.add('pickable');
   return {
     mark(year) {
       for (const [y, { row, button }] of byYear) {
