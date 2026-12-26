@@ -35,6 +35,22 @@ describe('raw-data page - what it offers is what is here', { tags: ['ui'] }, () 
     expect(norm(servedDocument().querySelector('main')?.textContent)).not.toMatch(/no download link on this site|linked from this site yet/i);
   });
 
+  it('RawDataPage_ForAReaderWhoWantsOneFile_FirstRowLeadsToTheFilesPageOnThisSite', () => {
+    // Each release has a page here with a link to its file. Sending a reader
+    // who wants one file to the repository at large is the long way round.
+    const first = servedDocument().querySelector('.dl .row');
+    const link = first?.querySelector('h3 a');
+    expect(link?.getAttribute('href')).toBe('files.html');
+    // A page of this site: it opens here, not in a new tab.
+    expect(link?.hasAttribute('target')).toBe(false);
+    expect(norm(first?.textContent)).toMatch(/each release has its own page/i);
+    expect(norm(first?.textContent)).toMatch(/as it was released/i);
+  });
+
+  it('RawDataPage_TheFilesPageItSendsReadersTo_IsAPageOfThisSite', () => {
+    expect(fs.existsSync(path.join('site', 'v1', 'files.html'))).toBe(true);
+  });
+
   it('RawDataPage_WhatTheWayInPromises_EachHasItsOwnRow', () => {
     // The home and callsign pages send readers here for the databases, the
     // per-entry zips, the SQLite tiers and the claim ledger. Each must have a
