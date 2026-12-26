@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
-import { fileRefFinder, fileRefNode, fileRefOf, shortDate } from './file-ref.js';
+import { fileRefFinder, fileRefNode, fileRefOf, incompleteNote, shortDate } from './file-ref.js';
+import { defaultFoiDir, listFoiEntryKeys, readFoiEntryMeta } from '../../src/shared/foi-archive.ts';
+import { listArchiveKeys } from '../../src/shared/archive.ts';
+import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
 
 const published = { lane: 'open-data', entry: '2026-12-24', vintage: '2026-12-24', title: 'Ofcom open data, 2026-12-24', intendedComplete: true, scopeNotes: '', coverageNote: '' };
 const onRequest = { lane: 'foi', entry: 'ofcom-1--allocated-and-reserved', vintage: '2022-03-07', title: 'List of allocated and reserved amateur radio callsigns (Ofcom FOI 01420046)', intendedComplete: true, scopeNotes: '', coverageNote: '' };
@@ -55,20 +58,36 @@ describe('a reference to a file held', { tags: ['ui'] }, () => {
     expect(text(undated, '.fileref-date')).toBe('date not known');
   });
 
-  it('FileReference_ForAFileKnownToBeIncomplete_CarriesAWarningAndSaysWhyInItsDetail', () => {
-    const partial = asElement(fileRefNode('x', fileRefOf({ ...published, intendedComplete: false, scopeNotes: 'Published as 1,074 rows.' })));
+  it('FileReference_ForAFileKnownToBeIncomplete_CarriesAWarningAndSaysHowInTheFilesPagesWords', () => {
+    const publishedAsAPart = { ...published, intendedComplete: false, scopeNotes: 'Published as 1,074 rows.' };
+    const partial = asElement(fileRefNode('x', fileRefOf(publishedAsAPart)));
     expect(partial.querySelector('.fileref-warn')?.getAttribute('aria-label')).toBe('Known to be incomplete');
-    expect(partial.querySelector('.pop')?.textContent).toContain('Published as 1,074 rows.');
+    expect(text(partial, '.fileref-doubt')).toBe('Incomplete: published as a partial list.');
 
-    const omits = asElement(fileRefNode('x', fileRefOf({ ...published, coverageNote: 'Leaves out every record with a blank product.' })));
+    const omits = asElement(fileRefNode('x', fileRefOf({ ...published, coverageNote: 'This vintage omits every record with a blank product.' })));
     expect(omits.querySelector('.fileref-warn')).not.toBeNull();
-    expect(omits.querySelector('.pop')?.textContent).toContain('Leaves out every record with a blank product.');
+    expect(text(omits, '.fileref-doubt')).toBe('Incomplete: leaves out records it should hold.');
+    // The archive's own notes on a file are written for whoever keeps it.
+    expect(partial.textContent).not.toContain('1,074 rows');
+    expect(omits.textContent).not.toContain('vintage');
+  });
+
+  it('IncompleteNote_ForEachWayAFileCanFallShort_GivesOneAnswerAFile', () => {
+    expect(incompleteNote({ intendedComplete: false, coverageNote: '' })).toBe('partial');
+    expect(incompleteNote({ intendedComplete: true, coverageNote: 'Leaves some out.' })).toBe('omits');
+    // A list published as a part is not also faulted for what a part leaves out.
+    expect(incompleteNote({ intendedComplete: false, coverageNote: 'Leaves some out.' })).toBe('partial');
+    expect(incompleteNote({ intendedComplete: true, coverageNote: '' })).toBeNull();
+    // Not known either way is not known to be incomplete.
+    expect(incompleteNote({ intendedComplete: null })).toBeNull();
+    expect(incompleteNote({})).toBeNull();
   });
 
   it('FileReference_ForAFileNotKnownToBeIncomplete_CarriesNoWarning', () => {
     expect(asElement(fileRefNode('x', fileRefOf(published))).querySelector('.fileref-warn')).toBeNull();
     // A note about scope on a file meant to be complete is not a warning.
-    expect(asElement(fileRefNode('x', fileRefOf({ ...published, scopeNotes: 'Consistent with the full register.' }))).querySelector('.fileref-warn')).toBeNull();
+    const noted = { ...published, scopeNotes: 'Consistent with the full register.' };
+    expect(asElement(fileRefNode('x', fileRefOf(noted))).querySelector('.fileref-warn')).toBeNull();
   });
 
   it('FileReference_ForAFileWithNoPageHere_IsItsNameInPlainWords', () => {
@@ -76,6 +95,37 @@ describe('a reference to a file held', { tags: ['ui'] }, () => {
     expect(fileRefOf({ title: 'A file with no lane' })).toBeNull();
     expect(fileRefNode('A file with no page', null)).toBe('A file with no page');
     expect(fileRefNode('A file with no page', undefined)).toBe('A file with no page');
+  });
+
+  it('EveryReleaseArchived_ShownAsATag_ReadsApartFromEveryOtherRelease', () => {
+    // Over the real archive: two releases with different pages whose tags
+    // read the same could not be told apart without opening them. A new
+    // release that repeats another's title and date fails here.
+    //
+    // Two pairs already do, and are named below so that a third is noticed.
+    // Neither pair can meet on a page today: measured on 26 December 2026,
+    // the list of files held has one release of the first pair and neither
+    // of the second (a request Ofcom answered with no data has no files).
+    // If a release named here gains files, its pair needs telling apart.
+    const ALIKE = [
+      ['onRequest | List of ALL Amateur radio callsigns | Sep 2016', ['file-foi-ofcom-337399--all-callsigns-published-copy.html', 'file-foi-wdtk-356636--all-callsigns-plus-forbidden.html']],
+      ['onRequest | Amateur Radio available call signs | ', ['file-foi-ofcom-518689--suffix-availability-not-held.html', 'file-foi-ofcom-632469--suffix-availability-not-held.html']],
+    ];
+    const onRequestRefs = listFoiEntryKeys().map((key) => {
+      const meta = readFoiEntryMeta(defaultFoiDir(), key);
+      return fileRefOf({ lane: 'foi', entry: key, title: meta.title, vintage: meta.dataVintage ?? null });
+    });
+    const publishedRefs = listArchiveKeys().map((key) => fileRefOf({ lane: 'open-data', entry: key, title: `Ofcom open data, ${key}`, vintage: key }));
+    const refs = assertNonEmpty([...onRequestRefs, ...publishedRefs], 'archived releases');
+    // Every archived release makes a page name, so every one has a tag.
+    expect(refs.filter((ref) => ref === null)).toEqual([]);
+    const pagesByTag = new Map<string, string[]>();
+    for (const ref of refs) {
+      if (ref === null) continue;
+      const tag = `${ref.kind} | ${ref.title ?? ''} | ${ref.date ?? ''}`;
+      pagesByTag.set(tag, [...(pagesByTag.get(tag) ?? []), ref.page]);
+    }
+    expect([...pagesByTag.entries()].filter(([, pages]) => pages.length > 1)).toEqual(ALIKE);
   });
 
   it('FileReference_ForAFileTheEventDataNamesInItsOwnLaneWord_IsTheReleaseTheListOfFilesHolds', () => {

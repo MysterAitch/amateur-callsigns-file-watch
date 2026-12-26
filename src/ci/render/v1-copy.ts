@@ -239,6 +239,7 @@ export const V1_COPY = {
       showAll: 'Show all {listed} files, one by one',
       showOne: 'Show the file',
       fileLine: '{date} – {title}: {says}',
+      fileLineRef: '{title}: {says}',
       restOne: 'The other file does not list {callsign}.',
       restMany: 'The other {others} files do not list {callsign}.',
       earliest: 'The earliest file we hold is from {month}.',

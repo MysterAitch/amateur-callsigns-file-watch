@@ -37,13 +37,27 @@ export function shortDate(date) {
 }
 
 /**
+ * Whether a file is known to be incomplete, and in which way: published as a
+ * part of the list ('partial'), or leaving out records it should hold
+ * ('omits'). One answer a file: a list published as a part is not then also
+ * faulted for what a part leaves out. The files page's notes and a
+ * reference's warning both ask here, so they cannot disagree.
+ * @param {{ intendedComplete?: unknown, coverageNote?: unknown }} file  as the list of files held gives it
+ * @returns {'partial' | 'omits' | null}
+ */
+export function incompleteNote(file) {
+  if (file.intendedComplete === false) return 'partial';
+  return typeof file.coverageNote === 'string' && file.coverageNote !== '' ? 'omits' : null;
+}
+
+/**
  * @typedef {object} FileRef
  * @property {string} page                       the file's page on this site
  * @property {'published' | 'onRequest'} kind    which list the file belongs to
  * @property {string | null} title               a release on request's title, without a trailing reference in brackets
  * @property {string} fullTitle                  the title as the list of files gives it
  * @property {string | null} date                the file's date as the tag shows it
- * @property {string | null} doubt               why the file is known to be incomplete, where it is
+ * @property {'partial' | 'omits' | null} doubt  how the file is known to be incomplete, where it is (see incompleteNote)
  */
 
 /** @param {unknown} value @returns {string} */
@@ -52,7 +66,7 @@ const words = (value) => (typeof value === 'string' ? value.trim() : '');
 /**
  * What a reference to one release shows, from the release as the list of
  * files held gives it. Null where the release has no page here.
- * @param {{ lane?: unknown, entry?: unknown, title?: unknown, vintage?: unknown, intendedComplete?: unknown, scopeNotes?: unknown, coverageNote?: unknown }} release
+ * @param {{ lane?: unknown, entry?: unknown, title?: unknown, vintage?: unknown, intendedComplete?: unknown, coverageNote?: unknown }} release
  * @returns {FileRef | null}
  */
 export function fileRefOf(release) {
@@ -63,17 +77,13 @@ export function fileRefOf(release) {
   // A trailing bracket holds a reference number or where the file was found:
   // the first thing a short tag has no room for.
   const short = fullTitle.replace(/\s*\([^()]*\)$/, '');
-  // A file leaves records out either by being published as a part (its scope
-  // note says how), or by omitting records it should hold (its coverage note).
-  const coverage = words(release.coverageNote);
-  const doubt = coverage !== '' ? coverage : (release.intendedComplete === false ? words(release.scopeNotes) : null);
   return {
     page,
     kind,
     title: kind === 'published' || short === '' ? null : short,
     fullTitle,
     date: shortDate(release.vintage),
-    doubt,
+    doubt: incompleteNote(release),
   };
 }
 
@@ -142,7 +152,9 @@ export function fileRefNode(name, ref) {
   pop.appendChild(el('span', { class: 'fileref-name' }, ref.fullTitle === '' ? name : ref.fullTitle));
   const kindInWords = ref.kind === 'published' ? V1_COPY.filesPage.publishedLabel : V1_COPY.filesPage.onRequestLabel;
   pop.append((ref.date === null ? c.undated : c.dated).replace('{kind}', kindInWords).replace('{date}', ref.date ?? ''));
-  if (ref.doubt !== null) pop.appendChild(el('span', { class: 'fileref-doubt' }, ref.doubt === '' ? `${c.incomplete}.` : `${c.incomplete}. ${ref.doubt}`));
+  // In the files page's own words for the same note. The archive's notes on
+  // a file are written for whoever keeps it, and are not shown.
+  if (ref.doubt !== null) pop.appendChild(el('span', { class: 'fileref-doubt' }, ref.doubt === 'partial' ? V1_COPY.filesPage.notePartial : V1_COPY.filesPage.noteOmits));
   pop.appendChild(el('a', { class: 'pop-more', href: ref.page }, c.open));
   about.appendChild(pop);
   wrap.appendChild(about);

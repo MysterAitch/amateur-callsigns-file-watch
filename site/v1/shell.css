@@ -491,6 +491,7 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .listing-table th:last-child,.listing-table td:last-child{padding-right:0}
 .cs-files .files-all{margin-top:16px}
 .cs-files .files-all ul{margin:8px 0 0;padding-left:18px;font-size:14px;color:var(--ink-2)}
+.cs-files .files-all li{margin:3px 0}
 .cs-files .files-rest{margin-top:16px}
 /* A lookup that found nothing puts its explanation straight under the heading. */
 .cshead .callout{margin-top:16px}

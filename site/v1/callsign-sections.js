@@ -1819,7 +1819,8 @@ function disagreementCard(model) {
     head.append(el('th', { scope: 'col' }, c.disagreementDate), el('th', { scope: 'col' }, c.disagreementFiles));
     table.appendChild(el('thead', null, head));
     const body = el('tbody');
-    for (const given of d.camps) {
+    // Earliest date first, as on the line of dates above.
+    for (const given of [...d.camps].sort((a, b) => a.day.localeCompare(b.day))) {
       const tr = el('tr');
       tr.appendChild(el('th', { scope: 'row', class: 'dd-day' }, dayInWords(given.day)));
       const files = el('ul', { class: 'dd-files' });
@@ -2197,7 +2198,10 @@ function mountFileListing(host, model) {
   const ul = el('ul');
   for (const f of listing.files) {
     const li = el('li');
-    li.append(...fillTemplateNodes(c.fileLine, { date: f.vintage === null ? c.undated : dayInWords(f.vintage), title: fileRefNode(f.title, f.ref), says: says(f.marker) }));
+    // A reference carries the file's date; plain words for a file do not.
+    li.append(...(f.ref === null
+      ? fillTemplateNodes(c.fileLine, { date: f.vintage === null ? c.undated : dayInWords(f.vintage), title: f.title, says: says(f.marker) })
+      : fillTemplateNodes(c.fileLineRef, { title: fileRefNode(f.title, f.ref), says: says(f.marker) })));
     ul.appendChild(li);
   }
   all.appendChild(ul);

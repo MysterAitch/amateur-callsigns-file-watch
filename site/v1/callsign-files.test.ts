@@ -165,7 +165,7 @@ describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, ()
     const root = mounted('O.O', holdings([file('2025-04-08'), part, file('2025-06-04')]));
     const row = root.querySelectorAll('.listing-table tbody tr')[1];
     expect(row?.querySelector('.fileref-warn')?.getAttribute('aria-label')).toBe('Known to be incomplete');
-    expect(row?.querySelector('.pop')?.textContent).toContain('Published with 1,074 rows of about 150,000.');
+    expect(row?.querySelector('.fileref-doubt')?.textContent).toBe('Incomplete: published as a partial list.');
     // The two files that list it are not marked.
     expect(root.querySelectorAll('.fileref-warn')).toHaveLength(1);
     expect(root.querySelectorAll('a.fileref')).toHaveLength(3);
@@ -177,11 +177,22 @@ describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, ()
     expect(fold?.hasAttribute('open')).toBe(false);
     expect(fold?.querySelector('summary')?.textContent).toBe('Show all 5 files, one by one');
     expect([...(fold?.querySelectorAll('li') ?? [])].map((li) => readingText(li))).toEqual([
-      '12 August 2019 – FOI File of 2019-08-12 12 Aug 2019: Allocated.',
-      '12 September 2019 – FOI File of 2019-09-12 12 Sep 2019: Allocated.',
-      'March 2020 – FOI File of 2020-03 Mar 2020: Live.',
-      '1 October 2024 – FOI File of 2024-10-01 1 Oct 2024: Allocated.',
-      '24 December 2026 – FOI File of 2026-12-24 24 Dec 2026: Allocated.',
+      // The reference carries the file's date, so the line does not say it twice.
+      'FOI File of 2019-08-12 12 Aug 2019: Allocated.',
+      'FOI File of 2019-09-12 12 Sep 2019: Allocated.',
+      'FOI File of 2020-03 Mar 2020: Live.',
+      'FOI File of 2024-10-01 1 Oct 2024: Allocated.',
+      'FOI File of 2026-12-24 24 Dec 2026: Allocated.',
+    ]);
+  });
+
+  it('FilesSection_OneByOneList_ForAFileWithNoPageHere_StillGivesItsDateInWords', () => {
+    // A file with no page is named in plain words, which carry no date.
+    const noPage = { ...file('2019-08-12'), entry: '' };
+    const root = mounted('OO', holdings([noPage, file('2019-09-12')]));
+    expect([...root.querySelectorAll('details.files-all li')].map((li) => readingText(li))).toEqual([
+      '12 August 2019 – File of 2019-08-12: Allocated.',
+      'FOI File of 2019-09-12 12 Sep 2019: Allocated.',
     ]);
   });
 
