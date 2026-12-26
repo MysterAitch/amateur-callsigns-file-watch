@@ -213,6 +213,25 @@ export function callsignParts(value) {
   return m === null ? null : { pre: `${m[1]}${m[3]}`, rsl: m[2] ?? '', sfx: m[4] };
 }
 
+// What the build notes about a callsign from its text and the reference
+// tables alone - the flags of parseCallsign that need no row of any file - so
+// the same can be said of a callsign with no record. Held to the build's own
+// flags by test. A table the data does not carry is not consulted: nothing is
+// called unlisted for want of a list to look in.
+/**
+ * @param {{ pre: string, rsl: string, sfx: string }} parts
+ * @param {{ regionalLetters?: Record<string, unknown>, prefixSeries?: Record<string, unknown>, withheldSuffixes?: string[] }} tables
+ * @returns {string[]}  flag tokens (reference-data/flags.md), sorted
+ */
+export function callsignTextFlags(parts, tables) {
+  const flags = [];
+  if (tables.withheldSuffixes !== undefined && tables.withheldSuffixes.includes(parts.sfx)) flags.push('forbidden-suffix');
+  if (parts.sfx.length < 2 || parts.sfx.length > 3) flags.push('suffix-length-abnormal');
+  if (tables.prefixSeries !== undefined && !Object.hasOwn(tables.prefixSeries, parts.pre)) flags.push('unknown-prefix-series');
+  if (parts.rsl !== '' && tables.regionalLetters !== undefined && !Object.hasOwn(tables.regionalLetters, parts.rsl)) flags.push('unknown-rsl');
+  return flags.sort();
+}
+
 // The canonical RSL-less register core of a callsign rendering: the register
 // stores this form (the placeholder with the RSL slot removed), so matching a
 // search's core against a `callsign` column resolves a regional variant to its

@@ -131,7 +131,8 @@ const link = (href, label, cls = null) => {
  * @property {FileListing | null} [files]  which held files list the callsign
  * @property {string | null} [filesProblem]  why that listing could not be built, when it could not
  * @property {NotedThing[]} [noted]  what was noted about the record when its rows were read, in the order recorded
- * @property {{ listed: boolean, text: string } | null} [typedLetter]  what the middle letter of the callsign as typed means, when it has one and the data carries the table that says
+ * @property {{ series: string, level: string, status: string } | null} [typedSeries]  on a miss, what the table of prefixes says of the typed callsign's series, when it lists it
+ * @property {{ listed: boolean, text: string } | null} [typedLetter]what the middle letter of the callsign as typed means, when it has one and the data carries the table that says
  */
 
 /**
@@ -378,6 +379,7 @@ function twinLabel(conflict) {
  * @param {Record<string, { label: string, gloss: unknown[] }>} [deps.flagNotes]  the shared wording for each flag
  * @param {(segments: never[]) => string} [deps.segmentsText]  the shared reading of that wording as plain text
  * @param {(value: string) => { pre: string, rsl: string, sfx: string } | null} [deps.callsignParts]  the shared split of a callsign's text into its parts
+ * @param {(parts: { pre: string, rsl: string, sfx: string }, tables: import('../callsign.js').ShardManifest) => string[]} [deps.callsignTextFlags]  the shared reading of what the build notes from the text alone
  * @returns {CallsignModel}
  */
 export function buildCallsignModel(deps) {
@@ -392,8 +394,15 @@ export function buildCallsignModel(deps) {
   const typedParts = deps.callsignParts === undefined ? null : deps.callsignParts(res.cleaned);
   const typedLetter = typedParts === null ? null : regionalLetterMeaning(typedParts.rsl, manifest.regionalLetters);
   if (record === null || key === null) {
+    // With no record, what can still be noted is what the build would have
+    // noted from the text alone. An unlisted second letter is left to the
+    // anatomy, which already says so beside the letter.
+    const textFlags = typedParts === null || deps.callsignTextFlags === undefined ? [] : deps.callsignTextFlags(typedParts, manifest).filter((f) => f !== 'unknown-rsl');
+    const notedFromText = notedThings(textFlags, deps.flagNotes, deps.segmentsText);
+    const listed = typedParts === null || manifest.prefixSeries === undefined || !Object.hasOwn(manifest.prefixSeries, typedParts.pre) ? null : manifest.prefixSeries[typedParts.pre];
+    const typedSeries = typedParts === null || listed === null ? null : { series: typedParts.pre, level: listed.level, status: listed.status };
     const currency = { known: registerIndices.length > 0, asOf: null, newest: registerIndices.length > 0 ? (deps.newestRegister?.vintage ?? null) : null, inNewest: false, statusFromNewest: false };
-    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: typedParts === null ? null : anatomyOf(res.cleaned, typedParts, deps.anatomyFigureParts, manifest.regionalLetters), typedLetter, dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input };
+    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: typedParts === null ? null : anatomyOf(res.cleaned, typedParts, deps.anatomyFigureParts, manifest.regionalLetters), typedLetter, noted: notedFromText, typedSeries, dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input };
   }
 
   const latest = deps.latestSummary(record, manifest);
@@ -1941,6 +1950,15 @@ function mountAnatomy(host, model) {
   // With no record, the parts are all the page has: say where they come from,
   // and what they cannot show.
   if (!model.found) surface.appendChild(el('p', { class: 'note muted' }, fillTemplate(V1_COPY.callsign.anatomyFromText, { key: model.key })));
+  // What the table of prefixes says of the series, attributed to the table
+  // and kept apart from the callsign: no record is held, so it has no class.
+  const series = model.found ? null : (model.typedSeries ?? null);
+  if (series !== null) {
+    const s = V1_COPY.callsign.series;
+    const level = Object.hasOwn(s.levels, series.level) ? s.levels[/** @type {keyof typeof s.levels} */ (series.level)] : null;
+    const status = Object.hasOwn(s.statuses, series.status) ? s.statuses[/** @type {keyof typeof s.statuses} */ (series.status)] : null;
+    if (level !== null && status !== null) surface.appendChild(el('p', { class: 'note muted anat-series' }, fillTemplate(s.listed, { series: series.series, level, status, key: model.key })));
+  }
   const grid = el('div', { class: 'anat' });
   for (const part of model.anatomy) {
     const p = el('div', { class: 'p' });
@@ -1965,7 +1983,9 @@ function mountNoted(host, model) {
   const c = V1_COPY.callsign.noted;
   const surface = el('section', { class: 'surface cs-noted' });
   surface.appendChild(sectionLabel(c.label));
-  surface.appendChild(el('p', { class: 'note muted' }, c.lead));
+  // With a record these were seen in the files; without one they are read
+  // from the text, and the lead must not claim a file said them.
+  surface.appendChild(el('p', { class: 'note muted' }, model.found ? c.lead : c.leadFromText));
   const list = el('ul', { class: 'noted-list' });
   for (const thing of model.noted ?? []) {
     const item = el('li', { class: 'noted-item' });
@@ -2083,11 +2103,10 @@ export const CALLSIGN_SECTION_ORDER = [
 // not front an empty evidence instrument or a bare axis — which read as broken
 // and undercut the clean no-record message. Kept as a set so the suppression
 // is one greppable rule, not a literal id test scattered through the renderer.
-// The anatomy is not among them (issue #1232): what a callsign's own text says
-// needs no record, so it is drawn for a miss whenever the text has parts to
-// draw, and left out when it has none.
+// The anatomy and the things noted are not among them (issue #1232): what a
+// callsign's own text says needs no record, so each is shown for a miss
+// whenever the text gives it something to show, and left out when it does not.
 export const RECORD_DEPENDENT_SECTIONS = new Set([
-  'noted',
   'event-timeline',
   'file-listing',
   'record-fidelity',

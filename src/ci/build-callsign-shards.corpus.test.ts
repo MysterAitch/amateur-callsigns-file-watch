@@ -32,6 +32,8 @@ interface Manifest {
   shards: string[];
   datasets: ShardDataset[];
   regionalLetters?: Record<string, { region: string; scope: string }>;
+  prefixSeries?: Record<string, { level: string; status: string }>;
+  withheldSuffixes?: string[];
 }
 
 interface Record594 {
@@ -118,6 +120,16 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
     expect(Object.keys(table).join('')).toBe('CDEHIJMNPSTUWX');
     expect(table.W).toEqual({ region: 'Wales', scope: 'all' });
     expect(table.X).toEqual({ region: 'England', scope: 'full-club-only' });
+  });
+
+  it('Manifest_AsBuilt_CarriesThePrefixSeriesAndTheWithheldSuffixes', () => {
+    // As for the letters: without these the page notes nothing from them and
+    // fails nowhere, so their being sent is checked here.
+    expect(Object.keys(manifest.prefixSeries ?? {}).length).toBe(19);
+    expect(manifest.prefixSeries?.M7).toEqual({ level: 'Foundation', status: 'currently-issuing' });
+    expect(manifest.withheldSuffixes?.length).toBe(1466);
+    expect(manifest.withheldSuffixes).toContain('CFM');
+    expect(manifest.withheldSuffixes).not.toContain('TEE');
   });
 
   it('Manifest_DatasetList_IsVintageOrderedAndAccountsForEveryRow', () => {

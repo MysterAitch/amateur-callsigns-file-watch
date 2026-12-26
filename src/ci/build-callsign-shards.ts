@@ -480,6 +480,25 @@ export function regionalLetterTable(file: string = RSL_TABLE_FILE): Record<strin
   return Object.fromEntries(Object.entries(table).sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
+const SERIES_LEVELS = new Set(['Foundation', 'Intermediate', 'Full']);
+const SERIES_STATUSES = new Set(['currently-issuing', 'formerly-issued']);
+
+/**
+ * The prefix series and the withheld suffixes, from the same reference data
+ * the build's parser reads, for the lookup page to say of a callsign with no
+ * record what the parser would have noted from its text alone. Refuses a
+ * series whose level or issuing status the page has no words for.
+ */
+export function lookupTables(ref: ReferenceData): { prefixSeries: Record<string, { level: string; status: string }>; withheldSuffixes: string[] } {
+  const prefixSeries: Record<string, { level: string; status: string }> = {};
+  for (const [series, info] of [...ref.prefixSeries].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    if (!SERIES_LEVELS.has(info.stationLevel)) throw new Error(`lookupTables: the series ${series} has a station level the lookup page has no words for: ${JSON.stringify(info.stationLevel)}`);
+    if (!SERIES_STATUSES.has(info.issuingStatus)) throw new Error(`lookupTables: the series ${series} has an issuing status the lookup page has no words for: ${JSON.stringify(info.issuingStatus)}`);
+    prefixSeries[series] = { level: info.stationLevel, status: info.issuingStatus };
+  }
+  return { prefixSeries, withheldSuffixes: [...ref.forbiddenSuffixes].sort() };
+}
+
 // ---------------------------------------------------------------------------
 // The fold + emit.
 
@@ -681,6 +700,7 @@ export function buildCallsignShards(
     schemaVersion: 1,
     generator: 'src/ci/build-callsign-shards.ts (issue #594)',
     regionalLetters: regionalLetterTable(),
+    ...lookupTables(ref),
     counts: { datasets: datasetCount, callsigns: entities.size, shards: shards.size, unkeyableRows },
     legend: { statuses: letters.legend(), markers: MARKERS },
     vocab: { product: productVocab, type: typeVocab, impliedClass: classVocab },

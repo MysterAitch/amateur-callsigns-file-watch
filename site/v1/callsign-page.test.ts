@@ -35,6 +35,8 @@ const DATA: Record<string, unknown> = {
     vocab: { product: [], type: [], impliedClass: [] },
     shards: ['M7T', 'G3U'],
     regionalLetters: { W: { region: 'Wales', scope: 'all' }, C: { region: 'Wales', scope: 'full-club-only' } },
+    prefixSeries: { G3: { level: 'Full', status: 'currently-issuing' }, 20: { level: 'Intermediate', status: 'formerly-issued' }, M7: { level: 'Foundation', status: 'currently-issuing' } },
+    withheldSuffixes: ['CFM'],
     datasets: [ds(0, '2016-09-20', 139758), ds(1, '2026-09-22', 163341, 1)],
   },
   'callsign/data/M7T.json': { callsigns: { M7TEE: { h: '.O', l: { d: 1, s: ['O'] }, a: { pre: 'M7', sfx: 'TEE', ph: 'M#7TEE' } } } },
@@ -247,9 +249,71 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     expect(notedItems()).toEqual([{ label: 'a-flag-added-later', text: '' }]);
   });
 
-  it('CallsignPage_ForACallsignWithNoRecord_HasNoNotedSection', async () => {
+  it('CallsignPage_ForACallsignWithNoRecordAndNothingToNoteFromItsText_HasNoNotedSection', async () => {
     await openPage('?c=G3ZZ');
     expect(noted()).toBeNull();
+  });
+
+  const MISS_LEAD = 'read from the callsign’s text and our reference tables alone';
+  const FILES_LEAD = 'seen when the files were read';
+
+  it('CallsignPage_ForACallsignWithNoRecordWhoseSuffixIsWithheld_SaysSoAndThatItComesFromTheTextNotAFile', async () => {
+    await openPage('?c=G3CFM');
+    expect(answerText()).toContain('No record for G3CFM');
+    expect(notedItems().map((n) => n.label)).toEqual(['Suffix appears on a withheld-suffix list']);
+    expect(notedItems()[0].text).toContain('the list governs new issues, not existing ones');
+    expect(noted()?.textContent).toContain(MISS_LEAD);
+    expect(noted()?.textContent).toContain('No record is held');
+    // Nothing was read from a file about a callsign no file lists.
+    expect(noted()?.textContent).not.toContain(FILES_LEAD);
+  });
+
+  it('CallsignPage_ForAHeldCallsignWithSomethingNoted_KeepsTheLeadAboutTheFiles', async () => {
+    await openPage('?c=G3UX');
+    expect(noted()?.textContent).toContain(FILES_LEAD);
+    expect(noted()?.textContent).not.toContain(MISS_LEAD);
+  });
+
+  it('CallsignPage_ForACallsignWithNoRecordInASeriesNotInOurTable_NotesTheSeriesAndReadsNoClassFromIt', async () => {
+    await openPage('?c=G9ZZ');
+    expect(notedItems().map((n) => n.label)).toEqual(['A prefix not on our reference list']);
+    expect(anatomy()?.textContent).not.toMatch(/series/);
+  });
+
+  it('CallsignPage_ForACallsignWithNoRecordWithSeveralThingsToNote_ListsEachOnce', async () => {
+    // A withheld suffix in an unlisted series; and a four-letter suffix.
+    await openPage('?c=G9CFM');
+    expect(notedItems().map((n) => n.label)).toEqual(['Suffix appears on a withheld-suffix list', 'A prefix not on our reference list']);
+    await openPage('?c=G3ABCD');
+    expect(notedItems().map((n) => n.label)).toEqual(['The suffix is an unusual length']);
+  });
+
+  it('CallsignPage_ForAnUnlistedSecondLetterOnAMiss_LeavesItToThePartsAndDoesNotNoteItTwice', async () => {
+    await openPage('?c=GQ3ZZ');
+    expect(noted()).toBeNull();
+    expect(anatomy()?.textContent).toContain('Q is not a regional letter in our table.');
+  });
+
+  it('CallsignPage_ForACallsignWithNoRecordInASeriesOurTableLists_SaysWhatTheTableSaysOfTheSeriesNotOfTheCallsign', async () => {
+    await openPage('?c=G3ZZ');
+    expect(anatomy()?.textContent).toContain('Our table of prefixes lists G3 as a Full series, currently issuing. That is about the series, not about G3ZZ.');
+    await openPage('?c=2W0ZZ');
+    expect(anatomy()?.textContent).toContain('Our table of prefixes lists 20 as an Intermediate series, formerly issued. That is about the series, not about 2W0ZZ.');
+  });
+
+  it('CallsignPage_WhenTheDataCarriesNoSeriesOrSuffixTables_NotesNothingFromThemAndSaysNothingOfTheSeries', async () => {
+    const manifest = DATA['callsign/data/datasets.json'] as Record<string, unknown>;
+    const kept = { prefixSeries: manifest.prefixSeries, withheldSuffixes: manifest.withheldSuffixes };
+    delete manifest.prefixSeries;
+    delete manifest.withheldSuffixes;
+    try {
+      await openPage('?c=G9CFM');
+      expect(noted()).toBeNull();
+      expect(anatomyParts().map((p) => p.chars)).toEqual(['G', '9', 'CFM']);
+      expect(anatomy()?.textContent).not.toMatch(/series/);
+    } finally {
+      Object.assign(manifest, kept);
+    }
   });
 
   it('CallsignPage_LowerCaseWithAnInnerSpace_NamesTheLookedUpKeyEverywhereNotTheRawInput', async () => {

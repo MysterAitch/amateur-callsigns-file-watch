@@ -290,6 +290,15 @@ export const V1_COPY = {
     noted: {
       label: 'Noted about this callsign',
       lead: 'Each is something seen when the files were read, and is shown as found. None is a judgement about the callsign or its holder.',
+      // The lead where no record is held: nothing was read from a file.
+      leadFromText: 'Each is read from the callsign’s text and our reference tables alone. No record is held, so none says anything about a licence.',
+    },
+    // Under the parts of a callsign with no record: what the table of prefixes
+    // says of its series. Attributed to the table, and said of the series.
+    series: {
+      listed: 'Our table of prefixes lists {series} as {level} series, {status}. That is about the series, not about {key}.',
+      levels: { Foundation: 'a Foundation', Intermediate: 'an Intermediate', Full: 'a Full' },
+      statuses: { 'currently-issuing': 'currently issuing', 'formerly-issued': 'formerly issued' },
     },
     anatomyLabel: 'anatomy',
     // Above the parts of a callsign with no record: where the parts come from,
