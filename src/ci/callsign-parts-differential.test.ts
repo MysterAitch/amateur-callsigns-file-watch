@@ -4,7 +4,8 @@ import * as os from 'os';
 import * as path from 'path';
 import { parse } from 'csv-parse/sync';
 import { callsignParts, callsignTextFlags, canonicalCallsign } from '../../site/browser-query.js';
-import { contestCallsignTable, lookupTables, regionalLetterTable } from './build-callsign-shards.ts';
+import { holderOfPrefix } from '../../site/prefix-country.js';
+import { contestCallsignTable, internationalSeriesTable, lookupTables, regionalLetterTable } from './build-callsign-shards.ts';
 import { DIRS } from '../shared/constants.ts';
 import { loadReferenceData, parseCallsign } from '../sources/ofcom-amateur/components.ts';
 
@@ -287,6 +288,42 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
       // The control: right files are read, and sorted.
       expect(contestCallsignTable(csv('good', 'M5Z,,Withdrawb,\nG0B,,Available,\nG0A,GW4SKA,Issued,\n'), goodMeta))
         .toEqual({ updated: '2026-12-01', byStatus: { Available: ['G0B'], Issued: ['G0A'], Withdrawb: ['M5Z'] } });
+    } finally {
+      fs.rmSync(dir, { recursive: true });
+    }
+  });
+
+  it('InternationalSeriesTable_FromTheReferenceData_CarriesEveryRowAsTheLookupPageReadsThem', () => {
+    const rows = internationalSeriesTable();
+    const raw = parse<{ series: string; allocated_to: string }>(fs.readFileSync(path.join('reference-data', 'itu-call-sign-series.csv'), 'utf8'), { columns: true, skip_empty_lines: true });
+    expect(rows).toEqual(raw.map((r) => ({ series: r.series, allocated_to: r.allocated_to })));
+    expect(rows.length).toBeGreaterThan(900);
+    // The page's own reading of the built rows, on answers taken from the
+    // table by eye: a whole letter, a block read through its digit, a split.
+    expect(holderOfPrefix('F', rows)?.holder).toBe('France');
+    expect(holderOfPrefix('EA8', rows)).toEqual({ holder: 'Spain', covered: 'EA' });
+    expect(holderOfPrefix('3D', rows)).toBeNull();
+  });
+
+  it('InternationalSeriesTable_FromFilesThatAreWrong_RefusesEachAndNamesWhatIsWrong', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'itu-table-'));
+    const csv = (name: string, body: string): string => {
+      const file = path.join(dir, `${name}.csv`);
+      fs.writeFileSync(file, `series,allocated_to\n${body}`);
+      return file;
+    };
+    try {
+      // The page's reader passes over a series it cannot read, so one let
+      // through here would silently drop a holder from every answer.
+      expect(() => internationalSeriesTable(csv('shape', 'FAA to FAZ,France\n'))).toThrow(/series that is not two three-character codes: "FAA to FAZ"/);
+      expect(() => internationalSeriesTable(csv('short', 'FA - FZ,France\n'))).toThrow(/series that is not two three-character codes: "FA - FZ"/);
+      expect(() => internationalSeriesTable(csv('backwards', 'FAZ - FAA,France\n'))).toThrow(/series that runs backwards: "FAZ - FAA"/);
+      expect(() => internationalSeriesTable(csv('nobody', 'FAA - FAZ,\n'))).toThrow(/names no holder for the series FAA - FAZ/);
+      expect(() => internationalSeriesTable(csv('empty', ''))).toThrow(/has no rows/);
+      // The control, including one series given to more than one holder,
+      // which the published table does and the page reads as "no one holder".
+      expect(internationalSeriesTable(csv('good', 'FAA - FAZ,France\nPJA - PJZ,One\nPJA - PJZ,Two\n')))
+        .toEqual([{ series: 'FAA - FAZ', allocated_to: 'France' }, { series: 'PJA - PJZ', allocated_to: 'One' }, { series: 'PJA - PJZ', allocated_to: 'Two' }]);
     } finally {
       fs.rmSync(dir, { recursive: true });
     }

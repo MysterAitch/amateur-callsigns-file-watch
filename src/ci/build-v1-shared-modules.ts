@@ -31,6 +31,7 @@ export const V1_SHARED_ENTRYPOINTS: readonly string[] = [
   'callsign-events.js',
   'browser-query.js',
   'ledger-query.js',
+  'prefix-country.js',
 ];
 
 // The relative './x.js' modules a given site module statically imports.

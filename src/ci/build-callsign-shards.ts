@@ -24,6 +24,8 @@
  *                        vocabularies records index into, and the shard list.
  *   <SHARD>.json       - one file per shard, `{ shard, callsigns: {...} }`,
  *                        keyed by the cleaned callsign form.
+ *   itu-series.json    - the international table of call-sign series (see
+ *                        internationalSeriesTable); not a shard.
  *
  * SHARDING. The shard key is the first two characters of the cleaned form
  * (cleanedCallsign: upper-case, A-Z 0-9 / only), with an `irregular` fallback
@@ -516,6 +518,33 @@ export function contestCallsignTable(file: string = CONTEST_TABLE_FILE, metaFile
   return { updated, byStatus: sorted };
 }
 
+const INTERNATIONAL_SERIES_FILE = path.resolve(import.meta.dirname, '..', '..', 'reference-data', 'itu-call-sign-series.csv');
+
+/**
+ * The international table of call-sign series, row for row, for the lookup
+ * page to say who a prefix written before a callsign is allocated to. It is
+ * written as a file of its own (itu-series.json) and not into the manifest:
+ * the page asks for it only when a lookup has such a prefix, so no other
+ * lookup pays for it. A series given to more than one holder is carried as
+ * the table has it. Refuses a series that is not two three-character codes
+ * or that runs backwards, a row naming no holder, and an empty table - the
+ * page's reader passes over a series it cannot read, so each would drop a
+ * holder from an answer without anything failing.
+ */
+export function internationalSeriesTable(file: string = INTERNATIONAL_SERIES_FILE): { series: string; allocated_to: string }[] {
+  const rows = parseCsvCached(file, { columns: true, skip_empty_lines: true }) as Record<string, string>[];
+  if (rows.length === 0) throw new Error(`internationalSeriesTable: ${file} has no rows`);
+  return rows.map((row) => {
+    const series = row.series ?? '';
+    const holder = row.allocated_to ?? '';
+    const m = /^([A-Z0-9]{3}) - ([A-Z0-9]{3})$/.exec(series);
+    if (m === null) throw new Error(`internationalSeriesTable: ${file} has a series that is not two three-character codes: ${JSON.stringify(series)}`);
+    if (m[1] > m[2]) throw new Error(`internationalSeriesTable: ${file} has a series that runs backwards: ${JSON.stringify(series)}`);
+    if (holder === '') throw new Error(`internationalSeriesTable: ${file} names no holder for the series ${series}`);
+    return { series, allocated_to: holder };
+  });
+}
+
 const SERIES_LEVELS = new Set(['Foundation', 'Intermediate', 'Full']);
 const SERIES_STATUSES = new Set(['currently-issuing', 'formerly-issued']);
 
@@ -746,6 +775,7 @@ export function buildCallsignShards(
   };
   const manifestJson = JSON.stringify(manifest);
   fs.writeFileSync(path.join(outputDir, 'datasets.json'), manifestJson);
+  fs.writeFileSync(path.join(outputDir, 'itu-series.json'), JSON.stringify({ series: internationalSeriesTable() }));
 
   return {
     outputDir,

@@ -194,6 +194,22 @@ function anatomyOf(text, parts, anatomyFigureParts, table) {
 }
 
 /**
+ * The prefix written before a callsign and a slash (the F of F/M7TEE), where
+ * the text is exactly that: one to three letters or digits, a slash, and a
+ * callsign of the UK shape. Null for anything else - a piece after the
+ * callsign is an addition made when operating, not a prefix, and a visitor's
+ * form (M/...) has a UK prefix before a home callsign.
+ * @param {string} cleaned
+ * @param {(value: string) => { pre: string, rsl: string, sfx: string } | null} callsignParts
+ * @returns {string | null}
+ */
+export function prefixBeforeCallsign(cleaned, callsignParts) {
+  const m = /^([A-Z0-9]{1,3})\/([A-Z0-9]+)$/.exec(cleaned);
+  if (m === null || /^M[A-Z]?$/.test(m[1]) || callsignParts(m[1]) !== null || callsignParts(m[2]) === null) return null;
+  return m[1];
+}
+
+/**
  * A letter G or M, a digit, and one letter: the shape of a special contest
  * callsign, whatever second letter it was typed with.
  * @param {{ pre: string, rsl: string, sfx: string } | null} parts
@@ -215,9 +231,10 @@ function isContestShape(parts) {
  * @param {{ listed: boolean, text: string } | null} letter
  * @param {import('../callsign.js').ShardManifest} manifest
  * @param {((value: string) => { pre: string, rsl: string, sfx: string } | null) | undefined} callsignParts
+ * @param {{ holder: string, covered: string } | null} prefixHolder
  * @returns {FormNote[]}
  */
-function formNotesFor(cleaned, parts, letter, manifest, callsignParts) {
+function formNotesFor(cleaned, parts, letter, manifest, callsignParts, prefixHolder) {
   const c = V1_COPY.callsign.thisForm;
   if (cleaned.includes('/')) {
     // A trailing operating suffix already has its own hint under the answer
@@ -227,7 +244,9 @@ function formNotesFor(cleaned, parts, letter, manifest, callsignParts) {
     const callsigns = cleaned.split('/').filter((piece) => callsignParts(piece) !== null);
     if (callsigns.length !== 1) return [];
     const base = callsigns[0];
-    return [{ text: fillTemplate(c.slashed, { base }), links: [{ label: fillTemplate(c.lookUp, { base }), href: `callsign.html?c=${base}` }, { label: c.slashesLink, href: 'anatomy.html#slashes' }] }];
+    const links = [{ label: fillTemplate(c.lookUp, { base }), href: `callsign.html?c=${base}` }, { label: c.slashesLink, href: 'anatomy.html#slashes' }];
+    if (prefixHolder === null) return [{ text: fillTemplate(c.slashed, { base }), links }];
+    return [{ text: fillTemplate(c.slashed, { base }) + fillTemplate(c.prefixHolder, prefixHolder), links: [...links, { label: c.whoLink, href: 'anatomy.html#who' }] }];
   }
   if (/^GB\d/.test(cleaned)) return [{ text: c.specialEvent, links: [{ label: c.specialLink, href: 'anatomy.html#special' }] }];
   /** @type {FormNote[]} */
@@ -444,6 +463,7 @@ function twinLabel(conflict) {
  * @param {(segments: never[]) => string} [deps.segmentsText]  the shared reading of that wording as plain text
  * @param {(value: string) => { pre: string, rsl: string, sfx: string } | null} [deps.callsignParts]  the shared split of a callsign's text into its parts
  * @param {(parts: { pre: string, rsl: string, sfx: string }, tables: import('../callsign.js').ShardManifest) => string[]} [deps.callsignTextFlags]  the shared reading of what the build notes from the text alone
+ * @param {{ holder: string, covered: string } | null} [deps.prefixHolder]  who the international table allocates the prefix before the slash to (see prefixBeforeCallsign), where it names one holder
  * @returns {CallsignModel}
  */
 export function buildCallsignModel(deps) {
@@ -469,7 +489,7 @@ export function buildCallsignModel(deps) {
     const listed = typedParts === null || manifest.prefixSeries === undefined || !Object.hasOwn(manifest.prefixSeries, typedParts.pre) ? null : manifest.prefixSeries[typedParts.pre];
     const typedSeries = typedParts === null || listed === null ? null : { series: typedParts.pre, level: listed.level, status: listed.status };
     const currency = { known: registerIndices.length > 0, asOf: null, newest: registerIndices.length > 0 ? (deps.newestRegister?.vintage ?? null) : null, inNewest: false, statusFromNewest: false };
-    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: typedParts === null ? null : anatomyOf(res.cleaned, typedParts, deps.anatomyFigureParts, manifest.regionalLetters), typedLetter, noted: notedFromText, typedSeries, formNotes: formNotesFor(res.cleaned, typedParts, typedLetter, manifest, deps.callsignParts), dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input };
+    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: typedParts === null ? null : anatomyOf(res.cleaned, typedParts, deps.anatomyFigureParts, manifest.regionalLetters), typedLetter, noted: notedFromText, typedSeries, formNotes: formNotesFor(res.cleaned, typedParts, typedLetter, manifest, deps.callsignParts, deps.prefixHolder ?? null), dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input };
   }
 
   const latest = deps.latestSummary(record, manifest);

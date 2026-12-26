@@ -71,6 +71,38 @@ function distinct(values) {
   return [...new Set(values)];
 }
 
+// Name the holder of a prefix standing alone - the "F" of F/M7TEE, written
+// before a callsign when operating abroad - where countryForCallsign below
+// reads a whole home call sign and so cannot place one or two characters
+// with nothing after them.
+//
+// The longest leading run of the prefix (three characters, then two, then
+// one) that any series covers decides it: one holder across everything that
+// run covers names it; more than one names nobody (a shorter run covers
+// all of that and more, so it could not do better). A run nothing covers
+// falls to the next shorter (EA8 -> EA; W1 -> W), which is how a call-sign
+// prefix carrying its digit is read. Returns null for anything
+// that is not one to three capital letters or digits.
+/**
+ * @param {string} prefix
+ * @param {ItuSeriesRow[] | null | undefined} rows
+ * @returns {{ holder: string, covered: string } | null}
+ */
+export function holderOfPrefix(prefix, rows) {
+  if (!/^[A-Z0-9]{1,3}$/.test(prefix)) return null;
+  const ranges = (rows ?? [])
+    .map((r) => ({ ...parseSeries(r.series), country: r.allocated_to, series: r.series }))
+    .filter(/** @returns {r is SeriesRange} */ (r) => r.start !== undefined);
+  for (let k = prefix.length; k >= 1; k -= 1) {
+    const run = prefix.slice(0, k);
+    const hits = ranges.filter((r) => r.start.slice(0, k) <= run && run <= r.end.slice(0, k));
+    if (hits.length === 0) continue;
+    const holders = distinct(hits.map((r) => r.country));
+    return holders.length === 1 ? { holder: holders[0], covered: run } : null;
+  }
+  return null;
+}
+
 // Resolve the ITU-allocated holder of a call sign's series.
 //
 // `callsign` may carry the UK visitor prefix (M/EI8DJ) or be a bare home call
