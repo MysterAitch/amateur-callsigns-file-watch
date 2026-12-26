@@ -176,7 +176,7 @@ export async function initCallsignPageV1(loadShared = loadSharedModules) {
     const { sharedCallsign, sharedEvents, sharedQuery, sharedLedger } = await loadShared();
     const { shardNameFor, latestSummary, seenSummary, anatomyFigureParts, twinConflict } = sharedCallsign;
     const { stripModel } = sharedEvents;
-    const { canonicalCallsign, callsignParts } = sharedQuery;
+    const { canonicalCallsign, callsignParts, callsignTextFlags } = sharedQuery;
     const { cleanCallsign, FLAG_NOTES: flagNotes, segmentsText } = sharedLedger;
 
     // What was typed against what will be looked up: the heading, breadcrumb,
@@ -246,7 +246,7 @@ export async function initCallsignPageV1(loadShared = loadSharedModules) {
     }
 
     const newestRegister = await newestRegisterPending;
-    const model = buildCallsignModel({ res, manifest, eventRecord, eventMeta, latestSummary, seenSummary, anatomyFigureParts, twinConflict, stripModel, newestRegister, callsignParts, flagNotes, segmentsText: /** @type {(segments: never[]) => string} */ (segmentsText) });
+    const model = buildCallsignModel({ res, manifest, eventRecord, eventMeta, latestSummary, seenSummary, anatomyFigureParts, twinConflict, stripModel, newestRegister, callsignParts, callsignTextFlags, flagNotes, segmentsText: /** @type {(segments: never[]) => string} */ (segmentsText) });
     root.textContent = '';
     renderCallsignSections(/** @type {HTMLElement} */ (root), model);
     // A regional rendering resolves to its core record: name the record shown.

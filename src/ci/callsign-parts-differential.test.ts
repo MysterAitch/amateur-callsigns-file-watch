@@ -3,8 +3,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { parse } from 'csv-parse/sync';
-import { callsignParts, canonicalCallsign } from '../../site/browser-query.js';
-import { regionalLetterTable } from './build-callsign-shards.ts';
+import { callsignParts, callsignTextFlags, canonicalCallsign } from '../../site/browser-query.js';
+import { lookupTables, regionalLetterTable } from './build-callsign-shards.ts';
 import { DIRS } from '../shared/constants.ts';
 import { loadReferenceData, parseCallsign } from '../sources/ofcom-amateur/components.ts';
 
@@ -61,7 +61,14 @@ function buildSplit(callsign: string): { pre: string; rsl: string; sfx: string }
 // Every callsign of the standard shape over a small alphabet, and the same
 // with each part spoiled: 3 first characters, 27 second places (none, or any
 // letter), 10 digits, and these endings.
-const ENDINGS: readonly string[] = ['A', 'ZZ', 'TEE', 'ABCD', '', '7', 'A1', '/P'];
+const ENDINGS: readonly string[] = ['A', 'ZZ', 'TEE', 'CFM', 'ABCD', '', '7', 'A1', '/P'];
+
+// The things the build notes about a callsign that depend on its text and the
+// reference tables alone, and so can be said of a callsign with no record.
+const TEXT_FLAGS: readonly string[] = ['forbidden-suffix', 'suffix-length-abnormal', 'unknown-prefix-series', 'unknown-rsl'];
+function buildTextFlags(callsign: string): string[] {
+  return parseCallsign(callsign, '', ref).flags.filter((f) => TEXT_FLAGS.includes(f));
+}
 function* grid(): Generator<string> {
   const seconds = ['', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
   for (const first of ['G', 'M', '2', 'X', '']) {
@@ -125,15 +132,53 @@ describe('callsign parts - the browser split against the build split', { tags: [
     expect(disagreements.slice(0, 10)).toEqual([]);
     // The counts are worked out from the grid, not read off a run, so a grid
     // that came out empty, or all refused, cannot pass as agreement.
-    //   Texts: 5 firsts x 27 seconds x 11 digits x 8 endings.
+    //   Texts: 5 firsts x 27 seconds x 11 digits x 9 endings.
     //   Of the standard shape: G, M, or 2, then any of 27 seconds, a real
-    //   digit (10), and a letters-only ending (4): 3 x 27 x 10 x 4 = 3,240,
-    //   less GB (10 x 4 = 40) = 3,200. An empty first with G or M second
-    //   spells the same bare callsigns again: 2 x 10 x 4 = 80. So 3,280.
-    //   With a middle letter: 3 x 26 x 10 x 4 = 3,120, less GB's 40 = 3,080.
-    expect(total).toBe(5 * 27 * 11 * 8);
-    expect(split).toBe(3280);
-    expect(withMiddleLetter).toBe(3080);
+    //   digit (10), and a letters-only ending (5): 3 x 27 x 10 x 5 = 4,050,
+    //   less GB (10 x 5 = 50) = 4,000. An empty first with G or M second
+    //   spells the same bare callsigns again: 2 x 10 x 5 = 100. So 4,100.
+    //   With a middle letter: 3 x 26 x 10 x 5 = 3,900, less GB's 50 = 3,850.
+    expect(total).toBe(5 * 27 * 11 * 9);
+    expect(split).toBe(4100);
+    expect(withMiddleLetter).toBe(3850);
+  });
+
+  it('CallsignTextFlags_OverEveryShapeOnAGrid_AreTheOnesTheBuildRaisesFromTheTextAlone', () => {
+    // The three tables as the build puts them in the manifest.
+    const tables = { regionalLetters: regionalLetterTable(), ...lookupTables(ref) };
+    const disagreements: string[] = [];
+    const counts: Record<string, number> = {};
+    for (const typed of grid()) {
+      const parts = callsignParts(typed);
+      if (parts === null) continue;
+      const browser = callsignTextFlags(parts, tables);
+      const build = buildTextFlags(typed);
+      for (const f of browser) counts[f] = (counts[f] ?? 0) + 1;
+      if (JSON.stringify(browser) !== JSON.stringify(build)) disagreements.push(`${typed}: build ${JSON.stringify(build)}, browser ${JSON.stringify(browser)}`);
+    }
+    expect(disagreements.slice(0, 10)).toEqual([]);
+    // Worked out from the grid and the reference tables before the run. Each
+    // G digit spells 135 callsigns (26 seconds x 5 endings, GB left out, and
+    // 5 more from the empty first); each M digit 140; each 2 digit 135.
+    //   Withheld suffix: one ending in five (CFM) of 4,100.
+    //   Unusual length: two endings in five (A and ABCD).
+    //   Series not in the table: G9 (135), M2 and M4 (280), 22 to 29 (1,080).
+    //   Second letter not in the table: 12 of 26 letters, B among them, so
+    //   11 after G (GB is no callsign of this shape) and 12 after M and 2,
+    //   each x 10 digits x 5 endings: 550 + 600 + 600.
+    expect(counts).toEqual({
+      'forbidden-suffix': 820,
+      'suffix-length-abnormal': 1640,
+      'unknown-prefix-series': 1495,
+      'unknown-rsl': 1750,
+    });
+  });
+
+  it('CallsignTextFlags_WhenTheDataCarriesNoTables_ClaimsNothingTheTablesWouldHaveToSay', () => {
+    // Without the tables only the suffix's length can be judged; nothing is
+    // called unlisted for want of a list to look in.
+    expect(callsignTextFlags({ pre: 'G9', rsl: 'Q', sfx: 'CFM' }, {})).toEqual([]);
+    expect(callsignTextFlags({ pre: 'G9', rsl: 'Q', sfx: 'ABCD' }, {})).toEqual(['suffix-length-abnormal']);
   });
 
   it('CallsignParts_OverEveryRowOfARealList_AgreesWithTheBuildsOwnSplit', () => {
@@ -176,6 +221,29 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
     // and B, the special-event prefix's second letter, is not one.
     expect(Object.hasOwn(table, 'Q')).toBe(false);
     expect(Object.hasOwn(table, 'B')).toBe(false);
+  });
+
+  it('LookupTables_FromTheReferenceData_CarryEachSeriesAndEveryWithheldSuffix', () => {
+    const tables = lookupTables(ref);
+    expect(Object.keys(tables.prefixSeries).length).toBe(19);
+    expect(tables.prefixSeries.M7).toEqual({ level: 'Foundation', status: 'currently-issuing' });
+    expect(tables.prefixSeries['20']).toEqual({ level: 'Intermediate', status: 'formerly-issued' });
+    expect(Object.hasOwn(tables.prefixSeries, 'G9')).toBe(false);
+    expect(tables.withheldSuffixes.length).toBe(1466);
+    expect(tables.withheldSuffixes).toContain('CFM');
+    expect(tables.withheldSuffixes).not.toContain('TEE');
+    // In order, so the built file is the same from one build to the next.
+    expect([...tables.withheldSuffixes].sort()).toEqual(tables.withheldSuffixes);
+  });
+
+  it('LookupTables_ForASeriesWithALevelOrStatusThePageHasNoWordsFor_RefusesIt', () => {
+    const series = (level: string, status: string) => ({
+      ...ref,
+      prefixSeries: new Map([['M7', { stationLevel: level, issuingStatus: status, rslRequired: false, introduced: '' }]]),
+    });
+    expect(() => lookupTables(series('Foundation', 'paused'))).toThrow(/M7.*issuing status.*"paused"/);
+    expect(() => lookupTables(series('Novice', 'currently-issuing'))).toThrow(/M7.*station level.*"Novice"/);
+    expect(lookupTables(series('Full', 'formerly-issued')).prefixSeries).toEqual({ M7: { level: 'Full', status: 'formerly-issued' } });
   });
 
   // Each constructed file is wrong in one way, and the build must refuse it
