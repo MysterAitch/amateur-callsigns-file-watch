@@ -143,11 +143,14 @@ describe('the temporary folder of a test run (issue #1217)', { tags: ['unit'] },
 
   it('OwnerCheck_AgainstRealProcesses_SeesThisProcessAliveAndAnExitedOneDead', () => {
     // The other tests inject the liveness answer; this one exercises the real probe.
+    // Only the probe is real: the clock is the one the folders are dated
+    // against. Swept against the real clock, this run's own folder was past
+    // the limit from a day after that date and the test failed for everyone.
     const base = machineTempFolder();
     const mine = directoryLastTouched(base, `${RUN_TEMP_ROOT_PREFIX}${process.pid}-abc123`, RECENT);
     // 2^31 - 1 is above the largest process id Linux or Windows hands out.
     directoryLastTouched(base, `${RUN_TEMP_ROOT_PREFIX}2147483647-abc123`, RECENT);
-    expect(sweepAbandonedRunTempRoots(base, { now: Date.now() })).toEqual([`${RUN_TEMP_ROOT_PREFIX}2147483647-abc123`]);
+    expect(sweepAbandonedRunTempRoots(base, { now: NOW })).toEqual([`${RUN_TEMP_ROOT_PREFIX}2147483647-abc123`]);
     expect(fs.existsSync(mine)).toBe(true);
   });
 });
