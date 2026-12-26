@@ -116,6 +116,16 @@ describe('a reference to a file held', { tags: ['ui'] }, () => {
     expect(hrefs()).toEqual(['file-open-data-2026-12-24.html', 'file-open-data-2026-12-24.html']);
   });
 
+  it('FileReference_WhoseAddressAlreadyPointsWithinAPage_IsLeftAlone', () => {
+    // After a "#" the callsign would be part of the place in the page, and
+    // the file's page would never see it.
+    const page = document.createElement('div');
+    page.append(fileRefNode('x', fileRefOf(published)));
+    page.querySelector('a.fileref')?.setAttribute('href', 'file-open-data-2026-12-24.html#get');
+    carryCallsign(page, 'M7TEE');
+    expect(page.querySelector('a.fileref')?.getAttribute('href')).toBe('file-open-data-2026-12-24.html#get');
+  });
+
   it('FileReference_WhenTheCallsignIsCarriedTwice_NamesItOnce', () => {
     const page = document.createElement('div');
     page.append(fileRefNode('x', fileRefOf(published)));

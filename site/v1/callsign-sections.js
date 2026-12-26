@@ -2085,6 +2085,9 @@ function mountEventTimeline(host, model) {
     box.addEventListener('change', () => {
       const next = lineWith(box.checked);
       if (line === null || next === null) return;
+      // The new line's files are drawn afresh, after the pass over the
+      // finished page (see renderCallsignSections) has been and gone.
+      if (model.found) carryCallsign(next, model.key);
       line.replaceWith(next);
       line = next;
     });

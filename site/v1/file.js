@@ -24,6 +24,7 @@ async function fetchDataJson(rel) {
  * @typedef {object} SharedModules
  * @property {Pick<typeof import('../callsign.js'), 'shardNameFor'>} sharedCallsign
  * @property {Pick<typeof import('../ledger-query.js'), 'cleanCallsign'>} sharedLedger
+ * @property {Pick<typeof import('../browser-query.js'), 'canonicalCallsign'>} sharedQuery
  */
 
 /**
@@ -36,7 +37,9 @@ async function loadSharedModules() {
   const sharedCallsign = /** @type {typeof import('../callsign.js')} */ (await import(`./${SHARED_MODULE_BASE}callsign.js`));
   // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- non-literal import() specifier types as any; re-typed by the JSDoc cast on this line
   const sharedLedger = /** @type {typeof import('../ledger-query.js')} */ (await import(`./${SHARED_MODULE_BASE}ledger-query.js`));
-  return { sharedCallsign, sharedLedger };
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- non-literal import() specifier types as any; re-typed by the JSDoc cast on this line
+  const sharedQuery = /** @type {typeof import('../browser-query.js')} */ (await import(`./${SHARED_MODULE_BASE}browser-query.js`));
+  return { sharedCallsign, sharedLedger, sharedQuery };
 }
 
 /**
@@ -44,16 +47,30 @@ async function loadSharedModules() {
  * files and the one shard the callsign's prefix picks.
  * @param {string} callsign  cleaned
  * @param {string} pageName
- * @param {SharedModules['sharedCallsign']} sharedCallsign
+ * @param {SharedModules} shared
  * @returns {Promise<HTMLElement>}
  */
-async function entrySection(callsign, pageName, sharedCallsign) {
+async function entrySection(callsign, pageName, shared) {
   try {
     const manifest = /** @type {{ datasets: Parameters<typeof entriesFor>[1], shards: string[], legend: { statuses: Record<string, string> } }} */ (await fetchDataJson('datasets.json'));
-    const shardName = sharedCallsign.shardNameFor(callsign, new Set(manifest.shards));
-    const shard = /** @type {{ callsigns: Record<string, { h: string }> }} */ (await fetchDataJson(`${shardName}.json`));
-    const history = Object.hasOwn(shard.callsigns, callsign) ? shard.callsigns[callsign].h : null;
-    return renderEntry(callsign, entriesFor(pageName, manifest.datasets, history), manifest.legend.statuses);
+    const shardNames = new Set(manifest.shards);
+    /** @param {string} key @returns {Promise<string | null>} the history held under exactly this key */
+    const historyOf = async (key) => {
+      const shard = /** @type {{ callsigns: Record<string, { h: string }> }} */ (await fetchDataJson(`${shared.sharedCallsign.shardNameFor(key, shardNames)}.json`));
+      return Object.hasOwn(shard.callsigns, key) ? shard.callsigns[key].h : null;
+    };
+    // As a lookup does: the form given, and failing that the callsign it is
+    // a regional form of (MW7TEE is M7TEE). The block names the one found.
+    let found = callsign;
+    let history = await historyOf(callsign);
+    if (history === null) {
+      const core = shared.sharedQuery.canonicalCallsign(callsign);
+      if (core !== null && core !== callsign) {
+        const coreHistory = await historyOf(core);
+        if (coreHistory !== null) { found = core; history = coreHistory; }
+      }
+    }
+    return renderEntry(found, entriesFor(pageName, manifest.datasets, history), manifest.legend.statuses);
   } catch {
     // Data that cannot be fetched or is not the expected shape: say that it
     // could not be checked, and never that the callsign is not listed.
@@ -72,7 +89,8 @@ export async function initFilePage(loadShared = loadSharedModules) {
 
   const typed = new URLSearchParams(window.location.search).get('c');
   const summary = document.querySelector('.file-page .file-summary');
-  if (typed === null || summary === null) return;
+  // Nothing a callsign could be made of: nothing is loaded for it.
+  if (typed === null || summary === null || !/[A-Za-z0-9]/.test(typed)) return;
 
   let shared;
   try {
@@ -85,8 +103,10 @@ export async function initFilePage(loadShared = loadSharedModules) {
   const callsign = shared.sharedLedger.cleanCallsign(typed);
   if (callsign === '' || callsign.length > ENTRY_CALLSIGN_MAX) return;
 
-  const pageName = window.location.pathname.split('/').pop() ?? '';
-  summary.after(await entrySection(callsign, pageName, shared.sharedCallsign));
+  // Some hosts serve file-x.html at /file-x as well.
+  const last = window.location.pathname.split('/').pop() ?? '';
+  const pageName = last.endsWith('.html') ? last : `${last}.html`;
+  summary.after(await entrySection(callsign, pageName, shared));
 }
 
 if (typeof document !== 'undefined' && document.querySelector('main[data-page="file"]') !== null) {

@@ -167,14 +167,16 @@ export function fileRefNode(name, ref) {
  * one callsign, where the page says what the file records for it (see
  * file-entry.js). Done once over a callsign's finished page, so a reference
  * drawn anywhere on it is covered without each place passing the callsign
- * along. A reference that already carries a callsign is left as it is.
+ * along. A place that draws references again later, after that pass, must
+ * call this on what it drew. A reference whose address already has a query
+ * or points within a page is left as it is.
  * @param {ParentNode} root
  * @param {string} callsign  the key the callsign's record is held under
  */
 export function carryCallsign(root, callsign) {
   for (const a of root.querySelectorAll('a.fileref, a.fileref-open')) {
     const href = a.getAttribute('href');
-    if (href === null || href.includes('?')) continue;
+    if (href === null || href === '' || href.includes('?') || href.includes('#')) continue;
     a.setAttribute('href', neutraliseDisallowedScheme(`${href}?c=${encodeURIComponent(callsign)}`));
   }
 }

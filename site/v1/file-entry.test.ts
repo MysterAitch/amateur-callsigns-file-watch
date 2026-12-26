@@ -14,8 +14,9 @@ import { ENTRY_CALLSIGN_MAX } from './file-entry.js';
 import { QUERY_DISPLAY_MAX } from './callsign-sections.js';
 import * as sharedCallsign from '../callsign.js';
 import * as sharedLedger from '../ledger-query.js';
+import * as sharedQuery from '../browser-query.js';
 
-const loadShared = () => Promise.resolve({ sharedCallsign, sharedLedger });
+const loadShared = () => Promise.resolve({ sharedCallsign, sharedLedger, sharedQuery });
 
 const PAGE = fs.readFileSync(path.join('site', 'v1', 'file.html'), 'utf8');
 
@@ -50,6 +51,8 @@ const DATA: Record<string, unknown> = {
   'callsign/data/M7T.json': {
     callsigns: {
       M7TEE: { h: 'OL...A' },
+      // In the list published as a part, and in no other file.
+      M7TAB: { h: '...O..' },
       // One character short of the six files held.
       M7TXX: { h: 'OL...' },
     },
@@ -134,9 +137,63 @@ describe('the callsign a release page was reached from', { tags: ['ui'] }, () =>
   });
 
   it('FilePage_WhenTheFileListsTheCallsignAndIsIncomplete_DoesNotFaultTheListing', async () => {
-    // Being listed in a part of the list is still being listed.
-    const main = await openPage('/file-open-data-e0.html?c=M7TEE');
-    expect(text(main, '.file-entry-says')).not.toContain('Incomplete');
+    // Being listed in a part of the list is still being listed. M7TAB is in
+    // the list published as a part, and in no other.
+    const main = await openPage('/file-open-data-e3.html?c=M7TAB');
+    expect(text(main, '.file-entry-says')).toBe('Allocated.');
+  });
+
+  it('FilePage_WhenReachedWithARegionalFormOfACallsignHeld_SaysWhatIsRecordedForTheCallsignHeld', async () => {
+    // MW7TEE is M7TEE as used from Wales. No file lists it in that form; a
+    // lookup finds M7TEE, and so does this page, naming the one it found.
+    const main = await openPage('/file-open-data-e0.html?c=MW7TEE');
+    expect(text(main, '.file-entry h2')).toBe('What this release records for M7TEE');
+    expect(text(main, '.file-entry-says')).toBe('Allocated.');
+    expect(main.querySelector('.file-entry-back a')?.getAttribute('href')).toBe('callsign.html?c=M7TEE');
+  });
+
+  it('FilePage_WhenReachedWithARegionalFormOfACallsignNotHeld_SaysNotListedForTheFormGiven', async () => {
+    const main = await openPage('/file-open-data-e0.html?c=MW7TZZ');
+    expect(text(main, '.file-entry h2')).toBe('What this release records for MW7TZZ');
+    expect(text(main, '.file-entry-says')).toBe('Not listed.');
+  });
+
+  it('FilePage_WhenReachedByItsAddressWithoutTheExtension_ReadsTheSameRelease', async () => {
+    // Some hosts serve file-x.html at /file-x as well.
+    const main = await openPage('/file-open-data-e0?c=M7TEE');
+    expect(text(main, '.file-entry-says')).toBe('Allocated.');
+  });
+
+  it('FilePage_WhenTheAddressHasNoLetterOrDigit_LoadsNothingAtAll', async () => {
+    let loads = 0;
+    const counting = (): ReturnType<typeof loadShared> => { loads += 1; return loadShared(); };
+    for (const address of ['/file-open-data-e0.html?c=', '/file-open-data-e0.html?c=%21%21', '/file-open-data-e0.html']) {
+      const doc = new DOMParser().parseFromString(PAGE, 'text/html');
+      document.body.innerHTML = doc.body.innerHTML;
+      document.querySelector('main .wrap')?.replaceChildren(renderStatic({ kind: 'published', heading: '23 June 2026', date: '2026-06-23', records: 1000, latest: false, note: null, files: 1, originals: [], previous: null, next: null }));
+      window.history.replaceState(null, '', address);
+      await initFilePage(counting);
+    }
+    expect(loads).toBe(0);
+    expect(requested).toEqual([]);
+  });
+
+  it('FilePage_WhenAnotherReleaseInTheListHasANameThatMakesNoPage_StillReadsItsOwn', async () => {
+    const list = DATA['callsign/data/datasets.json'] as { datasets: unknown[] };
+    const held = list.datasets;
+    // A release whose name could not be a page's is appended, so every
+    // history is one mark longer.
+    list.datasets = [...held, ds('foi', 'Not A Page Name', 'A release with no page')];
+    const shard = DATA['callsign/data/M7T.json'] as { callsigns: Record<string, { h: string }> };
+    const before = shard.callsigns.M7TEE.h;
+    shard.callsigns.M7TEE.h = `${before}.`;
+    try {
+      const main = await openPage('/file-open-data-e0.html?c=M7TEE');
+      expect(text(main, '.file-entry-says')).toBe('Allocated.');
+    } finally {
+      list.datasets = held;
+      shard.callsigns.M7TEE.h = before;
+    }
   });
 
   it('FilePage_WhenTheCallsignIsInNoFileHeld_SaysNotListed', async () => {

@@ -9,7 +9,7 @@
 
 import { el } from './el.js';
 import { V1_COPY } from './copy.js';
-import { filePageName } from './file-page-name.js';
+import { releasePage } from './file-page-name.js';
 import { incompleteNote } from './file-ref.js';
 import { neutraliseDisallowedScheme } from './safe-url.js';
 
@@ -68,8 +68,9 @@ export function entriesFor(pageName, datasets, history) {
   /** @type {(FileEntry & { fileName: string | null })[]} */
   const entries = [];
   datasets.forEach((file, at) => {
-    if (typeof file.lane !== 'string' || typeof file.entry !== 'string') return;
-    if (filePageName(file.lane, file.entry) !== pageName) return;
+    // A release whose name makes no page is passed over, not failed on: it
+    // is some other release's fault, and this page's own files are sound.
+    if (releasePage(file) !== pageName) return;
     entries.push({
       title: typeof file.title === 'string' ? file.title : '',
       fileName: typeof file.file === 'string' ? file.file : null,
