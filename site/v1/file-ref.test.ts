@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
-import { fileRefFinder, fileRefNode, fileRefOf, incompleteNote, shortDate } from './file-ref.js';
+import { carryCallsign, fileRefFinder, fileRefNode, fileRefOf, incompleteNote, shortDate } from './file-ref.js';
 import { defaultFoiDir, listFoiEntryKeys, readFoiEntryMeta } from '../../src/shared/foi-archive.ts';
 import { listArchiveKeys } from '../../src/shared/archive.ts';
 import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
@@ -95,6 +95,43 @@ describe('a reference to a file held', { tags: ['ui'] }, () => {
     expect(fileRefOf({ title: 'A file with no lane' })).toBeNull();
     expect(fileRefNode('A file with no page', null)).toBe('A file with no page');
     expect(fileRefNode('A file with no page', undefined)).toBe('A file with no page');
+  });
+
+  it('FileReference_OnACallsignsPage_CarriesTheCallsignToTheFilesPage', () => {
+    // The file's page then says what the file records for that callsign.
+    const hrefs = (callsign?: string): (string | null)[] => {
+      const page = document.createElement('div');
+      page.append(fileRefNode('x', fileRefOf(published)));
+      // A link on the page that is not a reference to a file is left alone.
+      page.insertAdjacentHTML('beforeend', '<a class="other" href="glossary.html">Glossary</a>');
+      if (callsign !== undefined) carryCallsign(page, callsign);
+      expect(page.querySelector('a.other')?.getAttribute('href')).toBe('glossary.html');
+      return [...page.querySelectorAll('.fileref-wrap a')].map((a) => a.getAttribute('href'));
+    };
+    // Both ways in: the tag itself, and the link in its detail.
+    expect(hrefs('M7TEE')).toEqual(['file-open-data-2026-12-24.html?c=M7TEE', 'file-open-data-2026-12-24.html?c=M7TEE']);
+    // A slash is part of some callsigns, and is escaped in an address.
+    expect(hrefs('M/9A2PIZ/P')).toEqual(['file-open-data-2026-12-24.html?c=M%2F9A2PIZ%2FP', 'file-open-data-2026-12-24.html?c=M%2F9A2PIZ%2FP']);
+    // Named from somewhere that is not a callsign's page, the link is bare.
+    expect(hrefs()).toEqual(['file-open-data-2026-12-24.html', 'file-open-data-2026-12-24.html']);
+  });
+
+  it('FileReference_WhoseAddressAlreadyPointsWithinAPage_IsLeftAlone', () => {
+    // After a "#" the callsign would be part of the place in the page, and
+    // the file's page would never see it.
+    const page = document.createElement('div');
+    page.append(fileRefNode('x', fileRefOf(published)));
+    page.querySelector('a.fileref')?.setAttribute('href', 'file-open-data-2026-12-24.html#get');
+    carryCallsign(page, 'M7TEE');
+    expect(page.querySelector('a.fileref')?.getAttribute('href')).toBe('file-open-data-2026-12-24.html#get');
+  });
+
+  it('FileReference_WhenTheCallsignIsCarriedTwice_NamesItOnce', () => {
+    const page = document.createElement('div');
+    page.append(fileRefNode('x', fileRefOf(published)));
+    carryCallsign(page, 'M7TEE');
+    carryCallsign(page, 'M7TEE');
+    expect(page.querySelector('a.fileref')?.getAttribute('href')).toBe('file-open-data-2026-12-24.html?c=M7TEE');
   });
 
   it('EveryReleaseArchived_ShownAsATag_ReadsApartFromEveryOtherRelease', () => {

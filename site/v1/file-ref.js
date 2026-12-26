@@ -18,6 +18,7 @@
 import { V1_COPY } from './copy.js';
 import { el } from './el.js';
 import { releasePage } from './file-page-name.js';
+import { neutraliseDisallowedScheme } from './safe-url.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -155,8 +156,27 @@ export function fileRefNode(name, ref) {
   // In the files page's own words for the same note. The archive's notes on
   // a file are written for whoever keeps it, and are not shown.
   if (ref.doubt !== null) pop.appendChild(el('span', { class: 'fileref-doubt' }, ref.doubt === 'partial' ? V1_COPY.filesPage.notePartial : V1_COPY.filesPage.noteOmits));
-  pop.appendChild(el('a', { class: 'pop-more', href: ref.page }, c.open));
+  pop.appendChild(el('a', { class: 'pop-more fileref-open', href: ref.page }, c.open));
   about.appendChild(pop);
   wrap.appendChild(about);
   return wrap;
+}
+
+/**
+ * Makes every reference to a file under `root` lead to the file's page for
+ * one callsign, where the page says what the file records for it (see
+ * file-entry.js). Done once over a callsign's finished page, so a reference
+ * drawn anywhere on it is covered without each place passing the callsign
+ * along. A place that draws references again later, after that pass, must
+ * call this on what it drew. A reference whose address already has a query
+ * or points within a page is left as it is.
+ * @param {ParentNode} root
+ * @param {string} callsign  the key the callsign's record is held under
+ */
+export function carryCallsign(root, callsign) {
+  for (const a of root.querySelectorAll('a.fileref, a.fileref-open')) {
+    const href = a.getAttribute('href');
+    if (href === null || href === '' || href.includes('?') || href.includes('#')) continue;
+    a.setAttribute('href', neutraliseDisallowedScheme(`${href}?c=${encodeURIComponent(callsign)}`));
+  }
 }

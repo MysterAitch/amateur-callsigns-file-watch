@@ -1984,6 +1984,29 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     box.dispatchEvent(new Event('change', { bubbles: true }));
   };
 
+  it('Dates_WhenTheRecordKeepingDatesAreShownOrHidden_TheFilesStillLeadToTheirPagesForThisCallsign', () => {
+    // Asking for the record-keeping dates draws the line again. The files on
+    // the new line must carry the callsign as those on the first one did.
+    const ref = { page: 'file-open-data-2026-06-23.html', kind: 'published' as const, title: null, fullTitle: 'Ofcom open data, 2026-06-23', date: '23 Jun 2026', doubt: null };
+    const says = { title: 'Ofcom open data, 2026-06-23', href: '#', vintage: '2026-06-23', nrows: 1, ref };
+    const model = cm({
+      dial: {
+        hasEvents: true, hasBookkeeping: true,
+        events: [{ day: '2018-10-18', label: 'licence issued', kindId: 'licence-issued', state: false, assertedBy: [says] }],
+        bookkeeping: [{ day: '2019-01-01', label: 'record created', assertedBy: [says] }],
+      },
+    });
+    const root = document.createElement('div');
+    renderCallsignSections(root, model, ['event-timeline']);
+    const hrefs = (): (string | null)[] => [...root.querySelectorAll('.dates-line a.fileref, .dates-line a.fileref-open')].map((a) => a.getAttribute('href'));
+    const carried = 'file-open-data-2026-06-23.html?c=M7TEE';
+    expect(hrefs()).toEqual([carried, carried]);
+    setKept(root, true);
+    expect(hrefs()).toEqual([carried, carried, carried, carried]);
+    setKept(root, false);
+    expect(hrefs()).toEqual([carried, carried]);
+  });
+
   it('Dates_WhenALicensingDateAndRecordKeepingDatesAreHeld_KeepsRecordKeepingOffTheLineUntilAskedFor', () => {
     const root = mountDates(keptModel([{ day: '2018-10-18', label: 'licence issued' }], [{ day: '2019-01-01', label: 'record created' }, { day: '2017-03-04', label: 'record last modified' }]));
     expect(root.querySelectorAll('.dates-line')).toHaveLength(1);

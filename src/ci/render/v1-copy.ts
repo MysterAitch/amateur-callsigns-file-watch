@@ -106,6 +106,11 @@ export const V1_COPY = {
     sizeMegabytes: '{n} MB',
     previous: 'Previous: {label}',
     next: 'Next: {label}',
+    entryHeading: 'What this release records for {callsign}',
+    entryLine: '{title}: {says}',
+    entryReading: 'This is how this site reads the release. It is not a line copied from a file.',
+    entryBack: 'Everything held for {callsign}',
+    entryUnchecked: 'What this release records for {callsign} could not be checked.',
   },
 
   home: {

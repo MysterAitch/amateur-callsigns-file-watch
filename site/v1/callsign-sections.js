@@ -27,7 +27,8 @@
 
 import { V1_COPY } from './copy.js';
 import { el } from './el.js';
-import { fileRefFinder, fileRefNode, fileRefOf } from './file-ref.js';
+import { carryCallsign, fileRefFinder, fileRefNode, fileRefOf } from './file-ref.js';
+import { markInWords } from './file-entry.js';
 import { provenanceChip, termCue } from './glossary.js';
 import { citedPublication, publicationName } from './publication-name.js';
 import { neutraliseDisallowedScheme } from './safe-url.js';
@@ -2084,6 +2085,9 @@ function mountEventTimeline(host, model) {
     box.addEventListener('change', () => {
       const next = lineWith(box.checked);
       if (line === null || next === null) return;
+      // The new line's files are drawn afresh, after the pass over the
+      // finished page (see renderCallsignSections) has been and gone.
+      if (model.found) carryCallsign(next, model.key);
       line.replaceWith(next);
       line = next;
     });
@@ -2156,13 +2160,8 @@ function mountFileListing(host, model) {
     return;
   }
   const count = (/** @type {number} */ n) => n.toLocaleString('en-GB');
-  const markers = /** @type {Record<string, string>} */ (c.markers);
   /** @param {string} marker @returns {string} */
-  const says = (marker) => {
-    if (Object.hasOwn(markers, marker)) return markers[marker];
-    if (Object.hasOwn(listing.statuses, marker)) return `${listing.statuses[marker]}.`;
-    return fillTemplate(c.unnamedStatus, { marker });
-  };
+  const says = (marker) => markInWords(marker, listing.statuses);
   const others = listing.held - listing.listed;
 
   surface.appendChild(sectionLabel(others === 0
@@ -2474,4 +2473,7 @@ export function renderCallsignSections(root, model, order = CALLSIGN_SECTION_ORD
     entry.mount(section, model);
     root.appendChild(section);
   }
+  // A file named anywhere on a callsign's page leads to that file's page
+  // for this callsign.
+  if (model.found) carryCallsign(root, model.key);
 }
