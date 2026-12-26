@@ -34,6 +34,7 @@ interface Manifest {
   regionalLetters?: Record<string, { region: string; scope: string }>;
   prefixSeries?: Record<string, { level: string; status: string }>;
   withheldSuffixes?: string[];
+  contestCallsigns?: { updated: string; byStatus: Record<string, string[]> };
 }
 
 interface Record594 {
@@ -130,6 +131,8 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
     expect(manifest.withheldSuffixes?.length).toBe(1466);
     expect(manifest.withheldSuffixes).toContain('CFM');
     expect(manifest.withheldSuffixes).not.toContain('TEE');
+    expect(Object.values(manifest.contestCallsigns?.byStatus ?? {}).flat().length).toBe(520);
+    expect(manifest.contestCallsigns?.updated).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
   it('Manifest_DatasetList_IsVintageOrderedAndAccountsForEveryRow', () => {

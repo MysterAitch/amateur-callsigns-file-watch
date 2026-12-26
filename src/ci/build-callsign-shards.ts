@@ -480,6 +480,42 @@ export function regionalLetterTable(file: string = RSL_TABLE_FILE): Record<strin
   return Object.fromEntries(Object.entries(table).sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
+const CONTEST_TABLE_FILE = path.resolve(import.meta.dirname, '..', '..', 'reference-data', 'rsgb-special-contest-calls.csv');
+const CONTEST_META_FILE = path.resolve(import.meta.dirname, '..', '..', 'reference-data', 'rsgb-special-contest-calls.meta.json');
+
+/**
+ * The special contest callsigns under each status the published table gives,
+ * and the day that table says it was updated, for the lookup page to say of a
+ * contest-shaped callsign what the table lists it as. A status is carried as
+ * the table spells it (it has misspelt one and varied the case of another):
+ * the page shows the table's word, and correcting it here would put words in
+ * the publisher's mouth. Only the code and its status are sent; the callsign
+ * each is issued against stays in the reference file. Refuses a code that is
+ * not a letter G or M, a digit, and a letter; a code given twice; a row with
+ * no status; and a table with no day of update.
+ */
+export function contestCallsignTable(file: string = CONTEST_TABLE_FILE, metaFile: string = CONTEST_META_FILE): { updated: string; byStatus: Record<string, string[]> } {
+  const meta = parseJsonObject(fs.readFileSync(metaFile, 'utf8'), metaFile) as { upstreamUpdated?: { iso?: unknown } };
+  const iso = meta.upstreamUpdated?.iso;
+  const updated = typeof iso === 'string' ? iso : '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(updated)) throw new Error(`contestCallsignTable: ${metaFile} gives no day the table was updated (upstreamUpdated.iso): ${JSON.stringify(updated)}`);
+  const rows = parseCsvCached(file, { columns: true, skip_empty_lines: true }) as Record<string, string>[];
+  const seen = new Set<string>();
+  const byStatus: Record<string, string[]> = {};
+  for (const row of rows) {
+    const code = row.scc_code ?? '';
+    const status = row.status ?? '';
+    if (!/^[GM]\d[A-Z]$/.test(code)) throw new Error(`contestCallsignTable: ${file} has a code that is not G or M, a digit, and a letter: ${JSON.stringify(code)}`);
+    if (seen.has(code)) throw new Error(`contestCallsignTable: ${file} lists the code ${code} twice`);
+    if (status === '') throw new Error(`contestCallsignTable: ${file} gives no status for the code ${code}`);
+    seen.add(code);
+    (byStatus[status] ??= []).push(code);
+  }
+  const sorted: Record<string, string[]> = {};
+  for (const status of Object.keys(byStatus).sort()) sorted[status] = byStatus[status].sort();
+  return { updated, byStatus: sorted };
+}
+
 const SERIES_LEVELS = new Set(['Foundation', 'Intermediate', 'Full']);
 const SERIES_STATUSES = new Set(['currently-issuing', 'formerly-issued']);
 
@@ -701,6 +737,7 @@ export function buildCallsignShards(
     generator: 'src/ci/build-callsign-shards.ts (issue #594)',
     regionalLetters: regionalLetterTable(),
     ...lookupTables(ref),
+    contestCallsigns: contestCallsignTable(),
     counts: { datasets: datasetCount, callsigns: entities.size, shards: shards.size, unkeyableRows },
     legend: { statuses: letters.legend(), markers: MARKERS },
     vocab: { product: productVocab, type: typeVocab, impliedClass: classVocab },
