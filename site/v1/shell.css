@@ -380,6 +380,11 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .dates-day::before{content:"";position:absolute;left:calc(var(--dates-when) + 15px);top:.7em;bottom:-.7em;width:2px;background:var(--ink)}
 .dates-day:last-child::before{display:none}
 .dates-day::after{content:"";position:absolute;left:calc(var(--dates-when) + 11px);top:calc(.7em - 5px);width:10px;height:10px;border-radius:50%;background:var(--ink)}
+/* A day that holds only the date of a file: an open mark and quieter words,
+   so it does not read as something that happened to the licence. */
+.dates-day.seen-only::after{background:var(--bg);border:2px solid var(--ink);box-sizing:border-box}
+.dates-day.seen-only>.when{font-weight:400}
+.dates-event.seen .what{color:var(--muted)}
 .dates-events{list-style:none;margin:0;padding:0}
 .dates-event{padding:0 0 6px}
 .dates-event:last-child{padding-bottom:0}
