@@ -170,11 +170,15 @@ export function fileRefNode(name, ref) {
  * along. A place that draws references again later, after that pass, must
  * call this on what it drew. A reference whose address already has a query
  * or points within a page is left as it is.
+ *
+ * A release's own page uses it too, for its links to the releases either
+ * side, which are not drawn as references: it names them by `links`.
  * @param {ParentNode} root
  * @param {string} callsign  the key the callsign's record is held under
+ * @param {string} [links]   which links lead to a file's page; every reference, unless given
  */
-export function carryCallsign(root, callsign) {
-  for (const a of root.querySelectorAll('a.fileref, a.fileref-open')) {
+export function carryCallsign(root, callsign, links = 'a.fileref, a.fileref-open') {
+  for (const a of root.querySelectorAll(links)) {
     const href = a.getAttribute('href');
     if (href === null || href === '' || href.includes('?') || href.includes('#')) continue;
     a.setAttribute('href', neutraliseDisallowedScheme(`${href}?c=${encodeURIComponent(callsign)}`));

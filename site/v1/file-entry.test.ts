@@ -73,6 +73,9 @@ function stubFetch(): void {
   }));
 }
 
+/** The release the page under test is of: one with a release either side. */
+const served = (): HTMLElement => renderStatic({ kind: 'published', heading: '23 June 2026', date: '2026-06-23', records: 1000, latest: false, note: null, files: 1, originals: [], previous: { page: 'file-open-data-e3.html', label: '2025-05-27' }, next: { page: 'file-open-data-e9.html', label: '2026-09-22' } });
+
 /** The page of one release as it is served, at the given address. */
 async function openPage(address: string): Promise<HTMLElement> {
   const doc = new DOMParser().parseFromString(PAGE, 'text/html');
@@ -80,13 +83,17 @@ async function openPage(address: string): Promise<HTMLElement> {
   document.body.innerHTML = doc.body.innerHTML;
   const wrap = document.querySelector('main .wrap');
   if (wrap === null) throw new Error('file.html has no main .wrap');
-  wrap.replaceChildren(renderStatic({ kind: 'published', heading: '23 June 2026', date: '2026-06-23', records: 1000, latest: false, note: null, files: 1, originals: [], previous: null, next: null }));
+  wrap.replaceChildren(served());
   window.history.replaceState(null, '', address);
   await initFilePage(loadShared);
   const main = document.querySelector('main');
   if (main === null) throw new Error('file.html has no main');
   return main;
 }
+
+/** Where the page's Previous and Next lead, in that order. */
+const steps = (main: Element): (string | null)[] => [...main.querySelectorAll('.file-step a')].map((a) => a.getAttribute('href'));
+const PLAIN_STEPS = ['file-open-data-e3.html', 'file-open-data-e9.html'];
 
 const text = (root: Element, selector: string): string | undefined => root.querySelector(selector)?.textContent;
 const texts = (root: Element, selector: string): string[] => [...root.querySelectorAll(selector)].map((n) => n.textContent);
@@ -158,6 +165,42 @@ describe('the callsign a release page was reached from', { tags: ['ui'] }, () =>
     expect(text(main, '.file-entry-says')).toBe('Not listed.');
   });
 
+  it('FilePage_ReachedForACallsign_ItsPreviousAndNextLeadToThoseReleasesForTheSameCallsign', async () => {
+    const main = await openPage('/file-open-data-e0.html?c=M7TEE');
+    expect(steps(main)).toEqual(['file-open-data-e3.html?c=M7TEE', 'file-open-data-e9.html?c=M7TEE']);
+  });
+
+  it('FilePage_ReachedForACallsignWithASlash_CarriesItSoThatTheNextPageReadsTheSameCallsign', async () => {
+    const main = await openPage(`/file-open-data-e0.html?c=${encodeURIComponent('M/9A2PIZ')}`);
+    expect(steps(main)).toEqual(['file-open-data-e3.html?c=M%2F9A2PIZ', 'file-open-data-e9.html?c=M%2F9A2PIZ']);
+    const carried = new URL(steps(main)[0] ?? '', 'https://example.org/').searchParams.get('c');
+    expect(carried).toBe('M/9A2PIZ');
+  });
+
+  it('FilePage_ReachedWithARegionalFormOfACallsignHeld_CarriesTheCallsignItNamed', async () => {
+    const main = await openPage('/file-open-data-e0.html?c=MW7TEE');
+    expect(steps(main)).toEqual(['file-open-data-e3.html?c=M7TEE', 'file-open-data-e9.html?c=M7TEE']);
+  });
+
+  it('FilePage_ReachedForACallsignNotHeld_StillCarriesItBecauseAnotherReleaseIsAnotherQuestion', async () => {
+    const main = await openPage('/file-open-data-e0.html?c=M7TZZ');
+    expect(steps(main)).toEqual(['file-open-data-e3.html?c=M7TZZ', 'file-open-data-e9.html?c=M7TZZ']);
+  });
+
+  it('FilePage_WhenTheDataCouldNotBeFetched_StillCarriesTheCallsignToTheNeighbours', async () => {
+    failing = ['datasets.json'];
+    const main = await openPage('/file-open-data-e0.html?c=M7TEE');
+    expect(text(main, '.file-entry .note')).toContain('could not be checked');
+    expect(steps(main)).toEqual(['file-open-data-e3.html?c=M7TEE', 'file-open-data-e9.html?c=M7TEE']);
+  });
+
+  it('FilePage_ReachedWithNoCallsignOrOneItCannotUse_LeavesPreviousAndNextAsBuilt', async () => {
+    for (const address of ['/file-open-data-e0.html', '/file-open-data-e0.html?c=', '/file-open-data-e0.html?c=!!', `/file-open-data-e0.html?c=${'M'.repeat(40)}`]) {
+      const main = await openPage(address);
+      expect(steps(main), address).toEqual(PLAIN_STEPS);
+    }
+  });
+
   it('FilePage_WhenReachedByItsAddressWithoutTheExtension_ReadsTheSameRelease', async () => {
     // Some hosts serve file-x.html at /file-x as well.
     const main = await openPage('/file-open-data-e0?c=M7TEE');
@@ -216,11 +259,11 @@ describe('the callsign a release page was reached from', { tags: ['ui'] }, () =>
   });
 
   it('FilePage_WhenReachedWithNoCallsign_IsLeftAsServedAndFetchesNothing', async () => {
-    const served = renderStatic({ kind: 'published', heading: '23 June 2026', date: '2026-06-23', records: 1000, latest: false, note: null, files: 1, originals: [], previous: null, next: null }).outerHTML;
+    const asServed = served().outerHTML;
     const main = await openPage('/file-open-data-e0.html');
     expect(requested).toEqual([]);
     // The header and footer are re-mounted; the content is not touched.
-    expect(main.querySelector('.file-page')?.outerHTML).toBe(served);
+    expect(main.querySelector('.file-page')?.outerHTML).toBe(asServed);
   });
 
   it('FilePage_WhenTheAddressCarriesMarkupInPlaceOfACallsign_ShowsOnlyItsLettersAsText', async () => {
