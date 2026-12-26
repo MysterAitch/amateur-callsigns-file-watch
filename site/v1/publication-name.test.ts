@@ -109,7 +109,7 @@ describe('Publications as the pages name them', { tags: ['ui'] }, () => {
     // right would hide the others being wrong.
     const root = callsignPage();
     const cited = 'Amateur callsigns register (Ofcom FOI disclosure log, March 2025; vintage 2025-03-13)';
-    expect([...root.querySelectorAll('.dates-table .evt-assert li')].map((li) => li.textContent)).toContain(cited);
+    expect([...root.querySelectorAll('.dates-line .evt-assert li')].map((li) => li.textContent)).toContain(cited);
     expect([...root.querySelectorAll('[data-section="event-timeline"] .evt-assert li')].map((li) => li.textContent)).toContain('Number of licences (vintage 2014-01-28), 3 rows');
     expect(root.querySelector('.dial-disagree li')?.textContent).toContain(`the ${cited} states`);
     expect(root.querySelector('.dial-disagree li')?.textContent).toContain('the Number of licences (vintage 2014-01-28) states');

@@ -233,15 +233,16 @@ export const V1_COPY = {
     evidenceLabel: 'the evidence',
     evidenceLead: 'One shared year axis. The event readings are the primary scale, above; the publication sightings are the calibration beneath – how the reading was taken. Highlight one clock to read it alone.',
     eventTimelineLabel: 'Dates',
-    // The dates table: its column headings, the plain name of each kind of
-    // licensing date, and the words for the files that give a date.
+    // The line of dates: the words for the files that give a date, the length
+    // of a break between two dates far apart, and the plain name of each kind
+    // of licensing date. A break gives its length and nothing more: no dates
+    // are held in between, which is not a statement that nothing happened.
     dates: {
-      colWhat: 'What',
-      colDate: 'Date',
-      colFiles: 'Which files say so',
-      oneFile: '1 file',
-      manyFiles: '{count} files',
+      oneFileSays: '1 file says so',
+      manyFilesSay: '{count} files say so',
       noFile: 'No file named',
+      gap: '{years} years',
+      gapAbout: 'about {years} years',
       kinds: {
         'licence-issued': 'Licence issued',
         'licence-original-start': 'Licence first started',

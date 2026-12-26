@@ -365,20 +365,36 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .cs-answer[data-current]{color:var(--ink)}
 /* The currency and "you entered" notes beneath the answer. */
 .cshead .note{margin-top:.75rem}
-/* The dates table: what the date is, the date, and the files that give it.
-   Borrows the files page's plain rows; the list of files opens in its cell. */
-.dates-table{width:100%;border:0;border-collapse:collapse;background:none;font-size:16px;margin:12px 0 0}
-.dates-table thead th{font-family:var(--sans);font-size:14px;font-weight:400;letter-spacing:0;text-transform:none;text-align:left;
-  color:var(--muted);background:none;padding:0 16px 8px 0;border-bottom:1px solid var(--ink)}
-.dates-table tbody th,.dates-table tbody td{font-family:var(--sans);font-size:16px;font-weight:400;text-align:left;vertical-align:top;
-  color:var(--ink);background:none;padding:8px 16px 8px 0;border:0;border-bottom:1px solid var(--line)}
-.dates-table tbody tr:last-child td{border-bottom:1px solid var(--line)}
-.dates-table tbody tr:hover td{background:none}
-.dates-table td.when{white-space:nowrap;font-variant-numeric:tabular-nums}
-.dates-table th:last-child,.dates-table td:last-child{padding-right:0}
-.dates-table .evt-assert>summary{cursor:pointer}
-.dates-table .evt-assert ul{margin:6px 0 0;padding-left:18px;font-size:14px;color:var(--ink-2)}
-.dates-table .dispute-link{font-size:14px;white-space:nowrap}
+/* The line of dates: days down the page, oldest first. The day sits to the
+   left of a rule that runs through every day; what the files date to that
+   day, and the files that say so, sit to its right. The rule is not to
+   scale. Where two days are far apart it breaks, and the break says how
+   long it is. */
+.dates-line{--dates-when:168px;list-style:none;margin:16px 0 20px;padding:0;max-width:760px;font-size:16px}
+.dates-day{position:relative;display:grid;grid-template-columns:var(--dates-when) 1fr;column-gap:32px;padding:0 0 20px}
+.dates-day:last-child{padding-bottom:0}
+.dates-day>.when{margin:0;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600;color:var(--ink)}
+/* The rule: one segment per day, in the gutter between the two columns. It
+   starts at the day's mark, so the first day has nothing above it, and the
+   last day's segment stops at its mark. */
+.dates-day::before{content:"";position:absolute;left:calc(var(--dates-when) + 15px);top:.7em;bottom:-.7em;width:2px;background:var(--ink)}
+.dates-day:last-child::before{display:none}
+.dates-day::after{content:"";position:absolute;left:calc(var(--dates-when) + 11px);top:calc(.7em - 5px);width:10px;height:10px;border-radius:50%;background:var(--ink)}
+.dates-events{list-style:none;margin:0;padding:0}
+.dates-event{padding:0 0 6px}
+.dates-event:last-child{padding-bottom:0}
+.dates-event .files{display:block;font-size:14px;color:var(--muted)}
+.dates-event .evt-assert>summary{cursor:pointer}
+.dates-event .evt-assert ul{margin:6px 0 0;padding-left:18px;font-size:14px;color:var(--ink-2)}
+.dates-event .dispute-link{font-size:14px;white-space:nowrap}
+/* A break: the rule stops above and starts again below, with a dotted run
+   between and the length beside it. */
+.dates-gap{position:relative;padding:6px 0 26px calc(var(--dates-when) + 32px);font-size:14px;color:var(--muted)}
+.dates-gap::before{content:"";position:absolute;left:calc(var(--dates-when) + 15px);top:.2em;bottom:.9em;width:0;border-left:2px dotted var(--muted)}
+/* The day before a break ends at its own mark; the rule does not run on
+   into the break. */
+.dates-day:has(+ .dates-gap)::before{display:none}
+.dates-day:has(+ .dates-gap){padding-bottom:8px}
 .cs-dates .evt-bookkeeping{margin-top:16px}
 /* What was noted about a record: each thing named, then what it means. */
 .noted-list{list-style:none;margin:12px 0 0;padding:0;max-width:760px}
@@ -388,11 +404,15 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .form-text{margin-top:0;color:inherit}
 .form-links{display:block;margin-top:4px}
 .noted-text:empty{display:none}
+/* On a phone the rule moves to the left edge, and the day sits above what
+   is dated to it. */
 @media(max-width:560px){
-  .dates-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  .dates-table tbody tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}
-  .dates-table tbody th,.dates-table tbody td{display:block;padding:0;border:0}
-  .dates-table tbody th{font-weight:600}
+  .dates-day{display:block;padding-left:28px}
+  .dates-day>.when{margin-bottom:2px}
+  .dates-day::before{left:4px}
+  .dates-day::after{left:0}
+  .dates-gap{padding-left:28px}
+  .dates-gap::before{left:4px}
 }
 /* Which files list the callsign: three short columns, kept as a table at
    every width, so the dates may wrap on a phone. */

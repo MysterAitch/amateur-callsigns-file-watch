@@ -1206,7 +1206,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     }));
     expect(root.querySelector('section[data-section="event-timeline"]')).not.toBeNull();
     expect(root.querySelector('section[data-section="anatomy"]')).not.toBeNull();
-    expect(root.querySelector('.dates-table')).not.toBeNull();
+    expect(root.querySelector('.dates-line')).not.toBeNull();
     // The retired year-axis dial is not part of the full set.
     expect(root.querySelector('section[data-section="the-evidence-dial"], .scale')).toBeNull();
   });
@@ -1597,9 +1597,22 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(state?.getAttribute('aria-label')).toBe(title);
   });
 
-  it('Dates_ForARecordWithDatedEvents_IsATableHeadedDatesWithOneRowPerDate', () => {
-    // The section is a plain table: what the date is, the date, and which files
-    // give it. No rail, no axis tag, and no heading that needs decoding.
+  // The dates read down the page as a line of days, oldest first: each day
+  // once, then what the files date to it and which files say so.
+  const days = (root: ParentNode): Element[] => [...root.querySelectorAll('.dates-line > .dates-day')];
+  const whens = (root: ParentNode): (string | null | undefined)[] => days(root).map((d) => d.querySelector(':scope > .when')?.textContent);
+  const entries = (root: ParentNode): Element[] => [...root.querySelectorAll('.dates-line .dates-event')];
+  const whats = (root: ParentNode): (string | null | undefined)[] => entries(root).map((e) => e.querySelector('.what')?.textContent);
+  const gaps = (root: ParentNode): (string | null)[] => [...root.querySelectorAll('.dates-line > .dates-gap')].map((g) => g.textContent);
+  const lineOf = (events: { day: string, label: string, kindId?: string }[]): HTMLElement => {
+    const root = document.createElement('div');
+    CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, cm({ dial: { hasEvents: true, events: events.map((e) => ({ ...e, state: false, assertedBy: [] })) } }));
+    return root;
+  };
+
+  it('Dates_ForARecordWithDatedEvents_IsALineOfDaysHeadedDatesWithOneEntryPerDate', () => {
+    // The section is a list in date order: the day, what the date is, and which
+    // files give it. No table, no axis tag, and no heading that needs decoding.
     const root = document.createElement('div');
     const asserted = [{ title: 'Ofcom register snapshot', href: '#', vintage: '2026-06-23', nrows: 1 }];
     const model = cm({
@@ -1613,13 +1626,15 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     });
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, model);
     expect(root.querySelector('h2')?.textContent).toBe('Dates');
-    expect([...root.querySelectorAll('.dates-table thead th')].map((th) => th.textContent)).toEqual(['What', 'Date', 'Which files say so']);
-    // The first heading is there for a screen reader and is not drawn.
-    expect(root.querySelector('.dates-table thead th')?.firstElementChild?.classList.contains('visually-hidden')).toBe(true);
-    const rows = [...root.querySelectorAll('.dates-table tbody tr')];
-    expect(rows.map((r) => r.querySelector('th')?.textContent)).toEqual(['Licence issued', 'Licence cancelled']);
-    expect(rows.map((r) => r.querySelector('td.when')?.textContent)).toEqual(['18 October 2018', '2 March 2021']);
-    expect(rows.map((r) => r.querySelector('.evt-assert summary')?.textContent)).toEqual(['1 file', '2 files']);
+    expect(root.querySelector('.dates-line')?.tagName).toBe('OL');
+    expect(root.querySelector('table')).toBeNull();
+    expect(whens(root)).toEqual(['18 October 2018', '2 March 2021']);
+    expect(whats(root)).toEqual(['Licence issued', 'Licence cancelled']);
+    // With no column heading to say what the files are doing there, each
+    // fold says it itself.
+    expect(entries(root).map((e) => e.querySelector('.evt-assert summary')?.textContent)).toEqual(['1 file says so', '2 files say so']);
+    // Under five years apart: the line runs unbroken.
+    expect(gaps(root)).toEqual([]);
     expect(root.querySelector('.timeline')).toBeNull();
     expect(root.textContent).not.toContain('event-time');
     expect(root.textContent).not.toContain('what happened');
@@ -1628,13 +1643,47 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
   it('Dates_ForAnEventKindWithNoPlainName_KeepsTheNameTheDataGivesIt', () => {
     const root = document.createElement('div');
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, cm({ dial: { hasEvents: true, events: [{ day: '2024-10-01', label: 'attribute addendum', kindId: 'not-a-known-kind', state: false, assertedBy: [] }] } }));
-    expect(root.querySelector('.dates-table tbody tr th')?.textContent).toBe('attribute addendum');
+    expect(whats(root)).toEqual(['attribute addendum']);
+  });
+
+  // A substantial gap breaks the line and says how long it is. Known answers,
+  // decided before the first run: whole years between the two dates, and a
+  // break at five or more. 1 January 2000 to 31 December 2004 is four whole
+  // years; to 1 January 2005 is five; to 2 March 2023 is twenty-three.
+  it('Dates_WhenTwoDatesAreFiveOrMoreYearsApart_BreaksTheLineAndSaysHowLong', () => {
+    const issued = { day: '2000-01-01', label: 'licence issued', kindId: 'licence-issued' };
+    const cancelled = (day: string) => ({ day, label: 'licence cancelled', kindId: 'licence-cancelled' });
+    expect(gaps(lineOf([issued, cancelled('2004-12-31')]))).toEqual([]);
+    expect(gaps(lineOf([issued, cancelled('2005-01-01')]))).toEqual(['5 years']);
+    expect(gaps(lineOf([issued, cancelled('2023-03-02')]))).toEqual(['23 years']);
+    // The break sits between the two days it separates, and only there.
+    const root = lineOf([issued, cancelled('2001-06-01'), { day: '2023-03-02', label: 'licence issued', kindId: 'licence-issued' }]);
+    expect([...(root.querySelector('.dates-line')?.children ?? [])].map((li) => li.className)).toEqual(['dates-day', 'dates-day', 'dates-gap', 'dates-day']);
+    expect(gaps(root)).toEqual(['21 years']);
+  });
+
+  it('Dates_WhenADateIsOnlyAYearOrAMonth_SaysTheGapIsApproximate', () => {
+    // A year alone could be any day in it, so the length is not exact: it is
+    // counted on what both dates share, and said to be about that.
+    const start = (day: string) => ({ day, label: 'licence issued', kindId: 'licence-issued' });
+    const end = (day: string) => ({ day, label: 'licence cancelled', kindId: 'licence-cancelled' });
+    expect(gaps(lineOf([start('1964'), end('1990-06-30')]))).toEqual(['about 26 years']);
+    expect(gaps(lineOf([start('1964-08'), end('1990-06-30')]))).toEqual(['about 25 years']);
+    expect(gaps(lineOf([start('1964-08'), end('1969-07')]))).toEqual([]);
+    expect(gaps(lineOf([start('1964-08'), end('1969-08')]))).toEqual(['about 5 years']);
+  });
+
+  it('Dates_WhenAValueIsNotADate_DrawsNoGapBesideIt', () => {
+    // Nothing can be counted from a value that is not a date.
+    const root = lineOf([{ day: '1964-05-01', label: 'licence issued', kindId: 'licence-issued' }, { day: 'unknown', label: 'licence cancelled', kindId: 'licence-cancelled' }, { day: '2018-13-45', label: 'licence cancelled', kindId: 'licence-cancelled' }]);
+    expect(gaps(root)).toEqual([]);
+    expect(whens(root)).toEqual(['1 May 1964', '2018-13-45', 'unknown']);
   });
 
   it('Dates_ForAnEventNoFileIsNamedFor_SaysSoRatherThanLeavingTheCellEmpty', () => {
     const root = document.createElement('div');
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, cm({ dial: { hasEvents: true, events: [{ day: '2018-10-18', label: 'licence issued', kindId: 'licence-issued', state: false, assertedBy: [] }] } }));
-    const cell = root.querySelector('.dates-table tbody tr td.files');
+    const cell = root.querySelector('.dates-line .dates-event .files');
     expect(cell?.textContent).toBe('No file named');
     expect(cell?.querySelector('details')).toBeNull();
   });
@@ -1644,14 +1693,14 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     // section says it once beneath the table - and only where a start date is shown.
     const withStart = document.createElement('div');
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(withStart, cm({ dial: { hasEvents: true, events: [{ day: '2018-10-18', label: 'licence original start — the earliest surviving in the asserting vintage', kindId: 'licence-original-start', state: false, assertedBy: [] }] } }));
-    expect(withStart.querySelector('.dates-table tbody tr th')?.textContent).toBe('Licence first started');
+    expect(whats(withStart)).toEqual(['Licence first started']);
     expect(withStart.querySelector('.dates-caveat')?.textContent).toContain('earliest');
     const without = document.createElement('div');
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(without, cm({ dial: { hasEvents: true, events: [{ day: '2018-10-18', label: 'licence issued', kindId: 'licence-issued', state: false, assertedBy: [] }] } }));
     expect(without.querySelector('.dates-caveat')).toBeNull();
   });
 
-  it('Dates_WhenMultipleEventsShareADay_ListsEachOnItsOwnRowWithTheDate', () => {
+  it('Dates_WhenMultipleEventsShareADay_SaysTheDayOnceAndListsEachBeneathIt', () => {
     const root = document.createElement('div');
     const model = cm({
       dial: {
@@ -1664,9 +1713,9 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
       },
     });
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, model);
-    const rows = [...root.querySelectorAll('.dates-table tbody tr')];
-    expect(rows.map((r) => r.querySelector('td.when')?.textContent)).toEqual(['18 October 2018', '18 October 2018', '18 October 2018']);
-    expect(rows.map((r) => r.querySelector('th')?.textContent)).toEqual(['licence issued', 'licence-version start', 'callsign first recorded']);
+    expect(whens(root)).toEqual(['18 October 2018']);
+    expect(whats(root)).toEqual(['licence issued', 'licence-version start', 'callsign first recorded']);
+    expect(days(root)[0]?.querySelectorAll('.dates-event')).toHaveLength(3);
   });
 
   it('Dates_WhenRecordHasAStatus_HasNoRowForIt', () => {
@@ -1679,7 +1728,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
       dial: { hasEvents: true, events: [{ day: '2018-10-18', label: 'licence issued', state: false, assertedBy: [] }], sightings: [{ vintage: '2026-06-23' }] },
     });
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, model);
-    expect(root.querySelectorAll('.dates-table tbody tr')).toHaveLength(1);
+    expect(entries(root)).toHaveLength(1);
     expect(root.textContent).not.toContain('Allocated');
     expect(root.textContent).not.toContain('current state');
     expect(root.textContent).not.toContain('23 June 2026');
@@ -1702,8 +1751,10 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
         }],
       },
     }));
-    const links = [...root.querySelectorAll('.dates-table a.dispute-link')];
+    const links = [...root.querySelectorAll('.dates-line a.dispute-link')];
     expect(links.length).toBeGreaterThan(0);
+    // The two claims are 27 years apart, and the line says so between them.
+    expect(gaps(root)).toEqual(['27 years']);
     for (const a of links) {
       const target = root.querySelector(a.getAttribute('href') ?? '#none');
       expect(target).not.toBeNull();
@@ -1733,13 +1784,13 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
       },
     });
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, model);
-    expect([...root.querySelectorAll('.dates-table tbody td.when')].map((c) => c.textContent)).toEqual(['18 October 2018', 'May 2019', '2 March 2021']);
+    expect(whens(root)).toEqual(['18 October 2018', 'May 2019', '2 March 2021']);
   });
 
   it('Dates_GivenADateThatIsNotAYearMonthOrDay_ShowsItAsGivenRatherThanGuessing', () => {
     const root = document.createElement('div');
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, cm({ dial: { hasEvents: true, events: [{ day: '2018-13-45', label: 'licence issued', kindId: 'licence-issued', state: false, assertedBy: [] }, { day: 'unknown', label: 'licence cancelled', kindId: 'licence-cancelled', state: false, assertedBy: [] }] } }));
-    expect([...root.querySelectorAll('.dates-table tbody td.when')].map((c) => c.textContent)).toEqual(['2018-13-45', 'unknown']);
+    expect(whens(root)).toEqual(['2018-13-45', 'unknown']);
   });
 
   // The warning that start dates before 1977 are unreliable was carried only
@@ -1773,7 +1824,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(datesFor('12345678', 'licence-original-start').querySelector('.dates-pre1977')).toBeNull();
   });
 
-  it('Dates_WhenBookkeepingOnlyRecord_OpensTheRecordKeepingDatesAndHasNoOtherTable', () => {
+  it('Dates_WhenBookkeepingOnlyRecord_OpensTheRecordKeepingDatesAndHasNoOtherLine', () => {
     const root = document.createElement('div');
     const model = cm({
       latest: { statuses: ['Allocated'], products: [], types: [], dataset: { title: 'Ofcom register snapshot', vintage: '2026-06-23', href: '#' } },
@@ -1786,10 +1837,12 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, model);
     const fold = root.querySelector('details.evt-bookkeeping');
     expect(fold?.hasAttribute('open')).toBe(true);
-    expect(root.querySelectorAll('.dates-table')).toHaveLength(1);
+    expect(root.querySelectorAll('.dates-line')).toHaveLength(1);
+    expect(root.querySelector('table')).toBeNull();
     // The sentence saying these are the only dates held was under the dial.
     expect(root.textContent).toContain('The only dated evidence held for this callsign is record-bookkeeping');
-    expect(fold?.querySelector('.dates-table tbody td.when')?.textContent).toBe('1 January 2019');
+    expect(fold?.querySelector('.dates-line .when')?.textContent).toBe('1 January 2019');
+    expect(fold?.querySelector('.dates-line .what')?.textContent).toBe('record created');
     // With a licensing date held as well, the same dates stay folded.
     const both = document.createElement('div');
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(both, cm({
@@ -1800,10 +1853,23 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
       },
     }));
     expect(both.querySelector('details.evt-bookkeeping')?.hasAttribute('open')).toBe(false);
-    expect(both.querySelectorAll('.dates-table')).toHaveLength(2);
+    expect(both.querySelectorAll('.dates-line')).toHaveLength(2);
   });
 
-  it('Dates_WhenSightingsOnlyRecordHasStatus_SaysNoDatedEvidenceIsHeldAndDrawsNoTable', () => {
+  it('Dates_WhenRecordKeepingDatesAreOutOfOrderAndFarApart_ListsThemOldestFirstWithTheGapSaid', () => {
+    const root = document.createElement('div');
+    CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, cm({
+      dial: {
+        hasEvents: false, hasBookkeeping: true,
+        bookkeeping: [{ day: '2017-11-29', label: 'record last modified', assertedBy: [] }, { day: '2001-02-03', label: 'record created', assertedBy: [] }],
+      },
+    }));
+    expect(whens(root)).toEqual(['3 February 2001', '29 November 2017']);
+    expect(whats(root)).toEqual(['record created', 'record last modified']);
+    expect(gaps(root)).toEqual(['16 years']);
+  });
+
+  it('Dates_WhenSightingsOnlyRecordHasStatus_SaysNoDatedEvidenceIsHeldAndDrawsNoLine', () => {
     const root = document.createElement('div');
     const model = cm({
       latest: { statuses: ['Allocated'], products: [], types: [], dataset: { title: 'Ofcom register snapshot', vintage: '2026-06-23', href: '#' } },
@@ -1811,7 +1877,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     });
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, model);
     expect(root.textContent).toContain('No dated event-time evidence is held');
-    expect(root.querySelector('.dates-table')).toBeNull();
+    expect(root.querySelector('.dates-line')).toBeNull();
   });
 
   it('EvidenceDial_StateTerminus_CarriesAssertionProvenanceInItsTitle', () => {
@@ -1836,8 +1902,8 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
       },
     });
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, model);
-    const fold = root.querySelector('.dates-table .evt-assert');
-    expect(fold?.querySelector('summary')?.textContent).toBe('1 file');
+    const fold = root.querySelector('.dates-line .evt-assert');
+    expect(fold?.querySelector('summary')?.textContent).toBe('1 file says so');
     expect(fold?.textContent).toContain('Ofcom register snapshot');
   });
 
@@ -1889,17 +1955,17 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
       },
     });
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, model);
-    const events = [...root.querySelectorAll('.dates-table tbody tr')];
+    const events = entries(root);
     expect(events).toHaveLength(2);
     expect(events[0].querySelector('.evt-assert')).not.toBeNull();
     expect(events[1].querySelector('.evt-assert')).not.toBeNull();
   });
 
-  it('Dates_WhenOriginTripleCoincides_ListsTheThreeRowsAndSaysTheyCoincide', () => {
+  it('Dates_WhenOriginTripleCoincides_ListsTheThreeUnderOneDayAndSaysTheyCoincide', () => {
     // The 87.6k agreeing-origin case: issued + original-start + version-start all
-    // on one day, no held vintage disagreeing. Three plain rows with the same
-    // date, each with its own files, and one sentence beneath in record-scoped
-    // no-verdict wording.
+    // on one day, no held vintage disagreeing. The day once, three plain
+    // entries beneath it, each with its own files, and one sentence beneath in
+    // record-scoped no-verdict wording.
     const root = document.createElement('div');
     const asserted = [{ title: 'Ofcom register snapshot', href: '#', vintage: '2026-06-23', nrows: 1 }];
     const model = cm({
@@ -1913,14 +1979,13 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
       },
     });
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, model);
-    const rows = [...root.querySelectorAll('.dates-table tbody tr')];
-    expect(rows.map((r) => r.querySelector('th')?.textContent)).toEqual(['Licence issued', 'Licence first started', 'This version of the licence started']);
-    expect(rows.map((r) => r.querySelector('td.when')?.textContent)).toEqual(['18 October 2018', '18 October 2018', '18 October 2018']);
+    expect(whats(root)).toEqual(['Licence issued', 'Licence first started', 'This version of the licence started']);
+    expect(whens(root)).toEqual(['18 October 2018']);
     // Record-scoped coincidence wording, no verdict words.
     expect(root.querySelector('.dates-coincide')?.textContent).toContain('coincide');
     expect(root.textContent ?? '').not.toContain('this is one event');
     expect(root.textContent ?? '').not.toContain('= issuance');
-    expect(root.querySelectorAll('.dates-table tbody tr .evt-assert')).toHaveLength(3);
+    expect(root.querySelectorAll('.dates-line .dates-event .evt-assert')).toHaveLength(3);
   });
 
   it('Dates_WhenOriginKindsDisagreeAcrossVintages_SaysNothingOfCoincidenceAndShowsEveryCampsRow', () => {
@@ -1948,13 +2013,15 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     };
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, cm({ dial }));
     expect(root.querySelector('.dates-coincide')).toBeNull();
-    // Four rows: the competing 1991-07-26 camp, then the three dated 2018-10-18.
-    const days = [...root.querySelectorAll('.dates-table tbody tr td.when')].map((c) => c.textContent);
-    expect(days).toEqual(['26 July 1991', '18 October 2018', '18 October 2018', '18 October 2018']);
+    // Two days: the competing 1991-07-26 camp alone, then the three dated
+    // 2018-10-18, with the 27 years between them said.
+    expect(whens(root)).toEqual(['26 July 1991', '18 October 2018']);
+    expect(days(root).map((d) => d.querySelectorAll('.dates-event').length)).toEqual([1, 3]);
+    expect(gaps(root)).toEqual(['27 years']);
     // Both the added camp and the earliest-surviving value read as disputed and
-    // link to the narrative — two disputed rows in all.
-    expect(root.querySelectorAll('.dates-table tr.disputed')).toHaveLength(2);
-    expect(root.querySelector('.dates-table tr.disputed .dispute-link')?.getAttribute('href')).toBe('#record-disagreements');
+    // link to the narrative — two disputed entries in all.
+    expect(root.querySelectorAll('.dates-line .dates-event.disputed')).toHaveLength(2);
+    expect(root.querySelector('.dates-line .dates-event.disputed .dispute-link')?.getAttribute('href')).toBe('#record-disagreements');
     // Dial: the disagreement surfaces remain intact (both camps kept, #467).
     const dialRoot = document.createElement('div');
     RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(dialRoot, cm({ dial }));
@@ -2579,11 +2646,11 @@ describe('v1 dial/rail round-2 collision treatments (ui, issue #921)', { tags: [
 
     const railRoot = document.createElement('div');
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(railRoot, cm({ dial: { hasEvents: true, events: codated } }));
-    // The table draws no tint, so it carries no tint key: its rows are told
+    // The line draws no tint, so it carries no tint key: its entries are told
     // apart by name alone.
-    expect(railRoot.querySelectorAll('.dates-table [data-kind]')).toHaveLength(0);
+    expect(railRoot.querySelectorAll('.dates-line [data-kind]')).toHaveLength(0);
     expect(dialRoot.textContent ?? '').toContain('licence issued');
-    expect([...railRoot.querySelectorAll('.dates-table tbody th')].map((th) => th.textContent)).toEqual(['Licence issued', 'Licence cancelled']);
+    expect([...railRoot.querySelectorAll('.dates-line .dates-event .what')].map((w) => w.textContent)).toEqual(['Licence issued', 'Licence cancelled']);
   });
 
   const g8nnz = () => ({
@@ -2678,7 +2745,7 @@ describe('v1 dial/rail round-2 collision treatments (ui, issue #921)', { tags: [
   it('Dates_WithinKindDisagreement_HasARowPerCamp', () => {
     const root = document.createElement('div');
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, cm({ dial: g8nnz() }));
-    expect(root.querySelectorAll('.dates-table tr.disputed')).toHaveLength(2);
+    expect(root.querySelectorAll('.dates-line .dates-event.disputed')).toHaveLength(2);
   });
 
   it('EvidenceDial_HeavyDisagreement_RendersEveryCampGrowsThePanelAndNudges', () => {

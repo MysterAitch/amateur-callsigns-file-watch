@@ -1836,66 +1836,108 @@ function assertedByFold(assertedBy, summary) {
   return details;
 }
 
-// The cell naming the files that give a date: their count, with the list one
-// click away. A date no file is named for says so rather than showing a gap.
+// The files that give a date: their count, with the list one click away. A
+// date no file is named for says so rather than showing nothing.
 /** @param {AssertedBy[]} assertedBy @returns {HTMLElement} */
-function filesCell(assertedBy) {
+function filesOfDate(assertedBy) {
   const c = V1_COPY.callsign.dates;
-  const td = el('td', { class: 'files' });
+  const files = el('span', { class: 'files' });
   const n = assertedBy.length;
-  if (n === 0) td.append(c.noFile);
-  else td.appendChild(assertedByFold(assertedBy, n === 1 ? c.oneFile : fillTemplate(c.manyFiles, { count: String(n) })));
-  return td;
+  if (n === 0) files.append(c.noFile);
+  else files.appendChild(assertedByFold(assertedBy, n === 1 ? c.oneFileSays : fillTemplate(c.manyFilesSay, { count: String(n) })));
+  return files;
 }
 
-// One row of a dates table: what the date is, the date, and which files give it.
-/** @param {string} what @param {string} day @param {AssertedBy[]} assertedBy @param {string | null} [cls] @returns {HTMLElement} */
-function dateRow(what, day, assertedBy, cls = null) {
-  const tr = el('tr', { class: cls });
-  const th = el('th', null, what);
-  th.setAttribute('scope', 'row');
-  tr.appendChild(th);
-  tr.appendChild(el('td', { class: 'when' }, dayInWords(day)));
-  tr.appendChild(filesCell(assertedBy));
-  return tr;
+// Two dates no closer than this many whole years get a break in the line
+// between them. Measured over four of the lookup files (December 2026): gaps
+// of one to five years are the ordinary rhythm of a record, on most
+// callsigns; gaps of five years and more are a separate group, almost all on
+// callsigns first licensed decades ago. A break at every ordinary gap would
+// mark nothing.
+const SUBSTANTIAL_GAP_YEARS = 5;
+
+/**
+ * The whole years from one date to a later one, each a year, a year and
+ * month, or a full day. Where either is not a full day the count is made on
+ * what both share (years, or years and months) and is not exact. Null where
+ * either value is not a date, or the second is not later.
+ * @param {string} earlier
+ * @param {string} later
+ * @returns {{ years: number, exact: boolean } | null}
+ */
+export function wholeYearsBetween(earlier, later) {
+  /** @param {string} day */
+  const parts = (day) => {
+    const m = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(day);
+    if (m === null) return null;
+    const month = m[2] === undefined ? null : Number(m[2]);
+    const date = m[3] === undefined ? null : Number(m[3]);
+    if ((month !== null && (month < 1 || month > 12)) || (date !== null && (date < 1 || date > 31))) return null;
+    return { year: Number(m[1]), month, date };
+  };
+  const a = parts(earlier);
+  const b = parts(later);
+  if (a === null || b === null) return null;
+  let years = b.year - a.year;
+  const exact = a.date !== null && b.date !== null;
+  if (a.month !== null && b.month !== null) {
+    const beforeAnniversary = b.month < a.month || (b.month === a.month && a.date !== null && b.date !== null && b.date < a.date);
+    if (beforeAnniversary) years -= 1;
+  }
+  return years < 0 ? null : { years, exact };
 }
 
-// A dates table with its three column headings and no rows yet.
-/** @returns {{ table: HTMLElement, body: HTMLElement }} */
-function datesTable() {
+/**
+ * @typedef {object} DatedEntry  one thing the files date, for the line of dates
+ * @property {string} day
+ * @property {string} what
+ * @property {AssertedBy[]} assertedBy
+ * @property {boolean} [disputed]  the held files disagree about this date
+ */
+
+// The dates as a line down the page, oldest first: each day once, with what
+// the files date to it beneath, and a break wherever two neighbouring days
+// are a substantial time apart. The break states the length and nothing
+// else: the files give no dates in between, which is not to say nothing
+// happened.
+/** @param {DatedEntry[]} entries  in date order @returns {HTMLElement} */
+function datesLine(entries) {
   const c = V1_COPY.callsign.dates;
-  const table = el('table', { class: 'dates-table' });
-  const headRow = el('tr');
-  // The first column needs no drawn heading - each row names itself - but a
-  // screen reader still announces one.
-  const what = el('th', null, el('span', { class: 'visually-hidden' }, c.colWhat));
-  what.setAttribute('scope', 'col');
-  headRow.appendChild(what);
-  for (const heading of [c.colDate, c.colFiles]) {
-    const th = el('th', null, heading);
-    th.setAttribute('scope', 'col');
-    headRow.appendChild(th);
+  const line = el('ol', { class: 'dates-line' });
+  /** @type {string | null} */
+  let previous = null;
+  for (const group of groupEventsByDay(entries)) {
+    const gap = previous === null ? null : wholeYearsBetween(previous, group.day);
+    if (gap !== null && gap.years >= SUBSTANTIAL_GAP_YEARS) {
+      line.appendChild(el('li', { class: 'dates-gap' }, fillTemplate(gap.exact ? c.gap : c.gapAbout, { years: String(gap.years) })));
+    }
+    previous = group.day;
+    const day = el('li', { class: 'dates-day' });
+    day.appendChild(el('p', { class: 'when' }, dayInWords(group.day)));
+    const list = el('ul', { class: 'dates-events' });
+    for (const entry of group.events) {
+      const item = el('li', { class: entry.disputed === true ? 'dates-event disputed' : 'dates-event' });
+      item.appendChild(el('span', { class: 'what' }, entry.what));
+      if (entry.disputed === true) {
+        item.append(' ');
+        item.appendChild(link(`#${DISAGREEMENT_ANCHOR_ID}`, V1_COPY.callsign.dial.disputeLink, 'dispute-link'));
+      }
+      item.appendChild(filesOfDate(entry.assertedBy));
+      list.appendChild(item);
+    }
+    day.appendChild(list);
+    line.appendChild(day);
   }
-  table.appendChild(el('thead', null, headRow));
-  const body = el('tbody');
-  table.appendChild(body);
-  return { table, body };
+  return line;
 }
 
-// One licensing event as a row, under its plain name where the kind has one
-// and the data's own name where it has not. A date the held files disagree
-// about links to the section that sets the disagreement out.
-/** @param {DialEvent} ev @returns {HTMLElement} */
-function eventRow(ev) {
+// One licensing event for the line, under its plain name where the kind has
+// one and the data's own name where it has not.
+/** @param {DialEvent} ev @returns {DatedEntry} */
+function eventEntry(ev) {
   const names = /** @type {Record<string, string>} */ (V1_COPY.callsign.dates.kinds);
-  const name = ev.kindId !== undefined && Object.hasOwn(names, ev.kindId) ? names[ev.kindId] : ev.label;
-  const tr = dateRow(name, ev.day, ev.assertedBy, ev.disputed === true ? 'disputed' : null);
-  if (ev.disputed === true) {
-    const th = /** @type {HTMLElement} */ (tr.firstElementChild);
-    th.append(' ');
-    th.appendChild(link(`#${DISAGREEMENT_ANCHOR_ID}`, V1_COPY.callsign.dial.disputeLink, 'dispute-link'));
-  }
-  return tr;
+  const what = ev.kindId !== undefined && Object.hasOwn(names, ev.kindId) ? names[ev.kindId] : ev.label;
+  return { day: ev.day, what, assertedBy: ev.assertedBy, disputed: ev.disputed === true };
 }
 
 // The link-out to the deeper event-time surfaces (issue #932): the same
@@ -1931,12 +1973,8 @@ function mountEventTimeline(host, model) {
   // The status has no row here. Its date is the date of the file that gives
   // it, and beside a status in a table of dates that read as the day the
   // callsign was allocated. The status and its file are stated at the top of
-  // the page; this table holds only dates the files give for events.
-  if (hasEvents) {
-    const { table, body } = datesTable();
-    for (const ev of events) body.appendChild(eventRow(ev));
-    surface.appendChild(table);
-  }
+  // the page; this line holds only dates the files give for events.
+  if (hasEvents) surface.appendChild(datesLine(events.map(eventEntry)));
 
   // The plain row names leave out a caveat the data's own names carry, so it
   // is said once here, and only where a start date is shown.
@@ -1980,9 +2018,8 @@ function mountEventTimeline(host, model) {
     if (!hasEvents) details.setAttribute('open', '');
     const n = model.dial.bookkeeping.length;
     details.appendChild(el('summary', null, fillTemplate(n === 1 ? c.bookkeepingOne : c.bookkeepingMany, { count: String(n) })));
-    const { table, body } = datesTable();
-    for (const bk of model.dial.bookkeeping) body.appendChild(dateRow(bk.label, bk.day, bk.assertedBy));
-    details.appendChild(table);
+    const kept = model.dial.bookkeeping.map((bk) => ({ day: bk.day, what: bk.label, assertedBy: bk.assertedBy }));
+    details.appendChild(datesLine(kept.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))));
     surface.appendChild(details);
   }
 
