@@ -238,6 +238,14 @@ export const V1_COPY = {
       lead: 'Each is something seen when the files were read, and is shown as found. None is a judgement about the callsign or its holder.',
     },
     anatomyLabel: 'anatomy',
+    anatomyFromText: 'These are the parts of {key}, read from its text alone. That says what its characters are; it says nothing about whether it was ever issued.',
+    regionalLetter: {
+      all: '{letter} is the regional letter for {region}.',
+      club: '{letter} is the regional letter for {region}, for club callsigns under a Full licence.',
+      unlisted: '{letter} is not a regional letter in our table.',
+      plainName: 'Second letter',
+      unknown: 'The letter between the country letter and the digit.',
+    },
     // The link-out from the terse per-callsign anatomy grid to the full
     // structure-reference page (issue #931): the grid answers "what are this
     // callsign's parts", the page answers "what the parts mean, sourced".
@@ -325,6 +333,7 @@ export const V1_COPY = {
       sameKeyRows: 'The register snapshot dated {vintage} has more than one row that cleans to this callsign: {rows}. Each row is shown as published.',
     },
     viaRenderingNote: '“{cleaned}” is a regional rendering; the register stores the core record {key} – the Regional Secondary Locator travels separately.',
+    viaUnlistedLetterNote: 'Shown is the record for {key}, which is “{cleaned}” without its second letter. {meaning}',
     currency: {
       recordedIn: 'Status as recorded in {publication}.',
       recordedInNewest: 'Status as recorded in {publication}, the newest register snapshot held.',

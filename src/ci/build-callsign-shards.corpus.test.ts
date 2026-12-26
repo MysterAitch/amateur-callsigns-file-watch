@@ -31,6 +31,7 @@ interface Manifest {
   vocab: { product: string[]; type: string[]; impliedClass: string[] };
   shards: string[];
   datasets: ShardDataset[];
+  regionalLetters?: Record<string, { region: string; scope: string }>;
 }
 
 interface Record594 {
@@ -106,6 +107,17 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
     let total = 0;
     for (const records of shardRecords.values()) total += Object.keys(records).length;
     expect(total).toBe(expected.size);
+  });
+
+  it('Manifest_AsBuilt_CarriesTheRegionalLetterTableTheLookupPageReads', () => {
+    // The lookup page names a callsign's second letter from this table and,
+    // without it, falls back to saying nothing of regions - so a build that
+    // stopped sending it would not fail anywhere a reader or a page test
+    // could see. This is the check that it is sent.
+    const table = manifest.regionalLetters ?? {};
+    expect(Object.keys(table).join('')).toBe('CDEHIJMNPSTUWX');
+    expect(table.W).toEqual({ region: 'Wales', scope: 'all' });
+    expect(table.X).toEqual({ region: 'England', scope: 'full-club-only' });
   });
 
   it('Manifest_DatasetList_IsVintageOrderedAndAccountsForEveryRow', () => {

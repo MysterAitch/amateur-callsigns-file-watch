@@ -292,6 +292,21 @@ export const V1_COPY = {
       lead: 'Each is something seen when the files were read, and is shown as found. None is a judgement about the callsign or its holder.',
     },
     anatomyLabel: 'anatomy',
+    // Above the parts of a callsign with no record: where the parts come from,
+    // and the one thing they must not be taken to show.
+    anatomyFromText: 'These are the parts of {key}, read from its text alone. That says what its characters are; it says nothing about whether it was ever issued.',
+    // What the letter between the country letter and the digit means, by the
+    // table of regional letters. A letter the table does not list is said to
+    // be unlisted and is given no place.
+    regionalLetter: {
+      all: '{letter} is the regional letter for {region}.',
+      club: '{letter} is the regional letter for {region}, for club callsigns under a Full licence.',
+      unlisted: '{letter} is not a regional letter in our table.',
+      // The part's name, and its meaning, where the letter cannot be called
+      // regional: it is unlisted, or the data carries no table to ask.
+      plainName: 'Second letter',
+      unknown: 'The letter between the country letter and the digit.',
+    },
     // The link-out from the terse per-callsign anatomy grid to the full
     // structure-reference page (issue #931): the grid answers "what are this
     // callsign's parts", the page answers "what the parts mean, sourced".
@@ -432,6 +447,9 @@ export const V1_COPY = {
     // The regional-rendering note: a looked-up form resolved to the register's
     // core record. {cleaned} is the typed form; {key} the stored core.
     viaRenderingNote: '“{cleaned}” is a regional rendering; the register stores the core record {key} – the Regional Secondary Locator travels separately.',
+    // The same note where the typed letter is not one the table lists: the
+    // record shown is still named, and the form is not called regional.
+    viaUnlistedLetterNote: 'Shown is the record for {key}, which is “{cleaned}” without its second letter. {meaning}',
     // Which register snapshot a callsign's latest status row came from, and
     // whether the callsign is in the newest register snapshot held (the one the
     // site names, see StatusCurrency in callsign-sections.js). {publication} is

@@ -450,6 +450,37 @@ export function partitionShards(sortedKeys: readonly string[], threshold: number
 }
 
 // ---------------------------------------------------------------------------
+// The regional letters, for the lookup page.
+
+const RSL_TABLE_FILE = path.resolve(import.meta.dirname, '..', '..', 'reference-data', 'rsl.csv');
+
+/**
+ * Each regional letter's place and who uses it, as reference-data/rsl.csv has
+ * them. Sent in the manifest, which the lookup page reads on every lookup, so
+ * the page can say what the letter in a typed callsign means - of a callsign
+ * with no record too, where there is no record to carry it. Fails if the file
+ * gives a letter twice or leaves one without a place: a table that guessed
+ * would have the page state a place it does not know.
+ */
+export function regionalLetterTable(file: string = RSL_TABLE_FILE): Record<string, { region: string; scope: string }> {
+  const rows = parseCsvCached(file, { columns: true, skip_empty_lines: true }) as Record<string, string>[];
+  const table: Record<string, { region: string; scope: string }> = {};
+  for (const row of rows) {
+    const letter = row.rsl ?? '';
+    const region = row.region ?? '';
+    const scope = row.scope ?? '';
+    if (!/^[A-Z]$/.test(letter)) throw new Error(`regionalLetterTable: ${file} has a regional letter that is not one capital letter: ${JSON.stringify(letter)}`);
+    if (region === '') throw new Error(`regionalLetterTable: ${file} gives no place for the letter ${letter}`);
+    // The page has words for these two and no others; a third would be shown
+    // in the words for the first.
+    if (scope !== 'all' && scope !== 'full-club-only') throw new Error(`regionalLetterTable: ${file} gives the letter ${letter} a scope the lookup page has no words for: ${JSON.stringify(scope)}`);
+    if (Object.hasOwn(table, letter)) throw new Error(`regionalLetterTable: ${file} lists the letter ${letter} twice`);
+    table[letter] = { region, scope };
+  }
+  return Object.fromEntries(Object.entries(table).sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+// ---------------------------------------------------------------------------
 // The fold + emit.
 
 export function buildCallsignShards(
@@ -649,6 +680,7 @@ export function buildCallsignShards(
   const manifest = {
     schemaVersion: 1,
     generator: 'src/ci/build-callsign-shards.ts (issue #594)',
+    regionalLetters: regionalLetterTable(),
     counts: { datasets: datasetCount, callsigns: entities.size, shards: shards.size, unkeyableRows },
     legend: { statuses: letters.legend(), markers: MARKERS },
     vocab: { product: productVocab, type: typeVocab, impliedClass: classVocab },
