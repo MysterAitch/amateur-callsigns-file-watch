@@ -3,11 +3,13 @@
 // page's content is written into it at deploy (see file-sections.js) and is
 // not touched here, with one addition: a page reached from a callsign's page
 // carries that callsign in its address, and says what the release records
-// for it (see file-entry.js). With no callsign in the address nothing is
+// for it (see file-entry.js), and its links to the releases either side
+// carry the callsign on. With no callsign in the address nothing is
 // fetched and the content stays exactly as served.
 
 import { renderSiteBar, renderFooter, mountInto, SHARED_MODULE_BASE } from './shell.js';
 import { ENTRY_CALLSIGN_MAX, entriesFor, renderEntry } from './file-entry.js';
+import { carryCallsign } from './file-ref.js';
 
 // The prefix-sharded static data, deployed at the root beside this page.
 const DATA_BASE = `${SHARED_MODULE_BASE}callsign/data/`;
@@ -48,7 +50,7 @@ async function loadSharedModules() {
  * @param {string} callsign  cleaned
  * @param {string} pageName
  * @param {SharedModules} shared
- * @returns {Promise<HTMLElement>}
+ * @returns {Promise<{ section: HTMLElement, named: string }>} the block, and the callsign it names
  */
 async function entrySection(callsign, pageName, shared) {
   try {
@@ -70,11 +72,11 @@ async function entrySection(callsign, pageName, shared) {
         if (coreHistory !== null) { found = core; history = coreHistory; }
       }
     }
-    return renderEntry(found, entriesFor(pageName, manifest.datasets, history), manifest.legend.statuses);
+    return { section: renderEntry(found, entriesFor(pageName, manifest.datasets, history), manifest.legend.statuses), named: found };
   } catch {
     // Data that cannot be fetched or is not the expected shape: say that it
     // could not be checked, and never that the callsign is not listed.
-    return renderEntry(callsign, null, {});
+    return { section: renderEntry(callsign, null, {}), named: callsign };
   }
 }
 
@@ -106,7 +108,12 @@ export async function initFilePage(loadShared = loadSharedModules) {
   // Some hosts serve file-x.html at /file-x as well.
   const last = window.location.pathname.split('/').pop() ?? '';
   const pageName = last.endsWith('.html') ? last : `${last}.html`;
-  summary.after(await entrySection(callsign, pageName, shared));
+  const { section, named } = await entrySection(callsign, pageName, shared);
+  summary.after(section);
+  // The releases either side are the same question asked of another release,
+  // so they are reached for the callsign this page named. Held or not: a
+  // callsign this release does not list may be listed by the next.
+  carryCallsign(document, named, '.file-page .file-step a');
 }
 
 if (typeof document !== 'undefined' && document.querySelector('main[data-page="file"]') !== null) {
