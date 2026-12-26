@@ -335,6 +335,22 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     expect(form()?.previousElementSibling?.getAttribute('data-section')).toBe('fast-answer');
   });
 
+  it('CallsignPage_ForAHeldVisitorsCallsign_TheAnatomySectionPointsAtTheFormAndDoesNotSayItCouldNotBeRead', async () => {
+    // The page has just said which part is which; a line further down saying
+    // nothing could be made of the callsign would contradict it.
+    const anatomyText = () => document.querySelector('[data-section="anatomy"]')?.textContent ?? '';
+    const pointer = 'No diagram is drawn here. The diagram is of the letter, digit, and suffix shape of a UK callsign, and this callsign has another form, described under About this form, above.';
+    for (const query of ['?c=M/9A2PIZ', '?c=M/1234']) {
+      await openPage(query);
+      expect(anatomyText(), query).toContain(pointer);
+      expect(anatomyText(), query).not.toContain('No confident decomposition');
+    }
+    // A held record the page says nothing about the form of keeps the old line.
+    await openPage('?c=X/EI9ZZ');
+    expect(anatomyText()).toContain('No confident decomposition');
+    expect(anatomyText()).not.toContain(pointer);
+  });
+
   it('CallsignPage_ForAHeldVisitorsCallsignTheTableCannotPlace_NamesTheHomeCallsignAndNoHolder', async () => {
     // 3D is split between two holders. And with the table unfetchable, the
     // holder is dropped and the record still shown.

@@ -336,6 +336,7 @@ export const V1_COPY = {
     // Above the parts of a callsign with no record: where the parts come from,
     // and the one thing they must not be taken to show.
     anatomyFromText: 'These are the parts of {key}, read from its text alone. That says what its characters are; it says nothing about whether it was ever issued.',
+    anatomyOtherForm: 'No diagram is drawn here. The diagram is of the letter, digit, and suffix shape of a UK callsign, and this callsign has another form, described under About this form, above.',
     // What the letter between the country letter and the digit means, by the
     // table of regional letters. A letter the table does not list is said to
     // be unlisted and is given no place.

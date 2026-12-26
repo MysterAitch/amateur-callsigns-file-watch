@@ -263,6 +263,7 @@ export const V1_COPY = {
     },
     anatomyLabel: 'anatomy',
     anatomyFromText: 'These are the parts of {key}, read from its text alone. That says what its characters are; it says nothing about whether it was ever issued.',
+    anatomyOtherForm: 'No diagram is drawn here. The diagram is of the letter, digit, and suffix shape of a UK callsign, and this callsign has another form, described under About this form, above.',
     regionalLetter: {
       all: '{letter} is the regional letter for {region}.',
       club: '{letter} is the regional letter for {region}, for club callsigns under a Full licence.',

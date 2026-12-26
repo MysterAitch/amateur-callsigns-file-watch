@@ -2065,6 +2065,14 @@ function mountAnatomy(host, model) {
   const surface = el('section', { class: 'surface' });
   surface.appendChild(sectionLabel(V1_COPY.callsign.anatomyLabel));
   if (model.anatomy === null || model.anatomy.length === 0) {
+    // Where the page has already said what form this is, "nothing could be
+    // made of it" would contradict the section above: point there instead.
+    if ((model.formNotes ?? []).length > 0) {
+      surface.appendChild(el('p', { class: 'note muted' }, V1_COPY.callsign.anatomyOtherForm));
+      appendAnatomyLinkOut(surface);
+      host.appendChild(surface);
+      return;
+    }
     surface.appendChild(el('p', { class: 'note muted' }, 'No confident decomposition – the parser did not read this as a standard UK callsign, so no diagram is drawn (a guessed segmentation would be worse than none).'));
     appendAnatomyLinkOut(surface);
     host.appendChild(surface);
