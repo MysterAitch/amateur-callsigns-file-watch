@@ -98,6 +98,18 @@ describe('placeholderOf', { tags: ['ui'] }, () => {
   it('Placeholder_WhenNotACallsign_IsNull', () => {
     expect(placeholderOf('HELLO')).toBeNull();
   });
+  it('Placeholder_WhenSpecialEventCallsign_IsNullBecauseItsBIsNotARegionalLetter', () => {
+    expect(placeholderOf('GB0IWM')).toBeNull();
+    expect(placeholderOf('GB100RSM')).toBeNull();
+    expect(placeholderOf('GB3UO')).toBeNull();
+  });
+  it('Placeholder_WhenALetterBesideGBThatIsARegionalOne_StillNormalises', () => {
+    // Only G with B is the special-event prefix: M and 2 with B, and G with
+    // any other letter, are read as before.
+    expect(placeholderOf('GW0IWM')).toBe('G#0IWM');
+    expect(placeholderOf('MB7TEE')).toBe('M#7TEE');
+    expect(placeholderOf('2B0ABC')).toBe('2#0ABC');
+  });
 });
 
 describe('canonicalCallsign', { tags: ['ui'] }, () => {
@@ -115,6 +127,11 @@ describe('canonicalCallsign', { tags: ['ui'] }, () => {
   });
   it('Canonical_WhenNotACallsign_IsNull', () => {
     expect(canonicalCallsign('12345')).toBeNull();
+  });
+  it('Canonical_WhenSpecialEventCallsign_IsNullAndNeverAnotherCallsign', () => {
+    // GB0IWM is not G0IWM in a regional form: resolving it there would answer
+    // a lookup with another callsign's record.
+    expect(canonicalCallsign('GB0IWM')).toBeNull();
   });
 });
 
