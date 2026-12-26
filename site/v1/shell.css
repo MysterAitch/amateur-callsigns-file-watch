@@ -385,6 +385,8 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .noted-item{padding:12px 0;border-top:1px solid var(--line)}
 .noted-label{display:block;font-weight:600}
 .noted-text{display:block;margin-top:4px;color:var(--muted)}
+.form-text{margin-top:0;color:inherit}
+.form-links{display:block;margin-top:4px}
 .noted-text:empty{display:none}
 @media(max-width:560px){
   .dates-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

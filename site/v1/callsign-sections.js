@@ -131,6 +131,7 @@ const link = (href, label, cls = null) => {
  * @property {FileListing | null} [files]  which held files list the callsign
  * @property {string | null} [filesProblem]  why that listing could not be built, when it could not
  * @property {NotedThing[]} [noted]  what was noted about the record when its rows were read, in the order recorded
+ * @property {FormNote[]} [formNotes]  on a miss, what kind of thing the typed text is, where the page can tell
  * @property {{ series: string, level: string, status: string } | null} [typedSeries]  on a miss, what the table of prefixes says of the typed callsign's series, when it lists it
  * @property {{ listed: boolean, text: string } | null} [typedLetter]what the middle letter of the callsign as typed means, when it has one and the data carries the table that says
  */
@@ -141,6 +142,13 @@ const link = (href, label, cls = null) => {
  * @property {string} id  the flag's token (reference-data/flags.md)
  * @property {string} label  the flag in plain words, or its token when there is no wording for it
  * @property {string} text  what it means and does not mean; empty when there is no wording for it
+ */
+
+/**
+ * One thing said about the kind of text that was typed.
+ * @typedef {object} FormNote
+ * @property {string} text
+ * @property {{ label: string, href: string }[]} links  each to a page of this site
  */
 
 /**
@@ -183,6 +191,62 @@ function anatomyOf(text, parts, anatomyFigureParts, table) {
     if (letter !== null && letter.listed) return { chars: p.chars, name: p.name, meaning: letter.text };
     return { chars: p.chars, name: c.plainName, meaning: letter === null ? c.unknown : letter.text };
   });
+}
+
+/**
+ * A letter G or M, a digit, and one letter: the shape of a special contest
+ * callsign, whatever second letter it was typed with.
+ * @param {{ pre: string, rsl: string, sfx: string } | null} parts
+ * @returns {parts is { pre: string, rsl: string, sfx: string }}
+ */
+function isContestShape(parts) {
+  return parts !== null && parts.sfx.length === 1 && parts.pre[0] !== '2';
+}
+
+/**
+ * What kind of thing a typed text with no record is, where the page can tell:
+ * a special-event callsign, a contest-shaped one, one with a second letter
+ * outside the table, or a callsign with something across a slash. Each note
+ * is a sentence and links to where this site says more; the facts and their
+ * sources live on that page. Nothing is offered for text the page cannot
+ * place, nor for a visitor's form (M/..., a shape the files do hold).
+ * @param {string} cleaned
+ * @param {{ pre: string, rsl: string, sfx: string } | null} parts
+ * @param {{ listed: boolean, text: string } | null} letter
+ * @param {import('../callsign.js').ShardManifest} manifest
+ * @param {((value: string) => { pre: string, rsl: string, sfx: string } | null) | undefined} callsignParts
+ * @returns {FormNote[]}
+ */
+function formNotesFor(cleaned, parts, letter, manifest, callsignParts) {
+  const c = V1_COPY.callsign.thisForm;
+  if (cleaned.includes('/')) {
+    // A trailing operating suffix already has its own hint under the answer
+    // (operatingSuffixOf); this covers what that does not, such as a country
+    // prefix before the slash.
+    if (/^M[A-Z]?\//.test(cleaned) || callsignParts === undefined || operatingSuffixOf(cleaned) !== null) return [];
+    const callsigns = cleaned.split('/').filter((piece) => callsignParts(piece) !== null);
+    if (callsigns.length !== 1) return [];
+    const base = callsigns[0];
+    return [{ text: fillTemplate(c.slashed, { base }), links: [{ label: fillTemplate(c.lookUp, { base }), href: `callsign.html?c=${base}` }, { label: c.slashesLink, href: 'anatomy.html#slashes' }] }];
+  }
+  if (/^GB\d/.test(cleaned)) return [{ text: c.specialEvent, links: [{ label: c.specialLink, href: 'anatomy.html#special' }] }];
+  /** @type {FormNote[]} */
+  const notes = [];
+  // Contest callsigns begin G or M; the table lists them without any second
+  // letter, and its statuses are shown as it spells them.
+  if (isContestShape(parts)) {
+    const code = `${parts.pre}${parts.sfx}`;
+    const table = manifest.contestCallsigns;
+    let text = c.contestShape;
+    if (table !== undefined) {
+      const status = Object.keys(table.byStatus).find((s) => table.byStatus[s].includes(code));
+      const date = dayInWords(table.updated);
+      text += (status === undefined ? fillTemplate(c.contestUnlisted, { date, code }) : fillTemplate(c.contestListed, { date, code, status })) + c.contestTable;
+    }
+    notes.push({ text, links: [{ label: c.partsLink, href: 'anatomy.html#parts' }] });
+  }
+  if (letter !== null && !letter.listed) notes.push({ text: c.temporaryLetter, links: [{ label: c.specialLink, href: 'anatomy.html#special' }] });
+  return notes;
 }
 
 /**
@@ -396,13 +460,16 @@ export function buildCallsignModel(deps) {
   if (record === null || key === null) {
     // With no record, what can still be noted is what the build would have
     // noted from the text alone. An unlisted second letter is left to the
-    // anatomy, which already says so beside the letter.
-    const textFlags = typedParts === null || deps.callsignTextFlags === undefined ? [] : deps.callsignTextFlags(typedParts, manifest).filter((f) => f !== 'unknown-rsl');
+    // anatomy, which already says so beside the letter; and a contest-shaped
+    // callsign's one-letter suffix is left to the note on its form, which the
+    // length note (it speaks of two-letter suffixes) would contradict.
+    const contestShaped = isContestShape(typedParts);
+    const textFlags = typedParts === null || deps.callsignTextFlags === undefined ? [] : deps.callsignTextFlags(typedParts, manifest).filter((f) => f !== 'unknown-rsl' && !(contestShaped && f === 'suffix-length-abnormal'));
     const notedFromText = notedThings(textFlags, deps.flagNotes, deps.segmentsText);
     const listed = typedParts === null || manifest.prefixSeries === undefined || !Object.hasOwn(manifest.prefixSeries, typedParts.pre) ? null : manifest.prefixSeries[typedParts.pre];
     const typedSeries = typedParts === null || listed === null ? null : { series: typedParts.pre, level: listed.level, status: listed.status };
     const currency = { known: registerIndices.length > 0, asOf: null, newest: registerIndices.length > 0 ? (deps.newestRegister?.vintage ?? null) : null, inNewest: false, statusFromNewest: false };
-    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: typedParts === null ? null : anatomyOf(res.cleaned, typedParts, deps.anatomyFigureParts, manifest.regionalLetters), typedLetter, noted: notedFromText, typedSeries, dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input };
+    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: typedParts === null ? null : anatomyOf(res.cleaned, typedParts, deps.anatomyFigureParts, manifest.regionalLetters), typedLetter, noted: notedFromText, typedSeries, formNotes: formNotesFor(res.cleaned, typedParts, typedLetter, manifest, deps.callsignParts), dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input };
   }
 
   const latest = deps.latestSummary(record, manifest);
@@ -1998,6 +2065,26 @@ function mountNoted(host, model) {
 }
 
 /** @param {HTMLElement} host @param {CallsignModel} model */
+function mountThisForm(host, model) {
+  const surface = el('section', { class: 'surface cs-form' });
+  surface.appendChild(sectionLabel(V1_COPY.callsign.thisForm.label));
+  const list = el('ul', { class: 'noted-list' });
+  for (const note of model.formNotes ?? []) {
+    const item = el('li', { class: 'noted-item form-item' });
+    item.appendChild(el('span', { class: 'noted-text form-text' }, note.text));
+    const more = el('span', { class: 'form-links' });
+    note.links.forEach((l, i) => {
+      if (i > 0) more.append(' · ');
+      more.appendChild(link(l.href, l.label));
+    });
+    item.appendChild(more);
+    list.appendChild(item);
+  }
+  surface.appendChild(list);
+  host.appendChild(surface);
+}
+
+/** @param {HTMLElement} host @param {CallsignModel} model */
 function mountRecordFidelity(host, model) {
   const surface = el('section', { class: 'surface' });
   surface.appendChild(sectionLabel(V1_COPY.callsign.recordFidelityLabel));
@@ -2090,6 +2177,7 @@ function mountExtras(host, model) {
 
 export const CALLSIGN_SECTION_ORDER = [
   'fast-answer',
+  'this-form',
   'noted',
   'event-timeline',
   'file-listing',
@@ -2122,6 +2210,7 @@ export const CALLSIGN_SECTION_REGISTRY = {
   'fast-answer': { id: 'fast-answer', mount: mountFastAnswer },
   // Most records have nothing noted, and a heading over nothing would read as
   // a finding in itself.
+  'this-form': { id: 'this-form', mount: mountThisForm, shown: (model) => !model.found && (model.formNotes ?? []).length > 0 },
   noted: { id: 'noted', mount: mountNoted, shown: (model) => (model.noted ?? []).length > 0 },
   'event-timeline': { id: 'event-timeline', mount: mountEventTimeline },
   'file-listing': { id: 'file-listing', mount: mountFileListing },

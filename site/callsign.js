@@ -55,6 +55,7 @@ import { renderEventStrip } from './callsign-events.js';
  * @property {Record<string, { region: string, scope: string }>} [regionalLetters]  each regional letter's place and who uses it; absent from data built before it was sent
  * @property {Record<string, { level: string, status: string }>} [prefixSeries]  each prefix series' station level and issuing status, as the reference table has them; absent likewise
  * @property {string[]} [withheldSuffixes]  every suffix on any withheld-suffix list held; absent likewise
+ * @property {{ updated: string, byStatus: Record<string, string[]> }} [contestCallsigns]  the special contest callsigns under each status the published table gives, as it spells them, and the day that table says it was updated; absent likewise
  */
 
 /**

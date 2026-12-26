@@ -293,6 +293,29 @@ export const V1_COPY = {
       // The lead where no record is held: nothing was read from a file.
       leadFromText: 'Each is read from the callsign’s text and our reference tables alone. No record is held, so none says anything about a licence.',
     },
+    // What kind of thing the typed text is, where the page can tell and no
+    // record is held. Each is one sentence and a link to where the site says
+    // more, with its sources: the facts live on that page, not here.
+    thisForm: {
+      label: 'About this form',
+      // Not "is a special-event callsign": GB callsigns are of more than one
+      // kind, and this page cannot tell which from the text.
+      specialEvent: 'Callsigns beginning GB are a kind of their own, special-event stations among them, and not the letter, digit, and suffix shape drawn on this site.',
+      specialLink: 'Special-event and temporary callsigns',
+      contestShape: 'A single-letter suffix is the shape of a special contest callsign.',
+      // {status} is the published table's own word, shown in quotation marks
+      // because it is shown as spelt there.
+      contestListed: ' The RSGB Contest Committee’s table, updated {date}, lists {code} as “{status}”.',
+      contestUnlisted: ' The RSGB Contest Committee’s table, updated {date}, does not list {code}.',
+      // The answer above says no publication holds a record; this keeps a
+      // reader from taking the table for one of those publications.
+      contestTable: ' That table is kept here for reference; it is not one of the publications searched above.',
+      partsLink: 'The parts of a callsign',
+      temporaryLetter: 'Letters outside our table have been used in this place for a time, to mark an occasion.',
+      slashed: '{base} is the callsign here. What is written before or after a slash is added when operating, and is not part of the callsign in the files.',
+      lookUp: 'Look up {base}',
+      slashesLink: 'Operating away or abroad',
+    },
     // Under the parts of a callsign with no record: what the table of prefixes
     // says of its series. Attributed to the table, and said of the series.
     series: {

@@ -37,6 +37,8 @@ const DATA: Record<string, unknown> = {
     regionalLetters: { W: { region: 'Wales', scope: 'all' }, C: { region: 'Wales', scope: 'full-club-only' } },
     prefixSeries: { G3: { level: 'Full', status: 'currently-issuing' }, 20: { level: 'Intermediate', status: 'formerly-issued' }, M7: { level: 'Foundation', status: 'currently-issuing' } },
     withheldSuffixes: ['CFM'],
+    // 'Withdrawb' is as the published table spells one row's status.
+    contestCallsigns: { updated: '2026-12-01', byStatus: { Issued: ['G0A'], Available: ['G0B'], Withdrawb: ['M5Z'] } },
     datasets: [ds(0, '2016-09-20', 139758), ds(1, '2026-09-22', 163341, 1)],
   },
   'callsign/data/M7T.json': { callsigns: { M7TEE: { h: '.O', l: { d: 1, s: ['O'] }, a: { pre: 'M7', sfx: 'TEE', ph: 'M#7TEE' } } } },
@@ -172,6 +174,149 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     expect(parts.map((p) => p.chars)).toEqual(['M', 'B', '3', 'ZZ']);
     expect(parts[1].role).toBe('Second letter');
     expect(parts[1].meaning).toBe('B is not a regional letter in our table.');
+  });
+
+  // What kind of thing the typed text is, where the page can tell and no
+  // record is held: each a sentence and a link to where the site says more.
+  const form = () => document.querySelector('[data-section="this-form"]');
+  const formItems = () => [...(form()?.querySelectorAll('.form-item') ?? [])].map((item) => ({
+    text: item.querySelector('.form-text')?.textContent ?? '',
+    links: [...item.querySelectorAll('a')].map((a) => `${a.textContent ?? ''} -> ${a.getAttribute('href') ?? ''}`),
+  }));
+
+  it('CallsignPage_ForASpecialEventCallsignWithNoRecord_SaysWhatKindItIsAndPointsToWhereThatIsExplained', async () => {
+    await openPage('?c=GB3ZZ');
+    expect(answerText()).toContain('No record for GB3ZZ');
+    expect(formItems()).toEqual([{
+      text: 'Callsigns beginning GB are a kind of their own, special-event stations among them, and not the letter, digit, and suffix shape drawn on this site.',
+      links: ['Special-event and temporary callsigns -> anatomy.html#special'],
+    }]);
+    expect(form()?.previousElementSibling?.getAttribute('data-section')).toBe('fast-answer');
+  });
+
+  it('CallsignPage_ForAContestShapedCallsignWithNoRecord_GivesTheTablesStatusAsPublishedAndItsDate', async () => {
+    await openPage('?c=G0A');
+    expect(formItems()).toEqual([{
+      text: 'A single-letter suffix is the shape of a special contest callsign. The RSGB Contest Committee’s table, updated 1 December 2026, lists G0A as “Issued”. That table is kept here for reference; it is not one of the publications searched above.',
+      links: ['The parts of a callsign -> anatomy.html#parts'],
+    }]);
+    // The table's own spelling of a status is shown, not corrected.
+    await openPage('?c=M5Z');
+    expect(formItems()[0].text).toContain('lists M5Z as “Withdrawb”.');
+  });
+
+  it('CallsignPage_ForAContestShapedCallsignTypedWithARegionalLetter_LooksItUpInTheTableWithoutTheLetter', async () => {
+    await openPage('?c=GW0A');
+    expect(formItems()[0].text).toContain('lists G0A as “Issued”.');
+  });
+
+  it('CallsignPage_ForAContestShapeTheTableDoesNotList_SaysOnlyWhatTheShapeIs', async () => {
+    // G9A is of the shape and is not in this table; 20A is not of the shape
+    // at all (contest callsigns begin G or M).
+    await openPage('?c=G9A');
+    expect(formItems().map((i) => i.text)).toEqual(['A single-letter suffix is the shape of a special contest callsign. The RSGB Contest Committee’s table, updated 1 December 2026, does not list G9A. That table is kept here for reference; it is not one of the publications searched above.']);
+    await openPage('?c=20A');
+    expect(form()).toBeNull();
+  });
+
+  it('CallsignPage_ForAContestShapedCallsign_DoesNotAlsoCallItsOneLetterSuffixAnUnusualLength', async () => {
+    // The length note speaks of two-letter suffixes being historic, which
+    // would contradict the contest note standing directly above it.
+    for (const query of ['?c=G0A', '?c=GW0A', '?c=G9A']) {
+      await openPage(query);
+      expect(notedItems().map((i) => i.label), query).not.toContain('The suffix is an unusual length');
+    }
+    // Where no contest note is given, the length is still noted: 20A is not
+    // of the contest shape, and G3ZZZZ is long rather than short.
+    for (const query of ['?c=20A', '?c=G3ZZZZ']) {
+      await openPage(query);
+      expect(form(), query).toBeNull();
+      expect(notedItems().map((i) => i.label), query).toContain('The suffix is an unusual length');
+    }
+  });
+
+  it('CallsignPage_WhenTheDataCarriesNoContestTable_SaysTheShapeAndNothingOfATable', async () => {
+    const manifest = DATA['callsign/data/datasets.json'] as Record<string, unknown>;
+    const kept = manifest.contestCallsigns;
+    delete manifest.contestCallsigns;
+    try {
+      await openPage('?c=G0A');
+      expect(formItems().map((i) => i.text)).toEqual(['A single-letter suffix is the shape of a special contest callsign.']);
+    } finally {
+      manifest.contestCallsigns = kept;
+    }
+  });
+
+  it('CallsignPage_ForAnUnlistedSecondLetterWithNoRecord_PointsToTheTemporaryLettersWithoutNamingAnOccasion', async () => {
+    await openPage('?c=GQ3ZZ');
+    expect(formItems()).toEqual([{
+      text: 'Letters outside our table have been used in this place for a time, to mark an occasion.',
+      links: ['Special-event and temporary callsigns -> anatomy.html#special'],
+    }]);
+    // A listed letter needs no such pointer.
+    await openPage('?c=GW3ZZ');
+    expect(form()).toBeNull();
+  });
+
+  it('CallsignPage_ForACallsignTypedWithSomethingBeforeASlash_NamesTheCallsignAndOffersToLookItUp', async () => {
+    for (const [query, base] of [['?c=F/M7TEE', 'M7TEE'], ['?c=F/GW3ZZ', 'GW3ZZ'], ['?c=EA8/G3ZZ', 'G3ZZ']] as const) {
+      await openPage(query);
+      expect(formItems(), query).toEqual([{
+        text: `${base} is the callsign here. What is written before or after a slash is added when operating, and is not part of the callsign in the files.`,
+        links: [`Look up ${base} -> callsign.html?c=${base}`, 'Operating away or abroad -> anatomy.html#slashes'],
+      }]);
+    }
+  });
+
+  it('CallsignPage_ForACallsignTypedWithAnOperatingSuffix_KeepsTheOneHintItAlreadyHadAndSaysItOnce', async () => {
+    for (const query of ['?c=M7TEE/P', '?c=F/M7TEE/P']) {
+      await openPage(query);
+      expect(answerText(), query).toContain('ends in what looks like an operating suffix (/P)');
+      expect(form(), query).toBeNull();
+    }
+  });
+
+  it('CallsignPage_ForSlashedTextWithNoOneCallsignInIt_OffersNothing', async () => {
+    // No callsign; two callsigns; and a visitor's form, which is a shape of
+    // its own that the files do hold.
+    // (M/G3ZZ: the visitor's form stays a visitor's form even where the home
+    // callsign in it happens to be of the UK shape.)
+    for (const query of ['?c=A/B', '?c=M7TEE/G3ZZ', '?c=M/F1ABC', '?c=MW/F1ABC', '?c=M/G3ZZ']) {
+      await openPage(query);
+      expect(form(), query).toBeNull();
+    }
+  });
+
+  it('CallsignPage_ForAnOrdinaryMissOrAHeldCallsign_HasNoSuchSection', async () => {
+    for (const query of ['?c=G3ZZ', '?c=M7TEE', '?c=MW7TEE', '?c=HELLO']) {
+      await openPage(query);
+      expect(form(), query).toBeNull();
+    }
+  });
+
+  it('CallsignPage_WhatKindOfFormThisIs_NeverLeadsOffThisSite', async () => {
+    for (const query of ['?c=GB3ZZ', '?c=G0A', '?c=GQ3ZZ', '?c=F/M7TEE']) {
+      await openPage(query);
+      const hrefs = [...(form()?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href') ?? '');
+      expect(hrefs.length, query).toBeGreaterThan(0);
+      for (const href of hrefs) expect(href, query).toMatch(/^(anatomy\.html#[a-z]+|callsign\.html\?c=[A-Z0-9]+)$/);
+    }
+  });
+
+  it('CallsignPage_WhatKindOfFormThisIs_LinksOnlyToHeadingsTheAnatomyPageHas', async () => {
+    // Each note leaves its facts to a section of the Anatomy page; a link to
+    // a heading that page does not have would land a reader at its top.
+    const headings = new Set([...fs.readFileSync(path.join('site', 'v1', 'anatomy.html'), 'utf8').matchAll(/<h2[^>]* id="([a-z]+)"/g)].map((m) => m[1]));
+    const used = new Set<string>();
+    for (const query of ['?c=GB3ZZ', '?c=G0A', '?c=GQ3ZZ', '?c=F/M7TEE']) {
+      await openPage(query);
+      for (const a of form()?.querySelectorAll('a') ?? []) {
+        const fragment = /^anatomy\.html#(.+)$/.exec(a.getAttribute('href') ?? '');
+        if (fragment !== null) used.add(fragment[1]);
+      }
+    }
+    expect([...used].sort()).toEqual(['parts', 'slashes', 'special']);
+    for (const fragment of used) expect(headings, fragment).toContain(fragment);
   });
 
   it('CallsignPage_ForTextThatIsNotOfACallsignsShape_ShowsNoPartsAtAll', async () => {

@@ -4,7 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { parse } from 'csv-parse/sync';
 import { callsignParts, callsignTextFlags, canonicalCallsign } from '../../site/browser-query.js';
-import { lookupTables, regionalLetterTable } from './build-callsign-shards.ts';
+import { contestCallsignTable, lookupTables, regionalLetterTable } from './build-callsign-shards.ts';
 import { DIRS } from '../shared/constants.ts';
 import { loadReferenceData, parseCallsign } from '../sources/ofcom-amateur/components.ts';
 
@@ -244,6 +244,52 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
     expect(() => lookupTables(series('Foundation', 'paused'))).toThrow(/M7.*issuing status.*"paused"/);
     expect(() => lookupTables(series('Novice', 'currently-issuing'))).toThrow(/M7.*station level.*"Novice"/);
     expect(lookupTables(series('Full', 'formerly-issued')).prefixSeries).toEqual({ M7: { level: 'Full', status: 'formerly-issued' } });
+  });
+
+  it('ContestCallsignTable_FromTheReferenceData_CarriesEveryCodeUnderTheStatusAsPublished', () => {
+    const table = contestCallsignTable();
+    // The whole namespace: G or M, ten digits, twenty-six letters.
+    const codes = Object.values(table.byStatus).flat();
+    expect(codes.length).toBe(520);
+    expect(new Set(codes).size).toBe(520);
+    // The table is refreshed monthly, so which code has which status, and the
+    // day of update, are not pinned here: only what holds across refreshes.
+    // That a status is carried as spelt is shown on a constructed file below.
+    expect(Object.keys(table.byStatus)).toContain('Issued');
+    expect(Object.keys(table.byStatus)).toEqual([...Object.keys(table.byStatus)].sort());
+    expect(table.updated).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // Only codes and statuses travel: every entry is a three-character code,
+    // so the callsign each is issued against is not among them.
+    expect(Object.keys(table)).toEqual(['updated', 'byStatus']);
+    expect(codes.filter((code) => !/^[GM]\d[A-Z]$/.test(code))).toEqual([]);
+  });
+
+  it('ContestCallsignTable_FromFilesThatAreWrong_RefusesEachAndNamesWhatIsWrong', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scc-table-'));
+    const head = 'scc_code,base_callsign,status,notes\n';
+    const goodMeta = path.join(dir, 'good.meta.json');
+    fs.writeFileSync(goodMeta, JSON.stringify({ upstreamUpdated: { iso: '2026-12-01' } }));
+    const csv = (name: string, body: string): string => {
+      const file = path.join(dir, `${name}.csv`);
+      fs.writeFileSync(file, head + body);
+      return file;
+    };
+    try {
+      expect(() => contestCallsignTable(csv('twice', 'G0A,GW4SKA,Issued,\nG0A,M0BUL,Issued,\n'), goodMeta)).toThrow(/lists the code G0A twice/);
+      expect(() => contestCallsignTable(csv('shape', '20A,GW4SKA,Issued,\n'), goodMeta)).toThrow(/not G or M, a digit, and a letter: "20A"/);
+      expect(() => contestCallsignTable(csv('long', 'GW0A,GW4SKA,Issued,\n'), goodMeta)).toThrow(/not G or M, a digit, and a letter: "GW0A"/);
+      expect(() => contestCallsignTable(csv('nostatus', 'G0A,GW4SKA,,\n'), goodMeta)).toThrow(/gives no status for the code G0A/);
+      for (const [name, meta] of [['nodate', {}], ['baddate', { upstreamUpdated: { iso: 'December 2026' } }], ['numdate', { upstreamUpdated: { iso: 20261201 } }]] as const) {
+        const metaFile = path.join(dir, `${name}.meta.json`);
+        fs.writeFileSync(metaFile, JSON.stringify(meta));
+        expect(() => contestCallsignTable(csv(`ok-${name}`, 'G0A,GW4SKA,Issued,\n'), metaFile), name).toThrow(/gives no day the table was updated/);
+      }
+      // The control: right files are read, and sorted.
+      expect(contestCallsignTable(csv('good', 'M5Z,,Withdrawb,\nG0B,,Available,\nG0A,GW4SKA,Issued,\n'), goodMeta))
+        .toEqual({ updated: '2026-12-01', byStatus: { Available: ['G0B'], Issued: ['G0A'], Withdrawb: ['M5Z'] } });
+    } finally {
+      fs.rmSync(dir, { recursive: true });
+    }
   });
 
   // Each constructed file is wrong in one way, and the build must refuse it
