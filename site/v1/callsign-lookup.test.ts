@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import {
   buildCallsignModel,
   renderCallsignSections,
+  RETIRED_CALLSIGN_SECTIONS,
   currentStateNode,
   dialGeometry,
   describeLookupInput,
@@ -80,6 +81,14 @@ function modelFor(record: CallsignRecord | null, manifest: ShardManifest, typed:
 function render(record: CallsignRecord | null, manifest: ShardManifest, typed: string, newestRegister: NewestRegister | null = NEWEST): HTMLElement {
   const root = document.createElement('div');
   renderCallsignSections(root, modelFor(record, manifest, typed, newestRegister));
+  return root;
+}
+
+// The year-axis dial is no longer on the page; its code is kept, retired, and
+// these tests still hold it to its behaviour by mounting it directly.
+function dialOf(record: CallsignRecord | null, manifest: ShardManifest, typed: string, newestRegister: NewestRegister | null = NEWEST): HTMLElement {
+  const root = document.createElement('div');
+  RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, modelFor(record, manifest, typed, newestRegister));
   return root;
 }
 
@@ -430,7 +439,7 @@ describe('Callsign page: a status against the newest register snapshot held', { 
     const root = render(CURRENT, ARCHIVE, 'G3UO', null);
     expect(fastAnswer(root)).toContain('Whether that is the newest register snapshot held could not be checked.');
     expect(root.querySelector('.cs-answer[data-current]')).toBeNull();
-    expect(root.querySelector('.dial-legend')?.textContent ?? '').toContain('not checked against the newest register snapshot held');
+    expect(dialOf(CURRENT, ARCHIVE, 'G3UO', null).querySelector('.dial-legend')?.textContent ?? '').toContain('not checked against the newest register snapshot held');
   });
 
   it('FastAnswer_StatusOnlyFromAnOldRegister_NamesThatRegisterAndSaysItIsNotInTheNewest', () => {
@@ -502,20 +511,21 @@ describe('Callsign page: a status against the newest register snapshot held', { 
   });
 
   it('EvidenceDialAndRail_StatusOnlyFromAnOldRegister_CallItTheLastRecordedStateNotTheCurrentOne', () => {
-    const root = render(STALE, ARCHIVE, 'G3UO');
-    const dialCap = root.querySelector('.scale .ev.state .cap')?.textContent ?? '';
+    const dial = dialOf(STALE, ARCHIVE, 'G3UO');
+    const dialCap = dial.querySelector('.scale .ev.state .cap')?.textContent ?? '';
     expect(dialCap).toContain('Allocated');
     expect(dialCap).toContain('last recorded');
     expect(dialCap).not.toContain('current state');
-    expect(root.querySelector('section[data-section="event-timeline"]')?.textContent ?? '').not.toContain('current state');
-    const legend = root.querySelector('.dial-legend')?.textContent ?? '';
+    // Nowhere on the page itself is a status from an old register called current.
+    expect(render(STALE, ARCHIVE, 'G3UO').textContent ?? '').not.toContain('current state');
+    const legend = dial.querySelector('.dial-legend')?.textContent ?? '';
     expect(legend).not.toContain('current state');
     expect(legend).not.toContain('this mirror holds');
-    expect(root.querySelector('.scale')?.getAttribute('aria-label') ?? '').not.toContain('current state');
+    expect(dial.querySelector('.scale')?.getAttribute('aria-label') ?? '').not.toContain('current state');
   });
 
   it('EvidenceDial_StatusFromTheNewestRegister_StillCallsItTheCurrentState', () => {
-    expect(render(CURRENT, ARCHIVE, 'G3UO').querySelector('.scale .ev.state .cap')?.textContent ?? '').toContain('current state');
+    expect(dialOf(CURRENT, ARCHIVE, 'G3UO').querySelector('.scale .ev.state .cap')?.textContent ?? '').toContain('current state');
   });
 
   // The terminus and its legend sample are marked together, so the stylesheet
@@ -526,7 +536,7 @@ describe('Callsign page: a status against the newest register snapshot held', { 
     ['StatusFromTheNewestRegister', CURRENT, NEWEST, false],
   ] as const) {
     it(`StateMarks_${name}_${marked ? 'AreAllMarkedLastRecorded' : 'AreNoneMarkedLastRecorded'}`, () => {
-      const root = render(record, ARCHIVE, 'G3UO', newest);
+      const root = dialOf(record, ARCHIVE, 'G3UO', newest);
       const marks = ['.scale .ev.state', '.dial-legend .dl-mk.state'].map((sel) => root.querySelector(sel));
       expect(marks.every((m) => m !== null)).toBe(true);
       expect(marks.map((m) => m?.getAttribute('data-currency') ?? null)).toEqual(marks.map(() => (marked ? 'last-recorded' : null)));
@@ -552,12 +562,14 @@ describe('Callsign page: structure and wording', { tags: ['ui'] }, () => {
     // label"), not divs given the heading role.
     const root = render(CURRENT_RECORD(), ARCHIVE, 'G3UO');
     const names = [...root.querySelectorAll('h2.lbl')].map((h) => h.getAttribute('aria-label') ?? (h.textContent ?? '').trim());
-    expect(names).toEqual(['the evidence', 'Dates', 'In 1 of the 3 files we hold', 'anatomy', 'record fidelity']);
+    expect(names).toEqual(['Dates', 'In 1 of the 3 files we hold', 'anatomy', 'record fidelity']);
+    // The year-axis dial, its legend, and its boxed notes are not on the page.
+    expect(root.querySelector('[data-section="the-evidence-dial"], .dial, .dial-finding')).toBeNull();
     expect(root.querySelectorAll('[role="heading"]')).toHaveLength(0);
   });
 
   it('EvidenceDial_WhenMounted_ItsScaleScrollerIsNamedButNotATabStopUntilItIsKnownToScroll', () => {
-    const scroller = render(CURRENT_RECORD(), ARCHIVE, 'G3UO').querySelector('.dial-scroll');
+    const scroller = dialOf(CURRENT_RECORD(), ARCHIVE, 'G3UO').querySelector('.dial-scroll');
     expect(scroller?.getAttribute('aria-label') ?? '').not.toBe('');
     expect(scroller?.hasAttribute('tabindex')).toBe(false);
   });
@@ -565,7 +577,7 @@ describe('Callsign page: structure and wording', { tags: ['ui'] }, () => {
   it('EvidenceDial_OnANarrowScreen_ScrollsOnlyItsScaleSoTheLabelsButtonsAndLegendStayInView', () => {
     // When the whole instrument scrolled, opening it at its newest end pushed the
     // track labels, the clock buttons and the legend off to the left.
-    const dial = render(CURRENT_RECORD(), ARCHIVE, 'G3UO').querySelector('.dial');
+    const dial = dialOf(CURRENT_RECORD(), ARCHIVE, 'G3UO').querySelector('.dial');
     const scroller = dial?.querySelector('.dial-scroll');
     expect(scroller).not.toBeNull();
     expect([...(scroller?.children ?? [])].map((c) => c.className)).toEqual(['scale']);
@@ -587,7 +599,7 @@ describe('Callsign page: structure and wording', { tags: ['ui'] }, () => {
     it(`DialScroller_StateAt${stateX ?? 'None'}InA${scrollWidth}ScaleIn${clientWidth}Box_OpensScrolledTo${opensAt}`, () => {
       // The page is about the status, so a scrolling scale opens with the state
       // terminus in view, not at the earliest year.
-      const scroller = render(CURRENT_RECORD(), ARCHIVE, 'G3UO').querySelector('.dial-scroll');
+      const scroller = dialOf(CURRENT_RECORD(), ARCHIVE, 'G3UO').querySelector('.dial-scroll');
       if (scroller === null) throw new Error('no dial scroller');
       const state = scroller.querySelector('.ev.state');
       if (stateX === null) state?.remove();
@@ -606,7 +618,7 @@ describe('Callsign page: structure and wording', { tags: ['ui'] }, () => {
   // A scale whose layout can be changed mid-test, as a window narrowing does:
   // the terminus sits at x within a 638 px scale, in a box `width` wide.
   function narrowableScroller(stateX: number): { scroller: Element, setWidth: (w: number) => void } {
-    const scroller = render(CURRENT_RECORD(), ARCHIVE, 'G3UO').querySelector('.dial-scroll');
+    const scroller = dialOf(CURRENT_RECORD(), ARCHIVE, 'G3UO').querySelector('.dial-scroll');
     const state = scroller?.querySelector('.ev.state');
     if (scroller === null || scroller === undefined || state === null || state === undefined) throw new Error('no dial scroller or terminus');
     let width = 940;
@@ -660,7 +672,7 @@ describe('Callsign page: structure and wording', { tags: ['ui'] }, () => {
 
   for (const [scrollWidth, clientWidth, focusable] of [[638, 291, true], [940, 940, false], [600, 940, false]] as const) {
     it(`ScrollerFocus_ContentWidth${scrollWidth}InABox${clientWidth}Wide_${focusable ? 'TakesKeyboardFocus' : 'IsNoTabStop'}`, () => {
-      const dial = render(CURRENT_RECORD(), ARCHIVE, 'G3UO').querySelector('.dial-scroll');
+      const dial = dialOf(CURRENT_RECORD(), ARCHIVE, 'G3UO').querySelector('.dial-scroll');
       if (dial === null) throw new Error('no dial');
       dial.setAttribute('tabindex', '0');
       Object.defineProperty(dial, 'scrollWidth', { value: scrollWidth });

@@ -6,8 +6,8 @@
 // array, and an id in the array with no registered renderer fails loudly rather
 // than rendering a silent gap. The browser twins (site/v1/home-sections.js and
 // site/v1/callsign-sections.js) mirror this structure exactly, mounting live
-// DOM instead of returning strings; drift-guard tests hold every order array
-// and its registry in lockstep on both sides.
+// DOM instead of returning strings; drift-guard tests hold each order array to
+// its own registry, and the callsign order here to the one the browser mounts.
 
 import { V1_COPY } from './v1-copy.ts';
 
@@ -23,8 +23,8 @@ export const HOME_SECTION_ORDER = [
 
 export const CALLSIGN_SECTION_ORDER = [
   'fast-answer',
-  'the-evidence-dial',
   'event-timeline',
+  'file-listing',
   'anatomy',
   'record-fidelity',
   'extras',
@@ -78,8 +78,10 @@ const HOME_HEADINGS: Record<HomeSectionId, string> = {
 
 const CALLSIGN_HEADINGS: Record<CallsignSectionId, string> = {
   'fast-answer': V1_COPY.callsign.fastAnswerLabel,
-  'the-evidence-dial': V1_COPY.callsign.evidenceLabel,
   'event-timeline': V1_COPY.callsign.eventTimelineLabel,
+  // The browser heads this section with its counts ("In 31 of the 67 files we
+  // hold"); this is the heading it falls back to when they cannot be drawn.
+  'file-listing': V1_COPY.callsign.files.problemLabel,
   anatomy: V1_COPY.callsign.anatomyLabel,
   'record-fidelity': V1_COPY.callsign.recordFidelityLabel,
   extras: V1_COPY.callsign.extrasLabel,
