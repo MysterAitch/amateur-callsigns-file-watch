@@ -21,7 +21,7 @@
 
 import { renderSiteBar, renderBreadcrumb, renderFooter, mountInto, SHARED_MODULE_BASE } from './shell.js';
 import { V1_COPY } from './copy.js';
-import { buildCallsignModel, renderCallsignSections, prefixBeforeCallsign, describeLookupInput, callsignPageTitle, boundedQuery, lookupShape, lookupLabel, syncScrollerFocus, holdStateInView } from './callsign-sections.js';
+import { buildCallsignModel, renderCallsignSections, prefixBeforeCallsign, visitorHomeCallsign, describeLookupInput, callsignPageTitle, boundedQuery, lookupShape, lookupLabel, syncScrollerFocus, holdStateInView } from './callsign-sections.js';
 import { wireTermPopovers } from './glossary.js';
 
 // The prefix-sharded static data, deployed at the root beside this page.
@@ -248,12 +248,15 @@ export async function initCallsignPageV1(loadShared = loadSharedModules) {
       }
     }
 
-    // The international table is asked for only when there is no record and
-    // the text has a prefix before a slash to place. Failing to fetch it
+    // The international table is asked for only when there is a prefix to
+    // place: the one before a slash where there is no record, or the opening
+    // of the home callsign where the record is a visitor's. Failing to fetch it
     // costs the one sentence it would have added, never the answer.
     /** @type {{ holder: string, covered: string } | null} */
     let prefixHolder = null;
-    const foreignPrefix = record === null ? prefixBeforeCallsign(cleaned, callsignParts) : null;
+    const visitor = visitorHomeCallsign(record);
+    const held = visitor !== null && !visitor.unusual ? visitor.home : null;
+    const foreignPrefix = record === null ? prefixBeforeCallsign(cleaned, callsignParts) : held;
     if (foreignPrefix !== null) {
       try {
         const table = /** @type {{ series: { series: string, allocated_to: string }[] }} */ ((await fetchDataJson('itu-series.json')).json);

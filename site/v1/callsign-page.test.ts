@@ -52,7 +52,24 @@ const DATA: Record<string, unknown> = {
       G3UY: { h: 'O.', l: { d: 0, s: ['O'] }, a: { pre: 'G3', sfx: 'UY', ph: 'G#3UY' }, f: ['a-flag-added-later'] },
     },
   },
-  'callsign/data/irregular.json': { callsigns: {} },
+  // Visitors' callsigns as the files hold them: a UK prefix, a slash, and a
+  // home callsign, which the record carries as `hc`. One home callsign opens
+  // with a series the fixture table places, one with a split block, one with
+  // characters no series begins.
+  'callsign/data/irregular.json': {
+    callsigns: {
+      'M/9A2PIZ': { h: '.O', l: { d: 1, s: ['O'] }, a: { ps: 'visitor', ph: 'M#/9A2PIZ', hc: '9A2PIZ' } },
+      'M/3D2AB': { h: '.O', l: { d: 1, s: ['O'] }, a: { ps: 'visitor', ph: 'M#/3D2AB', hc: '3D2AB' } },
+      // Three whose part after the slash was noted, when the row was read,
+      // as not looking like a callsign: digits alone; one with a second
+      // slash; and one that opens with characters the table does place.
+      'M/1234': { h: '.O', l: { d: 1, s: ['O'] }, a: { ps: 'visitor', ph: 'M#/1234', hc: '1234' }, f: ['malformed-home-callsign'] },
+      'M/M/9A4BZB': { h: '.O', l: { d: 1, s: ['O'] }, a: { ps: 'visitor', ph: 'M#/M/9A4BZB', hc: 'M/9A4BZB' }, f: ['malformed-home-callsign'] },
+      'M/EITEST': { h: '.O', l: { d: 1, s: ['O'] }, a: { ps: 'visitor', ph: 'M#/EITEST', hc: 'EITEST' }, f: ['malformed-home-callsign'] },
+      // Not read as a visitor's form, though it carries the same field.
+      'X/EI9ZZ': { h: '.O', l: { d: 1, s: ['O'] }, a: { ps: 'other', hc: 'EI9ZZ' } },
+    },
+  },
   // A slice of the international table, in the rows' own form: a whole first
   // letter with one holder, a two-character block, a block split on its
   // third letter, and a block that opens with a digit.
@@ -307,7 +324,73 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     }
   });
 
-  it('CallsignPage_InternationalTable_IsFetchedOnlyForAPrefixBeforeASlash', async () => {
+  it('CallsignPage_ForAHeldVisitorsCallsign_NamesTheHomeCallsignAndWhoItsSeriesAreAllocatedTo', async () => {
+    await openPage('?c=M/9A2PIZ');
+    expect(document.querySelector('h1')?.textContent).toBe('M/9A2PIZ');
+    expect(formItems()).toEqual([{
+      text: 'This has the form of a visitor’s callsign: a UK prefix, a slash, and then a home callsign, here 9A2PIZ. In the international table of call-sign series, every series beginning 9A is allocated to Croatia (Republic of).',
+      links: ['Operating away or abroad -> anatomy.html#slashes', 'Who decides what is allowed -> anatomy.html#who'],
+    }]);
+    // It follows the answer, ahead of the dates and files.
+    expect(form()?.previousElementSibling?.getAttribute('data-section')).toBe('fast-answer');
+  });
+
+  it('CallsignPage_ForAHeldVisitorsCallsign_TheAnatomySectionPointsAtTheFormAndDoesNotSayItCouldNotBeRead', async () => {
+    // The page has just said which part is which; a line further down saying
+    // nothing could be made of the callsign would contradict it.
+    const anatomyText = () => document.querySelector('[data-section="anatomy"]')?.textContent ?? '';
+    const pointer = 'No diagram is drawn here. The diagram is of the letter, digit, and suffix shape of a UK callsign, and this callsign has another form, described under About this form, above.';
+    for (const query of ['?c=M/9A2PIZ', '?c=M/1234']) {
+      await openPage(query);
+      expect(anatomyText(), query).toContain(pointer);
+      expect(anatomyText(), query).not.toContain('No confident decomposition');
+    }
+    // A held record the page says nothing about the form of keeps the old line.
+    await openPage('?c=X/EI9ZZ');
+    expect(anatomyText()).toContain('No confident decomposition');
+    expect(anatomyText()).not.toContain(pointer);
+  });
+
+  it('CallsignPage_ForAHeldVisitorsCallsignTheTableCannotPlace_NamesTheHomeCallsignAndNoHolder', async () => {
+    // 3D is split between two holders. And with the table unfetchable, the
+    // holder is dropped and the record still shown.
+    const plain = (hc: string) => [{
+      text: `This has the form of a visitor’s callsign: a UK prefix, a slash, and then a home callsign, here ${hc}.`,
+      links: ['Operating away or abroad -> anatomy.html#slashes'],
+    }];
+    await openPage('?c=M/3D2AB');
+    expect(formItems()).toEqual(plain('3D2AB'));
+    failing = ['callsign/data/itu-series.json'];
+    await openPage('?c=M/9A2PIZ');
+    expect(document.querySelector('h1')?.textContent).toBe('M/9A2PIZ');
+    expect(formItems()).toEqual(plain('9A2PIZ'));
+  });
+
+  it('CallsignPage_ForAHeldVisitorsCallsignWhoseHomePartWasNotedAsUnusual_DoesNotCallItAHomeCallsignNorPlaceIt', async () => {
+    // The note beneath says the part after the slash does not look like a
+    // callsign, so this one must not name it as one; and a holder read from
+    // its opening characters (EI, 9A) would be a claim about a non-callsign.
+    for (const [query, rest] of [['?c=M/1234', '1234'], ['?c=M/M/9A4BZB', 'M/9A4BZB'], ['?c=M/EITEST', 'EITEST']] as const) {
+      requested.length = 0;
+      await openPage(query);
+      expect(formItems(), query).toEqual([{
+        text: `This has the form of a visitor’s callsign: a UK prefix and a slash. What follows the slash here is ${rest}.`,
+        links: ['Operating away or abroad -> anatomy.html#slashes'],
+      }]);
+      expect(requested.some((p) => p.endsWith('/itu-series.json')), query).toBe(false);
+      expect(notedItems().map((i) => i.label), query).toContain('A visitor entry whose home callsign looks unusual');
+    }
+  });
+
+  it('CallsignPage_ForAHeldCallsignThatIsNotAVisitors_ShowsNothingAboutItsForm', async () => {
+    // X/EI9ZZ carries a home-callsign field without being read as a visitor's.
+    for (const query of ['?c=M7TEE', '?c=G3UO', '?c=G3UX', '?c=X/EI9ZZ']) {
+      await openPage(query);
+      expect(form(), query).toBeNull();
+    }
+  });
+
+  it('CallsignPage_InternationalTable_IsFetchedOnlyWhereThereIsAPrefixToPlace', async () => {
     const asked = async (query: string) => {
       requested.length = 0;
       await openPage(query);
@@ -315,6 +398,8 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     };
     for (const query of ['?c=M7TEE', '?c=G3ZZ', '?c=GB3ZZ', '?c=G0A', '?c=M7TEE/P', '?c=G3ZZ/EA8', '?c=M/F1ABC', '?c=M/G3ZZ', '?c=MW/G3ZZ', '?c=A/B']) expect(await asked(query), query).toBe(false);
     for (const query of ['?c=F/M7TEE', '?c=Q/M7TEE']) expect(await asked(query), query).toBe(true);
+    // And for a held visitor's callsign, whose home callsign it places.
+    expect(await asked('?c=M/9A2PIZ')).toBe(true);
   });
 
   it('CallsignPage_WhenTheInternationalTableCannotBeFetched_StillNamesTheCallsignAndSaysNothingOfAHolder', async () => {

@@ -522,12 +522,13 @@ const INTERNATIONAL_SERIES_FILE = path.resolve(import.meta.dirname, '..', '..', 
 
 /**
  * The international table of call-sign series, row for row, for the lookup
- * page to say who a prefix written before a callsign is allocated to. It is
+ * page to say who the series a prefix opens with are allocated to. It is
  * written as a file of its own (itu-series.json) and not into the manifest:
- * the page asks for it only when a lookup has such a prefix, so no other
- * lookup pays for it. A series given to more than one holder is carried as
- * the table has it. Refuses a series that is not two three-character codes
- * or that runs backwards, a row naming no holder, and an empty table - the
+ * the page asks for it only when a lookup has a prefix to place (see the
+ * fetch in site/v1/callsign-page.js), so no other lookup pays for it. A
+ * series given to more than one holder is carried as the table has it.
+ * Refuses a series that is not two three-character codes or that runs
+ * backwards, a row naming no holder, and an empty table - the
  * page's reader passes over a series it cannot read, so each would drop a
  * holder from an answer without anything failing.
  */

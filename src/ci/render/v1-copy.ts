@@ -251,6 +251,8 @@ export const V1_COPY = {
       slashed: '{base} is the callsign here. What is written before or after a slash is added when operating, and is not part of the callsign in the files.',
       prefixHolder: ' In the international table of call-sign series, every series beginning {covered} is allocated to {holder}.',
       whoLink: 'Who decides what is allowed',
+      visitor: 'This has the form of a visitor’s callsign: a UK prefix, a slash, and then a home callsign, here {home}.',
+      visitorUnusual: 'This has the form of a visitor’s callsign: a UK prefix and a slash. What follows the slash here is {rest}.',
       lookUp: 'Look up {base}',
       slashesLink: 'Operating away or abroad',
     },
@@ -261,6 +263,7 @@ export const V1_COPY = {
     },
     anatomyLabel: 'anatomy',
     anatomyFromText: 'These are the parts of {key}, read from its text alone. That says what its characters are; it says nothing about whether it was ever issued.',
+    anatomyOtherForm: 'No diagram is drawn here. The diagram is of the letter, digit, and suffix shape of a UK callsign, and this callsign has another form, described under About this form, above.',
     regionalLetter: {
       all: '{letter} is the regional letter for {region}.',
       club: '{letter} is the regional letter for {region}, for club callsigns under a Full licence.',

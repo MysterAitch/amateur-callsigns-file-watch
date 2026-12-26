@@ -318,6 +318,10 @@ export const V1_COPY = {
       // where anybody operated.
       prefixHolder: ' In the international table of call-sign series, every series beginning {covered} is allocated to {holder}.',
       whoLink: 'Who decides what is allowed',
+      visitor: 'This has the form of a visitor’s callsign: a UK prefix, a slash, and then a home callsign, here {home}.',
+      // Where the part after the slash was noted as not looking like a
+      // callsign: it is quoted, and not called one.
+      visitorUnusual: 'This has the form of a visitor’s callsign: a UK prefix and a slash. What follows the slash here is {rest}.',
       lookUp: 'Look up {base}',
       slashesLink: 'Operating away or abroad',
     },
@@ -332,6 +336,7 @@ export const V1_COPY = {
     // Above the parts of a callsign with no record: where the parts come from,
     // and the one thing they must not be taken to show.
     anatomyFromText: 'These are the parts of {key}, read from its text alone. That says what its characters are; it says nothing about whether it was ever issued.',
+    anatomyOtherForm: 'No diagram is drawn here. The diagram is of the letter, digit, and suffix shape of a UK callsign, and this callsign has another form, described under About this form, above.',
     // What the letter between the country letter and the digit means, by the
     // table of regional letters. A letter the table does not list is said to
     // be unlisted and is given no place.
