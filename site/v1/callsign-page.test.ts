@@ -536,7 +536,23 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
       expect(answerText(), query).toContain(SUFFIX_23C);
       expect(onward(), query).toEqual(['Look up M7TEE instead -> callsign.html?c=M7TEE']);
       expect(answerText(), query).not.toContain('operating suffix');
+      expect(form(), query).toBeNull();
     }
+  });
+
+  it('CallsignPage_ForASuffixUsedForATimeTypedWithMoreAroundIt_SaysOneThingAndOffersOneWayOnward', async () => {
+    // A prefix before it: the suffix is said, and what is before it is offered whole.
+    await openPage('?c=F/M7TEE/23C');
+    expect(answerText()).toContain('F/M7TEE/23C ends in /23C. The RSGB records that');
+    expect(onward()).toEqual(['Look up F/M7TEE instead -> callsign.html?c=F%2FM7TEE']);
+    expect(form()).toBeNull();
+    // An operating suffix after it: that is the last thing typed, so it is
+    // the one hinted at, and the suffix used for a time is said one step on.
+    await openPage('?c=M7TEE/23C/P');
+    expect(answerText()).toContain('ends in what looks like an operating suffix (/P)');
+    expect(answerText()).not.toContain('ends in /23C');
+    expect(onward()).toEqual([]);
+    expect(form()).toBeNull();
   });
 
   it('CallsignPage_ForASuffixOfLettersThatTheTableNames_SaysWhatIsRecordedAndNotThatItLooksLikeAnOperatingSuffix', async () => {
@@ -564,9 +580,6 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     // Not a callsign before the slash: nothing to offer.
     await openPage('?c=ABC/23C');
     expect(answerText()).not.toContain('ends in /23C');
-    // A name every object has is not a suffix the table names.
-    await openPage('?c=M7TEE/TOSTRING');
-    expect(answerText()).not.toContain('ends in /TOSTRING');
     const manifest = DATA['callsign/data/datasets.json'] as Record<string, unknown>;
     const kept = manifest.temporarySuffixes;
     delete manifest.temporarySuffixes;

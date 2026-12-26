@@ -298,9 +298,10 @@ function formNotesFor(cleaned, parts, letter, manifest, callsignParts, prefixHol
   const c = V1_COPY.callsign.thisForm;
   if (cleaned.includes('/')) {
     // A trailing operating suffix already has its own hint under the answer
-    // (operatingSuffixOf); this covers what that does not, such as a country
+    // (operatingSuffixOf), and so has a suffix used for a time
+    // (temporarySuffixOf); this covers what those do not, such as a country
     // prefix before the slash.
-    if (/^M[A-Z]?\//.test(cleaned) || callsignParts === undefined || operatingSuffixOf(cleaned) !== null) return [];
+    if (/^M[A-Z]?\//.test(cleaned) || callsignParts === undefined || operatingSuffixOf(cleaned) !== null || temporarySuffixOf(cleaned, manifest.temporarySuffixes) !== null) return [];
     const callsigns = cleaned.split('/').filter((piece) => callsignParts(piece) !== null);
     if (callsigns.length !== 1) return [];
     const base = callsigns[0];

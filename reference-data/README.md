@@ -96,8 +96,8 @@ Where each row comes from, all read through a fetch on 26 and 27 December
   Games. It gives years only for those, and says nothing of a notice.
 - The ARRL news item of 23 January 2012: `Q` for the Diamond Jubilee, 5 May
   to 10 June 2012, and `O` for the Olympic and Paralympic Games, 21 July to
-  9 September 2012. The `Q` row's "May and June 2012" is that period by
-  month.
+  9 September 2012. The `Q` row gives those dates as the item does, "a
+  five week period".
 - The ARRL news item of 7 May 2018 is a second source for `R` in 2018. It
   gives 19 to 21 May 2018 and a notice of variation; the row keeps to what
   Ofcom's page says, since Ofcom is the body it names.

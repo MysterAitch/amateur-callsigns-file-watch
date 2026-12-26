@@ -228,7 +228,7 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
     expect(temporaryLetterTable()).toEqual({
       O: [{ occasion: 'the Olympic Games', period: '2012', notice: 'not-stated', recordedBy: 'Ofcom' }],
       Q: [
-        { occasion: 'the Diamond Jubilee', period: 'May and June 2012', notice: 'not-stated', recordedBy: 'The ARRL' },
+        { occasion: 'the Diamond Jubilee', period: 'the five weeks from 5 May to 10 June 2012', notice: 'not-stated', recordedBy: 'The ARRL' },
         { occasion: 'the Platinum Jubilee', period: 'June 2022', notice: 'required', recordedBy: 'Ofcom' },
       ],
       // Earliest first, as the page will say them.
