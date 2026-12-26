@@ -1591,6 +1591,121 @@ describe('v1 timeline - choosing a year', { tags: ['ui'] }, () => {
     expect(norm(surface.querySelector('#tl-readout')?.textContent)).toContain('As at end of 2018');
   });
 
+  it('TotalsChart_WhenTappedAtTheEdgesOfAYear_ChoosesTheYearThatPartOfTheChartBelongsTo', () => {
+    const surface = serveEnhanced(makeData());
+    const slider = surface.querySelector<HTMLInputElement>('input[type=range]');
+    // 300 wide, three years of 100 each: 2018, 2019, 2020.
+    for (const [clientX, index] of [[0, '0'], [99, '0'], [100, '1'], [150, '1'], [199, '1'], [200, '2'], [299, '2'], [300, '2'], [50, '0']] as const) {
+      // Found afresh each time: the chart is drawn again for each year shown.
+      const bars = surface.querySelector<HTMLElement>('#tl-readout .tl-trend-bars');
+      if (bars === null) throw new Error('the totals chart is not drawn');
+      bars.getBoundingClientRect = () => ({ left: 0, width: 300, top: 0, height: 96, right: 300, bottom: 96, x: 0, y: 0, toJSON: () => ({}) });
+      bars.dispatchEvent(new MouseEvent('click', { clientX, bubbles: true }));
+      expect(slider?.value, `a tap ${clientX} across`).toBe(index);
+    }
+  });
+
+  it('ComparisonTable_WhenARowIsTappedOnAFigure_ReadsThatYearOutOnItsChart', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[1];
+    rowButton(fig, '1977').closest('tr')?.querySelector<HTMLElement>('td.n')?.click();
+    expect(lines(fig)[0]).toBe('1977');
+    expect(chosenRows(fig)).toEqual(['1977']);
+  });
+
+  it('ChartTable_WhenAFigureIsDoubleClickedAsIfToCopyIt_LeavesItsYearChosen', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[2];
+    const cell = rowButton(fig, '1977').closest('tr')?.querySelector<HTMLElement>('td.n');
+    // A double click is two clicks, the second counted as such.
+    cell?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    cell?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+    expect(chosenRows(fig)).toEqual(['1977']);
+    expect(lines(fig)[0]).toBe('1977');
+  });
+
+  it('ReservationsChart_WhenARowIsDoubleClicked_LeavesItsYearChosen', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[3];
+    const cell = fig?.querySelector<HTMLElement>('.tl-rows li[data-year="2020"] .tl-row-n');
+    cell?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    cell?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+    expect(chosenRows(fig)).toEqual(['2020']);
+  });
+
+  it('TotalsTable_WhenTheYearShownIsChosenAgain_StaysOnItAndSaysItIsTheCurrentYearNotAToggle', () => {
+    const surface = serveEnhanced(makeData());
+    const totals = surface.querySelector('#timeline-scrubber');
+    // The slider always shows a year, so a row here cannot be let go.
+    expect(totals?.querySelectorAll('button.row-pick[aria-pressed]')).toHaveLength(0);
+    rowButton(totals, '2019').click();
+    rowButton(totals, '2019').click();
+    expect(chosenRows(totals)).toEqual(['2019']);
+    expect([...(totals?.querySelectorAll('button.row-pick[aria-current="true"]') ?? [])].map((b) => norm(b.textContent))).toEqual(['2019']);
+  });
+
+  it('ChartTable_WhenAYearIsChosenAndLetGo_SaysSoOnItsButtonAsPressedAndNotPressed', () => {
+    const fig = charts(serveEnhanced(makeChartData()))[2];
+    expect(rowButton(fig, '1977').getAttribute('aria-pressed')).toBe('false');
+    rowButton(fig, '1977').click();
+    expect(rowButton(fig, '1977').getAttribute('aria-pressed')).toBe('true');
+    rowButton(fig, '1977').click();
+    expect(rowButton(fig, '1977').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  describe('with the browser scrolling watched', () => {
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+    const scrolled: string[] = [];
+    afterEach(() => {
+      scrolled.length = 0;
+      if (original === undefined) Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+      else Object.defineProperty(Element.prototype, 'scrollIntoView', original);
+    });
+    const watch = (): void => {
+      Object.defineProperty(Element.prototype, 'scrollIntoView', {
+        configurable: true,
+        value(this: Element) { scrolled.push(this.id); },
+      });
+    };
+
+    it('TimelinePage_OpenedAtTheAddressOfANoteInAShutFold_BringsTheNoteIntoViewOnce', () => {
+      watch();
+      window.history.replaceState(null, '', '#reading-this-timeline-pre-1977');
+      serveEnhanced(makeChartData());
+      expect(scrolled).toEqual(['reading-this-timeline-pre-1977']);
+    });
+
+    it('TimelinePage_OpenedAtTheAddressOfSomethingInNoFold_LeavesTheScrollingToTheBrowser', () => {
+      watch();
+      window.history.replaceState(null, '', '#timeline-scrubber');
+      const surface = serveEnhanced(makeChartData());
+      expect(surface.querySelector('#timeline-scrubber')).not.toBeNull();
+      expect(scrolled).toEqual([]);
+    });
+
+    it('TimelinePage_WhenTheAddressChangesToANoteAfterLoading_OpensTheFoldAndBringsTheNoteIntoView', () => {
+      watch();
+      const surface = serveEnhanced(makeChartData());
+      const fold = surface.querySelector<HTMLDetailsElement>('#reading-this-timeline');
+      expect(fold?.open).toBe(false);
+      // As the back button or a typed address would.
+      window.history.replaceState(null, '', '#reading-this-timeline-pre-1977');
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      expect(fold?.open).toBe(true);
+      expect(scrolled).toEqual(['reading-this-timeline-pre-1977']);
+    });
+  });
+
+  it('TimelinePage_OpenedAtTheAddressOfSomethingOutsideIt_LeavesThatFoldAlone', () => {
+    const outside = document.createElement('details');
+    outside.innerHTML = '<summary>Elsewhere</summary><p id="elsewhere-note">Not this page\'s.</p>';
+    document.body.appendChild(outside);
+    try {
+      window.history.replaceState(null, '', '#elsewhere-note');
+      serveEnhanced(makeChartData());
+      expect(outside.open).toBe(false);
+    } finally {
+      outside.remove();
+    }
+  });
+
   it('CancelledChart_WhenAYearIsTapped_ReadsOutThatYearAndMarksItWithinItsOwnPart', () => {
     const fig = charts(serveEnhanced(makeChartData()))[2];
     const tap = (year: string): HTMLElement => {

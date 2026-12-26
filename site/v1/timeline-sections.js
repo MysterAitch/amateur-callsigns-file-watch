@@ -718,10 +718,12 @@ export function buildScrubber(slot, data) {
     show();
     markRow();
   };
+  // The slider always shows a year, so a row here is the current one and not
+  // a choice that can be let go.
   const rows = pickableRows(slot.querySelector('.hx-data'), copy.rowPickTotals, (year) => {
     const idx = data.buckets.findIndex((b) => b.year === year);
     if (idx !== -1) moveTo(idx);
-  });
+  }, 'aria-current');
   function markRow() {
     rows.mark(data.buckets[Number(input.value) | 0]?.year ?? null);
   }
@@ -1362,10 +1364,11 @@ function renderAheadChart(label, series, total, asAtYear) {
 }
 
 /**
- * Give each drawn chart a readout of the year under the pointer. A drawn column
- * carries no figure of its own, so the readout is read out of the chart's own
- * data table: it can state nothing the served page does not already hold. Added
- * by the page's script, so a page read without script has no empty readout.
+ * Give each chart one chosen year, shared with its data table: a readout of the
+ * year under the pointer or tapped, and a marked row. A drawn column carries no
+ * figure of its own, so the readout is read out of the chart's own data table:
+ * it can state nothing the served page does not already hold. Added by the
+ * page's script, so a page read without script has no empty readout.
  * @param {HTMLElement} root
  * @returns {void}
  */
@@ -1429,6 +1432,7 @@ function wireChartReadouts(root) {
       const tableRows = pickableRows(fig.querySelector('.hx-data'), copy.rowPick, chooseRow);
       list.classList.add('pickable');
       list.addEventListener('click', (event) => {
+        if (isRepeatClick(event)) return;
         const year = event.target instanceof Element ? event.target.closest('li[data-year]')?.getAttribute('data-year') ?? null : null;
         if (year !== null) chooseRow(year);
       });
@@ -1497,6 +1501,7 @@ function wireChartReadouts(root) {
       if (year !== null) show(year);
     });
     surface.addEventListener('click', (event) => {
+      if (isRepeatClick(event)) return;
       const year = yearAt(event);
       if (year !== null) choose(year);
     });
@@ -1508,15 +1513,30 @@ function wireChartReadouts(root) {
 }
 
 /**
- * Make each row of a data table a way to choose its year: the year becomes a
- * button, and the chosen year's row is marked. Done by the page's script, so a
- * page read without it offers no control that would do nothing.
+ * Whether a click is the second or later of a run. A double click on a figure,
+ * as when selecting it to copy, is two clicks: answered twice, it would choose
+ * the year and let it go again.
+ * @param {Event} event
+ * @returns {boolean}
+ */
+function isRepeatClick(event) {
+  return event instanceof MouseEvent && event.detail > 1;
+}
+
+/**
+ * Make each row of a data table a way to choose its year: the whole row
+ * answers a press, the year becomes a button for a keyboard, and the chosen
+ * year's row is marked. Done by the page's script, so a page read without it
+ * offers no control that would do nothing.
  * @param {Element | null} details  the fold holding the table
  * @param {string} labelTemplate  what choosing a row does, with `{year}`
  * @param {(year: string) => void} onPick
+ * @param {'aria-pressed' | 'aria-current'} [state]  how the button says its row
+ *   is the one marked: pressed, where choosing it again lets it go; current,
+ *   where one row is always marked
  * @returns {{ mark: (year: string | null) => void }}
  */
-function pickableRows(details, labelTemplate, onPick) {
+function pickableRows(details, labelTemplate, onPick, state = 'aria-pressed') {
   /** @type {Map<string, { row: Element, button: HTMLElement }>} */
   const byYear = new Map();
   for (const row of details?.querySelectorAll('tbody tr') ?? []) {
@@ -1526,12 +1546,13 @@ function pickableRows(details, labelTemplate, onPick) {
     const button = el('button', { class: 'row-pick' }, year);
     button.setAttribute('type', 'button');
     button.setAttribute('aria-label', fill(labelTemplate, { year }));
-    button.setAttribute('aria-pressed', 'false');
+    if (state === 'aria-pressed') button.setAttribute('aria-pressed', 'false');
     // The whole row answers, not the year alone: a row lights up under a
-    // pointer wherever it is touched, and one that then did nothing is what
-    // this replaces. The button is for a keyboard, and sits inside the row, so
-    // its press arrives here too and is one choice.
-    row.addEventListener('click', () => { onPick(year); });
+    // pointer wherever it is touched, and must not then do nothing. The button
+    // sits inside the row, so its press arrives here too and is one choice.
+    row.addEventListener('click', (event) => {
+      if (!isRepeatClick(event)) onPick(year);
+    });
     cell.replaceChildren(button);
     byYear.set(year, { row, button });
   }
@@ -1540,7 +1561,9 @@ function pickableRows(details, labelTemplate, onPick) {
     mark(year) {
       for (const [y, { row, button }] of byYear) {
         row.classList.toggle('chosen', y === year);
-        button.setAttribute('aria-pressed', y === year ? 'true' : 'false');
+        if (state === 'aria-pressed') button.setAttribute('aria-pressed', y === year ? 'true' : 'false');
+        else if (y === year) button.setAttribute('aria-current', 'true');
+        else button.removeAttribute('aria-current');
       }
     },
   };

@@ -196,13 +196,18 @@ export function explainer(explainerId, labelText, leadText, caveats, backgroundB
  * Make a link to something inside a closed fold open that fold. A link whose
  * target sits in a shut `<details>` otherwise lands on the fold's summary, or
  * nowhere, and the reader is left to guess that the answer is inside. Covers a
- * link followed on the page and a page opened at such an address. Without
- * script the link still leads to the fold, which the reader opens.
+ * link followed on the page, a page opened at such an address, and an address
+ * changed afterwards (the back button, a typed fragment). Without script it is
+ * the browser's own doing: some open the fold themselves, and in the rest the
+ * link leads to the fold, which the reader opens.
  * @param {HTMLElement} root  the component root; only targets inside it are opened
  * @returns {void}
  */
 export function wireFoldLinks(root) {
-  /** @param {string} hash  a fragment, with its leading '#' */
+  /**
+   * @param {string} hash  a fragment, with its leading '#'
+   * @returns {HTMLElement | null}  the target, when a fold had to be opened to show it
+   */
   const reveal = (hash) => {
     if (hash.length < 2) return null;
     let id;
@@ -213,10 +218,12 @@ export function wireFoldLinks(root) {
     }
     const target = root.ownerDocument.getElementById(id);
     if (target === null || !root.contains(target)) return null;
+    let opened = false;
     for (let fold = target.closest('details'); fold !== null; fold = fold.parentElement?.closest('details') ?? null) {
+      if (!fold.open) opened = true;
       fold.open = true;
     }
-    return target;
+    return opened ? target : null;
   };
   root.addEventListener('click', (event) => {
     const a = event.target instanceof Element ? event.target.closest('a[href^="#"]') : null;
@@ -224,9 +231,16 @@ export function wireFoldLinks(root) {
     if (a !== null) reveal(a.getAttribute('href') ?? '');
   });
   const view = root.ownerDocument.defaultView;
-  const opened = view === null ? null : reveal(view.location.hash);
-  // The browser looked for the target before the fold was open; look again.
-  if (opened !== null && typeof opened.scrollIntoView === 'function') opened.scrollIntoView();
+  if (view === null) return;
+  // The browser looked for the target while its fold was shut, so look again -
+  // and only then: a target that was in view all along is the browser's to
+  // place, a reader's restored scroll position included.
+  const follow = () => {
+    const shown = reveal(view.location.hash);
+    if (shown !== null && typeof shown.scrollIntoView === 'function') shown.scrollIntoView();
+  };
+  view.addEventListener('hashchange', follow);
+  follow();
 }
 
 /**
