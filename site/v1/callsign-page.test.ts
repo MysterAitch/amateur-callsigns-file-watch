@@ -37,7 +37,15 @@ const DATA: Record<string, unknown> = {
     datasets: [ds(0, '2016-09-20', 139758), ds(1, '2026-09-22', 163341, 1)],
   },
   'callsign/data/M7T.json': { callsigns: { M7TEE: { h: '.O', l: { d: 1, s: ['O'] }, a: { pre: 'M7', sfx: 'TEE', ph: 'M#7TEE' } } } },
-  'callsign/data/G3U.json': { callsigns: { G3UO: { h: 'O.', l: { d: 0, s: ['O'] }, a: { pre: 'G3', sfx: 'UO', ph: 'G#3UO' } } } },
+  'callsign/data/G3U.json': {
+    callsigns: {
+      G3UO: { h: 'O.', l: { d: 0, s: ['O'] }, a: { pre: 'G3', sfx: 'UO', ph: 'G#3UO' } },
+      // Two things noted about it when its row was read, in the order recorded.
+      G3UX: { h: 'O.', l: { d: 0, s: ['O'] }, a: { pre: 'G3', sfx: 'UX', ph: 'G#3UX' }, f: ['class-product-mismatch', 'forbidden-suffix'] },
+      // Noted with a flag this site has no wording for.
+      G3UY: { h: 'O.', l: { d: 0, s: ['O'] }, a: { pre: 'G3', sfx: 'UY', ph: 'G#3UY' }, f: ['a-flag-added-later'] },
+    },
+  },
   'callsign/data/irregular.json': { callsigns: {} },
   'holdings.json': { latestRegister: { vintage: '2026-09-22', records: 163342 } },
 };
@@ -110,6 +118,49 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
   it('CallsignPage_RegionalRenderingOfTheSameHeldCallsign_IsStillAnsweredWithItsRecord', async () => {
     await openPage('?c=GW3UO');
     expect(page().h1s).toEqual(['G3UO']);
+  });
+
+  const noted = () => document.querySelector('[data-section="noted"]');
+  const notedItems = () => [...(noted()?.querySelectorAll('.noted-item') ?? [])].map((item) => ({
+    label: item.querySelector('.noted-label')?.textContent ?? '',
+    text: item.querySelector('.noted-text')?.textContent ?? '',
+  }));
+
+  it('CallsignPage_ForARecordWithTwoThingsNoted_NamesEachInPlainWordsAsADiscrepancyNotAVerdict', async () => {
+    await openPage('?c=G3UX');
+    const items = notedItems();
+    expect(items.map((i) => i.label)).toEqual([
+      'Licence class from the callsign differs from the product column',
+      'Suffix appears on a withheld-suffix list',
+    ]);
+    expect(items[0].text).toContain('We draw no conclusion');
+    expect(items[1].text).toContain('On its own this is unremarkable');
+    // The flag's own token is for the data, not the reader.
+    expect(noted()?.textContent).not.toContain('class-product-mismatch');
+  });
+
+  it('CallsignPage_ThingsNoted_ComeStraightAfterTheAnswerAndLeadNowhereOffThisSite', async () => {
+    await openPage('?c=G3UX');
+    expect(noted()?.previousElementSibling?.getAttribute('data-section')).toBe('fast-answer');
+    // The wording is shared with the previous site, whose notes link to its
+    // own pages; here the words are kept and the links are not.
+    expect(noted()?.querySelectorAll('a')).toHaveLength(0);
+  });
+
+  it('CallsignPage_ForARecordWithNothingNoted_HasNoNotedSectionAtAll', async () => {
+    await openPage('?c=G3UO');
+    expect(page().h1s).toEqual(['G3UO']);
+    expect(noted()).toBeNull();
+  });
+
+  it('CallsignPage_ForAFlagThisSiteHasNoWordingFor_ShowsTheFlagItselfRatherThanHidingIt', async () => {
+    await openPage('?c=G3UY');
+    expect(notedItems()).toEqual([{ label: 'a-flag-added-later', text: '' }]);
+  });
+
+  it('CallsignPage_ForACallsignWithNoRecord_HasNoNotedSection', async () => {
+    await openPage('?c=G3ZZ');
+    expect(noted()).toBeNull();
   });
 
   it('CallsignPage_LowerCaseWithAnInnerSpace_NamesTheLookedUpKeyEverywhereNotTheRawInput', async () => {
