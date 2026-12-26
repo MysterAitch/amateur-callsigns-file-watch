@@ -324,6 +324,31 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     }
   });
 
+  // Every file the page names is a link to that file's own page, marked as a
+  // reference to a file. The fixture's list of files carries '#' as each
+  // file's own address, standing for the addresses in the real list, which
+  // lead to the previous site: none of those may be followed.
+  const fileRefs = (within: string): (string | null)[] => [...document.querySelectorAll(`${within} a.fileref`)].map((a) => a.getAttribute('href'));
+
+  it('CallsignPage_ForAHeldCallsign_EveryFileItNamesLinksToThatFilesPage', async () => {
+    await openPage('?c=M7TEE');
+    // M7TEE is listed in the second file only.
+    expect(fileRefs('.status-currency')).toEqual(['file-open-data-e1.html']);
+    expect(fileRefs('.dates-line')).toEqual(['file-open-data-e1.html']);
+    expect(fileRefs('.files-all')).toEqual(['file-open-data-e1.html']);
+    expect(document.querySelector('.dates-line a.fileref')?.textContent).toBe('Ofcom open data, 2026-09-22 (vintage 2026-09-22)');
+    expect(document.querySelectorAll('a[href="#"]')).toHaveLength(0);
+    expect(document.querySelectorAll('a[href^="datasets/"]')).toHaveLength(0);
+  });
+
+  it('CallsignPage_ForACallsignThatALaterFileDoesNotList_LinksTheFileThatDoesNotListItToo', async () => {
+    await openPage('?c=G3UO');
+    // G3UO is listed in the first file and not in the second.
+    expect(fileRefs('.cs-files table')).toEqual(['file-open-data-e1.html']);
+    expect(fileRefs('.files-all')).toEqual(['file-open-data-e0.html']);
+    expect(document.querySelector('.cs-files table a.fileref')?.textContent).toBe('Ofcom open data, 2026-09-22');
+  });
+
   it('CallsignPage_ForAHeldVisitorsCallsign_NamesTheHomeCallsignAndWhoItsSeriesAreAllocatedTo', async () => {
     await openPage('?c=M/9A2PIZ');
     expect(document.querySelector('h1')?.textContent).toBe('M/9A2PIZ');

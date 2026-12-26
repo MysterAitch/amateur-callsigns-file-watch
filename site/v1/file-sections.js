@@ -4,12 +4,12 @@
 // src/ci/build-v1-file-pages.ts, which stamps what renderStatic returns into a
 // copy of file.html. Nothing here runs in the browser.
 //
-// WHERE A RELEASE'S PAGE LIVES is decided here and nowhere else: filePageName.
-// The dataset list carries links of its own, and they lead to the previous
-// site, so nothing on this site may follow them.
+// Where a release's page lives is decided in file-page-name.js, and passed on
+// from here for the build that writes the pages.
 
 import { V1_COPY } from './copy.js';
 import { el } from './el.js';
+import { filePageName } from './file-page-name.js';
 import { neutraliseDisallowedScheme } from './safe-url.js';
 
 /**
@@ -38,23 +38,7 @@ import { neutraliseDisallowedScheme } from './safe-url.js';
  * @property {Neighbour | null} next
  */
 
-// A release's name becomes part of a page's file name, so it must already be
-// one: lower-case letters, digits, and hyphens. Anything else is refused, not
-// rewritten, because two releases rewritten to one name would share a page.
-const PLAIN_NAME = /^[a-z0-9]+(?:-+[a-z0-9]+)*$/;
-
-/**
- * The page of one release, as a file name at the site root.
- * @param {string} lane   'open-data' or 'foi'
- * @param {string} entry  the release's name in the archive
- * @returns {string}
- */
-export function filePageName(lane, entry) {
-  if (!PLAIN_NAME.test(lane) || !PLAIN_NAME.test(entry)) {
-    throw new Error(`filePageName: "${lane}" / "${entry}" would not make a plain file name - a release's page is named after it, unchanged`);
-  }
-  return `file-${lane}-${entry}.html`;
-}
+export { filePageName };
 
 /** @param {string} template @param {Record<string, string | number>} values */
 function fill(template, values) {

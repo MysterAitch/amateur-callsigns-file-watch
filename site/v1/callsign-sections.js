@@ -27,6 +27,7 @@
 
 import { V1_COPY } from './copy.js';
 import { el } from './el.js';
+import { releasePage, releasePageFinder } from './file-page-name.js';
 import { provenanceChip, termCue } from './glossary.js';
 import { citedPublication, publicationName } from './publication-name.js';
 import { neutraliseDisallowedScheme } from './safe-url.js';
@@ -53,6 +54,7 @@ const link = (href, label, cls = null) => {
  * @property {string | null} vintage  its assertion-time vintage
  * @property {number} nrows    how many rows in that dataset assert the line
  * @property {string} [key]    the raw archive dataset key (issue #954): secondary detail carried in a tooltip, never the primary label
+ * @property {string | null} [page]  the file's page on this site, where it has one (see file-page-name.js); `href` is never linked
  */
 
 /**
@@ -85,7 +87,7 @@ const link = (href, label, cls = null) => {
  * @property {string} kindLabel
  * @property {string} [kindId]  the disagreeing kind's authored id, resolved from the
  *                            matching event so a disputed marker carries the kind tint
- * @property {{ day: string, datasets: { title: string, href: string, vintage: string | null }[] }[]} camps  every camp kept, resolved nowhere (#467)
+ * @property {{ day: string, datasets: { title: string, href: string, vintage: string | null, page?: string | null }[] }[]} camps every camp kept, resolved nowhere (#467)
  */
 
 /**
@@ -93,6 +95,7 @@ const link = (href, label, cls = null) => {
  * @property {string} vintage  assertion-time vintage (YYYY-MM-DD or YYYY-MM)
  * @property {string} [title]  the publication that recorded the sighting, carried
  *                            so each pip's tooltip can name it (issue #921, A2)
+ * @property {string | null} [page]  the file's page on this site, where it has one
  */
 
 /**
@@ -116,7 +119,7 @@ const link = (href, label, cls = null) => {
  * @property {string} cleaned  the cleaned form typed/looked up
  * @property {boolean} found
  * @property {boolean} viaRendering  true when a regional rendering resolved to the register's core record
- * @property {{ statuses: string[], products: string[], types: string[], dataset: { title: string, vintage: string | null, href: string } } | null} latest
+ * @property {{ statuses: string[], products: string[], types: string[], dataset: { title: string, vintage: string | null, href: string, lane?: string, entry?: string } } | null} latest
  * @property {{ first: { vintage: string | null } | null, last: { vintage: string | null } | null, present: number, registerPresent: number } | null} seen
  * @property {{ chars: string, name: string, meaning: string }[] | null} anatomy
  * @property {{ events: DialEvent[], sightings: DialSighting[], findings: DialFinding[], bookkeeping: DialBookkeeping[], disagreements: DialDisagreement[], hasEvents: boolean, hasBookkeeping: boolean }} dial
@@ -542,7 +545,7 @@ export function buildCallsignModel(deps) {
     if (h[i] === '.') continue;
     const dataset = manifest.datasets[i];
     if (dataset === undefined || dataset.vintage == null) continue;
-    sightings.push({ vintage: dataset.vintage, title: dataset.title });
+    sightings.push({ vintage: dataset.vintage, title: dataset.title, page: releasePage(dataset) });
   }
 
   // Event axis, findings, bookkeeping and cross-vintage disagreements, from the
@@ -557,8 +560,11 @@ export function buildCallsignModel(deps) {
   // under, never fabricated prose.
   /** @param {import('../callsign-events.js').EventDataset} dataset @returns {string} */
   const friendlyTitle = (dataset) => (dataset.title !== '' ? dataset.title : dataset.key);
+  // The page of a file the event data names (see releasePageFinder: the event
+  // data's own words never name a page).
+  const pageOfEventFile = releasePageFinder(manifest.datasets);
   /** @param {{ dataset: import('../callsign-events.js').EventDataset, nrows: number }[]} assertedBy @returns {AssertedBy[]} */
-  const mapAssertedBy = (assertedBy) => assertedBy.map((a) => ({ title: friendlyTitle(a.dataset), href: a.dataset.href, vintage: a.dataset.vintage, nrows: a.nrows, key: a.dataset.key }));
+  const mapAssertedBy = (assertedBy) => assertedBy.map((a) => ({ title: friendlyTitle(a.dataset), href: a.dataset.href, vintage: a.dataset.vintage, nrows: a.nrows, key: a.dataset.key, page: pageOfEventFile(a.dataset) }));
   /** @type {DialEvent[]} */
   let events = [];
   /** @type {DialFinding[]} */
@@ -579,7 +585,7 @@ export function buildCallsignModel(deps) {
       // Resolve the disagreeing kind's id from the matching event, so a disputed
       // marker/entry can carry the same kind tint as its undisputed siblings.
       kindId: events.find((e) => e.label === d.kindLabel)?.kindId,
-      camps: d.camps.map((c) => ({ day: c.day, datasets: c.datasets.map((ds) => ({ title: friendlyTitle(ds), href: ds.href, vintage: ds.vintage })) })),
+      camps: d.camps.map((c) => ({ day: c.day, datasets: c.datasets.map((ds) => ({ title: friendlyTitle(ds), href: ds.href, vintage: ds.vintage, page: pageOfEventFile(ds) })) })),
     }));
     hasEvents = events.length > 0;
     hasBookkeeping = bookkeeping.length > 0;
@@ -656,7 +662,7 @@ export function buildCallsignModel(deps) {
  * @property {number} count
  * @property {string | null} from  the first file's date
  * @property {string | null} to    the last file's date
- * @property {{ title: string, rows: number } | null} lone  the file's name and row count, for one file alone that does not list the callsign: a reader can then judge whether it was ever going to
+ * @property {{ title: string, rows: number, page?: string | null } | null} lone the file's name and row count, for one file alone that does not list the callsign: a reader can then judge whether it was ever going to
  */
 
 /**
@@ -665,7 +671,7 @@ export function buildCallsignModel(deps) {
  * @property {number} listed  files that list the callsign
  * @property {string | null} earliest  the date of the earliest file held
  * @property {FileRun[]} runs
- * @property {{ vintage: string | null, title: string, marker: string }[]} files  every file that lists the callsign, oldest first
+ * @property {{ vintage: string | null, title: string, marker: string, page?: string | null }[]} files every file that lists the callsign, oldest first
  * @property {Record<string, string>} statuses  the manifest's name for each status letter
  */
 
@@ -698,7 +704,7 @@ export function fileListing(h, manifest) {
   for (let i = first; first !== -1 && i < h.length; i += 1) {
     const marker = h[i];
     const dataset = datasets[i];
-    if (marker !== '.') files.push({ vintage: dataset.vintage, title: dataset.title, marker });
+    if (marker !== '.') files.push({ vintage: dataset.vintage, title: dataset.title, marker, page: releasePage(dataset) });
     else if (!dataset.classes.includes('register-snapshot')) continue;
     const run = runs[runs.length - 1];
     if (run !== undefined && run.marker === marker) {
@@ -706,7 +712,7 @@ export function fileListing(h, manifest) {
       run.to = dataset.vintage;
       run.lone = null;
     } else {
-      runs.push({ marker, count: 1, from: dataset.vintage, to: dataset.vintage, lone: marker === '.' ? { title: dataset.title, rows: dataset.rows } : null });
+      runs.push({ marker, count: 1, from: dataset.vintage, to: dataset.vintage, lone: marker === '.' ? { title: dataset.title, rows: dataset.rows, page: releasePage(dataset) } : null });
     }
   }
   return { held: datasets.length, listed: files.length, earliest: datasets[0]?.vintage ?? null, runs, files, statuses: manifest.legend.statuses };
@@ -1345,21 +1351,26 @@ function currencyNote(model) {
   const c = V1_COPY.callsign.currency;
   const cur = model.currency;
   const hasStatus = model.latest !== null && model.latest.statuses.length > 0;
+  /** @type {(string | Node)[][]} */
   const parts = [];
   if (model.latest !== null) {
-    const publication = publicationName(model.latest.dataset);
-    if (cur.statusFromNewest) parts.push(fillTemplate(hasStatus ? c.recordedInNewest : c.noStatusInNewest, { publication }));
-    else parts.push(fillTemplate(hasStatus ? c.recordedIn : c.noStatusIn, { publication }));
+    const publication = fileRef(publicationName(model.latest.dataset), releasePage(model.latest.dataset));
+    if (cur.statusFromNewest) parts.push(fillTemplateNodes(hasStatus ? c.recordedInNewest : c.noStatusInNewest, { publication }));
+    else parts.push(fillTemplateNodes(hasStatus ? c.recordedIn : c.noStatusIn, { publication }));
   }
   if (!cur.known) {
-    parts.push(c.newestUnknown);
+    parts.push([c.newestUnknown]);
   } else if (!cur.statusFromNewest && cur.newest !== null) {
-    parts.push(fillTemplate(cur.inNewest ? c.listedInNewest : c.notInNewest, { newest: cur.newest }));
-    if (hasStatus) parts.push(c.lastHeld);
-    if (!cur.inNewest) parts.push(c.absence);
+    parts.push([fillTemplate(cur.inNewest ? c.listedInNewest : c.notInNewest, { newest: cur.newest })]);
+    if (hasStatus) parts.push([c.lastHeld]);
+    if (!cur.inNewest) parts.push([c.absence]);
   }
   if (parts.length === 0) return null;
-  const note = el('p', { class: 'note status-currency' }, parts.join(' '));
+  const note = el('p', { class: 'note status-currency' });
+  parts.forEach((part, i) => {
+    if (i > 0) note.append(' ');
+    note.append(...part);
+  });
   if (!cur.statusFromNewest) note.setAttribute('data-currency', 'last-recorded');
   return note;
 }
@@ -1801,10 +1812,10 @@ function disagreementCard(model) {
     const kind = d.kindLabel.split(' — ')[0];
     d.camps.forEach((camp, i) => {
       if (i > 0) li.append('; ');
-      const sources = camp.datasets
-        .map((ds) => `the ${citedPublication(ds)}`)
-        .join(' and ');
-      li.append(`${sources} state${camp.datasets.length === 1 ? 's' : ''} the ${kind} as `);
+      camp.datasets.forEach((ds, j) => {
+        li.append(j > 0 ? ' and the ' : 'the ', fileRef(citedPublication(ds), ds.page));
+      });
+      li.append(` state${camp.datasets.length === 1 ? 's' : ''} the ${kind} as `);
       li.appendChild(el('b', null, camp.day));
     });
     li.append(` – ${V1_COPY.callsign.dial.disagreementResolution}.`);
@@ -1816,9 +1827,17 @@ function disagreementCard(model) {
 
 // An event's assertion-time provenance, as a compact expandable list — the
 // assertion axis carried one affordance away from each event-time claim (issue
-// #726). Dataset names are plain text: the v1 surface links only to itself.
+// #726). Each file's name is a reference to its page on this site (see fileRef).
 // The friendly title leads (issue #954); the raw archive key, where carried,
 // rides as a native-tooltip secondary detail rather than the primary label.
+// A REFERENCE TO A FILE: the file's name as a link to its page on this site,
+// marked as a file reference so it reads apart from a callsign and from a
+// glossary term. A file with no page here is named in plain words.
+/** @param {string} name @param {string | null | undefined} page @returns {string | HTMLElement} */
+function fileRef(name, page) {
+  return page == null ? name : link(page, name, 'fileref');
+}
+
 /** @param {AssertedBy[]} assertedBy @param {string} [summary] the fold's own words, where the count alone says enough @returns {HTMLElement} */
 function assertedByFold(assertedBy, summary) {
   const details = el('details', { class: 'evt-assert' });
@@ -1828,8 +1847,8 @@ function assertedByFold(assertedBy, summary) {
   for (const a of assertedBy) {
     const li = el('li');
     if (a.key != null && a.key !== '') li.setAttribute('title', a.key);
-    const bits = citedPublication(a);
-    li.append(a.nrows > 1 ? `${bits}, ${a.nrows} rows` : bits);
+    li.append(fileRef(citedPublication(a), a.page));
+    if (a.nrows > 1) li.append(`, ${a.nrows} rows`);
     ul.appendChild(li);
   }
   details.appendChild(ul);
@@ -1876,7 +1895,7 @@ function fileDateEntries(sightings) {
     day,
     what,
     seen: true,
-    assertedBy: sorted.filter((s) => s.vintage === day && s.title !== undefined && s.title !== '').map((s) => ({ title: s.title ?? '', href: '', vintage: s.vintage, nrows: 1 })),
+    assertedBy: sorted.filter((s) => s.vintage === day && s.title !== undefined && s.title !== '').map((s) => ({ title: s.title ?? '', href: '', vintage: s.vintage, nrows: 1, page: s.page ?? null })),
   });
   if (first === last) return [entry(first, sorted.length === 1 ? c.seenOnly : c.seenBoth)];
   return [entry(first, c.seenEarliest), entry(last, c.seenNewest)];
@@ -2157,7 +2176,10 @@ function mountFileListing(host, model) {
     const tr = el('tr');
     tr.appendChild(el('td', { class: 'when' }, from === to ? from : fillTemplate(c.dateRange, { from, to })));
     tr.appendChild(el('td', { class: 'n' }, count(run.count)));
-    tr.appendChild(el('td', null, run.lone !== null ? fillTemplate(c.notListedIn, { title: run.lone.title, rows: count(run.lone.rows) }) : says(run.marker)));
+    const said = el('td');
+    if (run.lone !== null) said.append(...fillTemplateNodes(c.notListedIn, { title: fileRef(run.lone.title, run.lone.page), rows: count(run.lone.rows) }));
+    else said.append(says(run.marker));
+    tr.appendChild(said);
     body.appendChild(tr);
   }
   table.appendChild(body);
@@ -2166,7 +2188,11 @@ function mountFileListing(host, model) {
   const all = el('details', { class: 'fold files-all' });
   all.appendChild(el('summary', null, listing.listed === 1 ? c.showOne : fillTemplate(c.showAll, { listed: count(listing.listed) })));
   const ul = el('ul');
-  for (const f of listing.files) ul.appendChild(el('li', null, fillTemplate(c.fileLine, { date: f.vintage === null ? c.undated : dayInWords(f.vintage), title: f.title, says: says(f.marker) })));
+  for (const f of listing.files) {
+    const li = el('li');
+    li.append(...fillTemplateNodes(c.fileLine, { date: f.vintage === null ? c.undated : dayInWords(f.vintage), title: fileRef(f.title, f.page), says: says(f.marker) }));
+    ul.appendChild(li);
+  }
   all.appendChild(ul);
   surface.appendChild(all);
 

@@ -400,6 +400,17 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
    into the break. */
 .dates-day:has(+ .dates-gap)::before{display:none}
 .dates-day:has(+ .dates-gap){padding-bottom:8px}
+/* ---- file reference ----
+   The name of a file held, as a link to that file's page. It reads apart from
+   a callsign (monospace, boxed) and from a glossary term (dashed underline):
+   body type, a solid underline, and a small outline of a page before it. The
+   page is drawn, not a character, so it cannot fail to display. */
+.fileref{color:var(--signal-strong);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
+.fileref::before{content:"";display:inline-block;box-sizing:border-box;width:.62em;height:.8em;margin-right:.35em;vertical-align:-.06em;
+  border:1.5px solid currentColor;border-radius:1px;
+  clip-path:polygon(0 0,62% 0,100% 30%,100% 100%,0 100%)}
+.fileref:hover{background:var(--line);text-decoration-thickness:2px}
+.fileref:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
 /* A day that holds only record-keeping dates: a square open mark, apart from
    both a licensing day and a file's date. */
 .dates-day.kept-only::after{background:var(--bg);border:2px solid var(--ink);box-sizing:border-box;border-radius:0}
