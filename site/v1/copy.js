@@ -375,6 +375,21 @@ export const V1_COPY = {
       all: '{letter} is the regional letter for {region}.',
       club: '{letter} is the regional letter for {region}, for club callsigns under a Full licence.',
       unlisted: '{letter} is not a regional letter in our table.',
+      // Added to the line above for a letter that could be used for a time,
+      // once for each occasion: what a named body records, said as theirs,
+      // and in the past. Of the Notice of Variation it says what that body
+      // says, and nothing where that body says nothing.
+      usedForATime: '{recordedBy} records that it could be used in callsigns in {period}, for {occasion}{notice}.',
+      usedForATimeNotice: {
+        required: ', with a Notice of Variation',
+        'not-required': ', without a Notice of Variation',
+        'not-stated': '',
+      },
+      // Said once after the occasions. GR2HQ is held with a date in 2016:
+      // without this the occasion reads as an account of that callsign, and
+      // as the only occasion there was. The table holds only what has been
+      // read at its source (reference-data/README.md).
+      usedForATimeNotThisCallsign: 'That is about the letter, not about this callsign, and our table may not hold every occasion.',
       // The part's name, and its meaning, where the letter cannot be called
       // regional: it is unlisted, or the data carries no table to ask.
       plainName: 'Second letter',

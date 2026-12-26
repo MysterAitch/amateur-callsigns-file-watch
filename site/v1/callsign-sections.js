@@ -155,20 +155,38 @@ const link = (href, label, cls = null) => {
  * @property {{ label: string, href: string }[]} links  each to a page of this site
  */
 
+/** @typedef {NonNullable<import('../callsign.js').ShardManifest['temporaryLetters']>} TemporaryLetters */
+
 /**
  * What the letter between a callsign's country letter and its digit means,
  * by the table of regional letters the data carries; null when the data
  * carries no such table, so nothing is claimed either way. A letter the table
  * does not list is said to be unlisted, never given a place: letters used for
  * a time are not in the table, and a guess would state a place as fact.
+ * An unlisted letter that the data's table of letters used for a time does
+ * name is still unlisted, and is said to be; what that table's sources record
+ * of it is added.
  * @param {string} letter
  * @param {Record<string, { region: string, scope: string }> | undefined} table
+ * @param {TemporaryLetters | undefined} temporary
  * @returns {{ listed: boolean, text: string } | null}
  */
-function regionalLetterMeaning(letter, table) {
+function regionalLetterMeaning(letter, table, temporary) {
   if (table === undefined || letter === '') return null;
   const c = V1_COPY.callsign.regionalLetter;
-  if (!Object.hasOwn(table, letter)) return { listed: false, text: fillTemplate(c.unlisted, { letter }) };
+  if (!Object.hasOwn(table, letter)) {
+    const unlisted = fillTemplate(c.unlisted, { letter });
+    if (temporary === undefined || !Object.hasOwn(temporary, letter)) return { listed: false, text: unlisted };
+    // One sentence for each occasion, in the table's order. A notice the page
+    // has no words for is left unsaid, as one the sources do not state is.
+    const uses = temporary[letter].map((use) => fillTemplate(c.usedForATime, {
+      recordedBy: use.recordedBy,
+      period: use.period,
+      occasion: use.occasion,
+      notice: Object.hasOwn(c.usedForATimeNotice, use.notice) ? c.usedForATimeNotice[/** @type {keyof typeof c.usedForATimeNotice} */ (use.notice)] : '',
+    }));
+    return { listed: false, text: [unlisted, ...uses, c.usedForATimeNotThisCallsign].join(' ') };
+  }
   const { region, scope } = table[letter];
   return { listed: true, text: fillTemplate(scope === 'full-club-only' ? c.club : c.all, { letter, region }) };
 }
@@ -180,9 +198,10 @@ function regionalLetterMeaning(letter, table) {
  * @param {{ pre?: string, rsl?: string, sfx?: string, ps?: string }} parts
  * @param {typeof import('../callsign.js').anatomyFigureParts} anatomyFigureParts
  * @param {Record<string, { region: string, scope: string }> | undefined} table
+ * @param {TemporaryLetters | undefined} temporary
  * @returns {{ chars: string, name: string, meaning: string }[] | null}
  */
-function anatomyOf(text, parts, anatomyFigureParts, table) {
+function anatomyOf(text, parts, anatomyFigureParts, table, temporary) {
   const figure = anatomyFigureParts(text, parts);
   if (figure === null) return null;
   const c = V1_COPY.callsign.regionalLetter;
@@ -191,7 +210,7 @@ function anatomyOf(text, parts, anatomyFigureParts, table) {
     // The build and the browser both take ANY letter in this place, so the
     // letter is called regional only where the table lists it. Unlisted, or
     // with no table to ask, it is named for where it sits and nothing more.
-    const letter = regionalLetterMeaning(p.chars, table);
+    const letter = regionalLetterMeaning(p.chars, table, temporary);
     if (letter !== null && letter.listed) return { chars: p.chars, name: p.name, meaning: letter.text };
     return { chars: p.chars, name: c.plainName, meaning: letter === null ? c.unknown : letter.text };
   });
@@ -516,7 +535,7 @@ export function buildCallsignModel(deps) {
   // What the typed text itself says, record or no record: its parts, and what
   // its middle letter means.
   const typedParts = deps.callsignParts === undefined ? null : deps.callsignParts(res.cleaned);
-  const typedLetter = typedParts === null ? null : regionalLetterMeaning(typedParts.rsl, manifest.regionalLetters);
+  const typedLetter = typedParts === null ? null : regionalLetterMeaning(typedParts.rsl, manifest.regionalLetters, manifest.temporaryLetters);
   if (record === null || key === null) {
     // With no record, what can still be noted is what the build would have
     // noted from the text alone. An unlisted second letter is left to the
@@ -529,13 +548,13 @@ export function buildCallsignModel(deps) {
     const listed = typedParts === null || manifest.prefixSeries === undefined || !Object.hasOwn(manifest.prefixSeries, typedParts.pre) ? null : manifest.prefixSeries[typedParts.pre];
     const typedSeries = typedParts === null || listed === null ? null : { series: typedParts.pre, level: listed.level, status: listed.status };
     const currency = { known: registerIndices.length > 0, asOf: null, newest: registerIndices.length > 0 ? (deps.newestRegister?.vintage ?? null) : null, inNewest: false, statusFromNewest: false };
-    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: typedParts === null ? null : anatomyOf(res.cleaned, typedParts, deps.anatomyFigureParts, manifest.regionalLetters), typedLetter, noted: notedFromText, typedSeries, formNotes: formNotesFor(res.cleaned, typedParts, typedLetter, manifest, deps.callsignParts, deps.prefixHolder ?? null), dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input };
+    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: typedParts === null ? null : anatomyOf(res.cleaned, typedParts, deps.anatomyFigureParts, manifest.regionalLetters, manifest.temporaryLetters), typedLetter, noted: notedFromText, typedSeries, formNotes: formNotesFor(res.cleaned, typedParts, typedLetter, manifest, deps.callsignParts, deps.prefixHolder ?? null), dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input };
   }
 
   const latest = deps.latestSummary(record, manifest);
   const currency = statusCurrency(record, registerIndices, deps.newestRegister ?? null, latest === null ? null : latest.dataset);
   const seen = deps.seenSummary(record, manifest);
-  const anatomy = anatomyOf(key, record.a ?? {}, deps.anatomyFigureParts, manifest.regionalLetters);
+  const anatomy = anatomyOf(key, record.a ?? {}, deps.anatomyFigureParts, manifest.regionalLetters, manifest.temporaryLetters);
 
   // Sightings (assertion axis): every dataset where the history string marks a
   // presence, with that dataset's vintage. The lower calibration track.

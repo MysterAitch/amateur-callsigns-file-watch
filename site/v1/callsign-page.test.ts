@@ -36,6 +36,7 @@ const DATA: Record<string, unknown> = {
     vocab: { product: [], type: [], impliedClass: [] },
     shards: ['M7T', 'G3U'],
     regionalLetters: { W: { region: 'Wales', scope: 'all' }, C: { region: 'Wales', scope: 'full-club-only' } },
+    temporaryLetters: { R: [{ occasion: 'the Coronation', period: 'May and June 2023', notice: 'required', recordedBy: 'The RSGB' }] },
     prefixSeries: { G3: { level: 'Full', status: 'currently-issuing' }, 20: { level: 'Intermediate', status: 'formerly-issued' }, M7: { level: 'Foundation', status: 'currently-issuing' } },
     withheldSuffixes: ['CFM'],
     // 'Withdrawb' is as the published table spells one row's status.
@@ -198,6 +199,83 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     expect(parts[1].meaning).toBe('Q is not a regional letter in our table.');
     // Nothing in the section calls it regional or gives it a place.
     expect(anatomy()?.textContent).not.toMatch(/Regional Secondary Locator|nation letter|regional letter for/);
+  });
+
+  const R_FOR_A_TIME = 'R is not a regional letter in our table. The RSGB records that it could be used in callsigns in May and June 2023, for the Coronation, with a Notice of Variation. That is about the letter, not about this callsign, and our table may not hold every occasion.';
+
+  it('CallsignPage_ForALetterOurSourcesSayWasUsedForATime_SaysWhenAndWhatForAndGivesItNoPlace', async () => {
+    await openPage('?c=GR3ZZ');
+    const parts = anatomyParts();
+    expect(parts.map((p) => p.chars)).toEqual(['G', 'R', '3', 'ZZ']);
+    expect(parts[1].role).toBe('Second letter');
+    expect(parts[1].meaning).toBe(R_FOR_A_TIME);
+    expect(anatomy()?.textContent).not.toMatch(/Regional Secondary Locator|nation letter|regional letter for/);
+  });
+
+  it('CallsignPage_FormOfAHeldCallsignWithALetterUsedForATime_ShowsTheRecordAndSaysWhatTheLetterWas', async () => {
+    await openPage('?c=MR7TEE');
+    expect(page().h1s).toEqual(['M7TEE']);
+    expect(answerText()).toContain('Shown is the record for M7TEE');
+    expect(answerText()).toContain(R_FOR_A_TIME);
+    expect(answerText()).not.toContain('is a regional rendering');
+  });
+
+  it('CallsignPage_WhenTheDataHoldsNoTableOfLettersUsedForATime_SaysOnlyThatTheLetterIsNotInOurTable', async () => {
+    const manifest = DATA['callsign/data/datasets.json'] as Record<string, unknown>;
+    const kept = manifest.temporaryLetters;
+    delete manifest.temporaryLetters;
+    try {
+      await openPage('?c=GR3ZZ');
+      expect(anatomyParts()[1].meaning).toBe('R is not a regional letter in our table.');
+    } finally {
+      manifest.temporaryLetters = kept;
+    }
+  });
+
+  it('CallsignPage_ForALetterUsedOnTwoOccasionsRecordedByDifferentBodies_SaysEachInOrderAndOnlyWhatEachSaysOfTheNotice', async () => {
+    const manifest = DATA['callsign/data/datasets.json'] as Record<string, unknown>;
+    const kept = manifest.temporaryLetters;
+    manifest.temporaryLetters = {
+      Q: [
+        { occasion: 'a jubilee', period: 'June 2002', notice: 'not-stated', recordedBy: 'A society' },
+        { occasion: 'another jubilee', period: 'June 2022', notice: 'not-required', recordedBy: 'Ofcom' },
+      ],
+    };
+    try {
+      await openPage('?c=GQ3ZZ');
+      expect(anatomyParts()[1].meaning).toBe('Q is not a regional letter in our table. '
+        + 'A society records that it could be used in callsigns in June 2002, for a jubilee. '
+        + 'Ofcom records that it could be used in callsigns in June 2022, for another jubilee, without a Notice of Variation. '
+        // Said once, after the last occasion.
+        + 'That is about the letter, not about this callsign, and our table may not hold every occasion.');
+    } finally {
+      manifest.temporaryLetters = kept;
+    }
+  });
+
+  it('CallsignPage_ForAnOccasionWhoseNoticeIsAWordThePageDoesNotKnow_SaysNothingOfTheNotice', async () => {
+    // The build refuses such a row; data from another build might carry one.
+    const manifest = DATA['callsign/data/datasets.json'] as Record<string, unknown>;
+    const kept = manifest.temporaryLetters;
+    manifest.temporaryLetters = { Q: [{ occasion: 'a jubilee', period: 'June 2002', notice: 'constructor', recordedBy: 'A society' }] };
+    try {
+      await openPage('?c=GQ3ZZ');
+      expect(anatomyParts()[1].meaning).toBe('Q is not a regional letter in our table. A society records that it could be used in callsigns in June 2002, for a jubilee. That is about the letter, not about this callsign, and our table may not hold every occasion.');
+    } finally {
+      manifest.temporaryLetters = kept;
+    }
+  });
+
+  it('CallsignPage_ForALetterTheTableOfLettersUsedForATimeDoesNotName_SaysOnlyThatItIsNotInOurTable', async () => {
+    const manifest = DATA['callsign/data/datasets.json'] as Record<string, unknown>;
+    const kept = manifest.temporaryLetters;
+    manifest.temporaryLetters = { A: [{ occasion: 'an occasion', period: 'June 2001', notice: 'required', recordedBy: 'Ofcom' }] };
+    try {
+      await openPage('?c=GR3ZZ');
+      expect(anatomyParts()[1].meaning).toBe('R is not a regional letter in our table.');
+    } finally {
+      manifest.temporaryLetters = kept;
+    }
   });
 
   it('CallsignPage_ForTheSpecialEventPrefixsLetterAfterAnM_DoesNotCallItRegionalEither', async () => {

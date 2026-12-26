@@ -65,6 +65,38 @@ Table 2, <https://www.ofcom.org.uk/siteassets/resources/documents/manage-your-li
 the England-`E` extension: Ofcom, *Statement: updating the amateur radio
 licensing framework* (11 December 2023), Q4 decision.
 
+### `temporary-letters.csv` — letters that could be used for a time
+
+Letters that could be used in a regional letter's place for a set period.
+They stand for no place, so they are **not** in `rsl.csv`, and a callsign
+carrying one is still flagged `unknown-rsl`; the build refuses a letter that
+appears in both files. The lookup page uses this table only to say, of such a
+letter, what a named body records about it.
+
+One row is one occasion, so a letter used on several occasions has several
+rows, shown in the file's order. Columns:
+
+- `letter` — one capital letter.
+- `occasion`, `period` — as the page will say them ("for {occasion}",
+  "in {period}"), in the source's own terms. Give no day the source does not.
+- `notice_of_variation` — `required`, `not-required`, or `not-stated`. Use
+  `not-stated` when the sources are silent: the page then says nothing.
+- `recorded_by` — the body whose pages record it, as the sentence's subject
+  ("The RSGB").
+- `sources` — one or more `https` addresses, separated by spaces. A row
+  without one is refused. They are kept here and are not sent to the page.
+
+The `R` row: the RSGB news item *Special RSL for Coronation celebrations*
+(9 February 2023) gives the letter, the occasion, the two months, and that
+it was optional; the RSGB page *Coronation call signs* adds that a Notice of
+Variation was required and that the events finished on 30 June 2023. Both
+were read on 26 December 2026. Neither says where in a callsign the letter
+went or whether it took a regional letter's place, so the page does not
+either. The table is known to be partial, and the page says so: a row is
+added only once its source has been read. Other letters used for a time
+(2022's `Q` among them) have no row yet, and `R` itself may have had
+earlier occasions than the one recorded here.
+
 ### `prefix-formats.csv` — callsign prefix → station level
 
 One row per prefix series as Ofcom issues them today. `issuing_status` is

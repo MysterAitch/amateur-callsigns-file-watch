@@ -32,6 +32,7 @@ interface Manifest {
   shards: string[];
   datasets: ShardDataset[];
   regionalLetters?: Record<string, { region: string; scope: string }>;
+  temporaryLetters?: Record<string, { occasion: string; period: string; notice: string; recordedBy: string }[]>;
   prefixSeries?: Record<string, { level: string; status: string }>;
   withheldSuffixes?: string[];
   contestCallsigns?: { updated: string; byStatus: Record<string, string[]> };
@@ -121,6 +122,9 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
     expect(Object.keys(table).join('')).toBe('CDEHIJMNPSTUWX');
     expect(table.W).toEqual({ region: 'Wales', scope: 'all' });
     expect(table.X).toEqual({ region: 'England', scope: 'full-club-only' });
+    // Likewise the letters used for a time: unsent, the page falls back to
+    // saying only that the letter is not in the table.
+    expect(manifest.temporaryLetters).toEqual({ R: [{ occasion: 'the Coronation', period: 'May and June 2023', notice: 'required', recordedBy: 'The RSGB' }] });
   });
 
   it('Manifest_AsBuilt_CarriesThePrefixSeriesAndTheWithheldSuffixes', () => {
