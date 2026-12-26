@@ -251,6 +251,8 @@ export const V1_COPY = {
       slashed: '{base} is the callsign here. What is written before or after a slash is added when operating, and is not part of the callsign in the files.',
       prefixHolder: ' In the international table of call-sign series, every series beginning {covered} is allocated to {holder}.',
       whoLink: 'Who decides what is allowed',
+      visitor: 'This has the form of a visitor’s callsign: a UK prefix, a slash, and then a home callsign, here {home}.',
+      visitorUnusual: 'This has the form of a visitor’s callsign: a UK prefix and a slash. What follows the slash here is {rest}.',
       lookUp: 'Look up {base}',
       slashesLink: 'Operating away or abroad',
     },

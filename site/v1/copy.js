@@ -318,6 +318,10 @@ export const V1_COPY = {
       // where anybody operated.
       prefixHolder: ' In the international table of call-sign series, every series beginning {covered} is allocated to {holder}.',
       whoLink: 'Who decides what is allowed',
+      visitor: 'This has the form of a visitor’s callsign: a UK prefix, a slash, and then a home callsign, here {home}.',
+      // Where the part after the slash was noted as not looking like a
+      // callsign: it is quoted, and not called one.
+      visitorUnusual: 'This has the form of a visitor’s callsign: a UK prefix and a slash. What follows the slash here is {rest}.',
       lookUp: 'Look up {base}',
       slashesLink: 'Operating away or abroad',
     },

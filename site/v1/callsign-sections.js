@@ -131,7 +131,7 @@ const link = (href, label, cls = null) => {
  * @property {FileListing | null} [files]  which held files list the callsign
  * @property {string | null} [filesProblem]  why that listing could not be built, when it could not
  * @property {NotedThing[]} [noted]  what was noted about the record when its rows were read, in the order recorded
- * @property {FormNote[]} [formNotes]  on a miss, what kind of thing the typed text is, where the page can tell
+ * @property {FormNote[]} [formNotes]  what kind of thing this is, where the page can tell: on a miss, from the typed text; on a held record, only for a visitor's callsign
  * @property {{ series: string, level: string, status: string } | null} [typedSeries]  on a miss, what the table of prefixes says of the typed callsign's series, when it lists it
  * @property {{ listed: boolean, text: string } | null} [typedLetter]what the middle letter of the callsign as typed means, when it has one and the data carries the table that says
  */
@@ -207,6 +207,42 @@ export function prefixBeforeCallsign(cleaned, callsignParts) {
   const m = /^([A-Z0-9]{1,3})\/([A-Z0-9]+)$/.exec(cleaned);
   if (m === null || /^M[A-Z]?$/.test(m[1]) || callsignParts(m[1]) !== null || callsignParts(m[2]) === null) return null;
   return m[1];
+}
+
+/**
+ * The home callsign of a held visitor's callsign: what the record carries
+ * after the UK prefix and slash, where the build read the row as that form.
+ * Null for every other record. `unusual` is the build's own note that the
+ * part after the slash does not look like a callsign (it holds entries such
+ * as digits alone, or a second prefix and slash): that part is then neither
+ * called a home callsign nor placed in the international table.
+ * @param {import('../callsign.js').CallsignRecord | null} record
+ * @returns {{ home: string, unusual: boolean } | null}
+ */
+export function visitorHomeCallsign(record) {
+  const a = record?.a;
+  if (record === null || a === undefined || a.ps !== 'visitor' || a.hc === undefined || a.hc === '') return null;
+  return { home: a.hc, unusual: (record.f ?? []).includes('malformed-home-callsign') };
+}
+
+/**
+ * What is said of a held visitor's callsign: which part is the home
+ * callsign, and whose series it opens with where the table names one holder.
+ * "Has the form of" because the form is convention the files bear out, not
+ * something the licence documents spell out (see the Anatomy page).
+ * @param {import('../callsign.js').CallsignRecord} record
+ * @param {{ holder: string, covered: string } | null} prefixHolder
+ * @returns {FormNote[]}
+ */
+function visitorNotesFor(record, prefixHolder) {
+  const form = visitorHomeCallsign(record);
+  if (form === null) return [];
+  const { home } = form;
+  const c = V1_COPY.callsign.thisForm;
+  const links = [{ label: c.slashesLink, href: 'anatomy.html#slashes' }];
+  if (form.unusual) return [{ text: fillTemplate(c.visitorUnusual, { rest: home }), links }];
+  if (prefixHolder === null) return [{ text: fillTemplate(c.visitor, { home }), links }];
+  return [{ text: fillTemplate(c.visitor, { home }) + fillTemplate(c.prefixHolder, prefixHolder), links: [...links, { label: c.whoLink, href: 'anatomy.html#who' }] }];
 }
 
 /**
@@ -610,7 +646,7 @@ export function buildCallsignModel(deps) {
     filesProblem = err instanceof Error ? err.message : String(err);
   }
 
-  return { key, cleaned: res.cleaned, found: true, viaRendering, latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem, noted: notedThings(record.f, deps.flagNotes, deps.segmentsText), typedLetter };
+  return { key, cleaned: res.cleaned, found: true, viaRendering, formNotes: visitorNotesFor(record, deps.prefixHolder ?? null), latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem, noted: notedThings(record.f, deps.flagNotes, deps.segmentsText), typedLetter };
 }
 
 /**
@@ -2230,7 +2266,7 @@ export const CALLSIGN_SECTION_REGISTRY = {
   'fast-answer': { id: 'fast-answer', mount: mountFastAnswer },
   // Most records have nothing noted, and a heading over nothing would read as
   // a finding in itself.
-  'this-form': { id: 'this-form', mount: mountThisForm, shown: (model) => !model.found && (model.formNotes ?? []).length > 0 },
+  'this-form': { id: 'this-form', mount: mountThisForm, shown: (model) => (model.formNotes ?? []).length > 0 },
   noted: { id: 'noted', mount: mountNoted, shown: (model) => (model.noted ?? []).length > 0 },
   'event-timeline': { id: 'event-timeline', mount: mountEventTimeline },
   'file-listing': { id: 'file-listing', mount: mountFileListing },
