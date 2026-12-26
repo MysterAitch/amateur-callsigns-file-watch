@@ -1928,6 +1928,7 @@ export function wholeYearsBetween(earlier, later) {
  * @property {AssertedBy[]} assertedBy
  * @property {boolean} [disputed]  the held files disagree about this date
  * @property {boolean} [seen]  the date of a file that lists the callsign, not of anything the files date
+ * @property {boolean} [kept]  a record-keeping date: the publisher's system created or changed the record
  */
 
 // The dates as a line down the page, oldest first: each day once, with what
@@ -1958,11 +1959,14 @@ function datesLine(entries, covered = null) {
     previous = group.day;
     // A day holding only the date of a file is marked apart from a day the
     // files date something to.
-    const day = el('li', { class: group.events.every((entry) => entry.seen === true) ? 'dates-day seen-only' : 'dates-day' });
+    // Likewise a day holding nothing the files date for the licence.
+    const allSeen = group.events.every((entry) => entry.seen === true);
+    const noneLicensing = group.events.every((entry) => entry.seen === true || entry.kept === true);
+    const day = el('li', { class: allSeen ? 'dates-day seen-only' : noneLicensing ? 'dates-day kept-only' : 'dates-day' });
     day.appendChild(el('p', { class: 'when' }, dayInWords(group.day)));
     const list = el('ul', { class: 'dates-events' });
     for (const entry of group.events) {
-      const item = el('li', { class: entry.disputed === true ? 'dates-event disputed' : entry.seen === true ? 'dates-event seen' : 'dates-event' });
+      const item = el('li', { class: entry.disputed === true ? 'dates-event disputed' : entry.seen === true ? 'dates-event seen' : entry.kept === true ? 'dates-event kept' : 'dates-event' });
       item.appendChild(el('span', { class: 'what' }, entry.what));
       if (entry.disputed === true) {
         item.append(' ');
@@ -2014,9 +2018,8 @@ function mountEventTimeline(host, model) {
 
   // No dated licensing evidence. Record-keeping dates alone are not the same
   // as nothing: reading them as "no evidence" would understate the record.
-  // The sentence about record-keeping dates is placed further down, directly
-  // above the fold it introduces: above the line it would sit over the dates
-  // of files and contradict them.
+  // The sentence about record-keeping dates is placed beneath the line:
+  // above it, it would sit over the dates of files and contradict them.
   if (!hasEvents && !hasBookkeeping) surface.appendChild(el('p', { class: 'note muted' }, V1_COPY.callsign.dial.noEvidence));
 
   // The status has no row here. Its date is the date of the file that gives
@@ -2027,10 +2030,41 @@ function mountEventTimeline(host, model) {
   // line as dates of files (see fileDateEntries), after anything the files
   // date to the same day.
   const fileDates = fileDateEntries(model.dial.sightings);
-  const onLine = [...events.map(eventEntry), ...fileDates].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
   const covered = fileDates.length === 0 ? null : { from: fileDates[0].day, to: fileDates[fileDates.length - 1].day };
-  if (onLine.length > 0) surface.appendChild(datesLine(onLine, covered));
+
+  // Record-keeping dates (when the publisher's system created or changed the
+  // record, never licensing events) share the one line, so each kind of date
+  // can be read against the others. Where licensing dates are held they stay
+  // off the line until asked for, by one control: a record commonly has more
+  // of them than of anything else. Where they are the only dated evidence
+  // held they are on it from the start, and the sentence beneath says so.
+  /** @type {DatedEntry[]} */
+  const kept = model.dial.bookkeeping.map((bk) => ({ day: bk.day, what: bk.label, assertedBy: bk.assertedBy, kept: true }));
+  /** @param {boolean} withKept @returns {HTMLElement | null} */
+  const lineWith = (withKept) => {
+    const onLine = [...events.map(eventEntry), ...(withKept ? kept : []), ...fileDates].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+    return onLine.length > 0 ? datesLine(onLine, covered) : null;
+  };
+  let line = lineWith(!hasEvents);
+  if (hasEvents && hasBookkeeping && line !== null) {
+    const box = /** @type {HTMLInputElement} */ (el('input', { type: 'checkbox' }));
+    const toggle = el('label', { class: 'dates-kept-toggle' }, box);
+    // The control counts dates, which is what appears on the line: several
+    // record-keeping entries can share one.
+    const keptDays = new Set(kept.map((entry) => entry.day)).size;
+    toggle.append(fillTemplate(keptDays === 1 ? c.keptShowOne : c.keptShowMany, { count: String(keptDays) }));
+    // The breaks depend on what is on the line, so it is drawn again.
+    box.addEventListener('change', () => {
+      const next = lineWith(box.checked);
+      if (line === null || next === null) return;
+      line.replaceWith(next);
+      line = next;
+    });
+    surface.appendChild(toggle);
+  }
+  if (line !== null) surface.appendChild(line);
   if (fileDates.length > 0) surface.appendChild(el('p', { class: 'note dates-seen-note' }, c.seenNote));
+  if (!hasEvents && hasBookkeeping) surface.appendChild(el('p', { class: 'note muted dates-kept-only' }, V1_COPY.callsign.dial.bookkeepingOnly));
 
   // The plain row names leave out a caveat the data's own names carry, so it
   // is said once here, and only where a start date is shown.
@@ -2064,21 +2098,6 @@ function mountEventTimeline(host, model) {
   // disputed rows above link to it.
   const disagreement = disagreementCard(model);
   if (disagreement !== null) surface.appendChild(disagreement);
-
-  // Record-keeping dates: when the publisher's system created or changed the
-  // record, never licensing events. Folded when dated licensing evidence
-  // carries the story; opened when they are the only dated evidence held,
-  // beneath the sentence that says so.
-  if (hasBookkeeping) {
-    if (!hasEvents) surface.appendChild(el('p', { class: 'note muted dates-kept-only' }, V1_COPY.callsign.dial.bookkeepingOnly));
-    const details = el('details', { class: 'evt-bookkeeping' });
-    if (!hasEvents) details.setAttribute('open', '');
-    const n = model.dial.bookkeeping.length;
-    details.appendChild(el('summary', null, fillTemplate(n === 1 ? c.bookkeepingOne : c.bookkeepingMany, { count: String(n) })));
-    const kept = model.dial.bookkeeping.map((bk) => ({ day: bk.day, what: bk.label, assertedBy: bk.assertedBy }));
-    details.appendChild(datesLine(kept.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))));
-    surface.appendChild(details);
-  }
 
   surface.appendChild(eventTimelineMore());
   host.appendChild(surface);

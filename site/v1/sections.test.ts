@@ -1934,7 +1934,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(datesFor('12345678', 'licence-original-start').querySelector('.dates-pre1977')).toBeNull();
   });
 
-  it('Dates_WhenBookkeepingOnlyRecord_OpensTheRecordKeepingDatesAndTheOtherLineHoldsOnlyAFilesDate', () => {
+  it('Dates_WhenBookkeepingOnlyRecord_PutsTheRecordKeepingDatesOnTheLineWithNothingToSwitchOn', () => {
     const root = document.createElement('div');
     const model = cm({
       latest: { statuses: ['Allocated'], products: [], types: [], dataset: { title: 'Ofcom register snapshot', vintage: '2026-06-23', href: '#' } },
@@ -1945,31 +1945,109 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
       },
     });
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, model);
-    const fold = root.querySelector('details.evt-bookkeeping');
-    expect(fold?.hasAttribute('open')).toBe(true);
-    // Outside the fold, the one file that lists it gives the only point.
-    expect([...root.querySelectorAll('.cs-dates > .dates-line .what')].map((w) => w.textContent)).toEqual(['The only dated file we hold that lists this callsign']);
-    expect(fold?.querySelectorAll('.dates-line')).toHaveLength(1);
-    expect(fold?.querySelector('.seen-only')).toBeNull();
-    // The sentence about record-keeping dates introduces the fold: it comes
-    // after the file's date, not above it where the two would contradict.
-    expect([...(root.querySelector('.cs-dates')?.children ?? [])].map((n) => n.className.split(' ').pop()).slice(1, 5)).toEqual(['dates-line', 'dates-seen-note', 'dates-kept-only', 'evt-bookkeeping']);
+    // One line, with the record-keeping date and the file's date both on it
+    // and each marked as what it is. Nothing to switch on: they are all
+    // there is to show.
+    expect(root.querySelectorAll('.dates-line')).toHaveLength(1);
+    expect(root.querySelector('.dates-kept-toggle')).toBeNull();
+    expect(root.querySelector('details.evt-bookkeeping')).toBeNull();
+    expect(whens(root)).toEqual(['1 January 2019', '23 June 2026']);
+    expect(whats(root)).toEqual(['record created', 'The only dated file we hold that lists this callsign']);
+    expect(days(root).map((d) => d.className)).toEqual(['dates-day kept-only', 'dates-day seen-only']);
+    // The sentence about record-keeping dates comes after the line, not above
+    // it where it would sit over the file's date and contradict it.
+    expect([...(root.querySelector('.cs-dates')?.children ?? [])].map((n) => n.className.split(' ').pop()).slice(1, 4)).toEqual(['dates-line', 'dates-seen-note', 'dates-kept-only']);
     expect(root.querySelector('table')).toBeNull();
-    // The sentence saying these are the only dates held was under the dial.
     expect(root.textContent).toContain('The only dated evidence held for this callsign is record-bookkeeping');
-    expect(fold?.querySelector('.dates-line .when')?.textContent).toBe('1 January 2019');
-    expect(fold?.querySelector('.dates-line .what')?.textContent).toBe('record created');
-    // With a licensing date held as well, the same dates stay folded.
-    const both = document.createElement('div');
-    CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(both, cm({
-      dial: {
-        hasEvents: true, hasBookkeeping: true,
-        events: [{ day: '2018-10-18', label: 'licence issued', kindId: 'licence-issued', state: false, assertedBy: [] }],
-        bookkeeping: [{ day: '2019-01-01', label: 'record created', assertedBy: [] }],
-      },
-    }));
-    expect(both.querySelector('details.evt-bookkeeping')?.hasAttribute('open')).toBe(false);
-    expect(both.querySelectorAll('.dates-line')).toHaveLength(2);
+  });
+
+  // Record-keeping dates share the one line with the dates the files give for
+  // the licence, so each can be read against the other. They are off the
+  // line until asked for, by one control: a record commonly has more of them
+  // than of anything else, and they are not licensing events.
+  const keptModel = (events: { day: string, label: string }[], bookkeeping: { day: string, label: string }[]) => cm({
+    dial: {
+      hasEvents: events.length > 0, hasBookkeeping: bookkeeping.length > 0,
+      events: events.map((e) => ({ ...e, kindId: 'licence-issued', state: false, assertedBy: [] })),
+      bookkeeping: bookkeeping.map((b) => ({ ...b, assertedBy: [] })),
+    },
+  });
+  const mountDates = (model: ReturnType<typeof cm>): HTMLElement => {
+    const root = document.createElement('div');
+    CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, model);
+    return root;
+  };
+  const setKept = (root: HTMLElement, on: boolean): void => {
+    const box = root.querySelector<HTMLInputElement>('.dates-kept-toggle input[type="checkbox"]');
+    if (box === null) throw new Error('no record-keeping control');
+    box.checked = on;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+
+  it('Dates_WhenALicensingDateAndRecordKeepingDatesAreHeld_KeepsRecordKeepingOffTheLineUntilAskedFor', () => {
+    const root = mountDates(keptModel([{ day: '2018-10-18', label: 'licence issued' }], [{ day: '2019-01-01', label: 'record created' }, { day: '2017-03-04', label: 'record last modified' }]));
+    expect(root.querySelectorAll('.dates-line')).toHaveLength(1);
+    expect(root.querySelector('details.evt-bookkeeping')).toBeNull();
+    const box = root.querySelector<HTMLInputElement>('.dates-kept-toggle input[type="checkbox"]');
+    expect(box?.checked).toBe(false);
+    expect(root.querySelector('.dates-kept-toggle')?.textContent).toBe('Show the 2 record-keeping dates – when the publisher’s system created or changed the record, not licensing events');
+    expect(whats(root)).toEqual(['Licence issued']);
+
+    setKept(root, true);
+    expect(root.querySelectorAll('.dates-line')).toHaveLength(1);
+    expect(whens(root)).toEqual(['4 March 2017', '18 October 2018', '1 January 2019']);
+    expect(whats(root)).toEqual(['record last modified', 'Licence issued', 'record created']);
+    expect(days(root).map((d) => d.className)).toEqual(['dates-day kept-only', 'dates-day', 'dates-day kept-only']);
+
+    setKept(root, false);
+    expect(whats(root)).toEqual(['Licence issued']);
+  });
+
+  it('Dates_WhenOneRecordKeepingDateIsHeld_SaysOneDateInTheControl', () => {
+    const root = mountDates(keptModel([{ day: '2018-10-18', label: 'licence issued' }], [{ day: '2019-01-01', label: 'record created' }]));
+    expect(root.querySelector('.dates-kept-toggle')?.textContent).toBe('Show the 1 record-keeping date – when the publisher’s system created or changed the record, not licensing events');
+  });
+
+  it('Dates_WhenSeveralRecordKeepingEntriesShareADay_CountsDatesNotEntriesInTheControl', () => {
+    // Three entries on two days: two on 18 June 2024, one on the licensing
+    // day. The control promises dates, so it says 2, and 2 is what appears.
+    const root = mountDates(keptModel(
+      [{ day: '2018-10-18', label: 'licence issued' }],
+      [{ day: '2024-06-18', label: 'record created' }, { day: '2018-10-18', label: 'register record created' }, { day: '2024-06-18', label: 'record last modified' }],
+    ));
+    expect(root.querySelector('.dates-kept-toggle')?.textContent).toBe('Show the 2 record-keeping dates – when the publisher’s system created or changed the record, not licensing events');
+    setKept(root, true);
+    expect(days(root).filter((d) => d.querySelector('.dates-event.kept') !== null)).toHaveLength(2);
+    expect(whens(root)).toEqual(['18 October 2018', '18 June 2024']);
+  });
+
+  it('Dates_WhenRecordKeepingDatesAreShown_WorksOutTheBreaksAgainFromWhatIsOnTheLine', () => {
+    // 2001 to 2019 is eighteen years: one break. A record-keeping date in
+    // 2010 splits it into two stretches of nine years, each still a break.
+    // One in 2016 instead leaves fifteen years and then three: one break.
+    const far = [{ day: '2001-02-03', label: 'licence issued' }, { day: '2019-02-03', label: 'version started' }];
+    const mid = mountDates(keptModel(far, [{ day: '2010-02-03', label: 'record last modified' }]));
+    expect(gaps(mid)).toEqual(['18 years']);
+    setKept(mid, true);
+    expect(gaps(mid)).toEqual(['9 years', '9 years']);
+    setKept(mid, false);
+    expect(gaps(mid)).toEqual(['18 years']);
+    const late = mountDates(keptModel(far, [{ day: '2016-02-03', label: 'record last modified' }]));
+    setKept(late, true);
+    expect(gaps(late)).toEqual(['15 years']);
+  });
+
+  it('Dates_WhenARecordKeepingDateFallsOnALicensingDay_SharesTheDayAndIsNotMarkedApart', () => {
+    const root = mountDates(keptModel([{ day: '2018-10-18', label: 'licence issued' }], [{ day: '2018-10-18', label: 'record created' }]));
+    setKept(root, true);
+    expect(whens(root)).toEqual(['18 October 2018']);
+    expect(days(root).map((d) => d.className)).toEqual(['dates-day']);
+    expect(entries(root).map((e) => e.className)).toEqual(['dates-event', 'dates-event kept']);
+  });
+
+  it('Dates_WhenNoRecordKeepingDatesAreHeld_OffersNoControlForThem', () => {
+    const root = mountDates(keptModel([{ day: '2018-10-18', label: 'licence issued' }], []));
+    expect(root.querySelector('.dates-kept-toggle')).toBeNull();
   });
 
   it('Dates_WhenRecordKeepingDatesAreOutOfOrderAndFarApart_ListsThemOldestFirstWithTheGapSaid', () => {

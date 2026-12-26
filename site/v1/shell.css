@@ -400,7 +400,13 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
    into the break. */
 .dates-day:has(+ .dates-gap)::before{display:none}
 .dates-day:has(+ .dates-gap){padding-bottom:8px}
-.cs-dates .evt-bookkeeping{margin-top:16px}
+/* A day that holds only record-keeping dates: a square open mark, apart from
+   both a licensing day and a file's date. */
+.dates-day.kept-only::after{background:var(--bg);border:2px solid var(--ink);box-sizing:border-box;border-radius:0}
+.dates-day.kept-only>.when{font-weight:400}
+.dates-event.kept .what{color:var(--muted)}
+.dates-kept-toggle{display:flex;gap:8px;align-items:baseline;margin:0 0 14px;font-size:14px;color:var(--muted);cursor:pointer}
+.dates-kept-toggle input{flex:none;margin:0;transform:translateY(1px)}
 /* What was noted about a record: each thing named, then what it means. */
 .noted-list{list-style:none;margin:12px 0 0;padding:0;max-width:760px}
 .noted-item{padding:12px 0;border-top:1px solid var(--line)}
