@@ -285,6 +285,12 @@ export const V1_COPY = {
     eventTimelineMoreLead: 'Zoom out to the whole record along event time: ',
     eventTimelineMoreOnThisDay: 'the on-this-day calendar',
     eventTimelineMoreTimeline: 'the timeline',
+    // What was noted about a record when its rows were read. What each thing
+    // means is not here: the shared flag-notes table owns that wording.
+    noted: {
+      label: 'Noted about this callsign',
+      lead: 'Each is something seen when the files were read, and is shown as found. None is a judgement about the callsign or its holder.',
+    },
     anatomyLabel: 'anatomy',
     // The link-out from the terse per-callsign anatomy grid to the full
     // structure-reference page (issue #931): the grid answers "what are this

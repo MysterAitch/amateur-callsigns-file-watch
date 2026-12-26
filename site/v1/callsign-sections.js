@@ -130,7 +130,35 @@ const link = (href, label, cls = null) => {
  * @property {LookupInput | null} [input]  what was typed and looked up, when the orchestrator supplies it
  * @property {FileListing | null} [files]  which held files list the callsign
  * @property {string | null} [filesProblem]  why that listing could not be built, when it could not
+ * @property {NotedThing[]} [noted]  what was noted about the record when its rows were read, in the order recorded
  */
+
+/**
+ * One thing noted about a record: a flag from the build's parse, in words.
+ * @typedef {object} NotedThing
+ * @property {string} id  the flag's token (reference-data/flags.md)
+ * @property {string} label  the flag in plain words, or its token when there is no wording for it
+ * @property {string} text  what it means and does not mean; empty when there is no wording for it
+ */
+
+/**
+ * A record's flags as things noted. The wording is the shared flag-notes
+ * table's (site/ledger-query.js), which is bound by test to the flag
+ * vocabulary; it is injected so this module imports nothing shared. A flag
+ * with no wording is shown by its token, never dropped: hiding it would hide
+ * that something was noted.
+ * @param {string[] | undefined} flags
+ * @param {Record<string, { label: string, gloss: unknown[] }> | undefined} flagNotes
+ * @param {((segments: never[]) => string) | undefined} segmentsText
+ * @returns {NotedThing[]}
+ */
+function notedThings(flags, flagNotes, segmentsText) {
+  return (flags ?? []).map((id) => {
+    const note = flagNotes !== undefined && Object.hasOwn(flagNotes, id) ? flagNotes[id] : null;
+    if (note === null || segmentsText === undefined) return { id, label: id, text: '' };
+    return { id, label: note.label, text: segmentsText(/** @type {never[]} */ (note.gloss)) };
+  });
+}
 
 /**
  * What a visitor typed, set against what the page looked up: the lookup key is
@@ -304,6 +332,8 @@ function twinLabel(conflict) {
  * @param {typeof import('../callsign.js').twinConflict} deps.twinConflict
  * @param {typeof import('../callsign-events.js').stripModel} deps.stripModel
  * @param {NewestRegister | null} [deps.newestRegister]  holdings.json's latestRegister; null or absent when it could not be read
+ * @param {Record<string, { label: string, gloss: unknown[] }>} [deps.flagNotes]  the shared wording for each flag
+ * @param {(segments: never[]) => string} [deps.segmentsText]  the shared reading of that wording as plain text
  * @returns {CallsignModel}
  */
 export function buildCallsignModel(deps) {
@@ -437,7 +467,7 @@ export function buildCallsignModel(deps) {
     filesProblem = err instanceof Error ? err.message : String(err);
   }
 
-  return { key, cleaned: res.cleaned, found: true, viaRendering, latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem };
+  return { key, cleaned: res.cleaned, found: true, viaRendering, latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem, noted: notedThings(record.f, deps.flagNotes, deps.segmentsText) };
 }
 
 /**
@@ -1871,6 +1901,27 @@ function mountAnatomy(host, model) {
   host.appendChild(surface);
 }
 
+/**
+ * What was noted about the record when its rows were read. Each is stated as
+ * something seen, with what it does not show: the wording table owns that.
+ * @param {HTMLElement} host @param {CallsignModel} model
+ */
+function mountNoted(host, model) {
+  const c = V1_COPY.callsign.noted;
+  const surface = el('section', { class: 'surface cs-noted' });
+  surface.appendChild(sectionLabel(c.label));
+  surface.appendChild(el('p', { class: 'note muted' }, c.lead));
+  const list = el('ul', { class: 'noted-list' });
+  for (const thing of model.noted ?? []) {
+    const item = el('li', { class: 'noted-item' });
+    item.appendChild(el('span', { class: 'noted-label' }, thing.label));
+    item.appendChild(el('span', { class: 'noted-text' }, thing.text));
+    list.appendChild(item);
+  }
+  surface.appendChild(list);
+  host.appendChild(surface);
+}
+
 /** @param {HTMLElement} host @param {CallsignModel} model */
 function mountRecordFidelity(host, model) {
   const surface = el('section', { class: 'surface' });
@@ -1964,6 +2015,7 @@ function mountExtras(host, model) {
 
 export const CALLSIGN_SECTION_ORDER = [
   'fast-answer',
+  'noted',
   'event-timeline',
   'file-listing',
   'anatomy',
@@ -1979,6 +2031,7 @@ export const CALLSIGN_SECTION_ORDER = [
 // miss. Kept as a set so the suppression is one greppable rule, not a literal id
 // test scattered through the renderer.
 export const RECORD_DEPENDENT_SECTIONS = new Set([
+  'noted',
   'event-timeline',
   'file-listing',
   'anatomy',
@@ -1986,9 +2039,16 @@ export const RECORD_DEPENDENT_SECTIONS = new Set([
   'extras',
 ]);
 
-/** @type {Record<string, { id: string, mount: (host: HTMLElement, model: CallsignModel) => void }>} */
+/**
+ * `shown`, where a section has one, says whether it has anything to say about
+ * this record; a section without it is always drawn.
+ * @type {Record<string, { id: string, mount: (host: HTMLElement, model: CallsignModel) => void, shown?: (model: CallsignModel) => boolean }>}
+ */
 export const CALLSIGN_SECTION_REGISTRY = {
   'fast-answer': { id: 'fast-answer', mount: mountFastAnswer },
+  // Most records have nothing noted, and a heading over nothing would read as
+  // a finding in itself.
+  noted: { id: 'noted', mount: mountNoted, shown: (model) => (model.noted ?? []).length > 0 },
   'event-timeline': { id: 'event-timeline', mount: mountEventTimeline },
   'file-listing': { id: 'file-listing', mount: mountFileListing },
   anatomy: { id: 'anatomy', mount: mountAnatomy },
@@ -2013,7 +2073,7 @@ export const RETIRED_CALLSIGN_SECTIONS = {
  * @param {HTMLElement} root
  * @param {CallsignModel} model
  * @param {readonly string[]} [order]
- * @param {Record<string, { id: string, mount: (host: HTMLElement, model: CallsignModel) => void }>} [registry]
+ * @param {Record<string, { id: string, mount: (host: HTMLElement, model: CallsignModel) => void, shown?: (model: CallsignModel) => boolean }>} [registry]
  */
 export function renderCallsignSections(root, model, order = CALLSIGN_SECTION_ORDER, registry = CALLSIGN_SECTION_REGISTRY) {
   for (const id of order) {
@@ -2025,6 +2085,7 @@ export function renderCallsignSections(root, model, order = CALLSIGN_SECTION_ORD
     if (entry === undefined) {
       throw new Error(`renderCallsignSections: no registered section for id "${id}" — every id in CALLSIGN_SECTION_ORDER must have a registry entry`);
     }
+    if (entry.shown !== undefined && !entry.shown(model)) continue;
     const section = el('section');
     section.setAttribute('data-section', id);
     entry.mount(section, model);
