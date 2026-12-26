@@ -22,8 +22,9 @@
  * because the header of this same page states that count and a list of 66
  * under a header saying 67 is a page that contradicts itself.
  *
- * WHAT IT LEAVES OUT. Links from a row: no page for one file exists on this
- * site yet, and the dataset list's own links lead to the previous site.
+ * WHERE A ROW LEADS. To the release's own page on this site, which
+ * build-v1-file-pages.ts writes. The dataset list's own links lead to the
+ * previous site and are not followed.
  *
  * Usage: node src/ci/build-v1-files.ts <site-root>
  *   reads    <site-root>/callsign/data/datasets.json and <site-root>/holdings.json
@@ -68,6 +69,7 @@ export function filesModel(datasets: readonly FilesDataset[]): FilesModel {
   const published = datasets
     .filter(d => d.lane === 'open-data')
     .map(d => ({
+      entry: d.entry,
       date: isDated(d) ? d.vintage : null,
       records: recordsInFile(d),
       latest: d === newestWhole,
@@ -77,12 +79,12 @@ export function filesModel(datasets: readonly FilesDataset[]): FilesModel {
     }))
     .sort(byDateNewestFirst);
 
-  const releases = new Map<string, { date: string | null; title: string; files: number }>();
+  const releases = new Map<string, { entry: string; date: string | null; title: string; files: number }>();
   for (const d of datasets.filter(x => x.lane === 'foi')) {
     const date = isDated(d) ? d.vintage : null;
     const seen = releases.get(d.entry);
     if (seen === undefined) {
-      releases.set(d.entry, { date, title: d.title, files: 1 });
+      releases.set(d.entry, { entry: d.entry, date, title: d.title, files: 1 });
     } else {
       // A release is one row under one name. Files of one release named
       // differently would have one sheet's name stand for the whole release.
@@ -125,7 +127,7 @@ function isFilesDataset(v: unknown): v is FilesDataset {
     && (o.coverageNote === undefined || typeof o.coverageNote === 'string');
 }
 
-function readDatasets(siteRoot: string): FilesDataset[] {
+export function readDatasets(siteRoot: string): FilesDataset[] {
   const manifestPath = path.join(siteRoot, 'callsign', 'data', 'datasets.json');
   if (!fs.existsSync(manifestPath)) {
     throw new Error(`build-v1-files: ${manifestPath} not found - the callsign data must be at the site root before the files page is stamped`);

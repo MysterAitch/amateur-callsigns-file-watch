@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>A file · Files · UK amateur radio callsigns</title>
+<meta name="description" content="One release of UK amateur radio callsigns held here: what it holds, and where to get the file.">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="shell.css">
+<script type="module" src="file.js"></script>
+</head>
+<!-- THE TEMPLATE for the page of one release. It is not served: at deploy,
+     src/ci/build-v1-file-pages.ts writes one copy of it for each release held,
+     with that release's title and the content between the v1-file-static
+     markers, and then takes this file away. The header, nav and footer read
+     with no script; file.js only re-mounts them. -->
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<div id="sitebar">
+  <header class="sitebar">
+    <div class="wrap">
+      <nav class="journeys" aria-label="Journeys">
+        <a class="brand" href="index.html">UK amateur radio callsigns</a>
+        <a href="files.html" aria-current="page">Files</a>
+        <a href="on-this-day.html">On this day</a>
+        <a href="timeline.html">Timeline</a>
+        <a href="how-to-get-the-raw-data.html">Get the raw data</a>
+        <a href="glossary.html">Glossary</a>
+        <a href="anatomy.html">Anatomy</a>
+      </nav>
+      <form class="bar-lookup" role="search" aria-label="Look up a callsign" action="callsign.html" method="get"><label for="csq-bar">Callsign</label><input id="csq-bar" name="c" type="text" autocomplete="off" spellcheck="false"><button type="submit">Look up</button></form>
+      <span class="chip asof" title="The record’s currency, stamped into this page at build time: the newest publication held is dated 23 June 2026, and 65 publications are held in total.">Record as of 23 June 2026 · <b>65</b> publications held</span>
+    </div>
+  </header>
+</div>
+
+<main id="main" tabindex="-1" data-page="file">
+  <div class="wrap">
+<!-- v1-file-static -->
+<header class="head">
+  <h1>A file</h1>
+</header>
+<p class="note">This page is filled in when the site is built.</p>
+<!-- /v1-file-static -->
+  </div>
+</main>
+
+<div id="sitefooter">
+  <footer class="sitefoot">
+    <div class="wrap">
+      <p class="foot-prov">An independent archive. Not run by Ofcom, and not endorsed by it. Values are shown as published and have not been checked.</p>
+    </div>
+  </footer>
+</div>
+
+</body>
+</html>

@@ -5,15 +5,18 @@
 // list is the same for every reader, so there is no second render to keep in
 // step with the first.
 //
-// No row is a link. A page for one file does not exist on this site yet, and
-// the dataset list's own links lead to the previous site.
+// Each row leads to its release's own page (file-sections.js says where that
+// is). The dataset list's own links lead to the previous site.
 
 import { V1_COPY } from './copy.js';
 import { el } from './el.js';
+import { filePageName } from './file-sections.js';
+import { neutraliseDisallowedScheme } from './safe-url.js';
 
 /**
  * One of Ofcom's published lists.
  * @typedef {object} PublishedFile
+ * @property {string} entry           the release's name in the archive
  * @property {string | null} date     the release's date as it carries it; null where it has none
  * @property {number} records         every record in the file
  * @property {boolean} latest         the newest whole list held
@@ -22,6 +25,7 @@ import { el } from './el.js';
 /**
  * One release made on request, however many files it holds.
  * @typedef {object} RequestedRelease
+ * @property {string} entry
  * @property {string | null} date
  * @property {string} title           the title the dataset list gives the release
  * @property {number} files
@@ -86,13 +90,20 @@ function countLine(model) {
 function publishedRow(file) {
   const copy = V1_COPY.filesPage;
   const note = file.note === 'partial' ? copy.notePartial : file.note === 'omits' ? copy.noteOmits : '';
-  return [`${file.date ?? copy.noDate}${file.latest ? copy.latest : ''}`, number(file.records), note];
+  return [releaseLink('open-data', file.entry, `${file.date ?? copy.noDate}${file.latest ? copy.latest : ''}`), number(file.records), note];
+}
+
+/** @param {string} lane @param {string} entry @param {string} label */
+function releaseLink(lane, entry, label) {
+  const a = el('a', null, label);
+  a.setAttribute('href', neutraliseDisallowedScheme(filePageName(lane, entry)));
+  return a;
 }
 
 /** @param {RequestedRelease} release */
 function requestedRow(release) {
   const copy = V1_COPY.filesPage;
-  return [`${copy.foiPrefix}${release.date ?? copy.noDate}`, release.title, number(release.files)];
+  return [releaseLink('foi', release.entry, `${copy.foiPrefix}${release.date ?? copy.noDate}`), release.title, number(release.files)];
 }
 
 /**

@@ -5,6 +5,7 @@ import * as path from 'path';
 import { JSDOM } from 'jsdom';
 import { buildV1Files, filesModel, FILES_REGION_START, FILES_REGION_END, type FilesDataset } from './build-v1-files.ts';
 import { homeHoldings } from './build-home-holdings.ts';
+import { expectedFilePages } from './build-v1-file-pages.ts';
 
 // The page that lists every file held, stamped at deploy from the published
 // dataset list. The fixtures are invented (a 2027 vintage, 4,323 records) and
@@ -67,16 +68,16 @@ describe('build-v1-files - what the list says of the files held', { tags: ['unit
 
   it('FilesModel_PublishedLists_AreNewestFirstWithEveryRecordCountedAndTheNewestWholeOneMarked', () => {
     expect(filesModel(SIX_FILES).published).toEqual([
-      { date: '2027-03-16', records: 4323, latest: true, note: null },
-      { date: '2027-01-10', records: 900, latest: false, note: 'partial' },
-      { date: '2026-11-02', records: 4000, latest: false, note: 'omits' },
+      { entry: '2027-03-16', date: '2027-03-16', records: 4323, latest: true, note: null },
+      { entry: '2027-01-10', date: '2027-01-10', records: 900, latest: false, note: 'partial' },
+      { entry: '2026-11-02', date: '2026-11-02', records: 4000, latest: false, note: 'omits' },
     ]);
   });
 
   it('FilesModel_ReleasesOnRequest_AreOnePerReleaseHoweverManyFilesEachHolds', () => {
     expect(filesModel(SIX_FILES).onRequest).toEqual([
-      { date: '2019-05', title: 'Register', files: 1 },
-      { date: '2011-09-06', title: 'Available callsigns', files: 2 },
+      { entry: 'r-two', date: '2019-05', title: 'Register', files: 1 },
+      { entry: 'r-one', date: '2011-09-06', title: 'Available callsigns', files: 2 },
     ]);
   });
 
@@ -95,7 +96,7 @@ describe('build-v1-files - what the list says of the files held', { tags: ['unit
     const model = filesModel([...SIX_FILES, { ...base, lane: 'foi', entry: 'r-undated', vintage: null, title: 'Undated letter', rows: 3 }]);
     expect(model.files).toBe(6);
     expect(model.undated).toBe(1);
-    expect(model.onRequest.at(-1)).toEqual({ date: null, title: 'Undated letter', files: 1 });
+    expect(model.onRequest.at(-1)).toEqual({ entry: 'r-undated', date: null, title: 'Undated letter', files: 1 });
     expect(model.releases).toBe(5);
   });
 
@@ -135,10 +136,34 @@ describe('build-v1-files - the page as served', { tags: ['unit'] }, () => {
     buildV1Files(dir);
     const hrefs = [...served(dir).querySelectorAll('main a')].map(a => a.getAttribute('href') ?? '');
     expect(hrefs.length).toBeGreaterThan(0);
+    // A release's page is written at deploy, so it is served without being a
+    // committed file: the set of them is derived from the same list.
+    const releasePages = new Set(expectedFilePages(SIX_FILES));
     for (const href of hrefs) {
       expect(href, href).not.toMatch(/v0|datasets\//);
-      expect(fs.existsSync(path.join('site', 'v1', href.split('#')[0])), href).toBe(true);
+      const page = href.split('#')[0];
+      expect(releasePages.has(page) || fs.existsSync(path.join('site', 'v1', page)), href).toBe(true);
     }
+  });
+
+  it('FilesPage_WhenStamped_LeadsFromEachRowToThatReleasesOwnPage', () => {
+    const dir = scaffold(SIX_FILES);
+    buildV1Files(dir);
+    const doc = served(dir);
+    const rowLinks = (id: string): [string, string | null][] =>
+      [...doc.querySelectorAll(`#${id} tbody tr td:first-child a`)].map(a => [norm(a.textContent), a.getAttribute('href')]);
+    expect(rowLinks('published')).toEqual([
+      ['2027-03-16 (latest)', 'file-open-data-2027-03-16.html'],
+      ['2027-01-10', 'file-open-data-2027-01-10.html'],
+      ['2026-11-02', 'file-open-data-2026-11-02.html'],
+    ]);
+    expect(rowLinks('on-request')).toEqual([
+      ['FOI / 2019-05', 'file-foi-r-two.html'],
+      ['FOI / 2011-09-06', 'file-foi-r-one.html'],
+    ]);
+    // Every row is a link, and every release has a row.
+    expect(doc.querySelectorAll('main tbody tr')).toHaveLength(5);
+    expect([...doc.querySelectorAll('main tbody tr td:first-child a')].map(a => a.getAttribute('href')).sort()).toEqual(expectedFilePages(SIX_FILES));
   });
 
   it('FilesPage_WithMoreReleasesOnRequestThanItShowsAtFirst_FoldsTheRestAndSaysHowMany', () => {

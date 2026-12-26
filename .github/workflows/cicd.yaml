@@ -1123,6 +1123,15 @@ jobs:
       # Runs AFTER the callsign data is at the root, since it reads that manifest.
       - name: Build the home holdings manifest
         run: node src/ci/build-home-holdings.ts _site
+      # One page for each release held, written from the dataset list at the
+      # root and the archive's own records, into copies of the served file.html,
+      # which is a template and is then removed. What a page offers and what
+      # the step refuses is stated in that file. Runs after the callsign data is
+      # at the root, and BEFORE the chip stamp, so each new page's header
+      # carries the same dated fact as every other page; the files page, stamped
+      # further down, links to these.
+      - name: Write the page of each release held
+        run: node src/ci/build-v1-file-pages.ts _site archive
       # Dated-fact chip (issues #921, #965, #966): stamp the record's currency —
       # the newest held publication date and the count held — into the single JS
       # source of truth (record-facts.js, which the shared site bar reads) and

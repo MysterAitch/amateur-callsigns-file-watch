@@ -389,6 +389,33 @@ describe('cicd.yaml structure', { tags: ['unit'] }, () => {
     expect(stamp, 'the files page is stamped after the site has been uploaded').toBeLessThan(upload);
   });
 
+  it('ReleasePages_AreWrittenFromTheDatasetListAndTheArchive_BeforeAnythingThatReadsEveryPage', () => {
+    // file.html is a template: without this step the files page links to fifty
+    // pages that do not exist, and the template ships as a page. It reads the
+    // dataset list at the root, so that must be there first. It must run before
+    // the chip stamp, which writes the dated fact into every page at the root
+    // and would otherwise miss these; before the discovery step, which refuses
+    // a root where a release has no page; and before the scan and the upload.
+    const block = jobBlock(workflow(), 'build-site-databases');
+    const write = block.indexOf('node src/ci/build-v1-file-pages.ts _site archive');
+    expect(write, 'the release pages step is missing').toBeGreaterThan(-1);
+    const pages = block.indexOf('cp site/v1/*.html site/v1/*.js site/v1/*.css _site/');
+    const dataAtRoot = block.indexOf('cp -al _site/v0/callsign/data/. _site/callsign/data/');
+    const chip = block.indexOf('node src/ci/build-v1-chip.ts _site');
+    const discovery = block.indexOf('node src/ci/build-root-discovery.ts _site');
+    const scan = block.indexOf('src/ci/scan-built-site.ts');
+    const upload = block.indexOf('actions/upload-pages-artifact@');
+    for (const [name, at] of [['pages', pages], ['callsign data', dataAtRoot], ['chip', chip], ['discovery', discovery], ['scan', scan], ['upload', upload]] as const) {
+      expect(at, `the ${name} step is missing`).toBeGreaterThan(-1);
+    }
+    expect(write, 'the release pages are written before the template reaches the root').toBeGreaterThan(pages);
+    expect(write, 'the release pages are written before the callsign data reaches the root').toBeGreaterThan(dataAtRoot);
+    expect(write, 'the release pages are written after the chip has been stamped').toBeLessThan(chip);
+    expect(write, 'the release pages are written after the discovery step has checked for them').toBeLessThan(discovery);
+    expect(write, 'the release pages are written after the built site has been scanned').toBeLessThan(scan);
+    expect(write, 'the release pages are written after the site has been uploaded').toBeLessThan(upload);
+  });
+
   it('RootDiscoveryFiles_AreBuilt_AtTheDeployRoot', () => {
     // Issue #921: the slim root sitemap + robots.txt for the v1 launch, built
     // into the bare _site root.
