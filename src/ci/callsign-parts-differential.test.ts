@@ -5,7 +5,7 @@ import * as path from 'path';
 import { parse } from 'csv-parse/sync';
 import { callsignParts, callsignTextFlags, canonicalCallsign } from '../../site/browser-query.js';
 import { holderOfPrefix } from '../../site/prefix-country.js';
-import { contestCallsignTable, internationalSeriesTable, lookupTables, regionalLetterTable, temporaryLetterTable } from './build-callsign-shards.ts';
+import { contestCallsignTable, internationalSeriesTable, lookupTables, regionalLetterTable, temporaryLetterTable, temporarySuffixTable } from './build-callsign-shards.ts';
 import { DIRS } from '../shared/constants.ts';
 import { loadReferenceData, parseCallsign } from '../sources/ofcom-amateur/components.ts';
 
@@ -225,7 +225,58 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
   });
 
   it('TemporaryLetterTable_FromTheReferenceData_NamesTheCoronationLetterAndWhenItCouldBeUsed', () => {
-    expect(temporaryLetterTable()).toEqual({ R: [{ occasion: 'the Coronation', period: 'May and June 2023', notice: 'required', recordedBy: 'The RSGB' }] });
+    expect(temporaryLetterTable()).toEqual({
+      O: [{ occasion: 'the Olympic Games', period: '2012', notice: 'not-stated', recordedBy: 'Ofcom' }],
+      Q: [
+        { occasion: 'the Diamond Jubilee', period: 'May and June 2012', notice: 'not-stated', recordedBy: 'The ARRL' },
+        { occasion: 'the Platinum Jubilee', period: 'June 2022', notice: 'required', recordedBy: 'Ofcom' },
+      ],
+      // Earliest first, as the page will say them.
+      R: [
+        { occasion: 'the wedding of the Duke and Duchess of Cambridge', period: '2011', notice: 'not-stated', recordedBy: 'Ofcom' },
+        { occasion: 'the wedding of the Duke and Duchess of Sussex', period: '2018', notice: 'not-stated', recordedBy: 'Ofcom' },
+        { occasion: 'the Coronation', period: 'May and June 2023', notice: 'required', recordedBy: 'The RSGB' },
+      ],
+    });
+  });
+
+  it('TemporarySuffixTable_FromTheReferenceData_NamesEachSuffixAndWhenItCouldBeAdded', () => {
+    expect(temporarySuffixTable()).toEqual({
+      '23C': [{ reason: 'for the Coronation', period: 'May and June 2023', notice: 'not-required', recordedBy: 'The RSGB' }],
+      NHS: [{ reason: 'in recognition of the NHS', period: '2020', notice: 'not-stated', recordedBy: 'Ofcom' }],
+    });
+  });
+
+  it('TemporarySuffixTable_FromFilesThatAreWrong_RefusesEachAndNamesWhatIsWrong', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'temp-suffixes-'));
+    const head = 'suffix,reason,period,notice_of_variation,recorded_by,sources\n';
+    const csv = (name: string, body: string): string => {
+      const file = path.join(dir, `${name}.csv`);
+      fs.writeFileSync(file, head + body);
+      return file;
+    };
+    const src = 'https://example.org/a';
+    try {
+      expect(() => temporarySuffixTable(csv('slash', `/23C,for the Coronation,May 2023,required,The RSGB,${src}\n`))).toThrow(/not one to six capital letters or digits: "\/23C"/);
+      expect(() => temporarySuffixTable(csv('lower', `nhs,for the Coronation,May 2023,required,The RSGB,${src}\n`))).toThrow(/not one to six capital letters or digits: "nhs"/);
+      expect(() => temporarySuffixTable(csv('twice', `23C,for the Coronation,May 2023,required,The RSGB,${src}\n23C,for the Coronation,May 2023,required,Ofcom,${src}\n`))).toThrow(/suffix 23C.*for the Coronation.*May 2023.*twice/);
+      expect(() => temporarySuffixTable(csv('nowhy', `23C,,May 2023,required,The RSGB,${src}\n`))).toThrow(/no reason for the suffix 23C/);
+      expect(() => temporarySuffixTable(csv('nowhen', `23C,for the Coronation,,required,The RSGB,${src}\n`))).toThrow(/no period for the suffix 23C/);
+      expect(() => temporarySuffixTable(csv('nonov', `23C,for the Coronation,May 2023,optional,The RSGB,${src}\n`))).toThrow(/suffix 23C.*"optional"/);
+      expect(() => temporarySuffixTable(csv('nobody', `23C,for the Coronation,May 2023,required,,${src}\n`))).toThrow(/does not say who records.*suffix 23C/);
+      expect(() => temporarySuffixTable(csv('nosource', '23C,for the Coronation,May 2023,required,The RSGB,\n'))).toThrow(/no source for the suffix 23C/);
+      // The control: a right file is read, suffixes in order, occasions in the file's order.
+      expect(temporarySuffixTable(csv('good', `NHS,in recognition of the NHS,2020,not-stated,Ofcom,${src}\n23C,for the Coronation,May 2023,not-required,The RSGB,${src}\nNHS,for another occasion,2021,required,Ofcom,${src}\n`)))
+        .toEqual({
+          '23C': [{ reason: 'for the Coronation', period: 'May 2023', notice: 'not-required', recordedBy: 'The RSGB' }],
+          NHS: [
+            { reason: 'in recognition of the NHS', period: '2020', notice: 'not-stated', recordedBy: 'Ofcom' },
+            { reason: 'for another occasion', period: '2021', notice: 'required', recordedBy: 'Ofcom' },
+          ],
+        });
+    } finally {
+      fs.rmSync(dir, { recursive: true });
+    }
   });
 
   it('TemporaryLetterTable_ForALetterUsedOnMoreThanOneOccasion_CarriesEachInTheFilesOrder', () => {

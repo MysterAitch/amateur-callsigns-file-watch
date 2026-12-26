@@ -523,6 +523,42 @@ export function temporaryLetterTable(
   return Object.fromEntries(Object.entries(table).sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
+const TEMPORARY_SUFFIX_FILE = path.resolve(import.meta.dirname, '..', '..', 'reference-data', 'temporary-suffixes.csv');
+
+/**
+ * The suffixes that could be added after a slash for a time (/23C), for the
+ * lookup page to say of a callsign typed with one what is recorded of the
+ * suffix. The same shape and the same refusals as the letters above; `reason`
+ * carries its own lead-in ("for the Coronation", "in recognition of ..."),
+ * because the sources do not all give an occasion.
+ */
+export function temporarySuffixTable(file: string = TEMPORARY_SUFFIX_FILE): Record<string, TemporarySuffixUse[]> {
+  const rows = parseCsvCached(file, { columns: true, skip_empty_lines: true }) as Record<string, string>[];
+  const table: Record<string, TemporarySuffixUse[]> = {};
+  for (const row of rows) {
+    const suffix = row.suffix ?? '';
+    const reason = row.reason ?? '';
+    const period = row.period ?? '';
+    const notice = row.notice_of_variation ?? '';
+    const recordedBy = row.recorded_by ?? '';
+    const sources = (row.sources ?? '').split(' ').filter((s) => s !== '');
+    // As the lookup cleans what is typed: upper case, letters and digits.
+    if (!/^[A-Z0-9]{1,6}$/.test(suffix)) throw new Error(`temporarySuffixTable: ${file} has a suffix that is not one to six capital letters or digits: ${JSON.stringify(suffix)}`);
+    if (reason === '') throw new Error(`temporarySuffixTable: ${file} gives no reason for the suffix ${suffix}`);
+    if (period === '') throw new Error(`temporarySuffixTable: ${file} gives no period for the suffix ${suffix}`);
+    if (!TEMPORARY_LETTER_NOTICES.includes(notice)) throw new Error(`temporarySuffixTable: ${file} gives the suffix ${suffix} a notice of variation the lookup page has no words for: ${JSON.stringify(notice)}`);
+    if (recordedBy === '') throw new Error(`temporarySuffixTable: ${file} does not say who records the use of the suffix ${suffix}`);
+    if (sources.length === 0 || sources.some((s) => !/^https:\/\/\S+$/.test(s))) throw new Error(`temporarySuffixTable: ${file} gives no source for the suffix ${suffix}, or one that is not an https address`);
+    const uses = Object.hasOwn(table, suffix) ? table[suffix] : [];
+    if (uses.some((u) => u.reason === reason && u.period === period)) throw new Error(`temporarySuffixTable: ${file} lists the suffix ${suffix} ${reason} in ${period} twice`);
+    table[suffix] = [...uses, { reason, period, notice, recordedBy }];
+  }
+  return Object.fromEntries(Object.entries(table).sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+/** One occasion on which a suffix could be added, as the lookup page is sent it. */
+export interface TemporarySuffixUse { reason: string; period: string; notice: string; recordedBy: string }
+
 /** One occasion on which a letter could be used, as the lookup page is sent it. */
 export interface TemporaryLetterUse { occasion: string; period: string; notice: string; recordedBy: string }
 
@@ -814,6 +850,7 @@ export function buildCallsignShards(
     generator: 'src/ci/build-callsign-shards.ts (issue #594)',
     regionalLetters: regionalLetterTable(),
     temporaryLetters: temporaryLetterTable(),
+    temporarySuffixes: temporarySuffixTable(),
     ...lookupTables(ref),
     contestCallsigns: contestCallsignTable(),
     counts: { datasets: datasetCount, callsigns: entities.size, shards: shards.size, unkeyableRows },

@@ -137,6 +137,7 @@ const link = (href, label, cls = null) => {
  * @property {NotedThing[]} [noted]  what was noted about the record when its rows were read, in the order recorded
  * @property {FormNote[]} [formNotes]  what kind of thing this is, where the page can tell: on a miss, from the typed text; on a held record, only for a visitor's callsign
  * @property {{ series: string, level: string, status: string } | null} [typedSeries]  on a miss, what the table of prefixes says of the typed callsign's series, when it lists it
+ * @property {{ base: string, suffix: string, uses: NonNullable<import('../callsign.js').ShardManifest['temporarySuffixes']>[string] } | null} [suffixUsedForATime]  on a miss, the suffix typed after the last slash when the data's table of suffixes used for a time names it, the callsign before it, and what the table records
  * @property {{ listed: boolean, text: string } | null} [typedLetter]what the middle letter of the callsign as typed means, when it has one and the data carries the table that says
  */
 
@@ -452,6 +453,21 @@ export function operatingSuffixOf(lookedUp) {
   return { base: m[1], suffix: m[2] };
 }
 
+// A trailing segment after the last slash that the data's table of suffixes
+// used for a time names (/23C), on a callsign-shaped base. Unlike an operating
+// suffix it may hold digits, and it is recognised only by being in the table.
+/**
+ * @param {string} lookedUp
+ * @param {import('../callsign.js').ShardManifest['temporarySuffixes']} table
+ * @returns {CallsignModel['suffixUsedForATime'] & {} | null}
+ */
+export function temporarySuffixOf(lookedUp, table) {
+  if (table === undefined) return null;
+  const m = /^(.+)\/([A-Z0-9]+)$/.exec(lookedUp);
+  if (m === null || lookupShape(m[1]) !== 'callsign' || !Object.hasOwn(table, m[2])) return null;
+  return { base: m[1], suffix: m[2], uses: table[m[2]] };
+}
+
 // The longest query shown whole in a heading or title. Well above any callsign
 // held, and small enough that a pasted or crafted 3,000-character query cannot
 // stretch the page sideways or fill a browser tab.
@@ -548,7 +564,7 @@ export function buildCallsignModel(deps) {
     const listed = typedParts === null || manifest.prefixSeries === undefined || !Object.hasOwn(manifest.prefixSeries, typedParts.pre) ? null : manifest.prefixSeries[typedParts.pre];
     const typedSeries = typedParts === null || listed === null ? null : { series: typedParts.pre, level: listed.level, status: listed.status };
     const currency = { known: registerIndices.length > 0, asOf: null, newest: registerIndices.length > 0 ? (deps.newestRegister?.vintage ?? null) : null, inNewest: false, statusFromNewest: false };
-    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: typedParts === null ? null : anatomyOf(res.cleaned, typedParts, deps.anatomyFigureParts, manifest.regionalLetters, manifest.temporaryLetters), typedLetter, noted: notedFromText, typedSeries, formNotes: formNotesFor(res.cleaned, typedParts, typedLetter, manifest, deps.callsignParts, deps.prefixHolder ?? null), dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input };
+    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: typedParts === null ? null : anatomyOf(res.cleaned, typedParts, deps.anatomyFigureParts, manifest.regionalLetters, manifest.temporaryLetters), typedLetter, noted: notedFromText, typedSeries, formNotes: formNotesFor(res.cleaned, typedParts, typedLetter, manifest, deps.callsignParts, deps.prefixHolder ?? null), dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input, suffixUsedForATime: temporarySuffixOf(res.cleaned, manifest.temporarySuffixes) };
   }
 
   const latest = deps.latestSummary(record, manifest);
@@ -1348,6 +1364,28 @@ function appendMiss(head, model) {
   if (shape === 'unrecognised') callout.append(`${fillTemplate(c.unrecognisedShape, { lookedUp })} `);
   callout.append(fillTemplate(c.noRecord, { lookedUp }));
   head.appendChild(callout);
+  const used = model.suffixUsedForATime ?? null;
+  if (used !== null) {
+    // What is recorded of this very suffix is said in place of the guess
+    // that it "looks like" an operating suffix.
+    const letter = V1_COPY.callsign.regionalLetter;
+    const p = el('p', { class: 'note suffix-used-for-a-time' });
+    p.append(fillTemplate(c.suffixUsedForATime, { lookedUp, suffix: used.suffix }));
+    for (const use of used.uses) {
+      p.append(fillTemplate(c.suffixUse, {
+        recordedBy: use.recordedBy,
+        suffix: used.suffix,
+        period: use.period,
+        reason: use.reason,
+        notice: Object.hasOwn(letter.usedForATimeNotice, use.notice) ? letter.usedForATimeNotice[/** @type {keyof typeof letter.usedForATimeNotice} */ (use.notice)] : '',
+      }));
+    }
+    p.append(c.suffixNotThisCallsign);
+    p.appendChild(link(`callsign.html?c=${encodeURIComponent(used.base)}`, fillTemplate(c.operatingSuffixTry, { base: boundedQuery(used.base).text })));
+    p.append('.');
+    head.appendChild(p);
+    return;
+  }
   const split = operatingSuffixOf(model.cleaned);
   if (split !== null) {
     const p = el('p', { class: 'note' });

@@ -578,6 +578,13 @@ export const V1_COPY = {
       unrecognisedShape: '{lookedUp} is not shaped like a callsign this page recognises: a callsign combines letters with at least one digit, as in M7TEE.',
       operatingSuffix: '{lookedUp} ends in what looks like an operating suffix (/{suffix}). ',
       operatingSuffixTry: 'Look up {base} instead',
+      // In place of the hint above when the suffix is one the data's table of
+      // suffixes used for a time names: what a named body records of it, once
+      // for each occasion, then the same closing sentence as for a letter
+      // used for a time (callsign.regionalLetter), for the same reason.
+      suffixUsedForATime: '{lookedUp} ends in /{suffix}. ',
+      suffixUse: '{recordedBy} records that /{suffix} could be added to a callsign in {period}, {reason}{notice}. ',
+      suffixNotThisCallsign: 'That is about the suffix, not about this callsign, and our table may not hold every occasion. ',
       noRecord: 'No record for {lookedUp} in any of the publications this mirror holds. Absence here is never evidence about the register – this mirror holds only what has been published or disclosed.',
     },
     // Blank-but-present value wording (never a bare em dash).

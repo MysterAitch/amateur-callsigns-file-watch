@@ -86,16 +86,55 @@ rows, shown in the file's order. Columns:
 - `sources` — one or more `https` addresses, separated by spaces. A row
   without one is refused. They are kept here and are not sent to the page.
 
-The `R` row: the RSGB news item *Special RSL for Coronation celebrations*
+Where each row comes from, all read through a fetch on 26 and 27 December
+2026:
+
+- Ofcom, *Helping the amateur radio community to celebrate the Platinum
+  Jubilee* (26 May 2022, updated 16 March 2023): `Q` for the Platinum Jubilee
+  "throughout June", with a notice of variation; and, as earlier occasions,
+  `R` in 2011 and 2018 for two royal weddings and `O` in 2012 for the Olympic
+  Games. It gives years only for those, and says nothing of a notice.
+- The ARRL news item of 23 January 2012: `Q` for the Diamond Jubilee, 5 May
+  to 10 June 2012, and `O` for the Olympic and Paralympic Games, 21 July to
+  9 September 2012. The `Q` row's "May and June 2012" is that period by
+  month.
+- The ARRL news item of 7 May 2018 is a second source for `R` in 2018. It
+  gives 19 to 21 May 2018 and a notice of variation; the row keeps to what
+  Ofcom's page says, since Ofcom is the body it names.
+
+Not recorded: the same Ofcom page says `Q` was used "in 2012 and again
+2020" for earlier Jubilees. 2020 has no other source read, so it has no row.
+The RSGB's own pages for the 2018 wedding and for `Q` could not be reached
+when tried and are still to be read.
+
+The Coronation `R` row: the RSGB news item *Special RSL for Coronation celebrations*
 (9 February 2023) gives the letter, the occasion, the two months, and that
 it was optional; the RSGB page *Coronation call signs* adds that a Notice of
 Variation was required and that the events finished on 30 June 2023. Both
 were read on 26 December 2026. Neither says where in a callsign the letter
 went or whether it took a regional letter's place, so the page does not
 either. The table is known to be partial, and the page says so: a row is
-added only once its source has been read. Other letters used for a time
-(2022's `Q` among them) have no row yet, and `R` itself may have had
-earlier occasions than the one recorded here.
+added only once its source has been read. There may be letters and
+occasions with no row: GR2HQ is held with a date in 2016, a year for which
+no use of `R` has been read.
+
+### `temporary-suffixes.csv` — suffixes that could be added for a time
+
+Suffixes that could be added after a slash for a set period, such as
+`/23C`. The lookup page uses the table when a callsign is typed with one:
+it says what a named body records of the suffix and offers the callsign
+without it. The suffix is recognised only by being in this table.
+
+Columns and refusals are as for `temporary-letters.csv`, with two
+differences: `suffix` is one to six capital letters or digits, without the
+slash; and `reason` carries its own lead-in ("for the Coronation", "in
+recognition of the NHS"), because not every source gives an occasion.
+
+- `23C`: the RSGB page *Coronation call signs* offers it during May and
+  June 2023 to those not applying for a Notice of Variation, hence
+  `not-required`.
+- `NHS`: the Ofcom page named above lists it for 2020, "in recognition of
+  the NHS" during the pandemic, and says nothing of a notice.
 
 ### `prefix-formats.csv` — callsign prefix → station level
 
