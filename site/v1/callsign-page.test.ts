@@ -303,6 +303,22 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     }
   });
 
+  it('CallsignPage_WhatKindOfFormThisIs_LinksOnlyToHeadingsTheAnatomyPageHas', async () => {
+    // Each note leaves its facts to a section of the Anatomy page; a link to
+    // a heading that page does not have would land a reader at its top.
+    const headings = new Set([...fs.readFileSync(path.join('site', 'v1', 'anatomy.html'), 'utf8').matchAll(/<h2[^>]* id="([a-z]+)"/g)].map((m) => m[1]));
+    const used = new Set<string>();
+    for (const query of ['?c=GB3ZZ', '?c=G0A', '?c=GQ3ZZ', '?c=F/M7TEE']) {
+      await openPage(query);
+      for (const a of form()?.querySelectorAll('a') ?? []) {
+        const fragment = /^anatomy\.html#(.+)$/.exec(a.getAttribute('href') ?? '');
+        if (fragment !== null) used.add(fragment[1]);
+      }
+    }
+    expect([...used].sort()).toEqual(['parts', 'slashes', 'special']);
+    for (const fragment of used) expect(headings, fragment).toContain(fragment);
+  });
+
   it('CallsignPage_ForTextThatIsNotOfACallsignsShape_ShowsNoPartsAtAll', async () => {
     for (const query of ['?c=GB3ZZ', '?c=HELLO', '?c=M/F1ABC']) {
       await openPage(query);
