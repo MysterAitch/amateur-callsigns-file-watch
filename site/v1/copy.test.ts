@@ -216,6 +216,25 @@ describe('v1 copy — claims bar (JS)', { tags: ['unit'] }, () => {
     for (const s of said) expect(s).not.toMatch(/vintage|attest|assert|cohort|surviving|non-observation|month-keyed|“as at”|parser|the engine|semantics|episode/i);
   });
 
+  it('GlossaryDates_FileThatCameOutAfterItsOwnDate_AreNotSaidToBeThePublicationDay', () => {
+    // Ofcom's "October 2025" spreadsheet is dated 11 September 2025 in the file.
+    expect(V1_COPY.glossary.vintage.def).toContain('may be earlier than the day it was published');
+    for (const { def } of [V1_COPY.glossary.vintage, V1_COPY.glossary.assertionTime]) {
+      expect(def).not.toMatch(/when it was published|the date of the publication/);
+    }
+  });
+
+  it('GlossaryCarriedOrigin_StartBeforeTheSeriesOpened_IsHedgedAsTheCallsignPageHedgesIt', () => {
+    expect(V1_COPY.glossary.carriedOrigin.def).toContain('may have been carried over from an earlier callsign');
+    expect(V1_COPY.glossary.carriedOrigin.def).not.toContain('a sign that');
+  });
+
+  it('GlossaryEarliestSurvivingAndFlag_Definitions_AreFreeOfTheProjectsShorthand', () => {
+    for (const { def } of [V1_COPY.glossary.earliestSurviving, V1_COPY.glossary.flag]) {
+      expect(def).not.toMatch(/assert|surviving|rolling retention|the held record|resolve and flag|verbatim|derived views|\bcamp\b|certificate/i);
+    }
+  });
+
   it('GlossaryRegistry_EveryCoinedTerm_HasATermAndADefinition', () => {
     // B1: the popover registry pairs each coined term with a plain definition;
     // the temporal glosses, the assertion-time "sighting", and the provenance
