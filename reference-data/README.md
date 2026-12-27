@@ -100,7 +100,9 @@ rows, shown in the file's order. Columns:
   many took the letter up, as `https` addresses separated by spaces. The
   row does not rest on them, and the build refuses one that is already in
   `sources`. The Anatomy page links to each after "More:", in words that say
-  what it adds. A page that only repeats the sources is not listed.
+  what it adds. A page that only repeats the sources is not listed. Club
+  Log's count of about 2,600 notices for the Diamond Jubilee is a total; a
+  2013 copy of the same page gave 1,910, as the count up to 30 April 2012.
 
 The Anatomy page's table of temporary RSLs is written into that page so it
 reads without script, and a test holds it to this file row for row
@@ -233,8 +235,9 @@ too, held to this file by the same test.
   `not-required`.
 - `NHS`: two uses, neither with a word on a notice. The Ofcom page named
   above lists it for 2020, "in recognition of the NHS" during the pandemic.
-  The RSGB news item of 17 April 2020 announces it, so the first row starts
-  then. No end is given, because sources disagree: Club Log's page says
+  The RSGB news item of 17 April 2020 announces it without giving a start;
+  Club Log's page says it began that day, so the first row starts then. No
+  end is given, because sources disagree: Club Log's page says
   9 July 2020, while the RSGB's campaign page, as archived on 14 July 2020
   and 4 February 2021, still invited its use. The RSGB news item of
   20 November 2020 gives the second use, 19 December 2020 to 9 January 2021.

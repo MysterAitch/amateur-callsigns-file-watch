@@ -232,7 +232,7 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
         { occasion: 'Homecoming Scotland', period: 'a period ending on 30 November 2009', notice: 'not-stated', recordedBy: '425 DX News (Italy)', scope: 'by licensees resident in Scotland' },
         { occasion: 'Homecoming Scotland', period: 'the period from 25 January to 30 November 2014', notice: 'required', recordedBy: 'The RSGB', scope: 'by licensees with a main station address in Scotland' },
       ],
-      K: [{ occasion: 'the recognition of the Cornish people under the Framework Convention on National Minorities', period: 'the period from 1 January to 31 December 2016', notice: 'required', recordedBy: 'The RSGB', scope: 'by licensees with a main station address in Cornwall' }],
+      K: [{ occasion: 'Kernow, the Cornish word for Cornwall, following the recognition of the Cornish people under the Framework Convention on National Minorities', period: 'the period from 1 January to 31 December 2016', notice: 'required', recordedBy: 'The RSGB', scope: 'by licensees with a main station address in Cornwall' }],
       O: [{ occasion: 'the Olympic and Paralympic Games', period: 'the period from 21 July to 9 September 2012', notice: 'required', recordedBy: 'The RSGB' }],
       // Two occasions in 2022, three months apart: neither is the other.
       Q: [
