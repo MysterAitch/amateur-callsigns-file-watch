@@ -298,10 +298,12 @@ export const V1_COPY = {
         '.': 'Not listed.',
         '?': 'Listed. The file has no status column.',
         '-': 'Listed, with no status.',
-        '!': 'Listed more than once, with statuses that disagree.',
+        '!': 'Listed more than once, and the rows do not give the same status.',
       },
       unnamedStatus: 'Listed, with a status this page has no name for: {marker}.',
-      notListedIn: 'Not listed in {title}, which has {rows} rows.',
+      // The file comes last: on a phone its reference can fill the line, and
+      // anything after it, even a full stop, would start the next one.
+      notListedIn: 'Not listed. The file has {rows} rows: {title}',
       showAll: 'Show all {listed} files, one by one',
       showOne: 'Show the file',
       fileLine: '{date} – {title}: {says}',

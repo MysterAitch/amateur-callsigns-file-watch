@@ -2404,22 +2404,25 @@ function mountFileListing(host, model) {
     ? fillTemplate(c.headingAll, { held: count(listing.held) })
     : fillTemplate(c.heading, { listed: count(listing.listed), held: count(listing.held) })));
 
-  const table = el('table', { class: 'listing-table' });
-  const headRow = el('tr');
+  // The roles are the ones a table has anyway. They are spelled out because the
+  // phone layout turns each row into a grid, and a browser may then stop
+  // telling a screen reader that this is a table.
+  const table = el('table', { class: 'listing-table', role: 'table' });
+  const headRow = el('tr', { role: 'row' });
   for (const heading of [c.colDated, c.colCount, c.colSays]) {
-    const th = el('th', null, heading);
+    const th = el('th', { role: 'columnheader' }, heading);
     th.setAttribute('scope', 'col');
     headRow.appendChild(th);
   }
-  table.appendChild(el('thead', null, headRow));
-  const body = el('tbody');
+  table.appendChild(el('thead', { role: 'rowgroup' }, headRow));
+  const body = el('tbody', { role: 'rowgroup' });
   for (const run of listing.runs) {
     const from = run.from === null ? c.undated : dayInWords(run.from);
     const to = run.to === null ? c.undated : dayInWords(run.to);
-    const tr = el('tr');
-    tr.appendChild(el('td', { class: 'when' }, from === to ? from : fillTemplate(c.dateRange, { from, to })));
-    tr.appendChild(el('td', { class: 'n' }, count(run.count)));
-    const said = el('td');
+    const tr = el('tr', { role: 'row' });
+    tr.appendChild(el('td', { class: 'when', role: 'cell' }, from === to ? from : fillTemplate(c.dateRange, { from, to })));
+    tr.appendChild(el('td', { class: 'n', role: 'cell' }, count(run.count)));
+    const said = el('td', { class: 'says', role: 'cell' });
     if (run.lone !== null) said.append(...fillTemplateNodes(c.notListedIn, { title: fileRefNode(run.lone.title, run.lone.ref), rows: count(run.lone.rows) }));
     else said.append(says(run.marker));
     tr.appendChild(said);

@@ -481,8 +481,7 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
   .dates-gap{padding-left:28px}
   .dates-gap::before{left:4px}
 }
-/* Which files list the callsign: three short columns, kept as a table at
-   every width, so the dates may wrap on a phone. */
+/* Which files list the callsign: three short columns. */
 .listing-table{width:100%;border:0;border-collapse:collapse;background:none;font-size:16px;margin:12px 0 0}
 .listing-table thead th{font-family:var(--sans);font-size:14px;font-weight:400;letter-spacing:0;text-transform:none;text-align:left;
   color:var(--muted);background:none;padding:0 16px 8px 0;border-bottom:1px solid var(--ink)}
@@ -491,13 +490,21 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .listing-table tbody tr:hover td{background:none}
 .listing-table td.when,.listing-table td.n{font-variant-numeric:tabular-nums}
 .listing-table td.when{white-space:nowrap}
-/* On a phone the columns are given their widths, not sized by what they
-   hold: a file reference's title does not wrap, and a table sized by its
-   content grew 142px wider than a 360px screen to fit one. */
-@media(max-width:560px){.listing-table td.when{white-space:normal}
-  .listing-table{table-layout:fixed}
-  .listing-table th:first-child{width:27%}.listing-table th:nth-child(2){width:11%}}
 .listing-table th:last-child,.listing-table td:last-child{padding-right:0}
+/* On a phone three columns leave the dates about 70px, and a range of dates
+   ran to six lines. So each row is two lines: the dates and the count, then
+   what the files say. The headings take the same two lines, so each still
+   sits above what it names. */
+@media(max-width:560px){
+  .listing-table,.listing-table thead,.listing-table tbody{display:block}
+  .listing-table tr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .listing-table thead tr{padding-top:0;border-bottom-color:var(--ink)}
+  .listing-table tbody tr:last-child{border-bottom:0}
+  .listing-table thead th,.listing-table tbody td{padding:0;border:0}
+  .listing-table td.when{white-space:normal}
+  .listing-table th:nth-child(2),.listing-table td.n{text-align:right}
+  .listing-table th:last-child,.listing-table td.says{grid-column:1/-1}}
+.fid-note-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
 .cs-files .files-all{margin-top:16px}
 .cs-files .files-all ul{margin:8px 0 0;padding-left:18px;font-size:14px;color:var(--ink-2)}
 .cs-files .files-all li{margin:3px 0}
