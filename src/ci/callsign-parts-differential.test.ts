@@ -229,12 +229,11 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
       // The one row that names who could use it; its source gives no year.
       A: [{ occasion: 'Homecoming Scotland', period: 'a year the source does not give, between Burns’ Night and St Andrew’s Day', notice: 'not-stated', recordedBy: 'Ofcom', scope: 'by licensees with a main station address in Scotland' }],
       O: [{ occasion: 'the Olympic Games', period: '2012', notice: 'not-stated', recordedBy: 'Ofcom' }],
-      // Two occasions in 2022, each from a different Ofcom document: both
-      // are kept, and neither is taken to be the other.
+      // Two occasions in 2022, three months apart: neither is the other.
       Q: [
         { occasion: 'the Diamond Jubilee', period: 'the five weeks from 5 May to 10 June 2012', notice: 'not-stated', recordedBy: 'The ARRL (United States)' },
         { occasion: 'the Platinum Jubilee', period: 'June 2022', notice: 'required', recordedBy: 'Ofcom' },
-        { occasion: 'the period of national mourning', period: '2022', notice: 'not-stated', recordedBy: 'Ofcom' },
+        { occasion: 'the period of national mourning', period: 'the six days from 14 to 19 September 2022', notice: 'required', recordedBy: 'The RSGB' },
       ],
       // Earliest first, as the page will say them.
       R: [
@@ -248,7 +247,7 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
   it('TemporaryLetterRows_FromTheReferenceData_KeepEachRowsSourcesAndTheExamplesTheirSourcesGive', () => {
     const rows = temporaryLetterRows();
     expect(rows.map((r) => `${r.letter} ${r.period}`)).toEqual([
-      'R 2011', 'O 2012', 'Q the five weeks from 5 May to 10 June 2012', 'R 2018', 'Q June 2022', 'Q 2022', 'R May and June 2023',
+      'R 2011', 'O 2012', 'Q the five weeks from 5 May to 10 June 2012', 'R 2018', 'Q June 2022', 'Q the six days from 14 to 19 September 2022', 'R May and June 2023',
       'A a year the source does not give, between Burns’ Night and St Andrew’s Day',
     ]);
     for (const row of rows) expect(row.sources.length, `${row.letter} ${row.period}`).toBeGreaterThan(0);
@@ -257,11 +256,13 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
     const of = (letter: string, period: string) => rows.find((r) => r.letter === letter && r.period === period);
     expect(of('O', '2012')?.sources).toContain(POLICY);
     expect(of('O', '2012')?.example).toBe('2O0ABC');
-    expect(of('Q', '2022')?.sources).toEqual([GUIDANCE]);
+    const MOURNING = 'https://rsgb.org/main/blog/news/gb2rs/headlines/2022/09/16/special-regional-secondary-locator-q/';
+    expect(of('Q', 'the six days from 14 to 19 September 2022')?.sources).toEqual([MOURNING, GUIDANCE]);
+    expect(of('Q', 'the six days from 14 to 19 September 2022')?.example).toBe('2Q0ABC');
     expect(rows.find((r) => r.letter === 'A')?.sources).toEqual([POLICY]);
     expect(rows.find((r) => r.letter === 'A')?.example).toBe('MA6ABC');
     // An example is given only where a source gives one.
-    expect(rows.filter((r) => r.example !== '').map((r) => r.letter)).toEqual(['O', 'A']);
+    expect(rows.filter((r) => r.example !== '').map((r) => r.letter)).toEqual(['O', 'Q', 'A']);
   });
 
   it('TemporaryLetterTable_FromRowsWithAWrongScopeOrExample_RefusesEachAndNamesWhatIsWrong', () => {

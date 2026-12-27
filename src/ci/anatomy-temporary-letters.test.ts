@@ -59,7 +59,7 @@ describe('v1 anatomy page - the table of temporary RSLs is the reference data', 
   });
 
   it('AnatomyPage_TemporaryRslTable_ForALetterWithSeveralOccasions_KeepsEachAsItsOwnRow', () => {
-    // Q in 2022 is recorded for two occasions by two Ofcom documents.
+    // Q was used on two occasions in 2022, in June and in September.
     const q = pageRows().filter((r) => r.letter === 'Q');
     expect(q.map((r) => r.occasion)).toEqual(['The Diamond Jubilee', 'The Platinum Jubilee', 'The period of national mourning']);
     expect(pageRows().filter((r) => r.letter === 'R')).toHaveLength(3);
