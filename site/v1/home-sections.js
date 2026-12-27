@@ -72,7 +72,7 @@ const GROUNDED_ARCHIVE = {
  * @property {string} letter   the kind's single letter (R/A/I/F/S/T/C) — the colour-independent cue
  * @property {string} title    the dataset title (the marker's hover/text-parity detail)
  * @property {number} rows     row count (the hover/text-parity detail)
- * @property {boolean} latest  the single newest register snapshot — the ringed mark
+ * @property {boolean} latest  the single newest register list — the ringed mark
  */
 /**
  * @typedef {object} HoldingMilestone
@@ -145,9 +145,9 @@ function glanceCells(f) {
 /** @param {string} registerVintage */
 const registerUnit = (registerVintage) => `register of ${registerVintage}`;
 
-// The from-the-record fact about the newest register snapshot, written from its
+// The from-the-record fact about the newest register list, written from its
 // vintage and record count so the default and the manifest-derived model say it
-// in the same words. It says "register snapshot", not "publication", for the
+// in the same words. It says "register list", not "publication", for the
 // reason above. It leads the pool, and enhanceHomeModel replaces it by that
 // position.
 /** @param {string} vintageIso @param {number} records */
@@ -155,7 +155,7 @@ function newestRegisterFact(vintageIso, records) {
   const total = records.toLocaleString('en-GB');
   return {
     headline: `${total} callsigns`,
-    sentence: `The newest register snapshot held (${vintageIso}) records ${total} callsigns – the whole body a decade of publications is folded against.`,
+    sentence: `The newest register list we hold (${vintageIso}) records ${total} callsigns – the whole body a decade of publications is folded against.`,
   };
 }
 
@@ -190,14 +190,14 @@ export function defaultHomeModel() {
     // From-the-record notable-detail pool. A different detail leads each time
     // the newest publication changes, chosen by the seeded rotation above. Each
     // fact is record-scoped and sourced:
-    //  1. The newest register snapshot's record count (newestRegisterFact):
+    //  1. The newest register list's record count (newestRegisterFact):
     //     the hand-authored default here, replaced from the holdings manifest.
     //  2. reports/forbidden-suffix-history.md — 1,465 three-letter suffixes
     //     withheld in the 2016-09 disclosure; the set has since shifted
     //     (+JIZ, −QNF, −ZFJ by 2024).
     //  3. The M2 prefix block appears reserved-only across the publications
     //     held (no issued callsign in it): every M2 row in the archived
-    //     register snapshots has status Reserved, pinned to the archive by
+    //     register lists has status Reserved, pinned to the archive by
     //     site/v1/sections.test.ts.
     fromTheRecord: [
       newestRegisterFact(g.latestDateIso, g.callsigns),
@@ -223,7 +223,7 @@ export function defaultHomeModel() {
  * @property {number | null} heldStartYear
  * @property {number | null} latestYear
  * @property {string | null} latestDateIso
- * @property {{ vintage: string, records: number } | null} [latestRegister]  the newest register snapshot and its record count; absent or null when the manifest names none
+ * @property {{ vintage: string, records: number } | null} [latestRegister]  the newest register list and its record count; absent or null when the manifest names none
  * @property {HoldingLane[] | null} [lanes]  the files by route; absent or null in a manifest built before routes were counted
  * @property {HoldingPublication[]} publications
  * @property {HoldingMilestone[]} milestones
@@ -294,7 +294,7 @@ export function enhanceHomeModel(base, holdings) {
   const latestLabel = reading?.label ?? base.span.latestLabel;
   // Project the "at a glance" readout from the SAME manifest the span dial reads,
   // so the two can never disagree (issue #965). The callsign total comes from
-  // the manifest's newest register snapshot, and is kept from the base only
+  // the manifest's newest register list, and is kept from the base only
   // when the manifest names none; the newest-snapshot cell keeps the base cell
   // only when the manifest's newest date cannot be stated (newestReading).
   const register = holdings.latestRegister ?? null;
@@ -812,7 +812,7 @@ function mountSpanDial(host, span) {
   geo.milestones.forEach((m, i) => { if (m.seg === 'held') held.appendChild(milestoneMarks[i]); });
 
   // Down-markers (assertion time): one kind-tinted, lettered mark per held
-  // publication at its vintage, the single newest register snapshot ringed. The
+  // publication at its vintage, the single newest register list ringed. The
   // mark's kind rides a data attribute (the tint) AND its letter (never colour
   // alone); the hover title and the text-parity fold below carry the detail.
   if (geo.pips.length > 0) {

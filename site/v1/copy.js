@@ -201,12 +201,12 @@ export const V1_COPY = {
       enhanceNote: 'Individual publication marks and register milestones appear when the page’s script runs.',
       // The down-marker band: a legend mapping each kind PRESENT to its letter and
       // plain-English name (colour is never the sole cue), and the ringed newest
-      // register snapshot. `kindLabels` names each dataset kind; unlisted kinds
+      // register list. `kindLabels` names each dataset kind; unlisted kinds
       // fall back to their letter.
       legendLabel: 'held publications by kind',
-      latestMarkLabel: 'newest register snapshot',
+      latestMarkLabel: 'newest register list',
       kindLabels: {
-        'register-snapshot': 'register snapshot',
+        'register-snapshot': 'register list',
         'available-pool': 'available-callsign list',
         'issuance-events': 'issuance events',
         'forbidden-list': 'forbidden-suffix list',
@@ -314,7 +314,7 @@ export const V1_COPY = {
     },
     // The link-out to the deeper event-time surfaces (issue #932): the same
     // event-first hierarchy, zoomed out to the whole record.
-    eventTimelineMoreLead: 'Zoom out to the whole record along event time: ',
+    eventTimelineMoreLead: 'See dates across every callsign: ',
     eventTimelineMoreOnThisDay: 'the on-this-day calendar',
     eventTimelineMoreTimeline: 'the timeline',
     // What was noted about a record when its rows were read. What each thing
@@ -337,11 +337,11 @@ export const V1_COPY = {
       contestShape: 'A single-letter suffix is the shape of a special contest callsign.',
       // {status} is the published table's own word, shown in quotation marks
       // because it is shown as spelt there.
-      contestListed: ' The RSGB Contest Committee’s table, updated {date}, lists {code} as “{status}”.',
-      contestUnlisted: ' The RSGB Contest Committee’s table, updated {date}, does not list {code}.',
+      contestListed: 'The RSGB Contest Committee’s table of special contest callsigns, updated {date}, lists {code} as “{status}”.',
+      contestUnlisted: 'The RSGB Contest Committee’s table of special contest callsigns, updated {date}, does not list {code}.',
       // The answer above says no publication holds a record; this keeps a
       // reader from taking the table for one of those publications.
-      contestTable: ' That table is kept here for reference; it is not one of the publications searched above.',
+      contestTable: 'A single-letter suffix is the shape of those callsigns. We keep that table for reference; it is not one of the files searched above.',
       partsLink: 'The parts of a callsign',
       temporaryLetter: 'Letters outside our table have been used in this place for a time, to mark an occasion.',
       slashed: '{base} is the callsign here. What is written before or after a slash is added when operating, and is not part of the callsign in the files.',
@@ -463,7 +463,7 @@ export const V1_COPY = {
       legendLabel: 'how to read it',
       legendEvent: 'an event – when something happened, as the record states it',
       legendSighting: 'a sighting – a publication that recorded this callsign, at its vintage',
-      legendState: 'current state - the status the newest register snapshot held records for it',
+      legendState: 'current state - the status the newest register list we hold records for it',
       legendDisputed: 'disputed – held publications assert competing dates for a kind; every one is shown',
       microExample: 'Worked example: a diamond above the axis at 2018 says the record states that happened in 2018; a pip below at 2021 is a publication that recorded this callsign in 2021 – an event can predate the first sighting.',
       // Plain-English names for the tinted event kinds, keyed by kind id, so the
@@ -490,27 +490,21 @@ export const V1_COPY = {
       // {series} is the prefix ('M7'); {month} is the introduction month
       // rendered as "October 2018".
       seriesIntro: '{series} series opened {month}',
-      // The agreeing-origin semantic row (issue #921): when a day holds all
-      // three origin kinds (issued, original start, version start) with no held
-      // vintage disagreeing, the rail tells it as one "licence origin" story
-      // with an equivalence mark, the three kinds listed beneath as its
-      // constituents. Record-scoped, no verdict words: the wording names that
-      // the record's own dates coincide, never that this "is" one event.
+      // Offered beneath the dates when one day holds all three origin kinds
+      // (issued, original start, version start) and no held file disagrees
+      // (issue #921).
       originSemantic: {
-        title: 'Licence origin',
-        equiv: '= issuance',
-        coincide: 'The record’s licence-issued, original-start and version-start dates coincide. Each is listed above with the files that give it; the record reads them as one origin and adjudicates nothing.',
         // An attested interpretation of the original-start field, carried from
         // held research (issue #921): sourced to Ofcom's own field dictionary and
         // hedged, since it is confirmed for the field's DEFINITION but not for
         // every individual record. Cited, never asserted as universal fact.
-        interpretationLabel: 'how the original-start date is read',
-        interpretation: 'The register’s own field guidance – Ofcom’s Licence-View field dictionary, disclosed under FOI (2014/15) – defines Original Start Date as a licence-view field: the licence chain’s first-ever start, surviving revisions, rather than this callsign’s own issuance. In at least some records it pre-dates the callsign’s series, so it dates the holder’s inherited licence chain, not this callsign; whether that reading holds for every record is not confirmed.',
+        interpretationLabel: 'What “Licence first started” means',
+        interpretation: 'Ofcom’s Licence-View field dictionary, disclosed under FOI (2014/15), defines the original start date as the first ever start of the licence, kept when the licence is revised, and not the day this callsign was issued. On at least some records it is from before the callsign’s series, so there it dates earlier licence history and not this callsign. We have not confirmed that this holds for every record.',
       },
       // The current-state terminus suffix. Appended to the record's own latest
       // status value ('Allocated – current state') as the green node closing the
       // event story on both the dial scale and the event rail. Used only for the
-      // newest register snapshot's own status (see StatusCurrency in
+      // newest register list's own status (see StatusCurrency in
       // callsign-sections.js); record-scoped, not a claim about the register.
       currentStateLabel: 'current state',
       // The same terminus when its status comes from a publication older than the
@@ -518,20 +512,20 @@ export const V1_COPY = {
       // present one (see StatusCurrency in callsign-sections.js).
       lastRecordedStateLabel: 'last recorded',
       scrollerLabel: 'The evidence: event time and assertion time on one year axis',
-      legendLastRecordedState: 'last recorded state: the latest status recorded for it in a register snapshot held, from a row other than the newest register snapshot\'s own',
-      legendUncheckedState: 'last recorded state: the latest status recorded for it in a register snapshot held, not checked against the newest register snapshot held',
+      legendLastRecordedState: 'last recorded state: the latest status recorded for it in a register list we hold, from a row other than the newest register list\'s own',
+      legendUncheckedState: 'last recorded state: the latest status recorded for it in a register list we hold, not checked against the newest register list we hold',
       readingLead: 'Reading',
       calibrationLead: 'Calibration',
       calibrationNote: 'The sightings beneath are how the event story is evidenced. A callsign can exist before any held publication records it, so the earliest event may predate the first sighting.',
       // Shown when no event-time claim is held for this callsign – a
       // non-observation state, never "was available" or "did not exist".
-      noEvidence: 'No dated event-time evidence is held for this callsign in the publications mirrored here. This is non-observation: it is not evidence the callsign was available, nor that it never existed.',
+      noEvidence: 'The files give no licensing dates for this callsign. That is not evidence that it was available, nor that it never existed.',
       // Shown when the ONLY dated evidence is record-bookkeeping (created /
       // last-modified stamps): system presence, never a licensing event.
-      bookkeepingOnly: 'The only dated evidence held for this callsign is record-bookkeeping – the register’s own created and last-modified stamps. These attest system presence by a date, not a licensing event.',
+      bookkeepingOnly: 'The only dates the files give for this callsign are record-keeping ones: when the publisher’s system created or changed the record. They are not licensing events.',
       // The cross-vintage disagreement block (#467): every camp kept, adjudicated nowhere.
-      disagreementLabel: 'The held vintages disagree about this record’s dates',
-      disagreementGloss: 'Different vintages assert different dates for the same past event. Every camp is listed with its asserting datasets; the record adjudicates none of them – a later assertion is not automatically the truer one.',
+      disagreementLabel: 'The files disagree about this callsign’s dates',
+      disagreementGloss: 'They give different dates for the same event. Each date is listed with the files that give it. A later file is not automatically the truer one.',
       // Each kind of date the files disagree about is a table: a row per date
       // given, the files that give it beside it (issue #921). The closing line
       // names what is shown, never a verdict.
@@ -554,12 +548,11 @@ export const V1_COPY = {
     // and compares months: "fresh" when the origin is dated AFTER the series
     // introduction, "carried" when it pre-dates it, "coincident" when the two
     // fall in the SAME month (too close to read confidently either way). There
-    // is no wording for a series with no introduction recorded: see mountExtras.
+    // is wording here only where the page draws it: see mountExtras.
     carriedOrigin: {
-      label: 'how licence-chain origins are read',
-      ordinary: 'The held record’s licence-chain origin is dated after this callsign’s series introduction – read here as a fresh issuance, not carried history. That reading is inferred by comparing the chain origin to the series-introduction month, not a fact any single publication states; the held record names no earlier callsign, so nothing here reads as carried history.',
-      carried: 'Some records carry a licence-chain origin that pre-dates the callsign’s own series – a sign the licence history was carried over from an earlier callsign. Where that happens the held record names no earlier callsign that carried it, and the record raises a prominent scope note rather than treating the two dates as a conflict.',
-      coincident: 'The held record’s licence-chain origin falls in the same month as this callsign’s series introduction – too close to read confidently as a fresh issuance or as carried history. Comparing the chain origin to the series-introduction month is an inference, not a fact any single publication states, so the record makes no confident claim either way here.',
+      label: 'Whether the start date is this callsign’s own',
+      ordinary: 'The start date is after the month this callsign’s series opened, so we read it as a new licence and not one carried over from an earlier callsign. That is our reading from the two dates: no file says so.',
+      coincident: 'The start date is in the month this callsign’s series opened. That is too close to tell whether the licence was new or was carried over from an earlier callsign.',
     },
     // The twin-row conflict annotation (#633): a NAME for the shape of the
     // disagreement between differently-spelled rows of the same callsign, never
@@ -568,14 +561,14 @@ export const V1_COPY = {
       inversion: 'A non-standard spelling holds the active licence',
       formatSplit: 'The written forms differ in format and status',
       statusDisagree: 'Two written forms disagree on status',
-      gloss: 'The latest register snapshot lists this callsign more than once, with the rows differing on status. The record classifies the disagreement and adjudicates none of it.',
+      gloss: 'One file lists this callsign more than once, and the rows differ on status. We do not say which is right.',
       // The same disagreement said beside the answer, which shows both statuses.
       caveat: 'The file this comes from lists the callsign more than once, and the rows give different statuses: {rows}. We do not say which is right.',
       rowNoStatus: 'no status recorded',
       rowsAlike: '{count} rows',
       // Rows cleaning to one key with no status conflict between them (one
       // blank, or both equal): listed as published, never merged silently.
-      sameKeyRows: 'The register snapshot dated {vintage} has more than one row that cleans to this callsign: {rows}. Each row is shown as published.',
+      sameKeyRows: 'The file {dated} has more than one row for this callsign: {rows}. Each row is shown as published.',
     },
     // The regional-rendering note: a looked-up form resolved to the register's
     // core record. {cleaned} is the typed form; {key} the stored core.
@@ -583,25 +576,25 @@ export const V1_COPY = {
     // The same note where the typed letter is not one the table lists: the
     // record shown is still named, and the form is not called regional.
     viaUnlistedLetterNote: 'This is the record for {key}, which is {cleaned} without its second letter. {meaning}',
-    // Which register snapshot a callsign's latest status row came from, and
-    // whether the callsign is in the newest register snapshot held (the one the
+    // Which register list a callsign's latest status row came from, and
+    // whether the callsign is in the newest register list we hold (the one the
     // site names, see StatusCurrency in callsign-sections.js). {publication} is
     // the title, with its date when the title does not already carry it;
-    // {newest} is the newest register snapshot's date. Scope-aware like the
+    // {newest} is the newest register list's date. Scope-aware like the
     // per-publication history: absence from one publication is a non-observation,
     // never a statement about the register.
     currency: {
       recordedIn: 'Status as recorded in {publication}.',
-      recordedInNewest: 'Status as recorded in {publication}, the newest register snapshot held.',
+      recordedInNewest: 'Status as recorded in {publication}, the newest register list we hold.',
       noStatusIn: '{publication} lists it with no status recorded.',
-      noStatusInNewest: 'The newest register snapshot held, {publication}, lists it with no status recorded.',
-      listedInNewest: 'Listed in the newest register snapshot held, dated {newest}.',
+      noStatusInNewest: 'The newest register list we hold, {publication}, lists it with no status recorded.',
+      listedInNewest: 'It is in the newest register list we hold, dated {newest}.',
       notInNewest: 'Not in the newest register list we hold, dated {newest}.',
       // "Another", not "an older": a part list of the same date can be the source.
       statusElsewhere: 'The status above is from another file.',
-      lastHeld: 'This is the last status recorded for it in a register snapshot held, not a reading of the register today.',
+      lastHeld: 'This is the last status recorded for it in a register list we hold, not a reading of the register today.',
       absence: 'Absence from one publication is never evidence about the register.',
-      newestUnknown: 'Whether that is the newest register snapshot held could not be checked.',
+      newestUnknown: 'We could not check whether that is the newest register list we hold.',
     },
     // What was typed against what was looked up (see LookupInput in
     // callsign-sections.js): nothing the cleaning rule drops or changes goes
@@ -641,7 +634,7 @@ export const V1_COPY = {
     noStatusRecorded: '(no status recorded)',
     fidelity: {
       selfConsistent: 'Where a record’s dates and derived series rules agree, nothing is flagged. Values are kept exactly as published.',
-      flaggedNotAdjudicated: 'Values are flagged where they look inconsistent with the derived rules; the record adjudicates none of them and picks no winner.',
+      flaggedNotAdjudicated: 'Values are flagged where they look inconsistent with the derived rules. We do not say which is right.',
     },
     footer: 'A projection of the archived publications. Absence here is never evidence about the register. Values as published, not independently verified.',
   },
@@ -658,9 +651,9 @@ export const V1_COPY = {
     assertionTime: { term: 'Assertion time', def: 'When a publication said so. Assertion time is the dial’s lower calibration scale – the sightings that show how each reading was evidenced.' },
     sighting: { term: 'sighting', def: 'One archived publication that recorded this callsign, shown at that publication’s vintage. Each pip on the lower scale is a sighting.' },
     vintage: { term: 'vintage', def: 'The date a publication itself carries – when it was published, not when the events it lists happened.' },
-    publication: { term: 'publication', def: 'One archived file the mirror holds byte-for-byte: a register snapshot, an availability list, a statistics table, and so on.' },
+    publication: { term: 'publication', def: 'One archived file the mirror holds byte-for-byte: a register list, an availability list, a statistics table, and so on.' },
     bookkeeping: { term: 'record-bookkeeping', def: 'The register’s own created and last-modified stamps. They attest that a record was present in the system by a date, not that a licensing event happened.' },
-    disputed: { term: 'disputed', def: 'The held publications assert competing dates for the same kind of event. Every competing claim is shown; the record adjudicates none of them.' },
+    disputed: { term: 'disputed', def: 'The held publications assert competing dates for the same kind of event. Every date is shown, and none is taken as the right one.' },
     // The record's central convention, named so it can be linked rather than
     // asserted in passing: everywhere a value looks inconsistent, the record
     // raises a flag and stops there. Every caveat and every fidelity note on the
@@ -671,7 +664,7 @@ export const V1_COPY = {
     // cross-publication half is new, because no prior copy defined it.
     flag: { term: 'flag, never a verdict', def: 'A recorded observation about a value as the source published it – never a correction, and never a verdict about a record or its holder. The rule is to resolve and flag: the value is kept verbatim, the derived views work from a cleaned form, and the flag says exactly what was observed, so nothing is silently transformed or dropped. Where held publications disagree with each other the same rule holds – every camp is shown and none is chosen. A report may flag a whole column or publication the same way, offering possible explanations and choosing none. The absence of a flag is not a certificate that a value is sound.' },
     series: { term: 'series', def: 'The block a callsign belongs to, opened on a date (for example the M7 series). A series-level fact that frames the record, never a claim about this callsign’s own licensing.' },
-    carriedOrigin: { term: 'carried origin', def: 'A licence-chain start date that pre-dates the callsign’s own series – a sign the licence history was carried over from an earlier callsign. The record raises a scope note rather than treating the two dates as a conflict.' },
+    carriedOrigin: { term: 'carried origin', def: 'A licence-chain start date that pre-dates the callsign’s own series – a sign the licence history was carried over from an earlier callsign. The callsign’s page says so above its dates.' },
     // How the record reads a date it holds (issue #965): three named readings the
     // caveats beside a dated figure lean on. Each was previously reachable only by
     // opening the project tracker, so each is defined here and linked from the

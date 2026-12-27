@@ -130,7 +130,7 @@ const link = (href, label, cls = null) => {
  * @property {string | null} series  e.g. 'M7' (from parsed anatomy prefix)
  * @property {string | null} seriesIntro  the series' introduction month (yyyy-mm), from meta.json's seriesIntro, or null when not recorded
  * @property {AssertedBy | null} seriesIntroSource  the citation for the series-introduction reference data (issue #954), from meta.json's seriesIntroSource, or null when not carried
- * @property {StatusCurrency} currency  where the held status came from, against the newest register snapshot held
+ * @property {StatusCurrency} currency  where the held status came from, against the newest register list held
  * @property {LookupInput | null} [input]  what was typed and looked up, when the orchestrator supplies it
  * @property {FileListing | null} [files]  which held files list the callsign
  * @property {string | null} [filesProblem]  why that listing could not be built, when it could not
@@ -154,6 +154,7 @@ const link = (href, label, cls = null) => {
 /**
  * One thing said about the kind of text that was typed.
  * @typedef {object} FormNote
+ * @property {string} [lead]  what is known of this very callsign, set above the text where there is anything
  * @property {string} text
  * @property {{ label: string, href: string }[]} links  each to a page of this site, for reading more
  * @property {string} [base]  on a miss, the callsign the note says is the one here: the way onward, which the miss's own box offers (appendMiss)
@@ -392,13 +393,15 @@ function formNotesFor(cleaned, parts, letter, manifest, callsignParts, prefixHol
   if (isContestShape(parts)) {
     const code = `${parts.pre}${parts.sfx}`;
     const table = manifest.contestCallsigns;
-    let text = c.contestShape;
-    if (table !== undefined) {
+    const links = [{ label: c.partsLink, href: 'anatomy.html#parts' }];
+    if (table === undefined) {
+      notes.push({ text: c.contestShape, links });
+    } else {
       const status = Object.keys(table.byStatus).find((s) => table.byStatus[s].includes(code));
       const date = dayInWords(table.updated);
-      text += (status === undefined ? fillTemplate(c.contestUnlisted, { date, code }) : fillTemplate(c.contestListed, { date, code, status })) + c.contestTable;
+      const lead = status === undefined ? fillTemplate(c.contestUnlisted, { date, code }) : fillTemplate(c.contestListed, { date, code, status });
+      notes.push({ lead, text: c.contestTable, links });
     }
-    notes.push({ text, links: [{ label: c.partsLink, href: 'anatomy.html#parts' }] });
   }
   // Said in general only where nothing particular is known of the letter:
   // where the table of letters used for a time names it, the anatomy says
@@ -444,18 +447,18 @@ function notedThings(flags, flagNotes, segmentsText) {
  */
 
 /**
- * The status currency of a held record, against THE newest register snapshot
+ * The status currency of a held record, against THE newest register list
  * held - the one register the whole site names, chosen at build time
  * (latestRegister in src/ci/build-home-holdings.ts) and served in holdings.json.
- * Two separate facts, kept apart: which register snapshot the latest status came
+ * Two separate facts, kept apart: which register list the latest status came
  * from, and whether the newest register lists the callsign at all. Neither says
  * anything about the register itself.
  * @typedef {object} StatusCurrency
  * @property {boolean} known           whether the newest register could be identified in the manifest
- * @property {string | null} asOf      vintage of the register snapshot the latest status row came from
- * @property {string | null} newest    vintage of the newest register snapshot held
- * @property {boolean} inNewest        listed in the newest register snapshot
- * @property {boolean} statusFromNewest  the latest status row is the newest register snapshot's own
+ * @property {string | null} asOf      vintage of the register list the latest status row came from
+ * @property {string | null} newest    vintage of the newest register list held
+ * @property {boolean} inNewest        listed in the newest register list
+ * @property {boolean} statusFromNewest  the latest status row is the newest register list's own
  */
 
 /** @typedef {{ vintage: string, records: number }} NewestRegister */
@@ -810,7 +813,7 @@ export function buildCallsignModel(deps) {
 // newest file held, so a callsign that has dropped out of the newest files
 // ends on a "not listed" row rather than on its last status. From the first
 // listing on, a file that does not list the callsign gets a row only when it
-// is a register snapshot; any other kind of file (a list of club licences,
+// is a register list; any other kind of file (a list of club licences,
 // say) was never going to list it, so its silence neither gets a row nor
 // splits the run around it.
 //
@@ -846,7 +849,7 @@ export function fileListing(h, manifest) {
   return { held: datasets.length, listed: files.length, earliest: datasets[0]?.vintage ?? null, runs, files, statuses: manifest.legend.statuses };
 }
 
-// The manifest positions of the newest register snapshot holdings.json names.
+// The manifest positions of the newest register list holdings.json names.
 // It is named by vintage and record count (the file's keyed plus unkeyable
 // rows), so this finds the register-snapshot file(s) carrying both. The page
 // does not re-decide which register is newest; empty when holdings.json could
@@ -868,7 +871,7 @@ function newestRegisterIndices(manifest, newest) {
  * @param {CallsignRecord} record
  * @param {number[]} registerIndices  from newestRegisterIndices
  * @param {NewestRegister | null} newestRegister
- * @param {{ vintage: string | null } | null} statusDataset  the register snapshot the latest status row came from
+ * @param {{ vintage: string | null } | null} statusDataset  the register list the latest status row came from
  * @returns {StatusCurrency}
  */
 function statusCurrency(record, registerIndices, newestRegister, statusDataset) {
@@ -902,6 +905,12 @@ export function dayInWords(day) {
   const month = SERIES_INTRO_MONTHS[Number(m[2]) - 1];
   const date = Number(m[3]);
   return month === undefined || date < 1 || date > 31 ? day : `${date} ${month} ${m[1]}`;
+}
+
+// How a sentence tells one file from the others: "the file dated 23 June 2026".
+/** @param {string | null} vintage @returns {string} */
+function datedInWords(vintage) {
+  return vintage === null ? 'with no date' : `dated ${dayInWords(vintage)}`;
 }
 
 // A date (YYYY, YYYY-MM or YYYY-MM-DD) as a fractional year, for axis
@@ -1134,7 +1143,7 @@ export function expandDisputedEvents(events, disagreements) {
         kindId,
         state: false,
         disputed: true,
-        assertedBy: camp.datasets.map((ds) => ({ title: ds.title, href: ds.href, vintage: ds.vintage, nrows: 1 })),
+        assertedBy: camp.datasets.map((ds) => ({ ...ds, nrows: 1 })),
       });
     }
   }
@@ -1280,7 +1289,7 @@ export function dialGeometry(events, sightings, state = null) {
 // The current-state terminus (issue #921): the record's latest held status as a
 // round node closing the event story on both the dial scale and the event rail
 // (green when current, hollow when last recorded; shell.css draws both).
-// It is an assertion-anchored claim, dated by the register snapshot its status
+// It is an assertion-anchored claim, dated by the register list its status
 // came from whenever that is dated: a newer sighting in an availability list
 // carries no register status, so dating the status by it would make an old
 // status look newer than it is. Only an undated status publication falls back to
@@ -1288,7 +1297,7 @@ export function dialGeometry(events, sightings, state = null) {
 // dataset as its assertion-time provenance, so the terminus expands to which
 // publication asserts it exactly as every other rail node does. Absent when the
 // record carries no status, so a status-less record renders no terminus and
-// never a bare node. A status that is not the newest register snapshot's own row
+// never a bare node. A status that is not the newest register list's own row
 // (see StatusCurrency) is labelled the last recorded state, never the current one.
 /** @param {CallsignModel} model @returns {{ label: string, day: string, assertedBy: AssertedBy[], current: boolean } | null} */
 export function currentStateNode(model) {
@@ -1367,7 +1376,7 @@ export function holdStateInView(scroller) {
   return reopen;
 }
 
-// Marks a state terminus whose status is not the newest register snapshot's own, so
+// Marks a state terminus whose status is not the newest register list's own, so
 // the stylesheet can draw it apart from a current one; the label already says so
 // in words, which stay the primary cue.
 /** @param {HTMLElement} node @param {boolean} current */
@@ -1519,8 +1528,8 @@ function goodToKnow(body) {
   return aside;
 }
 
-// Which register snapshot the latest status row came from, and whether the
-// callsign is in the newest register snapshot held (see StatusCurrency). A row
+// Which register list the latest status row came from, and whether the
+// callsign is in the newest register list held (see StatusCurrency). A row
 // with a blank status is described as listed with no status recorded - never
 // with a sentence about a status it does not have.
 /** @param {CallsignModel} model @returns {HTMLElement | null} */
@@ -1539,7 +1548,7 @@ function currencyNote(model) {
     parts.push([c.newestUnknown]);
   } else if (!cur.statusFromNewest && cur.newest !== null) {
     // Not being in it at all is said in the box above: see answerCaveatLines.
-    if (cur.inNewest) parts.push([fillTemplate(c.listedInNewest, { newest: cur.newest })]);
+    if (cur.inNewest) parts.push([fillTemplate(c.listedInNewest, { newest: dayInWords(cur.newest) })]);
     if (hasStatus) parts.push([c.lastHeld]);
   }
   if (parts.length === 0) return null;
@@ -1618,7 +1627,7 @@ function mountFastAnswer(host, model) {
     ? c.answerNoStatusOrProduct
     : [hasStatus ? `${statuses.join(' / ')}.` : c.answerNoStatus, products.length > 0 ? `${products.join(' / ')}.` : c.answerNoProduct].join(' ');
   const answer = el('p', { class: 'cs-answer' }, sentence);
-  // Marked as current only when the status is the newest register snapshot's
+  // Marked as current only when the status is the newest register list's
   // own. Unmarked, the line is set quieter: beside a ten-year-old status, a
   // mark of currency read as the present one.
   if (model.currency.statusFromNewest && hasStatus) answer.setAttribute('data-current', '');
@@ -2339,12 +2348,11 @@ function mountEventTimeline(host, model) {
   }
 
   // The common case where a licence's issue, original-start and version-start
-  // dates fall on one day and no held file disagrees: said once in
-  // record-scoped words that adjudicate nothing, with the attested, sourced
-  // reading of the original-start field one click away (issue #921).
+  // dates fall on one day and no held file disagrees. The line shows that they
+  // do; the sourced meaning of the original-start field is one click away
+  // (issue #921).
   const groups = groupEventsByDay(events);
   if (groups.some((group) => isAgreeingOriginGroup(group, groups, model.dial.disagreements, model.seriesIntro))) {
-    surface.appendChild(el('p', { class: 'note dates-coincide' }, V1_COPY.callsign.dial.originSemantic.coincide));
     const note = el('details', { class: 'fold origin-note' });
     note.appendChild(el('summary', null, V1_COPY.callsign.dial.originSemantic.interpretationLabel));
     const nb = el('div', { class: 'b' });
@@ -2540,6 +2548,7 @@ function mountThisForm(host, model) {
   const list = el('ul', { class: 'noted-list' });
   for (const note of model.formNotes ?? []) {
     const item = el('li', { class: 'noted-item form-item' });
+    if (note.lead !== undefined) item.appendChild(el('span', { class: 'noted-label' }, note.lead));
     item.appendChild(el('span', { class: 'noted-text form-text' }, note.text));
     const more = el('span', { class: 'form-links' });
     note.links.forEach((l, i) => {
@@ -2570,17 +2579,17 @@ function mountRecordFidelity(host, model) {
     card.appendChild(cardHead);
     card.appendChild(el('p', { class: 'note' }, V1_COPY.callsign.twin.gloss));
     const detail = el('p', { class: 'note' });
-    const vintage = t.snapshotVintage ?? 'an undated snapshot';
-    const states = t.variants.map((v) => `${v.raw}${v.status !== '' ? ` (${v.status}${v.modified !== '' ? `, modified ${v.modified}` : ''})` : ''}`);
-    detail.append(`In the latest register snapshot (${vintage}): ${states.join(' vs ')}. `);
+    const file = `In the file ${datedInWords(t.snapshotVintage)}`;
+    const states = t.variants.map((v) => `${v.raw}${v.status !== '' ? ` (${v.status}${v.modified !== '' ? `, modified ${dayInWords(v.modified)}` : ''})` : ''}`);
+    detail.append(`${file}: ${states.join('; ')}. `);
     if (t.recency.kind === 'ordered' && t.recency.newestRaw !== null) {
-      detail.append(`By the register’s own last-modified dates, ${t.recency.newestRaw} is the most recently modified${t.recency.newestModified !== null ? ` (${t.recency.newestModified})` : ''} – recency, not a ruling.`);
+      detail.append(`${t.recency.newestRaw} was changed most recently${t.recency.newestModified !== null ? ` (${dayInWords(t.recency.newestModified)})` : ''}. That does not make it the right one.`);
     } else if (t.recency.kind === 'tied') {
-      detail.append('Both rows carry the newest last-modified date, so recency does not order them.');
+      detail.append('They were last changed on the same date, so that does not tell them apart.');
     } else if (t.recency.kind === 'partial') {
-      detail.append('Some rows are undated; undated rows are characteristic of pool entries, so a missing date is not evidence of staleness.');
+      detail.append('Some rows do not say when they were changed. That does not make them out of date.');
     } else {
-      detail.append('No row carries a last-modified date, so recency cannot order them.');
+      detail.append('No row says when it was changed.');
     }
     card.appendChild(detail);
     surface.appendChild(card);
@@ -2590,7 +2599,7 @@ function mountRecordFidelity(host, model) {
     const s = model.sameKeyRows;
     const rows = s.rows.map((r) => `${r.raw} (${r.status !== '' ? r.status : V1_COPY.callsign.noStatusRecorded.replace(/^\(|\)$/g, '')})`);
     const card = el('div', { class: 'fid-note' });
-    card.appendChild(el('p', { class: 'note' }, fillTemplate(V1_COPY.callsign.twin.sameKeyRows, { vintage: s.vintage ?? 'an undated snapshot', rows: rows.join('; ') })));
+    card.appendChild(el('p', { class: 'note' }, fillTemplate(V1_COPY.callsign.twin.sameKeyRows, { dated: datedInWords(s.vintage), rows: rows.join('; ') })));
     surface.appendChild(card);
   }
 
@@ -2600,7 +2609,7 @@ function mountRecordFidelity(host, model) {
   n1.append(` ${V1_COPY.callsign.fidelity.selfConsistent}`);
   notes.appendChild(n1);
   const n2 = el('div', { class: 'n' });
-  n2.appendChild(el('b', null, 'flagged, not adjudicated'));
+  n2.appendChild(el('b', null, 'flagged, not corrected'));
   n2.append(` ${V1_COPY.callsign.fidelity.flaggedNotAdjudicated}`);
   notes.appendChild(n2);
   surface.appendChild(notes);
@@ -2609,23 +2618,18 @@ function mountRecordFidelity(host, model) {
 
 /** @param {HTMLElement} host @param {CallsignModel} model */
 function mountExtras(host, model) {
-  // Carried-origin explainer (folded). DATA-DRIVEN: the paragraph reflects this
-  // record's own origin-vs-series state — "fresh" when the licence-chain origin
-  // is dated after the series, "carried" when it pre-dates it, "coincident" when
-  // origin and series fall in the same month. On most records the series
-  // introduction is not recorded ("neutral"): there is nothing to explain, so
-  // there is no fold. Nor where this one date reads as on or after the series
-  // and another start date is before it: the note above the dates says so, and
-  // the fold would say the opposite.
-  if (model.carriedOrigin === 'carried' || (model.carriedOrigin !== 'neutral' && !startsBeforeSeries(model))) {
+  // Whether the start date reads as this callsign's own (folded): "fresh" when
+  // it is after the month the series opened, "coincident" when in that month.
+  // On most records that month is not recorded ("neutral") and there is
+  // nothing to explain. Where any start date is before it, the note above the
+  // dates says so: this reads one date only, and would repeat that note or
+  // contradict it.
+  if ((model.carriedOrigin === 'fresh' || model.carriedOrigin === 'coincident') && !startsBeforeSeries(model)) {
     const carried = el('details', { class: 'fold' });
     carried.appendChild(el('summary', null, V1_COPY.callsign.carriedOrigin.label));
     const cb = el('div', { class: 'b' });
     const co = V1_COPY.callsign.carriedOrigin;
-    const para = model.carriedOrigin === 'fresh' ? co.ordinary
-      : model.carriedOrigin === 'carried' ? co.carried
-      : co.coincident;
-    cb.appendChild(el('p', null, para));
+    cb.appendChild(el('p', null, model.carriedOrigin === 'fresh' ? co.ordinary : co.coincident));
     carried.appendChild(cb);
     host.appendChild(carried);
   }

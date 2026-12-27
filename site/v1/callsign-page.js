@@ -75,7 +75,7 @@ export function lookupBreadcrumb(lookedUp) {
 }
 
 /**
- * The newest register snapshot the site names, from the build-derived holdings
+ * The newest register list the site names, from the build-derived holdings
  * manifest (latestRegister, chosen in src/ci/build-home-holdings.ts) - read, never
  * re-decided here. Null when it cannot be fetched or has not the expected shape;
  * the page then says the currency could not be checked rather than guessing.

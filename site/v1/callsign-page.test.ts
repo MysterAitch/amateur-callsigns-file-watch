@@ -381,6 +381,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
   // What kind of thing the typed text is, where the page can tell and no
   // record is held: each a sentence and a link to where the site says more.
   const form = () => document.querySelector('[data-section="this-form"]');
+  const formLeads = () => [...(form()?.querySelectorAll('.form-item > .noted-label') ?? [])].map((lead) => lead.textContent ?? '');
   const formItems = () => [...(form()?.querySelectorAll('.form-item') ?? [])].map((item) => ({
     text: item.querySelector('.form-text')?.textContent ?? '',
     links: [...item.querySelectorAll('a')].map((a) => `${a.textContent ?? ''} -> ${a.getAttribute('href') ?? ''}`),
@@ -398,25 +399,30 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
 
   it('CallsignPage_ForAContestShapedCallsignWithNoRecord_GivesTheTablesStatusAsPublishedAndItsDate', async () => {
     await openPage('?c=G0A');
+    // What the table says of this callsign leads; what the shape is, and what
+    // the table is, come beneath it.
+    expect(formLeads()).toEqual(['The RSGB Contest Committee’s table of special contest callsigns, updated 1 December 2026, lists G0A as “Issued”.']);
     expect(formItems()).toEqual([{
-      text: 'A single-letter suffix is the shape of a special contest callsign. The RSGB Contest Committee’s table, updated 1 December 2026, lists G0A as “Issued”. That table is kept here for reference; it is not one of the publications searched above.',
+      text: 'A single-letter suffix is the shape of those callsigns. We keep that table for reference; it is not one of the files searched above.',
       links: ['The parts of a callsign -> anatomy.html#parts'],
     }]);
+    expect(form()?.querySelector('.form-item')?.firstElementChild?.classList.contains('noted-label')).toBe(true);
     // The table's own spelling of a status is shown, not corrected.
     await openPage('?c=M5Z');
-    expect(formItems()[0].text).toContain('lists M5Z as “Withdrawb”.');
+    expect(formLeads()[0]).toContain('lists M5Z as “Withdrawb”.');
   });
 
   it('CallsignPage_ForAContestShapedCallsignTypedWithARegionalLetter_LooksItUpInTheTableWithoutTheLetter', async () => {
     await openPage('?c=GW0A');
-    expect(formItems()[0].text).toContain('lists G0A as “Issued”.');
+    expect(formLeads()[0]).toContain('lists G0A as “Issued”.');
   });
 
   it('CallsignPage_ForAContestShapeTheTableDoesNotList_SaysOnlyWhatTheShapeIs', async () => {
     // G9A is of the shape and is not in this table; 20A is not of the shape
     // at all (contest callsigns begin G or M).
     await openPage('?c=G9A');
-    expect(formItems().map((i) => i.text)).toEqual(['A single-letter suffix is the shape of a special contest callsign. The RSGB Contest Committee’s table, updated 1 December 2026, does not list G9A. That table is kept here for reference; it is not one of the publications searched above.']);
+    expect(formLeads()).toEqual(['The RSGB Contest Committee’s table of special contest callsigns, updated 1 December 2026, does not list G9A.']);
+    expect(formItems().map((i) => i.text)).toEqual(['A single-letter suffix is the shape of those callsigns. We keep that table for reference; it is not one of the files searched above.']);
     await openPage('?c=20A');
     expect(form()).toBeNull();
   });
@@ -445,6 +451,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     delete manifest.contestCallsigns;
     try {
       await openPage('?c=G0A');
+      expect(formLeads()).toEqual([]);
       expect(formItems().map((i) => i.text)).toEqual(['A single-letter suffix is the shape of a special contest callsign.']);
     } finally {
       manifest.contestCallsigns = kept;
@@ -1019,7 +1026,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     await openPage('?c=M7TEE');
     expect(page().h1s).toEqual(['M7TEE']);
     expect(document.querySelector('.cs-answer[data-current]')).toBeNull();
-    expect(document.querySelector('[data-section="fast-answer"]')?.textContent).toContain('could not be checked');
+    expect(document.querySelector('[data-section="fast-answer"]')?.textContent).toContain('We could not check whether that is the newest register list we hold.');
   });
 
   it('CallsignPage_NothingToLookUp_SaysSoInTheLiveStatusRegionAndAsksNoShard', async () => {

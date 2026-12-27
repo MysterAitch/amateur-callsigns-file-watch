@@ -31,6 +31,15 @@ describe('v1 copy — claims bar (JS)', { tags: ['unit'] }, () => {
     expect(V1_COPY.callsign.dial.assertGloss).toBe(ASSERTION_TIME_GLOSS);
   });
 
+  // A reader who meets two names for one thing looks for the difference.
+  it('CopyStrings_WhereTheyNameAWholeRegisterFile_AllCallItARegisterList', () => {
+    expect(V1_COPY_STRINGS.filter((s) => /register snapshot/i.test(s))).toEqual([]);
+    expect(V1_COPY_STRINGS.filter((s) => /register list/i.test(s)).length).toBeGreaterThan(5);
+    for (const page of fs.readdirSync('site/v1').filter((f) => f.endsWith('.html'))) {
+      expect(fs.readFileSync(`site/v1/${page}`, 'utf8'), page).not.toMatch(/register snapshot/i);
+    }
+  });
+
   it('CopyStrings_BannedPhrasings_NeverAppear', () => {
     for (const s of V1_COPY_STRINGS) {
       const lower = s.toLowerCase();
@@ -42,18 +51,14 @@ describe('v1 copy — claims bar (JS)', { tags: ['unit'] }, () => {
 
   it('CarriedOriginCopy_WhenRendered_UsesOnlyRecordScopedWording', () => {
     const ordinary = V1_COPY.callsign.carriedOrigin.ordinary.toLowerCase();
-    const carried = V1_COPY.callsign.carriedOrigin.carried.toLowerCase();
     const coincident = V1_COPY.callsign.carriedOrigin.coincident.toLowerCase();
     // The 'fresh' reading is attested AS an inference (issue #965), never a bald
     // fact, and drops the "post-dates" boundary language the equal-month case broke.
-    expect(ordinary).toContain('inferred');
+    expect(ordinary).toContain('no file says so');
     expect(ordinary).not.toContain('post-dates');
-    expect(ordinary).toContain('the held record names no earlier callsign');
-    expect(carried).toContain('the held record names no earlier callsign');
-    // The equal-month case makes no confident fresh/carried claim, and names the
-    // comparison as an inference rather than an observation.
-    expect(coincident).toContain('same month');
-    expect(coincident).toContain('inference');
+    // The equal-month case makes no confident fresh/carried claim.
+    expect(coincident).toContain('in the month this callsign’s series opened');
+    expect(coincident).toContain('too close to tell');
   });
 
   it('DatedFactChip_Template_SaysRecordAsOfAndNeverCurrent', () => {
