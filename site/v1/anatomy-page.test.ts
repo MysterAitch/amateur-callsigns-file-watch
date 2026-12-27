@@ -57,9 +57,9 @@ describe('v1 anatomy page — static baseline (issue #931)', { tags: ['unit'] },
   });
 
   it('AnatomyPage_EveryTableBox_ScrollsRatherThanSpillingPastItsPanel', () => {
-    // At 375 px the temporary-RSL table is 331 px wide in a 293 px box. The
-    // overflow rule once applied only inside the diagram's figure, so the
-    // hand-authored boxes spilled. This reads the page's own stylesheet through
+    // Every table fits its box as laid out now, and this is what happens if one
+    // stops fitting. The overflow rule once applied only inside the diagram's
+    // figure, so the hand-authored boxes spilled. This reads the page's own stylesheet through
     // jsdom's cascade: layout cannot be measured in jsdom, but which rule
     // reaches each box can.
     const doc = new DOMParser().parseFromString(ANATOMY_HTML, 'text/html');
@@ -74,6 +74,38 @@ describe('v1 anatomy page — static baseline (issue #931)', { tags: ['unit'] },
     // a box scrolls depends on the width, so the script decides (below).
     const boxes = [...parse().querySelectorAll('main .overflow')];
     expect(boxes.filter((b) => b.hasAttribute('tabindex') || b.hasAttribute('aria-label'))).toEqual([]);
+  });
+
+  it('AnatomyPage_LabelsShownBesideValuesOnAPhone_AreTheColumnsOwnHeadings', () => {
+    // On a phone the headings of the two long tables are out of sight, and the
+    // stylesheet puts a label before each value that would mean nothing alone.
+    // A column added or renamed must not leave a label on the wrong value.
+    const css = parse().querySelector('style')?.textContent ?? '';
+    const labels = [...css.matchAll(/#(temporary-[a-z]+-table) td:nth-child\((\d)\)::before\{content:"([^"]+): "/g)];
+    const headings = labels.map(([, table, column]) => norm(parse().querySelector(`#${table} thead th:nth-child(${column})`)?.textContent));
+    expect(labels.map(([, table, , label]) => `${table}: ${label}`)).toEqual([
+      'temporary-rsl-table: Notice of Variation',
+      'temporary-rsl-table: Example',
+      'temporary-rsl-table: Sources',
+      'temporary-suffix-table: Notice of Variation',
+      'temporary-suffix-table: Sources',
+    ]);
+    expect(labels.map(([, , , label]) => label)).toEqual(headings);
+  });
+
+  it('AnatomyPage_TablesAsServed_WriteOutTheirRoles', () => {
+    // On a narrow screen the rows are laid out as grids, and a browser may then
+    // stop telling a screen reader that these are tables, unless it is told.
+    // Served, not added by the script: the page reads with scripts off.
+    const tables = [...parse().querySelectorAll('main table')];
+    expect(tables).toHaveLength(5);
+    const roles = (selector: string) => [...new Set(tables.flatMap((t) => [...t.querySelectorAll(selector)]).map((n) => n.getAttribute('role')))];
+    expect(tables.map((t) => t.getAttribute('role'))).toEqual(tables.map(() => 'table'));
+    expect(roles('thead, tbody')).toEqual(['rowgroup']);
+    expect(roles('tr')).toEqual(['row']);
+    expect(roles('th[scope="col"]')).toEqual(['columnheader']);
+    expect(roles('th[scope="row"]')).toEqual(['rowheader']);
+    expect(roles('td')).toEqual(['cell']);
   });
 
   it('AnatomyTables_WhenABoxOverflows_BecomesAFocusableRegionNamedByItsCaption', () => {

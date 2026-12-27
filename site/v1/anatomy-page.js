@@ -40,13 +40,14 @@ export function enhanceTermLinks(root) {
 }
 
 /**
- * Make each table box a keyboard stop only while it actually scrolls. At phone
- * width some tables are wider than their panel and their box scrolls, which a
- * keyboard user can only do from a focused box; at other widths the same box
- * fits, and a tab stop there would do nothing. A scrolling box becomes a region
- * named by its own caption (aria-labelledby, so the caption is not read twice);
- * a box that fits loses all three attributes. Call again when the width
- * changes.
+ * Make each table box a keyboard stop only while it actually scrolls. A
+ * table wider than its panel makes its box scroll, which a keyboard user can
+ * only do from a focused box; where the same box fits, a tab stop there would
+ * do nothing. The page's layouts fit every table from 320px up, so this is for
+ * a table that stops fitting, or a reader who enlarges the text. A scrolling
+ * box becomes a region named by its own caption (aria-labelledby, so the
+ * caption is not read twice); a box that fits loses all three attributes. Call
+ * again when the width changes.
  * @param {ParentNode} root
  */
 export function markScrollingTables(root) {
