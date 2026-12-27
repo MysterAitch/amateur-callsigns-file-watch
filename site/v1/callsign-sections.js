@@ -1462,7 +1462,7 @@ function appendMiss(head, model) {
     // that it "looks like" an operating suffix.
     const letter = V1_COPY.callsign.regionalLetter;
     callout.appendChild(wayOnward(used.base));
-    const p = el('p', { class: 'suffix-used-for-a-time' });
+    const p = el('p');
     p.append(fillTemplate(c.suffixUsedForATime, { lookedUp, suffix: used.suffix }));
     for (const use of used.uses) {
       p.append(fillTemplate(c.suffixUse, {
@@ -1474,7 +1474,13 @@ function appendMiss(head, model) {
       }));
     }
     p.append(c.suffixNotThisCallsign);
-    head.appendChild(goodToKnow(p));
+    const body = el('div', { class: 'suffix-used-for-a-time' });
+    body.appendChild(p);
+    // As for a letter: where such suffixes are listed with their sources.
+    const further = el('p', { class: 'good-to-know-more' });
+    further.appendChild(link('anatomy.html#temporary-suffixes', c.suffixUsedForATimeMore));
+    body.appendChild(further);
+    head.appendChild(goodToKnow(body));
     return;
   }
   // A callsign the page can pick out of slashed text (F/M7TEE): "About this

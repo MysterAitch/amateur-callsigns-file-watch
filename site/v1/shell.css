@@ -771,7 +771,9 @@ tbody tr:hover td{background:var(--panel-2)}
    phone's width the cells wrap a word to a line and the sources fall off the
    side. Kept at a readable width, it scrolls inside its own box instead. */
 #temporary-rsl-table{min-width:52rem}
-#temporary-rsl-table td:last-child{min-width:18rem}
+#temporary-suffix-table{min-width:44rem}
+#temporary-rsl-table td:last-child,#temporary-suffix-table td:last-child{min-width:18rem}
+#temporary-rsl-table .further{display:block;margin-top:.35rem}
 td.date,.num{font-family:var(--mono);white-space:nowrap;color:var(--ink-2)}
 .present{color:var(--ok);font-family:var(--mono);font-size:.85rem;font-weight:600}
 

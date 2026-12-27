@@ -547,7 +547,11 @@ export function temporaryLetterRows(
     const uses = Object.hasOwn(table, letter) ? table[letter] : [];
     if (uses.some((u) => u.occasion === occasion && u.period === period)) throw new Error(`temporaryLetterTable: ${file} lists the letter ${letter} for ${occasion} in ${period} twice`);
     table[letter] = [...uses, { occasion, period, notice, recordedBy }];
-    out.push({ letter, occasion, period, notice, recordedBy, scope, example, sources });
+    // Pages that add to the row without being what it rests on.
+    const further = (row.further ?? '').split(' ').filter((s) => s !== '');
+    if (further.some((s) => !/^https:\/\/\S+$/.test(s))) throw new Error(`temporaryLetterTable: ${file} gives a further link for the letter ${letter} that is not an https address`);
+    if (further.some((s) => sources.includes(s))) throw new Error(`temporaryLetterTable: ${file} gives a further link for the letter ${letter} that is already a source of the row`);
+    out.push({ letter, occasion, period, notice, recordedBy, scope, example, sources, further });
   }
   return out;
 }
@@ -562,8 +566,21 @@ const TEMPORARY_SUFFIX_FILE = path.resolve(import.meta.dirname, '..', '..', 'ref
  * because the sources do not all give an occasion.
  */
 export function temporarySuffixTable(file: string = TEMPORARY_SUFFIX_FILE): Record<string, TemporarySuffixUse[]> {
-  const rows = parseCsvCached(file, { columns: true, skip_empty_lines: true }) as Record<string, string>[];
   const table: Record<string, TemporarySuffixUse[]> = {};
+  for (const { suffix, reason, period, notice, recordedBy } of temporarySuffixRows(file)) {
+    table[suffix] = [...(Object.hasOwn(table, suffix) ? table[suffix] : []), { reason, period, notice, recordedBy }];
+  }
+  return Object.fromEntries(Object.entries(table).sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+/**
+ * Every row of the suffix file, in its order and with its sources, for the
+ * Anatomy page's table to be held to by test. The refusals are here, once,
+ * for both, as they are for the letters.
+ */
+export function temporarySuffixRows(file: string = TEMPORARY_SUFFIX_FILE): TemporarySuffixRow[] {
+  const rows = parseCsvCached(file, { columns: true, skip_empty_lines: true }) as Record<string, string>[];
+  const out: TemporarySuffixRow[] = [];
   for (const row of rows) {
     const suffix = row.suffix ?? '';
     const reason = row.reason ?? '';
@@ -578,11 +595,10 @@ export function temporarySuffixTable(file: string = TEMPORARY_SUFFIX_FILE): Reco
     if (!TEMPORARY_LETTER_NOTICES.includes(notice)) throw new Error(`temporarySuffixTable: ${file} gives the suffix ${suffix} a notice of variation the lookup page has no words for: ${JSON.stringify(notice)}`);
     if (recordedBy === '') throw new Error(`temporarySuffixTable: ${file} does not say who records the use of the suffix ${suffix}`);
     if (sources.length === 0 || sources.some((s) => !/^https:\/\/\S+$/.test(s))) throw new Error(`temporarySuffixTable: ${file} gives no source for the suffix ${suffix}, or one that is not an https address`);
-    const uses = Object.hasOwn(table, suffix) ? table[suffix] : [];
-    if (uses.some((u) => u.reason === reason && u.period === period)) throw new Error(`temporarySuffixTable: ${file} lists the suffix ${suffix} ${reason} in ${period} twice`);
-    table[suffix] = [...uses, { reason, period, notice, recordedBy }];
+    if (out.some((u) => u.suffix === suffix && u.reason === reason && u.period === period)) throw new Error(`temporarySuffixTable: ${file} lists the suffix ${suffix} ${reason} in ${period} twice`);
+    out.push({ suffix, reason, period, notice, recordedBy, sources });
   }
-  return Object.fromEntries(Object.entries(table).sort(([a], [b]) => (a < b ? -1 : 1)));
+  return out;
 }
 
 /** One occasion on which a suffix could be added, as the lookup page is sent it. */
@@ -590,7 +606,10 @@ export interface TemporarySuffixUse { reason: string; period: string; notice: st
 
 /** One occasion on which a letter could be used, as the lookup page is sent it. */
 export interface TemporaryLetterUse { occasion: string; period: string; notice: string; recordedBy: string; scope?: string }
-export interface TemporaryLetterRow { letter: string; occasion: string; period: string; notice: string; recordedBy: string; scope: string; example: string; sources: string[] }
+export interface TemporaryLetterRow { letter: string; occasion: string; period: string; notice: string; recordedBy: string; scope: string; example: string; sources: string[]; further: string[] }
+
+/** A row of the suffix file, with the sources the lookup page is not sent. */
+export interface TemporarySuffixRow extends TemporarySuffixUse { suffix: string; sources: string[] }
 
 /** What a row may say of a Notice of Variation: the three the lookup page has words for. */
 const TEMPORARY_LETTER_NOTICES: readonly string[] = ['required', 'not-required', 'not-stated'];

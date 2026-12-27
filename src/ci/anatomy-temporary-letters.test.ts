@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
-import { temporaryLetterRows } from './build-callsign-shards.ts';
+import { temporaryLetterRows, temporarySuffixRows } from './build-callsign-shards.ts';
 
 // The Anatomy page's table of temporary RSLs is written into the page, so it
 // is read without script. It was once written by hand from two documents
@@ -13,6 +13,7 @@ import { temporaryLetterRows } from './build-callsign-shards.ts';
 const norm = (s: string | null | undefined): string => (s ?? '').replace(/\s+/g, ' ').trim();
 const page = (): Document => new DOMParser().parseFromString(fs.readFileSync('site/v1/anatomy.html', 'utf8'), 'text/html');
 const table = (): HTMLTableElement | null => page().querySelector('table#temporary-rsl-table');
+const hrefs = (cell: Element | undefined, selector: string): string[] => [...(cell?.querySelectorAll(selector) ?? [])].map((a) => a.getAttribute('href') ?? '');
 const pageRows = () => [...(table()?.querySelectorAll('tbody tr') ?? [])].map((tr) => {
   const cells = [...tr.querySelectorAll('th, td')];
   return {
@@ -21,8 +22,22 @@ const pageRows = () => [...(table()?.querySelectorAll('tbody tr') ?? [])].map((t
     when: norm(cells[2]?.textContent),
     notice: norm(cells[3]?.textContent),
     example: norm(cells[4]?.textContent),
-    sources: [...(cells[5]?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href') ?? ''),
+    sources: hrefs(cells[5], 'a:not(.further a)'),
+    further: hrefs(cells[5], '.further a'),
     linkTexts: [...(cells[5]?.querySelectorAll('a') ?? [])].map((a) => norm(a.textContent)),
+    furtherTexts: [...(cells[5]?.querySelectorAll('.further a') ?? [])].map((a) => norm(a.textContent)),
+  };
+});
+const suffixTable = (): HTMLTableElement | null => page().querySelector('table#temporary-suffix-table');
+const suffixPageRows = () => [...(suffixTable()?.querySelectorAll('tbody tr') ?? [])].map((tr) => {
+  const cells = [...tr.querySelectorAll('th, td')];
+  return {
+    suffix: norm(cells[0]?.textContent),
+    why: norm(cells[1]?.textContent),
+    when: norm(cells[2]?.textContent),
+    notice: norm(cells[3]?.textContent),
+    sources: hrefs(cells[4], 'a'),
+    linkTexts: [...(cells[4]?.querySelectorAll('a') ?? [])].map((a) => norm(a.textContent)),
   };
 });
 // What a row says of a Notice of Variation, as the table's column says it.
@@ -40,9 +55,38 @@ describe('v1 anatomy page - the table of temporary RSLs is the reference data', 
       // A dash where no source gives one.
       example: r.example === '' ? '—' : r.example,
       sources: r.sources,
+      further: r.further,
     }));
     expect(expected.length).toBeGreaterThan(0);
-    expect(pageRows().map((row) => ({ letter: row.letter, occasion: row.occasion, when: row.when, notice: row.notice, example: row.example, sources: row.sources }))).toEqual(expected);
+    expect(pageRows().map((row) => ({ letter: row.letter, occasion: row.occasion, when: row.when, notice: row.notice, example: row.example, sources: row.sources, further: row.further }))).toEqual(expected);
+  });
+
+  it('AnatomyPage_TemporaryRslTable_ForALinkThatAddsSomethingMore_SaysWhatItAdds', () => {
+    const texts = pageRows().flatMap((r) => r.furtherTexts);
+    expect(texts.length).toBeGreaterThan(0);
+    // Each gives the figure it is there for, so it can be judged unopened.
+    for (const text of texts) expect(text).toMatch(/^[^:]+: .*\d/);
+  });
+
+  it('AnatomyPage_TemporarySuffixTable_HasOneRowForEachRowOfTheReferenceDataInItsOrder', () => {
+    const expected = temporarySuffixRows().map((r) => ({ suffix: `/${r.suffix}`, why: cell(r.reason), when: cell(r.period), notice: NOTICE[r.notice], sources: r.sources }));
+    expect(expected.length).toBeGreaterThan(0);
+    expect(suffixPageRows().map((row) => ({ suffix: row.suffix, why: row.why, when: row.when, notice: row.notice, sources: row.sources }))).toEqual(expected);
+    for (const row of suffixPageRows()) {
+      for (const text of row.linkTexts) {
+        expect(text.length, row.suffix).toBeGreaterThan(12);
+        expect(text, row.suffix).not.toMatch(/^https?:|^source$/i);
+      }
+    }
+  });
+
+  it('AnatomyPage_TemporarySuffixTable_HasTheAnchorTheCallsignPageLinksToAndSaysItIsPartial', () => {
+    const heading = page().querySelector('#temporary-suffixes');
+    expect(heading).not.toBeNull();
+    expect(suffixTable()?.querySelector('caption')).not.toBeNull();
+    expect(norm(suffixTable()?.closest('section')?.textContent)).toContain('It is partial');
+    // Where sources disagree on when /NHS first ended, the page says so.
+    expect(norm(suffixTable()?.closest('section')?.textContent)).toContain('9 July 2020');
   });
 
   it('AnatomyPage_TemporaryRslTable_EveryRow_LinksToEachOfItsSourcesByADocumentsName', () => {
@@ -61,7 +105,7 @@ describe('v1 anatomy page - the table of temporary RSLs is the reference data', 
   it('AnatomyPage_TemporaryRslTable_ForALetterWithSeveralOccasions_KeepsEachAsItsOwnRow', () => {
     // Q was used on two occasions in 2022, in June and in September.
     const q = pageRows().filter((r) => r.letter === 'Q');
-    expect(q.map((r) => r.occasion)).toEqual(['The Diamond Jubilee', 'The Platinum Jubilee', 'The period of national mourning']);
+    expect(q.map((r) => r.occasion)).toEqual(['The Golden Jubilee', 'The Diamond Jubilee', 'The Platinum Jubilee', 'The period of national mourning']);
     expect(pageRows().filter((r) => r.letter === 'R')).toHaveLength(3);
     // The same occasion in two years is two rows.
     expect(pageRows().filter((r) => r.letter === 'A').map((r) => r.when)).toEqual([

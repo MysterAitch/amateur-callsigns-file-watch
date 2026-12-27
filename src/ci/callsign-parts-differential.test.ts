@@ -5,7 +5,7 @@ import * as path from 'path';
 import { parse } from 'csv-parse/sync';
 import { callsignParts, callsignTextFlags, canonicalCallsign } from '../../site/browser-query.js';
 import { holderOfPrefix } from '../../site/prefix-country.js';
-import { contestCallsignTable, internationalSeriesTable, lookupTables, regionalLetterTable, temporaryLetterRows, temporaryLetterTable, temporarySuffixTable } from './build-callsign-shards.ts';
+import { contestCallsignTable, internationalSeriesTable, lookupTables, regionalLetterTable, temporaryLetterRows, temporaryLetterTable, temporarySuffixRows, temporarySuffixTable } from './build-callsign-shards.ts';
 import { DIRS } from '../shared/constants.ts';
 import { loadReferenceData, parseCallsign } from '../sources/ofcom-amateur/components.ts';
 
@@ -226,15 +226,17 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
 
   it('TemporaryLetterTable_FromTheReferenceData_NamesTheCoronationLetterAndWhenItCouldBeUsed', () => {
     expect(temporaryLetterTable()).toEqual({
-      // The one letter limited to a place. Sources disagree on when its use
-      // in 2009 began, so that row gives only the end they agree on.
+      // Limited to a place, as K is. Sources disagree on when its use in 2009
+      // began, so that row gives only when it ended.
       A: [
         { occasion: 'Homecoming Scotland', period: 'a period ending on 30 November 2009', notice: 'not-stated', recordedBy: '425 DX News (Italy)', scope: 'by licensees resident in Scotland' },
         { occasion: 'Homecoming Scotland', period: 'the period from 25 January to 30 November 2014', notice: 'required', recordedBy: 'The RSGB', scope: 'by licensees with a main station address in Scotland' },
       ],
+      K: [{ occasion: 'the recognition of the Cornish people under the Framework Convention on National Minorities', period: 'the period from 1 January to 31 December 2016', notice: 'required', recordedBy: 'The RSGB', scope: 'by licensees with a main station address in Cornwall' }],
       O: [{ occasion: 'the Olympic and Paralympic Games', period: 'the period from 21 July to 9 September 2012', notice: 'required', recordedBy: 'The RSGB' }],
       // Two occasions in 2022, three months apart: neither is the other.
       Q: [
+        { occasion: 'the Golden Jubilee', period: 'June 2002', notice: 'not-stated', recordedBy: 'The Radiocommunications Agency' },
         { occasion: 'the Diamond Jubilee', period: 'the period from 5 May to 10 June 2012', notice: 'required', recordedBy: 'The RSGB' },
         { occasion: 'the Platinum Jubilee', period: 'June 2022', notice: 'required', recordedBy: 'Ofcom' },
         { occasion: 'the period of national mourning', period: 'the six days from 14 to 19 September 2022', notice: 'required', recordedBy: 'The RSGB' },
@@ -245,6 +247,7 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
         { occasion: 'the wedding of the Duke and Duchess of Sussex', period: 'the period from 19 to 21 May 2018', notice: 'required', recordedBy: 'The RSGB' },
         { occasion: 'the Coronation', period: 'May and June 2023', notice: 'required', recordedBy: 'The RSGB' },
       ],
+      V: [{ occasion: 'the centenary of the RSGB', period: 'the period from 5 to 31 July 2013', notice: 'required', recordedBy: 'The RSGB' }],
     });
   });
 
@@ -252,8 +255,9 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
     const rows = temporaryLetterRows();
     // Earliest first.
     expect(rows.map((r) => `${r.letter} ${r.period}`)).toEqual([
-      'A a period ending on 30 November 2009', 'R the period from 29 April to 9 May 2011', 'Q the period from 5 May to 10 June 2012',
-      'O the period from 21 July to 9 September 2012', 'A the period from 25 January to 30 November 2014', 'R the period from 19 to 21 May 2018',
+      'Q June 2002', 'A a period ending on 30 November 2009', 'R the period from 29 April to 9 May 2011', 'Q the period from 5 May to 10 June 2012',
+      'O the period from 21 July to 9 September 2012', 'V the period from 5 to 31 July 2013', 'A the period from 25 January to 30 November 2014',
+      'K the period from 1 January to 31 December 2016', 'R the period from 19 to 21 May 2018',
       'Q June 2022', 'Q the six days from 14 to 19 September 2022', 'R May and June 2023',
     ]);
     // No row gives a bare year: each says when in the year, as far as is known.
@@ -277,7 +281,12 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
       expect(a.example).toBe('MA6ABC');
     }
     // An example is given only where a source gives one.
-    expect(rows.filter((r) => r.example !== '').map((r) => r.letter)).toEqual(['A', 'R', 'O', 'A', 'Q']);
+    expect(rows.filter((r) => r.example !== '').map((r) => r.letter)).toEqual(['A', 'R', 'O', 'V', 'A', 'Q']);
+    // What a source adds beyond the row's own facts, such as how many took
+    // it up, is kept apart from the sources the row rests on.
+    const further = rows.filter((r) => r.further.length > 0);
+    expect(further.map((r) => r.letter)).toEqual(['R', 'Q', 'O', 'A', 'K']);
+    for (const r of further) expect(r.further.filter((url) => r.sources.includes(url)), r.letter).toEqual([]);
   });
 
   it('TemporaryLetterTable_FromRowsWithAWrongScopeOrExample_RefusesEachAndNamesWhatIsWrong', () => {
@@ -307,9 +316,43 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
     }
   });
 
+  it('TemporaryLetterRows_FromAFurtherLinkThatIsWrong_RefusesItAndNamesTheLetter', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'temp-letters-further-'));
+    const csv = (name: string, further: string): string => {
+      const file = path.join(dir, `${name}.csv`);
+      fs.writeFileSync(file, `letter,occasion,period,notice_of_variation,recorded_by,sources,scope,example,further\nO,an occasion,May 2012,not-stated,Ofcom,https://example.org/a,,,${further}\n`);
+      return file;
+    };
+    try {
+      expect(() => temporaryLetterRows(csv('http', 'http://example.org/b'), {})).toThrow(/further link for the letter O.*https/);
+      expect(() => temporaryLetterRows(csv('same', 'https://example.org/a'), {})).toThrow(/further link for the letter O.*already a source/);
+      // The controls: links, and none.
+      expect(temporaryLetterRows(csv('two', 'https://example.org/b https://example.org/c'), {})[0].further).toEqual(['https://example.org/b', 'https://example.org/c']);
+      expect(temporaryLetterRows(csv('none', ''), {})[0].further).toEqual([]);
+    } finally {
+      fs.rmSync(dir, { recursive: true });
+    }
+  });
+
+  it('TemporarySuffixRows_FromTheReferenceData_AreEarliestFirstAndKeepTheirSources', () => {
+    const rows = temporarySuffixRows();
+    expect(rows.map((r) => `${r.suffix} ${r.period}`)).toEqual([
+      '2K January 2000', 'YOTA the period from 5 to 12 August 2017', 'NHS the period from 17 April 2020', 'NHS the period from 19 December 2020 to 9 January 2021',
+      '2ZE the period from 1 to 26 December 2021', '70 June 2022', '23C May and June 2023',
+    ]);
+    for (const row of rows) {
+      expect(row.sources.length, row.suffix).toBeGreaterThan(0);
+      expect(row.period, row.suffix).not.toMatch(/^\d{4}$/);
+    }
+  });
+
   it('TemporarySuffixTable_FromTheReferenceData_NamesEachSuffixAndWhenItCouldBeAdded', () => {
     expect(temporarySuffixTable()).toEqual({
       '23C': [{ reason: 'for the Coronation', period: 'May and June 2023', notice: 'not-required', recordedBy: 'The RSGB' }],
+      '2K': [{ reason: 'to celebrate the Millennium', period: 'January 2000', notice: 'not-stated', recordedBy: '425 DX News (Italy)' }],
+      '2ZE': [{ reason: 'to mark the centenary of the first amateur radio signals crossing the Atlantic', period: 'the period from 1 to 26 December 2021', notice: 'not-required', recordedBy: 'The RSGB' }],
+      70: [{ reason: 'for the Platinum Jubilee', period: 'June 2022', notice: 'not-required', recordedBy: 'The RSGB' }],
+      YOTA: [{ reason: 'for clubs taking part in YOTA through local events', period: 'the period from 5 to 12 August 2017', notice: 'not-stated', recordedBy: 'The RSGB' }],
       // Sources disagree on when the first use ended, so only its start is given.
       NHS: [
         { reason: 'in recognition of the NHS', period: 'the period from 17 April 2020', notice: 'not-stated', recordedBy: 'The RSGB' },

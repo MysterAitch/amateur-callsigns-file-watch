@@ -68,7 +68,7 @@ licensing framework* (11 December 2023), Q4 decision.
 ### `temporary-letters.csv` — letters that could be used for a time
 
 Letters that could be used in a regional letter's place for a set period.
-They stand for no place, so they are **not** in `rsl.csv`, and a callsign
+They are not regional letters, so they are **not** in `rsl.csv`, and a callsign
 carrying one is still flagged `unknown-rsl`; the build refuses a letter that
 appears in both files. The lookup page uses this table only to say, of such a
 letter, what a named body records about it.
@@ -96,6 +96,11 @@ rows, shown in the file's order. Columns:
   source limits it; left empty, the page says nothing of who.
 - `example` — an example callsign, only where a source gives one. The build
   refuses one that does not carry the row's letter second.
+- `further` — pages that add something the row does not say, such as how
+  many took the letter up, as `https` addresses separated by spaces. The
+  row does not rest on them, and the build refuses one that is already in
+  `sources`. The Anatomy page links to each after "More:", in words that say
+  what it adds. A page that only repeats the sources is not listed.
 
 The Anatomy page's table of temporary RSLs is written into that page so it
 reads without script, and a test holds it to this file row for row
@@ -161,8 +166,30 @@ Where each row comes from, all read through a fetch on 26 and 27 December
   names; "six days" is counted from the two dates. This is a separate use
   from June 2022, for the Platinum Jubilee.
 
-Not recorded: the same Ofcom page says `Q` was used "in 2012 and again
-2020" for earlier Jubilees. 2020 has no other source read, so it has no row.
+- The Radiocommunications Agency page *Golden Jubilee Prefixes* (read as
+  archived on 4 August 2002): `Q` from 1 to 30 June 2002, for all UK
+  amateurs. Its use was optional, and the page mentions no notice.
+- The RSGB news item *Special Centenary Prefixes GV, MV and 2V* (11 June
+  2013): `V`, 5 to 31 July 2013, with a notice of variation, for any UK
+  amateur. Essex Ham's item gives the example `MV6ABC`.
+- The RSGB news items *Temporary RSL for Cornwall* (16 October 2015) and
+  *K Regional Identifier for Cornwall* (27 November 2015): `K`, for Kernow,
+  1 January to 31 December 2016, with a notice of variation, for licensees
+  with a main station address in Cornwall, and only while the equipment was
+  in Cornwall. The first says it was asked for after the recognition of the
+  Cornish people under the Framework Convention on National Minorities.
+
+Not recorded:
+
+- The Ofcom page of 26 May 2022 says `Q` was used "in 2012 and again 2020"
+  for earlier Jubilees. Nothing else read gives a use in 2020, so it has no
+  row. There was one in 2002, for the Golden Jubilee; that "2020" is a slip
+  for it is our guess, and the page does not say so.
+- `E`, for the Silver Jubilee in 1977, and `T`, for the Isle of Man in 1979,
+  were used for a time but are regional letters today. The build refuses a
+  letter in both tables, and the lookup page has words only for a letter in
+  one, so neither has a row.
+- Accounts by individual operators, which name a person and their callsign.
 
 The Coronation `R` row: the RSGB news item *Special RSL for Coronation celebrations*
 (9 February 2023) gives the letter, the occasion, the two months, and that
@@ -186,8 +213,21 @@ without it. The suffix is recognised only by being in this table.
 Columns and refusals are as for `temporary-letters.csv`, with two
 differences: `suffix` is one to six capital letters or digits, without the
 slash; and `reason` carries its own lead-in ("for the Coronation", "in
-recognition of the NHS"), because not every source gives an occasion.
+recognition of the NHS"), because not every source gives an occasion. There
+is no `scope`, `example`, or `further`. The Anatomy page has a table of these
+too, held to this file by the same test.
 
+- `2K`: 425 DX News (an Italian bulletin) 449, of 11 December 1999, crediting
+  the RSGB's magazine: "during January to celebrate the Millennium", for any
+  callsign. The year is read from the bulletin's date.
+- `YOTA`: the RSGB item of 1 August 2017, for clubs taking part in YOTA
+  through local events, with their normal club callsign, 5 to 12 August. The
+  year is read from the item's date.
+- `2ZE`: the RSGB page on the suffix and its news item of 3 December 2021,
+  1 to 26 December 2021. The page says it "does not require any individual
+  authorisation from Ofcom", hence `not-required`.
+- `70`: the RSGB news item of 27 May 2022 says a notice "is not necessary";
+  its page on the suffix says it was only permitted during June.
 - `23C`: the RSGB page *Coronation call signs* offers it during May and
   June 2023 to those not applying for a Notice of Variation, hence
   `not-required`.
