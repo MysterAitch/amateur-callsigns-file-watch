@@ -1538,9 +1538,9 @@ function currencyNote(model) {
   if (!cur.known) {
     parts.push([c.newestUnknown]);
   } else if (!cur.statusFromNewest && cur.newest !== null) {
-    parts.push([fillTemplate(cur.inNewest ? c.listedInNewest : c.notInNewest, { newest: cur.newest })]);
+    // Not being in it at all is said in the box above: see answerCaveatLines.
+    if (cur.inNewest) parts.push([fillTemplate(c.listedInNewest, { newest: cur.newest })]);
     if (hasStatus) parts.push([c.lastHeld]);
-    if (!cur.inNewest) parts.push([c.absence]);
   }
   if (parts.length === 0) return null;
   const note = el('p', { class: 'note status-currency' });
@@ -1550,6 +1550,44 @@ function currencyNote(model) {
   });
   if (!cur.statusFromNewest) note.setAttribute('data-currency', 'last-recorded');
   return note;
+}
+
+// Everything that changes how the answer reads, in the order a reader needs it:
+// whose record this is, why the status reads as it does, whether it is still
+// listed, then what was noted about the licence. A routine note is not one of
+// these and stays outside the box.
+/** @param {CallsignModel} model @returns {string[]} */
+function answerCaveatLines(model) {
+  const c = V1_COPY.callsign;
+  const cur = model.currency;
+  /** @type {string[]} */
+  const lines = [];
+  if (model.viaRendering) {
+    // Called regional only where the table says the letter is; a letter it does
+    // not list is said to be unlisted, and the record shown is named either way.
+    const letter = model.typedLetter ?? null;
+    if (letter !== null && !letter.listed) lines.push(fillTemplate(c.viaUnlistedLetterNote, { cleaned: model.cleaned, key: model.key, meaning: letter.text }));
+    else lines.push(fillTemplate(c.viaRenderingNote, { cleaned: model.cleaned, key: model.key }) + (letter === null ? '' : ` ${letter.text}`));
+  }
+  if (model.twin !== null) {
+    // Quoted, because the rows can differ by no more than a space. Rows alike
+    // in both are counted: one corrupt file repeats an error code on fourteen.
+    /** @type {Map<string, { raw: string, status: string, count: number }>} */
+    const kinds = new Map();
+    for (const v of model.twin.variants) {
+      const id = JSON.stringify([v.raw, v.status]);
+      const kind = kinds.get(id) ?? { raw: v.raw, status: v.status !== '' ? v.status : c.twin.rowNoStatus, count: 0 };
+      kind.count += 1;
+      kinds.set(id, kind);
+    }
+    const rows = [...kinds.values()].map((k) => `“${displayable(k.raw)}” (${k.status}${k.count > 1 ? `, ${fillTemplate(c.twin.rowsAlike, { count: String(k.count) })}` : ''})`);
+    lines.push(fillTemplate(c.twin.caveat, { rows: rows.join('; ') }));
+  }
+  if (cur.known && !cur.inNewest && cur.newest !== null) {
+    const hasStatus = model.latest !== null && model.latest.statuses.length > 0;
+    lines.push([fillTemplate(c.currency.notInNewest, { newest: dayInWords(cur.newest) }), ...(hasStatus ? [c.currency.statusElsewhere] : []), c.currency.absence].join(' '));
+  }
+  return [...lines, ...(model.answerCaveats ?? [])];
 }
 
 /** @param {HTMLElement} host @param {CallsignModel} model */
@@ -1585,26 +1623,19 @@ function mountFastAnswer(host, model) {
   // mark of currency read as the present one.
   if (model.currency.statusFromNewest && hasStatus) answer.setAttribute('data-current', '');
   head.appendChild(answer);
+  const caveats = answerCaveatLines(model);
+  if (caveats.length > 0) {
+    const box = el('div', { class: 'callout cs-caveats' });
+    for (const caveat of caveats) box.appendChild(el('p', { class: 'cs-answer-caveat' }, caveat));
+    head.appendChild(box);
+  }
   const currency = currencyNote(model);
   if (currency !== null) head.appendChild(currency);
-  for (const caveat of model.answerCaveats ?? []) head.appendChild(el('p', { class: 'note cs-answer-caveat' }, caveat));
   // What was done to the typed text comes after the answer, not between the
   // callsign and it.
   if (inputNote !== null) head.appendChild(inputNote);
-  // Regional-rendering note: the typed form resolved to the register's core
-  // record, so name which record answered (issue #921 review item 3).
-  if (model.viaRendering) {
-    const note = el('p', { class: 'note muted' });
-    const letter = model.typedLetter ?? null;
-    // Called regional only where the table says the letter is; a letter it
-    // does not list is said to be unlisted, and the record shown is named
-    // either way.
-    if (letter !== null && !letter.listed) note.append(fillTemplate(c.viaUnlistedLetterNote, { cleaned: model.cleaned, key: model.key, meaning: letter.text }));
-    else note.append(c.viaRenderingNote.replace('{cleaned}', model.cleaned).replace('{key}', model.key) + (letter === null ? '' : ` ${letter.text}`));
-    head.appendChild(note);
-    // The record shown has no such letter, so its anatomy will not say this.
-    if (letter !== null && letter.more !== undefined) head.appendChild(letterAside(letter.more));
-  }
+  // The record shown has no such letter, so its anatomy will not say this.
+  if (model.viaRendering && model.typedLetter?.more !== undefined) head.appendChild(letterAside(model.typedLetter.more));
   host.appendChild(head);
 }
 

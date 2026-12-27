@@ -189,6 +189,9 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
   const LENGTH = (suffix: string, count: number) => `${suffix} has ${count} ${count === 1 ? 'character' : 'characters'}, outside the usual two or three.`;
   // What is said beside the answer about how to read it.
   const answerCaveats = () => [...document.querySelectorAll('[data-section="fast-answer"] p.cs-answer-caveat')].map((p) => p.textContent ?? '');
+  // These records are also missing from the newest list, which has its own
+  // sentence there; this is the one about the licence.
+  const licenceCaveats = () => answerCaveats().filter((t) => t.startsWith('The licence recorded'));
   const CLASS_DIFFERS = (series: string, level: string) => `The licence recorded differs from the class of the series: our table of prefixes lists ${series} as ${level} series. We draw no conclusion from the difference: its cause is not known, and the table is our own reading.`;
   const SERIES_UNLISTED = (series: string) => `Our table of prefixes does not list ${series}, so no licence class is read from it.`;
 
@@ -270,13 +273,12 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
   it('CallsignPage_FormOfAHeldCallsignWithALetterUsedForATime_ShowsTheRecordAndSaysWhatTheLetterWas', async () => {
     await openPage('?c=MR7TEE');
     expect(page().h1s).toEqual(['M7TEE']);
-    expect(answerText()).toContain('Shown is the record for M7TEE');
-    expect(answerText()).toContain(R_TILE);
+    expect(answerCaveats()).toEqual([`This is the record for M7TEE, which is MR7TEE without its second letter. ${R_TILE}`]);
     // The record shown has no R in it, so the aside sits with the note that
     // says which record is shown, not in the anatomy.
     expect(letterAsides('fast-answer')).toEqual([R_ASIDE]);
     expect(letterAsides('anatomy')).toEqual([]);
-    expect(answerText()).not.toContain('is a regional rendering');
+    expect(answerText()).not.toContain('with a regional letter');
   });
 
   it('CallsignPage_WhenTheDataHoldsNoTableOfLettersUsedForATime_SaysOnlyThatTheLetterIsNotInOurTable', async () => {
@@ -798,15 +800,18 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
   it('CallsignPage_RegionalFormOfAHeldCallsign_NamesTheLettersPlaceInItsNote', async () => {
     await openPage('?c=MW7TEE');
     expect(page().h1s).toEqual(['M7TEE']);
-    expect(answerText()).toContain('W is the regional letter for Wales.');
+    // Whose record this is comes before anything else said about it: the
+    // heading is not the callsign that was looked up.
+    expect(answerCaveats()).toEqual(['This is the record for M7TEE. You looked up MW7TEE, which is that callsign with a regional letter; the files list it without one. W is the regional letter for Wales.']);
   });
 
   it('CallsignPage_FormOfAHeldCallsignWithALetterNotInOurTable_DoesNotCallItRegional', async () => {
     await openPage('?c=MQ7TEE');
     expect(page().h1s).toEqual(['M7TEE']);
-    expect(answerText()).toContain('Shown is the record for M7TEE');
-    expect(answerText()).toContain('Q is not recognised by us as a geographic Regional Secondary Locator (RSL)');
-    expect(answerText()).not.toContain('is a regional rendering');
+    expect(answerText()).toContain('This is the record for M7TEE, which is MQ7TEE without its second letter.');
+    expect(answerCaveats()).toHaveLength(1);
+    expect(answerCaveats()[0]).toContain('Q is not recognised by us as a geographic Regional Secondary Locator (RSL)');
+    expect(answerText()).not.toContain('with a regional letter');
   });
 
   const noted = () => document.querySelector('[data-section="noted"]');
@@ -820,8 +825,11 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     // The one about the licence is said beside the answer, which names the
     // licence; the one about the suffix is said of the suffix, under the
     // diagram. Neither is said twice, and no list is left.
-    expect(answerCaveats()).toEqual([CLASS_DIFFERS('G3', 'a Full')]);
-    expect(answerCaveats()[0]).toContain('We draw no conclusion');
+    expect(licenceCaveats()).toEqual([CLASS_DIFFERS('G3', 'a Full')]);
+    expect(licenceCaveats()[0]).toContain('We draw no conclusion');
+    // Whether it is still listed comes first: it is about the status, which
+    // the answer gives before the licence.
+    expect(answerCaveats().map((t) => t.split(' ').slice(0, 3).join(' '))).toEqual(['Not in the', 'The licence recorded']);
     expect(partNotes()).toEqual([`UX: ${WITHHELD('UX')}`]);
     expect(noted()).toBeNull();
     // The flag's own token is for the data, not the reader.
@@ -836,16 +844,16 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     delete manifest.prefixSeries;
     try {
       await openPage('?c=G3UX');
-      expect(answerCaveats()).toEqual(['The licence recorded differs from the class this callsign’s series implies. We draw no conclusion from the difference: its cause is not known.']);
+      expect(licenceCaveats()).toEqual(['The licence recorded differs from the class this callsign’s series implies. We draw no conclusion from the difference: its cause is not known.']);
     } finally {
       Object.assign(manifest, kept);
     }
   });
 
-  it('CallsignPage_ForARecordWithNoSuchDifferenceNoted_SaysNothingBesideTheAnswer', async () => {
+  it('CallsignPage_ForARecordWithNoSuchDifferenceNoted_SaysNothingOfTheLicenceBesideTheAnswer', async () => {
     for (const query of ['?c=G3UO', '?c=M7TEE', '?c=G3UZ']) {
       await openPage(query);
-      expect(answerCaveats(), query).toEqual([]);
+      expect(licenceCaveats(), query).toEqual([]);
     }
   });
 

@@ -503,6 +503,9 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .cs-files .files-rest{margin-top:16px}
 /* A lookup that found nothing puts its explanation straight under the heading. */
 .cshead .callout{margin-top:16px}
+.cs-caveats{max-width:48rem;overflow-wrap:anywhere}
+.cs-caveats p{margin:0}
+.cs-caveats p + p{margin-top:.6rem}
 @media(max-width:560px){.cshead h1{font-size:28px}.cs-answer{font-size:20px}}
 
 /* ---- event timeline ---- */
