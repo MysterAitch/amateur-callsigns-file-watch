@@ -272,6 +272,7 @@ export const V1_COPY = {
       oneFileOfDate: '1 file of this date',
       manyFilesOfDate: '{count} files of this date',
       seenNote: 'The date of a file is when the file is dated, not when anything happened to the licence.',
+      // The timeline takes its names for these dates, and startCaveat, from here.
       kinds: {
         'licence-issued': 'Licence issued',
         'licence-original-start': 'Licence first started',
@@ -856,16 +857,8 @@ export const V1_COPY = {
       compareTable: 'Data table (all of these fields, every year with events)',
       rowsToCome: '{year} (to come)',
       rowsLater: 'Also stated, further ahead: {list}.',
-      // Short names for the kinds where a chart has no room for the record's
-      // full label, and the one-line note a kind's own chart carries.
-      kindShort: {
-        'licence-version-original-start': 'licence-version start',
-        'licence-issued': 'licence issued',
-        'licence-original-start': 'licence original start',
-      },
-      // The title over a kind's own chart. The record's label names a field,
-      // which suits a list of fields and not a heading; a kind with no title
-      // here is headed by that label.
+      // The title over a kind's own chart, and the one-line note under it. A
+      // kind with no title here is headed by its name (callsign.dates.kinds).
       kindTitles: {
         'licence-cancelled': 'Licences by the year they were cancelled',
         // Of the dates, not of reservations: see its note below.

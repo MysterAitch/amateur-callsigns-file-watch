@@ -604,11 +604,6 @@ export const V1_COPY = {
       compareTable: 'Data table (all of these fields, every year with events)',
       rowsToCome: '{year} (to come)',
       rowsLater: 'Also stated, further ahead: {list}.',
-      kindShort: {
-        'licence-version-original-start': 'licence-version start',
-        'licence-issued': 'licence issued',
-        'licence-original-start': 'licence original start',
-      },
       kindTitles: {
         'licence-cancelled': 'Licences by the year they were cancelled',
         'reserved-until': 'Reservation end dates in the lists, by year',

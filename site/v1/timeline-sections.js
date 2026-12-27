@@ -259,6 +259,17 @@ function readoutSkeleton() {
   return host;
 }
 
+/**
+ * What a kind of date is called: the same plain name a callsign's page gives
+ * it, or the record's own label for a kind the site has no name for.
+ * @param {{ id: string, label: string }} kind
+ * @returns {string}
+ */
+function kindName(kind) {
+  const names = /** @type {Record<string, string>} */ (V1_COPY.callsign.dates.kinds);
+  return Object.hasOwn(names, kind.id) ? names[kind.id] : kind.label;
+}
+
 /** A share of `whole` as a CSS percentage, to three places; nothing of nothing is 0. */
 const percentOf = (/** @type {number} */ part, /** @type {number} */ whole) =>
   (whole > 0 && part > 0 ? `${Number(((part / whole) * 100).toFixed(3))}%` : '0');
@@ -347,7 +358,7 @@ function fillSlot(slots, name, children) {
 export function fillReadout(host, bucket, data) {
   const copy = V1_COPY.history.timeline;
   const slots = readoutSlots(host);
-  const kindLabels = new Map(data.kinds.map((k) => [k.id, k.label]));
+  const kindLabels = new Map(data.kinds.map((k) => [k.id, kindName(k)]));
   const legend = new Map(data.caveats.map((c) => [c.id, c]));
 
   fillSlot(slots, 'year', [fill(copy.readoutAsAt, { year: bucket.year })]);
@@ -415,6 +426,8 @@ export function fillReadout(host, bucket, data) {
   if (lastYear !== firstYear) trendAxis.appendChild(el('span', null, lastYear));
   fillSlot(slots, 'trend', [el('figcaption', null, copy.trendCaption), trendBars, trendAxis]);
 
+  // The short names do not say that a start date is only the earliest to
+  // survive; the year's caveats do, in the fold with the rest of the wording.
   fillSlot(slots, 'activity', kindEntries.length === 0 ? null : barRows(
     fill(copy.activityLabel, { year: bucket.year }),
     kindEntries.map(([kindId, n]) => [kindLabels.get(kindId) ?? kindId, n]),
@@ -1301,6 +1314,9 @@ function renderCompareChart(main, others, lastYear, firstYear) {
   if (axis !== null) wrap.appendChild(axis);
   fig.appendChild(wrap);
   fig.appendChild(legend);
+  // "Licence first started" says more than the date can bear on its own, so its
+  // limit is in view beside it, in the words a callsign's page uses.
+  fig.appendChild(el('p', { class: 'note hx-limit' }, V1_COPY.callsign.dates.startCaveat));
   const sum = (/** @type {Array<[string, number]>} */ s) => s.reduce((total, [, n]) => total + n, 0);
   const outside = [main, ...others].reduce((total, field) => total + sum(field.series) - sum(within(field.series)), 0);
   if (outside > 0 && drawn.length > 0) {
@@ -1594,8 +1610,6 @@ const AHEAD_KINDS = new Set(['reserved-until']);
 function renderCharts(data, lastYear) {
   const copy = V1_COPY.history.timeline;
   /** @type {Record<string, string>} */
-  const shortNames = copy.kindShort;
-  /** @type {Record<string, string>} */
   const notes = copy.kindNotes;
   /** @type {Record<string, string>} */
   const titles = copy.kindTitles;
@@ -1603,8 +1617,6 @@ function renderCharts(data, lastYear) {
   const seriesOf = (id) => data.histograms[id] ?? [];
   /** @param {Array<[string, number]>} series */
   const upTo = (series) => (lastYear === undefined ? series : series.filter(([year]) => year <= lastYear));
-  /** @param {{ id: string, label: string }} kind */
-  const short = (kind) => (Object.hasOwn(shortNames, kind.id) ? shortNames[kind.id] : kind.label);
 
   const starts = data.kinds.find((k) => k.id === STARTS_KIND);
   // One first year for every year-axis chart, so they can be read against each
@@ -1620,8 +1632,8 @@ function renderCharts(data, lastYear) {
     charts.push(renderStartsChart(copy.startsChartLabel, seriesOf(starts.id), data.totals[starts.id] ?? 0, lastYear, firstYear, data.caveats));
     if (compared.length > 0) {
       charts.push(renderCompareChart(
-        { label: short(starts), series: seriesOf(starts.id) },
-        compared.map((k) => ({ label: short(k), series: seriesOf(k.id) })),
+        { label: kindName(starts), series: seriesOf(starts.id) },
+        compared.map((k) => ({ label: kindName(k), series: seriesOf(k.id) })),
         lastYear, firstYear,
       ));
     }
@@ -1629,7 +1641,7 @@ function renderCharts(data, lastYear) {
   for (const kind of data.kinds) {
     if (kind === starts || compared.includes(kind)) continue;
     const total = data.totals[kind.id] ?? 0;
-    const title = Object.hasOwn(titles, kind.id) ? titles[kind.id] : kind.label;
+    const title = Object.hasOwn(titles, kind.id) ? titles[kind.id] : kindName(kind);
     const note = Object.hasOwn(notes, kind.id) ? notes[kind.id] : undefined;
     charts.push(AHEAD_KINDS.has(kind.id)
       ? renderAheadChart(title, seriesOf(kind.id), total, lastYear, note)
