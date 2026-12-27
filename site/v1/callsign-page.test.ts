@@ -164,7 +164,9 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
   const anatomyParts = () => [...(anatomy()?.querySelectorAll('.anat .p') ?? [])].map((p) => ({
     chars: p.querySelector('.g')?.textContent ?? '',
     role: p.querySelector('.role')?.textContent ?? '',
-    meaning: p.querySelector('.d')?.textContent ?? '',
+    // What the tile says, without the glossary's definition that a cue
+    // beside it holds.
+    meaning: [...(p.querySelector('.d')?.childNodes ?? [])].filter((n) => n.nodeType === 3).map((n) => n.textContent ?? '').join('').trim(),
   }));
   const answerText = () => document.querySelector('[data-section="fast-answer"]')?.textContent ?? '';
 
@@ -197,27 +199,61 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     const parts = anatomyParts();
     expect(parts.map((p) => p.chars)).toEqual(['G', 'Q', '3', 'ZZ']);
     expect(parts[1].role).toBe('Second letter');
-    expect(parts[1].meaning).toBe('Q is not a regional letter in our table.');
-    // Nothing in the section calls it regional or gives it a place.
-    expect(anatomy()?.textContent).not.toMatch(/Regional Secondary Locator|nation letter|regional letter for/);
+    expect(parts[1].meaning).toBe('Q is not recognised by us as a geographic Regional Secondary Locator (RSL).');
+    // The term is used only to say what the letter is not, and the glossary's
+    // definition of it is offered beside the sentence.
+    expect(anatomy()?.textContent).not.toMatch(/nation letter|regional letter for|is the regional/);
+    expect([...(anatomy()?.querySelectorAll('.anat .p details.term.cue summary') ?? [])].map((s) => s.getAttribute('aria-label'))).toEqual(['Regional Secondary Locator – glossary definition']);
+    // Nothing more is known of Q here, so nothing more is said.
+    expect(letterAsides('anatomy')).toEqual([]);
   });
 
-  const R_FOR_A_TIME = 'R is not a regional letter in our table. The RSGB records that it could be used in callsigns in May and June 2023, for the Coronation, with a Notice of Variation. That is about the letter, not about this callsign, and our table may not hold every occasion.';
+  // What a letter is not is all its tile says; what is recorded of its use
+  // for a time is an aside below, labelled as one: a lead, one line for each
+  // occasion, and a closing sentence.
+  const letterAsides = (section: string) => [...document.querySelectorAll(`[data-section="${section}"] aside.good-to-know`)]
+    .filter((aside) => aside.querySelector('.letter-used-for-a-time') !== null)
+    .map((aside) => ({
+      label: aside.querySelector('.good-to-know-label')?.textContent ?? '',
+      paragraphs: [...aside.querySelectorAll('.letter-used-for-a-time > p:not(.good-to-know-more)')].map((p) => p.textContent ?? ''),
+      more: [...aside.querySelectorAll('.letter-used-for-a-time > p.good-to-know-more a')].map((a) => `${a.textContent} -> ${a.getAttribute('href')}`),
+      occasions: [...aside.querySelectorAll('.letter-used-for-a-time > ul > li')].map((li) => li.textContent ?? ''),
+    }));
+  // Not a routine letter, and one there is something to know of.
+  const R_TILE = 'R is not recognised by us as a geographic Regional Secondary Locator (RSL), but is recognised as a special or temporary RSL.';
+  const LEAD = (letter: string) => `${letter} has been a non-geographic RSL, used for a time to mark an occasion, not to stand for a place.`;
+  const MORE = 'Temporary RSLs, and where they are documented -> anatomy.html#special';
+  const CLOSE = 'That is about the letter, not about this callsign, and our table may not hold every occasion.';
+  const R_ASIDE = {
+    label: 'Good to know',
+    paragraphs: [LEAD('R'), CLOSE],
+    // To where the site lists such letters with their sources.
+    more: [MORE],
+    occasions: ['The RSGB records that it could be used in callsigns in May and June 2023, for the Coronation, with a Notice of Variation.'],
+  };
 
-  it('CallsignPage_ForALetterOurSourcesSayWasUsedForATime_SaysWhenAndWhatForAndGivesItNoPlace', async () => {
+  it('CallsignPage_ForALetterOurSourcesSayWasUsedForATime_SaysWhatItIsNotInItsTileAndTheOccasionsApart', async () => {
     await openPage('?c=GR3ZZ');
     const parts = anatomyParts();
     expect(parts.map((p) => p.chars)).toEqual(['G', 'R', '3', 'ZZ']);
     expect(parts[1].role).toBe('Second letter');
-    expect(parts[1].meaning).toBe(R_FOR_A_TIME);
-    expect(anatomy()?.textContent).not.toMatch(/Regional Secondary Locator|nation letter|regional letter for/);
+    expect(parts[1].meaning).toBe(R_TILE);
+    expect(letterAsides('anatomy')).toEqual([R_ASIDE]);
+    expect(anatomy()?.textContent).not.toMatch(/nation letter|regional letter for|is the regional/);
+    // The aside says of this very letter what "About this form" would only
+    // say in general, so that general note is not also shown.
+    expect(form()).toBeNull();
   });
 
   it('CallsignPage_FormOfAHeldCallsignWithALetterUsedForATime_ShowsTheRecordAndSaysWhatTheLetterWas', async () => {
     await openPage('?c=MR7TEE');
     expect(page().h1s).toEqual(['M7TEE']);
     expect(answerText()).toContain('Shown is the record for M7TEE');
-    expect(answerText()).toContain(R_FOR_A_TIME);
+    expect(answerText()).toContain(R_TILE);
+    // The record shown has no R in it, so the aside sits with the note that
+    // says which record is shown, not in the anatomy.
+    expect(letterAsides('fast-answer')).toEqual([R_ASIDE]);
+    expect(letterAsides('anatomy')).toEqual([]);
     expect(answerText()).not.toContain('is a regional rendering');
   });
 
@@ -227,7 +263,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     delete manifest.temporaryLetters;
     try {
       await openPage('?c=GR3ZZ');
-      expect(anatomyParts()[1].meaning).toBe('R is not a regional letter in our table.');
+      expect(anatomyParts()[1].meaning).toBe('R is not recognised by us as a geographic Regional Secondary Locator (RSL).');
     } finally {
       manifest.temporaryLetters = kept;
     }
@@ -244,11 +280,17 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     };
     try {
       await openPage('?c=GQ3ZZ');
-      expect(anatomyParts()[1].meaning).toBe('Q is not a regional letter in our table. '
-        + 'A society records that it could be used in callsigns in June 2002, for a jubilee. '
-        + 'Ofcom records that it could be used in callsigns in June 2022, for another jubilee, without a Notice of Variation. '
-        // Said once, after the last occasion.
-        + 'That is about the letter, not about this callsign, and our table may not hold every occasion.');
+      expect(anatomyParts()[1].meaning).toBe('Q is not recognised by us as a geographic Regional Secondary Locator (RSL), but is recognised as a special or temporary RSL.');
+      expect(letterAsides('anatomy')).toEqual([{
+        label: 'Good to know',
+        // The closing sentence is said once, after the last occasion.
+        paragraphs: [LEAD('Q'), CLOSE],
+        more: [MORE],
+        occasions: [
+          'A society records that it could be used in callsigns in June 2002, for a jubilee.',
+          'Ofcom records that it could be used in callsigns in June 2022, for another jubilee, without a Notice of Variation.',
+        ],
+      }]);
     } finally {
       manifest.temporaryLetters = kept;
     }
@@ -261,7 +303,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     manifest.temporaryLetters = { Q: [{ occasion: 'a jubilee', period: 'June 2002', notice: 'constructor', recordedBy: 'A society' }] };
     try {
       await openPage('?c=GQ3ZZ');
-      expect(anatomyParts()[1].meaning).toBe('Q is not a regional letter in our table. A society records that it could be used in callsigns in June 2002, for a jubilee. That is about the letter, not about this callsign, and our table may not hold every occasion.');
+      expect(letterAsides('anatomy').map((aside) => aside.occasions)).toEqual([['A society records that it could be used in callsigns in June 2002, for a jubilee.']]);
     } finally {
       manifest.temporaryLetters = kept;
     }
@@ -273,7 +315,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     manifest.temporaryLetters = { A: [{ occasion: 'an occasion', period: 'June 2001', notice: 'required', recordedBy: 'Ofcom' }] };
     try {
       await openPage('?c=GR3ZZ');
-      expect(anatomyParts()[1].meaning).toBe('R is not a regional letter in our table.');
+      expect(anatomyParts()[1].meaning).toBe('R is not recognised by us as a geographic Regional Secondary Locator (RSL).');
     } finally {
       manifest.temporaryLetters = kept;
     }
@@ -284,7 +326,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     const parts = anatomyParts();
     expect(parts.map((p) => p.chars)).toEqual(['M', 'B', '3', 'ZZ']);
     expect(parts[1].role).toBe('Second letter');
-    expect(parts[1].meaning).toBe('B is not a regional letter in our table.');
+    expect(parts[1].meaning).toBe('B is not recognised by us as a geographic Regional Secondary Locator (RSL).');
   });
 
   // What kind of thing the typed text is, where the page can tell and no
@@ -379,8 +421,10 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
       await openPage(query);
       expect(formItems(), query).toEqual([{
         text: `${base} is the callsign here. What is written before or after a slash is added when operating, and is not part of the callsign in the files.`,
-        links: [`Look up ${base} -> callsign.html?c=${base}`, 'Operating away or abroad -> anatomy.html#slashes'],
+        links: ['Operating away or abroad -> anatomy.html#slashes'],
       }]);
+      // Offered where the page says "No record", and only there.
+      expect(onward(), query).toEqual([`Look up ${base} instead -> callsign.html?c=${base}`]);
     }
   });
 
@@ -398,8 +442,9 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
       await openPage(query);
       expect(formItems(), query).toEqual([{
         text: `${base} is the callsign here. What is written before or after a slash is added when operating, and is not part of the callsign in the files. In the international table of call-sign series, every series beginning ${covered} is allocated to ${holder}.`,
-        links: [`Look up ${base} -> callsign.html?c=${base}`, 'Operating away or abroad -> anatomy.html#slashes', 'Who decides what is allowed -> anatomy.html#who'],
+        links: ['Operating away or abroad -> anatomy.html#slashes', 'Who decides what is allowed -> anatomy.html#who'],
       }]);
+      expect(onward(), query).toEqual([`Look up ${base} instead -> callsign.html?c=${base}`]);
     }
   });
 
@@ -515,8 +560,10 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     expect(answerText()).toContain('No record for F/M7TEE');
     expect(formItems()).toEqual([{
       text: 'M7TEE is the callsign here. What is written before or after a slash is added when operating, and is not part of the callsign in the files.',
-      links: ['Look up M7TEE -> callsign.html?c=M7TEE', 'Operating away or abroad -> anatomy.html#slashes'],
+      links: ['Operating away or abroad -> anatomy.html#slashes'],
     }]);
+    // The way to the callsign answers "No record", so it is in that box.
+    expect(onward()).toEqual(['Look up M7TEE instead -> callsign.html?c=M7TEE']);
   });
 
   it('CallsignPage_ForACallsignTypedWithAnOperatingSuffix_KeepsTheOneHintItAlreadyHadAndSaysItOnce', async () => {
@@ -704,7 +751,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     await openPage('?c=MQ7TEE');
     expect(page().h1s).toEqual(['M7TEE']);
     expect(answerText()).toContain('Shown is the record for M7TEE');
-    expect(answerText()).toContain('Q is not a regional letter in our table');
+    expect(answerText()).toContain('Q is not recognised by us as a geographic Regional Secondary Locator (RSL)');
     expect(answerText()).not.toContain('is a regional rendering');
   });
 
@@ -788,7 +835,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
   it('CallsignPage_ForAnUnlistedSecondLetterOnAMiss_LeavesItToThePartsAndDoesNotNoteItTwice', async () => {
     await openPage('?c=GQ3ZZ');
     expect(noted()).toBeNull();
-    expect(anatomy()?.textContent).toContain('Q is not a regional letter in our table.');
+    expect(anatomy()?.textContent).toContain('Q is not recognised by us as a geographic Regional Secondary Locator (RSL).');
   });
 
   it('CallsignPage_ForACallsignWithNoRecordInASeriesOurTableLists_SaysWhatTheTableSaysOfTheSeriesNotOfTheCallsign', async () => {
