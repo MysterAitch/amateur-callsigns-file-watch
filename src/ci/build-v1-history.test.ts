@@ -94,8 +94,8 @@ describe('build-v1-history — on-this-day manifest', { tags: ['unit'] }, () => 
     expect(m.count).toBe(2);
     expect(m.days).toBe(2);
     const start = m.entries[0];
-    // The engine's own reader-facing label is resolved at build, never a bare kind id.
-    expect(start.kindLabels[0]).toContain('licence-version start');
+    // Each date field has the name a callsign's page gives it, never a bare kind id.
+    expect(start.kindLabels).toEqual(['Original start date (licence version)']);
     expect(start.datasetIdxs).toEqual([0]);
     expect(start.callsigns).toEqual(['M7ABC', 'M7XYZ']);
     // Every referenced caveat resolves in the legend.

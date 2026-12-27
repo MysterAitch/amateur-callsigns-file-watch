@@ -43,6 +43,7 @@ import { caveatLabelOf, kindLabelOf } from './build-callsign-event-shards.ts';
 import { CAVEAT_GLOSSES, type StateCaveat } from './state-at-t.ts';
 import { foldEventTimeProjection, type EventDatasetRef, type EventTimeProjection } from './event-time-projection.ts';
 import { loadReferenceData, type ReferenceData } from '../sources/ofcom-amateur/components.ts';
+import { V1_COPY } from './render/v1-copy.ts';
 
 const GENERATOR = 'src/ci/build-v1-history.ts (issue #932)';
 
@@ -101,8 +102,7 @@ export interface HistoryOnThisDayEntry {
   series: string;
   event: 'first-start' | 'first-cancellation';
   callsigns: string[];
-  // The event kinds asserted at that day, as reader-facing labels (the engine's
-  // own vocabulary, resolved at build so the client never re-words a claim).
+  // The event kinds asserted at that day, by the names plainKindName gives them.
   kindLabels: string[];
   datasetIdxs: number[];
   caveatIds: StateCaveat[];
@@ -121,6 +121,13 @@ export interface HistoryOnThisDay {
   days: number;
 }
 
+// The name a callsign's page gives a kind of date, or the engine's own label for
+// a kind that page has no name for (kindLabelOf throws where there is neither).
+function plainKindName(kind: OnThisDayEntry['kinds'][number]): string {
+  const names: Readonly<Record<string, string>> = V1_COPY.callsign.dates.kinds;
+  return Object.hasOwn(names, kind) ? names[kind] : kindLabelOf(kind);
+}
+
 export function onThisDayManifest(entries: readonly OnThisDayEntry[], projection: Pick<EventTimeProjection, 'datasets' | 'asAt'>): HistoryOnThisDay {
   const usedCaveats = new Set<StateCaveat>();
   for (const e of entries) for (const c of e.caveats) usedCaveats.add(c);
@@ -131,7 +138,7 @@ export function onThisDayManifest(entries: readonly OnThisDayEntry[], projection
     series: e.series,
     event: e.event,
     callsigns: e.callsigns,
-    kindLabels: e.kinds.map(kindLabelOf),
+    kindLabels: e.kinds.map(plainKindName),
     datasetIdxs: e.datasetIdxs,
     caveatIds: e.caveats,
     seriesIntroduced: e.seriesIntroduced,

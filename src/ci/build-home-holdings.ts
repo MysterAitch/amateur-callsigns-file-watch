@@ -268,7 +268,7 @@ export const SYSTEM_MIGRATION_MILESTONE: HoldingMilestone = {
   range: false,
   label: 'Licensing system changed, by 2016',
   citation:
-    'The record shows Ofcom’s licensing system changing by 2016: a “system change” had replaced list-based assignment with an algorithm by September 2016. The licensing database was later named Salesforce in 2017 (seen in the salesforce.com copyright line and the Value__c column names). The pre-2016 platform is inferred to be Siebel — the archive’s curatorial notes and source register associate it (the wdtk-174341 significance note; the 2014/15 Licence-View field dictionary, archive/foi/wdtk-238892) — but the verbatim held FOI correspondence does not name it. Sources: docs/narratives/ofcom-systems-and-publication-chronology.md; docs/hypothesis-register.md.',
+    'The record shows Ofcom’s licensing system changing by 2016: a “system change” had replaced list-based assignment with an algorithm by September 2016. The licensing database was later named Salesforce in 2017 (seen in the salesforce.com copyright line and the Value__c column names). The pre-2016 platform is inferred to be Siebel — the archive’s curatorial notes and source register associate it (the wdtk-174341 significance note; the 2014/15 database column headings, archive/foi/wdtk-238892) — but the verbatim held FOI correspondence does not name it. Sources: docs/narratives/ofcom-systems-and-publication-chronology.md; docs/hypothesis-register.md.',
 };
 
 export function homeMilestones(prefixRows: readonly PrefixIntroRow[]): HoldingMilestone[] {

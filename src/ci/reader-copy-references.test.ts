@@ -81,7 +81,7 @@ describe('reader-facing copy carries no internal reference', { tags: ['unit'] },
       'Each entry is one clear line, deep-linkable by its #anchor.',
       'Look up any UK amateur callsign’s recorded history. For example M7TEE.',
       'An optional addition after a forward slash, such as /P for portable.',
-      'Ofcom’s Licence-View field dictionary, disclosed under FOI, 2014/15.',
+      'The column headings of Ofcom’s licence database, disclosed under FOI, 2014/15.',
       'Zoom out to the whole record: the on-this-day calendar and the timeline.',
       'MW/ before a non-UK callsign keeps the reciprocal forms distinct.',
     ]) {

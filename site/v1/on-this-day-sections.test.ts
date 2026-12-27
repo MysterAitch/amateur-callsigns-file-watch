@@ -42,8 +42,8 @@ function makeData(overrides = {}) {
       { id: 'availability-trap', label: 'absence of evidence is non-observation', gloss: 'A day with no entry means the held sources attest nothing for it.' },
     ],
     entries: [
-      { monthDay: '10-18', year: '2018', day: '2018-10-18', series: 'M7', event: 'first-start', callsigns: ['M7ABC', 'M7XYZ'], kindLabels: ['licence-version start — the earliest surviving in the asserting vintage'], datasetIdxs: [0], caveatIds: ['earliest-surviving', 'availability-trap'], seriesIntroduced: '2018-10', predatesSeriesIntroduction: false },
-      { monthDay: '04-16', year: '1991', day: '1991-04-16', series: 'M0', event: 'first-start', callsigns: ['M0ZZZ'], kindLabels: ['licence original start — the earliest surviving in the asserting vintage'], datasetIdxs: [1], caveatIds: ['earliest-surviving'], seriesIntroduced: '2018-10', predatesSeriesIntroduction: true },
+      { monthDay: '10-18', year: '2018', day: '2018-10-18', series: 'M7', event: 'first-start', callsigns: ['M7ABC', 'M7XYZ'], kindLabels: ['Original start date (licence version)'], datasetIdxs: [0], caveatIds: ['earliest-surviving', 'availability-trap'], seriesIntroduced: '2018-10', predatesSeriesIntroduction: false },
+      { monthDay: '04-16', year: '1991', day: '1991-04-16', series: 'M0', event: 'first-start', callsigns: ['M0ZZZ'], kindLabels: ['Original start date (licence)'], datasetIdxs: [1], caveatIds: ['earliest-surviving'], seriesIntroduced: '2018-10', predatesSeriesIntroduction: true },
     ],
     count: 2,
     days: 2,

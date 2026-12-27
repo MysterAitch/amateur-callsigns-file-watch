@@ -700,7 +700,7 @@ export function renderSurvivalCohort(c: SurvivalCohort): string {
     'bucketed by their inherited chain origin (spanning 1991–2025), so those with',
     'a pre-2020 origin swell the 1990s–2010s decades they never belonged to and',
     'thin the 2020s decade of their true October-2025 introduction, and — being',
-    'all still-listed — they lift the older cohorts’ retention slightly. The',
+    'nearly all still-listed — they lift the older cohorts’ retention slightly. The',
     'decade of an M8/M9/M7 subject here is its',
     'licence chain’s decade, not the callsign’s. The rows are annotated rather',
     'than the subjects excluded (flag, not adjudicate): excluding them would',

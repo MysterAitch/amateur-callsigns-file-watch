@@ -513,7 +513,7 @@ export const V1_COPY = {
         // add to it. The "Database Fields" sheet of January 2015 is a list of
         // column headings with no meanings, so it is not cited as one.
         interpretationLabel: 'What “original start date” means',
-        interpretation: 'We have found one explanation from Ofcom, in a letter of 22 December 2017 that came with a list of re-issued callsigns. It says that the date “refers to the start date of the licence under which the call sign was re-issued”. We read it the same way in the other lists, and as a date that is kept when the licence is revised. That it is kept is our reading, not Ofcom’s. It is not always the day the callsign was issued: some callsigns have one from before their series opened.',
+        interpretation: 'We have found one explanation from Ofcom, in a letter of 22 December 2017. It came with a list of re-issued callsigns and their dates of re-issue, and says that the date “refers to the start date of the licence under which the call sign was re-issued”. We read it as the start of a licence in the other lists too, and as a date that is kept when the licence is revised. Both are our reading, not Ofcom’s. It is not always the day the callsign was issued: some callsigns have one from before their series opened.',
       },
       // The current-state terminus suffix. Appended to the record's own latest
       // status value ('Allocated – current state') as the green node closing the
@@ -543,7 +543,7 @@ export const V1_COPY = {
       // Each kind of date the files disagree about is a table: a row per date
       // given, the files that give it beside it (issue #921). The closing line
       // names what is shown, never a verdict.
-      disagreementSays: 'The files give {count} dates for the {kind}:',
+      disagreementSays: 'The files give {count} dates for “{kind}”:',
       disagreementDate: 'Date given',
       disagreementFiles: 'Files that give it',
       disagreementEnd: 'Every date is shown. None is taken as the right one.',
@@ -796,8 +796,8 @@ export const V1_COPY = {
       explainerLabel: 'How to read these dates (earliest-surviving semantics, reissues, coverage)',
       explainerLead: 'Every entry is derived from what the archived publications assert. The caveats an entry can carry:',
       // What a start date here is, and why it can be from before its series
-      // opened. The reading is ours: see originSemantic above.
-      explainerCarriedHistory: 'Carried licence history – an original start date is not always the day the callsign was issued. A letter of 22 December 2017 from Ofcom says of one list that it is the start date of the licence. We hold an opening month for three series – M7 from October 2018, M8 and M9 from October 2025 – and each has some callsigns with a date before it. Other series may have them too. Where the earliest start in one of those three is such a date, the entry says so.',
+      // opened. What is Ofcom's and what is ours: see originSemantic above.
+      explainerCarriedHistory: 'Carried licence history – an original start date is not always the day the callsign was issued. A letter of 22 December 2017 from Ofcom says of one list of re-issued callsigns that it is the start date of the licence each was re-issued under. We hold an opening month for three series – M7 from October 2018, M8 and M9 from October 2025 – and each has some callsigns with a date before it. Other series may have them too. Where the earliest start in one of those three is such a date, the entry says so.',
       // Series the parser reads no prefix from have no slot on this calendar.
       explainerUnparsedSeries: 'Series whose callsigns the parser reads no prefix series from – visitor M/… renderings, special-event GB… forms – have no slot here; their records remain on the per-callsign page.',
       // The full inference-rule working (the earliest-surviving rules; how
@@ -837,7 +837,7 @@ export const V1_COPY = {
       // leaves out; the labels on its notable years state arithmetic the chart
       // itself shows and never a cause, which the record does not hold.
       startsChartLabel: 'Original start dates in the lists, by year',
-      startsChartNote: 'The original start date that full lists give for a callsign: two from 2021, and those from November 2025 onward. We read it as the start of a licence, which can be before the callsign’s series opened. A callsign with no date in these lists is not counted, and one with several dates is counted once for each.',
+      startsChartNote: 'The original start date given for a callsign in two full lists from 2021, and in Ofcom’s open data from November 2025 onward. We read it as the start of a licence, which can be before the callsign’s series opened. A callsign with no date in these lists is not counted, and one with several dates is counted once for each.',
       notableLabel: '{year}: {count}',
       notablePeak: 'the most of any year',
       notablePeakBefore: 'the most before {year}',
@@ -903,7 +903,7 @@ export const V1_COPY = {
       // rationale for the three non-caveat background bullets below.
       explainerLabel: 'How to read this page',
       explainerLead: 'Every figure is derived from what the held vintages assert, and cites the datasets and their vintages that state it – the two time axes are never merged. The caveats the figures can carry:',
-      explainerCarriedHistory: 'Carried licence history – an original start date is not always the day the callsign was issued. A letter of 22 December 2017 from Ofcom says of one list that it is the start date of the licence. We hold an opening month for three series – M7 from October 2018, M8 and M9 from October 2025 – and each has some callsigns with a date before it. Other series may have them too. A count of “starts to date” includes them.',
+      explainerCarriedHistory: 'Carried licence history – an original start date is not always the day the callsign was issued. A letter of 22 December 2017 from Ofcom says of one list of re-issued callsigns that it is the start date of the licence each was re-issued under. We hold an opening month for three series – M7 from October 2018, M8 and M9 from October 2025 – and each has some callsigns with a date before it. Other series may have them too. A count of “starts to date” includes them.',
       explainerUnparsedSeries: 'Series whose callsigns the parser reads no prefix series from – visitor M/… renderings, special-event GB… forms – have no slot in these per-series figures; their records remain on the per-callsign page.',
       explainerFurtherWorking: 'The full working behind these figures – the earliest-surviving inference rules, and how cross-vintage revisions are reconciled – is carried in the project’s committed reports rather than on this page.',
       empty: 'No entries. The files held here give no dated licensing events to place on a timeline – a statement about these holdings, not about history.',

@@ -64,7 +64,7 @@ export interface SuffixCallsign {
   latestStatus: string;
   // Present in the current register (the newest open-data publication).
   inCurrentRegister: boolean;
-  // Best-known original-start / issue date (the most recent non-blank one).
+  // The original start date the most recent source that gives one gives.
   startDate: string;
   // Distinct lanes the callsign is witnessed in ('open-data', 'foi').
   lanes: string[];
@@ -191,8 +191,8 @@ function summariseCallsign(callsign: string, raw: CallsignObservation[], current
   const observations = [...raw].sort((a, b) =>
     a.dateKey.localeCompare(b.dateKey) || a.lane.localeCompare(b.lane) || a.source.localeCompare(b.source));
   const latest = observations[observations.length - 1];
-  // Most recent non-blank start date across the trail (issue dates do not
-  // change, but only some sources carry the column).
+  // Most recent non-blank start date across the trail: only some sources
+  // carry the column, and a later one can give a different date.
   let startDate = '';
   for (let i = observations.length - 1; i >= 0; i -= 1) {
     if (observations[i].startDate !== '') { startDate = observations[i].startDate; break; }

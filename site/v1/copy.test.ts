@@ -140,10 +140,16 @@ describe('v1 copy — claims bar (JS)', { tags: ['unit'] }, () => {
       expect(text).toContain('letter of 22 December 2017');
       expect(text).toContain('not always the day the callsign was issued');
     }
-    // The quotation is Ofcom's; that the date is kept on revision is not.
+    // The quotation is Ofcom's, about one list, which it sent as callsigns and
+    // their dates of re-issue. What the date is in other lists, and that it is
+    // kept on revision, is not Ofcom's.
     const text = V1_COPY.callsign.dial.originSemantic.interpretation;
     expect(text).toContain('“refers to the start date of the licence under which the call sign was re-issued”');
-    expect(text).toContain('That it is kept is our reading, not Ofcom’s');
+    expect(text).toContain('a list of re-issued callsigns and their dates of re-issue');
+    expect(text).toContain('Both are our reading, not Ofcom’s');
+    for (const short of [V1_COPY.history.onThisDay.explainerCarriedHistory, V1_COPY.history.timeline.explainerCarriedHistory]) {
+      expect(short).toContain('says of one list of re-issued callsigns that it is the start date of the licence each was re-issued under');
+    }
   });
 
   it('OnThisDayEntry_ForAStartBeforeItsSeries_GivesTheCarriedLicenceAsAReading', () => {

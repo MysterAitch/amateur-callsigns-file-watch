@@ -979,7 +979,7 @@ describe('v1 timeline - the charts as drawn', { tags: ['ui'] }, () => {
     const note = norm(fig?.querySelector('.hx-def')?.textContent);
     expect(note).toBe(copy.startsChartNote);
     // The September 2025 list is the comparison chart's, not this one's.
-    expect(note).toContain('two from 2021, and those from November 2025 onward');
+    expect(note).toContain('two full lists from 2021, and in Ofcom’s open data from November 2025 onward');
     expect(note).toContain('one with several dates is counted once for each');
   });
 

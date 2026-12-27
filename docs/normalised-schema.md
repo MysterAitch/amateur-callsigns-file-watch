@@ -200,17 +200,18 @@ verbatim from raw.
 | `licence_version_last_modified_date` | ISO-ordered; populated by the 2026 variant only |
 | `licence_version_original_start_date` | ISO-ordered; populated by the 2026 variant only. **The start of a licence, and not always the day the call sign was issued** (see the note below) |
 
-- **`licence_version_original_start_date` semantics**: Ofcom said of one list,
-  in a letter of 22 December 2017, that the original start date is the start
-  date of the licence. We read it the same way here, and as a date that is kept
-  when the licence is revised; that it is kept is our reading, not Ofcom's. An
+- **`licence_version_original_start_date` semantics**: Ofcom said of one list
+  of re-issued call signs, in a letter of 22 December 2017, that the original
+  start date is the start date of the licence each was re-issued under. We read
+  it here as the start of a licence too, and as a date that is kept when the
+  licence is revised; both are our reading, not Ofcom's. An
   earlier version of this note read it as the *call
   sign's* original issuance. That does not hold for every row: some `M7`, `M8`,
   and `M9` call signs carry dates from before their series existed. The evidence
   and what is still unknown are in [H8](hypothesis-register.md). One observation
   behind the earlier reading stands: 25 call signs listed as *available* in a
-  2013 FOI disclosure carry a 2026 original-start-date from before that
-  availability (some from the 1990s).
+  2013 FOI disclosure carry an original-start-date in the June 2026 list from
+  before that availability (some from the 1990s).
 - **Union columns**: the header is identical for every entry; a column the
   entry's raw variant doesn't carry is empty on every row. `headerVariant` in
   meta says which columns are real for that entry — distinguishing
