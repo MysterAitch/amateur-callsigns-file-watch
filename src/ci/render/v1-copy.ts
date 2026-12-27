@@ -285,8 +285,9 @@ export const V1_COPY = {
       statuses: { 'currently-issuing': 'currently issuing', 'formerly-issued': 'formerly issued' },
     },
     partNotes: {
-      letterShown: 'The files usually give a callsign without the letter in this place. The file this record is read from includes it.',
+      letterShown: 'The files usually give a callsign without the letter in this place. This callsign is listed with it.',
       suffixWithheld: '{suffix} is on our list of suffixes Ofcom has withheld from new licences. That is about new issues, not about a callsign already held.',
+      suffixWithheldStartLater: '{suffix} is on our list of suffixes Ofcom has withheld from new licences. The start date recorded for this licence is later than the earliest date we have seen {suffix} withheld. We draw no conclusion from that: the date is the start of a licence, which need not be when this callsign was issued.',
       suffixLength: '{suffix} has {count} characters, outside the usual two or three.',
       suffixLengthOne: '{suffix} has {count} character, outside the usual two or three.',
       seriesUnlisted: 'Our table of prefixes does not list {series}, so no licence class is read from it.',

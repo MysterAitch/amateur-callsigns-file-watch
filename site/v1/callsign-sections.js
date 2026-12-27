@@ -231,6 +231,8 @@ function anatomyOf(text, parts, anatomyFigureParts, table, temporary) {
  * @typedef {{ chars: string, name: string, meaning: string, token?: string, cue?: 'rsl', more?: LetterMeaning['more'], notes?: string[] }} AnatomyPart  `token` is which part of the diagram it is; `notes` are things noted about this very part (notesOnParts)
  */
 
+const START_LATER = 'forbidden-suffix-issued-after-first-known-list';
+
 /**
  * What was noted about a callsign's own letters, said on the part it is
  * about and nowhere else. A flag is taken here only when the diagram has the
@@ -259,7 +261,11 @@ function notesOnParts(anatomy, flags, series) {
     if (flag === 'unknown-rsl' && letter !== undefined && letter.cue === 'rsl') continue;
     if (flag === 'unknown-prefix-series' && series !== '') seriesNote = fillTemplate(c.seriesUnlisted, { series });
     else if (flag === 'rsl-in-register' && letter !== undefined) say(letter, c.letterShown);
-    else if (flag === 'forbidden-suffix' && suffix !== undefined) say(suffix, fillTemplate(c.suffixWithheld, { suffix: suffix.chars }));
+    // A start noted as later than the withholding is said with the
+    // withholding, as one observation: apart, one line said the list is
+    // "not about a callsign already held" while the other questioned that.
+    else if (flag === 'forbidden-suffix' && suffix !== undefined) say(suffix, fillTemplate(flags.includes(START_LATER) ? c.suffixWithheldStartLater : c.suffixWithheld, { suffix: suffix.chars }));
+    else if (flag === START_LATER && suffix !== undefined) { if (!flags.includes('forbidden-suffix')) say(suffix, fillTemplate(c.suffixWithheldStartLater, { suffix: suffix.chars })); }
     else if (flag === 'suffix-length-abnormal' && suffix !== undefined) say(suffix, fillTemplate(suffix.chars.length === 1 ? c.suffixLengthOne : c.suffixLength, { suffix: suffix.chars, count: String(suffix.chars.length) }));
     else rest.push(flag);
   }

@@ -50,6 +50,8 @@ const DATA: Record<string, unknown> = {
       G3UO: { h: 'O.', l: { d: 0, s: ['O'] }, a: { pre: 'G3', sfx: 'UO', ph: 'G#3UO' } },
       // Two things noted about it when its row was read, in the order recorded.
       G3UX: { h: 'O.', l: { d: 0, s: ['O'] }, a: { pre: 'G3', sfx: 'UX', ph: 'G#3UX' }, f: ['class-product-mismatch', 'forbidden-suffix'] },
+      // A withheld suffix, with a licence start noted as later than the withholding.
+      G3UZ: { h: 'O.', l: { d: 0, s: ['O'] }, a: { pre: 'G3', sfx: 'UZ', ph: 'G#3UZ' }, f: ['forbidden-suffix', 'forbidden-suffix-issued-after-first-known-list'] },
       // Noted with a flag this site has no wording for.
       G3UY: { h: 'O.', l: { d: 0, s: ['O'] }, a: { pre: 'G3', sfx: 'UY', ph: 'G#3UY' }, f: ['a-flag-added-later'] },
     },
@@ -181,7 +183,8 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
   // for the part it is about.
   const partNotes = () => [...(anatomy()?.querySelectorAll('.anat-notes li') ?? [])].map((li) => `${li.querySelector('.anat-note-chars')?.textContent ?? ''}: ${li.querySelector('.anat-note-text')?.textContent ?? ''}`);
   const seriesNote = () => anatomy()?.querySelector('.anat-series')?.textContent ?? null;
-  const LETTER_SHOWN = 'The files usually give a callsign without the letter in this place. The file this record is read from includes it.';
+  const LETTER_SHOWN = 'The files usually give a callsign without the letter in this place. This callsign is listed with it.';
+  const WITHHELD_START_LATER = (suffix: string) => `${suffix} is on our list of suffixes Ofcom has withheld from new licences. The start date recorded for this licence is later than the earliest date we have seen ${suffix} withheld. We draw no conclusion from that: the date is the start of a licence, which need not be when this callsign was issued.`;
   const WITHHELD = (suffix: string) => `${suffix} is on our list of suffixes Ofcom has withheld from new licences. That is about new issues, not about a callsign already held.`;
   const LENGTH = (suffix: string, count: number) => `${suffix} has ${count} ${count === 1 ? 'character' : 'characters'}, outside the usual two or three.`;
   const SERIES_UNLISTED = (series: string) => `Our table of prefixes does not list ${series}, so no licence class is read from it.`;
@@ -806,6 +809,16 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     expect(said).not.toContain('not on our reference list');
     // The note on the letter being shown is true of any letter.
     expect(partNotes().join(' ')).not.toMatch(/regional|nation|Crown/i);
+  });
+
+  it('CallsignPage_ForAWithheldSuffixWhoseLicenceStartLooksLater_SaysBothTogetherOfTheSuffixAndDoesNotCallItOnlyAboutNewIssues', async () => {
+    await openPage('?c=G3UZ');
+    // The two are one observation about the suffix: split between a list
+    // and the diagram, one said "not about a callsign already held" while
+    // the other said its start looked later than the withholding.
+    expect(partNotes()).toEqual([`UZ: ${WITHHELD_START_LATER('UZ')}`]);
+    expect(partNotes().join(' ')).not.toContain('not about a callsign already held');
+    expect(noted()).toBeNull();
   });
 
   it('CallsignPage_ForSomethingNotedAboutAPartTheDiagramDoesNotDraw_KeepsItInTheListRatherThanDroppingIt', async () => {
