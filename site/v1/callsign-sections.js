@@ -2603,16 +2603,6 @@ function mountRecordFidelity(host, model) {
     surface.appendChild(card);
   }
 
-  const notes = el('div', { class: 'notes' });
-  const n1 = el('div', { class: 'n' });
-  n1.appendChild(el('b', null, 'self-consistent'));
-  n1.append(` ${V1_COPY.callsign.fidelity.selfConsistent}`);
-  notes.appendChild(n1);
-  const n2 = el('div', { class: 'n' });
-  n2.appendChild(el('b', null, 'flagged, not corrected'));
-  n2.append(` ${V1_COPY.callsign.fidelity.flaggedNotAdjudicated}`);
-  notes.appendChild(n2);
-  surface.appendChild(notes);
   host.appendChild(surface);
 }
 
@@ -2694,7 +2684,7 @@ export const CALLSIGN_SECTION_REGISTRY = {
   // With a record, always (it says so when the record's parts could not be
   // read). Without one, only when the typed text has parts to draw.
   anatomy: { id: 'anatomy', mount: mountAnatomy, shown: (model) => model.found || (model.anatomy !== null && model.anatomy.length > 0) },
-  'record-fidelity': { id: 'record-fidelity', mount: mountRecordFidelity },
+  'record-fidelity': { id: 'record-fidelity', mount: mountRecordFidelity, shown: (model) => model.twin !== null || model.sameKeyRows != null },
   extras: { id: 'extras', mount: mountExtras },
 };
 

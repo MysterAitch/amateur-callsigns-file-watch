@@ -385,7 +385,7 @@ export const V1_COPY = {
       suffixLengthOne: '{suffix} has {count} character, outside the usual two or three.',
       seriesUnlisted: 'Our table of prefixes does not list {series}, so no licence class is read from it.',
     },
-    anatomyLabel: 'anatomy',
+    anatomyLabel: 'The parts of this callsign',
     // Above the parts of a callsign with no record: where the parts come from,
     // and the one thing they must not be taken to show.
     anatomyFromText: 'These are the parts of {key}, read from its text alone. That says what its characters are; it says nothing about whether it was ever issued.',
@@ -437,8 +437,8 @@ export const V1_COPY = {
     // structure-reference page (issue #931): the grid answers "what are this
     // callsign's parts", the page answers "what the parts mean, sourced".
     anatomyLinkOut: 'The parts of a UK callsign, explained – the labelled diagram and the sourced facts',
-    recordFidelityLabel: 'record fidelity',
-    extrasLabel: 'related views & provenance',
+    recordFidelityLabel: 'More than one row for this callsign',
+    extrasLabel: 'Where this comes from',
     // Follows the "Get the raw data" link on the callsign page. It must promise
     // nothing how-to-get-the-raw-data.html does not offer; that page is the one
     // place that says what is downloadable today.
@@ -632,10 +632,6 @@ export const V1_COPY = {
     answerNoStatus: 'No status recorded.',
     answerNoProduct: 'No licence type recorded, as for many allocations.',
     noStatusRecorded: '(no status recorded)',
-    fidelity: {
-      selfConsistent: 'Where a record’s dates and derived series rules agree, nothing is flagged. Values are kept exactly as published.',
-      flaggedNotAdjudicated: 'Values are flagged where they look inconsistent with the derived rules. We do not say which is right.',
-    },
     footer: 'A projection of the archived publications. Absence here is never evidence about the register. Values as published, not independently verified.',
   },
 

@@ -559,8 +559,24 @@ describe('Callsign page: a status against the newest register list we hold', { t
     // 20MVL in the September 2026 register: "20MVL" Reserved, and "2#0MVL" with a
     // blank status, which cleans to the same key - one record, two raw rows.
     const record: CallsignRecord = { h: '.!.', l: { d: 1, s: ['R'] }, tw: [{ r: '2#0MVL' }, { r: '20MVL', s: 'R' }] };
-    const fidelity = render(record, ARCHIVE, '20MVL').querySelector('section[data-section="record-fidelity"]')?.textContent ?? '';
-    expect(fidelity).toContain('2#0MVL (no status recorded); 20MVL (Reserved)');
+    const section = render(record, ARCHIVE, '20MVL').querySelector('section[data-section="record-fidelity"]');
+    expect(section?.querySelector('h2')?.textContent).toBe('More than one row for this callsign');
+    expect(section?.textContent).toContain('2#0MVL (no status recorded); 20MVL (Reserved)');
+  });
+
+  it('RecordFidelity_RowsThatGiveDifferentStatuses_HaveTheSameHeading', () => {
+    const record: CallsignRecord = { h: '.!.', l: { d: 1, s: ['O', 'A'] }, tw: [{ r: 'G6FMU', s: 'A' }, { r: 'G6 FMU', s: 'O' }] };
+    const section = render(record, ARCHIVE, 'G6FMU').querySelector('section[data-section="record-fidelity"]');
+    expect(section?.querySelector('h2')?.textContent).toBe('More than one row for this callsign');
+    expect(section?.textContent).toContain('One file lists this callsign more than once');
+  });
+
+  it('RecordFidelity_OneRowInEachFile_IsNotOnThePage', () => {
+    // What was left was two notes on how the site treats any record, the same
+    // on every page, under a heading that promised something about this one.
+    const root = render(CURRENT, ARCHIVE, 'G3UO');
+    expect(root.querySelector('section[data-section="record-fidelity"]')).toBeNull();
+    expect(root.textContent).not.toMatch(/self-consistent|not corrected|derived rules/i);
   });
 
   it('FastAnswer_NoStatusRecordedAnywhere_IsNotShownAsCurrent', () => {
@@ -622,7 +638,8 @@ describe('Callsign page: structure and wording', { tags: ['ui'] }, () => {
     // label"), not divs given the heading role.
     const root = render(CURRENT_RECORD(), ARCHIVE, 'G3UO');
     const names = [...root.querySelectorAll('h2.lbl')].map((h) => h.getAttribute('aria-label') ?? (h.textContent ?? '').trim());
-    expect(names).toEqual(['Dates', 'In 1 of the 3 files we hold', 'anatomy', 'record fidelity']);
+    expect(names).toEqual(['Dates', 'In 1 of the 3 files we hold', 'The parts of this callsign']);
+    expect([...root.querySelectorAll('details.fold > summary')].map((s) => s.textContent)).toContain('Where this comes from');
     // The year-axis dial, its legend, and its boxed notes are not on the page.
     expect(root.querySelector('[data-section="the-evidence-dial"], .dial, .dial-finding')).toBeNull();
     expect(root.querySelectorAll('[role="heading"]')).toHaveLength(0);
