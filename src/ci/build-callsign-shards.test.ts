@@ -70,6 +70,13 @@ describe('callsign shard partitioning', { tags: ['unit'] }, () => {
     }
   });
 
+  it('Markers_ForRowsThatDoNotGiveTheSameStatus_DoNotCallABlankOneADisagreement', () => {
+    // The mark covers two cases: rows with different statuses, and a row with a
+    // status beside one with none (20MVL, Reserved and blank, in the register
+    // of 11 November 2025). Its key has to be true of both.
+    expect(MARKERS['!']).toBe('listed more than once, and the rows do not give the same status (one may be blank)');
+  });
+
   it('SplitThreshold_IsSizedForInstantFetches', () => {
     // A guard against accidental order-of-magnitude regressions: the whole
     // point of the sharding is that one fetch stays small.

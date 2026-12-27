@@ -50,8 +50,9 @@
  *   h  presence/status history: one character per manifest dataset, in order.
  *      A status letter (legend.statuses), or a marker (legend.markers):
  *      '.' absent · '?' listed but the file carries no status column ·
- *      '-' listed with a blank status · '!' listed more than once with
- *      DISAGREEING statuses (surfaced, never resolved - the ledger shows both).
+ *      '-' listed with a blank status · '!' listed more than once, the
+ *      rows not giving the SAME status - two statuses, or one and a blank
+ *      (surfaced, never resolved - the ledger shows both).
  *   l  latest register-snapshot observation: { d: dataset index,
  *      s: status letters, p: product vocab indices, t: type vocab indices }
  *      (arrays because one snapshot can carry more than one row for a cleaned
@@ -108,7 +109,7 @@ export const MARKERS = {
   '.': 'not present in this dataset',
   '?': 'listed, but this dataset carries no status column',
   '-': 'listed, with a blank status',
-  '!': 'listed more than once with disagreeing statuses',
+  '!': 'listed more than once, and the rows do not give the same status (one may be blank)',
 } as const;
 
 const RESERVED_CHARS = new Set(Object.keys(MARKERS));
@@ -383,7 +384,7 @@ class StatusLetters {
 }
 
 // The history-string character for one dataset's aggregated sightings of one
-// cleaned form. Disagreement is surfaced as '!' - never resolved to a winner.
+// cleaned form. Rows that differ are surfaced as '!' - never resolved to a winner.
 function cellChar(cell: CellAgg, letters: StatusLetters): string {
   const statuses = [...cell.statuses];
   if (statuses.length === 0) return '?'; // no status column in this file
