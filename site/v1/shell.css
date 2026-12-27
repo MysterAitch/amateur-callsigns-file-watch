@@ -437,7 +437,6 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
    the files table, whose column is narrower still, the tag is kind and date. */
 @media(max-width:560px){.fileref-title{max-width:11ch}.listing-table .fileref-title{display:none}}
 .fileref-name{display:block;margin-bottom:.25rem;font-weight:600;color:var(--ink)}
-.fileref-about .pop-more{display:block;width:fit-content}
 .fileref-doubt{display:block;margin:.5rem 0 0;padding:.35rem .5rem;border-left:3px solid var(--ink);background:var(--bg-2);color:var(--ink)}
 /* ---- the dates the files disagree about ----
    A row for each date given, the files that give it beside it. The first
@@ -891,7 +890,7 @@ details.fold .b p:last-child{margin-bottom:0}
    page. The popover carries the answer inline AND a way to go deeper, so it is
    never a dead end. A decorative trailing arrow reinforces the "goes somewhere"
    affordance without being the sole cue (the link text carries the meaning). */
-.pop-more{display:inline-block;margin-top:.5rem;font-family:var(--mono);font-size:11px;letter-spacing:.04em;
+.pop-more{display:block;width:fit-content;margin-top:.5rem;font-family:var(--mono);font-size:11px;letter-spacing:.04em;
   color:var(--signal);text-decoration:none;border-bottom:1px solid var(--signal-dim)}
 .pop-more::after{content:" →"}
 .pop-more:hover{color:var(--signal-strong);border-bottom-color:var(--signal)}
