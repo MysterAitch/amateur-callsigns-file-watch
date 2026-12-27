@@ -65,7 +65,7 @@ describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, ()
     expect(listing.runs[1].lone?.ref?.date).toBe('27 May 2025');
     expect(rows(mounted('O.O', manifest))).toEqual([
       ['8 April 2025', '1', 'Allocated.'],
-      ['27 May 2025', '1', 'Not listed in FOI File of 2025-05-27 27 May 2025, which has 1,074 rows.'],
+      ['27 May 2025', '1', 'Not listed. The file has 1,074 rows: FOI File of 2025-05-27 27 May 2025'],
       ['4 June 2025', '1', 'Allocated.'],
     ]);
   });
@@ -103,10 +103,22 @@ describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, ()
     expect(rows(mounted('O..', manifest))).toEqual([
       ['23 June 2026', '1', 'Allocated.'],
       // The file is a reference: its kind, its title, and its date.
-      ['24 December 2026', '1', 'Not listed in FOI File of 2026-12-24 24 Dec 2026, which has 159,653 rows.'],
+      ['24 December 2026', '1', 'Not listed. The file has 159,653 rows: FOI File of 2026-12-24 24 Dec 2026'],
     ]);
     // Silence only from files that were never going to list it adds nothing.
     expect(rows(mounted('O.', holdings([file('2026-06-23'), file('2026-09-22', ADDENDUM)])))).toEqual([['23 June 2026', '1', 'Allocated.']]);
+  });
+
+  it('FileListing_WhateverTheScreenWidth_IsATableToAScreenReader', () => {
+    // On a phone the stylesheet lays each row out as two lines, and a browser
+    // may stop treating a table laid out like that as one unless it is told.
+    const table = mounted('..OO..', SIX).querySelector('.listing-table');
+    const roles = (selector: string) => [...new Set([...(table?.querySelectorAll(selector) ?? [])].map((node) => node.getAttribute('role')))];
+    expect(table?.getAttribute('role')).toBe('table');
+    expect(roles('thead, tbody')).toEqual(['rowgroup']);
+    expect(roles('tr')).toEqual(['row']);
+    expect(roles('th')).toEqual(['columnheader']);
+    expect(roles('td')).toEqual(['cell']);
   });
 
   it('FileListing_GivenMarkersOtherThanAStatus_SaysEachInPlainWords', () => {
@@ -114,7 +126,9 @@ describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, ()
     expect(rows(mounted('-?!Z', manifest)).map((r) => r[2])).toEqual([
       'Listed, with no status.',
       'Listed. The file has no status column.',
-      'Listed more than once, with statuses that disagree.',
+      // The mark covers a blank status beside a filled one as well as two
+      // different statuses, so the words must be true of both.
+      'Listed more than once, and the rows do not give the same status.',
       'Listed, with a status this page has no name for: Z.',
     ]);
   });
