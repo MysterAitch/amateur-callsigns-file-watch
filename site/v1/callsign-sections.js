@@ -2359,8 +2359,11 @@ function mountAnatomy(host, model) {
     p.appendChild(el('span', { class: 'g' }, part.chars));
     const m = el('span', { class: 'm' });
     m.appendChild(el('span', { class: 'role' }, part.name));
-    m.appendChild(el('span', { class: 'd' }, part.meaning));
-    if (part.cue !== undefined) m.appendChild(termCue(part.cue));
+    const meaning = el('span', { class: 'd' }, part.meaning);
+    // Inside the sentence's own box, so it follows the last word and does
+    // not drop to a line of its own.
+    if (part.cue !== undefined) meaning.append(' ', termCue(part.cue));
+    m.appendChild(meaning);
     p.appendChild(m);
     grid.appendChild(p);
   }

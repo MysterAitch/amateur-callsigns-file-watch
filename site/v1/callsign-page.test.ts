@@ -164,7 +164,9 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
   const anatomyParts = () => [...(anatomy()?.querySelectorAll('.anat .p') ?? [])].map((p) => ({
     chars: p.querySelector('.g')?.textContent ?? '',
     role: p.querySelector('.role')?.textContent ?? '',
-    meaning: p.querySelector('.d')?.textContent ?? '',
+    // What the tile says, without the glossary's definition that a cue
+    // beside it holds.
+    meaning: [...(p.querySelector('.d')?.childNodes ?? [])].filter((n) => n.nodeType === 3).map((n) => n.textContent ?? '').join('').trim(),
   }));
   const answerText = () => document.querySelector('[data-section="fast-answer"]')?.textContent ?? '';
 
