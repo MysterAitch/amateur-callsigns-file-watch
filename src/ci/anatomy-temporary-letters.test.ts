@@ -63,6 +63,21 @@ describe('v1 anatomy page - the table of temporary RSLs is the reference data', 
     const q = pageRows().filter((r) => r.letter === 'Q');
     expect(q.map((r) => r.occasion)).toEqual(['The Diamond Jubilee', 'The Platinum Jubilee', 'The period of national mourning']);
     expect(pageRows().filter((r) => r.letter === 'R')).toHaveLength(3);
+    // The same occasion in two years is two rows.
+    expect(pageRows().filter((r) => r.letter === 'A').map((r) => r.when)).toEqual([
+      'A period ending on 30 November 2009; by licensees resident in Scotland',
+      'The period from 25 January to 30 November 2014; by licensees with a main station address in Scotland',
+    ]);
+  });
+
+  it('AnatomyPage_TemporaryRslSection_WhereSourcesDisagreeOnDates_SaysWhoSaysWhat', () => {
+    // A date is shown for O that one linked source contradicts, and a start
+    // is missing for A in 2009: a reader who opens the sources meets both.
+    const text = norm(table()?.closest('section')?.textContent);
+    expect(text).toContain('Ofcom’s 2018 policy says O was available “throughout 2012”');
+    expect(text).toContain('10 August');
+    expect(text).toContain('25 January for both years');
+    expect(text).toContain('30 October for GA and MA');
   });
 
   it('AnatomyPage_TemporaryRslSection_KeepsTheAnchorTheCallsignPageLinksTo', () => {

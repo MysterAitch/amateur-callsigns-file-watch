@@ -226,19 +226,23 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
 
   it('TemporaryLetterTable_FromTheReferenceData_NamesTheCoronationLetterAndWhenItCouldBeUsed', () => {
     expect(temporaryLetterTable()).toEqual({
-      // The one row that names who could use it; its source gives no year.
-      A: [{ occasion: 'Homecoming Scotland', period: 'a year the source does not give, between Burns’ Night and St Andrew’s Day', notice: 'not-stated', recordedBy: 'Ofcom', scope: 'by licensees with a main station address in Scotland' }],
-      O: [{ occasion: 'the Olympic Games', period: '2012', notice: 'not-stated', recordedBy: 'Ofcom' }],
+      // The one letter limited to a place. Sources disagree on when its use
+      // in 2009 began, so that row gives only the end they agree on.
+      A: [
+        { occasion: 'Homecoming Scotland', period: 'a period ending on 30 November 2009', notice: 'not-stated', recordedBy: '425 DX News (Italy)', scope: 'by licensees resident in Scotland' },
+        { occasion: 'Homecoming Scotland', period: 'the period from 25 January to 30 November 2014', notice: 'required', recordedBy: 'The RSGB', scope: 'by licensees with a main station address in Scotland' },
+      ],
+      O: [{ occasion: 'the Olympic and Paralympic Games', period: 'the period from 21 July to 9 September 2012', notice: 'required', recordedBy: 'The RSGB' }],
       // Two occasions in 2022, three months apart: neither is the other.
       Q: [
-        { occasion: 'the Diamond Jubilee', period: 'the five weeks from 5 May to 10 June 2012', notice: 'not-stated', recordedBy: 'The ARRL (United States)' },
+        { occasion: 'the Diamond Jubilee', period: 'the period from 5 May to 10 June 2012', notice: 'required', recordedBy: 'The RSGB' },
         { occasion: 'the Platinum Jubilee', period: 'June 2022', notice: 'required', recordedBy: 'Ofcom' },
         { occasion: 'the period of national mourning', period: 'the six days from 14 to 19 September 2022', notice: 'required', recordedBy: 'The RSGB' },
       ],
       // Earliest first, as the page will say them.
       R: [
-        { occasion: 'the wedding of the Duke and Duchess of Cambridge', period: '2011', notice: 'not-stated', recordedBy: 'Ofcom' },
-        { occasion: 'the wedding of the Duke and Duchess of Sussex', period: '2018', notice: 'not-stated', recordedBy: 'Ofcom' },
+        { occasion: 'the wedding of the Duke and Duchess of Cambridge', period: 'the period from 29 April to 9 May 2011', notice: 'required', recordedBy: 'The RSGB' },
+        { occasion: 'the wedding of the Duke and Duchess of Sussex', period: 'the period from 19 to 21 May 2018', notice: 'required', recordedBy: 'The RSGB' },
         { occasion: 'the Coronation', period: 'May and June 2023', notice: 'required', recordedBy: 'The RSGB' },
       ],
     });
@@ -246,23 +250,34 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
 
   it('TemporaryLetterRows_FromTheReferenceData_KeepEachRowsSourcesAndTheExamplesTheirSourcesGive', () => {
     const rows = temporaryLetterRows();
+    // Earliest first.
     expect(rows.map((r) => `${r.letter} ${r.period}`)).toEqual([
-      'R 2011', 'O 2012', 'Q the five weeks from 5 May to 10 June 2012', 'R 2018', 'Q June 2022', 'Q the six days from 14 to 19 September 2022', 'R May and June 2023',
-      'A a year the source does not give, between Burns’ Night and St Andrew’s Day',
+      'A a period ending on 30 November 2009', 'R the period from 29 April to 9 May 2011', 'Q the period from 5 May to 10 June 2012',
+      'O the period from 21 July to 9 September 2012', 'A the period from 25 January to 30 November 2014', 'R the period from 19 to 21 May 2018',
+      'Q June 2022', 'Q the six days from 14 to 19 September 2022', 'R May and June 2023',
     ]);
+    // No row gives a bare year: each says when in the year, as far as is known.
+    for (const row of rows) expect(row.period, row.letter).not.toMatch(/^\d{4}$/);
     for (const row of rows) expect(row.sources.length, `${row.letter} ${row.period}`).toBeGreaterThan(0);
     const POLICY = 'https://www.ofcom.org.uk/__data/assets/pdf_file/0025/86173/Policy-on-temporary-call-signs-and-call-sign-enhancement.pdf';
     const GUIDANCE = 'https://www.ofcom.org.uk/siteassets/resources/documents/manage-your-licence/amateur/amateur_radio_licence_guidance_for_licensees.pdf';
     const of = (letter: string, period: string) => rows.find((r) => r.letter === letter && r.period === period);
-    expect(of('O', '2012')?.sources).toContain(POLICY);
-    expect(of('O', '2012')?.example).toBe('2O0ABC');
+    const RSGB_2012 = 'https://web.archive.org/web/20120205194802/http://www.rsgb.org/news/articlelinks.php?id=0263';
+    // The source the dates come from is first; the policy, which says
+    // "throughout 2012", is kept beside it.
+    expect(of('O', 'the period from 21 July to 9 September 2012')?.sources[0]).toBe(RSGB_2012);
+    expect(of('O', 'the period from 21 July to 9 September 2012')?.sources).toContain(POLICY);
+    expect(of('O', 'the period from 21 July to 9 September 2012')?.example).toBe('2O0ABC');
     const MOURNING = 'https://rsgb.org/main/blog/news/gb2rs/headlines/2022/09/16/special-regional-secondary-locator-q/';
     expect(of('Q', 'the six days from 14 to 19 September 2022')?.sources).toEqual([MOURNING, GUIDANCE]);
     expect(of('Q', 'the six days from 14 to 19 September 2022')?.example).toBe('2Q0ABC');
-    expect(rows.find((r) => r.letter === 'A')?.sources).toEqual([POLICY]);
-    expect(rows.find((r) => r.letter === 'A')?.example).toBe('MA6ABC');
+    // The policy names A and gives no year, so it stands behind both years.
+    for (const a of rows.filter((r) => r.letter === 'A')) {
+      expect(a.sources).toContain(POLICY);
+      expect(a.example).toBe('MA6ABC');
+    }
     // An example is given only where a source gives one.
-    expect(rows.filter((r) => r.example !== '').map((r) => r.letter)).toEqual(['O', 'Q', 'A']);
+    expect(rows.filter((r) => r.example !== '').map((r) => r.letter)).toEqual(['A', 'R', 'O', 'A', 'Q']);
   });
 
   it('TemporaryLetterTable_FromRowsWithAWrongScopeOrExample_RefusesEachAndNamesWhatIsWrong', () => {
@@ -295,7 +310,11 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
   it('TemporarySuffixTable_FromTheReferenceData_NamesEachSuffixAndWhenItCouldBeAdded', () => {
     expect(temporarySuffixTable()).toEqual({
       '23C': [{ reason: 'for the Coronation', period: 'May and June 2023', notice: 'not-required', recordedBy: 'The RSGB' }],
-      NHS: [{ reason: 'in recognition of the NHS', period: '2020', notice: 'not-stated', recordedBy: 'Ofcom' }],
+      // Sources disagree on when the first use ended, so only its start is given.
+      NHS: [
+        { reason: 'in recognition of the NHS', period: 'the period from 17 April 2020', notice: 'not-stated', recordedBy: 'The RSGB' },
+        { reason: 'for the Get On the Air for Christmas campaign', period: 'the period from 19 December 2020 to 9 January 2021', notice: 'not-stated', recordedBy: 'The RSGB' },
+      ],
     });
   });
 

@@ -109,22 +109,43 @@ Where each row comes from, all read through a fetch on 26 and 27 December
   Jubilee* (26 May 2022, updated 16 March 2023): `Q` for the Platinum Jubilee
   "throughout June", with a notice of variation; and, as earlier occasions,
   `R` in 2011 and 2018 for two royal weddings and `O` in 2012 for the Olympic
-  Games. It gives years only for those, and says nothing of a notice.
-- The ARRL news item of 23 January 2012: `Q` for the Diamond Jubilee, 5 May
-  to 10 June 2012, and `O` for the Olympic and Paralympic Games, 21 July to
-  9 September 2012. The `Q` row gives those dates as the item does, "a
-  five week period".
-- The ARRL news item of 7 May 2018 is a second source for `R` in 2018. It
-  gives 19 to 21 May 2018 and a notice of variation; the row keeps to what
-  Ofcom's page says, since Ofcom is the body it names.
+  Games. It gives years only for those, and says nothing of a notice, so
+  their rows take dates and notice from the RSGB pages below.
+- The RSGB page *Special temporary call signs for Royal Wedding* (updated
+  12 April 2011, read as archived): `R` "from 29 April 2011 through to 9 May
+  2011 inclusive only", as Ofcom had decided, with a notice of variation.
+  Its examples include `GR0ABC`.
+- The RSGB news item *Special callsigns for amateur radio stations during
+  2012* (17 January 2012, read as archived): `Q` for the Diamond Jubilee,
+  00:00 BST 5 May to 23:59 BST 10 June 2012, and `O` for the Olympic and
+  Paralympic Games, 00:00 BST 21 July to 23:59 BST 9 September 2012, each
+  with a notice of variation. The ARRL news item of 23 January 2012 gives
+  the same dates.
+- The RSGB news item *Get special Royal Wedding call sign letter* (4 May
+  2018): `R`, valid only from 19 to 21 May 2018, with a notice of variation.
+  The ARRL news item of 7 May 2018 gives the same. The RSGB's examples there
+  have the shape of callsigns that may be held, so the row gives none.
+- The RSGB news item *Homecoming Scotland 2014 NoV* (14 January 2014): `A`,
+  25 January to 30 November 2014, with a notice of variation, for licensees
+  whose main station address is in Scotland. It says Ofcom "will once again
+  help", so there was an earlier use.
+- That earlier use, in 2009, has no Ofcom or RSGB page read for it. 425 DX
+  News (an Italian bulletin), magazine for August 2009: amateurs resident in
+  Scotland may apply to use `A` "until 30 November", for Homecoming Scotland
+  2009. It gives no start. The Horsham Amateur Radio Club's prefix list
+  gives 10 August 2009 to 30 November for `2A`, and to 30 October for `GA`
+  and `MA`; Club Log's page gives 25 January to 30 November for "2009/2014"
+  together. The row gives only the end, and the page says who says what.
 
 - Ofcom, *Policy on temporary call signs and call sign enhancement* (March
   2018), §5.3, read on 27 December 2026: `A` ("for 'Alba'") for Homecoming
   Scotland, for licensees with a main station address in Scotland, between
   Burns' Night and St Andrew's Day, example `MA6ABC`; and `O` "throughout
   2012" for all licensees in the UK and Crown Dependencies, example
-  `2O0ABC`. It gives **no year** for `A`, so the row gives none and says so:
-  a year is not to be supplied from memory. §5.1 says use of a temporary RSL
+  `2O0ABC`. It gives **no year** for `A`, so it is a source for both rows
+  and settles the date of neither. Its "throughout 2012" does not match the
+  dates the RSGB announced for `O`; the row gives the RSGB's, and the page
+  says the two differ. §5.1 says use of a temporary RSL
   is authorised by varying the individual licence; that is the policy's
   general statement, so no row is marked `required` on its strength.
 - Ofcom, *Amateur radio guidance* (updated 14 October 2025), §5.7.1, read on
@@ -142,8 +163,6 @@ Where each row comes from, all read through a fetch on 26 and 27 December
 
 Not recorded: the same Ofcom page says `Q` was used "in 2012 and again
 2020" for earlier Jubilees. 2020 has no other source read, so it has no row.
-The RSGB's own page for the 2018 wedding could not be reached when tried and
-is still to be read.
 
 The Coronation `R` row: the RSGB news item *Special RSL for Coronation celebrations*
 (9 February 2023) gives the letter, the occasion, the two months, and that
@@ -153,8 +172,9 @@ were read on 26 December 2026. Neither says where in a callsign the letter
 went or whether it took a regional letter's place, so the page does not
 either. The table is known to be partial, and the page says so: a row is
 added only once its source has been read. There may be letters and
-occasions with no row: GR2HQ is held with a date in 2016, a year for which
-no use of `R` has been read.
+occasions with no row. GR2HQ, held with a date in 2016, has none: the RSGB
+news item *Support GR2HQ in IARU contest* (8 July 2016) describes it as the
+UK's headquarters station in one contest, and names no wider use of `R`.
 
 ### `temporary-suffixes.csv` — suffixes that could be added for a time
 
@@ -171,8 +191,13 @@ recognition of the NHS"), because not every source gives an occasion.
 - `23C`: the RSGB page *Coronation call signs* offers it during May and
   June 2023 to those not applying for a Notice of Variation, hence
   `not-required`.
-- `NHS`: the Ofcom page named above lists it for 2020, "in recognition of
-  the NHS" during the pandemic, and says nothing of a notice.
+- `NHS`: two uses, neither with a word on a notice. The Ofcom page named
+  above lists it for 2020, "in recognition of the NHS" during the pandemic.
+  The RSGB news item of 17 April 2020 announces it, so the first row starts
+  then. No end is given, because sources disagree: Club Log's page says
+  9 July 2020, while the RSGB's campaign page, as archived on 14 July 2020
+  and 4 February 2021, still invited its use. The RSGB news item of
+  20 November 2020 gives the second use, 19 December 2020 to 9 January 2021.
 
 ### `prefix-formats.csv` — callsign prefix → station level
 
