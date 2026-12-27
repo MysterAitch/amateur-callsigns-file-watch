@@ -3270,11 +3270,11 @@ describe('v1 glossary popovers (issue #921, B1)', { tags: ['ui'] }, () => {
 
   it('ProvenanceChip_Rendered_KeepsItsChipTextAndCarriesTheMechanismDefinition', () => {
     // The chip still reads "derived"; clicking it now explains what that means,
-    // naming the mechanism (computed by the mirror) — never a verdict.
+    // naming the mechanism (worked out from the publications) — never a verdict.
     const chip = provenanceChip('derived');
     expect(chip.matches('details.term.prov-term')).toBe(true);
     expect(chip.querySelector('.tb')?.textContent).toBe('derived');
-    expect(chip.querySelector('.pop')?.textContent).toContain('computed by the mirror');
+    expect(chip.querySelector('.pop')?.textContent).toContain('worked out from the publications held here');
   });
 
   it('InlineTerm_WithNoScript_RevealsItsDefinitionOnTheOpenState', () => {
@@ -3319,7 +3319,7 @@ describe('v1 glossary popovers (issue #921, B1)', { tags: ['ui'] }, () => {
     }));
     const finding = root.querySelector('.dial-finding');
     expect(finding?.querySelector('details.term.prov-term .tb')?.textContent).toBe('inferred');
-    expect(finding?.querySelector('.pop')?.textContent).toContain('interprets from the held values');
+    expect(finding?.querySelector('.pop')?.textContent).toContain('reading of the values held here');
   });
 
   it('RawDataPage_FoldAndProjection_AreGlossedAtFirstUse', () => {

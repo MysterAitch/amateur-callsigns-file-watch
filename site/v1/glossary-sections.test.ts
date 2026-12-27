@@ -73,6 +73,14 @@ describe('v1 glossary page sections', { tags: ['ui'] }, () => {
     expect(words.match(/\b(dials?|pips?|scales?|two[- ]clocks?|instruments?|popovers?|#anchor)\b/gi) ?? []).toEqual([]);
   });
 
+  it('GlossaryPage_EveryDefinition_ExplainsATermWithoutTheProjectsPrivateWords', () => {
+    // A definition written in the project's own shorthand sends a reader off to
+    // look up a second word that no entry defines.
+    const privateWords = /\b(the mirror|licence-chain|community tier|framing fact|series-level|corroborated)\b/i;
+    const using = Object.values(V1_COPY.glossary).filter((entry) => privateWords.test(entry.def)).map((entry) => entry.term);
+    expect(using).toEqual([]);
+  });
+
   it('GlossarySectionOrder_EveryId_HasARegistryEntryAndViceVersa', () => {
     expect(Object.keys(GLOSSARY_SECTION_REGISTRY).sort()).toEqual([...GLOSSARY_SECTION_ORDER].sort());
   });

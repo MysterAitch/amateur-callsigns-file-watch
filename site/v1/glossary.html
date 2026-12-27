@@ -60,7 +60,7 @@
             <dt id="def-sighting">Sighting</dt>
             <dd>One publication that lists a callsign, dated by the publication’s own date.</dd>
             <dt id="def-disputed">Disputed</dt>
-            <dd>The held publications assert competing dates for the same kind of event. Every date is shown, and none is taken as the right one.</dd>
+            <dd>The publications held here give different dates for the same kind of event. Every date is shown, and none is taken as the right one.</dd>
             <dt id="def-flag">Flag, never a verdict</dt>
             <dd>A recorded observation about a value as the source published it – never a correction, and never a verdict about a record or its holder. The rule is to resolve and flag: the value is kept verbatim, the derived views work from a cleaned form, and the flag says exactly what was observed, so nothing is silently transformed or dropped. Where held publications disagree with each other the same rule holds – every camp is shown and none is chosen. A report may flag a whole column or publication the same way, offering possible explanations and choosing none. The absence of a flag is not a certificate that a value is sound.</dd>
             <dt id="def-policy-invariant">Policy invariant</dt>
@@ -74,15 +74,15 @@
           <h2 class="lbl">What the record holds</h2>
           <dl class="gloss">
             <dt id="def-publication">Publication</dt>
-            <dd>One archived file the mirror holds byte-for-byte: a register list, an availability list, a statistics table, and so on.</dd>
+            <dd>One archived file, held here byte for byte: a register list, an availability list, a statistics table, and so on.</dd>
             <dt id="def-vintage">Vintage</dt>
             <dd>The date a publication itself carries – when it was published, not when the events it lists happened.</dd>
             <dt id="def-bookkeeping">Record-bookkeeping</dt>
-            <dd>The register’s own created and last-modified stamps. They attest that a record was present in the system by a date, not that a licensing event happened.</dd>
+            <dd>The register’s own created and last-modified stamps. They show that a record was in the system by a date, not that a licensing event happened.</dd>
             <dt id="def-series">Series</dt>
-            <dd>The block a callsign belongs to, opened on a date (for example the M7 series). A series-level fact that frames the record, never a claim about this callsign’s own licensing.</dd>
+            <dd>A block of callsigns opened on a date, such as the M7 series. That date says when the block opened, not when any one callsign in it was licensed.</dd>
             <dt id="def-carried-origin">Carried origin</dt>
-            <dd>A licence-chain start date that pre-dates the callsign’s own series – a sign the licence history was carried over from an earlier callsign. The callsign’s page says so above its dates.</dd>
+            <dd>A licence start date earlier than the callsign’s own series – a sign that the licence history was carried over from an earlier callsign. The callsign’s page says so above its dates.</dd>
           </dl>
         </section>
       </section>
@@ -94,11 +94,11 @@
             <dt id="def-earliest-surviving">Earliest surviving</dt>
             <dd>A start date read as the earliest one still surviving in the publication that asserts it, not the original. Rolling retention and reissues drop or replace older rows, so earlier starts may have existed and left no surviving trace, and a later publication can carry less early history than an earlier one. Most such dates do not change between publications; of those that do, far more move later than earlier. The date bounds how far back the held record reaches, never “the first ever”.</dd>
             <dt id="def-pre1977">Pre-1977 start date</dt>
-            <dd>A recorded original start date before 1977, read as attested-unreliable: the OARC community wiki reports that the register’s original-start field is not reliable prior to 1977, citing an administrative glitch by the then regulator. Community tier, not yet corroborated against Ofcom – the date is shown exactly as held, carrying this limit beside it.</dd>
+            <dd>An original start date before 1977, as recorded in the register. The OARC community wiki reports that the register’s original-start field is not reliable before 1977, citing an administrative glitch by the regulator of the time. That is a community source, not yet confirmed by one from Ofcom. The date is shown exactly as held, with this limit beside it. Where such a date is called “attested-unreliable” on this site or in its reports, this is what is meant.</dd>
             <dt id="def-mass-update-episode">Mass-update episode</dt>
-            <dd>A window in which tens of thousands of records carry the same date stamp. A stamp inside one largely records the episode itself – for pre-2016 records, the migration into the current system – rather than something that happened to that record, so the record reads it as bookkeeping and never as a licensing event.</dd>
+            <dd>A period in which tens of thousands of records carry the same date stamp. A stamp from one largely records the episode itself – for records from before 2016, the move into the current system – rather than something that happened to that record, so we read it as record-keeping and never as a licensing event.</dd>
             <dt id="def-clock-convention">Clock convention</dt>
-            <dd>Whether an export writes the dates the mirror reads as events in UTC or in UK local time. The two are an hour apart in British Summer Time, so one moment near midnight can carry two different dates. Ofcom states no timezone in any export, so each label is derived: records that two exports share, at least one giving the time of day, are compared near midnight in summer, and a label may rest on a chain of such comparisons. That only these two conventions are possible is an assumption. A label belongs to one export, not to the system behind it, and assumes both exports state the same moment; dates before 1996 are set aside, winter dates cannot tell the two apart, and an export no comparison decides is left unclassified.</dd>
+            <dd>Whether an export writes the dates we read as events in UTC or in UK local time. The two are an hour apart in British Summer Time, so one moment near midnight can carry two different dates. Ofcom states no timezone in any export, so each label is derived: records that two exports share, at least one giving the time of day, are compared near midnight in summer, and a label may rest on a chain of such comparisons. That only these two conventions are possible is an assumption. A label belongs to one export, not to the system behind it, and assumes both exports state the same moment; dates before 1996 are set aside, winter dates cannot tell the two apart, and an export no comparison decides is left unclassified.</dd>
           </dl>
         </section>
       </section>
@@ -108,13 +108,13 @@
           <h2 class="lbl">How a value is produced</h2>
           <dl class="gloss">
             <dt id="def-claim-ledger">Claim ledger</dt>
-            <dd>The mirror reads its data publications into one ledger of claims: one for each value a row carries, kept exactly as published, with the source it came from and its place in that source. Readings are made from the claims, never by changing them, and a claim the ledger derives names the rule that produced it. Not everything held is in the ledger: some letters and sheets are kept only as files.</dd>
+            <dd>We read the data publications held here into one ledger of claims: one for each value a row carries, kept exactly as published, with the source it came from and its place in that source. Readings are made from the claims, never by changing them, and a claim the ledger derives names the rule that produced it. Not everything held is in the ledger: some letters and sheets are kept only as files.</dd>
             <dt id="def-derived">Derived</dt>
-            <dd>This value is computed by the mirror from the held publications, not read verbatim from any single one of them.</dd>
+            <dd>A value we worked out from the publications held here, not copied from any one of them.</dd>
             <dt id="def-inferred">Inferred</dt>
-            <dd>A reading the mirror interprets from the held values, hedged where it is not certain – not a fact asserted by any publication.</dd>
+            <dd>Our reading of the values held here, hedged where it is not certain – not something any publication states.</dd>
             <dt id="def-context">Context</dt>
-            <dd>A framing fact drawn from reference data, not a claim about this record – shown to place the reading in its wider setting.</dd>
+            <dd>Background from reference data, shown to place a record in its wider setting – not a claim about the record itself.</dd>
           </dl>
         </section>
       </section>
@@ -124,7 +124,7 @@
           <h2 class="lbl">The parts of a callsign</h2>
           <dl class="gloss">
             <dt id="def-prefix">Prefix</dt>
-            <dd>The opening character or characters of a callsign, showing the country that issued it. UK amateur callsigns begin G, M or 2, allocated by the ITU.</dd>
+            <dd>The opening character or characters of a callsign, showing the country that issued it. UK amateur callsigns begin G, M, or 2, allocated by the ITU.</dd>
             <dt id="def-rsl">Regional Secondary Locator</dt>
             <dd>A letter inserted after the first character of a callsign to show which UK nation or Crown Dependency the station is in – for example W for Wales. Often abbreviated RSL. Club stations may instead use a letter from a club-only set (the GX/MX forms), and Ofcom may notify a temporary RSL to mark a national occasion.</dd>
             <dt id="def-suffix">Suffix</dt>
