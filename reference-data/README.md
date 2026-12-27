@@ -130,17 +130,20 @@ Where each row comes from, all read through a fetch on 26 and 27 December
 - Ofcom, *Amateur radio guidance* (updated 14 October 2025), §5.7.1, read on
   27 December 2026: `Q` "to mark the period of national mourning in 2022".
   That section names no other letter and does not mention a notice of
-  variation (the document does elsewhere, for other things). The Ofcom news
-  page above gives `Q` in June 2022 for the Platinum Jubilee. Checked on
-  27 December 2026: the word "mourning" is nowhere on the news page, and
-  the word "jubilee" is nowhere in the guidance (its whole text searched).
-  Each is its own row; neither document says whether they were one period
-  or two, so the table does not either.
+  variation (the document does elsewhere, for other things).
+- The RSGB news item *Special Regional Secondary Locator Q* (16 September
+  2022), read on 27 December 2026, dates that use: `Q` was available from
+  14 September 2022 "until the end of official national mourning on Monday,
+  19 September 2022", with a notice of variation, following requests from
+  radio amateurs and contact from Ofcom. Its examples include `2Q0ABC`. The
+  row takes its dates and notice from this item, so the RSGB is the body it
+  names; "six days" is counted from the two dates. This is a separate use
+  from June 2022, for the Platinum Jubilee.
 
 Not recorded: the same Ofcom page says `Q` was used "in 2012 and again
 2020" for earlier Jubilees. 2020 has no other source read, so it has no row.
-The RSGB's own pages for the 2018 wedding and for `Q` could not be reached
-when tried and are still to be read.
+The RSGB's own page for the 2018 wedding could not be reached when tried and
+is still to be read.
 
 The Coronation `R` row: the RSGB news item *Special RSL for Coronation celebrations*
 (9 February 2023) gives the letter, the occasion, the two months, and that
