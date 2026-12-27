@@ -424,6 +424,10 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .fileref>span{padding:0 .5em;white-space:nowrap}
 .fileref-kind{display:inline-flex;align-items:center;font-size:.9em;color:var(--ink-2);
   background:color-mix(in srgb,var(--line) 45%,var(--bg-2))}
+/* Where there is no room for both on one line, the kind wraps and the date
+   stays whole: the tag hides what overflows it, which would be the date. */
+.fileref>.fileref-kind{white-space:normal}
+.fileref>.fileref-date{flex:none;align-self:center}
 /* The title gives way first: it shrinks to nothing before the kind or the date do. */
 .fileref-title{flex:0 1 auto;min-width:0;max-width:30ch;overflow:hidden;text-overflow:ellipsis}
 .fileref-title+.fileref-date{border-left:1px solid var(--line);color:var(--ink-2)}
