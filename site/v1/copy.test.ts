@@ -216,6 +216,30 @@ describe('v1 copy — claims bar (JS)', { tags: ['unit'] }, () => {
     for (const s of said) expect(s).not.toMatch(/vintage|attest|assert|cohort|surviving|non-observation|month-keyed|“as at”|parser|the engine|semantics|episode/i);
   });
 
+  it('GlossaryDates_FileWithNoDateOfItsOwnOrOneThatIsNotItsPublicationDay_AreSaidToBeTheDateWeGiveIt', () => {
+    // Ofcom's "October 2025" spreadsheet is dated 11 September 2025 in the file.
+    // Others carry no date at all: the 2022-05-30 list is dated by its download,
+    // and the January 2021 list by the latest start date in it.
+    const { vintage, assertionTime, sighting } = V1_COPY.glossary;
+    expect(vintage.def).toContain('our best estimate');
+    expect(vintage.def).toContain('can differ from the day the file was published');
+    for (const { def } of [vintage, assertionTime, sighting]) {
+      expect(def).toMatch(/the date we give (a|that) publication/i);
+      expect(def).not.toMatch(/when it was published|the date of the publication|own date\.|publication (itself )?carries/);
+    }
+  });
+
+  it('GlossaryCarriedOrigin_StartBeforeTheSeriesOpened_IsHedgedAsTheCallsignPageHedgesIt', () => {
+    expect(V1_COPY.glossary.carriedOrigin.def).toContain('may have been carried over from an earlier callsign');
+    expect(V1_COPY.glossary.carriedOrigin.def).not.toContain('a sign that');
+  });
+
+  it('GlossaryEarliestSurvivingAndFlag_Definitions_AreFreeOfTheProjectsShorthand', () => {
+    for (const { def } of [V1_COPY.glossary.earliestSurviving, V1_COPY.glossary.flag]) {
+      expect(def).not.toMatch(/assert|surviving|rolling retention|the held record|resolve and flag|verbatim|derived views|\bcamp\b|certificate/i);
+    }
+  });
+
   it('GlossaryRegistry_EveryCoinedTerm_HasATermAndADefinition', () => {
     // B1: the popover registry pairs each coined term with a plain definition;
     // the temporal glosses, the assertion-time "sighting", and the provenance

@@ -658,34 +658,28 @@ export const V1_COPY = {
   // definitions name the mechanism a chip marks, never a verdict on the value.
   glossary: {
     eventTime: { term: 'Event time', def: 'When something happened, as a publication states it – the day a licence started, for example. The publication that states it may be dated years later.' },
-    assertionTime: { term: 'Assertion time', def: 'When a publication said so: the date of the publication, not of what it describes.' },
-    sighting: { term: 'Sighting', def: 'One publication that lists a callsign, dated by the publication’s own date.' },
-    vintage: { term: 'Vintage', def: 'The date a publication itself carries – when it was published, not when the events it lists happened.' },
+    assertionTime: { term: 'Assertion time', def: 'When a publication said so: the date we give that publication, not the date of what it describes.' },
+    sighting: { term: 'Sighting', def: 'One publication that lists a callsign, shown at the date we give that publication.' },
+    vintage: { term: 'Vintage', def: 'The date we give a publication. It is the date the file carries, or Ofcom’s own date for it, where there is one. Where there is not, it is our best estimate, such as the latest date in the file or the day it was downloaded. It may be only a month, can differ from the day the file was published, and is not the date of the events it lists.' },
     publication: { term: 'Publication', def: 'One archived file, held here byte for byte: a register list, an availability list, a statistics table, and so on.' },
     bookkeeping: { term: 'Record-bookkeeping', def: 'The register’s own created and last-modified stamps. They show that a record was in the system by a date, not that a licensing event happened.' },
     disputed: { term: 'Disputed', def: 'The publications held here give different dates for the same kind of event. Every date is shown, and none is taken as the right one.' },
     // The record's central convention, named so it can be linked rather than
     // asserted in passing: everywhere a value looks inconsistent, the record
     // raises a flag and stops there. Every caveat and every fidelity note on the
-    // site rests on this, which is why it earns a term of its own. The wording is
-    // CARRIED from the already-reviewed fidelity-page copy (the resolve-and-flag
-    // rule, and "never a verdict about a record or its holder") rather than
-    // re-authored, so the two surfaces cannot drift apart on one fact; only the
-    // cross-publication half is new, because no prior copy defined it.
-    flag: { term: 'Flag, never a verdict', def: 'A recorded observation about a value as the source published it – never a correction, and never a verdict about a record or its holder. The rule is to resolve and flag: the value is kept verbatim, the derived views work from a cleaned form, and the flag says exactly what was observed, so nothing is silently transformed or dropped. Where held publications disagree with each other the same rule holds – every camp is shown and none is chosen. A report may flag a whole column or publication the same way, offering possible explanations and choosing none. The absence of a flag is not a certificate that a value is sound.' },
+    // site rests on this, which is why it earns a term of its own. Where
+    // else the rule is written down: see the build's twin of this registry.
+    flag: { term: 'Flag, never a verdict', def: 'A note about a value as the source published it – never a correction, and never a verdict about a record or its holder. The value is kept exactly as published. Where a page works from a tidied form of it, a flag is there to say what was found. Where the files disagree about a callsign, its page shows every version and chooses none. A report may flag a whole column or file in the same way, giving possible explanations and choosing none. A value with no flag has not been shown to be right.' },
     series: { term: 'Series', def: 'A block of callsigns opened on a date, such as the M7 series. That date says when the block opened, not when any one callsign in it was licensed.' },
-    carriedOrigin: { term: 'Carried origin', def: 'A licence start date earlier than the callsign’s own series – a sign that the licence history was carried over from an earlier callsign. The callsign’s page says so above its dates.' },
+    carriedOrigin: { term: 'Carried origin', def: 'A licence start date earlier than the callsign’s own series. The licence history may have been carried over from an earlier callsign. Where we hold the month the series opened, the callsign’s page says so above its dates.' },
     // How the record reads a date it holds (issue #965): three named readings the
     // caveats beside a dated figure lean on. Each was previously reachable only by
     // opening the project tracker, so each is defined here and linked from the
-    // caveat that invokes it. Where prior reviewed reader copy for a reading
-    // already existed it is CARRIED rather than re-authored — the "less early
-    // history" clause and the "largely records the episode itself" hedge both come
-    // from it — so one fact never ends up with two independent explanations. The
-    // direction sentence is the event-time coherency report's count for start
-    // dates: the early finding that they only ever move later compared three
-    // open-data publications, and the whole corpus holds moves both ways.
-    earliestSurviving: { term: 'Earliest surviving', def: 'A start date read as the earliest one still surviving in the publication that asserts it, not the original. Rolling retention and reissues drop or replace older rows, so earlier starts may have existed and left no surviving trace, and a later publication can carry less early history than an earlier one. Most such dates do not change between publications; of those that do, far more move later than earlier. The date bounds how far back the held record reaches, never “the first ever”.' },
+    // caveat that invokes it. The sentences on how start dates change rest on the
+    // event-time coherency report's counts (reports/event-time-coherency.md): the
+    // early finding that they only ever move later compared three open-data
+    // publications, and the whole corpus holds moves both ways.
+    earliestSurviving: { term: 'Earliest surviving', def: 'The earliest start date still given for a callsign, which may not be its first. On the timeline and on-this-day pages, that means in any file held here. In a report, it can mean in one file, or in the files up to a given date. Rows drop out of Ofcom’s lists, or are replaced when a callsign is re-issued, so an earlier start may have been there once and left no trace, and a later list can go back less far than an earlier one. Most start dates stay the same from one file to the next. Of those that change, far more move later than earlier. The date shows how far back those files go for the callsign, not that nothing came before it.' },
     pre1977: { term: 'Pre-1977 start date', def: 'An original start date before 1977, as recorded in the register. The OARC community wiki reports that the register’s original-start field is not reliable before 1977, citing an administrative glitch by the regulator of the time. That is a community source, not yet confirmed by one from Ofcom. The date is shown exactly as held, with this limit beside it. Where such a date is called “attested-unreliable” on this site or in its reports, this is what is meant.' },
     massUpdateEpisode: { term: 'Mass-update episode', def: 'A period in which tens of thousands of records carry the same date stamp. A stamp from one largely records the episode itself – for records from before 2016, the move into the current system – rather than something that happened to that record, so we read it as record-keeping and never as a licensing event.' },
     // Three concepts the committed reports lean on, which link here (issue #965).
