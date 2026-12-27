@@ -433,7 +433,9 @@ describe('Callsign page: a status against the newest register snapshot held', { 
     const answer = root.querySelector('.cs-answer');
     expect(answer?.textContent).toMatch(/^Allocated\./);
     expect(answer?.hasAttribute('data-current')).toBe(false);
-    expect(answer?.nextElementSibling?.classList.contains('status-currency')).toBe(true);
+    // First what changes how it reads, then where it came from.
+    expect(answer?.nextElementSibling?.classList.contains('cs-caveats')).toBe(true);
+    expect(answer?.nextElementSibling?.nextElementSibling?.classList.contains('status-currency')).toBe(true);
   });
 
   it('FastAnswer_HoldingsCouldNotBeRead_SaysTheCurrencyWasNotCheckedAndIsNotShownAsCurrent', () => {
@@ -451,7 +453,7 @@ describe('Callsign page: a status against the newest register snapshot held', { 
     // sentence, its name one tap away.
     expect(readingText(root.querySelector('.status-currency'))).toContain('Status as recorded in Ofcom open data 20 Sep 2016.');
     expect(root.querySelector('.status-currency .fileref-name')?.textContent).toBe('Amateur callsign database, 20 September 2016');
-    expect(head).toContain('Not in the newest register snapshot held, dated 2026-09-22.');
+    expect(head).toContain('Not in the newest register list we hold, dated 22 September 2026.');
     expect(head).toContain('This is the last status recorded for it in a register snapshot held, not a reading of the register today.');
     expect(head).toContain('Absence from one publication is never evidence about the register.');
     for (const word of ['lapsed', 'no longer', 'expired', 'cancelled', 'revoked', 'this mirror holds']) expect(head.toLowerCase()).not.toContain(word);
@@ -484,7 +486,7 @@ describe('Callsign page: a status against the newest register snapshot held', { 
     const head = fastAnswer(root);
     expect(root.querySelector('.cs-answer')?.textContent).toBe('No status or licence type recorded.');
     expect(readingText(root.querySelector('.status-currency'))).toContain('Ofcom open data 20 Sep 2016 lists it with no status recorded.');
-    expect(head).toContain('Not in the newest register snapshot held, dated 2026-09-22.');
+    expect(head).toContain('Not in the newest register list we hold, dated 22 September 2026.');
     expect(head).not.toContain('Status as recorded in');
     expect(head).not.toContain('last status');
     expect(root.querySelector('.cs-answer[data-current]')).toBeNull();
@@ -499,6 +501,60 @@ describe('Callsign page: a status against the newest register snapshot held', { 
     expect(root.querySelector('.cs-answer[data-current]')).toBeNull();
   });
 
+  // What changes how the answer reads is in one box straight under it: each
+  // paragraph one thing. Routine notes stay outside the box.
+  const caveats = (root: HTMLElement): string[] => [...root.querySelectorAll('.cs-answer + .cs-caveats > p')].map((p) => p.textContent ?? '');
+
+  it('FastAnswer_CallsignInTheNewestListWithNothingUnusual_HasNoCaveatBox', () => {
+    expect(render(CURRENT, ARCHIVE, 'G3UO').querySelector('.cs-caveats')).toBeNull();
+  });
+
+  it('FastAnswer_StatusFromAnOldListAndNotInTheNewest_SaysSoInTheBoxUnderTheStatus', () => {
+    expect(caveats(render(STALE, ARCHIVE, 'G3UO'))).toEqual([
+      'Not in the newest register list we hold, dated 22 September 2026. The status above is from another file. Absence from one publication is never evidence about the register.',
+    ]);
+  });
+
+  it('FastAnswer_NotInTheNewestListAndNoStatusAnywhere_SaysSoWithoutSpeakingOfAStatusAbove', () => {
+    // A list with a blank status for it, and an availability list only: neither
+    // leaves a status above for the sentence to be about.
+    const pool = manifestOf([dataset(0, '2015-04-16', ['available-pool'], 'pool', 9000), dataset(1, '2026-09-22', ['register-snapshot'], 'r', 163342)]);
+    const said = ['Not in the newest register list we hold, dated 22 September 2026. Absence from one publication is never evidence about the register.'];
+    expect(caveats(render({ h: '-..', l: { d: 0 } }, ARCHIVE, 'G1BWQ'))).toEqual(said);
+    expect(caveats(render({ h: 'A.' }, pool, 'C'))).toEqual(said);
+  });
+
+  it('FastAnswer_WhichListIsNewestIsNotKnown_DoesNotClaimTheCallsignIsMissingFromIt', () => {
+    expect(render(STALE, ARCHIVE, 'G3UO', null).querySelector('.cs-caveats')).toBeNull();
+  });
+
+  it('FastAnswer_TwoRowsOfOneFileDisagreeOnStatus_ExplainsTheTwoStatusesUnderThem', () => {
+    // G6FMU's live shape: the answer reads "Allocated / Available". The rows
+    // differ only by a space, so each is quoted.
+    const record: CallsignRecord = { h: '.!.', l: { d: 1, s: ['O', 'A'] }, tw: [{ r: 'G6 FMU', s: 'O' }, { r: 'G6FMU', s: 'A' }] };
+    const root = render(record, ARCHIVE, 'G6FMU');
+    expect(caveats(root)).toEqual([
+      'The file this comes from lists the callsign more than once, and the rows give different statuses: “G6FMU” (Available); “G6 FMU” (Allocated). We do not say which is right.',
+    ]);
+  });
+
+  it('FastAnswer_ManyRowsWrittenTheSameWithTheSameStatus_AreCountedNotRepeated', () => {
+    // REF's live shape: a spreadsheet error code on 14 rows of one corrupt file.
+    const rows = [...Array.from({ length: 12 }, () => ({ r: '#REF!', s: 'O' })), { r: '#REF!', s: 'A' }, { r: '#REF!', s: 'A' }, { r: 'REF', s: 'A' }];
+    const root = render({ h: '.!.', l: { d: 1, s: ['O', 'A'] }, tw: rows }, ARCHIVE, 'REF');
+    expect(caveats(root)).toEqual([
+      'The file this comes from lists the callsign more than once, and the rows give different statuses: “REF” (Available); “#REF!” (Allocated, 12 rows); “#REF!” (Available, 2 rows). We do not say which is right.',
+    ]);
+  });
+
+  it('FastAnswer_TwoRowsOfOneFileThatDoNotDisagree_HaveNoCaveat', () => {
+    // One blank status, and two equal ones: listed further down, but nothing
+    // that changes how the one status above reads.
+    const blank: CallsignRecord = { h: '.!.', l: { d: 1, s: ['R'] }, tw: [{ r: '2#0MVL' }, { r: '20MVL', s: 'R' }] };
+    const equal: CallsignRecord = { h: '.!.', l: { d: 1, s: ['R'] }, tw: [{ r: '2#0MVL', s: 'R' }, { r: '20MVL', s: 'R' }] };
+    for (const record of [blank, equal]) expect(render(record, ARCHIVE, '20MVL').querySelector('.cs-caveats')).toBeNull();
+  });
+
   it('RecordFidelity_TwoRawRowsCleaningToOneKey_ShowsBothRowsVerbatim', () => {
     // 20MVL in the September 2026 register: "20MVL" Reserved, and "2#0MVL" with a
     // blank status, which cleans to the same key - one record, two raw rows.
@@ -511,7 +567,7 @@ describe('Callsign page: a status against the newest register snapshot held', { 
     const archive = manifestOf([dataset(0, '2015-04-16', ['available-pool'], 'pool', 9000), dataset(1, '2026-09-22', ['register-snapshot'], 'r', 163342)]);
     const root = render({ h: 'A.' }, archive, 'C');
     expect(root.querySelector('.cs-answer[data-current]')).toBeNull();
-    expect(root.textContent ?? '').toContain('Not in the newest register snapshot held, dated 2026-09-22.');
+    expect(root.textContent ?? '').toContain('Not in the newest register list we hold, dated 22 September 2026.');
   });
 
   it('EvidenceDialAndRail_StatusOnlyFromAnOldRegister_CallItTheLastRecordedStateNotTheCurrentOne', () => {

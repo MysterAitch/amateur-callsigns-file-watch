@@ -569,16 +569,20 @@ export const V1_COPY = {
       formatSplit: 'The written forms differ in format and status',
       statusDisagree: 'Two written forms disagree on status',
       gloss: 'The latest register snapshot lists this callsign more than once, with the rows differing on status. The record classifies the disagreement and adjudicates none of it.',
+      // The same disagreement said beside the answer, which shows both statuses.
+      caveat: 'The file this comes from lists the callsign more than once, and the rows give different statuses: {rows}. We do not say which is right.',
+      rowNoStatus: 'no status recorded',
+      rowsAlike: '{count} rows',
       // Rows cleaning to one key with no status conflict between them (one
       // blank, or both equal): listed as published, never merged silently.
       sameKeyRows: 'The register snapshot dated {vintage} has more than one row that cleans to this callsign: {rows}. Each row is shown as published.',
     },
     // The regional-rendering note: a looked-up form resolved to the register's
     // core record. {cleaned} is the typed form; {key} the stored core.
-    viaRenderingNote: '“{cleaned}” is a regional rendering; the register stores the core record {key} – the Regional Secondary Locator travels separately.',
+    viaRenderingNote: 'This is the record for {key}. You looked up {cleaned}, which is that callsign with a regional letter; the files list it without one.',
     // The same note where the typed letter is not one the table lists: the
     // record shown is still named, and the form is not called regional.
-    viaUnlistedLetterNote: 'Shown is the record for {key}, which is “{cleaned}” without its second letter. {meaning}',
+    viaUnlistedLetterNote: 'This is the record for {key}, which is {cleaned} without its second letter. {meaning}',
     // Which register snapshot a callsign's latest status row came from, and
     // whether the callsign is in the newest register snapshot held (the one the
     // site names, see StatusCurrency in callsign-sections.js). {publication} is
@@ -592,7 +596,9 @@ export const V1_COPY = {
       noStatusIn: '{publication} lists it with no status recorded.',
       noStatusInNewest: 'The newest register snapshot held, {publication}, lists it with no status recorded.',
       listedInNewest: 'Listed in the newest register snapshot held, dated {newest}.',
-      notInNewest: 'Not in the newest register snapshot held, dated {newest}.',
+      notInNewest: 'Not in the newest register list we hold, dated {newest}.',
+      // "Another", not "an older": a part list of the same date can be the source.
+      statusElsewhere: 'The status above is from another file.',
       lastHeld: 'This is the last status recorded for it in a register snapshot held, not a reading of the register today.',
       absence: 'Absence from one publication is never evidence about the register.',
       newestUnknown: 'Whether that is the newest register snapshot held could not be checked.',
