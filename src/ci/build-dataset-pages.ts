@@ -1095,9 +1095,9 @@ function distributions(key: string): {
 function distributionsSection(key: string): string[] {
   const dist = distributions(key);
   if (dist.length.length === 0 && dist.issueYear.length === 0) return [];
-  // The date column is the licence-version ORIGINAL START — the licence chain's
-  // origin (Ofcom's own Licence-View field dictionary), not the callsign's
-  // issuance (issues #915/#918). Naming it "issue year" over-reads it, because a
+  // The date column is the licence-version ORIGINAL START, which is not always
+  // the callsign's issuance (H8 in docs/hypothesis-register.md; issues
+  // #915/#918). Naming it "issue year" over-reads it, because a
   // recently-introduced series (M8/M9 from October 2025, M7 from October 2018)
   // carries pre-introduction licence history onto callsigns that did not exist
   // that early, so the caption and the chart title stay licence-scoped.

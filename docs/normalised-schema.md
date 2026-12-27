@@ -198,18 +198,19 @@ verbatim from raw.
 | `created_date` | ISO-ordered; populated by the 2025 variants only |
 | `last_modified_date` | ISO-ordered; populated by the 2023 and 2025 variants |
 | `licence_version_last_modified_date` | ISO-ordered; populated by the 2026 variant only |
-| `licence_version_original_start_date` | ISO-ordered; populated by the 2026 variant only. **Observed to track the call sign's original issuance, apparently retained across re-issue** — not the current licence's start (see the note below) |
+| `licence_version_original_start_date` | ISO-ordered; populated by the 2026 variant only. **The start of a licence, and not always the day the call sign was issued** (see the note below) |
 
-- **`licence_version_original_start_date` semantics (observed, not verified)**:
-  it appears to record the *call sign's* original issuance, retained through
-  re-issue, rather than the current holder's licence start. Evidence: 25 call
-  signs listed as *available* in a 2013 FOI disclosure carry a 2026
-  original-start-date predating that availability (some to the 1990s) — which
-  is consistent with a call sign that was issued, lapsed to available, and was
-  later re-issued while keeping its first-ever date. A plausible innocent
-  lifecycle (original holder's licence ended, five-year rest elapsed, the call
-  sign was later explicitly requested by a new holder) fits the same evidence,
-  so this is a declared observation to probe further, not an established fact.
+- **`licence_version_original_start_date` semantics**: Ofcom said of one list,
+  in a letter of 22 December 2017, that the original start date is the start
+  date of the licence. We read it the same way here, and as a date that is kept
+  when the licence is revised; that it is kept is our reading, not Ofcom's. An
+  earlier version of this note read it as the *call
+  sign's* original issuance. That does not hold for every row: some `M7`, `M8`,
+  and `M9` call signs carry dates from before their series existed. The evidence
+  and what is still unknown are in [H8](hypothesis-register.md). One observation
+  behind the earlier reading stands: 25 call signs listed as *available* in a
+  2013 FOI disclosure carry a 2026 original-start-date from before that
+  availability (some from the 1990s).
 - **Union columns**: the header is identical for every entry; a column the
   entry's raw variant doesn't carry is empty on every row. `headerVariant` in
   meta says which columns are real for that entry — distinguishing
