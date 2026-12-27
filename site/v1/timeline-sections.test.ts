@@ -358,7 +358,7 @@ describe('v1 timeline — readout content', { tags: ['unit'] }, () => {
   });
 
   it('Readout_ForAYearWithAReservationStillToEnd_CountsTheCallsignAndGivesBothTests', () => {
-    // The end date alone is not the test: the file giving it must be out by then.
+    // The end date alone is not the test: the file giving it must be dated by then.
     expect(norm(readoutHost(makeData(), 1).textContent)).toContain('1 callsign has a reservation end date on or after the last day of 2019, in a file from no later than that day.');
   });
 

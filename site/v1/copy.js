@@ -770,7 +770,7 @@ export const V1_COPY = {
       'cancellation-sparsity': { label: 'few files give cancellation dates', gloss: 'a licence with no cancellation date here may still have been cancelled.' },
       'reserved-cohort-ambiguity': { label: 'a reservation’s end date can mean different things', gloss: 'beside a callsign shown as reserved, it looks like a planned end. Beside one shown as available, it is most often in the past, and may be the day a reservation ended, but some are years ahead. The figures use only the date, and take no status from it.' },
       'window-restated': { label: 'more than one reservation end date', gloss: 'the files give more than one reservation end date for this callsign. Few callsigns have this, and it can be ordinary record-keeping. Every date is shown.' },
-      'mass-episode-window': { label: 'from a period when tens of thousands of records were changed', gloss: 'a date from such a period largely records one change to the whole system, not something that happened to this record.' },
+      'mass-episode-window': { label: 'from a period when tens of thousands of records were created or changed', gloss: 'a date from such a period largely records one change to the whole system, not something that happened to this record.' },
       'month-precision-vintage': { label: 'some files are dated only to a month', gloss: 'we know the month such a file is from, but not the day. Where the day would matter, we count the file from the end of its month.' },
       'vintages-disagree': { label: 'the files disagree', gloss: 'they give different dates for the same thing, such as a callsign’s earliest start. Every date is shown, and none is taken as the right one.' },
     },
@@ -818,7 +818,7 @@ export const V1_COPY = {
       // Two different reasons. The parser reads no prefix series from a
       // visitor's form. It does read one, GB, from a special event's, but no
       // file held gives any GB callsign a start or a cancellation date.
-      explainerUnparsedSeries: 'A visitor’s M/… form has no series that we can read from it. Special event callsigns (GB…) have no licence start or cancellation date in these files. Neither has a place on this calendar, but each still has its own page.',
+      explainerUnparsedSeries: 'A visitor’s M/… form has no series that we can read from it. Special event callsigns (GB…) have no licence start or cancellation date in these files. Neither has a place on this calendar, but each still has its own page. A few entries that we cannot read as a callsign are left out too.',
       // The reports (reports/state-at-t.md, reports/event-time-coherency.md)
       // are not a v1 surface, so they are named here rather than linked.
       explainerFurtherWorking: 'The full working is in the project’s reports, not on this page: how a start is read from the dates, and where the files give different ones.',
@@ -926,7 +926,7 @@ export const V1_COPY = {
       explainerLabel: 'How to read this page',
       explainerLead: 'Every figure is worked out from the dates in the files held here, and the figures for a chosen year name the files that its dates come from. The date of a file is kept apart from the dates in it. What to bear in mind:',
       explainerCarriedHistory: 'Carried licence history – an original start date is not always the day the callsign was issued. A letter of 22 December 2017 from Ofcom says of one list of re-issued callsigns that it is the start date of the licence each was re-issued under. We hold an opening month for three series – M7 from October 2018, M8 and M9 from October 2025 – and each has some callsigns with a date before it. Other series may have them too. The counts of callsigns with a licence start include them.',
-      explainerUnparsedSeries: 'A visitor’s M/… form has no series that we can read from it. Special event callsigns (GB…) have no licence start or cancellation date in these files. Neither has a place in the figures by series, but each still has its own page.',
+      explainerUnparsedSeries: 'A visitor’s M/… form has no series that we can read from it. Special event callsigns (GB…) have no licence start or cancellation date in these files. Neither has a place in the figures by series, but each still has its own page. A few entries that we cannot read as a callsign are left out too.',
       explainerFurtherWorking: 'The full working is in the project’s reports, not on this page: how a start is read from the dates, and where the files give different ones.',
       empty: 'No entries. The files held here give no dated licensing events to place on a timeline – a statement about these holdings, not about history.',
       loadError: 'Could not load the timeline data. The framing and reading notes above are the complete record; the on-this-day calendar offers the same event time by calendar day.',
