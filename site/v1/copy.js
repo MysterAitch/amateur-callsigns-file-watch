@@ -352,7 +352,7 @@ export const V1_COPY = {
       visitor: 'This has the form of a visitor’s callsign: a UK prefix, a slash, and then a home callsign, here {home}.',
       // Where the part after the slash was noted as not looking like a
       // callsign: it is quoted, and not called one.
-      visitorUnusual: 'This has the form of a visitor’s callsign: a UK prefix and a slash. What follows the slash here is {rest}.',
+      visitorUnusual: 'This has the form of a visitor’s callsign: a UK prefix and a slash. What follows the slash here is {rest}, which does not have the shape of a callsign.',
       lookUp: 'Look up {base}',
       slashesLink: 'Operating away or abroad',
     },
@@ -362,6 +362,13 @@ export const V1_COPY = {
       listed: 'Our table of prefixes lists {series} as {level} series, {status}. That is about the series, not about {key}.',
       levels: { Foundation: 'a Foundation', Intermediate: 'an Intermediate', Full: 'a Full' },
       statuses: { 'currently-issuing': 'currently issuing', 'formerly-issued': 'formerly issued' },
+    },
+    // Beside the answer, where something noted changes how it reads. A thing
+    // to look at and not a finding: neither side is said to be the wrong one.
+    answerCaveats: {
+      classDiffers: 'The licence recorded differs from the class of the series: our table of prefixes lists {series} as {level} series. We draw no conclusion from the difference: its cause is not known, and the table is our own reading.',
+      // Where the table of prefixes is not to hand to name the class.
+      classDiffersUnnamed: 'The licence recorded differs from the class this callsign’s series implies. We draw no conclusion from the difference: its cause is not known.',
     },
     // What was noted about one of a callsign's own parts, said under the
     // diagram beside the part's characters and nowhere else on the page.

@@ -135,6 +135,7 @@ const link = (href, label, cls = null) => {
  * @property {FileListing | null} [files]  which held files list the callsign
  * @property {string | null} [filesProblem]  why that listing could not be built, when it could not
  * @property {NotedThing[]} [noted]  what was noted about the record when its rows were read, in the order recorded, less what is said on the parts (notesOnParts)
+ * @property {string[]} [answerCaveats]  what was noted that changes how the answer reads, said beside it
  * @property {string | null} [seriesNote]  that the table of prefixes does not list this callsign's series, where that was noted
  * @property {FormNote[]} [formNotes]  what kind of thing this is, where the page can tell: on a miss, from the typed text; on a held record, only for a visitor's callsign
  * @property {{ series: string, level: string, status: string } | null} [typedSeries]  on a miss, what the table of prefixes says of the typed callsign's series, when it lists it
@@ -647,7 +648,19 @@ export function buildCallsignModel(deps) {
   const latest = deps.latestSummary(record, manifest);
   const currency = statusCurrency(record, registerIndices, deps.newestRegister ?? null, latest === null ? null : latest.dataset);
   const seen = deps.seenSummary(record, manifest);
-  const onParts = notesOnParts(anatomyOf(key, record.a ?? {}, deps.anatomyFigureParts, manifest.regionalLetters, manifest.temporaryLetters), record.f ?? [], record.a?.pre ?? '');
+  // Two things noted are said where the page already speaks of their
+  // subject: a licence that differs from its series' class, beside the
+  // answer that names the licence; and a visitor's home part that does not
+  // look like a callsign, where the form is described (visitorNotesFor).
+  const ownSeries = record.a?.pre ?? '';
+  const flags = record.f ?? [];
+  const ac = V1_COPY.callsign.answerCaveats;
+  const listedSeries = manifest.prefixSeries !== undefined && Object.hasOwn(manifest.prefixSeries, ownSeries) ? manifest.prefixSeries[ownSeries] : null;
+  const seriesLevels = V1_COPY.callsign.series.levels;
+  const level = listedSeries !== null && Object.hasOwn(seriesLevels, listedSeries.level) ? seriesLevels[/** @type {keyof typeof seriesLevels} */ (listedSeries.level)] : null;
+  const answerCaveats = !flags.includes('class-product-mismatch') ? [] : [level === null ? ac.classDiffersUnnamed : fillTemplate(ac.classDiffers, { series: ownSeries, level })];
+  const saidOfForm = visitorHomeCallsign(record)?.unusual === true;
+  const onParts = notesOnParts(anatomyOf(key, record.a ?? {}, deps.anatomyFigureParts, manifest.regionalLetters, manifest.temporaryLetters), flags.filter((flag) => flag !== 'class-product-mismatch' && !(saidOfForm && flag === 'malformed-home-callsign')), ownSeries);
   const anatomy = onParts.anatomy;
 
   // Sightings (assertion axis): every dataset where the history string marks a
@@ -766,7 +779,7 @@ export function buildCallsignModel(deps) {
     filesProblem = err instanceof Error ? err.message : String(err);
   }
 
-  return { key, cleaned: res.cleaned, found: true, viaRendering, formNotes: visitorNotesFor(record, deps.prefixHolder ?? null), latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem, noted: notedThings(onParts.rest, deps.flagNotes, deps.segmentsText), seriesNote: onParts.seriesNote, typedLetter };
+  return { key, cleaned: res.cleaned, found: true, viaRendering, formNotes: visitorNotesFor(record, deps.prefixHolder ?? null), latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem, noted: notedThings(onParts.rest, deps.flagNotes, deps.segmentsText), seriesNote: onParts.seriesNote, answerCaveats, typedLetter };
 }
 
 /**
@@ -1567,6 +1580,7 @@ function mountFastAnswer(host, model) {
   head.appendChild(answer);
   const currency = currencyNote(model);
   if (currency !== null) head.appendChild(currency);
+  for (const caveat of model.answerCaveats ?? []) head.appendChild(el('p', { class: 'note cs-answer-caveat' }, caveat));
   // What was done to the typed text comes after the answer, not between the
   // callsign and it.
   if (inputNote !== null) head.appendChild(inputNote);

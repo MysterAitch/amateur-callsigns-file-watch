@@ -187,6 +187,9 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
   const WITHHELD_START_LATER = (suffix: string) => `${suffix} is on our list of suffixes Ofcom has withheld from new licences. The start date recorded for this licence is later than the earliest date we have seen ${suffix} withheld. We draw no conclusion from that: the date is the start of a licence, which need not be when this callsign was issued.`;
   const WITHHELD = (suffix: string) => `${suffix} is on our list of suffixes Ofcom has withheld from new licences. That is about new issues, not about a callsign already held.`;
   const LENGTH = (suffix: string, count: number) => `${suffix} has ${count} ${count === 1 ? 'character' : 'characters'}, outside the usual two or three.`;
+  // What is said beside the answer about how to read it.
+  const answerCaveats = () => [...document.querySelectorAll('[data-section="fast-answer"] p.cs-answer-caveat')].map((p) => p.textContent ?? '');
+  const CLASS_DIFFERS = (series: string, level: string) => `The licence recorded differs from the class of the series: our table of prefixes lists ${series} as ${level} series. We draw no conclusion from the difference: its cause is not known, and the table is our own reading.`;
   const SERIES_UNLISTED = (series: string) => `Our table of prefixes does not list ${series}, so no licence class is read from it.`;
 
   it('CallsignPage_ForAWellFormedCallsignWithNoRecord_StillShowsItsPartsAndSaysTheyAreReadFromTheTextAlone', async () => {
@@ -547,11 +550,12 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
       requested.length = 0;
       await openPage(query);
       expect(formItems(), query).toEqual([{
-        text: `This has the form of a visitor’s callsign: a UK prefix and a slash. What follows the slash here is ${rest}.`,
+        text: `This has the form of a visitor’s callsign: a UK prefix and a slash. What follows the slash here is ${rest}, which does not have the shape of a callsign.`,
         links: ['Operating away or abroad -> anatomy.html#slashes'],
       }]);
       expect(requested.some((p) => p.endsWith('/itu-series.json')), query).toBe(false);
-      expect(notedItems().map((i) => i.label), query).toContain('A visitor entry whose home callsign looks unusual');
+      // Said once, where the form is described, and not again in a list.
+      expect(noted(), query).toBeNull();
     }
   });
 
@@ -784,15 +788,36 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
 
   it('CallsignPage_ForARecordWithTwoThingsNoted_NamesEachInPlainWordsAsADiscrepancyNotAVerdict', async () => {
     await openPage('?c=G3UX');
-    const items = notedItems();
-    // The one about the record stays in the list; the one about the suffix is
-    // said of the suffix, under the diagram, and is not said twice.
-    expect(items.map((i) => i.label)).toEqual(['Licence class from the callsign differs from the product column']);
-    expect(items[0].text).toContain('We draw no conclusion');
+    // The one about the licence is said beside the answer, which names the
+    // licence; the one about the suffix is said of the suffix, under the
+    // diagram. Neither is said twice, and no list is left.
+    expect(answerCaveats()).toEqual([CLASS_DIFFERS('G3', 'a Full')]);
+    expect(answerCaveats()[0]).toContain('We draw no conclusion');
     expect(partNotes()).toEqual([`UX: ${WITHHELD('UX')}`]);
+    expect(noted()).toBeNull();
     // The flag's own token is for the data, not the reader.
-    expect(noted()?.textContent).not.toContain('class-product-mismatch');
-    expect(anatomy()?.textContent).not.toContain('forbidden-suffix');
+    const said = document.querySelector('#main')?.textContent ?? '';
+    expect(said).not.toContain('class-product-mismatch');
+    expect(said).not.toContain('forbidden-suffix');
+  });
+
+  it('CallsignPage_ForALicenceThatDiffersFromItsSeriesWhenTheTableOfPrefixesIsAbsent_StillSaysSoWithoutNamingAClass', async () => {
+    const manifest = DATA['callsign/data/datasets.json'] as Record<string, unknown>;
+    const kept = { prefixSeries: manifest.prefixSeries };
+    delete manifest.prefixSeries;
+    try {
+      await openPage('?c=G3UX');
+      expect(answerCaveats()).toEqual(['The licence recorded differs from the class this callsign’s series implies. We draw no conclusion from the difference: its cause is not known.']);
+    } finally {
+      Object.assign(manifest, kept);
+    }
+  });
+
+  it('CallsignPage_ForARecordWithNoSuchDifferenceNoted_SaysNothingBesideTheAnswer', async () => {
+    for (const query of ['?c=G3UO', '?c=M7TEE', '?c=G3UZ']) {
+      await openPage(query);
+      expect(answerCaveats(), query).toEqual([]);
+    }
   });
 
   it('CallsignPage_ForARecordHeldWithALetterUsedForATime_SaysOnceWhatTheLetterIsAndNeverCallsItUnknown', async () => {
@@ -828,7 +853,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
   });
 
   it('CallsignPage_ThingsNoted_ComeStraightAfterTheAnswerAndLeadNowhereOffThisSite', async () => {
-    await openPage('?c=G3UX');
+    await openPage('?c=G3UY');
     expect(noted()?.previousElementSibling?.getAttribute('data-section')).toBe('fast-answer');
     // The wording is shared with the previous site, whose notes link to its
     // own pages; here the words are kept and the links are not.
@@ -866,7 +891,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
   });
 
   it('CallsignPage_ForAHeldCallsignWithSomethingNoted_KeepsTheLeadAboutTheFiles', async () => {
-    await openPage('?c=G3UX');
+    await openPage('?c=G3UY');
     expect(noted()?.textContent).toContain(FILES_LEAD);
     expect(noted()?.textContent).not.toContain(MISS_LEAD);
   });
