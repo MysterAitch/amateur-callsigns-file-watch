@@ -262,6 +262,16 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
     expect((record.m ?? []).length).toBeGreaterThan(0);
   });
 
+  it('Lookup_RowWithAStatusBesideOneWithNone_IsMarkedAsNotGivingTheSameStatus', () => {
+    // The register of 11 November 2025 lists 20MVL as Reserved and, in another
+    // spelling, with no status. Showing "Reserved" alone would drop the blank row.
+    const record = findRecord('20MVL');
+    const index = manifest.datasets.findIndex((d) => d.key === 'open-data--2025-11-11');
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(record?.h[index]).toBe('!');
+    expect(record?.m ?? []).toContain(index);
+  });
+
   it('Lookup_StrippedCollisionTwin_CarriesTheLatestSnapshotConflictBreakdown', () => {
     // The twin breakdown (issue #633) records the latest register snapshot's
     // per-variant rows so the page can annotate the conflict: the abnormal
