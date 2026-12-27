@@ -125,13 +125,34 @@ describe('v1 copy — claims bar (JS)', { tags: ['unit'] }, () => {
     expect(V1_COPY.glossary.visitorPrefix.def).toContain('reciprocal');
   });
 
-  it('HistoryExplainers_CarriedLicenceHistoryBackground_CitesItsSourceOnBothPages', () => {
-    // Content parity with v0 (src/ci/build-on-this-day.ts, build-timeline.ts):
-    // the carried-licence-history background must cite the Ofcom field
-    // dictionary and FOI disclosure, never assert the reading unsourced.
+  it('OriginalStartDate_WhereverTheSiteExplainsIt_CitesTheLetterThatExplainsItAndNotAListOfHeadings', () => {
+    // Ofcom explained the date once in the files held here, in a letter of
+    // 22 December 2017. The site once cited a "field dictionary" that "defines"
+    // it: that sheet is a list of column headings, with no meanings.
+    const all = JSON.stringify(V1_COPY);
+    expect(all).not.toMatch(/dictionary/i);
+    expect(all).not.toMatch(/Ofcom[^.]*\bdefines\b/);
+    for (const text of [
+      V1_COPY.callsign.dial.originSemantic.interpretation,
+      V1_COPY.history.onThisDay.explainerCarriedHistory,
+      V1_COPY.history.timeline.explainerCarriedHistory,
+    ]) {
+      expect(text).toContain('letter of 22 December 2017');
+      expect(text).toContain('not always the day the callsign was issued');
+    }
+    // The quotation is Ofcom's; that the date is kept on revision is not.
+    const text = V1_COPY.callsign.dial.originSemantic.interpretation;
+    expect(text).toContain('“refers to the start date of the licence under which the call sign was re-issued”');
+    expect(text).toContain('That it is kept is our reading, not Ofcom’s');
+  });
+
+  it('OnThisDayEntry_ForAStartBeforeItsSeries_GivesTheCarriedLicenceAsAReading', () => {
+    expect(V1_COPY.history.onThisDay.carriedHistory).toContain('so it is not the day this callsign was issued');
+    expect(V1_COPY.history.onThisDay.carriedHistory).toContain('We read it as');
+  });
+
+  it('HistoryExplainers_CarriedLicenceHistoryBackground_NamesTheNewerSeriesOnBothPages', () => {
     for (const page of [V1_COPY.history.onThisDay, V1_COPY.history.timeline]) {
-      expect(page.explainerCarriedHistory).toContain('Licence-View field dictionary');
-      expect(page.explainerCarriedHistory).toContain('FOI');
       expect(page.explainerCarriedHistory).toContain('October 2018');
       expect(page.explainerCarriedHistory).toContain('October 2025');
     }

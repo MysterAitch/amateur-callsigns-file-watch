@@ -259,7 +259,7 @@ export function seriesMilestones(prefixRows: readonly PrefixIntroRow[]): Holding
 // widening the headline into a two-year span the record does not describe. The
 // pre-2016 platform is INFERRED to be Siebel: the archive's curatorial notes and
 // source register associate it (the wdtk-174341 significance note, the 2014/15
-// Licence-View field dictionary), but the verbatim held FOI correspondence does
+// database column headings), but the verbatim held FOI correspondence does
 // not name it — so the wording flags it as inferred rather than asserting it.
 // A point milestone (not a range), positioned at the evidenced change year.
 export const SYSTEM_MIGRATION_MILESTONE: HoldingMilestone = {

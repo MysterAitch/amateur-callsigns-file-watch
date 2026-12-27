@@ -201,13 +201,9 @@ describe('v1 on-this-day — calendar render', { tags: ['unit'] }, () => {
     expect(surface.querySelector('.hx-caveats')).toBeNull();
   });
 
-  it('Explainer_Always_CarriesTheCarriedLicenceHistoryBackgroundWithItsSourcing', () => {
-    // Content parity with v0 (src/ci/build-on-this-day.ts): the carried-licence-
-    // history background bullet, with its evidentiary sourcing, must not be
-    // silently dropped from the v1 explainer.
+  it('Explainer_Always_SaysADateCanPredateASeriesAndCitesOfcomsLetter', () => {
     const text = norm(serveStatic(makeData()).querySelector('#reading-these-dates')?.textContent);
-    expect(text).toContain('Licence-View field dictionary');
-    expect(text).toContain('FOI');
+    expect(text).toContain('letter of 22 December 2017');
     expect(text).toContain('October 2018');
     expect(text).toContain('October 2025');
   });

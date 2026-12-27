@@ -1693,7 +1693,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     // section says it once beneath the table - and only where a start date is shown.
     const withStart = document.createElement('div');
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(withStart, cm({ dial: { hasEvents: true, events: [{ day: '2018-10-18', label: 'licence original start — the earliest surviving in the asserting vintage', kindId: 'licence-original-start', state: false, assertedBy: [] }] } }));
-    expect(whats(withStart)).toEqual(['Licence first started']);
+    expect(whats(withStart)).toEqual(['Original start date (licence)']);
     expect(withStart.querySelector('.dates-caveat')?.textContent).toContain('earliest');
     const without = document.createElement('div');
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(without, cm({ dial: { hasEvents: true, events: [{ day: '2018-10-18', label: 'licence issued', kindId: 'licence-issued', state: false, assertedBy: [] }] } }));
@@ -2252,7 +2252,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
       },
     });
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, model);
-    expect(whats(root)).toEqual(['Licence issued', 'Licence first started', 'This version of the licence started']);
+    expect(whats(root)).toEqual(['Licence issued', 'Original start date (licence)', 'Original start date (licence version)']);
     expect(whens(root)).toEqual(['18 October 2018']);
     // One day with three things under it says they fall together; no sentence
     // repeats it. What the field means stays one click away.
@@ -3127,10 +3127,7 @@ describe('v1 dial/rail round-2 collision treatments (ui, issue #921)', { tags: [
     expect(nudge?.querySelector('.nudge-cta')?.getAttribute('href')).toBe('#record-disagreements');
   });
 
-  it('EventTimeline_OriginSemanticRow_CarriesTheSourcedOriginalStartInterpretation', () => {
-    // The origin narrative carries the held, cited interpretation of the
-    // original-start field (item 5), hedged where the reading is not confirmed
-    // for every record.
+  it('EventTimeline_WhenTheStartDatesFallTogether_OffersOurReadingOfTheDateAndWhatItRestsOn', () => {
     const root = document.createElement('div');
     const asserted = [{ title: 'Ofcom register snapshot', href: '#', vintage: '2026-06-23', nrows: 1 }];
     const dial = {
@@ -3143,9 +3140,9 @@ describe('v1 dial/rail round-2 collision treatments (ui, issue #921)', { tags: [
     };
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, cm({ dial }));
     const originRow = root.querySelector('.surface');
-    expect(originRow?.querySelector('details.origin-note summary')?.textContent).toBe('What “Licence first started” means');
-    expect(originRow?.textContent).toContain('Licence-View field dictionary');
-    expect(originRow?.textContent).toContain('not confirmed');
+    expect(originRow?.querySelector('details.origin-note summary')?.textContent).toBe('What “original start date” means');
+    expect(originRow?.textContent).toContain('letter of 22 December 2017');
+    expect(originRow?.textContent).toContain('our reading, not Ofcom’s');
   });
 });
 

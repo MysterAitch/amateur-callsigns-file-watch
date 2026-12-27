@@ -383,37 +383,44 @@ convention.
 
 ## H8 — `licence_version_original_start_date` dates the callsign's issuance
 
-**Status: `refuted`** &nbsp;·&nbsp; epistemics: **[confirmed]**
+**Status: `refuted`** &nbsp;·&nbsp; epistemics: **[derived]**
 
 The intuitive reading of the `licence_version_original_start_date` column: that
-it dates when the callsign was issued. **Refuted against a named regulator
-source.** Ofcom's own Licence-View field dictionary (its 2014/15 FOI disclosure
-of the pre-Salesforce system's views,
-`archive/foi/wdtk-238892--out-of-sequence-callsigns/normalised--sheet-2-database-fields.csv`)
-defines "Original Start Date" as a **Licence-view** field sitting beside
-`Revision` and a *separate* current `Start Date` — i.e. the licence has
-revisions, `Start Date` is the current revision's, and `Original Start Date` is
-the licence chain's first-ever start, surviving revisions. It is the licence
-CHAIN's origin, not the callsign's issuance.
+it dates when the callsign was issued. **Refuted by the register itself**
+(#915, 2026-06-23 register): 1,528 `M8`/`M9` callsigns (both series introduced
+October 2025) and 16 `M7` callsigns (introduced October 2018) have
+original-start dates from before the first day of that month, **none of which
+appear in any pre-introduction publication**. The opening months are in
+[`reference-data/prefix-formats.csv`](../reference-data/prefix-formats.csv). A
+callsign cannot have been issued before its series existed, so for these the
+date is not the callsign's own issue date.
 
-The register bears this out at scale (#915, 2026-06-23 register): ~1,430 `M8`/`M9`
-callsigns (both series introduced October 2025) and 14 `M7` callsigns (introduced
-October 2018) carry pre-introduction original-start dates, **none of which appear
-in any pre-introduction publication**. A callsign cannot have been on the air
-before its series existed, so the date is the holder's inherited licence chain,
-not the callsign's own issue date. Every consumer of the column was audited under
+**What the date is instead.** Ofcom has explained it once in the files held
+here, in the letter of 22 December 2017 that came with a list of re-issued
+callsigns (`archive/foi/ofcom-498903--reissued-callsigns-since-2010/`): it
+"refers to the start date of the licence under which the call sign was
+re-issued". That list's dates are the full lists' dates: of the 108 of its
+callsigns dated in the January 2021 list, all 108 have the same day.
+
+**That the date is kept when a licence is revised is our reading, not Ofcom's.**
+The support is a list of column headings from Ofcom's licensing database,
+disclosed in January 2015
+(`archive/foi/wdtk-238892--out-of-sequence-callsigns/normalised--sheet-2-database-fields.csv`):
+under "Licence View" it has `Original Start Date` beside `Revision` and a
+*separate* `Start Date`. The sheet has a view and a field name, and no meanings;
+Ofcom's letter calls it "the column headings". Every consumer of the column was audited under
 this reading (#918): the on-this-day superlatives, the survival-cohort curves and
 the sequence-analytics order/rate figures now carry the licence-chain-vs-callsign
 scope explicitly.
 
 **What remains undeterminable** (the recorded ask-Ofcom question, #915): whether
-Salesforce's `Licence_Version.Original_start_date` faithfully preserves the Siebel
-semantics across migration, and why the paired `2#0`/`2#1` records' values are
-systematically blanked (682/687). The licence-chain-origin *reading* is confirmed;
-the residual migration/blanking questions are a separate open item.
+the date is kept when a licence is revised; whether Salesforce's
+`Licence_Version.Original_start_date` carries the same meaning as the earlier
+system's field; and why the paired `2#0`/`2#1` records' values are
+systematically blanked (682/687).
 
-**Evidence (cited, held + re-runnable):** the Ofcom field dictionary above (held,
-Ofcom FOI tier); the full-population analysis on
+**Evidence (cited, held + re-runnable):** the letter and the column headings
+above (held, Ofcom FOI tier); the full-population analysis on
 [#915](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues/915)
 (re-runnable against the archived `normalised.csv` snapshots); the consumer
 annotations committed in
@@ -430,6 +437,13 @@ annotations committed in
   callsign issuance; ~1,430 `M8`/`M9` + 14 `M7` carried pre-introduction origins
   absent from every pre-introduction publication corroborate. Residual migration/
   blanking semantics remain the ask-Ofcom question. Source: #915, #918.
+- 2026-12-27 — still `refuted`; the basis is corrected, and the epistemics tag is
+  now `[derived]`. The entry had said that Ofcom's "field dictionary" *defines*
+  the date as the licence chain's first start. The held sheet lists column
+  headings and gives no meanings. The refutation rests on the `M7`/`M8`/`M9`
+  dates. The letter of 2017 is added as Ofcom's own explanation. The counts were
+  ~1,430 and 14, taken with a cut-off of 1 January; they now count every date
+  before the month the series opened.
 
 ---
 

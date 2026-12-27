@@ -105,13 +105,9 @@ describe('v1 copy — claims bar (TS)', { tags: ['unit'] }, () => {
     expect(V1_COPY.chip.template.toLowerCase()).not.toContain('current');
   });
 
-  it('HistoryExplainers_CarriedLicenceHistoryBackground_CitesItsSourceOnBothPages', () => {
-    // Content parity with v0 (src/ci/build-on-this-day.ts, build-timeline.ts):
-    // the carried-licence-history background must cite the Ofcom field
-    // dictionary and FOI disclosure, never assert the reading unsourced.
+  it('HistoryExplainers_CarriedLicenceHistoryBackground_CitesOfcomsLetterOnBothPages', () => {
     for (const page of [V1_COPY.history.onThisDay, V1_COPY.history.timeline]) {
-      expect(page.explainerCarriedHistory).toContain('Licence-View field dictionary');
-      expect(page.explainerCarriedHistory).toContain('FOI');
+      expect(page.explainerCarriedHistory).toContain('letter of 22 December 2017');
       expect(page.explainerCarriedHistory).toContain('October 2018');
       expect(page.explainerCarriedHistory).toContain('October 2025');
     }

@@ -1314,7 +1314,7 @@ function renderCompareChart(main, others, lastYear, firstYear) {
   if (axis !== null) wrap.appendChild(axis);
   fig.appendChild(wrap);
   fig.appendChild(legend);
-  // "Licence first started" says more than the date can bear on its own, so its
+  // "Original start date" says more than the date can bear on its own, so its
   // limit is in view beside it, in the words a callsign's page uses.
   fig.appendChild(el('p', { class: 'note hx-limit' }, V1_COPY.callsign.dates.startCaveat));
   const sum = (/** @type {Array<[string, number]>} */ s) => s.reduce((total, [, n]) => total + n, 0);

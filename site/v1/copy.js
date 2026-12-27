@@ -275,8 +275,10 @@ export const V1_COPY = {
       // The timeline takes its names for these dates, and startCaveat, from here.
       kinds: {
         'licence-issued': 'Licence issued',
-        'licence-original-start': 'Licence first started',
-        'licence-version-original-start': 'This version of the licence started',
+        // Both keep the files' own words, "original start date". A plainer name
+        // says more than Ofcom has: see originSemantic below.
+        'licence-original-start': 'Original start date (licence)',
+        'licence-version-original-start': 'Original start date (licence version)',
         'licence-cancelled': 'Licence cancelled',
         'reserved-until': 'Reserved until',
       },
@@ -506,12 +508,12 @@ export const V1_COPY = {
       // (issued, original start, version start) and no held file disagrees
       // (issue #921).
       originSemantic: {
-        // An attested interpretation of the original-start field, carried from
-        // held research (issue #921): sourced to Ofcom's own field dictionary and
-        // hedged, since it is confirmed for the field's DEFINITION but not for
-        // every individual record. Cited, never asserted as universal fact.
-        interpretationLabel: 'What “Licence first started” means',
-        interpretation: 'Ofcom’s Licence-View field dictionary, disclosed under FOI (2014/15), defines the original start date as the first ever start of the licence, kept when the licence is revised, and not the day this callsign was issued. On at least some records it is from before the callsign’s series, so there it dates earlier licence history and not this callsign. We have not confirmed that this holds for every record.',
+        // Ofcom's one explanation in the files held here, quoted from
+        // archive/foi/ofcom-498903--reissued-callsigns-since-2010, and what we
+        // add to it. The "Database Fields" sheet of January 2015 is a list of
+        // column headings with no meanings, so it is not cited as one.
+        interpretationLabel: 'What “original start date” means',
+        interpretation: 'We have found one explanation from Ofcom, in a letter of 22 December 2017 that came with a list of re-issued callsigns. It says that the date “refers to the start date of the licence under which the call sign was re-issued”. We read it the same way in the other lists, and as a date that is kept when the licence is revised. That it is kept is our reading, not Ofcom’s. It is not always the day the callsign was issued: some callsigns have one from before their series opened.',
       },
       // The current-state terminus suffix. Appended to the record's own latest
       // status value ('Allocated – current state') as the green node closing the
@@ -785,7 +787,7 @@ export const V1_COPY = {
       sourcesFold: 'Stated in {count} {publication}',
       sourcesNotes: ', with {count} {note}',
       fieldsLine: 'Date fields: {list}.',
-      carriedHistory: 'This start is earlier than the {series} series itself ({month}): it is carried licence history – the start of the holder’s licence, which a callsign issued later inherited, not the date this callsign was issued.',
+      carriedHistory: 'This start is earlier than the {series} series itself ({month}), so it is not the day this callsign was issued. We read it as the start of an earlier licence, carried over (carried licence history).',
       // The folded mechanism explainer; each caveat’s full gloss rides beside it
       // from the manifest legend, so a caveat id never renders bare. Three
       // further bullets carry always-applicable background that no caveat id
@@ -793,11 +795,9 @@ export const V1_COPY = {
       // explainerUnparsedSeries / explainerFurtherWorking below).
       explainerLabel: 'How to read these dates (earliest-surviving semantics, reissues, coverage)',
       explainerLead: 'Every entry is derived from what the archived publications assert. The caveats an entry can carry:',
-      // The carried-licence-history background, with its evidentiary sourcing:
-      // Ofcom’s own Licence-View field dictionary (disclosed under FOI,
-      // 2014/15) and the dated series introductions the carried-origin reading
-      // rests on.
-      explainerCarriedHistory: 'Carried licence history – the start dates are the licence chain’s original start, never the callsign’s own issuance date (Ofcom’s Licence-View field dictionary, disclosed under FOI, 2014/15). A recently-introduced series inherits the holder’s existing licence history – M7 from October 2018, M8 and M9 from October 2025 – so its earliest held start can predate the series’ own introduction by decades. Where it does, the entry says so: the carried origin is the interesting fact, not a flaw in the date.',
+      // What a start date here is, and why it can be from before its series
+      // opened. The reading is ours: see originSemantic above.
+      explainerCarriedHistory: 'Carried licence history – an original start date is not always the day the callsign was issued. A letter of 22 December 2017 from Ofcom says of one list that it is the start date of the licence. We hold an opening month for three series – M7 from October 2018, M8 and M9 from October 2025 – and each has some callsigns with a date before it. Other series may have them too. Where the earliest start in one of those three is such a date, the entry says so.',
       // Series the parser reads no prefix from have no slot on this calendar.
       explainerUnparsedSeries: 'Series whose callsigns the parser reads no prefix series from – visitor M/… renderings, special-event GB… forms – have no slot here; their records remain on the per-callsign page.',
       // The full inference-rule working (the earliest-surviving rules; how
@@ -814,7 +814,7 @@ export const V1_COPY = {
       // One sentence, and the only prose above the charts. It carries the one
       // limit a reader must not miss - these are counts from the lists held
       // here - and leaves the rest to the folded explanation at the foot.
-      lede: 'The licences in the Ofcom lists held here, by the year each began, with the cancellation and reservation dates those lists also state.',
+      lede: 'The original start dates in the Ofcom lists held here, by year, with the cancellation and reservation dates those lists also state.',
       // The charts, the per-year table and the readout for the record’s own
       // “as at” year are stamped into the served HTML at build time. The note
       // states what the script ADDS – never that the figures are waiting on it.
@@ -836,8 +836,8 @@ export const V1_COPY = {
       // The chart of licence starts. Its note says what the date is and what it
       // leaves out; the labels on its notable years state arithmetic the chart
       // itself shows and never a cause, which the record does not hold.
-      startsChartLabel: 'Licences by the year they began',
-      startsChartNote: 'The start date the lists from late 2025 onward state for each callsign. It is when the holder’s licence began, which can be earlier than the callsign itself, and a licence that ended before these lists were made is not in them.',
+      startsChartLabel: 'Original start dates in the lists, by year',
+      startsChartNote: 'The original start date that full lists give for a callsign: two from 2021, and those from November 2025 onward. We read it as the start of a licence, which can be before the callsign’s series opened. A callsign with no date in these lists is not counted, and one with several dates is counted once for each.',
       notableLabel: '{year}: {count}',
       notablePeak: 'the most of any year',
       notablePeakBefore: 'the most before {year}',
@@ -903,7 +903,7 @@ export const V1_COPY = {
       // rationale for the three non-caveat background bullets below.
       explainerLabel: 'How to read this page',
       explainerLead: 'Every figure is derived from what the held vintages assert, and cites the datasets and their vintages that state it – the two time axes are never merged. The caveats the figures can carry:',
-      explainerCarriedHistory: 'Carried licence history – a “starts to date” count includes callsigns whose earliest surviving start is the licence chain’s original start, never the callsign’s own issuance date (Ofcom’s Licence-View field dictionary, disclosed under FOI, 2014/15). A recently-introduced series inherits the holder’s existing licence history – M7 from October 2018, M8 and M9 from October 2025 – so some of its counted starts can predate the series’ own introduction by decades: the carried origin is the interesting fact, not a flaw in the count.',
+      explainerCarriedHistory: 'Carried licence history – an original start date is not always the day the callsign was issued. A letter of 22 December 2017 from Ofcom says of one list that it is the start date of the licence. We hold an opening month for three series – M7 from October 2018, M8 and M9 from October 2025 – and each has some callsigns with a date before it. Other series may have them too. A count of “starts to date” includes them.',
       explainerUnparsedSeries: 'Series whose callsigns the parser reads no prefix series from – visitor M/… renderings, special-event GB… forms – have no slot in these per-series figures; their records remain on the per-callsign page.',
       explainerFurtherWorking: 'The full working behind these figures – the earliest-surviving inference rules, and how cross-vintage revisions are reconciled – is carried in the project’s committed reports rather than on this page.',
       empty: 'No entries. The files held here give no dated licensing events to place on a timeline – a statement about these holdings, not about history.',
