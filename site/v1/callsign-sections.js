@@ -2242,6 +2242,16 @@ function eventTimelineMore() {
   return p;
 }
 
+// Whether any start date shown, including one the files disagree about, is
+// from before the callsign's own series opened. Compared by month, as that is
+// all the table of prefixes gives; a year alone is not enough to say.
+/** @param {CallsignModel} model @returns {boolean} */
+function startsBeforeSeries(model) {
+  const { seriesIntro } = model;
+  return seriesIntro !== null && expandDisputedEvents(model.dial.events, model.dial.disagreements)
+    .some((e) => isOriginKind(e.kindId) && /^\d{4}-\d{2}/.test(e.day) && e.day.slice(0, 7) < seriesIntro);
+}
+
 /** @param {HTMLElement} host @param {CallsignModel} model */
 function mountEventTimeline(host, model) {
   const c = V1_COPY.callsign.dates;
@@ -2253,6 +2263,21 @@ function mountEventTimeline(host, model) {
   const events = expandDisputedEvents(model.dial.events, model.dial.disagreements);
   const hasEvents = events.length > 0;
   const hasBookkeeping = model.dial.bookkeeping.length > 0;
+
+  // Whether a date shown can be taken as it stands is said before the dates:
+  // beneath them, among notes on how file dates work, it read as one of those.
+  const caveats = el('div', { class: 'callout cs-caveats' });
+  const starts = events.filter((e) => isOriginKind(e.kindId)).map((e) => e.day);
+  // A start date before 1977 is shown as held. A 1960s date in a plain table
+  // reads as settled without this.
+  if (starts.some((day) => /^\d{4}(-|$)/.test(day) && day.slice(0, 4) < '1977')) {
+    caveats.appendChild(el('p', { class: 'dates-pre1977' }, c.pre1977));
+  }
+  const { series, seriesIntro } = model;
+  if (series !== null && seriesIntro !== null && startsBeforeSeries(model)) {
+    caveats.appendChild(el('p', { class: 'dates-before-series' }, fillTemplate(c.beforeSeries, { series, month: formatSeriesIntroMonth(seriesIntro) })));
+  }
+  if (caveats.childElementCount > 0) surface.appendChild(caveats);
 
   // No dated licensing evidence. Record-keeping dates alone are not the same
   // as nothing: reading them as "no evidence" would understate the record.
@@ -2311,13 +2336,6 @@ function mountEventTimeline(host, model) {
   // is said once here, and only where a start date is shown.
   if (events.some((e) => e.kindId === 'licence-original-start' || e.kindId === 'licence-version-original-start')) {
     surface.appendChild(el('p', { class: 'note dates-caveat' }, c.startCaveat));
-  }
-
-  // A start date before 1977 is shown as held, with the limit beside it. The
-  // year-axis dial's findings were the only place this page said so, and a
-  // 1960s date in a plain table reads as settled without it.
-  if (events.some((e) => isOriginKind(e.kindId) && /^\d{4}(-|$)/.test(e.day) && e.day.slice(0, 4) < '1977')) {
-    surface.appendChild(el('p', { class: 'note dates-pre1977' }, c.pre1977));
   }
 
   // The common case where a licence's issue, original-start and version-start
@@ -2594,19 +2612,23 @@ function mountExtras(host, model) {
   // Carried-origin explainer (folded). DATA-DRIVEN: the paragraph reflects this
   // record's own origin-vs-series state — "fresh" when the licence-chain origin
   // is dated after the series, "carried" when it pre-dates it, "coincident" when
-  // origin and series fall in the same month, and "neutral" when the series
-  // introduction is not recorded, so no path is asserted.
-  const carried = el('details', { class: 'fold' });
-  carried.appendChild(el('summary', null, V1_COPY.callsign.carriedOrigin.label));
-  const cb = el('div', { class: 'b' });
-  const co = V1_COPY.callsign.carriedOrigin;
-  const para = model.carriedOrigin === 'fresh' ? co.ordinary
-    : model.carriedOrigin === 'carried' ? co.carried
-    : model.carriedOrigin === 'coincident' ? co.coincident
-    : co.neutral;
-  cb.appendChild(el('p', null, para));
-  carried.appendChild(cb);
-  host.appendChild(carried);
+  // origin and series fall in the same month. On most records the series
+  // introduction is not recorded ("neutral"): there is nothing to explain, so
+  // there is no fold. Nor where this one date reads as on or after the series
+  // and another start date is before it: the note above the dates says so, and
+  // the fold would say the opposite.
+  if (model.carriedOrigin === 'carried' || (model.carriedOrigin !== 'neutral' && !startsBeforeSeries(model))) {
+    const carried = el('details', { class: 'fold' });
+    carried.appendChild(el('summary', null, V1_COPY.callsign.carriedOrigin.label));
+    const cb = el('div', { class: 'b' });
+    const co = V1_COPY.callsign.carriedOrigin;
+    const para = model.carriedOrigin === 'fresh' ? co.ordinary
+      : model.carriedOrigin === 'carried' ? co.carried
+      : co.coincident;
+    cb.appendChild(el('p', null, para));
+    carried.appendChild(cb);
+    host.appendChild(carried);
+  }
 
   // Related views + provenance — only surfaces the v1 site itself serves.
   const prov = el('details', { class: 'fold' });

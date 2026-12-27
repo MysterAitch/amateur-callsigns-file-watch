@@ -506,6 +506,7 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .cs-caveats{max-width:48rem;overflow-wrap:anywhere}
 .cs-caveats p{margin:0}
 .cs-caveats p + p{margin-top:.6rem}
+.cs-dates .cs-caveats{margin:0 0 16px}
 @media(max-width:560px){.cshead h1{font-size:28px}.cs-answer{font-size:20px}}
 
 /* ---- event timeline ---- */
