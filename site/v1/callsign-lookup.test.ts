@@ -788,19 +788,19 @@ describe('A callsign the files write in another way', { tags: ['ui'] }, () => {
   it('CallsignPage_ForAnEntryTheFileHoldsAsADate_ShowsTheDateAndThatItWasNoted', () => {
     const record: CallsignRecord = { h: 'O..', l: { d: 0, s: ['O'] }, a: { ps: 'unparseable' }, v: ['2023-04-20'], w: ['excel-date-shape'] };
     expect(items(render(record, ARCHIVE, '2023-04-20'))).toEqual([
-      ['Written differently in the files', 'At least one file has “2023-04-20” where this page says 20230420.'],
+      ['Written differently in the files', 'We read “2023-04-20” in at least one file, where this page says 20230420.'],
       ['excel-date-shape', ''],
     ]);
   });
 
   it('CallsignPage_ForWritingWithNoNoteOfItsOwn_StillShowsHowTheFileWritesIt', () => {
     const record: CallsignRecord = { ...CURRENT_RECORD(), v: ['M/M7-TEE'] };
-    expect(items(render(record, ARCHIVE, 'M/M7TEE'))).toEqual([['Written differently in the files', 'At least one file has “M/M7-TEE” where this page says M/M7TEE.']]);
+    expect(items(render(record, ARCHIVE, 'M/M7TEE'))).toEqual([['Written differently in the files', 'We read “M/M7-TEE” in at least one file, where this page says M/M7TEE.']]);
   });
 
   it('CallsignPage_ForWritingWithCharactersThatCannotBeSeen_NamesThem', () => {
     const record: CallsignRecord = { ...CURRENT_RECORD(), v: ['M7 TEE', 'M7TEE ', 'M7TEE\u00A0'] };
-    expect(items(render(record, ARCHIVE, 'M7TEE'))[0]?.[1]).toBe('At least one file has “M7 TEE”, “M7TEE[U+0020]”, or “M7TEE[U+00A0]” where this page says M7TEE.');
+    expect(items(render(record, ARCHIVE, 'M7TEE'))[0]?.[1]).toBe('We read “M7 TEE”, “M7TEE[U+0020]”, or “M7TEE[U+00A0]” in at least one file, where this page says M7TEE.');
   });
 
   it('CallsignPage_ForACallsignEveryFileWritesTheSameWay_HasNothingNoted', () => {

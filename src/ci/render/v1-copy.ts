@@ -259,10 +259,10 @@ export const V1_COPY = {
     eventTimelineMoreTimeline: 'the timeline',
     noted: {
       label: 'Noted about this callsign',
-      lead: 'Each is something seen when the files were read, and is shown as found. None is a judgement about the callsign or its holder.',
+      lead: 'Each is something seen when the files were read. None is a judgement about the callsign or its holder.',
       leadFromText: 'Each is read from the callsign’s text and our reference tables alone. No record is held, so none says anything about a licence.',
       writtenLabel: 'Written differently in the files',
-      written: 'At least one file has {forms} where this page says {key}.',
+      written: 'We read {forms} in at least one file, where this page says {key}.',
     },
     thisForm: {
       label: 'About this form',

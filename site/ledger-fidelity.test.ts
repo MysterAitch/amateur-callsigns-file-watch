@@ -194,7 +194,7 @@ describe('fidelityOf — a spreadsheet date where a callsign belongs', { tags: [
       derived('2023-04-20', '20230420', '20230420', 'flag', 'excel-date-shape', 'parse-callsign', SRC, 1, V),
     ];
     const g = glossText(fidelityOf(claims, resolved).notes.find(n => n.id === 'excel-date-shape')?.gloss);
-    expect(g).toContain('such as 20-Apr or 2023-04-20');
+    expect(g).toContain('We may write the date in full, such as 2023-04-20, where the file shows only 20-Apr.');
     expect(g).toContain('do not correct it');
     expect(g).not.toMatch(/as published/i);
   });

@@ -519,9 +519,9 @@ export const FLAG_NOTES = {
       ' (U+FFFD) — usually the mark of a text conversion that could not carry a character across. Recorded as found; the original is kept verbatim.'],
   },
   'excel-date-shape': {
-    label: 'A date where a callsign belongs',
-    gloss: ['At least one file has a date here, such as 20-Apr or 2023-04-20, and not a ',
-      lnk('callsign', FAQ_CALLSIGN_STRUCTURE), '. A spreadsheet can turn a callsign that ends in the letters of a month into a date. Other files may show it differently. We note what the file holds and do not correct it.'],
+    label: 'The value looks like a spreadsheet date',
+    gloss: ['At least one file has a date here, and not a ',
+      lnk('callsign', FAQ_CALLSIGN_STRUCTURE), '. A spreadsheet can turn a callsign that ends in the letters of a month into a date. We may write the date in full, such as 2023-04-20, where the file shows only 20-Apr. Other files may show it differently. We note it here and do not correct it.'],
   },
   'spreadsheet-error-token': {
     label: 'A spreadsheet error code in the callsign column',
