@@ -204,14 +204,16 @@ export type StateCaveat =
   | 'month-precision-vintage'
   | 'vintages-disagree';
 
-// These glosses are READER-FACING copy: they ship in the event-shard and history
-// manifests and render verbatim on the launch surface. A gloss therefore carries
-// its own explanation and never a tracker reference or a repository path in place
-// of one — a reader who needs more is routed to a published explainer (the
-// glossary term each caveat is mapped to in the v1 copy registry), never off the
-// site. The reader-copy reference guard (src/ci/reader-copy-references.test.ts)
-// holds this for the whole vocabulary; issue traceability belongs in the comments
-// and commit history, where it costs a reader nothing.
+// These glosses are READER-FACING copy: they ship in the event-shard manifests
+// and the v0 timeline's data, and print in the reports. The v1 timeline and
+// on-this-day pages word the same caveats for themselves
+// (V1_COPY.history.caveats). A gloss therefore carries its own explanation
+// and never a tracker reference or a repository path in place of one — a
+// reader who needs more is routed to a published explainer (the glossary term
+// each caveat is mapped to in the v1 copy registry), never off the site. The
+// reader-copy reference guard (src/ci/reader-copy-references.test.ts) holds
+// this for the whole vocabulary; issue traceability belongs in the comments and
+// commit history, where it costs a reader nothing.
 export const CAVEAT_GLOSSES: ReadonlyMap<StateCaveat, string> = new Map([
   ['earliest-surviving', 'a version-scoped start date is the earliest start SURVIVING in the asserting vintage, not "the true original": rolling retention and reissues drop or replace older rows, so earlier starts may have existed and left no surviving trace'],
   ['pre-1977', 'original start dates before 1977 are attested-unreliable (OARC, citing an administrative glitch by the then regulator)'],

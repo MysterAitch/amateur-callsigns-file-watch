@@ -374,7 +374,7 @@ export function fillReadout(host, bucket, data) {
 
   fillSlot(slots, 'reservations', [fill(copy.readoutReservations, {
     count: bucket.activeReservations.toLocaleString('en-GB'),
-    subject: bucket.activeReservations === 1 ? 'window is' : 'windows are',
+    subject: bucket.activeReservations === 1 ? 'callsign has' : 'callsigns have',
     year: bucket.year,
   })]);
 
@@ -981,7 +981,7 @@ function dataTable(summaryText, columns, seriesList) {
   const table = el('table');
   const thead = el('thead');
   const htr = el('tr');
-  const th1 = el('th', null, 'year (event time)');
+  const th1 = el('th', null, V1_COPY.history.timeline.histogramTableYear);
   th1.setAttribute('scope', 'col');
   htr.appendChild(th1);
   for (const column of columns) {
@@ -1658,11 +1658,12 @@ function renderCharts(data, lastYear) {
  */
 export function renderCumulativeTable(data) {
   const details = el('details', { class: 'hx-data' });
-  details.appendChild(el('summary', null, V1_COPY.history.timeline.cumulativeTable));
+  const copy = V1_COPY.history.timeline;
+  details.appendChild(el('summary', null, copy.cumulativeTable));
   const table = el('table');
   const thead = el('thead');
   const htr = el('tr');
-  for (const [txt, cls] of [['as at year end', ''], ['starts to date', 'n'], ['active reservation windows', 'n']]) {
+  for (const [txt, cls] of [[copy.tableYear, ''], [copy.tableStarts, 'n'], [copy.tableReservations, 'n']]) {
     const th = el('th', { class: cls || null }, txt);
     th.setAttribute('scope', 'col');
     htr.appendChild(th);

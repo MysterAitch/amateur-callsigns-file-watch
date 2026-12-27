@@ -39,7 +39,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { computeOnThisDayEntries, type OnThisDayEntry } from './build-on-this-day.ts';
 import { computeTimeline, type Timeline } from './build-timeline.ts';
-import { caveatLabelOf, kindLabelOf } from './build-callsign-event-shards.ts';
+import { kindLabelOf } from './build-callsign-event-shards.ts';
 import { CAVEAT_GLOSSES, type StateCaveat } from './state-at-t.ts';
 import { foldEventTimeProjection, type EventDatasetRef, type EventTimeProjection } from './event-time-projection.ts';
 import { loadReferenceData, type ReferenceData } from '../sources/ofcom-amateur/components.ts';
@@ -78,18 +78,15 @@ export function historyDatasets(datasets: readonly EventDatasetRef[]): HistoryDa
   return datasets.map(d => ({ key: d.dataset, vintage: d.vintage, title: d.title }));
 }
 
-// A caveat legend for the ids referenced, in the authored order. Each carries
-// its full gloss (issue #861: a caveat must never ship bare); a missing gloss is
-// a hard failure rather than a bare shipped id.
+// The copy registry's words for each caveat. Total over the engine's caveats by
+// its type, so a caveat added there without words here does not compile
+// (issue #861: a caveat must never ship bare).
+const CAVEAT_WORDS: Readonly<Record<StateCaveat, { readonly label: string; readonly gloss: string }>> = V1_COPY.history.caveats;
+
+// A caveat legend for the ids referenced, in the authored order.
 export function historyCaveatLegend(ids: Iterable<StateCaveat>): HistoryCaveat[] {
   const present = new Set(ids);
-  return CAVEAT_ORDER.filter(id => present.has(id)).map((id) => {
-    const gloss = CAVEAT_GLOSSES.get(id);
-    if (gloss === undefined || gloss.trim() === '') {
-      throw new Error(`build-v1-history: caveat "${id}" has no gloss — a caveat must never ship bare`);
-    }
-    return { id, label: caveatLabelOf(id), gloss };
-  });
+  return CAVEAT_ORDER.filter(id => present.has(id)).map(id => ({ id, ...CAVEAT_WORDS[id] }));
 }
 
 // ---------------------------------------------------------------------------

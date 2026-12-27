@@ -118,7 +118,7 @@ describe('build-v1-history-static — the no-JS baseline gate', { tags: ['ui'] }
     expect(doc.querySelectorAll('details.hx-data tbody tr').length).toBeGreaterThanOrEqual(3);
     const text = norm(doc.body.textContent);
     expect(text).toContain('As at end of 2020');
-    expect(text).toContain('surviving licence-start');
+    expect(text).toContain('a licence start or issue date on or before the last day of 2020');
   });
 
   it('HistoryPages_WhenServedWithNoScript_OfferNoDeadControlAndNoPromiseOfLaterContent', () => {

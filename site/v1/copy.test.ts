@@ -5,6 +5,7 @@ import {
   V1_COPY_STRINGS,
   EVENT_TIME_GLOSS,
   ASSERTION_TIME_GLOSS,
+  collectCopyStrings,
 } from './copy.js';
 
 // The JS half of the binding claims-bar wording gate (issue #921). The owner's
@@ -169,14 +170,50 @@ describe('v1 copy — claims bar (JS)', { tags: ['unit'] }, () => {
     // not a v1 surface, so the substance is carried inline (issue #921
     // self-containment) rather than dropped.
     for (const page of [V1_COPY.history.onThisDay, V1_COPY.history.timeline]) {
-      expect(page.explainerFurtherWorking).toContain('committed reports');
+      expect(page.explainerFurtherWorking).toContain('the project’s reports');
       expect(page.explainerFurtherWorking.toLowerCase()).not.toContain('http');
       expect(page.explainerFurtherWorking).not.toContain('v0');
     }
   });
 
-  it('TimelineReadoutReservations_Wording_StatesTheBitemporalTestParenthetically', () => {
-    expect(V1_COPY.history.timeline.readoutReservations).toContain('(stated end on or after then, stating vintage proven by then)');
+  it('TimelineReadoutReservations_Wording_GivesBothTestsAndCountsCallsignsNotWindows', () => {
+    // The count takes a callsign once a year however many windows it has
+    // (computeTimeline), where the window ends on or after the year's last day
+    // and the file stating it is from no later than that day.
+    const copy = V1_COPY.history.timeline;
+    expect(copy.readoutReservations).toContain('a reservation end date on or after the last day of {year}');
+    expect(copy.readoutReservations).toContain('in a file from no later than that day');
+    for (const said of [copy.readoutReservations, copy.statReservations, copy.scrubberAnnouncement, copy.tableReservations]) {
+      expect(said).not.toContain('window');
+    }
+    expect(copy.statReservations).toContain('callsigns');
+    expect(copy.tableReservations.toLowerCase()).toContain('callsigns');
+    // Many of those callsigns are not reserved now, so each short label says
+    // it is the end DATE that is still to come, not a reservation in force.
+    for (const said of [copy.statReservations, copy.scrubberAnnouncement, copy.tableReservations]) {
+      expect(said).toContain('reservation end date still to come');
+    }
+  });
+
+  it('TimelineHistogramsNote_YearWithNoBar_IsNotSaidToShowThatSomethingOrNothingHappened', () => {
+    // An empty year shows only that no date is held for it: neither that
+    // nothing happened, nor (as this once read) that something did.
+    const note = V1_COPY.history.timeline.histogramsNote;
+    expect(note).toContain('That does not show that nothing happened in it.');
+    expect(note).not.toContain('never one in which nothing happened');
+  });
+
+  it('HistoryPages_ExplanationsAndReadout_AreFreeOfTheProjectsShorthand', () => {
+    const { onThisDay, timeline, caveats } = V1_COPY.history;
+    const said = collectCopyStrings([
+      caveats,
+      ...[onThisDay, timeline].map((page) => [page.explainerLabel, page.explainerLead, page.explainerCarriedHistory, page.explainerUnparsedSeries, page.explainerFurtherWorking, page.enhanceNote]),
+      timeline.histogramsNote, timeline.histogramBeyond, timeline.readoutStarts, timeline.readoutReservations,
+      timeline.readoutAssertedLead, timeline.readoutAssertedNone, timeline.scrubberAnnouncement,
+      timeline.tableYear, timeline.tableStarts, timeline.tableReservations,
+    ]);
+    expect(said.length).toBeGreaterThan(30);
+    for (const s of said) expect(s).not.toMatch(/vintage|attest|assert|cohort|surviving|non-observation|month-keyed|“as at”|parser|the engine|semantics|episode/i);
   });
 
   it('GlossaryRegistry_EveryCoinedTerm_HasATermAndADefinition', () => {

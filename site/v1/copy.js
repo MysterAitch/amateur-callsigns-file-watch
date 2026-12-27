@@ -757,6 +757,23 @@ export const V1_COPY = {
   // same calibration the callsign dial rests on. Record-scoped throughout, no
   // verdict words; the claims-bar test walks every string here.
   history: {
+    // The limits a date or figure on these pages can have, by caveat id: the
+    // label stands beside the figure, and the gloss explains it in the fold at
+    // the foot. The engine's own words for them (CAVEAT_GLOSSES in
+    // src/ci/state-at-t.ts) are written for the reports, in the project's
+    // shorthand. The build takes these in their place, and does not compile
+    // unless every caveat the engine has is worded here.
+    caveats: {
+      'earliest-surviving': { label: 'earliest start date in the files held here', gloss: 'rows drop out of Ofcom’s lists, or are replaced when a callsign is re-issued. An earlier start may have been there once and left no trace, so do not read this as “the first ever”.' },
+      'pre-1977': { label: 'start dates before 1977 may be wrong', gloss: 'the OARC community wiki reports that the register’s original start date is not reliable before 1977, citing an administrative glitch by the regulator of the time. We have nothing from Ofcom that confirms it.' },
+      'availability-trap': { label: 'a missing date is not evidence', gloss: 'where these files give no date, that does not show that nothing happened, or that a callsign was available or did not exist. They can show only what they record.' },
+      'cancellation-sparsity': { label: 'few files give cancellation dates', gloss: 'a licence with no cancellation date here may still have been cancelled.' },
+      'reserved-cohort-ambiguity': { label: 'a reservation’s end date can mean different things', gloss: 'beside a callsign shown as reserved, it looks like a planned end. Beside one shown as available, it is most often in the past, and may be the day a reservation ended, but some are years ahead. The figures use only the date, and take no status from it.' },
+      'window-restated': { label: 'more than one reservation end date', gloss: 'the files give more than one reservation end date for this callsign. Few callsigns have this, and it can be ordinary record-keeping. Every date is shown.' },
+      'mass-episode-window': { label: 'from a period when tens of thousands of records were created or changed', gloss: 'a date from such a period largely records one change to the whole system, not something that happened to this record.' },
+      'month-precision-vintage': { label: 'some files are dated only to a month', gloss: 'we know the month such a file is from, but not the day. Where the day would matter, we count the file from the end of its month.' },
+      'vintages-disagree': { label: 'the files disagree', gloss: 'they give different dates for the same thing, such as a callsign’s earliest start. Every date is shown, and none is taken as the right one.' },
+    },
     onThisDay: {
       title: 'On this day',
       // One sentence, and the only prose above the calendar. "Earliest in the
@@ -768,7 +785,7 @@ export const V1_COPY = {
       // with no script at all. The note states what the script ADDS on top –
       // never that the substance is waiting on it. It rides in the folded
       // explanation at the foot.
-      enhanceNote: 'Every dated entry is in this page as served, with no script needed to read it. The page’s script adds a note of the reader’s own calendar day and starts the calendar from that month.',
+      enhanceNote: 'Every entry is in this page as served, with no script needed to read it. The page’s script adds a line about today’s date, by your device’s clock, and starts the calendar from this month.',
       // The viewer’s own calendar day, surfaced from the rendered calendar.
       // These speak of the CALENDAR, which holds two dates per series - never
       // of the lists, which date over a hundred thousand starts. "Nothing in
@@ -793,18 +810,18 @@ export const V1_COPY = {
       // further bullets carry always-applicable background that no caveat id
       // covers, appended after the legend (see explainerCarriedHistory /
       // explainerUnparsedSeries / explainerFurtherWorking below).
-      explainerLabel: 'How to read these dates (earliest-surviving semantics, reissues, coverage)',
-      explainerLead: 'Every entry is derived from what the archived publications assert. The caveats an entry can carry:',
+      explainerLabel: 'How to read these dates',
+      explainerLead: 'Every entry is worked out from the dates in the files held here, and names those files. What to bear in mind:',
       // What a start date here is, and why it can be from before its series
       // opened. What is Ofcom's and what is ours: see originSemantic above.
       explainerCarriedHistory: 'Carried licence history – an original start date is not always the day the callsign was issued. A letter of 22 December 2017 from Ofcom says of one list of re-issued callsigns that it is the start date of the licence each was re-issued under. We hold an opening month for three series – M7 from October 2018, M8 and M9 from October 2025 – and each has some callsigns with a date before it. Other series may have them too. Where the earliest start in one of those three is such a date, the entry says so.',
-      // Series the parser reads no prefix from have no slot on this calendar.
-      explainerUnparsedSeries: 'Series whose callsigns the parser reads no prefix series from – visitor M/… renderings, special-event GB… forms – have no slot here; their records remain on the per-callsign page.',
-      // The full inference-rule working (the earliest-surviving rules; how
-      // cross-vintage revisions are reconciled) lives in the project’s
-      // committed reports, which are not a v1 surface: the substance is
-      // carried inline here rather than linked.
-      explainerFurtherWorking: 'The full working behind these readings – the earliest-surviving inference rules, and how cross-vintage revisions are reconciled – is carried in the project’s committed reports rather than on this page.',
+      // Two different reasons. The parser reads no prefix series from a
+      // visitor's form. It does read one, GB, from a special event's, but no
+      // file held gives any GB callsign a start or a cancellation date.
+      explainerUnparsedSeries: 'A visitor’s M/… form has no series that we can read from it. Special event callsigns (GB…) have no licence start or cancellation date in these files. Neither has a place on this calendar, but each still has its own page. A few entries that we cannot read as a callsign are left out too.',
+      // The reports (reports/state-at-t.md, reports/event-time-coherency.md)
+      // are not a v1 surface, so they are named here rather than linked.
+      explainerFurtherWorking: 'The full working is in the project’s reports, not on this page: how a start is read from the dates, and where the files give different ones.',
       countFoot: '{count} entries across {days} days of the year. A day not listed is one on which no series has its earliest start or cancellation. Other dated starts and cancellations in these lists are not shown here.',
       empty: 'No entries. These lists hold no dated start or cancellation to place on a calendar.',
       loadError: 'Could not load the on-this-day calendar. The framing and reading notes above are the complete record; the timeline offers the same event time by year.',
@@ -818,14 +835,14 @@ export const V1_COPY = {
       // The charts, the per-year table and the readout for the record’s own
       // “as at” year are stamped into the served HTML at build time. The note
       // states what the script ADDS – never that the figures are waiting on it.
-      enhanceNote: 'Every figure is in this page as served, with no script needed to read it: the charts and their data tables, the totals for every year up to the record’s own “as at” year, and the full readout for that year. The page’s script adds a slider that moves that readout to any of those years, and shows a year’s figures beside a chart when it is pointed at.',
+      enhanceNote: 'Every figure is in this page as served, with no script needed to read it: the charts and their data tables, the totals for every year up to the year of the newest file, and that year’s figures in full. The page’s script adds a slider that shows the same figures for any of those years, and shows a year’s figures beside most of the charts when you point at them.',
       histogramsLabel: 'Events by year',
-      histogramsNote: 'Each bar is a count of distinct dated events (one per callsign, kind and day; a date asserted by several vintages is one event). A year with no bar carries no held evidence for that kind – non-observation, never “nothing happened”. The charts run to the record’s own “as at” year; a stated date after it is listed beneath its chart, except a reservation’s stated end, which is drawn and marked as still to come. On a narrow screen a long chart of plain bars is split into rows of years, and its rows share one height scale. Any year with events is drawn at least a sliver high.',
+      histogramsNote: 'Each bar counts dates, not licences: one for each callsign and day in that date field, however many files give it. A year with no bar is one we hold no such date for. That does not show that nothing happened in it. The charts run to the year of the newest file. A later date is listed beneath its chart, except the end of a reservation, which is drawn and marked as still to come unless it is many years ahead. On a narrow screen a long chart of plain bars is split into rows of years, and its rows share one height scale. Any year with events is drawn at least a sliver high.',
       histogramTotal: '{count} dated events in the files held here',
       // Events the record dates after its own "as at" year (stated future ends
       // of reservation windows): counted in the caption total, so never dropped
       // silently, but not drawn on an axis that stops at the as-at year.
-      histogramBeyond: 'Also dated after the record’s “as at” year ({year}), and not drawn: {list}. These are counted in the total above and listed in the data table.',
+      histogramBeyond: 'Also dated after {year}, the year of the newest file, and not drawn: {list}. These are counted in the total above and listed in the data table.',
       // Where the later years run past a handful, the rest are counted.
       histogramBeyondMore: 'and {count} more across {years} later years',
       // One sentence per chart on where its DRAWN events fall: visible under
@@ -871,6 +888,7 @@ export const V1_COPY = {
       histogramBeyondCount: 'A further {count} are dated after {year} and not drawn.',
       histogramFiguresBelow: '(Figures are in the table below.)',
       histogramTable: 'Data table (every year with events, including any after the chart ends)',
+      histogramTableYear: 'Year',
       cumulativeLabel: 'Totals up to the end of a year',
       // The fold holding the same totals for every year: what the slider
       // shows one year at a time, readable in full with no script.
@@ -878,34 +896,38 @@ export const V1_COPY = {
       scrubberLabel: 'Choose a year',
       // The single aggregate announcement the scrubber’s status region makes
       // after a scrub settles – never one announcement per value node.
-      scrubberAnnouncement: 'As at end of {year}: {starts} starts to date, {reservations} active reservation windows.',
+      scrubberAnnouncement: 'As at end of {year}: {starts} callsigns with a licence start on record, {reservations} with a reservation end date still to come.',
+      // The column headings of the table of totals for every year.
+      tableYear: 'Year end',
+      tableStarts: 'Callsigns with a licence start on record',
+      tableReservations: 'Callsigns with a reservation end date still to come',
       readoutAsAt: 'As at end of {year}',
-      readoutStarts: '{count} {subject} a surviving licence-start dated on or before end of {year}.',
-      // The parenthetical names the bi-temporal test itself: "stated end on or
-      // after then" is the reservation-still-open TEST, "stating vintage proven
-      // by then" is the proof bound on when that publication's assertion holds.
-      readoutReservations: '{count} reservation {subject} stated to still be open at end of {year} (stated end on or after then, stating vintage proven by then) – a reading of the stated bound, never a status.',
+      readoutStarts: '{count} {subject} a licence start or issue date on or before the last day of {year}. Each is counted once, at its earliest.',
+      // Both of the count's tests: the end date itself, and the date of the
+      // file giving it. It counts a callsign once a year, however many end
+      // dates it has (computeTimeline), so it is of callsigns.
+      readoutReservations: '{count} {subject} a reservation end date on or after the last day of {year}, in a file from no later than that day. This goes by the date alone, and is not a status.',
       // The readout's glance layer: a short label under each headline number,
       // a caption for the running-total chart, and a heading over each set of
       // bars. The exact wording of what the numbers count stays in the two
       // sentences above, which the readout keeps in its fold.
       statStarts: 'callsigns with a licence start on record',
-      statReservations: 'reservation windows still open',
+      statReservations: 'callsigns with a reservation end date still to come',
       trendCaption: 'Callsigns with a licence start on record, year by year',
       trendName: '{caption}, from {first} to {last}: {count} by the end of {year}.',
       activityLabel: 'Dated in {year}, by kind',
       seriesLabel: 'Series with the most licence starts so far',
       sourcesLabel: 'What these figures count, and where they come from',
-      readoutAssertedLead: 'This year’s events are asserted by ',
-      readoutAssertedNone: 'No new dated event is asserted in {year} – the figures above carry forward from earlier years.',
+      readoutAssertedLead: 'Dates in this year come from: ',
+      readoutAssertedNone: 'No file held here gives a licence or reservation date in {year}. The figures above carry over from earlier years.',
       readoutCaveats: 'Caveats: ',
       // The folded mechanism explainer; see the on-this-day copy above for the
       // rationale for the three non-caveat background bullets below.
       explainerLabel: 'How to read this page',
-      explainerLead: 'Every figure is derived from what the held vintages assert, and cites the datasets and their vintages that state it – the two time axes are never merged. The caveats the figures can carry:',
-      explainerCarriedHistory: 'Carried licence history – an original start date is not always the day the callsign was issued. A letter of 22 December 2017 from Ofcom says of one list of re-issued callsigns that it is the start date of the licence each was re-issued under. We hold an opening month for three series – M7 from October 2018, M8 and M9 from October 2025 – and each has some callsigns with a date before it. Other series may have them too. A count of “starts to date” includes them.',
-      explainerUnparsedSeries: 'Series whose callsigns the parser reads no prefix series from – visitor M/… renderings, special-event GB… forms – have no slot in these per-series figures; their records remain on the per-callsign page.',
-      explainerFurtherWorking: 'The full working behind these figures – the earliest-surviving inference rules, and how cross-vintage revisions are reconciled – is carried in the project’s committed reports rather than on this page.',
+      explainerLead: 'Every figure is worked out from the dates in the files held here, and the figures for a chosen year name the files that its dates come from. The date of a file is kept apart from the dates in it. What to bear in mind:',
+      explainerCarriedHistory: 'Carried licence history – an original start date is not always the day the callsign was issued. A letter of 22 December 2017 from Ofcom says of one list of re-issued callsigns that it is the start date of the licence each was re-issued under. We hold an opening month for three series – M7 from October 2018, M8 and M9 from October 2025 – and each has some callsigns with a date before it. Other series may have them too. The counts of callsigns with a licence start include them.',
+      explainerUnparsedSeries: 'A visitor’s M/… form has no series that we can read from it. Special event callsigns (GB…) have no licence start or cancellation date in these files. Neither has a place in the figures by series, but each still has its own page. A few entries that we cannot read as a callsign are left out too.',
+      explainerFurtherWorking: 'The full working is in the project’s reports, not on this page: how a start is read from the dates, and where the files give different ones.',
       empty: 'No entries. The files held here give no dated licensing events to place on a timeline – a statement about these holdings, not about history.',
       loadError: 'Could not load the timeline data. The framing and reading notes above are the complete record; the on-this-day calendar offers the same event time by calendar day.',
     },
@@ -913,8 +935,7 @@ export const V1_COPY = {
 };
 
 // Where a caveat's fuller explanation lives (issue #965). The engine's caveat
-// vocabulary is authored in src/ci/state-at-t.ts and its glosses ship verbatim in
-// the history manifests; this maps a caveat id to the glossary term that explains
+// vocabulary is authored in src/ci/state-at-t.ts; this maps a caveat id to the glossary term that explains
 // the reading it invokes, so the folded explainer can offer the definition itself
 // instead of a tracker reference. Deliberately PARTIAL – only a caveat whose
 // concept has a published term appears, and a caveat with none simply renders its

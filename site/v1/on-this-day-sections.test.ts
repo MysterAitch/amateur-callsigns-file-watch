@@ -208,9 +208,11 @@ describe('v1 on-this-day — calendar render', { tags: ['unit'] }, () => {
     expect(text).toContain('October 2025');
   });
 
-  it('Explainer_Always_NamesTheUnparsedSeriesFormsWithNoSlot', () => {
+  it('Explainer_Always_SaysWhyVisitorAndSpecialEventCallsignsAreNotOnTheCalendar', () => {
     const text = norm(serveStatic(makeData()).querySelector('#reading-these-dates')?.textContent);
-    expect(text).toContain('have no slot here');
+    expect(text).toContain('A visitor’s M/… form has no series that we can read from it.');
+    expect(text).toContain('Special event callsigns (GB…) have no licence start or cancellation date in these files.');
+    expect(text).toContain('Neither has a place on this calendar');
   });
 
   it('Explainer_Always_CarriesTheFullWorkingSubstanceWithoutLinkingOffSurface', () => {
@@ -219,7 +221,7 @@ describe('v1 on-this-day — calendar render', { tags: ['unit'] }, () => {
     // to itself (issue #921 self-containment).
     const explainer = serveStatic(makeData()).querySelector('#reading-these-dates');
     const text = norm(explainer?.textContent);
-    expect(text).toContain('committed reports');
+    expect(text).toContain('the project’s reports');
     expect([...(explainer?.querySelectorAll('a') ?? [])].every((a) => !(a.getAttribute('href') ?? '').startsWith('http'))).toBe(true);
   });
 

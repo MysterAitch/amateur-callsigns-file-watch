@@ -89,8 +89,10 @@ export function computeOnThisDayEntries(projection: EventTimeProjection, ref: Re
   for (const [subject, rows] of projection.rows) {
     // The series read is the build-time parser's, over the cleaned form alone —
     // no product/date anchoring needed for the prefix series. Subjects the
-    // parser reads no series from (visitor forms, special-event GB forms,
-    // unparseable tokens) have no series slot; the page says so.
+    // parser reads no series from (visitor forms, unparseable tokens) have no
+    // series slot; the page says so. A special-event GB callsign does have one,
+    // and has no entry only while no held file dates a start or cancellation
+    // for any (held by event-time-surfaces-corpus.test.ts).
     const components = parseCallsign(subject, '', ref, '');
     if (components.prefixSeries === '') continue;
     for (const event of ['first-start', 'first-cancellation'] as const) {
