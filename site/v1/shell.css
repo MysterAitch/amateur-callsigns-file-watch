@@ -773,20 +773,12 @@ thead th{text-align:left;font-family:var(--mono);font-size:10px;letter-spacing:.
 tbody td{padding:.55rem .7rem;border-bottom:1px solid var(--line);vertical-align:top}
 tbody tr:last-child td{border-bottom:0}
 tbody tr:hover td{background:var(--panel-2)}
-/* Six columns, the last a list of long source links: left to shrink to a
-   phone's width the cells wrap a word to a line and the sources fall off the
-   side. Kept at a readable width, it scrolls inside its own box instead. */
-#temporary-rsl-table{min-width:52rem}
-#temporary-suffix-table{min-width:44rem}
-#temporary-rsl-table td:last-child,#temporary-suffix-table td:last-child{width:45%;min-width:18rem}
+/* The last column is a list of long source links. At 900px and below,
+   where the columns no longer fit, the page stacks each row (anatomy.html). */
+@media(min-width:901px){#temporary-rsl-table td:last-child,#temporary-suffix-table td:last-child{width:45%}}
 #temporary-rsl-table .further{margin-top:.35rem}
 .cell-list{margin:0;padding-left:1.1rem}
 .cell-list li + li{margin-top:.2rem}
-/* On a phone the sources must be no wider than the box they scroll in, or
-   the start of every line is cut off however far it is scrolled. */
-@media (max-width:40rem){
-  #temporary-rsl-table td:last-child,#temporary-suffix-table td:last-child{width:17.5rem;min-width:17.5rem}
-}
 td.date,.num{font-family:var(--mono);white-space:nowrap;color:var(--ink-2)}
 .present{color:var(--ok);font-family:var(--mono);font-size:.85rem;font-weight:600}
 
