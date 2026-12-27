@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
+import { V1_COPY } from './copy.js';
 import { renderHomeSections, defaultHomeModel } from './home-sections.js';
 import { renderStatic as renderTimelineStatic } from './timeline-sections.js';
 
@@ -319,6 +320,24 @@ describe('v1 shell - headings on every page', { tags: ['ui'] }, () => {
   it('V1Pages_AsServed_GiveAnOutlineOfSectionHeadingsUnderOneTitle', () => {
     // Every page's faults at once, so one failing page does not hide the next.
     expect(Object.fromEntries(PAGES.map((page) => [page, outlineFaults(parse(read(page)).body, { h1: 1 })]).filter(([, f]) => f.length > 0))).toEqual({});
+  });
+
+  it('V1Pages_AsServed_StartEveryHeadingWithACapital', () => {
+    // Headings were once shown in capitals by the stylesheet, and written in
+    // lower case. When that styling went, three pages kept the lower case.
+    const lower = PAGES.flatMap((page) => [...parse(read(page)).querySelectorAll('main :is(h1, h2, h3, h4)')]
+      .map((h) => (h.textContent ?? '').trim())
+      .filter((text) => /^\p{Ll}/u.test(text))
+      .map((text) => `${page}: ${text}`));
+    expect(lower).toEqual([]);
+  });
+
+  it('AnatomyPage_SectionsOtherPagesLinkTo_AreHeadedWithTheWordsOfTheLink', () => {
+    const c = V1_COPY.callsign.thisForm;
+    const doc = parse(read('anatomy.html'));
+    const heading = (id: string) => doc.getElementById(id)?.textContent;
+    expect([heading('special'), heading('parts'), heading('slashes'), heading('who')])
+      .toEqual([c.specialLink, c.partsLink, c.slashesLink, c.whoLink]);
   });
 
   it('HomePage_WhenItsScriptRendersTheSections_EverySectionLabelIsAHeading', () => {

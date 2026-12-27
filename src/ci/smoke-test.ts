@@ -276,7 +276,7 @@ async function main(): Promise<void> {
   await expectPageContent('../on-this-day.html', { include: ['UK amateur radio callsigns', '<h1>On this day</h1>'] }, 'root /on-this-day.html (v1)');
   await expectPageContent('../timeline.html', { include: ['UK amateur radio callsigns', '<h1>Timeline</h1>'] }, 'root /timeline.html (v1)');
   await expectPageContent('../how-to-get-the-raw-data.html', { include: ['UK amateur radio callsigns', '<h1>Get the raw data</h1>'] }, 'root /how-to-get-the-raw-data.html (v1)');
-  await expectPageContent('../glossary.html', { include: ['UK amateur radio callsigns', 'reading the record'] }, 'root /glossary.html (v1)');
+  await expectPageContent('../glossary.html', { include: ['UK amateur radio callsigns', 'Reading the record'] }, 'root /glossary.html (v1)');
   await expectPageContent('../anatomy.html', { include: ['UK amateur radio callsigns', 'The parts of a UK amateur callsign'] }, 'root /anatomy.html (v1)');
   // The root-served history manifests the two pages fetch (issue #932).
   await expectOk('../on-this-day.json', 'root /on-this-day.json (v1 history data)');
