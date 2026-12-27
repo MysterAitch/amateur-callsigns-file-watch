@@ -205,6 +205,15 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     expect(anatomy()?.previousElementSibling?.getAttribute('data-section')).toBe('fast-answer');
   });
 
+  it('CallsignPage_ForAWellFormedCallsign_SaysWhatEachPartIsInPlainWords', async () => {
+    await openPage('?c=G3ZZ');
+    expect(anatomyParts().map((p) => p.meaning)).toEqual([
+      'UK callsigns begin with G, M, or 2, which the ITU allocates to the UK.',
+      'A single number.',
+      'The letters at the end.',
+    ]);
+  });
+
   it('CallsignPage_ForACallsignWithNoRecordThatCarriesARegionalLetter_NamesTheLettersPlace', async () => {
     await openPage('?c=GW3ZZ');
     expect(answerText()).toContain('No record for GW3ZZ');
@@ -553,11 +562,11 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     for (const query of ['?c=M/9A2PIZ', '?c=M/1234']) {
       await openPage(query);
       expect(anatomyText(), query).toContain(pointer);
-      expect(anatomyText(), query).not.toContain('No confident decomposition');
+      expect(anatomyText(), query).not.toContain('We could not split this');
     }
     // A held record the page says nothing about the form of keeps the old line.
     await openPage('?c=X/EI9ZZ');
-    expect(anatomyText()).toContain('No confident decomposition');
+    expect(anatomyText()).toContain('We could not split this into the parts of a standard UK callsign, and we do not guess.');
     expect(anatomyText()).not.toContain(pointer);
   });
 

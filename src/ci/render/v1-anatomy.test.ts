@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { v1CallsignAnatomyFigure } from './v1-anatomy.ts';
 import { ANATOMY_PARTS } from './anatomy.ts';
+import { V1_COPY } from './v1-copy.ts';
 
 // The v1 anatomy / structure-reference page (issue #931): the labelled diagram
 // and its key table are the byte-identical output of the ONE shared anatomy
@@ -22,6 +23,31 @@ describe('v1 anatomy figure (issue #931)', { tags: ['unit'] }, () => {
     // diagram and its key table cannot silently diverge from the one renderer the
     // live per-callsign figure also uses.
     expect(ANATOMY_HTML).toContain(v1CallsignAnatomyFigure());
+  });
+
+  it('AnatomyFigure_PartsACallsignPageAlsoDescribes_AreDescribedInTheSameWords', () => {
+    // A reader who follows a callsign page's link to the diagram must not meet
+    // a second description of the same part.
+    const figure = v1CallsignAnatomyFigure();
+    const said = Object.values(V1_COPY.callsign.anatomyParts);
+    expect(said).toHaveLength(3);
+    for (const words of said) expect(figure).toContain(words);
+    expect(figure).not.toContain('this site always means');
+  });
+
+  it('AnatomyFigure_KeyTable_NamesItsRolesSoAPhoneLayoutStaysATable', () => {
+    // On a phone the page's stylesheet lays each row out as a grid, and a
+    // browser may then stop treating the table as one unless it is told.
+    const figure = v1CallsignAnatomyFigure();
+    const count = (pattern: RegExp) => [...figure.matchAll(pattern)].length;
+    expect(count(/<table role="table">/g)).toBe(1);
+    expect(count(/<(?:thead|tbody) role="rowgroup">/g)).toBe(2);
+    expect(count(/<tr role="row">/g)).toBe(1 + ANATOMY_PARTS.length);
+    expect(count(/<th scope="col" role="columnheader">/g)).toBe(5);
+    expect(count(/<th scope="row" role="rowheader">/g)).toBe(ANATOMY_PARTS.length);
+    expect(count(/<td role="cell">/g)).toBe(4 * ANATOMY_PARTS.length);
+    // Nothing in the table is left without one.
+    expect(count(/<(?:table|thead|tbody|tr|th|td)(?![^>]*role=)[^>]*>/g)).toBe(0);
   });
 
   it('AnatomyFigure_GlossaryDeepLinks_UseTheV1AnchorScheme', () => {

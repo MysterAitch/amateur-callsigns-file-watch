@@ -555,7 +555,7 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .anat .p{background:var(--panel);padding:1rem 1.1rem;display:flex;align-items:flex-start;gap:1rem}
 .anat .g{font-family:var(--mono);font-size:1.9rem;font-weight:600;color:var(--signal);line-height:1;flex:0 0 auto}
 /* The meaning block stacks its parts VERTICALLY so the role eyebrow no longer
-   runs straight into the description ("PREFIXThe UK country block"): the eyebrow
+   runs straight into the description ("PREFIXUK callsigns begin"): the eyebrow
    takes its own line with a clear gap beneath it before the description. */
 .anat .m{display:flex;flex-direction:column;gap:.35rem;padding-top:.1rem;min-width:0}
 .anat .m .role{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}

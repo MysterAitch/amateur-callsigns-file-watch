@@ -4,14 +4,15 @@
  * (src/ci/render/anatomy.ts), re-hosted on the v1 structure-reference page in
  * the B-light shell. It reuses the ONE shared renderer in site/callsign-pill.js
  * and the ONE canonical part list (ANATOMY_PARTS) rather than forking either, so
- * the v1 diagram cannot drift from the v0 diagram or from the vocabulary the v1
- * callsign page's anatomy section derives from the same parsed parts.
+ * the two diagrams keep the same parts, in the same order, with the same names.
  *
- * The ONLY v1-specific contribution here is the glossary anchor scheme: the v1
- * glossary uses stable `def-<kebab-key>` anchors (site/v1/glossary.js's
- * glossaryAnchorId), so a part's glossary deep-link resolves to the term on the
- * v1 glossary page rather than the v0 anchor. The part names, meanings, colours
- * and citations are carried verbatim from the shared source.
+ * Three things here are v1's own. The table's roles are written out, for the
+ * page's phone layout. The glossary anchor scheme: the v1 glossary uses
+ * stable `def-<kebab-key>` anchors (site/v1/glossary.js's glossaryAnchorId), so
+ * a part's glossary deep-link resolves to the term on the v1 glossary page
+ * rather than the v0 anchor. And the words for a part that the v1 callsign page
+ * also describes, which come from the copy both pages share. The part names,
+ * colours, citations and other meanings are carried from the shared source.
  *
  * This is a BUILD-side module (never shipped to the v1 root): it generates the
  * figure string that is embedded, once, into site/v1/anatomy.html, and a drift
@@ -22,6 +23,9 @@
 
 import { anatomyFigureHtml } from '../../../site/callsign-pill.js';
 import { ANATOMY_EXAMPLE, ANATOMY_PARTS } from './anatomy.ts';
+import { V1_COPY } from './v1-copy.ts';
+
+const V1_MEANINGS: Readonly<Record<string, string>> = V1_COPY.callsign.anatomyParts;
 
 // The v1 glossary anchor for each structural term a part deep-links to. The v1
 // glossary keys these terms under prefix/rsl/suffix/operatingSuffix, and its
@@ -47,7 +51,7 @@ export function v1CallsignAnatomyFigure(): string {
       chars: p.chars,
       shortLabel: p.shortLabel,
       name: p.name,
-      meaning: p.meaning,
+      meaning: V1_MEANINGS[p.token] ?? p.meaning,
       nameHref: p.href,
       ...(p.glossary === undefined ? {} : { glossaryHref: V1_GLOSSARY_ANCHOR[p.glossary] }),
       ...(p.citation === undefined ? {} : { citationHref: p.citation.href, citationLabel: p.citation.label }),
@@ -57,5 +61,6 @@ export function v1CallsignAnatomyFigure(): string {
     descLead: `The example callsign ${ANATOMY_EXAMPLE}`,
     figcaptionLead: `The parts of a UK amateur callsign, shown on the example ${ANATOMY_EXAMPLE}`,
     display: ANATOMY_EXAMPLE,
+    spelledRoles: true,
   });
 }
