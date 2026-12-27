@@ -138,9 +138,11 @@ describe('v1 timeline — histogram + surface render', { tags: ['unit'] }, () =>
     expect(text).toContain('October 2025');
   });
 
-  it('Explainer_Always_NamesTheUnparsedSeriesFormsWithNoSlot', () => {
+  it('Explainer_Always_SaysWhyVisitorAndSpecialEventCallsignsAreNotInTheFiguresBySeries', () => {
     const text = norm(serveStatic(makeData()).querySelector('#reading-this-timeline')?.textContent);
-    expect(text).toContain('They have no place in the figures by series');
+    expect(text).toContain('A visitor’s M/… form has no series that we can read from it.');
+    expect(text).toContain('Special event callsigns (GB…) have no licence start or cancellation date in these files.');
+    expect(text).toContain('Neither has a place in the figures by series');
   });
 
   it('Explainer_Always_CarriesTheFullWorkingSubstanceWithoutLinkingOffSurface', () => {
@@ -357,7 +359,7 @@ describe('v1 timeline — readout content', { tags: ['unit'] }, () => {
 
   it('Readout_ForAYearWithAReservationStillToEnd_CountsTheCallsignAndGivesBothTests', () => {
     // The end date alone is not the test: the file giving it must be out by then.
-    expect(norm(readoutHost(makeData(), 1).textContent)).toContain('1 callsign has a reservation that ends on or after the last day of 2019, in a file from no later than that day.');
+    expect(norm(readoutHost(makeData(), 1).textContent)).toContain('1 callsign has a reservation end date on or after the last day of 2019, in a file from no later than that day.');
   });
 
   it('Readout_WhenABucketCarriesNoCaveats_HidesTheSlotReversiblyRatherThanRemovingIt', () => {
@@ -1431,7 +1433,7 @@ describe('v1 timeline - the yearly totals as figures and bars', { tags: ['ui'] }
     expect(norm(fold?.querySelector('summary')?.textContent)).toBe(copy.sourcesLabel);
     const text = norm(fold?.textContent);
     expect(text).toContain('2 callsigns have a licence start or issue date on or before the last day of 2018. Each is counted once, at its earliest.');
-    expect(text).toMatch(/\d callsigns? ha(s|ve) a reservation that ends on or after the last day of 2018, in a file from no later than that day/);
+    expect(text).toMatch(/\d callsigns? ha(s|ve) a reservation end date on or after the last day of 2018, in a file from no later than that day/);
     expect(text).toContain('Dates in this year come from:');
     expect(text).toContain('earliest surviving date, not “the true original”');
     for (const slot of ['starts', 'reservations', 'assert', 'caveats']) {

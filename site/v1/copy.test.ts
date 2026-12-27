@@ -181,13 +181,26 @@ describe('v1 copy — claims bar (JS)', { tags: ['unit'] }, () => {
     // (computeTimeline), where the window ends on or after the year's last day
     // and the file stating it is from no later than that day.
     const copy = V1_COPY.history.timeline;
-    expect(copy.readoutReservations).toContain('ends on or after the last day of {year}');
+    expect(copy.readoutReservations).toContain('a reservation end date on or after the last day of {year}');
     expect(copy.readoutReservations).toContain('in a file from no later than that day');
     for (const said of [copy.readoutReservations, copy.statReservations, copy.scrubberAnnouncement, copy.tableReservations]) {
       expect(said).not.toContain('window');
     }
     expect(copy.statReservations).toContain('callsigns');
     expect(copy.tableReservations.toLowerCase()).toContain('callsigns');
+    // Many of those callsigns are not reserved now, so each short label says
+    // it is the end DATE that is still to come, not a reservation in force.
+    for (const said of [copy.statReservations, copy.scrubberAnnouncement, copy.tableReservations]) {
+      expect(said).toContain('reservation end date still to come');
+    }
+  });
+
+  it('TimelineHistogramsNote_YearWithNoBar_IsNotSaidToShowThatSomethingOrNothingHappened', () => {
+    // An empty year shows only that no date is held for it: neither that
+    // nothing happened, nor (as this once read) that something did.
+    const note = V1_COPY.history.timeline.histogramsNote;
+    expect(note).toContain('That does not show that nothing happened in it.');
+    expect(note).not.toContain('never one in which nothing happened');
   });
 
   it('HistoryPages_ExplanationsAndReadout_AreFreeOfTheProjectsShorthand', () => {
@@ -200,7 +213,7 @@ describe('v1 copy — claims bar (JS)', { tags: ['unit'] }, () => {
       timeline.tableYear, timeline.tableStarts, timeline.tableReservations,
     ]);
     expect(said.length).toBeGreaterThan(30);
-    for (const s of said) expect(s).not.toMatch(/vintage|attest|assert|cohort|surviving|non-observation|month-keyed|“as at”|parser|the engine|semantics/i);
+    for (const s of said) expect(s).not.toMatch(/vintage|attest|assert|cohort|surviving|non-observation|month-keyed|“as at”|parser|the engine|semantics|episode/i);
   });
 
   it('GlossaryRegistry_EveryCoinedTerm_HasATermAndADefinition', () => {

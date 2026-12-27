@@ -122,7 +122,7 @@ describe('v1 copy — claims bar (TS)', { tags: ['unit'] }, () => {
   });
 
   it('TimelineReadoutReservations_Wording_GivesBothTests', () => {
-    expect(V1_COPY.history.timeline.readoutReservations).toContain('ends on or after the last day of {year}');
+    expect(V1_COPY.history.timeline.readoutReservations).toContain('a reservation end date on or after the last day of {year}');
     expect(V1_COPY.history.timeline.readoutReservations).toContain('in a file from no later than that day');
   });
 });

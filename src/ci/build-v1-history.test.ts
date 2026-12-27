@@ -71,7 +71,7 @@ describe('build-v1-history — dataset table + caveat legend', { tags: ['unit'] 
     for (const c of legend) {
       expect(c.label.trim(), c.id).not.toBe('');
       expect(c.gloss.trim(), c.id).not.toBe('');
-      expect(`${c.label} ${c.gloss}`, c.id).not.toMatch(/vintage|attest|assert|cohort|surviving|engine|non-observation|keyed/i);
+      expect(`${c.label} ${c.gloss}`, c.id).not.toMatch(/vintage|attest|assert|cohort|surviving|engine|non-observation|keyed|episode/i);
     }
   });
 

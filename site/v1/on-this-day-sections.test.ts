@@ -208,9 +208,11 @@ describe('v1 on-this-day — calendar render', { tags: ['unit'] }, () => {
     expect(text).toContain('October 2025');
   });
 
-  it('Explainer_Always_NamesTheUnparsedSeriesFormsWithNoSlot', () => {
+  it('Explainer_Always_SaysWhyVisitorAndSpecialEventCallsignsAreNotOnTheCalendar', () => {
     const text = norm(serveStatic(makeData()).querySelector('#reading-these-dates')?.textContent);
-    expect(text).toContain('They have no place on this calendar');
+    expect(text).toContain('A visitor’s M/… form has no series that we can read from it.');
+    expect(text).toContain('Special event callsigns (GB…) have no licence start or cancellation date in these files.');
+    expect(text).toContain('Neither has a place on this calendar');
   });
 
   it('Explainer_Always_CarriesTheFullWorkingSubstanceWithoutLinkingOffSurface', () => {

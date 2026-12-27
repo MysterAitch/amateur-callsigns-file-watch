@@ -87,6 +87,16 @@ describe('event-time surfaces over the real corpus (issue #726)', { tags: ['data
     expect(meta.asAt >= latest.slice(0, 10)).toBe(true);
   });
 
+  it('SpecialEventCallsigns_InEveryFileHeld_HaveNoStartOrCancellationDateAsTheHistoryPagesSay', () => {
+    // Both history pages tell a reader this is why no GB callsign is on them.
+    // It is a statement about the files, so a new one can make it untrue.
+    assertNonEmpty([...projection.rows.keys()].filter(subject => subject.startsWith('GB')), 'GB callsigns with a dated event');
+    expect(
+      entries.filter(entry => entry.series === 'GB'),
+      'a held file now dates a GB callsign: reword explainerUnparsedSeries in site/v1/copy.js and src/ci/render/v1-copy.ts',
+    ).toEqual([]);
+  });
+
   it('G3SDS_MechanismBExemplar_CarriesTheBothCampsDisagreement', () => {
     // Issue #800's recorded ground truth: four vintages assert 1977-07-09 and
     // the 2026-06-23 vintage asserts 2026-02-23 (a sole-row replacement).
