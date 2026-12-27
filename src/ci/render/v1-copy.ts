@@ -298,6 +298,12 @@ export const V1_COPY = {
       seriesUnlisted: 'Our table of prefixes does not list {series}, so no licence class is read from it.',
     },
     anatomyLabel: 'The parts of this callsign',
+    anatomyParts: {
+      prefix: 'UK callsigns begin with G, M, or 2, which the ITU allocates to the UK.',
+      digit: 'A single number.',
+      suffix: 'The letters at the end.',
+    },
+    anatomyUnsplit: 'No diagram is drawn. We could not split this into the parts of a standard UK callsign, and we do not guess.',
     anatomyFromText: 'These are the parts of {key}, read from its text alone. That says what its characters are; it says nothing about whether it was ever issued.',
     anatomyOtherForm: 'No diagram is drawn here. The diagram is of the letter, digit, and suffix shape of a UK callsign, and this callsign has another form, described under About this form, above.',
     regionalLetter: {

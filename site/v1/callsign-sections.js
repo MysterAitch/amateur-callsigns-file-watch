@@ -214,7 +214,10 @@ function anatomyOf(text, parts, anatomyFigureParts, table, temporary) {
   if (figure === null) return null;
   const c = V1_COPY.callsign.regionalLetter;
   return figure.map((p) => {
-    if (p.token !== 'rsl') return { chars: p.chars, name: p.name, meaning: p.meaning, token: p.token };
+    if (p.token !== 'rsl') {
+      const words = V1_COPY.callsign.anatomyParts;
+      return { chars: p.chars, name: p.name, meaning: Object.hasOwn(words, p.token) ? words[/** @type {keyof typeof words} */ (p.token)] : p.meaning, token: p.token };
+    }
     // The build and the browser both take ANY letter in this place, so the
     // letter is called regional only where the table lists it. Unlisted, or
     // with no table to ask, it is named for where it sits and nothing more.
@@ -2465,7 +2468,7 @@ function mountAnatomy(host, model) {
       host.appendChild(surface);
       return;
     }
-    surface.appendChild(el('p', { class: 'note muted' }, 'No confident decomposition – the parser did not read this as a standard UK callsign, so no diagram is drawn (a guessed segmentation would be worse than none).'));
+    surface.appendChild(el('p', { class: 'note muted' }, V1_COPY.callsign.anatomyUnsplit));
     appendAnatomyLinkOut(surface);
     host.appendChild(surface);
     return;

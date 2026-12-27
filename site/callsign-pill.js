@@ -210,6 +210,7 @@ export function callsignPillRaw(el, raw) {
  * @property {string} descLead       opening phrase of the spoken <desc>
  * @property {string} figcaptionLead opening sentence of the <figcaption>
  * @property {string} display        the assembled callsign, for the table caption
+ * @property {boolean} [spelledRoles] write out the roles the table's elements already have, for a page whose stylesheet lays its rows out as grids (a browser may then stop treating it as a table)
  */
 
 /**
@@ -332,22 +333,25 @@ export function anatomyFigureHtml(spec) {
     + `<desc id="${spec.idPrefix}-d">${escapeHtml(spokenDescription(spec.descLead, parts))}</desc>`
     + `${tiles}${groups}</svg>`;
 
+  const role = (/** @type {string} */ name) => (spec.spelledRoles === true ? ` role="${name}"` : '');
   const rows = parts.map((p, i) => {
     const gloss = p.glossaryHref === undefined ? ''
       : ` (<a href="${p.glossaryHref}">glossary</a>)`;
     const citation = p.citationHref === undefined ? ''
       : ` (<a href="${p.citationHref}">${escapeHtml(p.citationLabel ?? 'source')}</a>)`;
-    return `<tr><th scope="row">${i + 1}</th>`
-      + `<td><a href="${p.nameHref}">${escapeHtml(p.name)}</a>${gloss}</td>`
-      + `<td><code>${escapeHtml(p.chars)}</code></td>`
-      + `<td><span class="anat-swatch" style="background:var(--anat-${p.token})" aria-hidden="true"></span>${escapeHtml(p.colourName)}</td>`
-      + `<td>${escapeHtml(p.meaning)}${citation}</td></tr>`;
+    const td = `<td${role('cell')}>`;
+    return `<tr${role('row')}><th scope="row"${role('rowheader')}>${i + 1}</th>`
+      + `${td}<a href="${p.nameHref}">${escapeHtml(p.name)}</a>${gloss}</td>`
+      + `${td}<code>${escapeHtml(p.chars)}</code></td>`
+      + `${td}<span class="anat-swatch" style="background:var(--anat-${p.token})" aria-hidden="true"></span>${escapeHtml(p.colourName)}</td>`
+      + `${td}${escapeHtml(p.meaning)}${citation}</td></tr>`;
   }).join('');
 
-  const table = `<table><caption class="table-caption">The parts of ${escapeHtml(spec.display)},`
-    + ` the diagram read as a table.</caption><thead><tr><th scope="col">#</th><th scope="col">Part</th>`
-    + `<th scope="col">Characters</th><th scope="col">Colour</th><th scope="col">What it is</th></tr></thead>`
-    + `<tbody>${rows}</tbody></table>`;
+  const th = `<th scope="col"${role('columnheader')}>`;
+  const table = `<table${role('table')}><caption class="table-caption">The parts of ${escapeHtml(spec.display)},`
+    + ` the diagram read as a table.</caption><thead${role('rowgroup')}><tr${role('row')}>${th}#</th>${th}Part</th>`
+    + `${th}Characters</th>${th}Colour</th>${th}What it is</th></tr></thead>`
+    + `<tbody${role('rowgroup')}>${rows}</tbody></table>`;
 
   return `<figure class="anatomy-figure"><figcaption>${escapeHtml(spec.figcaptionLead)}. Colour groups each`
     + ` part; every part is also labelled in words here and in the table.</figcaption>${svg}`
