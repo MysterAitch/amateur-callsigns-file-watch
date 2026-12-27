@@ -37,6 +37,7 @@ const DATA: Record<string, unknown> = {
     shards: ['M7T', 'G3U'],
     regionalLetters: { W: { region: 'Wales', scope: 'all' }, C: { region: 'Wales', scope: 'full-club-only' } },
     temporaryLetters: { R: [{ occasion: 'the Coronation', period: 'May and June 2023', notice: 'required', recordedBy: 'The RSGB' }] },
+    temporarySuffixes: { '23C': [{ reason: 'for the Coronation', period: 'May and June 2023', notice: 'not-required', recordedBy: 'The RSGB' }] },
     prefixSeries: { G3: { level: 'Full', status: 'currently-issuing' }, 20: { level: 'Intermediate', status: 'formerly-issued' }, M7: { level: 'Foundation', status: 'currently-issuing' } },
     withheldSuffixes: ['CFM'],
     // 'Withdrawb' is as the published table spells one row's status.
@@ -526,6 +527,91 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     }
   });
 
+  const SUFFIX_23C = 'Good to knowM7TEE/23C ends in /23C. The RSGB records that /23C could be added to a callsign in May and June 2023, for the Coronation, without a Notice of Variation. That is about the suffix, not about this callsign, and our table may not hold every occasion.';
+  // The way onward answers "No record", so it sits with it in the box; what
+  // is said of the suffix is an aside, labelled as one, and holds no link
+  // (but the glossary's own, inside its definition of a term).
+  const onward = (): string[] => [...document.querySelectorAll('[data-section="fast-answer"] .callout > p.callout-action > a')].map((a) => `${a.textContent} -> ${a.getAttribute('href')}`);
+  const asides = (): { label: string, links: number }[] => [...document.querySelectorAll('[data-section="fast-answer"] aside.good-to-know')]
+    .map((aside) => ({ label: aside.querySelector('.good-to-know-label')?.textContent ?? '', links: aside.querySelectorAll('a:not(details.term a)').length }));
+
+  it('CallsignPage_ForACallsignTypedWithAnOperatingSuffix_OffersTheCallsignInTheBoxAndKeepsTheHintAsAnAside', async () => {
+    await openPage('?c=M7TEE/P');
+    expect(onward()).toEqual(['Look up M7TEE instead -> callsign.html?c=M7TEE']);
+    expect(asides()).toEqual([{ label: 'Good to know', links: 0 }]);
+    // The box says the miss and then the way onward, in that order.
+    expect(document.querySelector('[data-section="fast-answer"] .callout')?.textContent).toMatch(/^No record for M7TEE\/P .*Look up M7TEE instead$/);
+    // A plain miss has nothing to offer and no aside.
+    await openPage('?c=G3ZZ');
+    expect(onward()).toEqual([]);
+    expect(asides()).toEqual([]);
+  });
+
+  it('CallsignPage_ForACallsignTypedWithASuffixOurSourcesSayWasUsedForATime_SaysWhenAndWhatForAndOffersTheCallsign', async () => {
+    for (const query of ['?c=M7TEE/23C', '?c=m7tee/23c']) {
+      await openPage(query);
+      expect(answerText(), query).toContain(SUFFIX_23C);
+      expect(onward(), query).toEqual(['Look up M7TEE instead -> callsign.html?c=M7TEE']);
+      expect(answerText(), query).not.toContain('operating suffix');
+      expect(asides(), query).toEqual([{ label: 'Good to know', links: 0 }]);
+      expect(form(), query).toBeNull();
+    }
+  });
+
+  it('CallsignPage_ForASuffixUsedForATimeTypedWithMoreAroundIt_SaysOneThingAndOffersOneWayOnward', async () => {
+    // A prefix before it: the suffix is said, and what is before it is offered whole.
+    await openPage('?c=F/M7TEE/23C');
+    expect(answerText()).toContain('F/M7TEE/23C ends in /23C. The RSGB records that');
+    expect(onward()).toEqual(['Look up F/M7TEE instead -> callsign.html?c=F%2FM7TEE']);
+    expect(form()).toBeNull();
+    // An operating suffix after it: that is the last thing typed, so it is
+    // the one hinted at, and the suffix used for a time is said one step on.
+    await openPage('?c=M7TEE/23C/P');
+    expect(answerText()).toContain('ends in what looks like an operating suffix (/P)');
+    expect(answerText()).not.toContain('ends in /23C');
+    expect(onward()).toEqual(['Look up M7TEE/23C instead -> callsign.html?c=M7TEE%2F23C']);
+    expect(form()).toBeNull();
+  });
+
+  it('CallsignPage_ForASuffixOfLettersThatTheTableNames_SaysWhatIsRecordedAndNotThatItLooksLikeAnOperatingSuffix', async () => {
+    const manifest = DATA['callsign/data/datasets.json'] as Record<string, unknown>;
+    const kept = manifest.temporarySuffixes;
+    manifest.temporarySuffixes = { NHS: [
+      { reason: 'in recognition of the NHS', period: '2020', notice: 'not-stated', recordedBy: 'Ofcom' },
+      { reason: 'for a second occasion', period: '2021', notice: 'required', recordedBy: 'A society' },
+    ] };
+    try {
+      await openPage('?c=M7TEE/NHS');
+      expect(answerText()).toContain('M7TEE/NHS ends in /NHS. Ofcom records that /NHS could be added to a callsign in 2020, in recognition of the NHS. '
+        + 'A society records that /NHS could be added to a callsign in 2021, for a second occasion, with a Notice of Variation. '
+        + 'That is about the suffix, not about this callsign, and our table may not hold every occasion.');
+      expect(answerText()).not.toContain('what looks like an operating suffix');
+      expect(onward()).toEqual(['Look up M7TEE instead -> callsign.html?c=M7TEE']);
+    } finally {
+      manifest.temporarySuffixes = kept;
+    }
+  });
+
+  it('CallsignPage_ForASuffixTheTableDoesNotNameOrWithNoTable_SaysNothingOfASuffixUsedForATime', async () => {
+    await openPage('?c=M7TEE/24C');
+    expect(answerText()).not.toContain('ends in /24C');
+    // Not a callsign before the slash: nothing to offer.
+    await openPage('?c=ABC/23C');
+    expect(answerText()).not.toContain('ends in /23C');
+    const manifest = DATA['callsign/data/datasets.json'] as Record<string, unknown>;
+    const kept = manifest.temporarySuffixes;
+    delete manifest.temporarySuffixes;
+    try {
+      await openPage('?c=M7TEE/23C');
+      expect(answerText()).not.toContain('ends in /23C');
+      // And the hint for an operating suffix is as it was.
+      await openPage('?c=M7TEE/P');
+      expect(answerText()).toContain('ends in what looks like an operating suffix (/P)');
+    } finally {
+      manifest.temporarySuffixes = kept;
+    }
+  });
+
   it('CallsignPage_ForACallsignTypedWithAnOperatingSuffix_OffersTheGlossarysDefinitionOfOneBesideTheHint', async () => {
     // The hint uses the term; the glossary is where it is defined, so the
     // hint carries the glossary's own cue and not a second definition.
@@ -535,8 +621,6 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     expect(cues().map((cue) => cue.querySelector('summary')?.getAttribute('aria-label'))).toEqual(['operating suffix – glossary definition']);
     expect(cues()[0]?.closest('p')?.textContent).toContain('ends in what looks like an operating suffix (/P)');
     expect(cues()[0]?.textContent).toContain('An optional addition after a forward slash');
-    // Still one way onward to the callsign itself.
-    expect([...(cues()[0]?.closest('p')?.querySelectorAll(':scope > a') ?? [])].map((a) => a.textContent)).toEqual(['Look up M7TEE instead']);
     // No hint, no cue: a held callsign, a plain miss, and a prefix before a slash.
     for (const query of ['?c=M7TEE', '?c=G3ZZ', '?c=F/M7TEE']) {
       await openPage(query);

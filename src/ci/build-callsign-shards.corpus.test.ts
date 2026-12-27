@@ -33,6 +33,7 @@ interface Manifest {
   datasets: ShardDataset[];
   regionalLetters?: Record<string, { region: string; scope: string }>;
   temporaryLetters?: Record<string, { occasion: string; period: string; notice: string; recordedBy: string }[]>;
+  temporarySuffixes?: Record<string, { reason: string; period: string; notice: string; recordedBy: string }[]>;
   prefixSeries?: Record<string, { level: string; status: string }>;
   withheldSuffixes?: string[];
   contestCallsigns?: { updated: string; byStatus: Record<string, string[]> };
@@ -124,7 +125,10 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
     expect(table.X).toEqual({ region: 'England', scope: 'full-club-only' });
     // Likewise the letters used for a time: unsent, the page falls back to
     // saying only that the letter is not in the table.
-    expect(manifest.temporaryLetters).toEqual({ R: [{ occasion: 'the Coronation', period: 'May and June 2023', notice: 'required', recordedBy: 'The RSGB' }] });
+    // Which rows the tables hold is pinned beside their loaders; here, only
+    // that both are sent, with a row known to be in each.
+    expect(manifest.temporaryLetters?.R.at(-1)).toEqual({ occasion: 'the Coronation', period: 'May and June 2023', notice: 'required', recordedBy: 'The RSGB' });
+    expect(manifest.temporarySuffixes?.['23C']).toEqual([{ reason: 'for the Coronation', period: 'May and June 2023', notice: 'not-required', recordedBy: 'The RSGB' }]);
   });
 
   it('Manifest_AsBuilt_CarriesThePrefixSeriesAndTheWithheldSuffixes', () => {
