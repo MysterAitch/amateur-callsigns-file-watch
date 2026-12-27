@@ -120,7 +120,7 @@ describe('v1 copy — claims bar (JS)', { tags: ['unit'] }, () => {
 
   it('GlossaryRegistry_VisitorPrefix_IsDefinedAsAReciprocalForm', () => {
     // Issue #959: the visitor/reciprocal prefix construction earns its own term.
-    expect(V1_COPY.glossary.visitorPrefix.term).toBe('visitor prefix');
+    expect(V1_COPY.glossary.visitorPrefix.term).toBe('Visitor prefix');
     expect(V1_COPY.glossary.visitorPrefix.def).toContain('before a slash');
     expect(V1_COPY.glossary.visitorPrefix.def).toContain('reciprocal');
   });

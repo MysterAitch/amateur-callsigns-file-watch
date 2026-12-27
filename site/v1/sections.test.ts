@@ -3282,9 +3282,9 @@ describe('v1 glossary popovers (issue #921, B1)', { tags: ['ui'] }, () => {
     // the affordance never depends on the enhancement script.
     const term = inlineTerm('sighting');
     document.body.appendChild(term);
-    expect(term.querySelector('summary')?.textContent).toBe('sighting');
+    expect(term.querySelector('summary')?.textContent).toBe('Sighting');
     term.open = true;
-    expect(term.querySelector('.pop')?.textContent).toContain('archived publication');
+    expect(term.querySelector('.pop')?.textContent).toContain('One publication that lists a callsign');
   });
 
   it('TermPopovers_WhenOneOpens_TheOthersClose', () => {
