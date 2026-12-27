@@ -820,7 +820,7 @@ export const V1_COPY = {
       enhanceNote: 'Every figure is in this page as served, with no script needed to read it: the charts and their data tables, the totals for every year up to the record’s own “as at” year, and the full readout for that year. The page’s script adds a slider that moves that readout to any of those years, and shows a year’s figures beside a chart when it is pointed at.',
       histogramsLabel: 'Events by year',
       histogramsNote: 'Each bar is a count of distinct dated events (one per callsign, kind and day; a date asserted by several vintages is one event). A year with no bar carries no held evidence for that kind – non-observation, never “nothing happened”. The charts run to the record’s own “as at” year; a stated date after it is listed beneath its chart, except a reservation’s stated end, which is drawn and marked as still to come. On a narrow screen a long chart of plain bars is split into rows of years, and its rows share one height scale. Any year with events is drawn at least a sliver high.',
-      histogramTotal: '{count} dated events across the held corpus',
+      histogramTotal: '{count} dated events in the files held here',
       // Events the record dates after its own "as at" year (stated future ends
       // of reservation windows): counted in the caption total, so never dropped
       // silently, but not drawn on an axis that stops at the as-at year.
@@ -863,8 +863,17 @@ export const V1_COPY = {
         'licence-issued': 'licence issued',
         'licence-original-start': 'licence original start',
       },
+      // The title over a kind's own chart. The record's label names a field,
+      // which suits a list of fields and not a heading; a kind with no title
+      // here is headed by that label.
+      kindTitles: {
+        'licence-cancelled': 'Licences by the year they were cancelled',
+        // Of the dates, not of reservations: see its note below.
+        'reserved-until': 'Reservation end dates in the lists, by year',
+      },
       kindNotes: {
         'licence-cancelled': 'A cancellation date is recorded for few licences, so this is not a count of licences that ended.',
+        'reserved-until': 'The lists give this date for some callsigns they show as available, as well as for those they show as reserved. A few callsigns have more than one.',
       },
       histogramBeyondCount: 'A further {count} are dated after {year} and not drawn.',
       histogramFiguresBelow: '(Figures are in the table below.)',
@@ -904,7 +913,7 @@ export const V1_COPY = {
       explainerCarriedHistory: 'Carried licence history – a “starts to date” count includes callsigns whose earliest surviving start is the licence chain’s original start, never the callsign’s own issuance date (Ofcom’s Licence-View field dictionary, disclosed under FOI, 2014/15). A recently-introduced series inherits the holder’s existing licence history – M7 from October 2018, M8 and M9 from October 2025 – so some of its counted starts can predate the series’ own introduction by decades: the carried origin is the interesting fact, not a flaw in the count.',
       explainerUnparsedSeries: 'Series whose callsigns the parser reads no prefix series from – visitor M/… renderings, special-event GB… forms – have no slot in these per-series figures; their records remain on the per-callsign page.',
       explainerFurtherWorking: 'The full working behind these figures – the earliest-surviving inference rules, and how cross-vintage revisions are reconciled – is carried in the project’s committed reports rather than on this page.',
-      empty: 'No entries. The held corpus carries no dated licensing-event evidence to place on a timeline – a statement about these holdings, not about history.',
+      empty: 'No entries. The files held here give no dated licensing events to place on a timeline – a statement about these holdings, not about history.',
       loadError: 'Could not load the timeline data. The framing and reading notes above are the complete record; the on-this-day calendar offers the same event time by calendar day.',
     },
   },

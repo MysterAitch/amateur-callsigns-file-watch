@@ -1325,12 +1325,14 @@ const ROWS_GAP_MAX = 5;
  * @param {Array<[string, number]>} series
  * @param {number} total
  * @param {string | undefined} asAtYear
+ * @param {string | undefined} note  one plain line under the caption, as for renderHistogram
  * @returns {HTMLElement}
  */
-function renderAheadChart(label, series, total, asAtYear) {
+function renderAheadChart(label, series, total, asAtYear, note) {
   const copy = V1_COPY.history.timeline;
   const fig = el('figure', { class: 'hx-chart hx-ahead' });
   fig.appendChild(chartCaption(label, total));
+  if (note !== undefined) fig.appendChild(el('p', { class: 'note hx-def' }, note));
 
   const populated = series.filter(([, n]) => n > 0);
   if (populated.length === 0) {
@@ -1348,12 +1350,18 @@ function renderAheadChart(label, series, total, asAtYear) {
     const rows = el('ul', { class: 'tl-rows' });
     for (const [year, n] of run) {
       const ahead = asAtYear !== undefined && year > asAtYear;
-      const bar = el('span', { class: ahead ? 'ahead' : null });
-      bar.style.width = percentOf(n, largest);
+      const track = el('span', { class: 'tl-row-bar' });
+      // No bar at all for none: a bar has a least width and an outline, so one
+      // of no length still showed as a mark beside a count of 0.
+      if (n > 0) {
+        const bar = el('span', { class: ahead ? 'ahead' : null });
+        bar.style.width = percentOf(n, largest);
+        track.appendChild(bar);
+      }
       // The year on its own, for the page's script: the label may say more.
       rows.appendChild(el('li', { 'data-year': year },
         el('span', { class: 'tl-row-l' }, ahead ? fill(copy.rowsToCome, { year }) : year),
-        el('span', { class: 'tl-row-bar' }, bar),
+        track,
         el('span', { class: 'tl-row-n' }, n.toLocaleString('en-GB'))));
     }
     fig.appendChild(rows);
@@ -1589,6 +1597,8 @@ function renderCharts(data, lastYear) {
   const shortNames = copy.kindShort;
   /** @type {Record<string, string>} */
   const notes = copy.kindNotes;
+  /** @type {Record<string, string>} */
+  const titles = copy.kindTitles;
   /** @param {string} id */
   const seriesOf = (id) => data.histograms[id] ?? [];
   /** @param {Array<[string, number]>} series */
@@ -1619,9 +1629,11 @@ function renderCharts(data, lastYear) {
   for (const kind of data.kinds) {
     if (kind === starts || compared.includes(kind)) continue;
     const total = data.totals[kind.id] ?? 0;
+    const title = Object.hasOwn(titles, kind.id) ? titles[kind.id] : kind.label;
+    const note = Object.hasOwn(notes, kind.id) ? notes[kind.id] : undefined;
     charts.push(AHEAD_KINDS.has(kind.id)
-      ? renderAheadChart(kind.label, seriesOf(kind.id), total, lastYear)
-      : renderHistogram(kind.label, seriesOf(kind.id), total, lastYear, { firstYear, note: Object.hasOwn(notes, kind.id) ? notes[kind.id] : undefined }));
+      ? renderAheadChart(title, seriesOf(kind.id), total, lastYear, note)
+      : renderHistogram(title, seriesOf(kind.id), total, lastYear, { firstYear, note }));
   }
   return charts;
 }
