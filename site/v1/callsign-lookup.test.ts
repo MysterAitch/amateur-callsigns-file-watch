@@ -789,8 +789,26 @@ describe('A callsign the files write in another way', { tags: ['ui'] }, () => {
     const record: CallsignRecord = { h: 'O..', l: { d: 0, s: ['O'] }, a: { ps: 'unparseable' }, v: ['2023-04-20'], w: ['excel-date-shape'] };
     expect(items(render(record, ARCHIVE, '2023-04-20'))).toEqual([
       ['Written differently in the files', 'We read “2023-04-20” in at least one file, where this page says 20230420.'],
-      ['excel-date-shape', ''],
+      ['A date where a callsign should be', 'At least one file has a date here, and shows only its day and month. We write it in full. A spreadsheet can turn a callsign that ends in the letters of a month into a date. We do not say which callsign it was.'],
     ]);
+  });
+
+  it('CallsignPage_ForACallsignSomeFilesWriteAsADayAndMonth_SaysTheRowIsCountedAsThatCallsign', () => {
+    // Unlike a date in full, 20-Apr tidies to a callsign, and the page's
+    // status and dates include that row: it must not say the date is left be.
+    const record: CallsignRecord = { ...CURRENT_RECORD(), v: ['20-Apr'], w: ['excel-date-shape'] };
+    expect(items(render(record, ARCHIVE, '20APR'))[1]?.[1]).toBe('At least one file has a date here. A spreadsheet can turn a callsign that ends in the letters of a month into a date. We count that row as 20APR.');
+  });
+
+  it('CallsignPage_ForEveryOtherOddityOfWriting_SaysWhatWasReadAndNeverThatTheFileHoldsOurOwnReplacementCharacter', () => {
+    const said = (form: string, flag: string) => items(render({ ...CURRENT_RECORD(), v: [form], w: [flag] }, ARCHIVE, 'M7TEE'))[1];
+    expect(said('M7TEE\uFFFD', 'encoding-failure')).toEqual(['A character we could not read', 'At least one file has a character here that we could not read. We show it as \uFFFD.']);
+    expect(said('m7tee', 'lowercase')).toEqual(['Lower-case letters', 'At least one file has lower-case letters here. We read them as capitals.']);
+    expect(said('M7 TEE', 'whitespace')).toEqual(['A space or unseen character', 'At least one file has a space, or a character that cannot be seen, in this entry. We leave it out.']);
+    expect(said('M/#M7TEE', 'hash-in-register')?.[1]).toBe('At least one file has a “#” just after the slash. We read it as a gap to be filled in, not as part of the callsign, and leave it out.');
+    expect(said('#REF!', 'spreadsheet-error-token')?.[1]).toBe('At least one file has a spreadsheet error code, such as #REF!, where a callsign should be.');
+    // One with no wording yet is shown by its token, never dropped.
+    expect(said('M7TEE?', 'a-flag-added-later')).toEqual(['a-flag-added-later', '']);
   });
 
   it('CallsignPage_ForWritingWithNoNoteOfItsOwn_StillShowsHowTheFileWritesIt', () => {

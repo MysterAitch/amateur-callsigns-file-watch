@@ -260,8 +260,20 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
       .filter(([, record]) => record.v !== undefined && record.w === undefined)
       .map(([key, record]) => `${key} <= ${record.v?.join(' | ')}`);
     // Each is odd only in a stray "#" or hyphen, which no flag names. A new
-    // one here is a kind of writing nobody has looked at yet.
+    // one here is a kind of writing nobody has looked at yet - in a file this
+    // suite reads, which leaves out open data after the frozen baseline.
     expect(unexplained.sort()).toEqual(['20MVL <= 2#0MVL', 'M/EI8DJ <= M/EI-8-DJ', 'M/MKG4BZB <= M/M#KG4BZB']);
+  });
+
+  it('Lookup_OneEntryOfEachKindOfWriting_CarriesExactlyItsOwnFlags', () => {
+    const written = Object.fromEntries(['G0TQK', 'G6FMU', 'G0JRK', 'M/PT2FM', 'REF'].map((key) => [key, findRecord(key)?.w]));
+    expect(written).toEqual({
+      G0TQK: ['encoding-failure', 'whitespace'],
+      G6FMU: ['whitespace'],
+      G0JRK: ['lowercase'],
+      'M/PT2FM': ['hash-in-register'],
+      REF: ['spreadsheet-error-token'],
+    });
   });
 
   it('Lookup_RslCarryingForm_KeepsTheLocatorComponentAndItsFlag', () => {

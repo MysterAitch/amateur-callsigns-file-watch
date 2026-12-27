@@ -433,12 +433,13 @@ function notedThings(flags, flagNotes, segmentsText) {
 }
 
 /**
- * That the files write this callsign in another way, with each way shown. A
- * character that cannot be seen, or a space at either end, is named rather than
- * printed: the difference would otherwise look like none.
- * @param {string[] | undefined} forms @param {string} key @returns {NotedThing[]}
+ * That the files write this callsign in another way, with each way shown, then
+ * what is odd about the writing. A character that cannot be seen, or a space at
+ * either end, is named rather than printed: the difference would otherwise look
+ * like none. A flag with no wording is shown by its token (see notedThings).
+ * @param {string[] | undefined} forms @param {string[] | undefined} flags @param {string} key @returns {NotedThing[]}
  */
-function writtenDifferently(forms, key) {
+function writtenDifferently(forms, flags, key) {
   if (forms === undefined || forms.length === 0) return [];
   const c = V1_COPY.callsign.noted;
   const shown = forms.map((form) => {
@@ -447,7 +448,16 @@ function writtenDifferently(forms, key) {
   });
   // "or", not "and": no one file need have more than one of them.
   const listed = shown.length < 3 ? shown.join(' or ') : `${shown.slice(0, -1).join(', ')}, or ${shown[shown.length - 1]}`;
-  return [{ id: 'written-differently', label: c.writtenLabel, text: fillTemplate(c.written, { forms: listed, key }) }];
+  /** @type {Record<string, { label: string, text: string }>} */
+  const words = c.writing;
+  // A key that is the date's own digits was joined to no callsign.
+  const inFull = /^\d{8}$/.test(key);
+  const odd = (flags ?? []).map((id) => {
+    const token = id === 'excel-date-shape' && inFull ? 'date-in-full' : id;
+    const note = Object.hasOwn(words, token) ? words[token] : { label: id, text: '' };
+    return { id, label: note.label, text: fillTemplate(note.text, { key }) };
+  });
+  return [{ id: 'written-differently', label: c.writtenLabel, text: fillTemplate(c.written, { forms: listed, key }) }, ...odd];
 }
 
 /**
@@ -804,7 +814,7 @@ export function buildCallsignModel(deps) {
     filesProblem = err instanceof Error ? err.message : String(err);
   }
 
-  return { key, cleaned: res.cleaned, found: true, viaRendering, formNotes: visitorNotesFor(record, deps.prefixHolder ?? null), latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem, noted: [...writtenDifferently(record.v, key), ...notedThings([...(record.w ?? []), ...onParts.rest], deps.flagNotes, deps.segmentsText)], seriesNote: onParts.seriesNote, answerCaveats, typedLetter };
+  return { key, cleaned: res.cleaned, found: true, viaRendering, formNotes: visitorNotesFor(record, deps.prefixHolder ?? null), latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem, noted: [...writtenDifferently(record.v, record.w, key), ...notedThings(onParts.rest, deps.flagNotes, deps.segmentsText)], seriesNote: onParts.seriesNote, answerCaveats, typedLetter };
 }
 
 /**

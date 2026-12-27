@@ -335,6 +335,19 @@ export const V1_COPY = {
       // "We read", not "the file says": a date cell comes out of our reading in
       // full, though the workbook shows only its day and month.
       written: 'We read {forms} in at least one file, where this page says {key}.',
+      // What is odd about the writing, by flag. Worded here and not taken from
+      // the shared flag-notes table, whose notes speak of one row of one file:
+      // this page speaks for every file, and some files may be unaffected.
+      writing: {
+        'encoding-failure': { label: 'A character we could not read', text: 'At least one file has a character here that we could not read. We show it as \uFFFD.' },
+        'excel-date-shape': { label: 'A date where a callsign should be', text: 'At least one file has a date here. A spreadsheet can turn a callsign that ends in the letters of a month into a date. We count that row as {key}.' },
+        // A date cell: its year is the spreadsheet's, so no callsign is named.
+        'date-in-full': { label: 'A date where a callsign should be', text: 'At least one file has a date here, and shows only its day and month. We write it in full. A spreadsheet can turn a callsign that ends in the letters of a month into a date. We do not say which callsign it was.' },
+        'hash-in-register': { label: 'A “#” after the slash', text: 'At least one file has a “#” just after the slash. We read it as a gap to be filled in, not as part of the callsign, and leave it out.' },
+        lowercase: { label: 'Lower-case letters', text: 'At least one file has lower-case letters here. We read them as capitals.' },
+        'spreadsheet-error-token': { label: 'A spreadsheet error code', text: 'At least one file has a spreadsheet error code, such as #REF!, where a callsign should be.' },
+        whitespace: { label: 'A space or unseen character', text: 'At least one file has a space, or a character that cannot be seen, in this entry. We leave it out.' },
+      },
     },
     // What kind of thing the typed text is, where the page can tell and no
     // record is held. Each is one sentence and a link to where the site says
