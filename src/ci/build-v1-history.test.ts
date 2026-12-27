@@ -63,12 +63,15 @@ describe('build-v1-history — dataset table + caveat legend', { tags: ['unit'] 
     for (const d of table) expect(d).not.toHaveProperty('href');
   });
 
-  it('HistoryCaveatLegend_EveryReferencedCaveat_CarriesALabelAndAGloss', () => {
-    const legend = historyCaveatLegend(['month-precision-vintage', 'earliest-surviving']);
+  it('HistoryCaveatLegend_EveryCaveatThereIs_IsLabelledAndExplainedInThePagesOwnPlainWords', () => {
+    // The engine words its caveats for the reports ("an asserting vintage is
+    // month-keyed"). A reader of these pages gets the copy registry's words.
+    const legend = historyCaveatLegend(CAVEAT_GLOSSES.keys());
+    expect(legend.map(c => c.id)).toEqual([...CAVEAT_GLOSSES.keys()]);
     for (const c of legend) {
-      expect(c.label.length).toBeGreaterThan(0);
-      expect(c.gloss.trim().length).toBeGreaterThan(0);
-      expect(c.gloss).toBe(CAVEAT_GLOSSES.get(c.id));
+      expect(c.label.trim(), c.id).not.toBe('');
+      expect(c.gloss.trim(), c.id).not.toBe('');
+      expect(`${c.label} ${c.gloss}`, c.id).not.toMatch(/vintage|attest|assert|cohort|surviving|engine|non-observation|keyed/i);
     }
   });
 

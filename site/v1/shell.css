@@ -981,6 +981,9 @@ main[data-page="glossary"] #sections + .note{margin-top:2rem}
 .hx-explainer ul{margin:.2rem 0 0;padding-left:1.1rem}
 .hx-explainer li{margin:.3rem 0;color:var(--ink-2);font-size:14px}
 .hx-explainer li b{color:var(--ink)}
+/* A caveat's label is worded to stand inside a sentence, beside a figure. Here
+   it opens its own note. */
+.hx-explainer li::first-letter{text-transform:uppercase}
 /* A history page's one opening sentence, set as the front page's is and close
    under the title it completes. */
 .surface>.lede{margin:0;font-size:20px;line-height:1.5;max-width:600px;color:var(--ink)}

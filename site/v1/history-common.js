@@ -152,9 +152,9 @@ export function caveatTermCue(caveatId) {
 }
 
 /**
- * The folded mechanism explainer, built from the manifest's caveat legend so its
- * every caveat bullet is the engine's own gloss — never a second, driftable
- * copy. Each caveat's stable id becomes the `<li>` id, so the caveat links can
+ * The folded mechanism explainer, built from the manifest's caveat legend, whose
+ * words are the copy registry's (V1_COPY.history.caveats says why they are not
+ * the engine's). Each caveat's stable id becomes the `<li>` id, so the caveat links can
  * target it, and a caveat whose reading has a published glossary term carries
  * that definition as a cue (see caveatTermCue). `backgroundBullets` carries
  * always-applicable background text that no caveat id covers (e.g. the

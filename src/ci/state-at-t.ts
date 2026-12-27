@@ -204,8 +204,9 @@ export type StateCaveat =
   | 'month-precision-vintage'
   | 'vintages-disagree';
 
-// These glosses are READER-FACING copy: they ship in the event-shard and history
-// manifests and render verbatim on the launch surface. A gloss therefore carries
+// These glosses are READER-FACING copy: they ship in the event-shard manifests
+// and print in the reports. The timeline and on-this-day pages word the same
+// caveats for themselves (V1_COPY.history.caveats). A gloss therefore carries
 // its own explanation and never a tracker reference or a repository path in place
 // of one — a reader who needs more is routed to a published explainer (the
 // glossary term each caveat is mapped to in the v1 copy registry), never off the

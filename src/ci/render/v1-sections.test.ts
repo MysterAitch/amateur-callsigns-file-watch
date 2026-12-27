@@ -115,14 +115,15 @@ describe('v1 copy — claims bar (TS)', { tags: ['unit'] }, () => {
 
   it('HistoryExplainers_FurtherWorkingBullet_CarriesSubstanceWithNoOffSurfaceLink', () => {
     for (const page of [V1_COPY.history.onThisDay, V1_COPY.history.timeline]) {
-      expect(page.explainerFurtherWorking).toContain('committed reports');
+      expect(page.explainerFurtherWorking).toContain('the project’s reports');
       expect(page.explainerFurtherWorking.toLowerCase()).not.toContain('http');
       expect(page.explainerFurtherWorking).not.toContain('v0');
     }
   });
 
-  it('TimelineReadoutReservations_Wording_StatesTheBitemporalTestParenthetically', () => {
-    expect(V1_COPY.history.timeline.readoutReservations).toContain('(stated end on or after then, stating vintage proven by then)');
+  it('TimelineReadoutReservations_Wording_GivesBothTests', () => {
+    expect(V1_COPY.history.timeline.readoutReservations).toContain('ends on or after the last day of {year}');
+    expect(V1_COPY.history.timeline.readoutReservations).toContain('in a file from no later than that day');
   });
 });
 

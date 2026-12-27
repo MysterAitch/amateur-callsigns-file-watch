@@ -210,7 +210,7 @@ describe('v1 on-this-day — calendar render', { tags: ['unit'] }, () => {
 
   it('Explainer_Always_NamesTheUnparsedSeriesFormsWithNoSlot', () => {
     const text = norm(serveStatic(makeData()).querySelector('#reading-these-dates')?.textContent);
-    expect(text).toContain('have no slot here');
+    expect(text).toContain('They have no place on this calendar');
   });
 
   it('Explainer_Always_CarriesTheFullWorkingSubstanceWithoutLinkingOffSurface', () => {
@@ -219,7 +219,7 @@ describe('v1 on-this-day — calendar render', { tags: ['unit'] }, () => {
     // to itself (issue #921 self-containment).
     const explainer = serveStatic(makeData()).querySelector('#reading-these-dates');
     const text = norm(explainer?.textContent);
-    expect(text).toContain('committed reports');
+    expect(text).toContain('the project’s reports');
     expect([...(explainer?.querySelectorAll('a') ?? [])].every((a) => !(a.getAttribute('href') ?? '').startsWith('http'))).toBe(true);
   });
 

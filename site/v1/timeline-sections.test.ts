@@ -140,12 +140,12 @@ describe('v1 timeline — histogram + surface render', { tags: ['unit'] }, () =>
 
   it('Explainer_Always_NamesTheUnparsedSeriesFormsWithNoSlot', () => {
     const text = norm(serveStatic(makeData()).querySelector('#reading-this-timeline')?.textContent);
-    expect(text).toContain('have no slot');
+    expect(text).toContain('They have no place in the figures by series');
   });
 
   it('Explainer_Always_CarriesTheFullWorkingSubstanceWithoutLinkingOffSurface', () => {
     const explainer = serveStatic(makeData()).querySelector('#reading-this-timeline');
-    expect(norm(explainer?.textContent)).toContain('committed reports');
+    expect(norm(explainer?.textContent)).toContain('the project’s reports');
     expect([...(explainer?.querySelectorAll('a') ?? [])].every((a) => !(a.getAttribute('href') ?? '').startsWith('http'))).toBe(true);
   });
 
@@ -180,7 +180,7 @@ describe('v1 timeline — the no-JS baseline', { tags: ['ui'] }, () => {
     expect(cumulative?.querySelectorAll('tbody tr')).toHaveLength(3);
     const text = norm(surface.textContent);
     expect(text).toContain('As at end of 2020');
-    expect(text).toContain('surviving licence-start');
+    expect(text).toContain('a licence start or issue date on or before the last day of 2020');
     expect(text).toContain('Series with the most licence starts so far');
   });
 
@@ -287,7 +287,7 @@ describe('v1 timeline — scrubber readout', { tags: ['ui'] }, () => {
     expect(input?.value).toBe('2'); // opens on 2020, the as-at year
     const text = norm(surface.querySelector('#tl-readout')?.textContent);
     expect(text).toContain('As at end of 2020');
-    expect(text).toContain('surviving licence-start');
+    expect(text).toContain('a licence start or issue date on or before the last day of 2020');
     expect(text).toContain('Series with the most licence starts so far');
     expect(text).toContain('M7');
   });
@@ -341,7 +341,7 @@ describe('v1 timeline — scrubber readout', { tags: ['ui'] }, () => {
 
 describe('v1 timeline — readout content', { tags: ['unit'] }, () => {
   it('Readout_WhenAYearAssertsNoNewEvent_SaysTheFiguresCarryForward', () => {
-    expect(norm(readoutHost(makeData(), 2).textContent)).toContain('No new dated event is asserted in 2020');
+    expect(norm(readoutHost(makeData(), 2).textContent)).toContain('No file held here gives a licence or reservation date in 2020.');
   });
 
   it('Readout_ForABucket_NamesItsCaveatsEachLinkedToItsOwnNoteNeverBare', () => {
@@ -355,10 +355,9 @@ describe('v1 timeline — readout content', { tags: ['unit'] }, () => {
     expect(norm(caveats?.textContent)).toContain(V1_COPY.history.timeline.readoutCaveats.trim());
   });
 
-  it('Readout_ForABucketWithAnOpenReservationWindow_StatesTheBitemporalTestParenthetically', () => {
-    // The bi-temporal reading a reservation-window figure rests on must not be
-    // silently dropped from the v1 wording.
-    expect(norm(readoutHost(makeData(), 1).textContent)).toContain('stated end on or after then, stating vintage proven by then');
+  it('Readout_ForAYearWithAReservationStillToEnd_CountsTheCallsignAndGivesBothTests', () => {
+    // The end date alone is not the test: the file giving it must be out by then.
+    expect(norm(readoutHost(makeData(), 1).textContent)).toContain('1 callsign has a reservation that ends on or after the last day of 2019, in a file from no later than that day.');
   });
 
   it('Readout_WhenABucketCarriesNoCaveats_HidesTheSlotReversiblyRatherThanRemovingIt', () => {
@@ -1014,7 +1013,7 @@ describe('v1 timeline - the charts as drawn', { tags: ['ui'] }, () => {
 
   it('CompareChart_DataTable_ListsAllThreeFieldsForEveryYearWithEvents', () => {
     const fig = charts(serveStatic(makeChartData()))[1];
-    expect(texts(fig, '.hx-data thead th')).toEqual(['year (event time)', 'Original start date (licence version)', 'Licence issued', 'Original start date (licence)']);
+    expect(texts(fig, '.hx-data thead th')).toEqual(['Year', 'Original start date (licence version)', 'Licence issued', 'Original start date (licence)']);
     const rows = [...(fig?.querySelectorAll('.hx-data tbody tr') ?? [])].map((tr) => [...tr.querySelectorAll('td')].map((td) => norm(td.textContent)));
     expect(rows[0]).toEqual(['1940', '1', '1', '1']);
     expect(rows.find((r) => r[0] === '2020')).toEqual(['2020', '1,500', '0', '1,500']);
@@ -1431,9 +1430,9 @@ describe('v1 timeline - the yearly totals as figures and bars', { tags: ['ui'] }
     expect(fold?.hasAttribute('open')).toBe(false);
     expect(norm(fold?.querySelector('summary')?.textContent)).toBe(copy.sourcesLabel);
     const text = norm(fold?.textContent);
-    expect(text).toContain('2 callsigns have a surviving licence-start dated on or before end of 2018.');
-    expect(text).toContain('(stated end on or after then, stating vintage proven by then)');
-    expect(text).toContain('This year’s events are asserted by');
+    expect(text).toContain('2 callsigns have a licence start or issue date on or before the last day of 2018. Each is counted once, at its earliest.');
+    expect(text).toMatch(/\d callsigns? ha(s|ve) a reservation that ends on or after the last day of 2018, in a file from no later than that day/);
+    expect(text).toContain('Dates in this year come from:');
     expect(text).toContain('earliest surviving date, not “the true original”');
     for (const slot of ['starts', 'reservations', 'assert', 'caveats']) {
       expect(fold?.querySelector(`[data-slot="${slot}"]`), slot).not.toBeNull();

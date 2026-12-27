@@ -6,13 +6,13 @@ import { caveatTermCue, explainer } from './history-common.js';
 import { glossaryAnchorId } from './glossary.js';
 import { V1_COPY, CAVEAT_GLOSSARY_TERMS } from './copy.js';
 import { CAVEAT_GLOSSES } from '../../src/ci/state-at-t.ts';
-import { CAVEAT_LABELS } from '../../src/ci/build-callsign-event-shards.ts';
+import { historyCaveatLegend } from '../../src/ci/build-v1-history.ts';
 import { internalReferencesIn } from '../../src/testing/reader-copy-references.ts';
 import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
 
 // A reader opening "how to read these dates" on a history page must find the
 // explanation itself, not a project tracker number (issue #965). This walks the
-// whole journey the words take — the engine's authored caveat vocabulary, into a
+// whole journey the words take — the copy registry's words for each caveat, into a
 // manifest legend, through the one render the build and the browser share, out as
 // served HTML, reparsed — and then follows the offered definition to the glossary
 // page that actually serves it.
@@ -25,15 +25,10 @@ import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
 
 const EXPLAINER_ID = 'reading-these-dates';
 
-// The caveat legend exactly as the build emits it: every caveat the engine can
-// attach, in the engine's authored order, each carrying the engine's own gloss
-// and its reader-facing label (src/ci/build-v1-history.ts, historyCaveatLegend).
+// The caveat legend as the build itself makes it, for every caveat the engine
+// can attach.
 function realCaveatLegend(): { id: string; label: string; gloss: string }[] {
-  return [...CAVEAT_GLOSSES.entries()].map(([id, gloss]) => {
-    const label = CAVEAT_LABELS.get(id);
-    if (label === undefined) throw new Error(`caveat "${id}" has no reader-facing label`);
-    return { id, label, gloss };
-  });
+  return historyCaveatLegend(CAVEAT_GLOSSES.keys());
 }
 
 function manifestWithEveryCaveat(): unknown {

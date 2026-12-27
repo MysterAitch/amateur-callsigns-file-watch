@@ -150,6 +150,22 @@ describe('timeline aggregation (issue #726)', { tags: ['unit'] }, () => {
     expect(at('2026')).toBe(0);
   });
 
+  it('Timeline_CallsignWithSeveralReservationEndDates_IsCountedOnceAYear', () => {
+    // So the figure is a count of callsigns, which is what the pages call it,
+    // and not of reservation windows.
+    const timeline = computeTimeline(foldEventTimeProjection({
+      sources: [
+        fixtureSource({ sourceFile: 'foi/entry-a/reg.csv', vintage: '2020-05-01', rows: [{ callsign: 'GB0SNB', reserved: '09/08/2026' }] }),
+        fixtureSource({ sourceFile: 'foi/entry-b/reg.csv', vintage: '2021-05-01', rows: [{ callsign: 'GB0SNB', reserved: '09/08/2027' }, { callsign: 'M7TEE', start: '18/10/2018' }] }),
+      ],
+    }));
+    const at = (year: string) => timeline.buckets.find(b => b.year === year)?.activeReservations;
+    expect(at('2020')).toBe(1);
+    expect(at('2025')).toBe(1);
+    expect(at('2026')).toBe(1);
+    expect(at('2027')).toBe(0);
+  });
+
   it('Timeline_LeadingSeries_RankByCumulativeStartsAtTheInstant', () => {
     const timeline = computeTimeline(fixtureProjection());
     const at2026 = timeline.buckets.find(b => b.year === '2026');
