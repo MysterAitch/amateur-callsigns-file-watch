@@ -876,8 +876,34 @@ describe('v1 timeline - the charts as drawn', { tags: ['ui'] }, () => {
     expect(figs.map((f) => f.className)).toEqual(['hx-chart hx-starts', 'hx-chart hx-compare', 'hx-chart', 'hx-chart hx-ahead']);
     expect(norm(figs[0]?.querySelector('figcaption')?.firstChild?.textContent)).toBe(copy.startsChartLabel);
     expect(norm(figs[1]?.querySelector('figcaption')?.textContent)).toBe(copy.compareLabel);
-    expect(norm(figs[2]?.querySelector('figcaption')?.firstChild?.textContent)).toBe('licence cancelled');
-    expect(norm(figs[3]?.querySelector('figcaption')?.firstChild?.textContent)).toBe('reservation window — stated end');
+    expect(norm(figs[2]?.querySelector('figcaption')?.firstChild?.textContent)).toBe('Licences by the year they were cancelled');
+    expect(norm(figs[3]?.querySelector('figcaption')?.firstChild?.textContent)).toBe('Reservation end dates in the lists, by year');
+  });
+
+  it('ReservationsChart_UnderItsTitle_SaysTheDatesAreNotACountOfReservations', () => {
+    // The lists give the date for available callsigns too, and a callsign can
+    // have several, so the bars must not be read as reservations.
+    const fig = charts(serveStatic(makeChartData()))[3];
+    expect(texts(fig, 'figcaption + .hx-def')).toEqual(['The lists give this date for some callsigns they show as available, as well as for those they show as reserved. A few callsigns have more than one.']);
+  });
+
+  it('TimelinePage_EachChartWithATotal_SaysTheTotalIsOfTheFilesHeldHere', () => {
+    const totals = texts(serveStatic(makeChartData()), 'figure.hx-chart .hx-total');
+    expect(totals).toHaveLength(3);
+    // 61 years of five cancellations; eleven of ten reservations, then 4, 6, and 1.
+    expect(totals.slice(1)).toEqual(['305 dated events in the files held here', '121 dated events in the files held here']);
+  });
+
+  it('CancellationsChart_ReadAloud_IsNamedByItsTitle', () => {
+    const fig = charts(serveStatic(makeChartData()))[2];
+    expect(fig?.querySelector('[role="img"]')?.getAttribute('aria-label')).toMatch(/^Licences by the year they were cancelled: /);
+  });
+
+  it('ReservationsChart_ForAYearWithNoReservationEnding_DrawsNoBar', () => {
+    const fig = charts(serveStatic(makeChartData()))[3];
+    const barsIn = (year: string) => fig?.querySelectorAll(`.tl-rows li[data-year="${year}"] .tl-row-bar span`).length;
+    expect(texts(fig, '.tl-rows li[data-year="2027"] .tl-row-n')).toEqual(['0']);
+    expect([barsIn('2026'), barsIn('2027'), barsIn('2028')]).toEqual([1, 0, 1]);
   });
 
   it('StartsChart_ForTheConstructedRecord_DrawsOneColumnPerYearFrom1950OnOneScale', () => {
@@ -996,7 +1022,7 @@ describe('v1 timeline - the charts as drawn', { tags: ['ui'] }, () => {
     data.kinds = data.kinds.filter((k) => k.id !== 'licence-version-original-start');
     const figs = charts(serveStatic(data));
     expect(figs.map((f) => f.className)).toEqual(['hx-chart', 'hx-chart', 'hx-chart hx-ahead', 'hx-chart']);
-    expect(figs.map((f) => norm(f.querySelector('figcaption')?.firstChild?.textContent))).toEqual(['licence issued', 'licence cancelled', 'reservation window — stated end', 'licence original start — the earliest surviving in the asserting vintage']);
+    expect(figs.map((f) => norm(f.querySelector('figcaption')?.firstChild?.textContent))).toEqual(['licence issued', 'Licences by the year they were cancelled', 'Reservation end dates in the lists, by year', 'licence original start — the earliest surviving in the asserting vintage']);
   });
 
   it('TimelinePage_WithAKindItHasNeverHeardOf_DrawsItAsAPlainChart', () => {
@@ -1021,8 +1047,20 @@ describe('v1 timeline - the charts as drawn', { tags: ['ui'] }, () => {
     expect(texts(fig, '.tl-row-l')).toEqual(['2016', '2017', '2018', '2019', '2020', '2021', '2022', '2023', '2024', '2025', '2026', '2027 (to come)', '2028 (to come)', '2029 (to come)']);
     expect(texts(fig, '.tl-row-n').slice(-4)).toEqual(['10', '0', '4', '6']);
     const bars = [...(fig?.querySelectorAll<HTMLElement>('.tl-row-bar span') ?? [])];
-    expect(bars.map((b) => b.className).slice(-4)).toEqual(['', 'ahead', 'ahead', 'ahead']);
-    expect(bars.map((b) => b.style.width).slice(-4)).toEqual(['100%', '0px', '40%', '60%']);
+    // 2027 has none, and so no bar (see DrawsNoBar above).
+    expect(bars.map((b) => b.className).slice(-3)).toEqual(['', 'ahead', 'ahead']);
+    expect(bars.map((b) => b.style.width).slice(-3)).toEqual(['100%', '40%', '60%']);
+  });
+
+  it('RowsOfBars_OnAPhone_GiveTheBarsTheWidthTheLabelsDoNotNeed', () => {
+    // A stylesheet check: jsdom does no layout. The labels once took all the
+    // spare width, so a list of years drew its bars in a 64px stub.
+    const css = fs.readFileSync('site/v1/shell.css', 'utf8').replace(/\/\*[^]*?\*\//g, '');
+    const columns = [...css.matchAll(/\.tl-rows\{[^}]*?grid-template-columns:([^;}]+)/g)].map((m) => m[1]);
+    expect(columns).toEqual([
+      'minmax(0,max-content) minmax(40px,1fr) max-content',
+      'minmax(0,max-content) minmax(64px,1fr) max-content',
+    ]);
   });
 
   it('ReservationsChart_WhenADateLiesFarBeyondTheRest_StatesItInWordsRatherThanDrawingTheGap', () => {

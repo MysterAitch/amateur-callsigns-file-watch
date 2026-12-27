@@ -1127,7 +1127,9 @@ main[data-page="glossary"] #sections + .note{margin-top:2rem}
 .tl-readout .tl-figure .tb{margin-right:.25rem}
 @media (max-width:560px){
   .tl-stat-n{font-size:28px}
-  .tl-rows{grid-template-columns:minmax(0,1fr) 64px max-content;gap:6px 8px}
+  /* A label takes the width it needs and no more, so a list of years leaves
+     its bars the rest; a long name wraps, and its bars keep 64px. */
+  .tl-rows{grid-template-columns:minmax(0,max-content) minmax(64px,1fr) max-content;gap:6px 8px}
 }
 .tl-assert{color:var(--muted);font-size:14px;margin:.35rem 0}
 @media (max-width:560px){#timeline-scrubber{padding:16px}}
