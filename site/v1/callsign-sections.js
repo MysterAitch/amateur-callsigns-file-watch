@@ -2367,6 +2367,8 @@ function mountAnatomy(host, model) {
     const meaning = el('span', { class: 'd' }, part.meaning);
     // Inside the sentence's own box, so it follows the last word and does
     // not drop to a line of its own.
+    // It can still start a line where the sentence exactly fills the one
+    // before; a no-break space does not hold it, and was tried.
     if (part.cue !== undefined) meaning.append(' ', termCue(part.cue));
     m.appendChild(meaning);
     p.appendChild(m);
