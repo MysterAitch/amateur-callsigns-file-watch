@@ -306,6 +306,7 @@ export const V1_COPY = {
       usedForATimeMore: 'Temporary RSLs, and where they are documented',
       unlistedButUsedForATime:'{letter} is not recognised by us as a geographic Regional Secondary Locator (RSL), but is recognised as a special or temporary RSL.',
       usedForATimeLead:'{letter} has been a non-geographic RSL, used for a time to mark an occasion, not to stand for a place.',
+      usedForATimeLeadScoped: '{letter} has been a temporary RSL, used for a time to mark an occasion.',
       usedForATime: '{recordedBy} records that it could be used in callsigns{scope} in {period}, for {occasion}{notice}.',
       usedForATimeNotice: {
         required: ', with a Notice of Variation',

@@ -192,7 +192,7 @@ function regionalLetterMeaning(letter, table, temporary) {
     }));
     // What the letter is not is the whole of its meaning; what is known of
     // its use for a time is an elaboration, shown apart (letterAside).
-    return { listed: false, text: fillTemplate(c.unlistedButUsedForATime, { letter }), more: { lead: fillTemplate(c.usedForATimeLead, { letter }), uses, close: c.usedForATimeNotThisCallsign } };
+    return { listed: false, text: fillTemplate(c.unlistedButUsedForATime, { letter }), more: { lead: fillTemplate(temporary[letter].some((use) => use.scope !== undefined && use.scope !== '') ? c.usedForATimeLeadScoped : c.usedForATimeLead, { letter }), uses, close: c.usedForATimeNotThisCallsign } };
   }
   const { region, scope } = table[letter];
   return { listed: true, text: fillTemplate(scope === 'full-club-only' ? c.club : c.all, { letter, region }) };

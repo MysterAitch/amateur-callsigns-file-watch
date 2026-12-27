@@ -406,6 +406,10 @@ export const V1_COPY = {
       // names. The sources read call such a letter a special or temporary
       // RSL; "non-geographic" is this site's word for it.
       usedForATimeLead: '{letter} has been a non-geographic RSL, used for a time to mark an occasion, not to stand for a place.',
+      // In place of the line above where a source limits who could use the
+      // letter. Ofcom's 2018 policy gives 'A' for 'Alba', for licensees in
+      // Scotland: such a letter cannot be said to stand for no place.
+      usedForATimeLeadScoped: '{letter} has been a temporary RSL, used for a time to mark an occasion.',
       // Added to the line above for a letter that could be used for a time,
       // once for each occasion: what a named body records, said as theirs,
       // and in the past. Of the Notice of Variation it says what that body
