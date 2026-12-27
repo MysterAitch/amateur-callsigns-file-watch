@@ -122,7 +122,7 @@ const link = (href, label, cls = null) => {
  * @property {boolean} viaRendering  true when a regional rendering resolved to the register's core record
  * @property {{ statuses: string[], products: string[], types: string[], dataset: { title: string, vintage: string | null, href: string, lane?: string, entry?: string } } | null} latest
  * @property {{ first: { vintage: string | null } | null, last: { vintage: string | null } | null, present: number, registerPresent: number } | null} seen
- * @property {{ chars: string, name: string, meaning: string }[] | null} anatomy
+ * @property {AnatomyPart[] | null} anatomy
  * @property {{ events: DialEvent[], sightings: DialSighting[], findings: DialFinding[], bookkeeping: DialBookkeeping[], disagreements: DialDisagreement[], hasEvents: boolean, hasBookkeeping: boolean }} dial
  * @property {TwinView | null} twin  the twin-row conflict annotation (issue #633), or null
  * @property {{ vintage: string | null, rows: { raw: string, status: string }[] } | null} [sameKeyRows]  rows of the latest register that clean to this key more than once without a status conflict
@@ -138,7 +138,7 @@ const link = (href, label, cls = null) => {
  * @property {FormNote[]} [formNotes]  what kind of thing this is, where the page can tell: on a miss, from the typed text; on a held record, only for a visitor's callsign
  * @property {{ series: string, level: string, status: string } | null} [typedSeries]  on a miss, what the table of prefixes says of the typed callsign's series, when it lists it
  * @property {{ base: string, suffix: string, uses: NonNullable<import('../callsign.js').ShardManifest['temporarySuffixes']>[string] } | null} [suffixUsedForATime]  on a miss, the suffix typed after the last slash when the data's table of suffixes used for a time names it, the callsign before it, and what the table records
- * @property {{ listed: boolean, text: string } | null} [typedLetter]what the middle letter of the callsign as typed means, when it has one and the data carries the table that says
+ * @property {LetterMeaning | null} [typedLetter]what the middle letter of the callsign as typed means, when it has one and the data carries the table that says
  */
 
 /**
@@ -153,7 +153,8 @@ const link = (href, label, cls = null) => {
  * One thing said about the kind of text that was typed.
  * @typedef {object} FormNote
  * @property {string} text
- * @property {{ label: string, href: string }[]} links  each to a page of this site
+ * @property {{ label: string, href: string }[]} links  each to a page of this site, for reading more
+ * @property {string} [base]  on a miss, the callsign the note says is the one here: the way onward, which the miss's own box offers (appendMiss)
  */
 
 /** @typedef {NonNullable<import('../callsign.js').ShardManifest['temporaryLetters']>} TemporaryLetters */
@@ -170,14 +171,14 @@ const link = (href, label, cls = null) => {
  * @param {string} letter
  * @param {Record<string, { region: string, scope: string }> | undefined} table
  * @param {TemporaryLetters | undefined} temporary
- * @returns {{ listed: boolean, text: string } | null}
+ * @returns {LetterMeaning | null}
  */
 function regionalLetterMeaning(letter, table, temporary) {
   if (table === undefined || letter === '') return null;
   const c = V1_COPY.callsign.regionalLetter;
   if (!Object.hasOwn(table, letter)) {
-    const unlisted = fillTemplate(c.unlisted, { letter });
-    if (temporary === undefined || !Object.hasOwn(temporary, letter)) return { listed: false, text: unlisted };
+    const text = fillTemplate(c.unlisted, { letter });
+    if (temporary === undefined || !Object.hasOwn(temporary, letter)) return { listed: false, text };
     // One sentence for each occasion, in the table's order. A notice the page
     // has no words for is left unsaid, as one the sources do not state is.
     const uses = temporary[letter].map((use) => fillTemplate(c.usedForATime, {
@@ -186,7 +187,9 @@ function regionalLetterMeaning(letter, table, temporary) {
       occasion: use.occasion,
       notice: Object.hasOwn(c.usedForATimeNotice, use.notice) ? c.usedForATimeNotice[/** @type {keyof typeof c.usedForATimeNotice} */ (use.notice)] : '',
     }));
-    return { listed: false, text: [unlisted, ...uses, c.usedForATimeNotThisCallsign].join(' ') };
+    // What the letter is not is the whole of its meaning; what is known of
+    // its use for a time is an elaboration, shown apart (letterAside).
+    return { listed: false, text, more: { lead: fillTemplate(c.usedForATimeLead, { letter }), uses, close: c.usedForATimeNotThisCallsign } };
   }
   const { region, scope } = table[letter];
   return { listed: true, text: fillTemplate(scope === 'full-club-only' ? c.club : c.all, { letter, region }) };
@@ -200,7 +203,7 @@ function regionalLetterMeaning(letter, table, temporary) {
  * @param {typeof import('../callsign.js').anatomyFigureParts} anatomyFigureParts
  * @param {Record<string, { region: string, scope: string }> | undefined} table
  * @param {TemporaryLetters | undefined} temporary
- * @returns {{ chars: string, name: string, meaning: string }[] | null}
+ * @returns {AnatomyPart[] | null}
  */
 function anatomyOf(text, parts, anatomyFigureParts, table, temporary) {
   const figure = anatomyFigureParts(text, parts);
@@ -213,8 +216,31 @@ function anatomyOf(text, parts, anatomyFigureParts, table, temporary) {
     // with no table to ask, it is named for where it sits and nothing more.
     const letter = regionalLetterMeaning(p.chars, table, temporary);
     if (letter !== null && letter.listed) return { chars: p.chars, name: p.name, meaning: letter.text };
-    return { chars: p.chars, name: c.plainName, meaning: letter === null ? c.unknown : letter.text };
+    if (letter === null) return { chars: p.chars, name: c.plainName, meaning: c.unknown };
+    // The sentence uses the glossary's term, so the glossary's cue follows it.
+    return { chars: p.chars, name: c.plainName, meaning: letter.text, cue: 'rsl', more: letter.more };
   });
+}
+
+/**
+ * What a letter in the regional letter's place means, and - for a letter our
+ * table of letters used for a time names - the elaboration shown apart from
+ * it: a lead sentence, one sentence for each occasion, and a closing one.
+ * @typedef {{ listed: boolean, text: string, more?: { lead: string, uses: string[], close: string } }} LetterMeaning
+ * @typedef {{ chars: string, name: string, meaning: string, cue?: 'rsl', more?: LetterMeaning['more'] }} AnatomyPart
+ */
+
+// The elaboration on a letter used for a time, as an aside: it is worth
+// knowing and is not what the letter means for this callsign.
+/** @param {NonNullable<LetterMeaning['more']>} more @returns {HTMLElement} */
+function letterAside(more) {
+  const body = el('div', { class: 'letter-used-for-a-time' });
+  body.appendChild(el('p', null, more.lead));
+  const list = el('ul');
+  for (const use of more.uses) list.appendChild(el('li', null, use));
+  body.appendChild(list);
+  body.appendChild(el('p', null, more.close));
+  return goodToKnow(body);
 }
 
 /**
@@ -288,7 +314,7 @@ function isContestShape(parts) {
  * place, nor for a visitor's form (M/..., a shape the files do hold).
  * @param {string} cleaned
  * @param {{ pre: string, rsl: string, sfx: string } | null} parts
- * @param {{ listed: boolean, text: string } | null} letter
+ * @param {LetterMeaning | null} letter
  * @param {import('../callsign.js').ShardManifest} manifest
  * @param {((value: string) => { pre: string, rsl: string, sfx: string } | null) | undefined} callsignParts
  * @param {{ holder: string, covered: string } | null} prefixHolder
@@ -305,9 +331,9 @@ function formNotesFor(cleaned, parts, letter, manifest, callsignParts, prefixHol
     const callsigns = cleaned.split('/').filter((piece) => callsignParts(piece) !== null);
     if (callsigns.length !== 1) return [];
     const base = callsigns[0];
-    const links = [{ label: fillTemplate(c.lookUp, { base }), href: `callsign.html?c=${base}` }, { label: c.slashesLink, href: 'anatomy.html#slashes' }];
-    if (prefixHolder === null) return [{ text: fillTemplate(c.slashed, { base }), links }];
-    return [{ text: fillTemplate(c.slashed, { base }) + fillTemplate(c.prefixHolder, prefixHolder), links: [...links, { label: c.whoLink, href: 'anatomy.html#who' }] }];
+    const links = [{ label: c.slashesLink, href: 'anatomy.html#slashes' }];
+    if (prefixHolder === null) return [{ text: fillTemplate(c.slashed, { base }), links, base }];
+    return [{ text: fillTemplate(c.slashed, { base }) + fillTemplate(c.prefixHolder, prefixHolder), links: [...links, { label: c.whoLink, href: 'anatomy.html#who' }], base }];
   }
   if (/^GB\d/.test(cleaned)) return [{ text: c.specialEvent, links: [{ label: c.specialLink, href: 'anatomy.html#special' }] }];
   /** @type {FormNote[]} */
@@ -325,7 +351,10 @@ function formNotesFor(cleaned, parts, letter, manifest, callsignParts, prefixHol
     }
     notes.push({ text, links: [{ label: c.partsLink, href: 'anatomy.html#parts' }] });
   }
-  if (letter !== null && !letter.listed) notes.push({ text: c.temporaryLetter, links: [{ label: c.specialLink, href: 'anatomy.html#special' }] });
+  // Said in general only where nothing particular is known of the letter:
+  // where the table of letters used for a time names it, the anatomy says
+  // what is recorded of this very letter.
+  if (letter !== null && !letter.listed && letter.more === undefined) notes.push({ text: c.temporaryLetter, links: [{ label: c.specialLink, href: 'anatomy.html#special' }] });
   return notes;
 }
 
@@ -1386,6 +1415,10 @@ function appendMiss(head, model) {
     head.appendChild(goodToKnow(p));
     return;
   }
+  // A callsign the page can pick out of slashed text (F/M7TEE): "About this
+  // form" says why, and the way to it is offered here.
+  const picked = (model.formNotes ?? []).find((note) => note.base !== undefined)?.base;
+  if (picked !== undefined) callout.appendChild(wayOnward(picked));
   const split = operatingSuffixOf(model.cleaned);
   if (split !== null) {
     callout.appendChild(wayOnward(split.base));
@@ -1500,6 +1533,8 @@ function mountFastAnswer(host, model) {
     if (letter !== null && !letter.listed) note.append(fillTemplate(c.viaUnlistedLetterNote, { cleaned: model.cleaned, key: model.key, meaning: letter.text }));
     else note.append(c.viaRenderingNote.replace('{cleaned}', model.cleaned).replace('{key}', model.key) + (letter === null ? '' : ` ${letter.text}`));
     head.appendChild(note);
+    // The record shown has no such letter, so its anatomy will not say this.
+    if (letter !== null && letter.more !== undefined) head.appendChild(letterAside(letter.more));
   }
   host.appendChild(head);
 }
@@ -2325,10 +2360,12 @@ function mountAnatomy(host, model) {
     const m = el('span', { class: 'm' });
     m.appendChild(el('span', { class: 'role' }, part.name));
     m.appendChild(el('span', { class: 'd' }, part.meaning));
+    if (part.cue !== undefined) m.appendChild(termCue(part.cue));
     p.appendChild(m);
     grid.appendChild(p);
   }
   surface.appendChild(grid);
+  for (const part of model.anatomy) if (part.more !== undefined) surface.appendChild(letterAside(part.more));
   appendAnatomyLinkOut(surface);
   host.appendChild(surface);
 }
