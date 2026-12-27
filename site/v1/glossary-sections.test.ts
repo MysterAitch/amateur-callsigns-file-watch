@@ -57,6 +57,22 @@ describe('v1 glossary page sections', { tags: ['ui'] }, () => {
     }
   });
 
+  it('GlossaryPage_EveryTerm_StartsWithACapital', () => {
+    // Each term heads its own entry, so it is written as a heading is.
+    const terms = Object.values(extractGlossaryEntries(renderIntoSections())).map((e) => e.term);
+    expect(terms.length).toBeGreaterThan(20);
+    expect(terms.filter((t) => !/^\p{Lu}/u.test(t))).toEqual([]);
+  });
+
+  it('GlossaryPage_NowThatNoPageDrawsTheDial_ExplainsItsTermsWithoutIt', () => {
+    // The terms for the two kinds of date outlived the year-axis dial they were
+    // first written for, and went on pointing readers at its scales and pips.
+    const doc = new DOMParser().parseFromString(fs.readFileSync('site/v1/glossary.html', 'utf8'), 'text/html');
+    const description = doc.querySelector('meta[name="description"]')?.getAttribute('content') ?? '';
+    const words = `${description} ${doc.querySelector('main')?.textContent ?? ''}`;
+    expect(words.match(/\b(dials?|pips?|scales?|two[- ]clocks?|instruments?|popovers?|#anchor)\b/gi) ?? []).toEqual([]);
+  });
+
   it('GlossarySectionOrder_EveryId_HasARegistryEntryAndViceVersa', () => {
     expect(Object.keys(GLOSSARY_SECTION_REGISTRY).sort()).toEqual([...GLOSSARY_SECTION_ORDER].sort());
   });

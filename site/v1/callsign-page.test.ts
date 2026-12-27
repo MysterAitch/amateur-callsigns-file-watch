@@ -737,7 +737,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     // (A reference to a file has a "?" of its own, which is not the glossary's.)
     const cues = () => [...document.querySelectorAll('[data-section="fast-answer"] details.term.cue:not(.fileref-about)')];
     await openPage('?c=M7TEE/P');
-    expect(cues().map((cue) => cue.querySelector('summary')?.getAttribute('aria-label'))).toEqual(['operating suffix – glossary definition']);
+    expect(cues().map((cue) => cue.querySelector('summary')?.getAttribute('aria-label'))).toEqual(['Operating suffix – glossary definition']);
     expect(cues()[0]?.closest('p')?.textContent).toContain('ends in what looks like an operating suffix (/P)');
     expect(cues()[0]?.textContent).toContain('An optional addition after a forward slash');
     // No hint, no cue: a held callsign, a plain miss, and a prefix before a slash.
