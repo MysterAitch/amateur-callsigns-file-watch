@@ -65,8 +65,8 @@ describe('v1 anatomy page — static baseline (issue #931)', { tags: ['unit'] },
     const doc = new DOMParser().parseFromString(ANATOMY_HTML, 'text/html');
     document.documentElement.replaceChildren(...[...doc.documentElement.childNodes].map((n) => document.importNode(n, true)));
     const boxes = [...document.querySelectorAll<HTMLElement>('main .overflow')];
-    expect(boxes.length).toBe(4);
-    expect(boxes.map((b) => getComputedStyle(b).overflowX)).toEqual(['auto', 'auto', 'auto', 'auto']);
+    expect(boxes.length).toBe(5);
+    expect(boxes.map((b) => getComputedStyle(b).overflowX)).toEqual(boxes.map(() => 'auto'));
   });
 
   it('AnatomyPage_TableBoxesAsServed_AreNotTabStops', () => {
@@ -114,7 +114,7 @@ describe('v1 anatomy page — static baseline (issue #931)', { tags: ['unit'] },
     // title alone.
     const main = parse().querySelector('main');
     const labels = [...(main?.querySelectorAll('.lbl') ?? [])];
-    expect(labels.length).toBe(9);
+    expect(labels.length).toBe(10);
     expect(labels.map((l) => l.tagName)).toEqual(labels.map(() => 'H2'));
     const levels = [...(main?.querySelectorAll('h1, h2, h3, h4') ?? [])].map((h) => Number(h.tagName[1]));
     expect(levels.filter((level, i) => i > 0 && level > levels[i - 1] + 1)).toEqual([]);

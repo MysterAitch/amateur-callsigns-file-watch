@@ -437,6 +437,7 @@ export const V1_COPY = {
       suffixUsedForATime: '{lookedUp} ends in /{suffix}. ',
       suffixUse: '{recordedBy} records that /{suffix} could be added to a callsign in {period}, {reason}{notice}. ',
       suffixNotThisCallsign: 'That is about the suffix, not about this callsign, and our table may not hold every occasion.',
+      suffixUsedForATimeMore: 'Suffixes used for a time, and where they are documented',
       goodToKnow: 'Good to know',
       noRecord: 'No record for {lookedUp} in any of the publications this mirror holds. Absence here is never evidence about the register – this mirror holds only what has been published or disclosed.',
     },

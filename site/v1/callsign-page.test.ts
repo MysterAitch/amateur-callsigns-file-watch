@@ -624,10 +624,11 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     }
   });
 
-  const SUFFIX_23C = 'Good to knowM7TEE/23C ends in /23C. The RSGB records that /23C could be added to a callsign in May and June 2023, for the Coronation, without a Notice of Variation. That is about the suffix, not about this callsign, and our table may not hold every occasion.';
+  const SUFFIX_23C = 'Good to knowM7TEE/23C ends in /23C. The RSGB records that /23C could be added to a callsign in May and June 2023, for the Coronation, without a Notice of Variation. That is about the suffix, not about this callsign, and our table may not hold every occasion.Suffixes used for a time, and where they are documented';
   // The way onward answers "No record", so it sits with it in the box; what
-  // is said of the suffix is an aside, labelled as one, and holds no link
-  // (but the glossary's own, inside its definition of a term).
+  // is said of the suffix is an aside, labelled as one, and holds no way
+  // onward of its own. Links are counted but for the glossary's own, inside
+  // its definition of a term.
   const onward = (): string[] => [...document.querySelectorAll('[data-section="fast-answer"] .callout > p.callout-action > a')].map((a) => `${a.textContent} -> ${a.getAttribute('href')}`);
   const asides = (): { label: string, links: number }[] => [...document.querySelectorAll('[data-section="fast-answer"] aside.good-to-know')]
     .map((aside) => ({ label: aside.querySelector('.good-to-know-label')?.textContent ?? '', links: aside.querySelectorAll('a:not(details.term a)').length }));
@@ -650,7 +651,10 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
       expect(answerText(), query).toContain(SUFFIX_23C);
       expect(onward(), query).toEqual(['Look up M7TEE instead -> callsign.html?c=M7TEE']);
       expect(answerText(), query).not.toContain('operating suffix');
-      expect(asides(), query).toEqual([{ label: 'Good to know', links: 0 }]);
+      // One link, for reading more: where the Anatomy page lists the suffix
+      // with its sources.
+      expect(asides(), query).toEqual([{ label: 'Good to know', links: 1 }]);
+      expect(document.querySelector('.suffix-used-for-a-time .good-to-know-more a')?.getAttribute('href'), query).toBe('anatomy.html#temporary-suffixes');
       expect(form(), query).toBeNull();
     }
   });
