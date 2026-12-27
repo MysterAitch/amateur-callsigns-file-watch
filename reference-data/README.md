@@ -129,10 +129,13 @@ Where each row comes from, all read through a fetch on 26 and 27 December
   general statement, so no row is marked `required` on its strength.
 - Ofcom, *Amateur radio guidance* (updated 14 October 2025), §5.7.1, read on
   27 December 2026: `Q` "to mark the period of national mourning in 2022".
-  It names no other letter and does not mention a notice. The Ofcom news
-  page above gives `Q` in June 2022 for the Platinum Jubilee and does not
-  mention mourning. Each is its own row; neither document says whether they
-  were one period or two, so the table does not either.
+  That section names no other letter and does not mention a notice of
+  variation (the document does elsewhere, for other things). The Ofcom news
+  page above gives `Q` in June 2022 for the Platinum Jubilee. Checked on
+  27 December 2026: the word "mourning" is nowhere on the news page, and
+  the word "jubilee" is nowhere in the guidance (its whole text searched).
+  Each is its own row; neither document says whether they were one period
+  or two, so the table does not either.
 
 Not recorded: the same Ofcom page says `Q` was used "in 2012 and again
 2020" for earlier Jubilees. 2020 has no other source read, so it has no row.
