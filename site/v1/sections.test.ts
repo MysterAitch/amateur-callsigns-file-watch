@@ -1875,6 +1875,47 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(root.querySelectorAll('.dial-disagree')).toHaveLength(1);
   });
 
+  it('Dates_WhenHeldFilesDisagreeAboutADate_CallTheDateTheSameInTheBoxAsOnTheLine', () => {
+    const root = document.createElement('div');
+    const label = 'licence-version start — the earliest surviving in the asserting vintage';
+    CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, cm({
+      dial: {
+        hasEvents: true,
+        events: [{ day: '1991-07-26', label, kindId: 'licence-version-original-start', state: false, assertedBy: [] }],
+        disagreements: [{
+          kindLabel: label,
+          kindId: 'licence-version-original-start',
+          camps: [
+            { day: '1991-07-26', datasets: [{ title: 'earlier vintage', href: '#', vintage: '2020-05-01' }] },
+            { day: '2018-10-18', datasets: [{ title: 'later vintage', href: '#', vintage: '2026-06-23' }] },
+          ],
+        }],
+      },
+    }));
+    expect(root.querySelector('.dates-line')?.textContent).toContain('Original start date (licence version)');
+    expect(root.querySelector('.dd-says')?.textContent).toBe('The files give 2 dates for “Original start date (licence version)”:');
+    expect(root.textContent).not.toContain('licence-version start');
+  });
+
+  it('Dates_WhenTheDisputedDateHasNoPlainName_TheBoxUsesTheFilesOwnName', () => {
+    const root = document.createElement('div');
+    CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, cm({
+      dial: {
+        hasEvents: true,
+        events: [{ day: '1991-07-26', label: 'some other date — with a note', kindId: 'not-a-known-kind', state: false, assertedBy: [] }],
+        disagreements: [{
+          kindLabel: 'some other date — with a note',
+          kindId: 'not-a-known-kind',
+          camps: [
+            { day: '1991-07-26', datasets: [{ title: 'earlier vintage', href: '#', vintage: '2020-05-01' }] },
+            { day: '2018-10-18', datasets: [{ title: 'later vintage', href: '#', vintage: '2026-06-23' }] },
+          ],
+        }],
+      },
+    }));
+    expect(root.querySelector('.dd-says')?.textContent).toBe('The files give 2 dates for “some other date”:');
+  });
+
   it('Dates_WhenNoHeldFilesDisagree_SetsOutNoDisagreement', () => {
     const root = document.createElement('div');
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, cm({ dial: { hasEvents: true, events: [{ day: '2018-10-18', label: 'licence issued', kindId: 'licence-issued', state: false, assertedBy: [] }] } }));

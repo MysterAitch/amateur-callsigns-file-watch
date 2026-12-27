@@ -59,7 +59,7 @@ export interface DepletionRow {
   absentFromRegister: number;
   // Probe 5 (original-issue-date invariant): of the pool now allocated, how
   // many carry a licence original-start-date PREDATING the snapshot's vintage —
-  // i.e. declared available at V yet apparently first licensed before V.
+  // i.e. declared available at V yet dated before V.
   allocatedWithDate: number;
   issuedBeforeVintage: number;
 }
@@ -591,14 +591,15 @@ export function renderCrossDatasetInvariants(d: CrossDataset, overlap?: OverlapM
 
   out.push('## Original-issue-date invariant');
   out.push('');
-  out.push('Of each pool now allocated, callsigns whose licence');
-  out.push('original-start-date **predates** the snapshot that declared them');
-  out.push('available. A callsign both "available" at vintage V and first licensed');
-  out.push('before V is an apparent contradiction — a reconciliation candidate,');
-  out.push('not a proven error (the available list may have included re-issuable');
-  out.push('callsigns, or the recorded start-date may reflect an earlier holder).');
+  out.push('Of each pool now allocated, callsigns whose original start date');
+  out.push('**predates** the snapshot that declared them available. A callsign');
+  out.push('both "available" at vintage V and dated before V is an apparent');
+  out.push('contradiction — a reconciliation candidate, not a proven error (the');
+  out.push('available list may have included re-issuable callsigns, or the date');
+  out.push('may not be the callsign’s own issue date: H8 in the hypothesis');
+  out.push('register).');
   out.push('');
-  out.push('| available-pool snapshot | vintage | allocated with date | issued before vintage | share |');
+  out.push('| available-pool snapshot | vintage | allocated with date | dated before vintage | share |');
   out.push('|---|---|---:|---:|---:|');
   for (const r of d.rows) {
     out.push(`| \`${r.entry}\` | ${r.vintage} | ${num(r.allocatedWithDate)} | ${num(r.issuedBeforeVintage)} | ${pct(r.issuedBeforeVintage, r.allocatedWithDate)} |`);

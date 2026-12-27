@@ -256,13 +256,14 @@ flat-rate extrapolation behind a dated-evidence ceiling — the engaging figure
 (`M7` ~78% full, a nominal run-out near 2029) is illustrative arithmetic, not a
 forecast.
 
-That low firm-issued share now has a sharper reading (H8, #915/#918): the
-original-start dates a young series leans on are the LICENCE CHAIN's origin, not
-the callsign's issuance, so where firm-issued share is low (`M7` ~10%; `M8`/`M9`
-0%) the ρ correlates suffix position against carried licence history rather than
-against when the callsign was handed out. This does not change H5's `refuted`
-verdict — it explains WHY those series' order signal is weak, and the report
-carries the per-series scope warning.
+For `M8` and `M9` the low firm-issued share matters more (H8, #915/#918). None
+of the dates the report has for them is a firm issue date (the lists' issued
+dates are not processed yet, #1089), and in the 2026-06-23 register 1,528 of
+their 1,773 dated callsigns have an original start from before the series
+opened, so their ρ does not measure issuance order. For `M7` it is 16 of 12,594,
+which is too few to explain a weak ρ. The figures above are as first recorded in
+July 2026; the report has the present ones. This does not change H5's `refuted`
+verdict, and the report carries the per-series scope warning.
 
 **Evidence (re-runnable):** the committed golden
 [`reports/sequence-analytics.md`](../reports/sequence-analytics.md), regenerated
@@ -274,6 +275,12 @@ issuance-rate curves and projection are all folded from the claim ledger.
 
 **Status history:**
 
+- 2026-12-27 — still `refuted`; the 2026-07-22 annotation is corrected. It
+  explained the weak order signal of `M7`, `M8`, and `M9` alike by dates from
+  before the callsign. Counted, most `M8` and `M9` dates are such dates (781 of
+  840 and 747 of 933), so their ρ cannot be read as issuance order. That does not
+  show that those dates cause the weak ρ. For `M7` they are 16 of 12,594, too few
+  to explain it.
 - 2026-07-22 — annotation, no status change. The weak order signal for the young
   series is re-read through the licence-chain-origin finding (H8, #915/#918): the
   original-start dates `M7` (~10% firm-issued) and `M8`/`M9` (0%) lean on are
@@ -395,14 +402,30 @@ appear in any pre-introduction publication**. The opening months are in
 callsign cannot have been issued before its series existed, so for these the
 date is not the callsign's own issue date.
 
-**What the date is instead.** Ofcom has explained it once in the files held
-here, in the letter of 22 December 2017 that came with a list of re-issued
-callsigns (`archive/foi/ofcom-498903--reissued-callsigns-since-2010/`): it
-"refers to the start date of the licence under which the call sign was
-re-issued". That list's dates are the full lists' dates: of the 108 of its
-callsigns dated in the January 2021 list, all 108 have the same day.
+**The lists now give an issued date as well, and it is usually a different
+day.** The lists of 22 September and 24 December 2026 have
+`Licence_Version.Licence_Issued_Date__c` beside the original start date. In the
+December list the issued date is the later of the two for 99,619 of the 105,890
+callsigns that have both, the same for 6,265, and the earlier for 6. Of its
+1,649 `M8`/`M9` callsigns with an original start from before October 2025, 1,594
+were issued in or after that month by this column, as were all 19 such `M7`
+callsigns after October 2018 began. It is not a clean answer: 55 `M8`/`M9`
+callsigns have an issued date from before the series opened, and Ofcom has not
+said what the column means. The column is read here from the raw files; it is not
+processed yet ([#1089](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues/1089)).
 
-**That the date is kept when a licence is revised is our reading, not Ofcom's.**
+**What Ofcom has said about the date.** One explanation has been found in the
+files held here, in the letter of 22 December 2017 that came with a list of
+re-issued callsigns (`archive/foi/ofcom-498903--reissued-callsigns-since-2010/`).
+Asked for dates of re-issue, Ofcom sent "the call sign and date of re-issue",
+and noted that the original start date "refers to the start date of the licence
+under which the call sign was re-issued". So for those callsigns Ofcom gave it
+as the date of re-issue. That list's dates are the full lists' dates: of the 108
+of its callsigns dated in the January 2021 list, all 108 have the same day
+(ignoring a time of 23:00 on some of the 2017 dates).
+
+**That the date is the start of a licence in every list, and is kept when the
+licence is revised, is our reading, not Ofcom's.**
 The support is a list of column headings from Ofcom's licensing database,
 disclosed in January 2015
 (`archive/foi/wdtk-238892--out-of-sequence-callsigns/normalised--sheet-2-database-fields.csv`):
@@ -417,7 +440,8 @@ scope explicitly.
 the date is kept when a licence is revised; whether Salesforce's
 `Licence_Version.Original_start_date` carries the same meaning as the earlier
 system's field; and why the paired `2#0`/`2#1` records' values are
-systematically blanked (682/687).
+systematically blanked (713 of the 720 `2#0`/`2#1` callsigns that share a suffix
+with one of the 1,528).
 
 **Evidence (cited, held + re-runnable):** the letter and the column headings
 above (held, Ofcom FOI tier); the full-population analysis on
@@ -441,9 +465,10 @@ annotations committed in
   now `[derived]`. The entry had said that Ofcom's "field dictionary" *defines*
   the date as the licence chain's first start. The held sheet lists column
   headings and gives no meanings. The refutation rests on the `M7`/`M8`/`M9`
-  dates. The letter of 2017 is added as Ofcom's own explanation. The counts were
-  ~1,430 and 14, taken with a cut-off of 1 January; they now count every date
-  before the month the series opened.
+  dates, and is supported by the issued dates in the lists of September and
+  December 2026. The letter of 2017 is added as Ofcom's own explanation. The
+  counts were ~1,430 and 14 (and 682 of 687 paired records), taken with a cut-off
+  of 1 January; they now count every date before the month the series opened.
 
 ---
 

@@ -51,14 +51,15 @@ cleaned join). The three sum to the still-absent column above.
 
 ## Original-issue-date invariant
 
-Of each pool now allocated, callsigns whose licence
-original-start-date **predates** the snapshot that declared them
-available. A callsign both "available" at vintage V and first licensed
-before V is an apparent contradiction — a reconciliation candidate,
-not a proven error (the available list may have included re-issuable
-callsigns, or the recorded start-date may reflect an earlier holder).
+Of each pool now allocated, callsigns whose original start date
+**predates** the snapshot that declared them available. A callsign
+both "available" at vintage V and dated before V is an apparent
+contradiction — a reconciliation candidate, not a proven error (the
+available list may have included re-issuable callsigns, or the date
+may not be the callsign’s own issue date: H8 in the hypothesis
+register).
 
-| available-pool snapshot | vintage | allocated with date | issued before vintage | share |
+| available-pool snapshot | vintage | allocated with date | dated before vintage | share |
 |---|---|---:|---:|---:|
 | `wdtk-174341--available-callsigns-list` | 2013-09-06 | 14,803 | 21 | 0.1% |
 | `wdtk-197896--available-callsigns-list` | 2014-03-14 | 13,707 | 19 | 0.1% |

@@ -43,8 +43,8 @@ const CALLSIGN_OUTPUT = 'callsign';
 // product/class token the derived licence-category tier is computed from.
 const LICENCE_CLASS_OUTPUT = 'licence_class';
 
-// The normalised output column whose raw source header names the call sign's
-// original start (issue) date - the temporal input parseCallsign consumes for
+// The normalised output column whose raw source header names the original
+// start date - the temporal input parseCallsign consumes for
 // the forbidden-suffix-issued-after-first-known-list flag. Present on the
 // date-bearing register/addendum shapes (the 2021 annexes' 'Original Start
 // Date'), absent from the reduced Value/Status/Type snapshots.

@@ -231,7 +231,7 @@ export interface SourceObservationSet {
   // 'Licence Class', 'SF List', ...); absent when the source discloses no
   // product column, in which case no category claim is derivable.
   categoryColumn?: string;
-  // The raw header carrying the call sign's ORIGINAL start (issue) date, when
+  // The raw header carrying the row's ORIGINAL start date, when
   // the source declares one, read under Ofcom's OWN header (which varies by
   // vintage: 'Original Start Date', 'Licence_Version.Original_start_date__c',
   // ...). It feeds parseCallsign's temporal

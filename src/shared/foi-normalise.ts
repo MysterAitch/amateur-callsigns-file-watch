@@ -1008,7 +1008,7 @@ export const FOI_ENTRY_CONVERSIONS: Record<string, readonly FoiSourceConversion[
   // dates arrive typed in the workbook and are rendered ISO by the mechanical
   // extract (iso-date, as in the 2021 annexes) rather than day-first CSV
   // strings. The last-modified timestamp never postdates the snapshot and the
-  // original-start (issue) date never postdates it either, so both are bounded
+  // original-start date never postdates it either, so both are bounded
   // by referenceDateIso. The vintage is 2025-09-11 - the worksheet name
   // ('Amateur Callsgn 11092025') and the data's maximum date agree - NOT the
   // 'october-2025' of the published filename, which is the export/publication
@@ -1291,7 +1291,7 @@ function typedExportConversion(sourceFile: string, ignoredColumns: readonly Igno
 // sheet filename and the case of the Original-Start-Date / Licence-Type headers
 // vary between the two disclosures. referenceDateIso is the snapshot's evidenced
 // lower bound - its most recent Original Start Date, the plausibility ceiling
-// for that issue-date column; Reserved to Date is a validity END and may
+// for that column; Reserved to Date is a validity END and may
 // legitimately postdate it.
 function datedRegisterConversion(sourceFile: string, originalStartDateHeader: string, licenceTypeHeader: string, referenceDateIso: string): FoiSourceConversion {
   return {

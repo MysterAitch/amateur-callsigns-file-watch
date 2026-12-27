@@ -2078,7 +2078,7 @@ describe('FOI archive golden master', { tags: ['data-validity'] }, () => {
   it('FoiArchive_Ofcom202101Entry_ReproducesCommittedNormalisedFilesByteForByte', { timeout: GOLDEN_MASTER_TIMEOUT_MS }, () => {
     const results = expectEntryReproduced('ofcom-2021-01--all-callsigns', 'ofcom-2021-01-register', [146763]);
     // The 2021 annexes extend the register core with the reservation-expiry
-    // and original-start (issue) date columns and the licence product.
+    // and original-start date columns and the licence product.
     expect(results[0].csv.split('\n', 1)[0]).toBe('callsign,status,licence_class,reserved_to_date,original_start_date');
     // Blank statuses (10) are data in an "all call signs" export - preserved.
     expect(results[0].notes.blankCounts['status']).toBe(10);

@@ -2034,7 +2034,8 @@ function disagreementCard(model) {
     // sentence, or with the files under a heading, the file dates read as the
     // dates in dispute. The first column holds the only dates in dispute.
     // Record-scoped, every date shown, none adjudicated (issue #921).
-    const kind = d.kindLabel.split(' — ')[0];
+    // Named exactly as on the line of dates above.
+    const kind = dateName(d.kindId, d.kindLabel.split(' — ')[0]);
     const camp = el('div', { class: 'dd-camp' });
     camp.appendChild(el('p', { class: 'dd-says' }, fillTemplate(c.disagreementSays, { count: String(d.camps.length), kind })));
     const table = el('table', { class: 'dd-table' });
@@ -2136,7 +2137,7 @@ function fileDateEntries(sightings) {
 // between them. Measured over four of the lookup files (December 2026): gaps
 // of one to five years are the ordinary rhythm of a record, on most
 // callsigns; gaps of five years and more are a separate group, almost all on
-// callsigns first licensed decades ago. A break at every ordinary gap would
+// callsigns with a start date decades ago. A break at every ordinary gap would
 // mark nothing.
 const SUBSTANTIAL_GAP_YEARS = 5;
 
@@ -2231,13 +2232,18 @@ function datesLine(entries, covered = null) {
   return line;
 }
 
-// One licensing event for the line, under its plain name where the kind has
-// one and the data's own name where it has not.
+// What a kind of date is called: its plain name where it has one, and the
+// data's own name where it has not.
+/** @param {string | undefined} kindId @param {string} label @returns {string} */
+function dateName(kindId, label) {
+  const names = /** @type {Record<string, string>} */ (V1_COPY.callsign.dates.kinds);
+  return kindId !== undefined && Object.hasOwn(names, kindId) ? names[kindId] : label;
+}
+
+// One licensing event for the line.
 /** @param {DialEvent} ev @returns {DatedEntry} */
 function eventEntry(ev) {
-  const names = /** @type {Record<string, string>} */ (V1_COPY.callsign.dates.kinds);
-  const what = ev.kindId !== undefined && Object.hasOwn(names, ev.kindId) ? names[ev.kindId] : ev.label;
-  return { day: ev.day, what, assertedBy: ev.assertedBy, disputed: ev.disputed === true };
+  return { day: ev.day, what: dateName(ev.kindId, ev.label), assertedBy: ev.assertedBy, disputed: ev.disputed === true };
 }
 
 // The link-out to the deeper event-time surfaces (issue #932): the same
