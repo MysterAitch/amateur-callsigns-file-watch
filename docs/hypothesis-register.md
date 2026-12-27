@@ -257,9 +257,8 @@ flat-rate extrapolation behind a dated-evidence ceiling — the engaging figure
 forecast.
 
 For `M8` and `M9` the low firm-issued share matters more (H8, #915/#918). None
-of the dates the report has for them is a firm issue date (the lists' issued
-dates are not processed yet, #1089), and in the 2026-06-23 register 1,528 of
-their 1,773 dated callsigns have an original start from before the series
+of the dates the report has for them is a firm issue date, and in the 2026-06-23
+register 1,528 of their 1,773 dated callsigns have an original start from before the series
 opened, so their ρ does not measure issuance order. For `M7` it is 16 of 12,594,
 which is too few to explain a weak ρ. The figures above are as first recorded in
 July 2026; the report has the present ones. This does not change H5's `refuted`
@@ -402,17 +401,20 @@ appear in any pre-introduction publication**. The opening months are in
 callsign cannot have been issued before its series existed, so for these the
 date is not the callsign's own issue date.
 
-**The lists now give an issued date as well, and it is usually a different
-day.** The lists of 22 September and 24 December 2026 have
-`Licence_Version.Licence_Issued_Date__c` beside the original start date. In the
-December list the issued date is the later of the two for 99,619 of the 105,890
-callsigns that have both, the same for 6,265, and the earlier for 6. Of its
-1,649 `M8`/`M9` callsigns with an original start from before October 2025, 1,594
-were issued in or after that month by this column, as were all 19 such `M7`
-callsigns after October 2018 began. It is not a clean answer: 55 `M8`/`M9`
-callsigns have an issued date from before the series opened, and Ofcom has not
-said what the column means. The column is read here from the raw files; it is not
+**The issued date in the lists of 2026 does not settle this.** The lists of
+22 September and 24 December 2026 have `Licence_Version.Licence_Issued_Date__c`
+beside the original start date, and it is not when the callsign was issued. In
+the December list, 97,971 callsigns have an original start from before 2024, and
+90,444 of those have an issued date in 2024. Two copies of a 2019 list have a
+column headed "Licence Issued Dat". For the 84,892 callsigns dated in both years, the 2019 date is
+the 2026 *original start date* for 83,818, and the 2026 issued date for 1. We
+read the 2026 column as when the present version of the licence was issued;
+Ofcom has not said. The column is read here from the raw files; it is not
 processed yet ([#1089](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues/1089)).
+
+**What the date was called in 2019.** The same comparison says something about
+the original start date itself: for 98.7% of those callsigns it is the day that
+Ofcom's list of 2019 gave under that heading.
 
 **What Ofcom has said about the date.** One explanation has been found in the
 files held here, in the letter of 22 December 2017 that came with a list of
@@ -465,8 +467,9 @@ annotations committed in
   now `[derived]`. The entry had said that Ofcom's "field dictionary" *defines*
   the date as the licence chain's first start. The held sheet lists column
   headings and gives no meanings. The refutation rests on the `M7`/`M8`/`M9`
-  dates, and is supported by the issued dates in the lists of September and
-  December 2026. The letter of 2017 is added as Ofcom's own explanation. The
+  dates alone. For a few hours this entry also counted the issued dates in the
+  lists of September and December 2026 as support. They are not: most are from
+  2024, whatever the age of the licence. The letter of 2017 is added as Ofcom's own explanation. The
   counts were ~1,430 and 14 (and 682 of 687 paired records), taken with a cut-off
   of 1 January; they now count every date before the month the series opened.
 
