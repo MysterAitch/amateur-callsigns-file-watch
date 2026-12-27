@@ -363,6 +363,20 @@ export const V1_COPY = {
       levels: { Foundation: 'a Foundation', Intermediate: 'an Intermediate', Full: 'a Full' },
       statuses: { 'currently-issuing': 'currently issuing', 'formerly-issued': 'formerly issued' },
     },
+    // What was noted about one of a callsign's own parts, said under the
+    // diagram beside the part's characters and nowhere else on the page.
+    // Each says what was seen and no more; the first is true of any letter,
+    // geographic or not.
+    partNotes: {
+      letterShown: 'The files usually give a callsign without the letter in this place. This callsign is listed with it.',
+      suffixWithheld: '{suffix} is on our list of suffixes Ofcom has withheld from new licences. That is about new issues, not about a callsign already held.',
+      // In place of the line above where the start of the licence was noted
+      // as later than the withholding: a thing to look at, not a finding.
+      suffixWithheldStartLater: '{suffix} is on our list of suffixes Ofcom has withheld from new licences. The start date recorded for this licence is later than the earliest date we have seen {suffix} withheld. We draw no conclusion from that: the date is the start of a licence, which need not be when this callsign was issued.',
+      suffixLength: '{suffix} has {count} characters, outside the usual two or three.',
+      suffixLengthOne: '{suffix} has {count} character, outside the usual two or three.',
+      seriesUnlisted: 'Our table of prefixes does not list {series}, so no licence class is read from it.',
+    },
     anatomyLabel: 'anatomy',
     // Above the parts of a callsign with no record: where the parts come from,
     // and the one thing they must not be taken to show.

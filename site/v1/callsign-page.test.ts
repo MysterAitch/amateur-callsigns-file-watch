@@ -34,7 +34,7 @@ const DATA: Record<string, unknown> = {
     counts: { datasets: 2, callsigns: 1, shards: 2, unkeyableRows: 1 },
     legend: { statuses: { O: 'Allocated' }, markers: {} },
     vocab: { product: [], type: [], impliedClass: [] },
-    shards: ['M7T', 'G3U'],
+    shards: ['M7T', 'G3U', 'GR3'],
     regionalLetters: { W: { region: 'Wales', scope: 'all' }, C: { region: 'Wales', scope: 'full-club-only' } },
     temporaryLetters: { R: [{ occasion: 'the Coronation', period: 'May and June 2023', notice: 'required', recordedBy: 'The RSGB' }] },
     temporarySuffixes: { '23C': [{ reason: 'for the Coronation', period: 'May and June 2023', notice: 'not-required', recordedBy: 'The RSGB' }] },
@@ -50,6 +50,8 @@ const DATA: Record<string, unknown> = {
       G3UO: { h: 'O.', l: { d: 0, s: ['O'] }, a: { pre: 'G3', sfx: 'UO', ph: 'G#3UO' } },
       // Two things noted about it when its row was read, in the order recorded.
       G3UX: { h: 'O.', l: { d: 0, s: ['O'] }, a: { pre: 'G3', sfx: 'UX', ph: 'G#3UX' }, f: ['class-product-mismatch', 'forbidden-suffix'] },
+      // A withheld suffix, with a licence start noted as later than the withholding.
+      G3UZ: { h: 'O.', l: { d: 0, s: ['O'] }, a: { pre: 'G3', sfx: 'UZ', ph: 'G#3UZ' }, f: ['forbidden-suffix', 'forbidden-suffix-issued-after-first-known-list'] },
       // Noted with a flag this site has no wording for.
       G3UY: { h: 'O.', l: { d: 0, s: ['O'] }, a: { pre: 'G3', sfx: 'UY', ph: 'G#3UY' }, f: ['a-flag-added-later'] },
     },
@@ -70,7 +72,15 @@ const DATA: Record<string, unknown> = {
       'M/EITEST': { h: '.O', l: { d: 1, s: ['O'] }, a: { ps: 'visitor', ph: 'M#/EITEST', hc: 'EITEST' }, f: ['malformed-home-callsign'] },
       // Not read as a visitor's form, though it carries the same field.
       'X/EI9ZZ': { h: '.O', l: { d: 1, s: ['O'] }, a: { ps: 'other', hc: 'EI9ZZ' } },
+      // Something noted of a suffix, on a form the diagram does not draw.
+      'X/EI8ZZ': { h: '.O', l: { d: 1, s: ['O'] }, a: { ps: 'other', hc: 'EI8ZZ' }, f: ['suffix-length-abnormal'] },
     },
+  },
+  // Held with its second letter, as the file gave it: a letter the fixture's
+  // table of regional letters does not list, and its table of letters used
+  // for a time does.
+  'callsign/data/GR3.json': {
+    callsigns: { GR3UO: { h: 'O.', l: { d: 0, s: ['O'] }, a: { pre: 'G3', rsl: 'R', sfx: 'UO', ph: 'G#3UO' }, f: ['rsl-in-register', 'unknown-rsl'] } },
   },
   // A slice of the international table, in the rows' own form: a whole first
   // letter with one holder, a two-character block, a block split on its
@@ -166,9 +176,18 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     role: p.querySelector('.role')?.textContent ?? '',
     // What the tile says, without the glossary's definition that a cue
     // beside it holds.
-    meaning: [...(p.querySelector('.d')?.childNodes ?? [])].filter((n) => n.nodeType === 3).map((n) => n.textContent ?? '').join('').trim(),
+    meaning: [...(p.querySelector('.d')?.childNodes ?? []), ...(p.querySelector('.d .cue-tail')?.childNodes ?? [])].filter((n) => n.nodeType === 3).map((n) => n.textContent ?? '').join('').trim(),
   }));
   const answerText = () => document.querySelector('[data-section="fast-answer"]')?.textContent ?? '';
+  // What was noted about one of the parts, said under the diagram and named
+  // for the part it is about.
+  const partNotes = () => [...(anatomy()?.querySelectorAll('.anat-notes li') ?? [])].map((li) => `${li.querySelector('.anat-note-chars')?.textContent ?? ''}: ${li.querySelector('.anat-note-text')?.textContent ?? ''}`);
+  const seriesNote = () => anatomy()?.querySelector('.anat-series')?.textContent ?? null;
+  const LETTER_SHOWN = 'The files usually give a callsign without the letter in this place. This callsign is listed with it.';
+  const WITHHELD_START_LATER = (suffix: string) => `${suffix} is on our list of suffixes Ofcom has withheld from new licences. The start date recorded for this licence is later than the earliest date we have seen ${suffix} withheld. We draw no conclusion from that: the date is the start of a licence, which need not be when this callsign was issued.`;
+  const WITHHELD = (suffix: string) => `${suffix} is on our list of suffixes Ofcom has withheld from new licences. That is about new issues, not about a callsign already held.`;
+  const LENGTH = (suffix: string, count: number) => `${suffix} has ${count} ${count === 1 ? 'character' : 'characters'}, outside the usual two or three.`;
+  const SERIES_UNLISTED = (series: string) => `Our table of prefixes does not list ${series}, so no licence class is read from it.`;
 
   it('CallsignPage_ForAWellFormedCallsignWithNoRecord_StillShowsItsPartsAndSaysTheyAreReadFromTheTextAlone', async () => {
     await openPage('?c=G3ZZ');
@@ -377,14 +396,16 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     // would contradict the contest note standing directly above it.
     for (const query of ['?c=G0A', '?c=GW0A', '?c=G9A']) {
       await openPage(query);
-      expect(notedItems().map((i) => i.label), query).not.toContain('The suffix is an unusual length');
+      expect(anatomyParts().map((p) => p.chars), query).toContain('A');
+      expect(partNotes().filter((note) => note.includes('outside the usual')), query).toEqual([]);
+      expect(noted(), query).toBeNull();
     }
     // Where no contest note is given, the length is still noted: 20A is not
     // of the contest shape, and G3ZZZZ is long rather than short.
-    for (const query of ['?c=20A', '?c=G3ZZZZ']) {
+    for (const [query, note] of [['?c=20A', `A: ${LENGTH('A', 1)}`], ['?c=G3ZZZZ', `ZZZZ: ${LENGTH('ZZZZ', 4)}`]]) {
       await openPage(query);
       expect(form(), query).toBeNull();
-      expect(notedItems().map((i) => i.label), query).toContain('The suffix is an unusual length');
+      expect(partNotes(), query).toContain(note);
     }
   });
 
@@ -764,14 +785,46 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
   it('CallsignPage_ForARecordWithTwoThingsNoted_NamesEachInPlainWordsAsADiscrepancyNotAVerdict', async () => {
     await openPage('?c=G3UX');
     const items = notedItems();
-    expect(items.map((i) => i.label)).toEqual([
-      'Licence class from the callsign differs from the product column',
-      'Suffix appears on a withheld-suffix list',
-    ]);
+    // The one about the record stays in the list; the one about the suffix is
+    // said of the suffix, under the diagram, and is not said twice.
+    expect(items.map((i) => i.label)).toEqual(['Licence class from the callsign differs from the product column']);
     expect(items[0].text).toContain('We draw no conclusion');
-    expect(items[1].text).toContain('On its own this is unremarkable');
+    expect(partNotes()).toEqual([`UX: ${WITHHELD('UX')}`]);
     // The flag's own token is for the data, not the reader.
     expect(noted()?.textContent).not.toContain('class-product-mismatch');
+    expect(anatomy()?.textContent).not.toContain('forbidden-suffix');
+  });
+
+  it('CallsignPage_ForARecordHeldWithALetterUsedForATime_SaysOnceWhatTheLetterIsAndNeverCallsItUnknown', async () => {
+    await openPage('?c=GR3UO');
+    expect(page().h1s).toEqual(['GR3UO']);
+    // Both things noted are about the letter, and the tile already says the
+    // letter is not a geographic one: nothing is left for the list.
+    expect(noted()).toBeNull();
+    expect(anatomyParts().find((p) => p.chars === 'R')?.meaning).toBe(R_TILE);
+    expect(partNotes()).toEqual([`R: ${LETTER_SHOWN}`]);
+    expect(letterAsides('anatomy')).toEqual([R_ASIDE]);
+    const said = document.querySelector('#main')?.textContent ?? '';
+    expect(said).not.toContain('honest unknown');
+    expect(said).not.toContain('not on our reference list');
+    // The note on the letter being shown is true of any letter.
+    expect(partNotes().join(' ')).not.toMatch(/regional|nation|Crown/i);
+  });
+
+  it('CallsignPage_ForAWithheldSuffixWhoseLicenceStartLooksLater_SaysBothTogetherOfTheSuffixAndDoesNotCallItOnlyAboutNewIssues', async () => {
+    await openPage('?c=G3UZ');
+    // The two are one observation about the suffix: split between a list
+    // and the diagram, one said "not about a callsign already held" while
+    // the other said its start looked later than the withholding.
+    expect(partNotes()).toEqual([`UZ: ${WITHHELD_START_LATER('UZ')}`]);
+    expect(partNotes().join(' ')).not.toContain('not about a callsign already held');
+    expect(noted()).toBeNull();
+  });
+
+  it('CallsignPage_ForSomethingNotedAboutAPartTheDiagramDoesNotDraw_KeepsItInTheListRatherThanDroppingIt', async () => {
+    await openPage('?c=X/EI8ZZ');
+    expect(anatomyParts()).toEqual([]);
+    expect(notedItems().map((i) => i.label)).toEqual(['The suffix is an unusual length']);
   });
 
   it('CallsignPage_ThingsNoted_ComeStraightAfterTheAnswerAndLeadNowhereOffThisSite', async () => {
@@ -801,15 +854,15 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
   const MISS_LEAD = 'read from the callsign’s text and our reference tables alone';
   const FILES_LEAD = 'seen when the files were read';
 
-  it('CallsignPage_ForACallsignWithNoRecordWhoseSuffixIsWithheld_SaysSoAndThatItComesFromTheTextNotAFile', async () => {
+  it('CallsignPage_ForACallsignWithNoRecordWhoseSuffixIsWithheld_SaysSoOfTheSuffixUnderThePartsReadFromItsText', async () => {
     await openPage('?c=G3CFM');
     expect(answerText()).toContain('No record for G3CFM');
-    expect(notedItems().map((n) => n.label)).toEqual(['Suffix appears on a withheld-suffix list']);
-    expect(notedItems()[0].text).toContain('the list governs new issues, not existing ones');
-    expect(noted()?.textContent).toContain(MISS_LEAD);
-    expect(noted()?.textContent).toContain('No record is held');
-    // Nothing was read from a file about a callsign no file lists.
-    expect(noted()?.textContent).not.toContain(FILES_LEAD);
+    expect(partNotes()).toEqual([`CFM: ${WITHHELD('CFM')}`]);
+    // The parts already say they are read from the text alone, and nothing
+    // was read from a file about a callsign no file lists.
+    expect(anatomy()?.textContent).toContain('read from its text alone');
+    expect(noted()).toBeNull();
+    expect(document.querySelector('#main')?.textContent).not.toContain(FILES_LEAD);
   });
 
   it('CallsignPage_ForAHeldCallsignWithSomethingNoted_KeepsTheLeadAboutTheFiles', async () => {
@@ -820,16 +873,22 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
 
   it('CallsignPage_ForACallsignWithNoRecordInASeriesNotInOurTable_NotesTheSeriesAndReadsNoClassFromIt', async () => {
     await openPage('?c=G9ZZ');
-    expect(notedItems().map((n) => n.label)).toEqual(['A prefix not on our reference list']);
-    expect(anatomy()?.textContent).not.toMatch(/series/);
+    expect(seriesNote()).toBe(SERIES_UNLISTED('G9'));
+    expect(noted()).toBeNull();
+    // No level is read from a series the table does not list.
+    expect(anatomy()?.textContent).not.toMatch(/Foundation|Intermediate|\bFull\b|currently issuing|formerly issued/);
+    expect(anatomy()?.querySelectorAll('.anat-series')).toHaveLength(1);
   });
 
-  it('CallsignPage_ForACallsignWithNoRecordWithSeveralThingsToNote_ListsEachOnce', async () => {
+  it('CallsignPage_ForACallsignWithNoRecordWithSeveralThingsToNote_SaysEachOnceWhereItBelongs', async () => {
     // A withheld suffix in an unlisted series; and a four-letter suffix.
     await openPage('?c=G9CFM');
-    expect(notedItems().map((n) => n.label)).toEqual(['Suffix appears on a withheld-suffix list', 'A prefix not on our reference list']);
+    expect(partNotes()).toEqual([`CFM: ${WITHHELD('CFM')}`]);
+    expect(seriesNote()).toBe(SERIES_UNLISTED('G9'));
+    expect(noted()).toBeNull();
     await openPage('?c=G3ABCD');
-    expect(notedItems().map((n) => n.label)).toEqual(['The suffix is an unusual length']);
+    expect(partNotes()).toEqual([`ABCD: ${LENGTH('ABCD', 4)}`]);
+    expect(noted()).toBeNull();
   });
 
   it('CallsignPage_ForAnUnlistedSecondLetterOnAMiss_LeavesItToThePartsAndDoesNotNoteItTwice', async () => {
@@ -853,6 +912,8 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     try {
       await openPage('?c=G9CFM');
       expect(noted()).toBeNull();
+      expect(partNotes()).toEqual([]);
+      expect(seriesNote()).toBeNull();
       expect(anatomyParts().map((p) => p.chars)).toEqual(['G', '9', 'CFM']);
       expect(anatomy()?.textContent).not.toMatch(/series/);
     } finally {
