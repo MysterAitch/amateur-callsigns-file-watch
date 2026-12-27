@@ -134,7 +134,8 @@ const link = (href, label, cls = null) => {
  * @property {LookupInput | null} [input]  what was typed and looked up, when the orchestrator supplies it
  * @property {FileListing | null} [files]  which held files list the callsign
  * @property {string | null} [filesProblem]  why that listing could not be built, when it could not
- * @property {NotedThing[]} [noted]  what was noted about the record when its rows were read, in the order recorded
+ * @property {NotedThing[]} [noted]  what was noted about the record when its rows were read, in the order recorded, less what is said on the parts (notesOnParts)
+ * @property {string | null} [seriesNote]  that the table of prefixes does not list this callsign's series, where that was noted
  * @property {FormNote[]} [formNotes]  what kind of thing this is, where the page can tell: on a miss, from the typed text; on a held record, only for a visitor's callsign
  * @property {{ series: string, level: string, status: string } | null} [typedSeries]  on a miss, what the table of prefixes says of the typed callsign's series, when it lists it
  * @property {{ base: string, suffix: string, uses: NonNullable<import('../callsign.js').ShardManifest['temporarySuffixes']>[string] } | null} [suffixUsedForATime]  on a miss, the suffix typed after the last slash when the data's table of suffixes used for a time names it, the callsign before it, and what the table records
@@ -210,15 +211,15 @@ function anatomyOf(text, parts, anatomyFigureParts, table, temporary) {
   if (figure === null) return null;
   const c = V1_COPY.callsign.regionalLetter;
   return figure.map((p) => {
-    if (p.token !== 'rsl') return { chars: p.chars, name: p.name, meaning: p.meaning };
+    if (p.token !== 'rsl') return { chars: p.chars, name: p.name, meaning: p.meaning, token: p.token };
     // The build and the browser both take ANY letter in this place, so the
     // letter is called regional only where the table lists it. Unlisted, or
     // with no table to ask, it is named for where it sits and nothing more.
     const letter = regionalLetterMeaning(p.chars, table, temporary);
-    if (letter !== null && letter.listed) return { chars: p.chars, name: p.name, meaning: letter.text };
-    if (letter === null) return { chars: p.chars, name: c.plainName, meaning: c.unknown };
+    if (letter !== null && letter.listed) return { chars: p.chars, name: p.name, meaning: letter.text, token: 'rsl' };
+    if (letter === null) return { chars: p.chars, name: c.plainName, meaning: c.unknown, token: 'rsl' };
     // The sentence uses the glossary's term, so the glossary's cue follows it.
-    return { chars: p.chars, name: c.plainName, meaning: letter.text, cue: 'rsl', more: letter.more };
+    return { chars: p.chars, name: c.plainName, meaning: letter.text, token: 'rsl', cue: 'rsl', more: letter.more };
   });
 }
 
@@ -227,8 +228,43 @@ function anatomyOf(text, parts, anatomyFigureParts, table, temporary) {
  * table of letters used for a time names - the elaboration shown apart from
  * it: a lead sentence, one sentence for each occasion, and a closing one.
  * @typedef {{ listed: boolean, text: string, more?: { lead: string, uses: string[], close: string } }} LetterMeaning
- * @typedef {{ chars: string, name: string, meaning: string, cue?: 'rsl', more?: LetterMeaning['more'] }} AnatomyPart
+ * @typedef {{ chars: string, name: string, meaning: string, token?: string, cue?: 'rsl', more?: LetterMeaning['more'], notes?: string[] }} AnatomyPart  `token` is which part of the diagram it is; `notes` are things noted about this very part (notesOnParts)
  */
+
+/**
+ * What was noted about a callsign's own letters, said on the part it is
+ * about and nowhere else. A flag is taken here only when the diagram has the
+ * part to say it on; one that is not taken stays in the list of things noted,
+ * so nothing noted is ever dropped. That an unlisted letter is unlisted is
+ * what its tile already says, so that flag adds no words.
+ * @param {AnatomyPart[] | null} anatomy
+ * @param {string[]} flags
+ * @param {string} series  the prefix series (G9), for the one note that names it
+ * @returns {{ anatomy: AnatomyPart[] | null, seriesNote: string | null, rest: string[] }}
+ */
+function notesOnParts(anatomy, flags, series) {
+  if (anatomy === null) return { anatomy, seriesNote: null, rest: flags };
+  const c = V1_COPY.callsign.partNotes;
+  const letter = anatomy.find((part) => part.token === 'rsl');
+  const suffix = anatomy.find((part) => part.token === 'suffix');
+  /** @type {Map<AnatomyPart, string[]>} */
+  const said = new Map();
+  /** @param {AnatomyPart} part @param {string} text */
+  const say = (part, text) => { said.set(part, [...(said.get(part) ?? []), text]); };
+  /** @type {string | null} */
+  let seriesNote = null;
+  /** @type {string[]} */
+  const rest = [];
+  for (const flag of flags) {
+    if (flag === 'unknown-rsl' && letter !== undefined && letter.cue === 'rsl') continue;
+    if (flag === 'unknown-prefix-series' && series !== '') seriesNote = fillTemplate(c.seriesUnlisted, { series });
+    else if (flag === 'rsl-in-register' && letter !== undefined) say(letter, c.letterShown);
+    else if (flag === 'forbidden-suffix' && suffix !== undefined) say(suffix, fillTemplate(c.suffixWithheld, { suffix: suffix.chars }));
+    else if (flag === 'suffix-length-abnormal' && suffix !== undefined) say(suffix, fillTemplate(suffix.chars.length === 1 ? c.suffixLengthOne : c.suffixLength, { suffix: suffix.chars, count: String(suffix.chars.length) }));
+    else rest.push(flag);
+  }
+  return { anatomy: anatomy.map((part) => (said.has(part) ? { ...part, notes: said.get(part) } : part)), seriesNote, rest };
+}
 
 // The elaboration on a letter used for a time, as an aside: it is worth
 // knowing and is not what the letter means for this callsign.
@@ -589,23 +625,24 @@ export function buildCallsignModel(deps) {
   const typedLetter = typedParts === null ? null : regionalLetterMeaning(typedParts.rsl, manifest.regionalLetters, manifest.temporaryLetters);
   if (record === null || key === null) {
     // With no record, what can still be noted is what the build would have
-    // noted from the text alone. An unlisted second letter is left to the
-    // anatomy, which already says so beside the letter; and a contest-shaped
-    // callsign's one-letter suffix is left to the note on its form, which the
-    // length note (it speaks of two-letter suffixes) would contradict.
+    // noted from the text alone. A contest-shaped callsign's one-letter
+    // suffix is left to the note on its form, which a note on its length
+    // would contradict. Where each of the rest is said: notesOnParts.
     const contestShaped = isContestShape(typedParts);
-    const textFlags = typedParts === null || deps.callsignTextFlags === undefined ? [] : deps.callsignTextFlags(typedParts, manifest).filter((f) => f !== 'unknown-rsl' && !(contestShaped && f === 'suffix-length-abnormal'));
-    const notedFromText = notedThings(textFlags, deps.flagNotes, deps.segmentsText);
+    const textFlags = typedParts === null || deps.callsignTextFlags === undefined ? [] : deps.callsignTextFlags(typedParts, manifest).filter((f) => !(contestShaped && f === 'suffix-length-abnormal'));
+    const onTypedParts = notesOnParts(typedParts === null ? null : anatomyOf(res.cleaned, typedParts, deps.anatomyFigureParts, manifest.regionalLetters, manifest.temporaryLetters), textFlags, typedParts === null ? '' : typedParts.pre);
+    const notedFromText = notedThings(onTypedParts.rest, deps.flagNotes, deps.segmentsText);
     const listed = typedParts === null || manifest.prefixSeries === undefined || !Object.hasOwn(manifest.prefixSeries, typedParts.pre) ? null : manifest.prefixSeries[typedParts.pre];
     const typedSeries = typedParts === null || listed === null ? null : { series: typedParts.pre, level: listed.level, status: listed.status };
     const currency = { known: registerIndices.length > 0, asOf: null, newest: registerIndices.length > 0 ? (deps.newestRegister?.vintage ?? null) : null, inNewest: false, statusFromNewest: false };
-    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: typedParts === null ? null : anatomyOf(res.cleaned, typedParts, deps.anatomyFigureParts, manifest.regionalLetters, manifest.temporaryLetters), typedLetter, noted: notedFromText, typedSeries, formNotes: formNotesFor(res.cleaned, typedParts, typedLetter, manifest, deps.callsignParts, deps.prefixHolder ?? null), dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input, suffixUsedForATime: temporarySuffixOf(res.cleaned, manifest.temporarySuffixes) };
+    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: onTypedParts.anatomy, typedLetter, noted: notedFromText, seriesNote: onTypedParts.seriesNote, typedSeries, formNotes: formNotesFor(res.cleaned, typedParts, typedLetter, manifest, deps.callsignParts, deps.prefixHolder ?? null), dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input, suffixUsedForATime: temporarySuffixOf(res.cleaned, manifest.temporarySuffixes) };
   }
 
   const latest = deps.latestSummary(record, manifest);
   const currency = statusCurrency(record, registerIndices, deps.newestRegister ?? null, latest === null ? null : latest.dataset);
   const seen = deps.seenSummary(record, manifest);
-  const anatomy = anatomyOf(key, record.a ?? {}, deps.anatomyFigureParts, manifest.regionalLetters, manifest.temporaryLetters);
+  const onParts = notesOnParts(anatomyOf(key, record.a ?? {}, deps.anatomyFigureParts, manifest.regionalLetters, manifest.temporaryLetters), record.f ?? [], record.a?.pre ?? '');
+  const anatomy = onParts.anatomy;
 
   // Sightings (assertion axis): every dataset where the history string marks a
   // presence, with that dataset's vintage. The lower calibration track.
@@ -723,7 +760,7 @@ export function buildCallsignModel(deps) {
     filesProblem = err instanceof Error ? err.message : String(err);
   }
 
-  return { key, cleaned: res.cleaned, found: true, viaRendering, formNotes: visitorNotesFor(record, deps.prefixHolder ?? null), latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem, noted: notedThings(record.f, deps.flagNotes, deps.segmentsText), typedLetter };
+  return { key, cleaned: res.cleaned, found: true, viaRendering, formNotes: visitorNotesFor(record, deps.prefixHolder ?? null), latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem, noted: notedThings(onParts.rest, deps.flagNotes, deps.segmentsText), seriesNote: onParts.seriesNote, typedLetter };
 }
 
 /**
@@ -2358,23 +2395,40 @@ function mountAnatomy(host, model) {
     const status = Object.hasOwn(s.statuses, series.status) ? s.statuses[/** @type {keyof typeof s.statuses} */ (series.status)] : null;
     if (level !== null && status !== null) surface.appendChild(el('p', { class: 'note muted anat-series' }, fillTemplate(s.listed, { series: series.series, level, status, key: model.key })));
   }
+  if ((model.seriesNote ?? null) !== null) surface.appendChild(el('p', { class: 'note muted anat-series' }, model.seriesNote));
   const grid = el('div', { class: 'anat' });
   for (const part of model.anatomy) {
     const p = el('div', { class: 'p' });
     p.appendChild(el('span', { class: 'g' }, part.chars));
     const m = el('span', { class: 'm' });
     m.appendChild(el('span', { class: 'role' }, part.name));
-    const meaning = el('span', { class: 'd' }, part.meaning);
-    // Inside the sentence's own box, so it follows the last word and does
-    // not drop to a line of its own.
-    // It can still start a line where the sentence exactly fills the one
-    // before; a no-break space does not hold it, and was tried.
-    if (part.cue !== undefined) meaning.append(' ', termCue(part.cue));
+    // The cue is kept on one line with the sentence's last word, so it never
+    // starts a line by itself. (A no-break space does not hold it: the cue
+    // is a box, not text.)
+    const cut = part.cue === undefined ? -1 : part.meaning.lastIndexOf(' ');
+    const meaning = el('span', { class: 'd' }, part.cue === undefined ? part.meaning : part.meaning.slice(0, cut + 1));
+    if (part.cue !== undefined) {
+      const tail = el('span', { class: 'cue-tail' }, part.meaning.slice(cut + 1));
+      tail.append(' ', termCue(part.cue));
+      meaning.appendChild(tail);
+    }
     m.appendChild(meaning);
     p.appendChild(m);
     grid.appendChild(p);
   }
   surface.appendChild(grid);
+  // What was noted about a part, under the diagram and named for the part,
+  // so the tiles stay one sentence each.
+  const notes = el('ul', { class: 'anat-notes' });
+  for (const part of model.anatomy) {
+    for (const text of part.notes ?? []) {
+      const item = el('li');
+      item.appendChild(el('span', { class: 'anat-note-chars' }, part.chars));
+      item.appendChild(el('span', { class: 'anat-note-text' }, text));
+      notes.appendChild(item);
+    }
+  }
+  if (notes.childElementCount > 0) surface.appendChild(notes);
   for (const part of model.anatomy) if (part.more !== undefined) surface.appendChild(letterAside(part.more));
   appendAnatomyLinkOut(surface);
   host.appendChild(surface);
