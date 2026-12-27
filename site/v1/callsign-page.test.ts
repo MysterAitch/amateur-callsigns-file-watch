@@ -318,6 +318,31 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     }
   });
 
+  it('CallsignPage_ForALetterOnlySomeLicenseesCouldUse_SaysWhoCouldAndSaysNothingOfThatForAnOccasionOpenToAll', async () => {
+    // Without the scope, a letter one nation's licensees could use reads as
+    // one anybody could.
+    const manifest = DATA['callsign/data/datasets.json'] as Record<string, unknown>;
+    const kept = manifest.temporaryLetters;
+    manifest.temporaryLetters = {
+      Q: [
+        { occasion: 'a gathering', period: '2009', notice: 'not-stated', recordedBy: 'Ofcom', scope: 'by licensees with a main station address in Scotland' },
+        { occasion: 'a jubilee', period: 'June 2022', notice: 'required', recordedBy: 'Ofcom' },
+      ],
+    };
+    try {
+      await openPage('?c=GQ3ZZ');
+      // A letter limited to one place's licensees is not said to be
+      // non-geographic, or to stand for no place: its source may say it did.
+      expect(letterAsides('anatomy').map((aside) => aside.paragraphs[0])).toEqual(['Q has been a temporary RSL, used for a time to mark an occasion.']);
+      expect(letterAsides('anatomy').map((aside) => aside.occasions)).toEqual([[
+        'Ofcom records that it could be used in callsigns by licensees with a main station address in Scotland in 2009, for a gathering.',
+        'Ofcom records that it could be used in callsigns in June 2022, for a jubilee, with a Notice of Variation.',
+      ]]);
+    } finally {
+      manifest.temporaryLetters = kept;
+    }
+  });
+
   it('CallsignPage_ForAnOccasionWhoseNoticeIsAWordThePageDoesNotKnow_SaysNothingOfTheNotice', async () => {
     // The build refuses such a row; data from another build might carry one.
     const manifest = DATA['callsign/data/datasets.json'] as Record<string, unknown>;

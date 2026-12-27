@@ -498,8 +498,30 @@ export function temporaryLetterTable(
   file: string = TEMPORARY_LETTER_FILE,
   regional: Record<string, unknown> = regionalLetterTable(),
 ): Record<string, TemporaryLetterUse[]> {
+  const table: Record<string, TemporaryLetterUse[]> = {};
+  for (const row of temporaryLetterRows(file, regional)) {
+    const use: TemporaryLetterUse = { occasion: row.occasion, period: row.period, notice: row.notice, recordedBy: row.recordedBy };
+    // Named only where a source limits who could use the letter.
+    if (row.scope !== '') use.scope = row.scope;
+    table[row.letter] = [...(Object.hasOwn(table, row.letter) ? table[row.letter] : []), use];
+  }
+  return Object.fromEntries(Object.entries(table).sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+/**
+ * Every row of the file as it stands, in the file's order and with what the
+ * lookup page is not sent: its sources, and the example callsign a source
+ * gives. The Anatomy page's table of these letters is bound to this by test,
+ * so the page and the lookup cannot come to disagree. The refusals are here,
+ * once, for both.
+ */
+export function temporaryLetterRows(
+  file: string = TEMPORARY_LETTER_FILE,
+  regional: Record<string, unknown> = regionalLetterTable(),
+): TemporaryLetterRow[] {
   const rows = parseCsvCached(file, { columns: true, skip_empty_lines: true }) as Record<string, string>[];
   const table: Record<string, TemporaryLetterUse[]> = {};
+  const out: TemporaryLetterRow[] = [];
   for (const row of rows) {
     const letter = row.letter ?? '';
     const occasion = row.occasion ?? '';
@@ -516,11 +538,18 @@ export function temporaryLetterTable(
     if (!TEMPORARY_LETTER_NOTICES.includes(notice)) throw new Error(`temporaryLetterTable: ${file} gives the letter ${letter} a notice of variation the lookup page has no words for: ${JSON.stringify(notice)}`);
     if (recordedBy === '') throw new Error(`temporaryLetterTable: ${file} does not say who records the use of the letter ${letter}`);
     if (sources.length === 0 || sources.some((s) => !/^https:\/\/\S+$/.test(s))) throw new Error(`temporaryLetterTable: ${file} gives no source for the letter ${letter}, or one that is not an https address`);
+    const scope = row.scope ?? '';
+    const example = row.example ?? '';
+    // Words to follow "in callsigns": a space at either end would double up or run on.
+    if (scope !== scope.trim()) throw new Error(`temporaryLetterTable: ${file} gives a scope for the letter ${letter} with a space at one end: ${JSON.stringify(scope)}`);
+    // An example shows the letter where it goes, second, in a callsign's own characters.
+    if (example !== '' && (!/^[A-Z0-9]{4,7}$/.test(example) || example[1] !== letter)) throw new Error(`temporaryLetterTable: ${file} gives an example for the letter ${letter} that is not a callsign with that letter second: ${JSON.stringify(example)}`);
     const uses = Object.hasOwn(table, letter) ? table[letter] : [];
     if (uses.some((u) => u.occasion === occasion && u.period === period)) throw new Error(`temporaryLetterTable: ${file} lists the letter ${letter} for ${occasion} in ${period} twice`);
     table[letter] = [...uses, { occasion, period, notice, recordedBy }];
+    out.push({ letter, occasion, period, notice, recordedBy, scope, example, sources });
   }
-  return Object.fromEntries(Object.entries(table).sort(([a], [b]) => (a < b ? -1 : 1)));
+  return out;
 }
 
 const TEMPORARY_SUFFIX_FILE = path.resolve(import.meta.dirname, '..', '..', 'reference-data', 'temporary-suffixes.csv');
@@ -560,7 +589,8 @@ export function temporarySuffixTable(file: string = TEMPORARY_SUFFIX_FILE): Reco
 export interface TemporarySuffixUse { reason: string; period: string; notice: string; recordedBy: string }
 
 /** One occasion on which a letter could be used, as the lookup page is sent it. */
-export interface TemporaryLetterUse { occasion: string; period: string; notice: string; recordedBy: string }
+export interface TemporaryLetterUse { occasion: string; period: string; notice: string; recordedBy: string; scope?: string }
+export interface TemporaryLetterRow { letter: string; occasion: string; period: string; notice: string; recordedBy: string; scope: string; example: string; sources: string[] }
 
 /** What a row may say of a Notice of Variation: the three the lookup page has words for. */
 const TEMPORARY_LETTER_NOTICES: readonly string[] = ['required', 'not-required', 'not-stated'];

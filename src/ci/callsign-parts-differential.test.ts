@@ -5,7 +5,7 @@ import * as path from 'path';
 import { parse } from 'csv-parse/sync';
 import { callsignParts, callsignTextFlags, canonicalCallsign } from '../../site/browser-query.js';
 import { holderOfPrefix } from '../../site/prefix-country.js';
-import { contestCallsignTable, internationalSeriesTable, lookupTables, regionalLetterTable, temporaryLetterTable, temporarySuffixTable } from './build-callsign-shards.ts';
+import { contestCallsignTable, internationalSeriesTable, lookupTables, regionalLetterTable, temporaryLetterRows, temporaryLetterTable, temporarySuffixTable } from './build-callsign-shards.ts';
 import { DIRS } from '../shared/constants.ts';
 import { loadReferenceData, parseCallsign } from '../sources/ofcom-amateur/components.ts';
 
@@ -226,10 +226,15 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
 
   it('TemporaryLetterTable_FromTheReferenceData_NamesTheCoronationLetterAndWhenItCouldBeUsed', () => {
     expect(temporaryLetterTable()).toEqual({
+      // The one row that names who could use it; its source gives no year.
+      A: [{ occasion: 'Homecoming Scotland', period: 'a year the source does not give, between Burns’ Night and St Andrew’s Day', notice: 'not-stated', recordedBy: 'Ofcom', scope: 'by licensees with a main station address in Scotland' }],
       O: [{ occasion: 'the Olympic Games', period: '2012', notice: 'not-stated', recordedBy: 'Ofcom' }],
+      // Two occasions in 2022, each from a different Ofcom document: both
+      // are kept, and neither is taken to be the other.
       Q: [
         { occasion: 'the Diamond Jubilee', period: 'the five weeks from 5 May to 10 June 2012', notice: 'not-stated', recordedBy: 'The ARRL (United States)' },
         { occasion: 'the Platinum Jubilee', period: 'June 2022', notice: 'required', recordedBy: 'Ofcom' },
+        { occasion: 'the period of national mourning', period: '2022', notice: 'not-stated', recordedBy: 'Ofcom' },
       ],
       // Earliest first, as the page will say them.
       R: [
@@ -238,6 +243,52 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
         { occasion: 'the Coronation', period: 'May and June 2023', notice: 'required', recordedBy: 'The RSGB' },
       ],
     });
+  });
+
+  it('TemporaryLetterRows_FromTheReferenceData_KeepEachRowsSourcesAndTheExamplesTheirSourcesGive', () => {
+    const rows = temporaryLetterRows();
+    expect(rows.map((r) => `${r.letter} ${r.period}`)).toEqual([
+      'R 2011', 'O 2012', 'Q the five weeks from 5 May to 10 June 2012', 'R 2018', 'Q June 2022', 'Q 2022', 'R May and June 2023',
+      'A a year the source does not give, between Burns’ Night and St Andrew’s Day',
+    ]);
+    for (const row of rows) expect(row.sources.length, `${row.letter} ${row.period}`).toBeGreaterThan(0);
+    const POLICY = 'https://www.ofcom.org.uk/__data/assets/pdf_file/0025/86173/Policy-on-temporary-call-signs-and-call-sign-enhancement.pdf';
+    const GUIDANCE = 'https://www.ofcom.org.uk/siteassets/resources/documents/manage-your-licence/amateur/amateur_radio_licence_guidance_for_licensees.pdf';
+    const of = (letter: string, period: string) => rows.find((r) => r.letter === letter && r.period === period);
+    expect(of('O', '2012')?.sources).toContain(POLICY);
+    expect(of('O', '2012')?.example).toBe('2O0ABC');
+    expect(of('Q', '2022')?.sources).toEqual([GUIDANCE]);
+    expect(rows.find((r) => r.letter === 'A')?.sources).toEqual([POLICY]);
+    expect(rows.find((r) => r.letter === 'A')?.example).toBe('MA6ABC');
+    // An example is given only where a source gives one.
+    expect(rows.filter((r) => r.example !== '').map((r) => r.letter)).toEqual(['O', 'A']);
+  });
+
+  it('TemporaryLetterTable_FromRowsWithAWrongScopeOrExample_RefusesEachAndNamesWhatIsWrong', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'temp-letters-more-'));
+    const head = 'letter,occasion,period,notice_of_variation,recorded_by,sources,scope,example\n';
+    const csv = (name: string, body: string): string => {
+      const file = path.join(dir, `${name}.csv`);
+      fs.writeFileSync(file, head + body);
+      return file;
+    };
+    const src = 'https://example.org/a';
+    try {
+      // An example must show the letter where the letter goes: second.
+      expect(() => temporaryLetterTable(csv('elsewhere', `O,an occasion,2012,not-stated,Ofcom,${src},,20OABC\n`), {})).toThrow(/example for the letter O.*"20OABC"/);
+      expect(() => temporaryLetterTable(csv('lower', `O,an occasion,2012,not-stated,Ofcom,${src},,2o0abc\n`), {})).toThrow(/example for the letter O.*"2o0abc"/);
+      // A scope is words to follow "in callsigns": no stray space to double up or run on.
+      expect(() => temporaryLetterTable(csv('spaced', `A,an occasion,2009,not-stated,Ofcom,${src}, by some licensees,\n`), {})).toThrow(/scope for the letter A/);
+      // The control: both are kept on the row, and only the scope goes to the page.
+      const good = csv('good', `A,an occasion,2009,not-stated,Ofcom,${src},by some licensees,MA6ABC\nO,another,2012,not-stated,Ofcom,${src},,\n`);
+      expect(temporaryLetterTable(good, {})).toEqual({
+        A: [{ occasion: 'an occasion', period: '2009', notice: 'not-stated', recordedBy: 'Ofcom', scope: 'by some licensees' }],
+        O: [{ occasion: 'another', period: '2012', notice: 'not-stated', recordedBy: 'Ofcom' }],
+      });
+      expect(temporaryLetterRows(good, {}).map((r) => [r.letter, r.scope, r.example, r.sources])).toEqual([['A', 'by some licensees', 'MA6ABC', [src]], ['O', '', '', [src]]]);
+    } finally {
+      fs.rmSync(dir, { recursive: true });
+    }
   });
 
   it('TemporarySuffixTable_FromTheReferenceData_NamesEachSuffixAndWhenItCouldBeAdded', () => {
