@@ -115,6 +115,23 @@ describe('tolerant-then-honest parsing (acceptance criteria A4 / A6 / E5 / E12)'
     expect(r.flags).toContain('excel-date-shape');
   });
 
+  it('Parse_WhenCallsignCellHeldAFullDate_LeftUnparseableWithDiagnosticFlag', () => {
+    // The same mangling where the workbook's cell is a real date: the extract
+    // writes it out in full, year first.
+    for (const value of ['2015-06-20', '2020-01-21', '2023-12-20']) {
+      const r = parse(value, 'Amateur Intermediate Radio Licence');
+      expect(r.parseStatus, value).toBe('unparseable');
+      expect(r.callsign, value).toBe(value);
+      expect(r.flags, value).toEqual(['excel-date-shape']);
+    }
+  });
+
+  it('Parse_WhenDigitsAndHyphensAreNotADate_NotFlaggedAsASpreadsheetDate', () => {
+    for (const value of ['2023-13-20', '2023-04-32', '2023-00-20', '23-04-20', '2023-04-20X', 'M7TEE']) {
+      expect(parse(value, '').flags, value).not.toContain('excel-date-shape');
+    }
+  });
+
   it('Parse_WhenHashAfterSlash_HomeParsesAndHashRecordedNotMistakenForMalformed', () => {
     // The RSL slot sits before the slash, so a literal '#' after it is a
     // reserved-template placeholder: stripped from the home portion, recorded,

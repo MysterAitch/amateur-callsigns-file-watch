@@ -71,6 +71,9 @@
  *      vocabulary); omitted when none.
  *   v  raw published forms that differ from the cleaned key (verbatim, so
  *      whitespace/case artefacts stay visible); omitted when none.
+ *   w  flags about how those forms are written (writtenFlags). The parse
+ *      behind f sees only the cleaned form, so what is odd about the writing
+ *      never reaches it; omitted when none.
  *   tw the latest register snapshot's per-variant rows, present ONLY when that
  *      snapshot lists the cleaned form more than once: [{ r: raw form verbatim,
  *      s: status letter, m: source-intrinsic last-modified date, p: product
@@ -701,6 +704,29 @@ export function lookupTables(ref: ReferenceData): { prefixSeries: Record<string,
 // ---------------------------------------------------------------------------
 // The fold + emit.
 
+// The flags about how a value is written. The rest are about the callsign it
+// names, and reading an untidied form can raise those wrongly: the hyphens in
+// M/EI-8-DJ make an ordinary home callsign look malformed.
+const WRITING_FLAGS: ReadonlySet<string> = new Set([
+  'encoding-failure', 'excel-date-shape', 'hash-in-register', 'lowercase', 'spreadsheet-error-token', 'whitespace',
+]);
+
+/**
+ * What is noted about how a callsign's written forms are written. A form that
+ * is a date is only that: the lower-case letters of its month are the date's,
+ * and saying they were read the same either way would be untrue.
+ */
+export function writtenFlags(forms: Iterable<string>, parseFlags: (form: string) => readonly string[]): string[] {
+  const found = new Set<string>();
+  for (const form of forms) {
+    const flags = parseFlags(form);
+    for (const flag of flags.includes('excel-date-shape') ? ['excel-date-shape'] : flags) {
+      if (WRITING_FLAGS.has(flag)) found.add(flag);
+    }
+  }
+  return [...found].sort();
+}
+
 export function buildCallsignShards(
   outputDir: string,
   options: { archiveDir?: string; foiDir?: string; ref?: ReferenceData } = {},
@@ -850,7 +876,11 @@ export function buildCallsignShards(
       record.a = a;
       if (components.flags.length > 0) record.f = components.flags;
     }
-    if (entity.forms !== null) record.v = [...entity.forms].sort();
+    if (entity.forms !== null) {
+      record.v = [...entity.forms].sort();
+      const written = writtenFlags(entity.forms, (form) => parseCallsign(form, '', ref).flags);
+      if (written.length > 0) record.w = written;
+    }
     // The latest register snapshot's per-variant conflict breakdown (#633).
     // Every status here is already in `l.s` (same snapshot), so letterFor is a
     // no-op assignment and the legend cannot shift; every non-blank product is

@@ -46,6 +46,7 @@ interface Record594 {
   a?: { ps?: string; pre?: string; rsl?: string; sfx?: string; ph?: string; hc?: string; ic?: number };
   f?: string[];
   v?: string[];
+  w?: string[];
   tw?: { r: string; s?: string; m?: string; p?: number }[];
   m?: number[];
 }
@@ -237,6 +238,30 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
     const ic = record.a?.ic;
     if (ic !== undefined) expect(manifest.vocab.impliedClass[ic]).toBe('Intermediate');
     expect(record.v).toContain('20-Apr');
+    // Said of the written form, not of the callsign, which is well formed.
+    expect(record.w).toEqual(['excel-date-shape']);
+    expect(record.f).toBeUndefined();
+  });
+
+  it('Lookup_EntriesWrittenAsAFullSpreadsheetDate_AllSaySo', () => {
+    // Counted from the callsign cells of the workbooks themselves: 26 dates in
+    // the eight FOI files loaded, every one a real date cell.
+    const dates = [...shardRecords.values()].flatMap((records) => Object.entries(records))
+      .filter(([, record]) => record.v?.some((form) => /^\d{4}-\d{2}-\d{2}$/.test(form)) === true);
+    expect(dates).toHaveLength(26);
+    for (const [key, record] of dates) {
+      expect(record.w, key).toEqual(['excel-date-shape']);
+      expect(record.a?.ps, key).toBe('unparseable');
+    }
+  });
+
+  it('Lookup_EntriesWorkedFromATidiedForm_AllKeepTheWrittenFormAndOnlyTheKnownOnesHaveNothingMoreToSay', () => {
+    const unexplained = [...shardRecords.values()].flatMap((records) => Object.entries(records))
+      .filter(([, record]) => record.v !== undefined && record.w === undefined)
+      .map(([key, record]) => `${key} <= ${record.v?.join(' | ')}`);
+    // Each is odd only in a stray "#" or hyphen, which no flag names. A new
+    // one here is a kind of writing nobody has looked at yet.
+    expect(unexplained.sort()).toEqual(['20MVL <= 2#0MVL', 'M/EI8DJ <= M/EI-8-DJ', 'M/MKG4BZB <= M/M#KG4BZB']);
   });
 
   it('Lookup_RslCarryingForm_KeepsTheLocatorComponentAndItsFlag', () => {

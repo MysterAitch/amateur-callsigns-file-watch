@@ -22,6 +22,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { parse } from 'csv-parse/sync';
 import { parseUkDateTime } from '../../shared/normalise.ts';
+import { EXCEL_DATE_RE } from '../../shared/stats.ts';
 
 export const COMPONENTS_SCHEMA_VERSION = 5;
 
@@ -160,8 +161,6 @@ const REPLACEMENT_CHAR_RE = /\uFFFD/g;
 const SPREADSHEET_ERROR_TOKENS: ReadonlySet<string> = new Set([
   '#REF!', '#N/A', '#VALUE!', '#DIV/0!', '#NAME?', '#NULL!', '#NUM!', '#SPILL!', '#CALC!', '#GETTING_DATA',
 ]);
-// Spreadsheet date renderings of month-suffixed callsigns (20APR -> 20-Apr).
-const EXCEL_DATE_RE = /^\d{1,2}-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)$/;
 // The maintainer-defined plain callsign alphabet (alphanumerics plus the
 // meaningful notation characters / and #). Exported so the raw-keyed claim
 // ledger's stripped-collision tier (src/v2/claim.ts) computes the collision

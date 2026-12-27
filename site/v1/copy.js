@@ -329,6 +329,10 @@ export const V1_COPY = {
       lead: 'Each is something seen when the files were read, and is shown as found. None is a judgement about the callsign or its holder.',
       // The lead where no record is held: nothing was read from a file.
       leadFromText: 'Each is read from the callsign’s text and our reference tables alone. No record is held, so none says anything about a licence.',
+      // Said first wherever the page works from a tidied form: what the files
+      // have, before any note on what is odd about it.
+      writtenLabel: 'Written differently in the files',
+      written: 'At least one file has {forms} where this page says {key}.',
     },
     // What kind of thing the typed text is, where the page can tell and no
     // record is held. Each is one sentence and a link to where the site says

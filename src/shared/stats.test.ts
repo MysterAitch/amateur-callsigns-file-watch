@@ -59,6 +59,17 @@ describe('computeEntryStats', { tags: ['unit'] }, () => {
     expect(q.excelDateShaped.examples).toEqual(['20-Apr', '21-Feb']);
   });
 
+  it('CallsignQuality_WhenCallsignCellsHeldFullDates_DetectedAsSpreadsheetDates', () => {
+    const rows = [
+      ['2015-06-20', '', 'Available', '', '', ''],
+      ['2023-04-20', '', 'Allocated', '', '', ''],
+      ['2023-13-20', '', 'Allocated', '', '', ''], // no such month
+      ['M7TEE', '', 'Allocated', '', '', ''],
+    ];
+    const q = computeEntryStats(HEADER, rows, DATE_COLUMNS).callsignQuality;
+    expect(q.excelDateShaped).toEqual({ count: 2, examples: ['2015-06-20', '2023-04-20'] });
+  });
+
   it('CallsignQuality_WhenEncodingFailureCharacter_Detected', () => {
     // U+FFFD (the Unicode replacement character) in a callsign is upstream
     // encoding corruption by construction - observed on the same three
