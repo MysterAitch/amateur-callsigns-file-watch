@@ -92,7 +92,6 @@ describe('v1 copy — claims bar (TS)', { tags: ['unit'] }, () => {
     const ordinary = V1_COPY.callsign.carriedOrigin.ordinary.toLowerCase();
     const carried = V1_COPY.callsign.carriedOrigin.carried.toLowerCase();
     const coincident = V1_COPY.callsign.carriedOrigin.coincident.toLowerCase();
-    const neutral = V1_COPY.callsign.carriedOrigin.neutral.toLowerCase();
     // The 'fresh' reading is attested AS an inference (issue #965), never a bald
     // fact, and drops the "post-dates" boundary language the equal-month case broke.
     expect(ordinary).toContain('inferred');
@@ -103,7 +102,6 @@ describe('v1 copy — claims bar (TS)', { tags: ['unit'] }, () => {
     // comparison as an inference rather than an observation.
     expect(coincident).toContain('same month');
     expect(coincident).toContain('inference');
-    expect(neutral).toContain('makes no claim either way');
   });
 
   it('DatedFactChip_Template_SaysRecordAsOfAndNeverCurrent', () => {

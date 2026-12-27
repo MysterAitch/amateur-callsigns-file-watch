@@ -281,6 +281,7 @@ export const V1_COPY = {
       },
       startCaveat: 'A start date is the earliest one that survives in the file that gives it. It may not be the original.',
       pre1977: 'A start date before 1977 may be wrong. The register’s start dates from before 1977 are reported to be unreliable; we have not confirmed that with Ofcom. The date is shown as the files give it.',
+      beforeSeries: 'A start date here is before this callsign’s series: our table of prefixes has {series} opening in {month}. It may be carried over from an earlier callsign. The files do not name one.',
       keptShowOne: 'Show the {count} record-keeping date – when the publisher’s system created or changed the record, not licensing events',
       keptShowMany: 'Show the {count} record-keeping dates – when the publisher’s system created or changed the record, not licensing events',
     },
@@ -552,14 +553,13 @@ export const V1_COPY = {
     // series-introduction month, not observed). The rendered path is DATA-DRIVEN
     // and compares months: "fresh" when the origin is dated AFTER the series
     // introduction, "carried" when it pre-dates it, "coincident" when the two
-    // fall in the SAME month (too close to read confidently either way), and
-    // "neutral" when the series introduction is not recorded at all.
+    // fall in the SAME month (too close to read confidently either way). There
+    // is no wording for a series with no introduction recorded: see mountExtras.
     carriedOrigin: {
       label: 'how licence-chain origins are read',
       ordinary: 'The held record’s licence-chain origin is dated after this callsign’s series introduction – read here as a fresh issuance, not carried history. That reading is inferred by comparing the chain origin to the series-introduction month, not a fact any single publication states; the held record names no earlier callsign, so nothing here reads as carried history.',
       carried: 'Some records carry a licence-chain origin that pre-dates the callsign’s own series – a sign the licence history was carried over from an earlier callsign. Where that happens the held record names no earlier callsign that carried it, and the record raises a prominent scope note rather than treating the two dates as a conflict.',
       coincident: 'The held record’s licence-chain origin falls in the same month as this callsign’s series introduction – too close to read confidently as a fresh issuance or as carried history. Comparing the chain origin to the series-introduction month is an inference, not a fact any single publication states, so the record makes no confident claim either way here.',
-      neutral: 'How a licence chain’s origin reads depends on when the callsign’s series opened. Where the series introduction month is not recorded here, the record makes no claim either way about carried history.',
     },
     // The twin-row conflict annotation (#633): a NAME for the shape of the
     // disagreement between differently-spelled rows of the same callsign, never

@@ -1922,6 +1922,56 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(datesFor('1970-03-02', 'licence-issued').querySelector('.dates-pre1977')).not.toBeNull();
   });
 
+  // Whether a date can be trusted is said before the dates, in the box that
+  // means "this changes how you read it"; how file dates work is a routine
+  // note and stays beneath.
+  it('Dates_WhenAStartDateMayBeWrong_SaysSoInABoxAboveTheDates', () => {
+    const root = datesFor('1964-05-01', 'licence-issued');
+    const box = root.querySelector('.callout.cs-caveats');
+    expect([...(box?.children ?? [])].map((p) => p.className)).toEqual(['dates-pre1977']);
+    expect(box?.nextElementSibling?.classList.contains('dates-line')).toBe(true);
+    const routine = root.querySelector('.dates-seen-note');
+    expect(routine?.closest('.callout')).toBeNull();
+    expect(routine?.previousElementSibling?.classList.contains('dates-line')).toBe(true);
+  });
+
+  it('Dates_WithNothingThatChangesHowTheyRead_HaveNoBox', () => {
+    expect(datesFor('2018-10-18', 'licence-original-start').querySelector('.callout')).toBeNull();
+  });
+
+  // The M7 series opened in October 2018. Known answers: a start in June 2010
+  // or on 28 September 2018 is before it; one in October 2018 is not.
+  const m7DatesFor = (day: string, kindId: string, seriesIntro: string | null = '2018-10'): string | null => {
+    const root = document.createElement('div');
+    CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, cm({ series: 'M7', seriesIntro, dial: { hasEvents: true, events: [{ day, label: 'x', kindId, state: false, assertedBy: [] }] } }));
+    return root.querySelector('.callout.cs-caveats .dates-before-series')?.textContent ?? null;
+  };
+
+  it('Dates_WhenAStartDateIsBeforeTheSeriesOpened_SaysItMayBelongToAnEarlierCallsign', () => {
+    const said = 'A start date here is before this callsign’s series: our table of prefixes has M7 opening in October 2018. It may be carried over from an earlier callsign. The files do not name one.';
+    expect(m7DatesFor('2010-06-21', 'licence-original-start')).toBe(said);
+    expect(m7DatesFor('2018-09-28', 'licence-version-original-start')).toBe(said);
+    expect(m7DatesFor('2018-09', 'licence-issued')).toBe(said);
+  });
+
+  it('Dates_WhenAStartDateIsBothBefore1977AndBeforeTheSeries_SaysBothInOneBox', () => {
+    const root = document.createElement('div');
+    CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, cm({ series: 'M7', seriesIntro: '2018-10', dial: { hasEvents: true, events: [{ day: '1964-05-01', label: 'x', kindId: 'licence-issued', state: false, assertedBy: [] }] } }));
+    expect(root.querySelectorAll('.callout')).toHaveLength(1);
+    expect([...root.querySelectorAll('.callout.cs-caveats > p')].map((p) => p.className)).toEqual(['dates-pre1977', 'dates-before-series']);
+  });
+
+  it('Dates_WhenNoStartDateIsKnownToBeBeforeTheSeries_SaysNothingOfAnEarlierCallsign', () => {
+    expect(m7DatesFor('2018-10-01', 'licence-original-start')).toBeNull();
+    expect(m7DatesFor('2018-10', 'licence-original-start')).toBeNull();
+    // A year alone may or may not be before October of it.
+    expect(m7DatesFor('2018', 'licence-original-start')).toBeNull();
+    // Not a start date, not a date, and a series whose opening is not recorded.
+    expect(m7DatesFor('2010-06-21', 'licence-cancelled')).toBeNull();
+    expect(m7DatesFor('unknown', 'licence-original-start')).toBeNull();
+    expect(m7DatesFor('2010-06-21', 'licence-original-start', null)).toBeNull();
+  });
+
   it('Dates_WhenEveryStartDateIs1977OrLater_GivesNoPre1977Warning', () => {
     expect(datesFor('1977-01-01', 'licence-original-start').querySelector('.dates-pre1977')).toBeNull();
     expect(datesFor('2018-10-18', 'licence-original-start').querySelector('.dates-pre1977')).toBeNull();
@@ -2304,8 +2354,27 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
 
     const rootNeutral = document.createElement('div');
     CALLSIGN_SECTION_REGISTRY.extras.mount(rootNeutral, cm({ carriedOrigin: 'neutral' }));
-    expect(rootNeutral.textContent).toContain('the series introduction month is not recorded');
-    expect(rootNeutral.textContent).not.toContain('read here as a fresh issuance');
+    // With no month recorded for the series there is nothing to explain, so
+    // there is no fold that opens to say so. The rest of the section stays.
+    expect([...rootFresh.querySelectorAll('summary')].map((s) => s.textContent)).toContain('how licence-chain origins are read');
+    expect([...rootNeutral.querySelectorAll('summary')].map((s) => s.textContent)).not.toContain('how licence-chain origins are read');
+    expect(rootNeutral.querySelectorAll('details')).toHaveLength(1);
+  });
+
+  // The fold reads one start date, the box above the dates reads them all.
+  // Known answer: starts in July 2024 and July 2026 for a series opened in
+  // October 2025. The one date reads as after the series, but the box says a
+  // start date is before it, so the fold must not say "not carried history".
+  it('Extras_WhenAnotherStartDateIsBeforeTheSeries_DoNotSayTheRecordIsNotCarriedHistory', () => {
+    const start = (day: string) => ({ day, label: 'x', kindId: 'licence-version-original-start', state: false, assertedBy: [] });
+    const summariesFor = (days: string[], carriedOrigin: 'fresh' | 'carried'): (string | null)[] => {
+      const root = document.createElement('div');
+      CALLSIGN_SECTION_REGISTRY.extras.mount(root, cm({ carriedOrigin, series: 'M9', seriesIntro: '2025-10', dial: { hasEvents: true, events: days.map(start) } }));
+      return [...root.querySelectorAll('summary')].map((s) => s.textContent);
+    };
+    expect(summariesFor(['2024-07-10', '2026-07-15'], 'fresh')).not.toContain('how licence-chain origins are read');
+    expect(summariesFor(['2026-07-15'], 'fresh')).toContain('how licence-chain origins are read');
+    expect(summariesFor(['2024-07-10'], 'carried')).toContain('how licence-chain origins are read');
   });
 });
 
