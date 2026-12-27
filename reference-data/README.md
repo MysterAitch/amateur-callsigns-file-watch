@@ -83,6 +83,10 @@ rows, shown in the file's order. Columns:
   `not-stated` when the sources are silent: the page then says nothing.
 - `recorded_by` — the body whose pages record it, as the sentence's subject
   ("The RSGB").
+- A body outside the UK is named as one: where `recorded_by` is not a UK
+  body, it says where that body writes from and that it is writing about
+  UK callsigns (see the ARRL row), so the page cannot be read as a UK
+  body's account.
 - `sources` — one or more `https` addresses, separated by spaces. A row
   without one is refused. They are kept here and are not sent to the page.
 
