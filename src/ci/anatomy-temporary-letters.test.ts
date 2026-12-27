@@ -102,6 +102,25 @@ describe('v1 anatomy page - the table of temporary RSLs is the reference data', 
     }
   });
 
+  it('AnatomyPage_BothTables_TheSourcesOfEachRow_AreAListWithOneLinkToAnItem', () => {
+    // Run together with semicolons, four long titles were hard to tell apart.
+    for (const t of [table(), suffixTable()]) {
+      const cells = [...(t?.querySelectorAll('tbody tr > td:last-child') ?? [])];
+      expect(cells.length).toBeGreaterThan(0);
+      for (const c of cells) {
+        const links = [...c.querySelectorAll('a')];
+        const items = [...c.querySelectorAll('ul > li')];
+        expect(items.map((li) => li.querySelectorAll('a').length), norm(c.textContent)).toEqual(links.map(() => 1));
+        // Nothing but the links in the items: no separator left behind.
+        expect(items.map((li) => norm(li.textContent))).toEqual(links.map((a) => norm(a.textContent)));
+        // Outside the items, only the words that introduce the second list.
+        const outside = c.cloneNode(true) as Element;
+        for (const ul of [...outside.querySelectorAll('ul')]) ul.remove();
+        expect(['', 'More:']).toContain(norm(outside.textContent));
+      }
+    }
+  });
+
   it('AnatomyPage_TemporaryRslTable_ForALetterWithSeveralOccasions_KeepsEachAsItsOwnRow', () => {
     // Q was used on two occasions in 2022, in June and in September.
     const q = pageRows().filter((r) => r.letter === 'Q');
