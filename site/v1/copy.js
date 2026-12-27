@@ -375,6 +375,10 @@ export const V1_COPY = {
       all: '{letter} is the regional letter for {region}.',
       club: '{letter} is the regional letter for {region}, for club callsigns under a Full licence.',
       unlisted: '{letter} is not recognised by us as a geographic Regional Secondary Locator (RSL).',
+      // In the tile in place of the line above, for a letter our table of
+      // letters used for a time names: it says the letter is not a routine
+      // one, and that there is something to know of it (the aside below).
+      unlistedButUsedForATime: '{letter} is not recognised by us as a geographic Regional Secondary Locator (RSL), but is recognised as a special or temporary RSL.',
       // Opens the aside for a letter our table of letters used for a time
       // names. The sources read call such a letter a special or temporary
       // RSL; "non-geographic" is this site's word for it.

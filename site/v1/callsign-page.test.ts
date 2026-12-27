@@ -218,7 +218,8 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
       paragraphs: [...aside.querySelectorAll('.letter-used-for-a-time > p')].map((p) => p.textContent ?? ''),
       occasions: [...aside.querySelectorAll('.letter-used-for-a-time > ul > li')].map((li) => li.textContent ?? ''),
     }));
-  const R_TILE = 'R is not recognised by us as a geographic Regional Secondary Locator (RSL).';
+  // Not a routine letter, and one there is something to know of.
+  const R_TILE = 'R is not recognised by us as a geographic Regional Secondary Locator (RSL), but is recognised as a special or temporary RSL.';
   const LEAD = (letter: string) => `${letter} has been a non-geographic RSL, used for a time to mark an occasion, not to stand for a place.`;
   const CLOSE = 'That is about the letter, not about this callsign, and our table may not hold every occasion.';
   const R_ASIDE = {
@@ -275,7 +276,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     };
     try {
       await openPage('?c=GQ3ZZ');
-      expect(anatomyParts()[1].meaning).toBe('Q is not recognised by us as a geographic Regional Secondary Locator (RSL).');
+      expect(anatomyParts()[1].meaning).toBe('Q is not recognised by us as a geographic Regional Secondary Locator (RSL), but is recognised as a special or temporary RSL.');
       expect(letterAsides('anatomy')).toEqual([{
         label: 'Good to know',
         // The closing sentence is said once, after the last occasion.
