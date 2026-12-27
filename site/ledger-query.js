@@ -520,8 +520,8 @@ export const FLAG_NOTES = {
   },
   'excel-date-shape': {
     label: 'The value looks like a spreadsheet date',
-    gloss: ['In this snapshot the value is written the way a spreadsheet shows a date (for example 20-Apr) rather than as a ',
-      lnk('callsign', FAQ_CALLSIGN_STRUCTURE), '. Other snapshots may show it differently. Kept exactly as published and noted here.'],
+    gloss: ['At least one file has a date here, and not a ',
+      lnk('callsign', FAQ_CALLSIGN_STRUCTURE), '. A spreadsheet can turn a callsign that ends in the letters of a month into a date. We may write the date in full, such as 2023-04-20, where the file shows only 20-Apr. Other files may show it differently.'],
   },
   'spreadsheet-error-token': {
     label: 'A spreadsheet error code in the callsign column',

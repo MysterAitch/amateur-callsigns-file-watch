@@ -184,6 +184,21 @@ describe('fidelityOf — mismatch cases use the source-vs-derivation model', { t
   });
 });
 
+describe('fidelityOf — a spreadsheet date where a callsign belongs', { tags: ['ui'] }, () => {
+  it('SpreadsheetDateNote_ForAFullDate_CoversThatFormAndDoesNotClaimItIsAsPublished', () => {
+    // The full form is written by our extract from a date cell, so the note
+    // must not say the text shown is the publisher's own.
+    const resolved = { typed: '2023-04-20', cleaned: '20230420', entity: '20230420', matched: 'cleaned' as const };
+    const claims: Row[] = [
+      raw('2023-04-20', '20230420', '20230420', '@listed', '', SRC, 1, V),
+      derived('2023-04-20', '20230420', '20230420', 'flag', 'excel-date-shape', 'parse-callsign', SRC, 1, V),
+    ];
+    const g = glossText(fidelityOf(claims, resolved).notes.find(n => n.id === 'excel-date-shape')?.gloss);
+    expect(g).toContain('We may write the date in full, such as 2023-04-20, where the file shows only 20-Apr.');
+    expect(g).not.toMatch(/as published/i);
+  });
+});
+
 describe('fidelityOf — no judgement-negating meta-tags in any gloss', { tags: ['ui'] }, () => {
   // Guard: neutrality is carried by plain factual statements, so no user-facing
   // gloss should contain "verdict" (nor "not a verdict"-style framing).

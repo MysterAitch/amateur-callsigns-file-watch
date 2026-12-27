@@ -94,7 +94,7 @@ function parseCommittedFieldTable(field: string, markdown: string = committedCat
 // The classification below PARTITIONS the whole flag vocabulary: a new flag, or a
 // flag drifting between classes, trips the partition or a direction assertion
 // rather than passing unseen (the surprise-instrumentation discipline).
-const FLAG_FOLD_LOWER: readonly string[] = ['forbidden-suffix', 'rsl-in-register'];
+const FLAG_FOLD_LOWER: readonly string[] = ['excel-date-shape', 'forbidden-suffix', 'rsl-in-register'];
 const FLAG_FOLD_HIGHER: readonly string[] = [
   'whitespace',
   'stripped-collision',
@@ -148,6 +148,20 @@ describe.skipIf(!duckDbAvailable())('flags distribution — ledger vs legacy cla
     // is not silently a no-op hiding a regression.
     const shrank = FLAG_FOLD_LOWER.some(flag => (baselineFlags.get(flag)?.records ?? 0) < (legacyFlags.get(flag)?.count ?? 0));
     expect(shrank, 'no FOLD_LOWER flag actually shrank').toBe(true);
+  });
+
+  it('Flags_SpreadsheetDates_FoldedFallsShortOfLegacyByExactlyTheAvailabilityLists', () => {
+    // Six lists of available callsigns each hold four date cells: June,
+    // September, October, and November, five lists with 2015 dates and one with
+    // 2016. The ledger raises no flags on such lists; nothing else may be lost.
+    const f = baselineFlags.get('excel-date-shape');
+    const l = legacyFlags.get('excel-date-shape');
+    expect({
+      records: (l?.count ?? 0) - (f?.records ?? 0),
+      callsigns: (l?.distinctCallsigns ?? 0) - (f?.callsigns ?? 0),
+      allocated: (l?.allocated ?? 0) - (f?.allocated ?? 0),
+      sources: (l?.sources ?? 0) - (f?.sources ?? 0),
+    }).toEqual({ records: 24, callsigns: 8, allocated: 0, sources: 6 });
   });
 
   it('Flags_FoldHigherClass_FoldedNeverFallsBelowLegacy_TheRawVerbatimGain', () => {

@@ -40,12 +40,13 @@ export interface DetectorResult {
 // defect class observed in real Ofcom exports. A row can trip several
 // detectors; counters are independent.
 export interface CallsignQuality {
-  // Values shaped like spreadsheet date renderings (e.g. "20-Apr"): a real
-  // intermediate callsign such as 20APR interpreted as a date somewhere in
-  // the publisher's export pipeline. Observed in the 2023/2025-04 exports.
+  // Values shaped like spreadsheet dates (e.g. "20-Apr"): a real intermediate
+  // callsign such as 20APR interpreted as a date somewhere in the publisher's
+  // export pipeline. The forms are those of EXCEL_DATE_RE.
   excelDateShaped: DetectorResult;
-  // U+FFFD (replacement character) present: upstream encoding corruption by
-  // construction.
+  // U+FFFD (replacement character) present: a byte that is not UTF-8 where the
+  // text was read as UTF-8. Every one held is our own reading of a no-break
+  // space in a file of one-byte characters; no raw file has U+FFFD itself.
   encodingFailure: DetectorResult;
   // Any whitespace/unprintable/invisible character (including space).
   whitespaceBearing: DetectorResult;
@@ -160,9 +161,13 @@ export function markUnprintables(text: string): string {
 
 const EXAMPLE_CAP = 5;
 
-// Spreadsheet date renderings of real month-suffixed callsigns: digits,
-// hyphen, then exactly a capitalised English month abbreviation.
-const EXCEL_DATE_RE = /^\d{1,2}-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)$/;
+// Spreadsheet dates where a month-suffixed callsign belongs, in the two forms
+// they reach the archive:
+//   - 20-Apr: text in a CSV export;
+//   - 2023-04-20: a workbook cell holding a real date. The workbook shows it as
+//     20-Apr, and the extract writes the date out in full (excelSerialToIso).
+//     Its year is the spreadsheet's own addition, not part of any callsign.
+export const EXCEL_DATE_RE = /^(?:\d{1,2}-(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)|\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))$/;
 
 // Junk-stripping for the duplicate detector: the maintainer-defined
 // "plain" callsign alphabet is alphanumerics plus / and # (both meaningful
