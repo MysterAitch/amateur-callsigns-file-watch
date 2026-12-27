@@ -42,8 +42,10 @@ import { parseRawRegister, rawColumnForCanonical } from './normalise.ts';
 
 const PAGES = ['site/v1/anatomy.html', 'site/callsign-structure.html'] as const;
 
-// The sentence is found by the source note it ends with, not by position.
-const WITNESS_SOURCE_NOTE = 'held register snapshot dated';
+// The sentence is found by the source note it ends with, not by position. The
+// two pages name the file differently: "register list" on the current page,
+// "register snapshot" on the older one.
+const WITNESS_SOURCE_NOTE = /register (?:list|snapshot) dated/;
 
 interface NamedExample { page: string; callsign: string; statedStatus: string; }
 interface RegisterRow { callsign: string; status: string; }
@@ -59,9 +61,9 @@ const norm = (s: string | null | undefined): string => (s ?? '').replace(/\s+/g,
 function namedExamples(html: string, page: string): NamedExample[] {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const paragraphs = [...doc.querySelectorAll('p')]
-    .filter(p => norm(p.querySelector('.src')?.textContent).includes(WITNESS_SOURCE_NOTE));
+    .filter(p => WITNESS_SOURCE_NOTE.test(norm(p.querySelector('.src')?.textContent)));
   if (paragraphs.length !== 1) {
-    throw new Error(`${page}: expected exactly one paragraph whose source note says "${WITNESS_SOURCE_NOTE}", found ${paragraphs.length}`);
+    throw new Error(`${page}: expected exactly one paragraph whose source note says "register list dated" or "register snapshot dated", found ${paragraphs.length}`);
   }
   const examples: NamedExample[] = [];
   for (const code of paragraphs[0].querySelectorAll('code')) {
@@ -159,7 +161,7 @@ describe('named examples check (the checker itself, on constructed pages and pub
 
   it('NamedExamples_WhenThePageHasNoWitnessSentence_RefusesNamingThePage', () => {
     const html = '<main><p>For example <code>M/AB1C</code> (Reserved).</p></main>';
-    expect(() => namedExamples(html, page)).toThrow('constructed.html: expected exactly one paragraph whose source note says "held register snapshot dated", found 0');
+    expect(() => namedExamples(html, page)).toThrow('constructed.html: expected exactly one paragraph whose source note says "register list dated" or "register snapshot dated", found 0');
   });
 
   it('ExampleDisagreements_WhenThePublicationBearsOutEveryExample_ReportsNothing', () => {

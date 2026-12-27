@@ -40,8 +40,8 @@ describe('suffix-length witness on the anatomy page', { tags: ['data-validity'] 
     // snapshot "the newest held" made the page false, and this suite red, the
     // day the next publication landed; naming the date stays true.
     const html = readFileSync(ANATOMY, 'utf8');
-    expect(html).toContain(`derived from the held register snapshot dated ${SNAPSHOT_LABEL}`);
-    expect(html).not.toContain('newest held register snapshot');
+    expect(html).toContain(`derived from the register list dated ${SNAPSHOT_LABEL}`);
+    expect(html).not.toMatch(/derived from the newest/i);
   });
 
   it('AnatomySuffixWitness_DisplayedFigures_MatchTheRecomputedCoreDistribution', () => {
