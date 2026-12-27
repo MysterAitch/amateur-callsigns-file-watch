@@ -215,16 +215,20 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     .filter((aside) => aside.querySelector('.letter-used-for-a-time') !== null)
     .map((aside) => ({
       label: aside.querySelector('.good-to-know-label')?.textContent ?? '',
-      paragraphs: [...aside.querySelectorAll('.letter-used-for-a-time > p')].map((p) => p.textContent ?? ''),
+      paragraphs: [...aside.querySelectorAll('.letter-used-for-a-time > p:not(.good-to-know-more)')].map((p) => p.textContent ?? ''),
+      more: [...aside.querySelectorAll('.letter-used-for-a-time > p.good-to-know-more a')].map((a) => `${a.textContent} -> ${a.getAttribute('href')}`),
       occasions: [...aside.querySelectorAll('.letter-used-for-a-time > ul > li')].map((li) => li.textContent ?? ''),
     }));
   // Not a routine letter, and one there is something to know of.
   const R_TILE = 'R is not recognised by us as a geographic Regional Secondary Locator (RSL), but is recognised as a special or temporary RSL.';
   const LEAD = (letter: string) => `${letter} has been a non-geographic RSL, used for a time to mark an occasion, not to stand for a place.`;
+  const MORE = 'Temporary RSLs, and where they are documented -> anatomy.html#special';
   const CLOSE = 'That is about the letter, not about this callsign, and our table may not hold every occasion.';
   const R_ASIDE = {
     label: 'Good to know',
     paragraphs: [LEAD('R'), CLOSE],
+    // To where the site lists such letters with their sources.
+    more: [MORE],
     occasions: ['The RSGB records that it could be used in callsigns in May and June 2023, for the Coronation, with a Notice of Variation.'],
   };
 
@@ -281,6 +285,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
         label: 'Good to know',
         // The closing sentence is said once, after the last occasion.
         paragraphs: [LEAD('Q'), CLOSE],
+        more: [MORE],
         occasions: [
           'A society records that it could be used in callsigns in June 2002, for a jubilee.',
           'Ofcom records that it could be used in callsigns in June 2022, for another jubilee, without a Notice of Variation.',

@@ -865,6 +865,7 @@ details.fold .b p:last-child{margin-bottom:0}
 .good-to-know ul{margin:.3rem 0;padding-left:1.1rem}
 .good-to-know li{margin:.15rem 0}
 .surface > .good-to-know{max-width:44rem}
+.good-to-know .good-to-know-more{margin-top:.35rem}
 .good-to-know .good-to-know-label{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:.25rem}
 .muted{color:var(--muted)}
 

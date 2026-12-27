@@ -240,6 +240,11 @@ function letterAside(more) {
   for (const use of more.uses) list.appendChild(el('li', null, use));
   body.appendChild(list);
   body.appendChild(el('p', null, more.close));
+  // Where this site lists such letters with their sources: for reading
+  // more, not a way onward from this page's answer.
+  const further = el('p', { class: 'good-to-know-more' });
+  further.appendChild(link('anatomy.html#special', V1_COPY.callsign.regionalLetter.usedForATimeMore));
+  body.appendChild(further);
   return goodToKnow(body);
 }
 

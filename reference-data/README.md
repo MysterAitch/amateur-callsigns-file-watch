@@ -84,9 +84,10 @@ rows, shown in the file's order. Columns:
 - `recorded_by` — the body whose pages record it, as the sentence's subject
   ("The RSGB").
 - A body outside the UK is named as one: where `recorded_by` is not a UK
-  body, it says where that body writes from and that it is writing about
-  UK callsigns (see the ARRL row), so the page cannot be read as a UK
-  body's account.
+  body, its country follows its name in brackets ("The ARRL (United
+  States)"), so the page cannot be read as a UK body's account. A longer
+  form that spelt out the name and said it was writing about UK callsigns
+  was tried and dropped: the attribution ran longer than the fact.
 - `sources` — one or more `https` addresses, separated by spaces. A row
   without one is refused. They are kept here and are not sent to the page.
 
