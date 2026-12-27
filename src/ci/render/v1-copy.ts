@@ -275,7 +275,7 @@ export const V1_COPY = {
       prefixHolder: ' In the international table of call-sign series, every series beginning {covered} is allocated to {holder}.',
       whoLink: 'Who decides what is allowed',
       visitor: 'This has the form of a visitor’s callsign: a UK prefix, a slash, and then a home callsign, here {home}.',
-      visitorUnusual: 'This has the form of a visitor’s callsign: a UK prefix and a slash. What follows the slash here is {rest}.',
+      visitorUnusual: 'This has the form of a visitor’s callsign: a UK prefix and a slash. What follows the slash here is {rest}, which does not have the shape of a callsign.',
       lookUp: 'Look up {base}',
       slashesLink: 'Operating away or abroad',
     },
@@ -283,6 +283,10 @@ export const V1_COPY = {
       listed: 'Our table of prefixes lists {series} as {level} series, {status}. That is about the series, not about {key}.',
       levels: { Foundation: 'a Foundation', Intermediate: 'an Intermediate', Full: 'a Full' },
       statuses: { 'currently-issuing': 'currently issuing', 'formerly-issued': 'formerly issued' },
+    },
+    answerCaveats: {
+      classDiffers: 'The licence recorded differs from the class of the series: our table of prefixes lists {series} as {level} series. We draw no conclusion from the difference: its cause is not known, and the table is our own reading.',
+      classDiffersUnnamed: 'The licence recorded differs from the class this callsign’s series implies. We draw no conclusion from the difference: its cause is not known.',
     },
     partNotes: {
       letterShown: 'The files usually give a callsign without the letter in this place. This callsign is listed with it.',
