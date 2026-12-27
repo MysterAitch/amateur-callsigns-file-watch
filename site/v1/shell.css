@@ -1015,7 +1015,7 @@ main[data-page="glossary"] #sections + .note{margin-top:2rem}
 .hx-axis span,.hx-part-axis span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
 .hx-axis .hx-axis-start,.hx-part-axis .hx-axis-start{left:0;transform:none}
 .hx-axis .hx-axis-end,.hx-part-axis .hx-axis-end{right:0;transform:none}
-.hx-summary,.hx-beyond{margin:.35rem 0 0;font-size:14px}
+.hx-summary,.hx-beyond,.hx-limit{margin:.35rem 0 0;font-size:14px}
 /* Drawn charts. A drawing carries geometry only, so every colour, line width
    and dash is set here by class. Lines keep their width however the drawing is
    stretched, and columns are snapped to whole pixels so neighbours stay apart. */

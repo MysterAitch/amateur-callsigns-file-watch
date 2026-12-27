@@ -997,16 +997,21 @@ describe('v1 timeline - the charts as drawn', { tags: ['ui'] }, () => {
   it('CompareChart_Legend_NamesEachMarkAndSaysWhereALineStops', () => {
     const fig = charts(serveStatic(makeChartData()))[1];
     expect(texts(fig, '.hx-legend li')).toEqual([
-      'licence-version start',
-      'licence issued – no dates after 2019',
-      'licence original start – no dates after 2025',
+      'This version of the licence started',
+      'Licence issued – no dates after 2019',
+      'Licence first started – no dates after 2025',
     ]);
     expect(attr(fig?.querySelectorAll('.hx-legend li i') ?? [], 'class')).toEqual(['hx-key col', 'hx-key line a', 'hx-key line b']);
   });
 
+  it('CompareChart_UnderItsLegend_SaysAStartDateMayNotBeTheOriginal', () => {
+    const fig = charts(serveStatic(makeChartData()))[1];
+    expect(texts(fig, '.hx-legend + .note')).toEqual(['A start date is the earliest one that survives in the file that gives it. It may not be the original.']);
+  });
+
   it('CompareChart_DataTable_ListsAllThreeFieldsForEveryYearWithEvents', () => {
     const fig = charts(serveStatic(makeChartData()))[1];
-    expect(texts(fig, '.hx-data thead th')).toEqual(['year (event time)', 'licence-version start', 'licence issued', 'licence original start']);
+    expect(texts(fig, '.hx-data thead th')).toEqual(['year (event time)', 'This version of the licence started', 'Licence issued', 'Licence first started']);
     const rows = [...(fig?.querySelectorAll('.hx-data tbody tr') ?? [])].map((tr) => [...tr.querySelectorAll('td')].map((td) => norm(td.textContent)));
     expect(rows[0]).toEqual(['1940', '1', '1', '1']);
     expect(rows.find((r) => r[0] === '2020')).toEqual(['2020', '1,500', '0', '1,500']);
@@ -1022,7 +1027,7 @@ describe('v1 timeline - the charts as drawn', { tags: ['ui'] }, () => {
     data.kinds = data.kinds.filter((k) => k.id !== 'licence-version-original-start');
     const figs = charts(serveStatic(data));
     expect(figs.map((f) => f.className)).toEqual(['hx-chart', 'hx-chart', 'hx-chart hx-ahead', 'hx-chart']);
-    expect(figs.map((f) => norm(f.querySelector('figcaption')?.firstChild?.textContent))).toEqual(['licence issued', 'Licences by the year they were cancelled', 'Reservation end dates in the lists, by year', 'licence original start — the earliest surviving in the asserting vintage']);
+    expect(figs.map((f) => norm(f.querySelector('figcaption')?.firstChild?.textContent))).toEqual(['Licence issued', 'Licences by the year they were cancelled', 'Reservation end dates in the lists, by year', 'Licence first started']);
   });
 
   it('TimelinePage_WithAKindItHasNeverHeardOf_DrawsItAsAPlainChart', () => {
@@ -1102,20 +1107,20 @@ describe('v1 timeline - the charts as drawn', { tags: ['ui'] }, () => {
     if (!(box instanceof HTMLElement) || box.hidden) return [];
     return [...box.children].map((line) => norm(line.textContent));
   };
-  const VERSION = 'licence-version start';
+  const VERSION = 'This version of the licence started';
 
   it('StartsChart_WhenPointedAnywhereInAYearsColumn_ReadsOutEveryStartDateFieldForThatYearOnItsOwnLine', () => {
     const fig = charts(serveEnhanced(makeChartData()))[0];
-    expect(pointAt(fig, 100 + 275)).toEqual(['1977', `${VERSION}: 1,000`, 'licence issued: 1,000', 'licence original start: 1,000']);
-    expect(pointAt(fig, 100 + 5)).toEqual(['1950', `${VERSION}: 100`, 'licence issued: 100', 'licence original start: 100']);
+    expect(pointAt(fig, 100 + 275)).toEqual(['1977', `${VERSION}: 1,000`, 'Licence issued: 1,000', 'Licence first started: 1,000']);
+    expect(pointAt(fig, 100 + 5)).toEqual(['1950', `${VERSION}: 100`, 'Licence issued: 100', 'Licence first started: 100']);
     // A tap reads out the same way a pointer does.
-    expect(pointAt(fig, 100 + 705, 'click')).toEqual(['2020', `${VERSION}: 1,500`, 'licence issued: no dates', 'licence original start: 1,500']);
+    expect(pointAt(fig, 100 + 705, 'click')).toEqual(['2020', `${VERSION}: 1,500`, 'Licence issued: no dates', 'Licence first started: 1,500']);
   });
 
   it('StartsChart_WhenPointedPastEitherEdge_ReadsOutTheNearestYearAndNeverOneItDoesNotDraw', () => {
     const fig = charts(serveEnhanced(makeChartData()))[0];
     expect(pointAt(fig, 0)[0]).toBe('1950');
-    expect(pointAt(fig, 5000)).toEqual(['2026', `${VERSION}: 100`, 'licence issued: no dates', 'licence original start: no dates']);
+    expect(pointAt(fig, 5000)).toEqual(['2026', `${VERSION}: 100`, 'Licence issued: no dates', 'Licence first started: no dates']);
   });
 
   it('StartsChart_WhenThePointerLeaves_HidesTheReadoutAndTheYearMarker', () => {
@@ -1145,7 +1150,7 @@ describe('v1 timeline - the charts as drawn', { tags: ['ui'] }, () => {
 
   it('CompareChart_WhenPointedAt_ReadsOutTheSameLinesAsTheStartsChart', () => {
     const [starts, compare] = charts(serveEnhanced(makeChartData()));
-    expect(pointAt(compare, 100 + 705)).toEqual(['2020', `${VERSION}: 1,500`, 'licence issued: no dates', 'licence original start: 1,500']);
+    expect(pointAt(compare, 100 + 705)).toEqual(['2020', `${VERSION}: 1,500`, 'Licence issued: no dates', 'Licence first started: 1,500']);
     expect(pointAt(compare, 100 + 275)).toEqual(pointAt(starts, 100 + 275));
   });
 
@@ -1164,7 +1169,7 @@ describe('v1 timeline - the charts as drawn', { tags: ['ui'] }, () => {
       const quiet = (data.histograms as unknown as Record<string, Array<[string, number]>>)[id]?.find(([year]) => year === '1990');
       if (quiet !== undefined) quiet[1] = 0;
     }
-    expect(pointAt(charts(serveEnhanced(data))[0], 100 + 405)).toEqual(['1990', `${VERSION}: no dates`, 'licence issued: no dates', 'licence original start: no dates']);
+    expect(pointAt(charts(serveEnhanced(data))[0], 100 + 405)).toEqual(['1990', `${VERSION}: no dates`, 'Licence issued: no dates', 'Licence first started: no dates']);
   });
 
   it('Charts_WhenARecordSkipsAYear_RefuseToDrawRatherThanMisplaceEveryLaterYear', () => {
@@ -1191,7 +1196,7 @@ describe('v1 timeline - the charts as drawn', { tags: ['ui'] }, () => {
     if (later !== undefined) later[1] = 7;
     const fig = charts(serveStatic(data))[1];
     const legend = [...(fig?.querySelectorAll('.hx-legend li') ?? [])].map((li) => norm(li.textContent));
-    expect(legend[1]).toBe('licence issued');
+    expect(legend[1]).toBe('Licence issued');
     // 1940 to 1949 hold one event a year in each of the three fields, and the
     // seven in 2030: 30 + 7 outside the drawn years.
     expect(norm(fig?.querySelector('.hx-before')?.textContent)).toBe('37 dated outside 1950 to 2026 are not drawn; the data table lists them.');
@@ -1382,9 +1387,23 @@ describe('v1 timeline - the yearly totals as figures and bars', { tags: ['ui'] }
     data.buckets[2].perKind = { 'licence-version-original-start': 6, 'licence-cancelled': 3 } as never;
     const host = readoutHost(data, 2);
     expect(norm(host.querySelector('[data-slot="activity"] h4')?.textContent)).toBe('Dated in 2020, by kind');
-    expect(texts(host, '[data-slot="activity"] .tl-row-l')).toEqual(data.kinds.map((k) => k.label));
+    expect(texts(host, '[data-slot="activity"] .tl-row-l')).toEqual(['This version of the licence started', 'Licence cancelled']);
     expect(texts(host, '[data-slot="activity"] .tl-row-n')).toEqual(['6', '3']);
     expect(widths(host, '[data-slot="activity"] .tl-row-bar span')).toEqual(['100%', '50%']);
+  });
+
+  it('Readout_ForAYearWithStartDates_SaysInItsFoldThatTheyAreOnlyTheEarliestToSurvive', () => {
+    // The names in the list do not say so, and the fold holds their exact wording.
+    const host = readoutHost(makeData(), 2);
+    expect(texts(host, '[data-slot="activity"] .tl-row-l')).toEqual(['This version of the licence started']);
+    expect(texts(host, 'details.tl-sources [data-slot="caveats"] a')).toContain('earliest surviving date, not “the true original”');
+  });
+
+  it('Readout_ForAKindTheSiteHasNoNameFor_ShowsTheRecordsOwnLabel', () => {
+    const data = makeData();
+    data.kinds = [...data.kinds, { id: 'licence-varied', label: 'licence varied' }];
+    data.buckets[2].perKind = { 'licence-varied': 2 } as never;
+    expect(texts(readoutHost(data, 2), '[data-slot="activity"] .tl-row-l')).toEqual(['licence varied']);
   });
 
   it('Readout_ForAYear_ShowsTheLeadingSeriesAsBarsScaledToTheLargest', () => {
@@ -1550,7 +1569,7 @@ describe('v1 timeline - the year in the address', { tags: ['ui'] }, () => {
 describe('v1 timeline - choosing a year', { tags: ['ui'] }, () => {
   const copy = V1_COPY.history.timeline;
   const charts = (surface: Element) => [...surface.querySelectorAll('figure.hx-chart')];
-  const VERSION = 'licence-version start';
+  const VERSION = 'This version of the licence started';
   const lines = (fig: Element | undefined): string[] => {
     const box = [...(fig?.querySelectorAll<HTMLElement>('.hx-point') ?? [])].find((b) => !b.hidden);
     return box === undefined ? [] : [...box.children].map((line) => norm(line.textContent));
@@ -1785,7 +1804,7 @@ describe('v1 timeline - choosing a year', { tags: ['ui'] }, () => {
     const fig = charts(serveEnhanced(makeChartData()))[0];
     const button = rowButton(fig, '1977');
     button.click();
-    expect(lines(fig)).toEqual(['1977', `${VERSION}: 1,000`, 'licence issued: 1,000', 'licence original start: 1,000']);
+    expect(lines(fig)).toEqual(['1977', `${VERSION}: 1,000`, 'Licence issued: 1,000', 'Licence first started: 1,000']);
     expect(Number.parseFloat(shownMark(fig)?.style.left ?? '')).toBeCloseTo((27 / 77) * 100, 2);
     expect(chosenRows(fig)).toEqual(['1977']);
     expect(button.getAttribute('aria-pressed')).toBe('true');
@@ -1794,7 +1813,7 @@ describe('v1 timeline - choosing a year', { tags: ['ui'] }, () => {
   it('ChartTable_WhenARowIsChosenForAYearTheChartDoesNotDraw_ReadsItOutAndMarksNoColumn', () => {
     const fig = charts(serveEnhanced(makeChartData()))[0];
     rowButton(fig, '1945').click();
-    expect(lines(fig)).toEqual(['1945', `${VERSION}: 1`, 'licence issued: 1', 'licence original start: 1']);
+    expect(lines(fig)).toEqual(['1945', `${VERSION}: 1`, 'Licence issued: 1', 'Licence first started: 1']);
     expect(shownMark(fig)).toBeUndefined();
     expect(chosenRows(fig)).toEqual(['1945']);
   });
