@@ -562,12 +562,6 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .anat-more a:hover{color:var(--signal);border-bottom-color:var(--signal)}
 .anat-more a:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
 
-/* ---- record-fidelity notes ---- */
-.notes .n{border:1px solid var(--line);border-left:3px solid var(--signal-dim);background:var(--panel);
-  padding:.7rem .95rem;margin-bottom:.6rem;font-size:.95rem;color:var(--ink-2)}
-.notes .n:last-child{margin-bottom:0}
-.notes .n b{color:var(--ink);font-family:var(--mono);font-size:.85rem;letter-spacing:.03em;text-transform:uppercase;font-weight:600}
-
 /* ============================================================
    THE BITEMPORAL DIAL — event scale primary (upper, ink),
    assertion scale calibration (lower, grey). Ported from
