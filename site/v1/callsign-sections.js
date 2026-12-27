@@ -185,6 +185,7 @@ function regionalLetterMeaning(letter, table, temporary) {
     // has no words for is left unsaid, as one the sources do not state is.
     const uses = temporary[letter].map((use) => fillTemplate(c.usedForATime, {
       recordedBy: use.recordedBy,
+      scope: use.scope === undefined || use.scope === '' ? '' : ` ${use.scope}`,
       period: use.period,
       occasion: use.occasion,
       notice: Object.hasOwn(c.usedForATimeNotice, use.notice) ? c.usedForATimeNotice[/** @type {keyof typeof c.usedForATimeNotice} */ (use.notice)] : '',

@@ -409,8 +409,10 @@ export const V1_COPY = {
       // Added to the line above for a letter that could be used for a time,
       // once for each occasion: what a named body records, said as theirs,
       // and in the past. Of the Notice of Variation it says what that body
-      // says, and nothing where that body says nothing.
-      usedForATime: '{recordedBy} records that it could be used in callsigns in {period}, for {occasion}{notice}.',
+      // says, and nothing where that body says nothing. {scope} is who could
+      // use it, with its own leading space, where a source limits that; it
+      // is empty otherwise.
+      usedForATime: '{recordedBy} records that it could be used in callsigns{scope} in {period}, for {occasion}{notice}.',
       usedForATimeNotice: {
         required: ', with a Notice of Variation',
         'not-required': ', without a Notice of Variation',

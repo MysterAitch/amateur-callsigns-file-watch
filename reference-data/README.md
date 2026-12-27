@@ -89,7 +89,18 @@ rows, shown in the file's order. Columns:
   form that spelt out the name and said it was writing about UK callsigns
   was tried and dropped: the attribution ran longer than the fact.
 - `sources` — one or more `https` addresses, separated by spaces. A row
-  without one is refused. They are kept here and are not sent to the page.
+  without one is refused. They are not sent to the lookup page; the Anatomy
+  page's table links to each.
+- `scope` — who could use the letter, as words to follow "in callsigns"
+  ("by licensees with a main station address in Scotland"). Empty unless a
+  source limits it; left empty, the page says nothing of who.
+- `example` — an example callsign, only where a source gives one. The build
+  refuses one that does not carry the row's letter second.
+
+The Anatomy page's table of temporary RSLs is written into that page so it
+reads without script, and a test holds it to this file row for row
+(`src/ci/anatomy-temporary-letters.test.ts`): a row is added to both or the
+build fails.
 
 Where each row comes from, all read through a fetch on 26 and 27 December
 2026:
@@ -106,6 +117,22 @@ Where each row comes from, all read through a fetch on 26 and 27 December
 - The ARRL news item of 7 May 2018 is a second source for `R` in 2018. It
   gives 19 to 21 May 2018 and a notice of variation; the row keeps to what
   Ofcom's page says, since Ofcom is the body it names.
+
+- Ofcom, *Policy on temporary call signs and call sign enhancement* (March
+  2018), §5.3, read on 27 December 2026: `A` ("for 'Alba'") for Homecoming
+  Scotland, for licensees with a main station address in Scotland, between
+  Burns' Night and St Andrew's Day, example `MA6ABC`; and `O` "throughout
+  2012" for all licensees in the UK and Crown Dependencies, example
+  `2O0ABC`. It gives **no year** for `A`, so the row gives none and says so:
+  a year is not to be supplied from memory. §5.1 says use of a temporary RSL
+  is authorised by varying the individual licence; that is the policy's
+  general statement, so no row is marked `required` on its strength.
+- Ofcom, *Amateur radio guidance* (updated 14 October 2025), §5.7.1, read on
+  27 December 2026: `Q` "to mark the period of national mourning in 2022".
+  It names no other letter and does not mention a notice. The Ofcom news
+  page above gives `Q` in June 2022 for the Platinum Jubilee and does not
+  mention mourning. Each is its own row; neither document says whether they
+  were one period or two, so the table does not either.
 
 Not recorded: the same Ofcom page says `Q` was used "in 2012 and again
 2020" for earlier Jubilees. 2020 has no other source read, so it has no row.

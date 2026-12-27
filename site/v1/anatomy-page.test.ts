@@ -188,8 +188,9 @@ describe('v1 anatomy page — structure-reference completeness (issue #959)', { 
     expect(ANATOMY_HTML).toContain('temporary RSL');
     expect(ANATOMY_HTML).toContain('no more than one year');
     expect(ANATOMY_HTML).toContain('§5.7.1');
-    // The three documented grants.
-    expect(ANATOMY_HTML).toContain('national mourning, 2022');
+    // Grants the two Ofcom documents name. The rows themselves are bound to
+    // the reference data in src/ci/anatomy-temporary-letters.test.ts.
+    expect(ANATOMY_HTML).toContain('The period of national mourning');
     expect(ANATOMY_HTML).toContain('2O0ABC');
     expect(ANATOMY_HTML).toContain('MA6ABC');
   });
@@ -208,7 +209,7 @@ describe('v1 anatomy page — structure-reference completeness (issue #959)', { 
       const cells = [...tr.querySelectorAll('td, th')];
       const source = norm(cells[cells.length - 1]?.textContent);
       expect(source.length, `a temporary-RSL row has an empty source cell: "${norm(tr.textContent)}"`).toBeGreaterThan(0);
-      expect(/Ofcom/.test(source), `a temporary-RSL row's source names no document: "${source}"`).toBe(true);
+      expect(cells[cells.length - 1]?.querySelector('a[href^="https://"]'), `a temporary-RSL row's source links to no document: "${source}"`).not.toBeNull();
     }
   });
 
