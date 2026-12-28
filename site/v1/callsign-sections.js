@@ -239,7 +239,8 @@ function anatomyOf(text, parts, anatomyFigureParts, table, temporary) {
  * table of letters used for a time names - the elaboration shown apart from
  * it: a lead sentence, one sentence for each occasion, and a closing one.
  * @typedef {{ listed: boolean, text: string, more?: { lead: string, uses: string[], close: string } }} LetterMeaning
- * @typedef {{ chars: string, name: string, meaning: string, token?: string, cue?: 'rsl', more?: LetterMeaning['more'], notes?: string[] }} AnatomyPart  `token` is which part of the diagram it is; `notes` are things noted about this very part (notesOnParts)
+ * @typedef {{ chars: string, name: string, meaning: string, token?: string, cue?: 'rsl', more?: LetterMeaning['more'], notes?: PartNote[] }} AnatomyPart  `token` is which part of the diagram it is; `notes` are things noted about this very part (notesOnParts)
+ * @typedef {{ text: string, more?: { href: string, label: string } }} PartNote  `more` is where this site lists what the note goes by
  */
 
 const START_LATER = 'forbidden-suffix-issued-after-first-known-list';
@@ -260,10 +261,11 @@ function notesOnParts(anatomy, flags, series) {
   const c = V1_COPY.callsign.partNotes;
   const letter = anatomy.find((part) => part.token === 'rsl');
   const suffix = anatomy.find((part) => part.token === 'suffix');
-  /** @type {Map<AnatomyPart, string[]>} */
+  /** @type {Map<AnatomyPart, PartNote[]>} */
   const said = new Map();
-  /** @param {AnatomyPart} part @param {string} text */
-  const say = (part, text) => { said.set(part, [...(said.get(part) ?? []), text]); };
+  /** @param {AnatomyPart} part @param {string} text @param {PartNote['more']} [more] */
+  const say = (part, text, more) => { said.set(part, [...(said.get(part) ?? []), { text, more }]); };
+  const allWithheld = { href: 'withheld-suffixes.html', label: c.suffixWithheldMore };
   /** @type {string | null} */
   let seriesNote = null;
   /** @type {string[]} */
@@ -275,8 +277,8 @@ function notesOnParts(anatomy, flags, series) {
     // A start noted as later than the withholding is said with the
     // withholding, as one observation: apart, one line said the list is
     // "not about a callsign already held" while the other questioned that.
-    else if (flag === 'forbidden-suffix' && suffix !== undefined) say(suffix, fillTemplate(flags.includes(START_LATER) ? c.suffixWithheldStartLater : c.suffixWithheld, { suffix: suffix.chars }));
-    else if (flag === START_LATER && suffix !== undefined) { if (!flags.includes('forbidden-suffix')) say(suffix, fillTemplate(c.suffixWithheldStartLater, { suffix: suffix.chars })); }
+    else if (flag === 'forbidden-suffix' && suffix !== undefined) say(suffix, fillTemplate(flags.includes(START_LATER) ? c.suffixWithheldStartLater : c.suffixWithheld, { suffix: suffix.chars }), allWithheld);
+    else if (flag === START_LATER && suffix !== undefined) { if (!flags.includes('forbidden-suffix')) say(suffix, fillTemplate(c.suffixWithheldStartLater, { suffix: suffix.chars }), allWithheld); }
     else if (flag === 'suffix-length-abnormal' && suffix !== undefined) say(suffix, fillTemplate(suffix.chars.length === 1 ? c.suffixLengthOne : c.suffixLength, { suffix: suffix.chars, count: String(suffix.chars.length) }));
     else rest.push(flag);
   }
@@ -2819,10 +2821,12 @@ function mountAnatomy(host, model) {
   // so the tiles stay one sentence each.
   const notes = el('ul', { class: 'anat-notes' });
   for (const part of model.anatomy) {
-    for (const text of part.notes ?? []) {
+    for (const { text, more } of part.notes ?? []) {
       const item = el('li');
       item.appendChild(el('span', { class: 'anat-note-chars' }, part.chars));
-      item.appendChild(el('span', { class: 'anat-note-text' }, text));
+      const said = el('span', { class: 'anat-note-text' }, text);
+      if (more !== undefined) said.append(' ', link(more.href, more.label));
+      item.appendChild(said);
       notes.appendChild(item);
     }
   }

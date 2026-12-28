@@ -400,6 +400,15 @@ describe('cicd.yaml structure', { tags: ['unit'] }, () => {
     expect(upload, 'the page is written after the site has been uploaded').toBeGreaterThan(stamp);
   });
 
+  it('WithheldSuffixesPage_IsStampedAfterTheReleasePagesItLinksTo_AndBeforeTheSiteIsScannedAndUploaded', () => {
+    const block = jobBlock(workflow(), 'build-site-databases');
+    const [releases, stamp, scan, upload] = ['node src/ci/build-v1-file-pages.ts _site archive', 'node src/ci/build-v1-withheld-suffixes.ts _site', 'src/ci/scan-built-site.ts', 'actions/upload-pages-artifact@'].map((step) => block.indexOf(step));
+    expect(releases).toBeGreaterThan(-1);
+    expect(stamp, 'the withheld suffixes step is missing or runs before the release pages are written').toBeGreaterThan(releases);
+    expect(scan, 'the page is written after the built site has been scanned').toBeGreaterThan(stamp);
+    expect(upload, 'the page is written after the site has been uploaded').toBeGreaterThan(stamp);
+  });
+
   it('ReleasePages_AreWrittenFromTheDatasetListAndTheArchive_BeforeAnythingThatReadsEveryPage', () => {
     // file.html is a template: without this step the files page links to fifty
     // pages that do not exist, and the template ships as a page. It reads the

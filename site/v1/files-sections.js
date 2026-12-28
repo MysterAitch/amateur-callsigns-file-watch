@@ -150,6 +150,12 @@ export function renderStatic(model) {
   contest.appendChild(el('h2', null, copy.contestLabel));
   contest.appendChild(el('p', null, copy.contest, el('a', { href: 'contest-callsigns.html' }, copy.contestLink), '.'));
   lists.appendChild(contest);
+
+  // Suffixes, not callsigns, so not in the count above either.
+  const withheld = el('section', { class: 'files-list', id: 'withheld' });
+  withheld.appendChild(el('h2', null, copy.withheldLabel));
+  withheld.appendChild(el('p', null, copy.withheld, el('a', { href: 'withheld-suffixes.html' }, copy.withheldLink), '.'));
+  lists.appendChild(withheld);
   page.appendChild(lists);
 
   const side = el('aside', { class: 'files-side' });
