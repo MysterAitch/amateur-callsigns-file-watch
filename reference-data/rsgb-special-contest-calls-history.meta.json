@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "tables": [
+    {
+      "fetched": "2026-07-17",
+      "updated": "2026-06-15",
+      "url": "https://rsgbcc.org/hf/information/scc.shtml",
+      "rowCount": 520
+    },
+    {
+      "fetched": "2026-08-01",
+      "updated": "2026-07-20",
+      "url": "https://www.rsgbcc.org/hf/information/scc.shtml",
+      "rowCount": 520
+    },
+    {
+      "fetched": "2026-09-01",
+      "updated": "2026-08-05",
+      "url": "https://www.rsgbcc.org/hf/information/scc.shtml",
+      "rowCount": 520
+    },
+    {
+      "fetched": "2026-11-01",
+      "updated": "2026-09-27",
+      "url": "https://www.rsgbcc.org/hf/information/scc.shtml",
+      "rowCount": 520
+    },
+    {
+      "fetched": "2026-12-02",
+      "updated": "2026-12-01",
+      "url": "https://www.rsgbcc.org/hf/information/scc.shtml",
+      "rowCount": 520
+    }
+  ]
+}

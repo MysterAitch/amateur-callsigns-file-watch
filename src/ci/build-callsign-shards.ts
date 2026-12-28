@@ -100,6 +100,8 @@ import { defaultFoiDir, readFoiEntryMeta } from '../shared/foi-archive.ts';
 import { parseCsvCached } from '../shared/parse-cache.ts';
 import { cleanedCallsign, parseCallsign, loadReferenceData, type ReferenceData } from '../sources/ofcom-amateur/components.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
+import { classifyStatus } from '../sources/rsgb-scc/parse-scc.ts';
+import { parseHistoryCsv, parseHistoryMeta, type SccHistory } from '../sources/rsgb-scc/history.ts';
 
 // A two-character bucket larger than this is subdivided by third character so
 // no shard fetch is ever more than a few tens of KB gzipped. Chosen so a full
@@ -620,6 +622,63 @@ const TEMPORARY_LETTER_NOTICES: readonly string[] = ['required', 'not-required',
 
 const CONTEST_TABLE_FILE = path.resolve(import.meta.dirname, '..', '..', 'reference-data', 'rsgb-special-contest-calls.csv');
 const CONTEST_META_FILE = path.resolve(import.meta.dirname, '..', '..', 'reference-data', 'rsgb-special-contest-calls.meta.json');
+const CONTEST_HISTORY_FILE = path.resolve(import.meta.dirname, '..', '..', 'reference-data', 'rsgb-special-contest-calls-history.csv');
+const CONTEST_HISTORY_META_FILE = path.resolve(import.meta.dirname, '..', '..', 'reference-data', 'rsgb-special-contest-calls-history.meta.json');
+
+// What one copy of the table is the first to say of a code: `t` is the copy's
+// place among the tables, `s` its status as spelt there (empty where that copy
+// no longer lists it), `c` the callsign it is listed against where one is
+// given, and `other` that the status stands and only that callsign changed.
+export interface ContestChange { t: number; s: string; c?: string; other?: true }
+export interface ContestHistory {
+  // Oldest first. A table's day is the one it says it was updated; where that
+  // is no later than the day given for the table before, it is the day we
+  // fetched it, and says so.
+  tables: { day: string; fetched?: true }[];
+  // Only codes with something to add: one listed throughout with one status
+  // and against no callsign is left out, and the table's status stands for it.
+  changes: Record<string, ContestChange[]>;
+}
+
+/**
+ * When each special contest callsign's status changed, as the copies of the
+ * published table show it, and the callsign it is listed against each time. A
+ * status only spelt another way is not a change.
+ */
+export function contestCallsignHistory(history: SccHistory = {
+  rows: parseHistoryCsv(fs.readFileSync(CONTEST_HISTORY_FILE, 'utf8'), CONTEST_HISTORY_FILE),
+  tables: parseHistoryMeta(fs.readFileSync(CONTEST_HISTORY_META_FILE, 'utf8'), CONTEST_HISTORY_META_FILE),
+}): ContestHistory {
+  const place = new Map(history.tables.map((table, i) => [table.fetched, i]));
+  const meaning = (status: string): string => classifyStatus(status).canonical ?? status;
+  const all = new Map<string, { changes: ContestChange[]; callsign: string }>();
+  for (const row of history.rows) {
+    const t = place.get(row.fetched);
+    if (t === undefined) throw new Error(`contestCallsignHistory: a row for ${row.scc_code} is from a copy fetched ${row.fetched}, which is not among the tables`);
+    // The callsign becomes a link on the page, so it has to look like one.
+    if (row.base_callsign !== '' && !/^[A-Z0-9]+$/.test(row.base_callsign)) throw new Error(`contestCallsignHistory: ${row.scc_code} is listed against ${JSON.stringify(row.base_callsign)}, which is not letters and digits alone`);
+    const change: ContestChange = { t, s: row.status, ...(row.base_callsign === '' ? {} : { c: row.base_callsign }) };
+    const said = all.get(row.scc_code);
+    if (said === undefined) {
+      all.set(row.scc_code, { changes: [change], callsign: row.base_callsign });
+      continue;
+    }
+    const before = said.changes[said.changes.length - 1];
+    if (meaning(before.s) !== meaning(row.status)) said.changes.push(change);
+    else if (said.callsign !== row.base_callsign) said.changes.push({ ...change, other: true });
+    said.callsign = row.base_callsign;
+  }
+  const changes: Record<string, ContestChange[]> = {};
+  for (const [code, said] of [...all].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    if (said.changes.length > 1 || said.changes[0].t > 0 || said.changes[0].c !== undefined) changes[code] = said.changes;
+  }
+  const tables: ContestHistory['tables'] = [];
+  for (const table of history.tables) {
+    const before = tables.at(-1);
+    tables.push(before !== undefined && table.updated <= before.day ? { day: table.fetched, fetched: true } : { day: table.updated });
+  }
+  return { tables, changes };
+}
 
 /**
  * The special contest callsigns under each status the published table gives,
@@ -627,8 +686,8 @@ const CONTEST_META_FILE = path.resolve(import.meta.dirname, '..', '..', 'referen
  * contest-shaped callsign what the table lists it as. A status is carried as
  * the table spells it (it has misspelt one and varied the case of another):
  * the page shows the table's word, and correcting it here would put words in
- * the publisher's mouth. Only the code and its status are sent; the callsign
- * each is issued against stays in the reference file. Refuses a code that is
+ * the publisher's mouth. The callsign each is listed against goes with the
+ * history (contestCallsignHistory). Refuses a code that is
  * not a letter G or M, a digit, and a letter; a code given twice; a row with
  * no status; and a table with no day of update.
  */
@@ -932,7 +991,7 @@ export function buildCallsignShards(
     temporaryLetters: temporaryLetterTable(),
     temporarySuffixes: temporarySuffixTable(),
     ...lookupTables(ref),
-    contestCallsigns: contestCallsignTable(),
+    contestCallsigns: { ...contestCallsignTable(), history: contestCallsignHistory() },
     counts: { datasets: datasetCount, callsigns: entities.size, shards: shards.size, unkeyableRows },
     legend: { statuses: letters.legend(), markers: MARKERS },
     vocab: { product: productVocab, type: typeVocab, impliedClass: classVocab },

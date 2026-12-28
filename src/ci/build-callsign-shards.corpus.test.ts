@@ -36,7 +36,7 @@ interface Manifest {
   temporarySuffixes?: Record<string, { reason: string; period: string; notice: string; recordedBy: string }[]>;
   prefixSeries?: Record<string, { level: string; status: string }>;
   withheldSuffixes?: string[];
-  contestCallsigns?: { updated: string; byStatus: Record<string, string[]> };
+  contestCallsigns?: { updated: string; byStatus: Record<string, string[]>; history?: { tables: { day: string }[] } };
 }
 
 interface Record594 {
@@ -142,6 +142,7 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
     expect(manifest.withheldSuffixes).not.toContain('TEE');
     expect(Object.values(manifest.contestCallsigns?.byStatus ?? {}).flat().length).toBe(520);
     expect(manifest.contestCallsigns?.updated).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(manifest.contestCallsigns?.history?.tables.at(-1)?.day).toBe(manifest.contestCallsigns?.updated);
   });
 
   it('ShardBuild_AsBuilt_WritesTheInternationalTableBesideTheManifestAndNotInIt', () => {

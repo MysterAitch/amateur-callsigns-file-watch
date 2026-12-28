@@ -5,7 +5,8 @@ import * as path from 'path';
 import { parse } from 'csv-parse/sync';
 import { callsignParts, callsignTextFlags, canonicalCallsign } from '../../site/browser-query.js';
 import { holderOfPrefix } from '../../site/prefix-country.js';
-import { contestCallsignTable, internationalSeriesTable, lookupTables, regionalLetterTable, temporaryLetterRows, temporaryLetterTable, temporarySuffixRows, temporarySuffixTable } from './build-callsign-shards.ts';
+import { appendTable, type SccHistory } from '../sources/rsgb-scc/history.ts';
+import { contestCallsignHistory, contestCallsignTable, internationalSeriesTable, lookupTables, regionalLetterTable, temporaryLetterRows, temporaryLetterTable, temporarySuffixRows, temporarySuffixTable } from './build-callsign-shards.ts';
 import { DIRS } from '../shared/constants.ts';
 import { loadReferenceData, parseCallsign } from '../sources/ofcom-amateur/components.ts';
 
@@ -486,8 +487,7 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
     expect(Object.keys(table.byStatus)).toContain('Issued');
     expect(Object.keys(table.byStatus)).toEqual([...Object.keys(table.byStatus)].sort());
     expect(table.updated).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    // Only codes and statuses travel: every entry is a three-character code,
-    // so the callsign each is issued against is not among them.
+    // Only codes and statuses are here: every entry is a three-character code.
     expect(Object.keys(table)).toEqual(['updated', 'byStatus']);
     expect(codes.filter((code) => !/^[GM]\d[A-Z]$/.test(code))).toEqual([]);
   });
@@ -518,6 +518,48 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
     } finally {
       fs.rmSync(dir, { recursive: true });
     }
+  });
+
+  it('ContestCallsignHistory_FromCopiesWithKnownChanges_GivesEachCodeItsChangesAndTheCallsignItIsAgainst', () => {
+    const rows = (all: string): { scc_code: string; base_callsign: string; status: string }[] => all.split(' ').map((row) => {
+      const [scc_code, base_callsign, status] = row.split(',');
+      return { scc_code, base_callsign, status };
+    });
+    let history: SccHistory = { tables: [], rows: [] };
+    for (const [fetched, updated, all] of [
+      ['2026-01-05', '2026-01-01', 'G0A,M7TEE,Issued G0B,,Available G0C,,Available G0D,M7TEE,Issued G0F,M7TEE,Issued'],
+      // Fetched a month on with the same date: G0B changes, and G0C's status
+      // is only spelt another way.
+      ['2026-02-05', '2026-01-01', 'G0A,M7TEE,Issued G0B,M7TEE,Issued G0C,,available G0D,M7TEE,Issued G0F,M7TEE,Issued'],
+      // G0A passes to another callsign, G0D leaves the table, G0E joins it.
+      ['2026-03-05', '2026-03-01', 'G0A,M7TEF,Issued G0B,,Withdrawn G0C,,available G0E,,Available G0F,M7TEE,Issued'],
+    ]) history = appendTable(history, { fetched, updated, url: 'https://example.test/', rows: rows(all) });
+
+    const said = contestCallsignHistory(history);
+
+    expect(said).toEqual({
+      tables: [{ day: '2026-01-01' }, { day: '2026-02-05', fetched: true }, { day: '2026-03-01' }],
+      changes: {
+        G0A: [{ t: 0, s: 'Issued', c: 'M7TEE' }, { t: 2, s: 'Issued', c: 'M7TEF', other: true }],
+        G0B: [{ t: 0, s: 'Available' }, { t: 1, s: 'Issued', c: 'M7TEE' }, { t: 2, s: 'Withdrawn' }],
+        G0D: [{ t: 0, s: 'Issued', c: 'M7TEE' }, { t: 2, s: '' }],
+        G0E: [{ t: 2, s: 'Available' }],
+        // The same in every copy, and here for the callsign it is against.
+        G0F: [{ t: 0, s: 'Issued', c: 'M7TEE' }],
+      },
+    });
+    const named = appendTable({ tables: [], rows: [] }, { fetched: '2026-01-05', updated: '2026-01-01', url: 'https://example.test/', rows: rows('G0A,M7TEE(club),Issued') });
+    expect(() => contestCallsignHistory(named)).toThrow(/G0A.*M7TEE\(club\)/);
+  });
+
+  it('ContestCallsignHistory_FromTheReferenceData_EndsAtTheTableTheLookupShows', () => {
+    const table = contestCallsignTable();
+    const history = contestCallsignHistory();
+    expect(history.tables.length).toBeGreaterThanOrEqual(5);
+    expect(history.tables.at(-1)?.day).toBe(table.updated);
+    const changed = Object.entries(history.changes);
+    expect(changed.length).toBeGreaterThan(0);
+    for (const [code, changes] of changed) expect(table.byStatus[changes.at(-1)?.s ?? ''], code).toContain(code);
   });
 
   it('InternationalSeriesTable_FromTheReferenceData_CarriesEveryRowAsTheLookupPageReadsThem', () => {

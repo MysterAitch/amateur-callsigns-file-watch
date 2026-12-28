@@ -140,6 +140,8 @@ const link = (href, label, cls = null) => {
  * @property {FormNote[]} [formNotes]  what kind of thing this is, where the page can tell: on a miss, from the typed text; on a held record, only for a visitor's callsign
  * @property {{ series: string, level: string, status: string } | null} [typedSeries]  on a miss, what the table of prefixes says of the typed callsign's series, when it lists it
  * @property {{ base: string, suffix: string, uses: NonNullable<import('../callsign.js').ShardManifest['temporarySuffixes']>[string] } | null} [suffixUsedForATime]  on a miss, the suffix typed after the last slash when the data's table of suffixes used for a time names it, the callsign before it, and what the table records
+ * @property {ContestListing | null} [contestListing]  on a miss, what the contest table says of a contest-shaped callsign it lists
+ * @property {DatedEntry[] | null} [contestDates]  on a miss, what the held copies of the contest table date of a contest-shaped callsign
  * @property {LetterMeaning | null} [typedLetter]what the middle letter of the callsign as typed means, when it has one and the data carries the table that says
  */
 
@@ -359,6 +361,68 @@ function isContestShape(parts) {
 }
 
 /**
+ * @typedef {object} ContestListing  what the newest copy held of the contest table says of a callsign
+ * @property {string} code  the callsign as the table lists it, without any second letter
+ * @property {string} status  as the table spells it
+ * @property {string} updated  the day the table says it was updated
+ * @property {string | null} against  the callsign it is listed against, where one is given
+ */
+
+/**
+ * @param {{ pre: string, rsl: string, sfx: string } | null} parts
+ * @param {import('../callsign.js').ShardManifest} manifest
+ * @returns {ContestListing | null}  null where the table does not list it
+ */
+function contestListingFor(parts, manifest) {
+  const table = manifest.contestCallsigns;
+  if (!isContestShape(parts) || table === undefined) return null;
+  const code = `${parts.pre}${parts.sfx}`;
+  const status = Object.keys(table.byStatus).find((s) => table.byStatus[s].includes(code));
+  if (status === undefined) return null;
+  const changes = table.history !== undefined && Object.hasOwn(table.history.changes, code) ? table.history.changes[code] : [];
+  return { code, status, updated: table.updated, against: changes.length > 0 ? (changes[changes.length - 1].c ?? null) : null };
+}
+
+/**
+ * What the held copies of the contest table date of a contest-shaped
+ * callsign, oldest first: the earliest copy to list it, each later one that
+ * first says something else of it, and the newest held. Null where no copy
+ * lists it, or the data carries no copies.
+ * @param {{ pre: string, rsl: string, sfx: string } | null} parts
+ * @param {import('../callsign.js').ShardManifest} manifest
+ * @returns {DatedEntry[] | null}
+ */
+function contestDatesFor(parts, manifest) {
+  const table = manifest.contestCallsigns;
+  const history = table?.history;
+  if (!isContestShape(parts) || table === undefined || history === undefined || history.tables.length === 0) return null;
+  const c = V1_COPY.callsign.contestDates;
+  const code = `${parts.pre}${parts.sfx}`;
+  const listedAs = contestListingFor(parts, manifest)?.status;
+  // The history leaves out a callsign that every copy lists with one status
+  // and against no other.
+  const changes = Object.hasOwn(history.changes, code) ? history.changes[code] : listedAs === undefined ? [] : [{ t: 0, s: listedAs }];
+  if (changes.length === 0) return null;
+  const last = history.tables.length - 1;
+  /** @param {number} t @param {string} what @param {string} [against] @returns {DatedEntry} */
+  const entry = (t, what, against) => ({ day: history.tables[t].day, what: history.tables[t].fetched === true ? `${what}${c.fetchedDay}` : what, assertedBy: [], seen: true, ...(against === undefined ? {} : { against }) });
+  const entries = changes.map((change, i) => {
+    const status = change.s;
+    if (i === 0) return entry(change.t, fillTemplate(change.t === 0 ? c.earliest : c.firstListed, { code, status }), change.c);
+    const before = changes[i - 1].s;
+    if (status === '') return entry(change.t, c.gone);
+    if (before === '') return entry(change.t, fillTemplate(c.relisted, { status }), change.c);
+    if (change.other !== true) return entry(change.t, fillTemplate(c.changed, { status, before }), change.c);
+    const moved = change.c === undefined ? c.callsignDropped : changes[i - 1].c === undefined ? c.callsignGiven : c.otherCallsign;
+    return entry(change.t, fillTemplate(moved, { status }), change.c);
+  });
+  if (changes[changes.length - 1].t === last) {
+    if (last > 0) entries.push({ day: history.tables[last].day, what: c.newest, assertedBy: [], seen: true });
+  } else entries.push(entry(last, listedAs === undefined ? fillTemplate(c.newestDoesNot, { code }) : fillTemplate(c.newestLists, { code, status: listedAs })));
+  return entries;
+}
+
+/**
  * What kind of thing a typed text with no record is, where the page can tell:
  * a special-event callsign, a contest-shaped one, one with a second letter
  * outside the table, or a callsign with something across a slash. Each note
@@ -392,19 +456,15 @@ function formNotesFor(cleaned, parts, letter, manifest, callsignParts, prefixHol
   /** @type {FormNote[]} */
   const notes = [];
   // Contest callsigns begin G or M; the table lists them without any second
-  // letter, and its statuses are shown as it spells them.
+  // letter.
   if (isContestShape(parts)) {
     const code = `${parts.pre}${parts.sfx}`;
     const table = manifest.contestCallsigns;
     const links = [{ label: c.partsLink, href: 'anatomy.html#parts' }];
-    if (table === undefined) {
-      notes.push({ text: c.contestShape, links });
-    } else {
-      const status = Object.keys(table.byStatus).find((s) => table.byStatus[s].includes(code));
-      const date = dayInWords(table.updated);
-      const lead = status === undefined ? fillTemplate(c.contestUnlisted, { date, code }) : fillTemplate(c.contestListed, { date, code, status });
-      notes.push({ lead, text: c.contestTable, links });
-    }
+    // What the table says of a callsign it lists is the page's answer, and is
+    // said there (contestListingFor).
+    if (table === undefined || contestListingFor(parts, manifest) !== null) notes.push({ text: c.contestShape, links });
+    else notes.push({ lead: fillTemplate(c.contestUnlisted, { date: dayInWords(table.updated), code }), text: c.contestTable, links });
   }
   // Said in general only where nothing particular is known of the letter:
   // where the table of letters used for a time names it, the anatomy says
@@ -677,7 +737,7 @@ export function buildCallsignModel(deps) {
     const listed = typedParts === null || manifest.prefixSeries === undefined || !Object.hasOwn(manifest.prefixSeries, typedParts.pre) ? null : manifest.prefixSeries[typedParts.pre];
     const typedSeries = typedParts === null || listed === null ? null : { series: typedParts.pre, level: listed.level, status: listed.status };
     const currency = { known: registerIndices.length > 0, asOf: null, newest: registerIndices.length > 0 ? (deps.newestRegister?.vintage ?? null) : null, inNewest: false, statusFromNewest: false };
-    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: onTypedParts.anatomy, typedLetter, noted: notedFromText, seriesNote: onTypedParts.seriesNote, typedSeries, formNotes: formNotesFor(res.cleaned, typedParts, typedLetter, manifest, deps.callsignParts, deps.prefixHolder ?? null), dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input, suffixUsedForATime: temporarySuffixOf(res.cleaned, manifest.temporarySuffixes) };
+    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: onTypedParts.anatomy, typedLetter, noted: notedFromText, seriesNote: onTypedParts.seriesNote, typedSeries, formNotes: formNotesFor(res.cleaned, typedParts, typedLetter, manifest, deps.callsignParts, deps.prefixHolder ?? null), dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input, suffixUsedForATime: temporarySuffixOf(res.cleaned, manifest.temporarySuffixes), contestListing: contestListingFor(typedParts, manifest), contestDates: contestDatesFor(typedParts, manifest) };
   }
 
   const latest = deps.latestSummary(record, manifest);
@@ -1539,6 +1599,33 @@ function appendMiss(head, model) {
   }
 }
 
+// The callsign the contest table lists another against, as a sentence with a
+// link to its page.
+/** @param {string} callsign @returns {(string | Node)[]} */
+function listedAgainst(callsign) {
+  return fillTemplateNodes(V1_COPY.callsign.contestDates.against, { callsign: link(`callsign.html?c=${encodeURIComponent(callsign)}`, callsign) });
+}
+
+// The answer for a contest callsign the table lists, in the same order as a
+// held record's: the status, what may change how it reads, and its source.
+/** @param {HTMLElement} head @param {ContestListing} listing @param {string} lookedUp */
+function appendContestAnswer(head, listing, lookedUp) {
+  const c = V1_COPY.callsign.contestAnswer;
+  const { code, status } = listing;
+  const answer = el('p', { class: 'cs-answer' }, fillTemplate(c.answer, { status }));
+  answer.setAttribute('data-current', '');
+  head.appendChild(answer);
+  if (lookedUp !== code) {
+    const box = el('div', { class: 'callout cs-caveats' });
+    box.appendChild(el('p', { class: 'cs-answer-caveat' }, fillTemplate(c.rendering, { code, lookedUp })));
+    head.appendChild(box);
+  }
+  const note = el('p', { class: 'note' }, fillTemplate(c.source, { date: dayInWords(listing.updated) }));
+  if (listing.against !== null) note.append(...listedAgainst(listing.against));
+  note.append(fillTemplate(c.notInFiles, { code }));
+  head.appendChild(note);
+}
+
 // The way onward from a miss: what to look up instead. It answers the miss,
 // so it sits in the same box, and what is merely worth knowing about the
 // typed text is kept apart from it (goodToKnow).
@@ -1639,8 +1726,10 @@ function mountFastAnswer(host, model) {
   head.appendChild(el('h1', null, heading));
   const inputNote = model.input != null ? lookupInputNote(model.input) : null;
   if (!model.found) {
+    const listing = model.contestListing ?? null;
+    if (listing !== null) appendContestAnswer(head, listing, model.cleaned);
     if (inputNote !== null) head.appendChild(inputNote);
-    appendMiss(head, model);
+    if (listing === null) appendMiss(head, model);
     host.appendChild(head);
     return;
   }
@@ -2208,6 +2297,7 @@ export function wholeYearsBetween(earlier, later) {
  * @property {boolean} [disputed]  the held files disagree about this date
  * @property {boolean} [seen]  the date of a file that lists the callsign, not of anything the files date
  * @property {boolean} [kept]  a record-keeping date: the publisher's system created or changed the record
+ * @property {string} [against]  the callsign the contest table lists this one against
  */
 
 // The dates as a line down the page, oldest first: each day once, with what
@@ -2246,7 +2336,9 @@ function datesLine(entries, covered = null) {
     const list = el('ul', { class: 'dates-events' });
     for (const entry of group.events) {
       const item = el('li', { class: entry.disputed === true ? 'dates-event disputed' : entry.seen === true ? 'dates-event seen' : entry.kept === true ? 'dates-event kept' : 'dates-event' });
-      item.appendChild(el('span', { class: 'what' }, entry.what));
+      const what = el('span', { class: 'what' }, entry.what);
+      if (entry.against !== undefined) what.append(...listedAgainst(entry.against));
+      item.appendChild(what);
       if (entry.disputed === true) {
         item.append(' ');
         item.appendChild(link(`#${DISAGREEMENT_ANCHOR_ID}`, V1_COPY.callsign.dial.disputeLink, 'dispute-link'));
@@ -2602,6 +2694,25 @@ function mountThisForm(host, model) {
   host.appendChild(surface);
 }
 
+// The dates of a contest callsign, on the same line down the page as any
+// other's. They are dates of tables, so no licensing mark is given to one,
+// and no break is drawn: copies are held between those shown, and are left
+// off because they say nothing new of this callsign.
+/** @param {HTMLElement} host @param {CallsignModel} model */
+function mountContestDates(host, model) {
+  const c = V1_COPY.callsign.contestDates;
+  const entries = model.contestDates ?? [];
+  const surface = el('section', { class: 'surface cs-dates cs-contest-dates' });
+  surface.appendChild(sectionLabel(V1_COPY.callsign.eventTimelineLabel));
+  if (entries.length > 0) surface.appendChild(datesLine(entries, { from: entries[0].day, to: entries[entries.length - 1].day }));
+  surface.appendChild(el('p', { class: 'note' }, c.note));
+  const source = el('p', { class: 'note' }, c.sourceLead);
+  source.appendChild(link(c.sourceHref, c.sourceLink));
+  source.append('.');
+  surface.appendChild(source);
+  host.appendChild(surface);
+}
+
 /** @param {HTMLElement} host @param {CallsignModel} model */
 function mountRecordFidelity(host, model) {
   const surface = el('section', { class: 'surface' });
@@ -2685,6 +2796,7 @@ function mountExtras(host, model) {
 export const CALLSIGN_SECTION_ORDER = [
   'fast-answer',
   'this-form',
+  'contest-dates',
   'noted',
   'event-timeline',
   'file-listing',
@@ -2718,6 +2830,7 @@ export const CALLSIGN_SECTION_REGISTRY = {
   // Most records have nothing noted, and a heading over nothing would read as
   // a finding in itself.
   'this-form': { id: 'this-form', mount: mountThisForm, shown: (model) => (model.formNotes ?? []).length > 0 },
+  'contest-dates': { id: 'contest-dates', mount: mountContestDates, shown: (model) => (model.contestDates ?? null) !== null },
   noted: { id: 'noted', mount: mountNoted, shown: (model) => (model.noted ?? []).length > 0 },
   'event-timeline': { id: 'event-timeline', mount: mountEventTimeline },
   'file-listing': { id: 'file-listing', mount: mountFileListing },
