@@ -213,11 +213,22 @@ describe('on-this-day page render (issue #726)', { tags: ['unit'] }, () => {
       ],
     });
     const html = renderOnThisDayPage(computeOnThisDayEntries(projection), projection);
-    // The carried-history reading is rendered inline as the interesting fact,
-    // naming the series introduction month and the licence-chain scope.
+    // The carried-history reading is rendered inline, naming the month the
+    // series opened, and given as our reading.
     expect(html).toContain('carried licence history');
     expect(html).toMatch(/predates the M9-series’ own introduction \(October 2025\)/);
     expect(html).toMatch(/not the callsign’s own issuance/);
+  });
+
+  it('OnThisDayPage_Explainer_CreditsOfcomOnlyWithWhatItSaidOfAStartDate', () => {
+    // Ofcom described a start date in a letter about one list of re-issued
+    // callsigns. No field dictionary from it defines the date.
+    const projection = fixtureProjection();
+    const html = renderOnThisDayPage(computeOnThisDayEntries(projection), projection);
+    expect(html).not.toContain('field dictionary');
+    expect(html).toContain('A letter of 22 December 2017 from Ofcom says of one list of re-issued callsigns');
+    // GB is read as a series. What those callsigns lack is a date.
+    expect(html).toContain('Special event callsigns (<code>GB…</code>) have no licence start or cancellation date in these files');
   });
 
   it('OnThisDayPage_MechanismExplainer_IsPresentButFolded', () => {

@@ -5,7 +5,7 @@
 // the reader drags the slider, a linked readout updates instantly (the
 // crossfilter linked-view / d3-brush range-selection idioms, hand-built with no
 // dependency) with what the mirror can say AS AT that instant: callsigns with a
-// surviving start by then, reservation windows stated to still be open, and the
+// surviving start by then, reservation end dates still to come, and the
 // leading prefix series — each figure naming its asserting vintages and its
 // caveats, so nothing renders bare (issue #861).
 //
@@ -119,9 +119,9 @@ export function renderReadout(host, bucket, data) {
   host.appendChild(starts);
 
   const reservations = el('p', 'tl-figure');
-  reservations.append(`${bucket.activeReservations.toLocaleString('en-GB')} reservation `
-    + `${bucket.activeReservations === 1 ? 'window is' : 'windows are'} stated to still be open at end of ${bucket.year} `
-    + '(stated end on or after then, stating vintage proven by then) — a reading of the stated bound, never a status.');
+  reservations.append(`${bucket.activeReservations.toLocaleString('en-GB')} `
+    + `${bucket.activeReservations === 1 ? 'callsign has' : 'callsigns have'} a reservation end date still to come at the end of ${bucket.year}, `
+    + 'in a file from no later than then. This goes by the date alone, and is not a status.');
   host.appendChild(reservations);
 
   // This year's own activity (event time), if any.

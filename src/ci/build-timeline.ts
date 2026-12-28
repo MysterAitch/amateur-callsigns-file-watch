@@ -23,7 +23,7 @@
  *    asserting vintage" (issue #800), so cumulative starts carry the
  *    earliest-surviving (and pre-1977) caveats; cancellation evidence is
  *    sparsely attested; the reserved-until column carries three cohort
- *    meanings, so an "active reservation window" reads only the stated bound;
+ *    meanings, so a reservation "still to come" goes by its end date alone;
  *  - absence of activity in a bucket is NON-OBSERVATION, never "nothing
  *    happened" — the page and the explainer say so.
  *
@@ -488,8 +488,8 @@ export function renderTimelinePage(timeline: Timeline, projection: EventTimeProj
     '<p>The held corpus’s licensing activity along <b>event time</b>: for each '
     + 'licensing kind, how many dated events the archived '
     + 'publications place in each year, and — as you scrub the timeline — what the mirror can say '
-    + `<b>as at</b> any instant: how many callsigns had a surviving start by then, how many reservation `
-    + `windows were stated to still be open, and which ${glossaryTerm('prefix-series', 0)} lead. Every figure is `
+    + `<b>as at</b> any instant: how many callsigns had a surviving start by then, how many had a `
+    + `reservation end date still to come, and which ${glossaryTerm('prefix-series', 0)} lead. Every figure is `
     + `${epistemicsPill('derived', 0)} from what the archived publications assert, and cites the datasets `
     + '(and their vintages — the assertion time) that state it — the two time axes are never merged. '
     + `Counts describe this mirror’s holdings${asAt === '' ? '' : ` (assertions up to ${dateTime(asAt, { precision: 'full-date' })})`}, never “the whole truth”.</p>`,
@@ -514,8 +514,8 @@ export function renderTimelinePage(timeline: Timeline, projection: EventTimeProj
     + '(OARC, citing an administrative glitch by the then regulator).</li>',
     `<li><b>${escapeHtml(caveatLabelOf('cancellation-sparsity'))}</b> — cancellation dates are attested by very few `
     + 'held vintages, so a cancellation histogram is an especially weakly-bounded floor.</li>',
-    `<li><b>${escapeHtml(caveatLabelOf('reserved-cohort-ambiguity'))}</b> — an “active reservation window” reads only `
-    + 'the stated end bound; that column carries three cohort meanings (issue #725), never a status.</li>',
+    `<li><b>${escapeHtml(caveatLabelOf('reserved-cohort-ambiguity'))}</b> — a reservation end date “still to come” goes by `
+    + 'the date alone; that column carries three cohort meanings (issue #725), and is not a status.</li>',
     `<li><b>${escapeHtml(caveatLabelOf('month-precision-vintage'))}</b> — a month-keyed vintage’s assertion time is `
     + 'only proven to lie somewhere inside its month, so its citations read the whole month conservatively.</li>',
     `<li><b>${escapeHtml(caveatLabelOf('availability-trap'))}</b> — a quiet year is non-observation: the held sources `
@@ -551,13 +551,13 @@ export function renderTimelinePage(timeline: Timeline, projection: EventTimeProj
       + `the corpus’s latest proven assertion day is ${dateTime(asAt, { precision: 'full-date' })}; by then `
       + `${anchor.startsToDate.toLocaleString('en-GB')} ${anchor.startsToDate === 1 ? 'callsign has' : 'callsigns have'} a `
       + 'surviving licence-start dated, and '
-      + `${anchor.activeReservations.toLocaleString('en-GB')} reservation ${anchor.activeReservations === 1 ? 'window is' : 'windows are'} `
-      + 'stated to still be open. These read “as held”, under the caveats above. Scrub the timeline, or read the '
+      + `${anchor.activeReservations.toLocaleString('en-GB')} ${anchor.activeReservations === 1 ? 'callsign has' : 'callsigns have'} `
+      + 'a reservation end date still to come. These read “as held”, under the caveats above. Scrub the timeline, or read the '
       + 'full year-by-year figures below.</p>');
     body.push('<details><summary>Cumulative figures by year (the scrubber’s figures, complete without JavaScript)</summary>');
-    body.push(`<table>${tableCaption('Cumulative starts to date and active reservation windows, by year end')}`
+    body.push(`<table>${tableCaption('Cumulative starts to date and reservation end dates still to come, by year end')}`
       + '<thead><tr><th scope="col">as at year end</th><th scope="col" class="n">starts to date</th>'
-      + '<th scope="col" class="n">active reservation windows</th></tr></thead><tbody>');
+      + '<th scope="col" class="n">callsigns with a reservation end date still to come</th></tr></thead><tbody>');
     for (const b of timeline.buckets) {
       body.push(`<tr><td>${escapeHtml(b.year)}</td><td class="n">${zeroCell(b.startsToDate, b.startsToDate.toLocaleString('en-GB'))}</td>`
         + `<td class="n">${zeroCell(b.activeReservations, b.activeReservations.toLocaleString('en-GB'))}</td></tr>`);

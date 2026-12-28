@@ -211,7 +211,7 @@ function entryHtml(entry: OnThisDayEntry, datasets: readonly EventDatasetRef[]):
   // history, not the callsign's issuance. Rendered as the MORE interesting
   // reading (the record is exemplary of a policy), never a hedge on the date.
   const carriedHistory = entry.predatesSeriesIntroduction
-    ? ` <span class="otd-carried">This start predates the ${escapeHtml(entry.series)}-series’ own introduction (${escapeHtml(introductionLabel(entry.seriesIntroduced))}): it is <b>carried licence history</b> — the original start of the holder’s licence chain, which this later-introduced callsign inherited, not the callsign’s own issuance (the callsign did not exist this early). See <a href="series/${encodeURIComponent(entry.series)}.html">the series page</a> for its introduction.</span>`
+    ? ` <span class="otd-carried">This start predates the ${escapeHtml(entry.series)}-series’ own introduction (${escapeHtml(introductionLabel(entry.seriesIntroduced))}): it is not the callsign’s own issuance. We read it as the start of an earlier licence, carried over (<b>carried licence history</b>). See <a href="series/${encodeURIComponent(entry.series)}.html">the series page</a> for its introduction.</span>`
     : '';
   return `<li id="otd-${escapeHtml(entry.event)}-${escapeHtml(entry.series)}">`
     + `<b>${escapeHtml(entry.year)}</b> ${epistemicsPill('derived', 0)} — the ${lead} for a `
@@ -261,11 +261,11 @@ export function renderOnThisDayPage(entries: readonly OnThisDayEntry[], projecti
     + 'history than an earlier one.</li>',
     `<li><b>${escapeHtml(caveatLabelOf('pre-1977'))}</b> — original start dates before 1977 are attested-unreliable `
     + '(OARC, citing an administrative glitch by the then regulator).</li>',
-    '<li><b>carried licence history</b> — the start dates are the <em>licence chain’s</em> original start '
-    + '(Ofcom’s own Licence-View field dictionary, 2014/15 FOI), never the callsign’s issuance date. A '
-    + 'recently-introduced series (M8 and M9 from October 2025, M7 from October 2018) inherits the holder’s '
-    + 'existing licence history, so its earliest held start can predate the series’ own introduction by decades. '
-    + 'Where it does, the entry says so — the carried origin is the interesting fact, not a flaw in the date.</li>',
+    '<li><b>carried licence history</b> — an original start date is not always the day the callsign was issued. '
+    + 'A letter of 22 December 2017 from Ofcom says of one list of re-issued callsigns that it is the start date '
+    + 'of the licence each was re-issued under. We hold an opening month for three series (M7 from October 2018, '
+    + 'M8 and M9 from October 2025), and each has some callsigns with a date before it. Where the earliest start '
+    + 'in one of those three is such a date, the entry says so.</li>',
     `<li><b>${escapeHtml(caveatLabelOf('availability-trap'))}</b> — a day with no entry means the held sources attest `
     + 'nothing for it: non-observation, never “nothing happened”.</li>',
     `<li><b>${escapeHtml(caveatLabelOf('cancellation-sparsity'))}</b> — cancellation dates are attested by very few `
@@ -273,8 +273,9 @@ export function renderOnThisDayPage(entries: readonly OnThisDayEntry[], projecti
     + 'simply be unrecorded in what is held.</li>',
     `<li><b>${escapeHtml(caveatLabelOf('month-precision-vintage'))}</b> — a month-keyed vintage’s assertion time is `
     + 'only proven to lie somewhere inside its month, so citations against it read the whole month conservatively.</li>',
-    '<li>Series whose callsigns our parser reads no prefix series from (visitor <code>M/…</code> renderings, '
-    + 'special-event <code>GB…</code> forms) have no slot here; their records remain on the '
+    '<li>A visitor’s <code>M/…</code> form has no series that we can read from it. Special event callsigns '
+    + '(<code>GB…</code>) have no licence start or cancellation date in these files. Neither has a place here; '
+    + 'their records remain on the '
     + '<a href="callsign.html">per-callsign page</a> and the <a href="ledger.html">ledger</a>.</li>',
     `<li>The full working lives in the committed reports: ${externalLink(`${REPO_URL}/blob/main/reports/state-at-t.md`, 'state-at-t (the inference rules)')} and ${externalLink(`${REPO_URL}/blob/main/reports/event-time-coherency.md`, 'event-time coherency (cross-vintage revisions)')}.</li>`,
     '</ul>',

@@ -5,8 +5,8 @@
  * PR diff is a drift signal.
  *
  * Probes so far: available-pool depletion, the decomposition of the
- * still-absent residue by current register status, the original-issue-date
- * invariant, and the available x record-of overlap matrix (each available
+ * still-absent residue by current register status, the original start dates
+ * before the list, and the available x record-of overlap matrix (each available
  * pool against every register vintage - the open-data publications and the
  * FOI register-snapshots). The last #241 probe, same-vintage complementarity,
  * is un-computable from current holdings and is committed as a DOCUMENTED
@@ -57,7 +57,7 @@ export interface DepletionRow {
   nowReserved: number;
   stillAvailable: number;
   absentFromRegister: number;
-  // Probe 5 (original-issue-date invariant): of the pool now allocated, how
+  // Probe 5 (original start dates before the list): of the pool now allocated, how
   // many carry a licence original-start-date PREDATING the snapshot's vintage —
   // i.e. declared available at V yet dated before V.
   allocatedWithDate: number;
@@ -589,7 +589,7 @@ export function renderCrossDatasetInvariants(d: CrossDataset, overlap?: OverlapM
   }
   out.push('');
 
-  out.push('## Original-issue-date invariant');
+  out.push('## Original start dates before the list that gave the callsign as available');
   out.push('');
   out.push('Of each pool now allocated, callsigns whose original start date');
   out.push('**predates** the snapshot that declared them available. A callsign');

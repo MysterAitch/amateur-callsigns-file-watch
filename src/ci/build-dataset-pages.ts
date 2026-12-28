@@ -399,7 +399,7 @@ const STANDING_REPORTS: RenderedDoc[] = [
   { source: 'reports/prefixes.md', slug: 'prefixes', label: 'Prefix-series distributions', blurb: 'how callsigns divide across prefix series (M0, 2E0, …) in each publication.' },
   { source: 'reports/regional-identifiers.md', slug: 'regional-identifiers', label: 'Regional-identifier distributions', blurb: 'the national/regional secondary locators seen across the corpus.' },
   { source: 'reports/class-product-mismatches.md', slug: 'class-product-mismatches', label: 'Class-product mismatches', blurb: 'every row whose licence class and licensing product disagree — a standing table of affected rows.' },
-  { source: 'reports/cross-dataset-invariants.md', slug: 'cross-dataset-invariants', label: 'Cross-dataset invariants', blurb: 'the FOI available-pool snapshots joined against the register — depletion over time, the still-absent decomposition, the original-issue-date invariant, the available × record-of overlap matrix, and the same-vintage complementarity residual.' },
+  { source: 'reports/cross-dataset-invariants.md', slug: 'cross-dataset-invariants', label: 'Cross-dataset invariants', blurb: 'the FOI available-pool snapshots joined against the register — depletion over time, the still-absent decomposition, the original start dates before the list that gave the callsign as available, the available × record-of overlap matrix, and the same-vintage complementarity residual.' },
 ];
 
 // Register-status prose that belongs with the reports rather than the data
@@ -882,7 +882,7 @@ function atAGlanceOpenData(key: string, previousKey: string | undefined, stats: 
     const allSql = `SELECT callsign, cleaned, status, prefix_series, implied_class FROM register_history WHERE dataset = '${key}' AND suffix IN (SELECT suffix FROM ref_forbidden_suffixes) ORDER BY callsign`;
     const sinceSql = `SELECT callsign, status, prefix_series, licence_version_original_start_date AS licence_start FROM register_history WHERE dataset = '${key}' AND ';' || flags || ';' LIKE '%;forbidden-suffix-issued-after-first-known-list;%' ORDER BY licence_start`;
     const sinceLink = bd.forbiddenSince > 0
-      ? ` — <a href="#" data-browser-sql="${escapeHtml(sinceSql)}"><b>${bd.forbiddenSince.toLocaleString('en-GB')}</b> whose licence-version original start post-dates the suffix being first withheld</a> (the licence chain’s origin, not necessarily the callsign’s issuance — issues #915/#918), worth a look`
+      ? ` — <a href="#" data-browser-sql="${escapeHtml(sinceSql)}"><b>${bd.forbiddenSince.toLocaleString('en-GB')}</b> whose licence-version original start post-dates the suffix being first withheld</a> (which is not always the day the callsign was issued — issues #915/#918), worth a look`
       : '';
     notable.push(`<li><a href="#" data-browser-sql="${escapeHtml(allSql)}"><b>${bd.forbiddenTotal.toLocaleString('en-GB')}</b> withheld-suffix</a> (mostly legacy holders)${sinceLink}.</li>`);
   }
@@ -1110,7 +1110,7 @@ function distributionsSection(key: string): string[] {
     '<section><h2>Distributions</h2>',
     dist.length.length > 0 ? svgBarChart('dist-length', 'Callsign length', `Number of callsigns of each length in characters, from ${dist.length[0][0]} to ${dist.length[dist.length.length - 1][0]}.`, 'length (characters)', dist.length, 'CAST(LENGTH(callsign) AS TEXT)') : '',
     dist.suffixLength.length > 0 ? svgBarChart('dist-suffixlen', 'Suffix length', 'Callsigns by suffix length — 2-letter suffixes are heritage (G2 series and older holders), 3-letter the modern allocations.', 'suffix length', dist.suffixLength, 'CAST(LENGTH(suffix) AS TEXT)') : '',
-    dist.issueYear.length > 0 && dist.dateColumn !== undefined ? svgBarChart('dist-year', `${yearTitle} (by ${dateLabel})`, `Callsigns by year of ${dateLabel}, from ${dist.issueYear[0][0]} to ${dist.issueYear[dist.issueYear.length - 1][0]}. This is the licence CHAIN's original start, not the callsign's issuance: a recently-introduced series carries pre-introduction licence history (issues #915/#918).`, 'year', dist.issueYear, `substr("${dist.dateColumn}", 1, 4)`) : '',
+    dist.issueYear.length > 0 && dist.dateColumn !== undefined ? svgBarChart('dist-year', `${yearTitle} (by ${dateLabel})`, `Callsigns by year of ${dateLabel}, from ${dist.issueYear[0][0]} to ${dist.issueYear[dist.issueYear.length - 1][0]}. An original start date is not always the day the callsign was issued: some are before the callsign's series opened (issues #915/#918).`, 'year', dist.issueYear, `substr("${dist.dateColumn}", 1, 4)`) : '',
     dist.recentByClass.length > 0 ? `<h3 style="font-size:.92rem;margin:.3rem 0 .4rem">${recentHeading} the 12 months to ${escapeHtml(humanDate(key))}, by licence level (${recentTotal.toLocaleString('en-GB')} total)</h3>${breakdownRows(dist.recentByClass, recentTotal, undefined, undefined, label => licenceField(label))}` : '',
     '</section>',
   ].filter(s => s !== '');
