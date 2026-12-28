@@ -126,7 +126,7 @@ describe('the callsign a release page was reached from', { tags: ['ui'] }, () =>
 
   it('FilePage_WhereTheFileGivesADateInTheCallsignsPlace_SaysSoAndOnlyForThatFile', async () => {
     const main = await openPage('/file-open-data-e0.html?c=M7TAP');
-    expect(text(main, '.file-entry-says')).toBe('Allocated. The file has a date in its place, “20-Apr”, which we read as this callsign.');
+    expect(text(main, '.file-entry-says')).toBe('Allocated. We read a date in its place, “20-Apr”, and take it as this callsign.');
     expect(texts(await openPage('/file-foi-r1.html?c=M7TAP'), '.file-entry-files li')[0]).toBe('Sheet of issued callsigns: Live.');
   });
 

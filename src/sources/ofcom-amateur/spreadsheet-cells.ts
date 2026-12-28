@@ -5,9 +5,9 @@
  * error code in place of a value. The files are kept as they were given to us,
  * and nothing here changes what is read from them: cleanedCallsign, the claim
  * ledger, the databases, and the reports all still see the date. This is the
- * one place that says what such a cell stands for, and only the callsign
- * lookup's two builders ask it (the records and the dates), through the same
- * function so they cannot come to disagree.
+ * one place that says what such a cell stands for. Two builders ask it, the
+ * lookup's records and the dated events (which the timeline and on-this-day
+ * pages share), through the same function so they cannot come to disagree.
  *
  * The answer is a reviewed table, reference-data/spreadsheet-cells.csv, and
  * not a rule. The day and month name a callsign, but not always the right one:
@@ -62,10 +62,12 @@ function namedByDate(value: string): string {
 }
 
 // The records are built from a release's normalised file and the dates from
-// its raw extract. Both are of the same sheet, and named for it.
-const sheetOf = (file: string): string => file.replace(/^(?:normalised--|raw-extract-)/, '');
+// its raw extract. Both are of the same sheet, and named for it. An open-data
+// release is one file, keyed by its date, whatever each builder calls it.
+const isOpenData = (entry: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(entry);
+const sheetOf = (entry: string, file: string): string => (isOpenData(entry) ? '' : file.replace(/^(?:normalised--|raw-extract-)/, ''));
 
-const cellKey = (entry: string, file: string, asRead: string): string => JSON.stringify([entry, sheetOf(file), asRead]);
+const cellKey = (entry: string, file: string, asRead: string): string => JSON.stringify([entry, sheetOf(entry, file), asRead]);
 
 export function spreadsheetCellRows(file: string = SPREADSHEET_CELLS_FILE): SpreadsheetCellRow[] {
   const seen = new Set<string>();

@@ -43,6 +43,14 @@ describe('Entries a spreadsheet turned into something else', { tags: ['unit'] },
     expect(read('release-a', 'raw-extract-sheet-1-list.csv', '2023-04-20')).toEqual({ callsign: '20APR' });
   });
 
+  it('DateCell_InOpenData_IsFoundWhateverTheBuilderCallsItsOneFile', () => {
+    // The records builder gives no file for open data, and the dates builder
+    // the raw one. A row must be able to answer both, or the build could not
+    // be mended by adding one.
+    const read = spreadsheetCellReader(spreadsheetCellRows(table('2027-01-26,normalised.csv,2027-04-20,20APR,suffix-column,,')));
+    for (const file of [null, 'raw.csv', 'raw-extract.csv']) expect(read('2027-01-26', file, '2027-04-20')).toEqual({ callsign: '20APR' });
+  });
+
   it('DateCell_ReviewedAndLeftAlone_GivesTheReasonAndNoCallsign', () => {
     const read = spreadsheetCellReader(spreadsheetCellRows(table(NOT_JOINED)));
     expect(read('release-a', 'normalised--sheet-1-list.csv', '2020-02-20')).toEqual({ reason: 'Two callsigns fit.' });

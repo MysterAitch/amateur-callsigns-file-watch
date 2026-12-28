@@ -210,8 +210,9 @@ UK's headquarters station in one contest, and names no wider use of `R`.
 A spreadsheet can store `20APR` as a date, and a broken formula leaves an
 error code such as `#REF!`. The files are kept as given to us, and this table
 changes nothing read from them: the ledger, the databases, and the reports
-still have the date. Only the callsign lookup uses it, to count such a row for
-the callsign it was. What the file has keeps its own page there, marked as no
+still have the date. The callsign lookup uses it to count such a row for the
+callsign it was, and so do the timeline and on-this-day pages, which share the
+lookup's dates. What the file has keeps its own page there, marked as no
 callsign and linked to the callsign.
 
 One row per value per file: `entry` and `file` name the file, `as_read` is the

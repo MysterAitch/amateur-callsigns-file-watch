@@ -955,14 +955,22 @@ export function buildCallsignModel(deps) {
   const sightings = [];
   const h = record.h ?? '';
   // The files that give a date in this callsign's place, and that date. The
-  // event data names a file by its page alone, so they are kept by page too.
+  // event data names a release and not which of its sheets gave a date, so a
+  // release counts as inferred only where every sheet listing the callsign is.
   const inferred = new Map(record.i ?? []);
   /** @type {Map<string, string>} */
   const inferredByPage = new Map();
-  for (const [i, form] of inferred) {
-    const ref = manifest.datasets[i] === undefined ? null : fileRefOf(manifest.datasets[i]);
-    if (ref !== null) inferredByPage.set(ref.page, form);
+  /** @type {Set<string>} */
+  const givenAsItself = new Set();
+  for (let i = 0; i < h.length; i += 1) {
+    if (h[i] === '.' || manifest.datasets[i] === undefined) continue;
+    const ref = fileRefOf(manifest.datasets[i]);
+    const form = inferred.get(i);
+    if (ref === null) continue;
+    if (form === undefined) givenAsItself.add(ref.page);
+    else inferredByPage.set(ref.page, form);
   }
+  for (const page of givenAsItself) inferredByPage.delete(page);
   for (let i = 0; i < h.length; i += 1) {
     if (h[i] === '.') continue;
     const dataset = manifest.datasets[i];

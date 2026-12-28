@@ -836,6 +836,30 @@ describe('A callsign the files write in another way', { tags: ['ui'] }, () => {
     expect(marked).toEqual([true, false]);
   });
 
+  it('CallsignPage_ForADateGivenByAReleaseOfSeveralSheets_IsMarkedInferredOnlyWhereEverySheetListingItIs', () => {
+    // The event data names a release and not its sheet, so where one sheet
+    // gives the callsign itself, which one gave the date is not known.
+    const sheet = (i: number, entry: string): ShardDataset => ({ ...dataset(i, '2024-10-01', ['register-snapshot']), lane: 'foi', entry, file: `normalised--sheet-${i}.csv` });
+    const manifest = manifestOf([sheet(0, 'mixed'), sheet(1, 'mixed'), sheet(2, 'all-dates'), sheet(3, 'all-dates')]);
+    const eventMeta: Parameters<typeof buildCallsignModel>[0]['eventMeta'] = {
+      schemaVersion: 1, asAt: '2024-10-01', counts: { datasets: 2, subjects: 1, shards: 1, unkeyableEventClaims: 0 },
+      datasets: ['mixed', 'all-dates'].map((key) => ({ lane: 'foi', key, vintage: '2024-10-01', title: key, href: '' })),
+      kinds: [{ id: 'licence-issued', label: 'licence issued', contribution: 'licensing' }],
+      rules: [], caveats: [], episodes: [], shards: [],
+    };
+    // Sheet 3 does not list the callsign, which takes nothing from sheet 2.
+    const record: CallsignRecord = { ...CURRENT_RECORD(), h: 'OOO.', l: { d: 2, s: ['O'] }, v: ['20-Apr'], w: ['excel-date-shape'], i: [[0, '20-Apr'], [2, '20-Apr']] };
+    const model = buildCallsignModel({
+      res: { key: '20APR', record, cleaned: '20APR', typed: '20APR', input: describeLookupInput('20APR', cleanCallsign) },
+      manifest, eventRecord: { e: [[0, '2016-08-17', [[0, 1]]], [0, '2016-08-18', [[1, 1]]]], f: [] }, eventMeta,
+      latestSummary, seenSummary, anatomyFigureParts, twinConflict, stripModel, newestRegister: null,
+    });
+    expect(model.dial.events.map((event) => [event.day, event.assertedBy.map((by) => by.inferred)])).toEqual([
+      ['2016-08-17', [undefined]],
+      ['2016-08-18', ['20-Apr']],
+    ]);
+  });
+
   it('CallsignPage_ForACallsignSomeFilesWriteAsADayAndMonth_SaysTheRowIsCountedAsThatCallsign', () => {
     const record: CallsignRecord = { ...CURRENT_RECORD(), v: ['20-Apr'], w: ['excel-date-shape'] };
     expect(items(render(record, ARCHIVE, '20APR'))[1]?.[1]).toBe('At least one file has a date here. A spreadsheet can turn a callsign that ends in the letters of a month into a date. We read it as 20APR, and say so beside the file.');
