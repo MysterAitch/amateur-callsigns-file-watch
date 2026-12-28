@@ -164,6 +164,10 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
       expect(previous <= current, `datasets must be vintage-ordered (${previous} then ${current})`).toBe(true);
     }
     for (const dataset of manifest.datasets) {
+      // The callsign page counts these as Ofcom's files. A file from anyone
+      // else needs that heading (copy.js, files.heading) changed first.
+      expect(['open-data', 'foi'], `${dataset.key} is from neither Ofcom's open data nor a request made to Ofcom`).toContain(dataset.lane);
+      if (dataset.lane === 'foi') expect(fs.readFileSync(path.join(defaultFoiDir(), dataset.entry, 'correspondence.md'), 'utf8'), `the record of ${dataset.entry} does not name Ofcom`).toMatch(/\bOfcom\b/);
       expect(dataset.rows + dataset.unkeyable, `${dataset.key} should have folded at least one row`).toBeGreaterThan(0);
     }
     const unkeyable = manifest.datasets.reduce((sum, d) => sum + d.unkeyable, 0);

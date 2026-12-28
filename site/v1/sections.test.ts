@@ -1174,7 +1174,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(root.querySelector('section[data-section="anatomy"]')).toBeNull();
     // No dangling axis, dial or non-observation copy for a callsign with no record.
     expect(root.querySelector('.scale')).toBeNull();
-    expect(root.textContent ?? '').not.toContain('The files give no licensing dates for this callsign.');
+    expect(root.textContent ?? '').not.toContain('The Ofcom files give no licensing dates for this callsign.');
   });
 
   it('RenderCallsignSections_NoRecordLookupWhoseTextHasParts_ShowsThePartsAndStillNoDatesOrFiles', () => {
@@ -1192,7 +1192,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(root.querySelector('section[data-section="event-timeline"]')).toBeNull();
     expect(root.querySelector('section[data-section="file-listing"]')).toBeNull();
     expect(root.querySelector('section[data-section="noted"]')).toBeNull();
-    expect(root.textContent ?? '').not.toContain('The files give no licensing dates for this callsign.');
+    expect(root.textContent ?? '').not.toContain('The Ofcom files give no licensing dates for this callsign.');
   });
 
   it('RenderCallsignSections_ResolvedRecord_StillShowsTheDatesAndAnatomy', () => {
@@ -1217,11 +1217,11 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     const root = document.createElement('div');
     renderCallsignSections(root, cm({ found: true }));
     const timeline = root.querySelector('section[data-section="event-timeline"]')?.textContent ?? '';
-    expect(timeline).toContain('The files give no licensing dates for this callsign.');
-    expect((root.textContent ?? '').split('The files give no licensing dates for this callsign.')).toHaveLength(2);
+    expect(timeline).toContain('The Ofcom files give no licensing dates for this callsign.');
+    expect((root.textContent ?? '').split('The Ofcom files give no licensing dates for this callsign.')).toHaveLength(2);
     const dial = document.createElement('div');
     RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(dial, cm({ found: true }));
-    expect(dial.textContent).toContain('The files give no licensing dates for this callsign.');
+    expect(dial.textContent).toContain('The Ofcom files give no licensing dates for this callsign.');
   });
 
   it('EvidenceDial_WhenMounted_RendersBothBitemporalGlossesVerbatim', () => {
@@ -1319,8 +1319,8 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     const model = cm({ dial: { hasEvents: false, hasBookkeeping: true } });
     RETIRED_CALLSIGN_SECTIONS['the-evidence-dial'].mount(root, model);
     const text = root.textContent ?? '';
-    expect(text).toContain('The only dates the files give for this callsign are record-keeping ones');
-    expect(text).not.toContain('The files give no licensing dates for this callsign.');
+    expect(text).toContain('The only dates the Ofcom files give for this callsign are record-keeping ones');
+    expect(text).not.toContain('The Ofcom files give no licensing dates for this callsign.');
   });
 
   it('EvidenceDial_CrossVintageDisagreement_ShowsBothCampsAndAdjudicatesNeither', () => {
@@ -1729,8 +1729,8 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     return root;
   };
   const issued2018 = { day: '2018-10-18', label: 'licence issued', kindId: 'licence-issued' };
-  const EARLIEST = 'Earliest file we hold that lists this callsign';
-  const NEWEST = 'Newest file we hold that lists this callsign';
+  const EARLIEST = 'Earliest Ofcom file we hold that lists this callsign';
+  const NEWEST = 'Newest Ofcom file we hold that lists this callsign';
 
   it('Dates_ForARecordListedInFilesOfDifferentDates_AddsTheEarliestAndNewestFileDatesAndNoneBetween', () => {
     const root = seenLine([issued2018], [{ vintage: '2021-01-05', title: 'Middle list' }, { vintage: '2019-08-12', title: 'First list' }, { vintage: '2026-12-24', title: 'Newest list' }]);
@@ -1745,7 +1745,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(entries(root).slice(1).map((e) => e.querySelector('.evt-assert summary')?.textContent)).toEqual(['1 file of this date', '1 file of this date']);
     expect(entries(root).slice(1).map((e) => [...e.querySelectorAll('.evt-assert li')].map((li) => li.textContent))).toEqual([['First list (vintage 2019-08-12)'], ['Newest list (vintage 2026-12-24)']]);
     expect(root.textContent).not.toContain('Middle list');
-    expect(root.querySelector('.dates-seen-note')?.textContent).toBe('The date of a file is when the file is dated, not when anything happened to the licence.');
+    expect(root.querySelector('.dates-seen-note')?.textContent).toBe('The date of an Ofcom file is when the file is dated, not when anything happened to the licence.');
   });
 
   it('Dates_WhenDatesAreFarApart_BreaksTheLineOnlyOutsideTheYearsTheFilesCover', () => {
@@ -1773,14 +1773,14 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
 
   it('Dates_ForARecordListedInOneDatedFile_SaysItIsTheOnlyOne', () => {
     const one = seenLine([issued2018], [{ vintage: '2026-06-23', title: 'Only list' }]);
-    expect(whats(one)).toEqual(['Licence issued', 'The only dated file we hold that lists this callsign']);
+    expect(whats(one)).toEqual(['Licence issued', 'The only dated Ofcom file we hold that lists this callsign']);
     // Several files of one date are both the earliest and the newest.
     const sameDay = seenLine([issued2018], [{ vintage: '2026-06-23', title: 'A' }, { vintage: '2026-06-23', title: 'B' }]);
-    expect(whats(sameDay)).toEqual(['Licence issued', 'Earliest and newest files we hold that list this callsign']);
+    expect(whats(sameDay)).toEqual(['Licence issued', 'Earliest and newest Ofcom files we hold that list this callsign']);
     expect(entries(sameDay)[1]?.querySelector('.evt-assert summary')?.textContent).toBe('2 files of this date');
     // A file with no usable date cannot be placed on the line, and is not counted.
     const undated = seenLine([issued2018], [{ vintage: 'undated' }, { vintage: '2026-06-23' }]);
-    expect(whats(undated)).toEqual(['Licence issued', 'The only dated file we hold that lists this callsign']);
+    expect(whats(undated)).toEqual(['Licence issued', 'The only dated Ofcom file we hold that lists this callsign']);
   });
 
   it('Dates_WhenAFileIsDatedTheSameDayAsALicensingDate_SharesTheDayAndIsNotMarkedApart', () => {
@@ -1807,7 +1807,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
       dial: { hasEvents: true, events: [{ day: '2018-10-18', label: 'licence issued', state: false, assertedBy: [] }], sightings: [{ vintage: '2026-06-23' }] },
     });
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, model);
-    expect(whats(root)).toEqual(['licence issued', 'The only dated file we hold that lists this callsign']);
+    expect(whats(root)).toEqual(['licence issued', 'The only dated Ofcom file we hold that lists this callsign']);
     expect(root.textContent).not.toContain('Allocated');
     expect(root.textContent).not.toContain('current state');
   });
@@ -1989,7 +1989,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
   };
 
   it('Dates_WhenAStartDateIsBeforeTheSeriesOpened_SaysItMayBelongToAnEarlierCallsign', () => {
-    const said = 'A start date here is before this callsign’s series: our table of prefixes has M7 opening in October 2018. It may be carried over from an earlier callsign. The files do not name one.';
+    const said = 'A start date here is before this callsign’s series: our table of prefixes has M7 opening in October 2018. It may be carried over from an earlier callsign. The Ofcom files do not name one.';
     expect(m7DatesFor('2010-06-21', 'licence-original-start')).toBe(said);
     expect(m7DatesFor('2018-09-28', 'licence-version-original-start')).toBe(said);
     expect(m7DatesFor('2018-09', 'licence-issued')).toBe(said);
@@ -2043,13 +2043,13 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(root.querySelector('.dates-kept-toggle')).toBeNull();
     expect(root.querySelector('details.evt-bookkeeping')).toBeNull();
     expect(whens(root)).toEqual(['1 January 2019', '23 June 2026']);
-    expect(whats(root)).toEqual(['record created', 'The only dated file we hold that lists this callsign']);
+    expect(whats(root)).toEqual(['record created', 'The only dated Ofcom file we hold that lists this callsign']);
     expect(days(root).map((d) => d.className)).toEqual(['dates-day kept-only', 'dates-day seen-only']);
     // The sentence about record-keeping dates comes after the line, not above
     // it where it would sit over the file's date and contradict it.
     expect([...(root.querySelector('.cs-dates')?.children ?? [])].map((n) => n.className.split(' ').pop()).slice(1, 4)).toEqual(['dates-line', 'dates-seen-note', 'dates-kept-only']);
     expect(root.querySelector('table')).toBeNull();
-    expect(root.textContent).toContain('The only dates the files give for this callsign are record-keeping ones');
+    expect(root.textContent).toContain('The only dates the Ofcom files give for this callsign are record-keeping ones');
   });
 
   // Record-keeping dates share the one line with the dates the files give for
@@ -2104,7 +2104,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(root.querySelector('details.evt-bookkeeping')).toBeNull();
     const box = root.querySelector<HTMLInputElement>('.dates-kept-toggle input[type="checkbox"]');
     expect(box?.checked).toBe(false);
-    expect(root.querySelector('.dates-kept-toggle')?.textContent).toBe('Show the 2 record-keeping dates – when the publisher’s system created or changed the record, not licensing events');
+    expect(root.querySelector('.dates-kept-toggle')?.textContent).toBe('Show the 2 record-keeping dates – when Ofcom’s system created or changed the record, not licensing events');
     expect(whats(root)).toEqual(['Licence issued']);
 
     setKept(root, true);
@@ -2119,7 +2119,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
 
   it('Dates_WhenOneRecordKeepingDateIsHeld_SaysOneDateInTheControl', () => {
     const root = mountDates(keptModel([{ day: '2018-10-18', label: 'licence issued' }], [{ day: '2019-01-01', label: 'record created' }]));
-    expect(root.querySelector('.dates-kept-toggle')?.textContent).toBe('Show the 1 record-keeping date – when the publisher’s system created or changed the record, not licensing events');
+    expect(root.querySelector('.dates-kept-toggle')?.textContent).toBe('Show the 1 record-keeping date – when Ofcom’s system created or changed the record, not licensing events');
   });
 
   it('Dates_WhenSeveralRecordKeepingEntriesShareADay_CountsDatesNotEntriesInTheControl', () => {
@@ -2129,7 +2129,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
       [{ day: '2018-10-18', label: 'licence issued' }],
       [{ day: '2024-06-18', label: 'record created' }, { day: '2018-10-18', label: 'register record created' }, { day: '2024-06-18', label: 'record last modified' }],
     ));
-    expect(root.querySelector('.dates-kept-toggle')?.textContent).toBe('Show the 2 record-keeping dates – when the publisher’s system created or changed the record, not licensing events');
+    expect(root.querySelector('.dates-kept-toggle')?.textContent).toBe('Show the 2 record-keeping dates – when Ofcom’s system created or changed the record, not licensing events');
     setKept(root, true);
     expect(days(root).filter((d) => d.querySelector('.dates-event.kept') !== null)).toHaveLength(2);
     expect(whens(root)).toEqual(['18 October 2018', '18 June 2024']);
@@ -2184,9 +2184,9 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
       dial: { hasEvents: false, hasBookkeeping: false, sightings: [{ vintage: '2026-06-23' }] },
     });
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, model);
-    expect(root.textContent).toContain('The files give no licensing dates for this callsign.');
+    expect(root.textContent).toContain('The Ofcom files give no licensing dates for this callsign.');
     // The line holds the file's date and nothing that could pass for an event.
-    expect(whats(root)).toEqual(['The only dated file we hold that lists this callsign']);
+    expect(whats(root)).toEqual(['The only dated Ofcom file we hold that lists this callsign']);
     expect(days(root).map((d) => d.className)).toEqual(['dates-day seen-only']);
     expect(root.textContent).not.toContain('Allocated');
     // And with no file listing it either, there is still no line.
@@ -2450,7 +2450,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
       },
     }));
     const text = root.textContent ?? '';
-    for (const said of ['The files disagree about this callsign’s dates', 'differ on status', 'more than one row for this callsign', 'so we read it as a new licence']) expect(text).toContain(said);
+    for (const said of ['The Ofcom files disagree about this callsign’s dates', 'differ on status', 'more than one row for this callsign', 'so we read it as a new licence']) expect(text).toContain(said);
     expect(text).not.toMatch(/adjudicat|vintage|\bcamps?\b|snapshot|licence-chain|event time/i);
   });
 });

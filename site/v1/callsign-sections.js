@@ -145,6 +145,7 @@ const link = (href, label, cls = null) => {
  * @property {ContestListing | null} [contestListing]  on a miss, what the contest table says of a contest-shaped callsign it lists
  * @property {DatedEntry[] | null} [contestDates]  on a miss, what the held copies of the contest table date of a contest-shaped callsign, or of the contest callsigns listed against any other
  * @property {DatedEntry[] | null} [contestLicensee]  on a held record, the same of the contest callsigns listed against it
+ * @property {number} [contestCopies]  on a held record, how many copies of the contest table are held; none is said of a contest callsign, which the table lists as itself
  * @property {LetterMeaning | null} [typedLetter]what the middle letter of the callsign as typed means, when it has one and the data carries the table that says
  */
 
@@ -912,7 +913,8 @@ export function buildCallsignModel(deps) {
   /** @type {string[]} */
   const saidElsewhere = ['class-product-mismatch'];
   if (visitorHomeCallsign(record)?.unusual === true) saidElsewhere.push('malformed-home-callsign');
-  if (isContestShape(deps.callsignParts?.(key) ?? null)) saidElsewhere.push('suffix-length-abnormal');
+  const ownParts = deps.callsignParts?.(key) ?? null;
+  if (isContestShape(ownParts)) saidElsewhere.push('suffix-length-abnormal');
   const onParts = notesOnParts(anatomyOf(key, record.a ?? {}, deps.anatomyFigureParts, manifest.regionalLetters, manifest.temporaryLetters), flags.filter((flag) => !saidElsewhere.includes(flag)), ownSeries);
   const anatomy = onParts.anatomy;
 
@@ -1032,7 +1034,7 @@ export function buildCallsignModel(deps) {
     filesProblem = err instanceof Error ? err.message : String(err);
   }
 
-  return { key, cleaned: res.cleaned, found: true, viaRendering, formNotes: [...visitorNotesFor(record, deps.prefixHolder ?? null), ...heldKindNotesFor(key, manifest, deps.callsignParts)], latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem, noted: [...writtenDifferently(record.v, record.w, key), ...notedThings(onParts.rest, deps.flagNotes, deps.segmentsText)], seriesNote: onParts.seriesNote, answerCaveats, typedLetter, contestLicensee: contestLicenseeDatesFor(deps.callsignParts?.(key) ?? null, manifest, deps.callsignParts) };
+  return { key, cleaned: res.cleaned, found: true, viaRendering, formNotes: [...visitorNotesFor(record, deps.prefixHolder ?? null), ...heldKindNotesFor(key, manifest, deps.callsignParts)], latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem, noted: [...writtenDifferently(record.v, record.w, key), ...notedThings(onParts.rest, deps.flagNotes, deps.segmentsText)], seriesNote: onParts.seriesNote, answerCaveats, typedLetter, contestLicensee: contestLicenseeDatesFor(ownParts, manifest, deps.callsignParts), contestCopies: isContestShape(ownParts) ? 0 : manifest.contestCallsigns?.history?.tables.length ?? 0 };
 }
 
 /**
@@ -2741,6 +2743,23 @@ function mountFileListing(host, model) {
   const rest = others === 0 ? '' : fillTemplate(others === 1 ? c.restOne : c.restMany, { others: count(others), callsign: model.key });
   const tail = [rest, earliest].filter((s) => s !== '').join(' ');
   if (tail !== '') surface.appendChild(el('p', { class: 'note files-rest' }, tail));
+  const copies = model.contestCopies ?? 0;
+  if (copies > 0) {
+    const also = el('p', { class: 'note files-also' });
+    also.append(...fillTemplateNodes(c.alsoContest, { count: count(copies), table: link('contest-callsigns.html', c.alsoContestTable) }));
+    const codes = [...new Set((model.contestLicensee ?? []).flatMap((entry) => entry.contest ?? []))].sort();
+    if (codes.length === 0) also.append(c.alsoContestNot);
+    else {
+      /** @type {(string | Node)[]} */
+      const named = codes.flatMap((code, i) => {
+        const before = i === 0 ? '' : i < codes.length - 1 ? ', ' : codes.length === 2 ? ' and ' : ', and ';
+        return [before, link(`callsign.html?c=${encodeURIComponent(code)}`, code, 'cs')];
+      });
+      const [lead, close] = c.alsoContestGiven.split('{codes}');
+      also.append(lead, ...named, close);
+    }
+    surface.appendChild(also);
+  }
   host.appendChild(surface);
 }
 

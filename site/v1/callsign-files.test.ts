@@ -142,7 +142,7 @@ describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, ()
 
   it('FilesSection_ForACallsignInSomeFiles_HeadsTheTableWithTheCountsAndAccountsForTheRest', () => {
     const root = mounted('.OOLOO', SIX);
-    expect(root.querySelector('h2')?.textContent).toBe('In 5 of the 6 files we hold');
+    expect(root.querySelector('h2')?.textContent).toBe('In 5 of the 6 Ofcom files we hold');
     expect([...root.querySelectorAll('.listing-table thead th')].map((th) => th.textContent)).toEqual(['Files dated', 'Files', 'What they say']);
     // The Files page owns the class "files-table"; sharing it let that page's
     // no-wrap rule push this table's sentences off the side of a phone.
@@ -152,24 +152,24 @@ describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, ()
       ['March 2020', '1', 'Live.'],
       ['1 October 2024 to 24 December 2026', '2', 'Allocated.'],
     ]);
-    expect(root.querySelector('.files-rest')?.textContent).toBe('The other file does not list M7TEE. The earliest file we hold is from September 2013.');
+    expect(root.querySelector('.files-rest')?.textContent).toBe('The other file does not list M7TEE. The earliest Ofcom file we hold is from September 2013.');
   });
 
   it('FilesSection_WhenSeveralFilesDoNotListIt_SaysHowMany', () => {
-    expect(mounted('O....O', SIX).querySelector('.files-rest')?.textContent).toBe('The other 4 files do not list M7TEE. The earliest file we hold is from September 2013.');
+    expect(mounted('O....O', SIX).querySelector('.files-rest')?.textContent).toBe('The other 4 files do not list M7TEE. The earliest Ofcom file we hold is from September 2013.');
   });
 
   it('FilesSection_WhenEveryFileListsIt_SaysOnlyHowFarBackTheFilesGo', () => {
     const root = mounted('OOOOOO', SIX);
-    expect(root.querySelector('h2')?.textContent).toBe('In all 6 files we hold');
-    expect(root.querySelector('.files-rest')?.textContent).toBe('The earliest file we hold is from September 2013.');
+    expect(root.querySelector('h2')?.textContent).toBe('In all 6 Ofcom files we hold');
+    expect(root.querySelector('.files-rest')?.textContent).toBe('The earliest Ofcom file we hold is from September 2013.');
   });
 
   it('FilesSection_WhenOneFileListsIt_UsesTheSingular', () => {
     const root = mounted('...-..', SIX, 'G1BWQ');
-    expect(root.querySelector('h2')?.textContent).toBe('In 1 of the 6 files we hold');
+    expect(root.querySelector('h2')?.textContent).toBe('In 1 of the 6 Ofcom files we hold');
     expect(root.querySelector('details.files-all summary')?.textContent).toBe('Show the file');
-    expect(root.querySelector('.files-rest')?.textContent).toBe('The other 5 files do not list G1BWQ. The earliest file we hold is from September 2013.');
+    expect(root.querySelector('.files-rest')?.textContent).toBe('The other 5 files do not list G1BWQ. The earliest Ofcom file we hold is from September 2013.');
   });
 
   it('FilesSection_WhenTheFileThatDoesNotListTheCallsignWasPublishedAsAPart_WarnsBesideItAndSaysWhy', () => {
