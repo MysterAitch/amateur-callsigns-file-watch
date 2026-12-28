@@ -125,13 +125,17 @@ export const V1_COPY = {
     count: '{count} suffixes, from {lists} lists dated {first} to {last}.',
     all: 'Get every suffix in one file (CSV, {size})',
     listsLabel: 'The lists',
-    dated: 'Dated',
-    suffixes: 'Suffixes',
-    changes: 'Changes',
-    // Beneath a date whose link leads there, not to a page of this site.
-    onGitHub: 'on GitHub',
-    earliest: 'Earliest list we hold',
-    noChange: 'None',
+    dated: 'List dated',
+    originalColumn: 'Original',
+    fileColumn: 'Our reading',
+    // Where the list as Ofcom released it can be had.
+    originals: { request: 'FOI request', archived: 'Archived copy', ofcom: 'Ofcom' },
+    csv: 'CSV',
+    // What a screen reader calls a link whose label is the same on every row.
+    named: '{label}, list dated {date}',
+    // Beneath the date: how many are in it, and what is not as in the one before.
+    holds: '{count} suffixes.',
+    noChange: 'The same as the list before.',
     added: 'Added: {suffixes}.',
     removed: 'Left out: {suffixes}.',
     kindsLabel: 'Suffixes on any of the lists',
@@ -151,8 +155,8 @@ export const V1_COPY = {
     about: 'The letters at the end of a callsign are its suffix. Ofcom’s files call these ones “forbidden”. Some callsigns in the Ofcom files do end in one of them. A suffix that is not listed here is not necessarily available.',
     sourceLabel: 'Where these come from',
     source: 'Ofcom released each list under freedom of information. The two of 2019 come from one response. A letter of 29 September 2016 came with the earliest. It says Ofcom has no formal policy, but by convention does not issue callsigns that might spell offensive words or lead to bullying on the air, and that the list changes over time.',
-    datesLabel: 'Dates in the CSV',
-    dates: 'Each suffix has the earliest date we have for it. For most, that is when Ofcom’s entry for it was last changed, as the list of December 2024 gives it. For the others, it is the date of the earliest list they are in. Neither tells us when Ofcom first withheld it.',
+    datesLabel: 'Reading the files',
+    dates: 'Each list’s CSV has every suffix once. The one file of every suffix says which lists each is in, and the earliest date we have for it. For most, that is when Ofcom’s entry for it was last changed, as the list of December 2024 gives it. For the others, it is the date of the earliest list they are in. Neither tells us when Ofcom first withheld it.',
   },
   // The page of every held copy of the contest callsign table.
   contestTablesPage: {

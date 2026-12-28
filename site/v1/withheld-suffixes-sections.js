@@ -1,8 +1,8 @@
 // @ts-check
 // v1 WITHHELD SUFFIXES PAGE: the suffixes Ofcom withholds from new callsigns,
-// the lists they come from, and a CSV of them all. Rendered once, at deploy, by
-// src/ci/build-v1-withheld-suffixes.ts, which also writes the CSV; nothing here
-// runs in the browser.
+// the lists they come from, each with its original and our CSV of it, and a CSV
+// of them all. Rendered once, at deploy, by src/ci/build-v1-withheld-suffixes.ts,
+// which also writes the CSV files; nothing here runs in the browser.
 
 import { V1_COPY } from './copy.js';
 import { dayInWords } from './day-in-words.js';
@@ -18,7 +18,8 @@ import { table } from './files-sections.js';
  * @property {string[]} added      in it and not in the list before
  * @property {string[]} removed    in the list before and not in it
  * @property {string | null} page  the release's page on this site, where it has one
- * @property {string} archive      where the release's files are kept
+ * @property {{ kind: 'request' | 'archived' | 'ofcom', href: string }[]} originals  where the list as Ofcom released it can be had
+ * @property {string} csv          our reading of it
  */
 /**
  * @typedef {object} WithheldModel
@@ -41,25 +42,35 @@ function fill(template, values) {
 
 const number = (/** @type {number} */ n) => n.toLocaleString('en-GB');
 
-/** @param {string} href @param {string} label */
-const link = (href, label) => el('a', { href }, label);
+/** @param {string} href @param {string} label @param {string} [name] what a screen reader calls it, starting with the label */
+const link = (href, label, name) => el('a', { href, 'aria-label': name }, label);
 
 /** @param {WithheldList} l */
 function changes(l) {
   const copy = V1_COPY.withheldPage;
-  if (l.earliest) return copy.earliest;
-  const said = [];
+  const said = [fill(copy.holds, { count: number(l.count) })];
+  if (!l.earliest && l.added.length + l.removed.length === 0) said.push(copy.noChange);
   if (l.added.length > 0) said.push(fill(copy.added, { suffixes: l.added.join(', ') }));
   if (l.removed.length > 0) said.push(fill(copy.removed, { suffixes: l.removed.join(', ') }));
-  return said.length === 0 ? copy.noChange : said.join(' ');
+  return said.join(' ');
 }
 
 /** @param {WithheldList} l */
 function row(l) {
+  const copy = V1_COPY.withheldPage;
   const date = dayInWords(l.date);
-  // Where the link leads off this site, that is said beneath it.
-  const cell = l.page !== null ? link(l.page, date) : el('span', null, link(l.archive, date), ' ', el('span', { class: 'whose-day' }, V1_COPY.withheldPage.onGitHub));
-  return [cell, number(l.count), changes(l)];
+  const named = (/** @type {string} */ label) => fill(copy.named, { label, date });
+  const originals = el('span', { class: 'originals' });
+  for (const { kind: of, href } of l.originals) {
+    if (originals.childElementCount > 0) originals.append(' ');
+    const label = copy.originals[of];
+    originals.appendChild(link(href, label, named(label)));
+  }
+  return [
+    el('span', null, l.page === null ? date : link(l.page, date), ' ', el('span', { class: 'whose-day' }, changes(l))),
+    originals,
+    link(l.csv, copy.csv, named(copy.csv)),
+  ];
 }
 
 /** @param {string} heading @param {(string | HTMLElement)[]} body */
@@ -108,7 +119,7 @@ export function renderStatic(model) {
   main.appendChild(el('ul', { class: 'file-get' }, el('li', null, link(model.file.href, fill(copy.all, { size: sizeInWords(model.file.bytes) })))));
   main.appendChild(el('section', { class: 'files-list withheld-lists' },
     el('h2', null, copy.listsLabel),
-    table([copy.dated, copy.suffixes, copy.changes], lists.map(row))));
+    table([copy.dated, copy.originalColumn, copy.fileColumn], lists.map(row))));
 
   const kinds = el('section', { class: 'files-list' }, el('h2', null, copy.kindsLabel));
   const headed = (/** @type {string} */ template, /** @type {string[]} */ suffixes) => fill(template, { count: number(suffixes.length) });

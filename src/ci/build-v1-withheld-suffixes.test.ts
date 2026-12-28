@@ -14,6 +14,10 @@ import { buildV1WithheldSuffixes, committedWithheldSuffixes, WITHHELD_FILE, WITH
 
 const PAGE = 'withheld-suffixes.html';
 const row = (suffix: string, lastModified?: string) => ({ suffix, lastModified });
+const REQUEST = 'https://www.whatdotheyknow.com/request/example';
+const NATIONAL_ARCHIVES = 'https://webarchive.nationalarchives.gov.uk/ukgwa/20211213223006id_/https://www.ofcom.org.uk/example.csv';
+const OFCOM = 'https://www.ofcom.org.uk/example.csv';
+const INTERNET_ARCHIVE = 'https://web.archive.org/web/20241207084537id_/https://www.ofcom.org.uk/example.csv';
 
 // Three lists. The first gives a month and repeats a row; the second is the
 // same suffixes; the third adds one, leaves two out, and dates its entries.
@@ -27,6 +31,11 @@ function made(): WithheldSuffixes {
     history,
     known: new Map([['AAA', '2016-07-29'], ['BBB', '2020-12-10'], ['QNF', '2016-09'], ['SOS', '2016-07-29'], ['TFC', '2016-07-29'], ['ZZY', '2016-09']]),
     kinds: new Map([['QNF', 'itu-q-code'], ['SOS', 'itu-signal-confusion'], ['TFC', 'itu-operational-abbreviation']]),
+    originals: new Map([
+      ['example-a', [{ channel: 'wdtk', href: REQUEST }]],
+      ['example-b', [{ channel: 'ukgwa', href: NATIONAL_ARCHIVES }]],
+      ['example-c', [{ channel: 'ofcom-disclosure-log', href: OFCOM }, { channel: 'wayback', href: INTERNET_ARCHIVE }]],
+    ]),
   };
 }
 
@@ -58,7 +67,19 @@ describe('build-v1-withheld-suffixes - the page and its file', { tags: ['unit'] 
     ].join('\n'));
   });
 
-  it('WithheldSuffixesPage_WhenBuilt_ListsEachListWithItsCountItsChangesAndItsRelease', () => {
+  it('WithheldSuffixesFiles_ForEachList_HoldEachOfItsSuffixesOnceWithWhatThatListSays', () => {
+    const dir = scaffold();
+    buildV1WithheldSuffixes(dir, made());
+    expect(fs.readdirSync(path.join(dir, path.dirname(WITHHELD_FILE))).sort()).toEqual([
+      'withheld-suffixes-2016-09.csv', 'withheld-suffixes-2019-08-12.csv', 'withheld-suffixes-2024-12.csv', path.basename(WITHHELD_FILE),
+    ].sort());
+    const csv = (date: string) => fs.readFileSync(path.join(dir, path.dirname(WITHHELD_FILE), `withheld-suffixes-${date}.csv`), 'utf8');
+    // AAA is in the list twice.
+    expect(csv('2016-09')).toBe('suffix,entry_last_changed,kind,kind_from\nAAA,,,\nQNF,,Q code,Ofcom letter\nSOS,,signal,Ofcom letter\nTFC,,operating abbreviation,our match with ITU-R M.1172\nZZY,,,\n');
+    expect(csv('2024-12')).toBe('suffix,entry_last_changed,kind,kind_from\nAAA,2016-07-29 17:19,,\nBBB,2020-12-10 09:10,,\nSOS,2016-07-29 17:19,signal,Ofcom letter\nTFC,2016-07-29 17:19,operating abbreviation,our match with ITU-R M.1172\n');
+  });
+
+  it('WithheldSuffixesPage_WhenBuilt_ListsEachListWithItsCountItsChangesItsOriginalAndItsFile', () => {
     const dir = scaffold();
     buildV1WithheldSuffixes(dir, made());
     const doc = served(dir);
@@ -67,13 +88,17 @@ describe('build-v1-withheld-suffixes - the page and its file', { tags: ['unit'] 
       cells: [...tr.children].map((c) => norm(c.textContent)),
       links: [...tr.querySelectorAll('a')].map((a) => a.getAttribute('href')),
     }));
-    // A row repeated in a list is one suffix. A list that no release page here
-    // covers leads to where its files are kept.
+    // A row repeated in a list is one suffix. A list with no release page here
+    // has its date as plain text; its original and its file are still linked.
+    const folder = path.dirname(WITHHELD_FILE);
     expect(rows).toEqual([
-      { cells: ['December 2024 on GitHub', '4', 'Added: BBB. Left out: QNF, ZZY.'], links: ['https://github.com/MysterAitch/amateur-callsigns-file-watch/tree/main/archive/foi/example-c'] },
-      { cells: ['12 August 2019', '5', 'None'], links: ['file-foi-example-b.html'] },
-      { cells: ['September 2016', '5', 'Earliest list we hold'], links: ['file-foi-example-a.html'] },
+      { cells: ['December 2024 4 suffixes. Added: BBB. Left out: QNF, ZZY.', 'Ofcom Archived copy', 'CSV'], links: [OFCOM, INTERNET_ARCHIVE, `${folder}/withheld-suffixes-2024-12.csv`] },
+      { cells: ['12 August 2019 5 suffixes. The same as the list before.', 'Archived copy', 'CSV'], links: ['file-foi-example-b.html', NATIONAL_ARCHIVES, `${folder}/withheld-suffixes-2019-08-12.csv`] },
+      { cells: ['September 2016 5 suffixes.', 'FOI request', 'CSV'], links: ['file-foi-example-a.html', REQUEST, `${folder}/withheld-suffixes-2016-09.csv`] },
     ]);
+    // Links alike to the eye are told apart by name.
+    const names = [...doc.querySelectorAll('.files-table a')].map((a) => a.getAttribute('aria-label') ?? a.textContent);
+    expect(new Set(names).size).toBe(names.length);
     expect([...doc.querySelectorAll('.file-get a')].map((a) => a.getAttribute('href'))).toEqual([WITHHELD_FILE]);
   });
 
@@ -102,7 +127,7 @@ describe('build-v1-withheld-suffixes - the page and its file', { tags: ['unit'] 
     const codes = letters.flatMap((a) => letters.map((b) => `Q${a}${b}`));
     const history = historyFromDisclosures([{ entry: 'example-a', vintage: '2016-09', sourceFile: 'a.csv', rows: codes.map((s) => row(s)) }]);
     const dir = scaffold();
-    buildV1WithheldSuffixes(dir, { history, known: new Map(codes.map((s) => [s, '2016-09'])), kinds: new Map(codes.map((s) => [s, 'itu-q-code'])) });
+    buildV1WithheldSuffixes(dir, { ...made(), history, known: new Map(codes.map((s) => [s, '2016-09'])), kinds: new Map(codes.map((s) => [s, 'itu-q-code'])) });
     const kinds = [...served(dir).querySelectorAll('.suffix-kind')];
     // A kind with nothing in it is left out.
     expect(kinds.map((s) => norm(s.querySelector('h3')?.textContent))).toEqual(['Q codes (676)']);
@@ -125,6 +150,13 @@ describe('build-v1-withheld-suffixes - the page and its file', { tags: ['unit'] 
     const redated = made();
     redated.known.set('AAA', '2015-01-01');
     expect(() => buildV1WithheldSuffixes(scaffold(), redated)).toThrow(/AAA/);
+    // Every list came from somewhere a reader can be sent.
+    const unsourced = made();
+    unsourced.originals.delete('example-b');
+    expect(() => buildV1WithheldSuffixes(scaffold(), unsourced)).toThrow(/example-b.*original/);
+    const unnamed = made();
+    unnamed.originals.set('example-b', [{ channel: 'a-new-place', href: OFCOM }]);
+    expect(() => buildV1WithheldSuffixes(scaffold(), unnamed)).toThrow(/a-new-place/);
     // Run before the release pages are written, every link would miss them.
     expect(() => buildV1WithheldSuffixes(scaffold(committedPage(), []), made())).toThrow(/release pages/);
   });
@@ -139,7 +171,15 @@ describe('build-v1-withheld-suffixes - the page and its file', { tags: ['unit'] 
     // Four lists that differ by three suffixes, counted by hand from the
     // files: 1,465 in each to 2019, then JIZ in, and QNF and ZFJ out.
     const doc = served(dir);
-    expect([...doc.querySelectorAll('.files-table tbody tr')].slice(-3).map((tr) => norm(tr.children[1]?.textContent))).toEqual(['1,465', '1,465', '1,465']);
+    expect([...doc.querySelectorAll('.files-table tbody .whose-day')].slice(-3).map((s) => norm(s.textContent))).toEqual(['1,465 suffixes. The same as the list before.', '1,465 suffixes. The same as the list before.', '1,465 suffixes.']);
+    // Where each was released, or a copy of it, as the archive records it.
+    expect([...doc.querySelectorAll('.files-table a[href^="https:"]')].map((a) => a.getAttribute('href'))).toEqual([
+      'https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/december/forbidden-amateur-radio-callsigns.csv?v=386925',
+      'https://web.archive.org/web/20241207084537id_/https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/december/forbidden-amateur-radio-callsigns.csv?v=386925',
+      'https://webarchive.nationalarchives.gov.uk/ukgwa/20211213223006id_/https://www.ofcom.org.uk/__data/assets/file/0026/165734/allocated-reserved-forbidden-call-sign.csv',
+      'https://www.whatdotheyknow.com/request/issued_and_available_uk_amateur',
+      'https://www.whatdotheyknow.com/request/list_of_all_amateur_radio_callsi',
+    ]);
     const text = norm(doc.querySelector('main')?.textContent);
     expect(text).toContain('Added: JIZ. Left out: QNF, ZFJ.');
     expect(text).toContain('Every suffix from QAA to QZZ.');

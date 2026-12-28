@@ -79,7 +79,7 @@ export function expectedFilePages(datasets: readonly FilePagesDataset[]): string
 }
 
 // Follow a file back to the one it was made from, until one made from nothing.
-function originalOf(name: string, files: ArchiveFiles, where: string): string {
+export function originalOf(name: string, files: ArchiveFiles, where: string): string {
   const seen: string[] = [];
   let current = name;
   for (;;) {
