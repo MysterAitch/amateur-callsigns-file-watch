@@ -451,6 +451,10 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
    cannot fail to display or arrive as a coloured picture. */
 .fileref-warn{display:inline-flex;align-items:flex-end;justify-content:center;width:1.25em;height:1.1em;padding-bottom:.06em;
   font-size:12px;font-weight:700;line-height:1;color:var(--bg);background:var(--ink);clip-path:polygon(50% 0,100% 100%,0 100%)}
+/* The same mark beside a heading that is no callsign. */
+.cs-warn{font-size:.5em;vertical-align:.25em}
+/* On what is known of a callsign only by reading a date as it. */
+.inferred{display:inline-block;padding:0 .5em;border:1px dashed var(--ink-2);border-radius:3px;font-size:13px;line-height:1.5;color:var(--ink-2)}
 /* On a phone the title is cut shorter, so the "?" stays on the tag's line; in
    the files table, whose column is narrower still, the tag is kind and date. */
 @media(max-width:560px){.fileref-title{max-width:11ch}.listing-table .fileref-title{display:none}}

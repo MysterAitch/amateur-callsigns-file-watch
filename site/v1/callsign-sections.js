@@ -57,6 +57,7 @@ const link = (href, label, cls = null) => {
  * @property {number} nrows    how many rows in that dataset assert the line
  * @property {string} [key]    the raw archive dataset key (issue #954): secondary detail carried in a tooltip, never the primary label
  * @property {import('./file-ref.js').FileRef | null} [ref]  the file as a reference shows it, where it has a page on this site (see file-ref.js); `href` is never linked
+ * @property {string} [inferred]  the date this file gives in the callsign's place, where it does
  */
 
 /**
@@ -98,6 +99,7 @@ const link = (href, label, cls = null) => {
  * @property {string} [title]  the publication that recorded the sighting, carried
  *                            so each pip's tooltip can name it (issue #921, A2)
  * @property {import('./file-ref.js').FileRef | null} [ref]  the file as a reference shows it, where it has a page on this site
+ * @property {string} [inferred]  the date this file gives in the callsign's place, where it does
  */
 
 /**
@@ -136,6 +138,7 @@ const link = (href, label, cls = null) => {
  * @property {FileListing | null} [files]  which held files list the callsign
  * @property {string | null} [filesProblem]  why that listing could not be built, when it could not
  * @property {NotedThing[]} [noted]  what was noted about the record when its rows were read, in the order recorded, less what is said on the parts (notesOnParts)
+ * @property {DamagedEntry | null} [damaged]  where the entry is no callsign but what a spreadsheet left in place of one
  * @property {string[]} [answerCaveats]  what was noted that changes how the answer reads, said beside it
  * @property {string | null} [seriesNote]  that the table of prefixes does not list this callsign's series, where that was noted
  * @property {FormNote[]} [formNotes]  what kind of thing this is, where the page can tell: on a miss, from the typed text; on a held record, for a visitor's callsign, a GB one, or one with the form of a contest callsign
@@ -661,14 +664,40 @@ function writtenDifferently(forms, flags, key) {
   const listed = shown.length < 3 ? shown.join(' or ') : `${shown.slice(0, -1).join(', ')}, or ${shown[shown.length - 1]}`;
   /** @type {Record<string, { label: string, text: string }>} */
   const words = c.writing;
-  // A key that is the date's own digits was joined to no callsign.
-  const inFull = /^\d{8}$/.test(key);
-  const odd = (flags ?? []).map((id) => {
-    const token = id === 'excel-date-shape' && inFull ? 'date-in-full' : id;
-    const note = Object.hasOwn(words, token) ? words[token] : { label: id, text: '' };
+  const odd = (flags ?? []).filter((id) => !saidUnderHeading(id, key)).map((id) => {
+    const note = Object.hasOwn(words, id) ? words[id] : { label: id, text: '' };
     return { id, label: note.label, text: fillTemplate(note.text, { key }) };
   });
   return [{ id: 'written-differently', label: c.writtenLabel, text: fillTemplate(c.written, { forms: listed, key }) }, ...odd];
+}
+
+// Whether a flag of the written form makes the whole entry no callsign, which
+// is said under the heading and not among the notes. A date is that only under
+// its own digits: the same flag on 20APR says some files give it as a date.
+/** @param {string} id @param {string} key */
+function saidUnderHeading(id, key) {
+  return id === 'spreadsheet-error-token' || (id === 'excel-date-shape' && /^\d{8}$/.test(key));
+}
+
+/**
+ * An entry a spreadsheet put where a callsign should be.
+ * @typedef {object} DamagedEntry
+ * @property {string} what             what the entry is
+ * @property {string | null} joinedTo  the callsign it was, where that is known
+ * @property {string} reason           why no callsign is named, where none is and the data says
+ */
+
+/** @param {string} key @param {import('../callsign.js').CallsignRecord} record @returns {DamagedEntry | null} */
+function damagedEntry(key, record) {
+  const flags = (record.w ?? []).filter((id) => saidUnderHeading(id, key));
+  if (flags.length === 0) return null;
+  const c = V1_COPY.callsign.damaged;
+  const forms = (record.v ?? []).map((form) => `“${displayable(form)}”`).join(' or ');
+  return {
+    what: flags.includes('excel-date-shape') ? c.date : fillTemplate(c.errorCode, { forms }),
+    joinedTo: record.j ?? null,
+    reason: record.n ?? '',
+  };
 }
 
 /**
@@ -925,11 +954,28 @@ export function buildCallsignModel(deps) {
   /** @type {DialSighting[]} */
   const sightings = [];
   const h = record.h ?? '';
+  // The files that give a date in this callsign's place, and that date. The
+  // event data names a release and not which of its sheets gave a date, so a
+  // release counts as inferred only where every sheet listing the callsign is.
+  const inferred = new Map(record.i ?? []);
+  /** @type {Map<string, string>} */
+  const inferredByPage = new Map();
+  /** @type {Set<string>} */
+  const givenAsItself = new Set();
+  for (let i = 0; i < h.length; i += 1) {
+    if (h[i] === '.' || manifest.datasets[i] === undefined) continue;
+    const ref = fileRefOf(manifest.datasets[i]);
+    const form = inferred.get(i);
+    if (ref === null) continue;
+    if (form === undefined) givenAsItself.add(ref.page);
+    else inferredByPage.set(ref.page, form);
+  }
+  for (const page of givenAsItself) inferredByPage.delete(page);
   for (let i = 0; i < h.length; i += 1) {
     if (h[i] === '.') continue;
     const dataset = manifest.datasets[i];
     if (dataset === undefined || dataset.vintage == null) continue;
-    sightings.push({ vintage: dataset.vintage, title: dataset.title, ref: fileRefOf(dataset) });
+    sightings.push({ vintage: dataset.vintage, title: dataset.title, ref: fileRefOf(dataset), inferred: inferred.get(i) });
   }
 
   // Event axis, findings, bookkeeping and cross-vintage disagreements, from the
@@ -948,7 +994,10 @@ export function buildCallsignModel(deps) {
   // data's own words never name a page).
   const refOfEventFile = fileRefFinder(manifest.datasets);
   /** @param {{ dataset: import('../callsign-events.js').EventDataset, nrows: number }[]} assertedBy @returns {AssertedBy[]} */
-  const mapAssertedBy = (assertedBy) => assertedBy.map((a) => ({ title: friendlyTitle(a.dataset), href: a.dataset.href, vintage: a.dataset.vintage, nrows: a.nrows, key: a.dataset.key, ref: refOfEventFile(a.dataset) }));
+  const mapAssertedBy = (assertedBy) => assertedBy.map((a) => {
+    const ref = refOfEventFile(a.dataset);
+    return { title: friendlyTitle(a.dataset), href: a.dataset.href, vintage: a.dataset.vintage, nrows: a.nrows, key: a.dataset.key, ref, inferred: ref === null ? undefined : inferredByPage.get(ref.page) };
+  });
   /** @type {DialEvent[]} */
   let events = [];
   /** @type {DialFinding[]} */
@@ -1031,12 +1080,12 @@ export function buildCallsignModel(deps) {
   /** @type {string | null} */
   let filesProblem = null;
   try {
-    files = fileListing(h, manifest);
+    files = fileListing(h, manifest, inferred);
   } catch (err) {
     filesProblem = err instanceof Error ? err.message : String(err);
   }
 
-  return { key, cleaned: res.cleaned, found: true, viaRendering, formNotes: [...visitorNotesFor(record, deps.prefixHolder ?? null), ...heldKindNotesFor(key, manifest, deps.callsignParts)], latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem, noted: [...writtenDifferently(record.v, record.w, key), ...notedThings(onParts.rest, deps.flagNotes, deps.segmentsText)], seriesNote: onParts.seriesNote, answerCaveats, typedLetter, contestLicensee: contestLicenseeDatesFor(ownParts, manifest, deps.callsignParts), contestCopies: isContestShape(ownParts) ? 0 : manifest.contestCallsigns?.history?.tables.length ?? 0 };
+  return { key, cleaned: res.cleaned, found: true, viaRendering, formNotes: [...visitorNotesFor(record, deps.prefixHolder ?? null), ...heldKindNotesFor(key, manifest, deps.callsignParts)], latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem, noted: [...writtenDifferently(record.v, record.w, key), ...notedThings(onParts.rest, deps.flagNotes, deps.segmentsText)], seriesNote: onParts.seriesNote, damaged: damagedEntry(key, record), answerCaveats, typedLetter, contestLicensee: contestLicenseeDatesFor(ownParts, manifest, deps.callsignParts), contestCopies: isContestShape(ownParts) ? 0 : manifest.contestCallsigns?.history?.tables.length ?? 0 };
 }
 
 /**
@@ -1055,7 +1104,7 @@ export function buildCallsignModel(deps) {
  * @property {number} listed  files that list the callsign
  * @property {string | null} earliest  the date of the earliest file held
  * @property {FileRun[]} runs
- * @property {{ vintage: string | null, title: string, marker: string, ref?: import('./file-ref.js').FileRef | null }[]} files every file that lists the callsign, oldest first
+ * @property {{ vintage: string | null, title: string, marker: string, ref?: import('./file-ref.js').FileRef | null, inferred?: string }[]} files every file that lists the callsign, oldest first
  * @property {Record<string, string>} statuses  the manifest's name for each status letter
  */
 
@@ -1075,9 +1124,10 @@ export function buildCallsignModel(deps) {
 /**
  * @param {string} h  the record's history string, one character per held file
  * @param {ShardManifest} manifest
+ * @param {ReadonlyMap<number, string>} [inferred]  the files that give a date in the callsign's place, by position, and that date
  * @returns {FileListing}
  */
-export function fileListing(h, manifest) {
+export function fileListing(h, manifest, inferred = new Map()) {
   const datasets = manifest.datasets;
   if (h.length !== datasets.length) throw new Error(`the record speaks of ${h.length} files and the list of files held has ${datasets.length}`);
   /** @type {FileRun[]} */
@@ -1088,7 +1138,7 @@ export function fileListing(h, manifest) {
   for (let i = first; first !== -1 && i < h.length; i += 1) {
     const marker = h[i];
     const dataset = datasets[i];
-    if (marker !== '.') files.push({ vintage: dataset.vintage, title: dataset.title, marker, ref: fileRefOf(dataset) });
+    if (marker !== '.') files.push({ vintage: dataset.vintage, title: dataset.title, marker, ref: fileRefOf(dataset), inferred: inferred.get(i) });
     else if (!dataset.classes.includes('register-snapshot')) continue;
     const run = runs[runs.length - 1];
     if (run !== undefined && run.marker === marker) {
@@ -1866,7 +1916,10 @@ function mountFastAnswer(host, model) {
   // A miss is headed by what was looked up (or, with nothing left to look up,
   // by the input made displayable); a found record by the record's own key.
   const heading = !model.found && model.input != null ? lookupLabel(model.input) : boundedQuery(displayable(model.key)).text;
-  head.appendChild(el('h1', null, heading));
+  const h1 = el('h1', null, heading);
+  const damaged = model.damaged ?? null;
+  if (damaged !== null) h1.append(' ', el('span', { class: 'fileref-warn cs-warn', role: 'img', 'aria-label': V1_COPY.callsign.damaged.mark }, '!'));
+  head.appendChild(h1);
   const inputNote = model.input != null ? lookupInputNote(model.input) : null;
   if (!model.found) {
     const listing = model.contestListing ?? null;
@@ -1896,8 +1949,14 @@ function mountFastAnswer(host, model) {
   if (model.currency.statusFromNewest && hasStatus) answer.setAttribute('data-current', '');
   head.appendChild(answer);
   const caveats = answerCaveatLines(model);
-  if (caveats.length > 0) {
+  if (caveats.length > 0 || damaged !== null) {
     const box = el('div', { class: 'callout cs-caveats' });
+    if (damaged !== null) {
+      const p = el('p', { class: 'cs-answer-caveat cs-damaged' }, damaged.what);
+      if (damaged.joinedTo !== null) p.append(...fillTemplateNodes(c.damaged.joined, { callsign: link(`callsign.html?c=${encodeURIComponent(damaged.joinedTo)}`, damaged.joinedTo, 'cs') }));
+      else p.append(c.damaged.unknown, damaged.reason === '' ? '' : ` ${damaged.reason}`);
+      box.appendChild(p);
+    }
     for (const caveat of caveats) box.appendChild(el('p', { class: 'cs-answer-caveat' }, caveat));
     head.appendChild(box);
   }
@@ -2341,10 +2400,17 @@ function assertedByFold(assertedBy, summary) {
     if (a.key != null && a.key !== '') li.setAttribute('title', a.key);
     li.append(fileRefNode(citedPublication(a), a.ref));
     if (a.nrows > 1) li.append(`, ${a.nrows} rows`);
+    if (a.inferred !== undefined) li.append(' ', inferredMark(a.inferred));
     ul.appendChild(li);
   }
   details.appendChild(ul);
   return details;
+}
+
+// The mark on what is known of a callsign only by reading a date as it.
+/** @param {string} form @returns {HTMLElement} */
+function inferredMark(form) {
+  return el('span', { class: 'inferred' }, fillTemplate(V1_COPY.callsign.inferred, { form }));
 }
 
 // The files that give a date: their count, with the list one click away. A
@@ -2387,7 +2453,7 @@ function fileDateEntries(sightings) {
     day,
     what,
     seen: true,
-    assertedBy: sorted.filter((s) => s.vintage === day && s.title !== undefined && s.title !== '').map((s) => ({ title: s.title ?? '', href: '', vintage: s.vintage, nrows: 1, ref: s.ref ?? null })),
+    assertedBy: sorted.filter((s) => s.vintage === day && s.title !== undefined && s.title !== '').map((s) => ({ title: s.title ?? '', href: '', vintage: s.vintage, nrows: 1, ref: s.ref ?? null, inferred: s.inferred })),
   });
   if (first === last) return [entry(first, sorted.length === 1 ? c.seenOnly : c.seenBoth)];
   return [entry(first, c.seenEarliest), entry(last, c.seenNewest)];
@@ -2500,6 +2566,10 @@ function datesLine(entries, covered = []) {
         item.append(' ');
         item.appendChild(link(`#${DISAGREEMENT_ANCHOR_ID}`, V1_COPY.callsign.dial.disputeLink, 'dispute-link'));
       }
+      // Said on the entry itself where no file behind it gives the callsign:
+      // the list of files, which marks each, is closed until asked for.
+      const [form] = entry.assertedBy.map((a) => a.inferred);
+      if (form !== undefined && entry.assertedBy.every((a) => a.inferred !== undefined)) item.append(' ', inferredMark(form));
       item.appendChild(filesOfDate(entry.assertedBy, entry.seen === true));
       list.appendChild(item);
     }
@@ -2736,6 +2806,7 @@ function mountFileListing(host, model) {
     li.append(...(f.ref === null
       ? fillTemplateNodes(c.fileLine, { date: f.vintage === null ? c.undated : dayInWords(f.vintage), title: f.title, says: says(f.marker) })
       : fillTemplateNodes(c.fileLineRef, { title: fileRefNode(f.title, f.ref), says: says(f.marker) })));
+    if (f.inferred !== undefined) li.append(' ', inferredMark(f.inferred));
     ul.appendChild(li);
   }
   all.appendChild(ul);

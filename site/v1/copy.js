@@ -204,6 +204,7 @@ export const V1_COPY = {
     next: 'Next: {label}',
     entryHeading: 'What this release records for {callsign}',
     entryLine: '{title}: {says}',
+    entryInferred: 'We read a date in its place, “{form}”, and take it as this callsign.',
     entryReading: 'This is how this site reads the release. It is not a line copied from a file.',
     entryBack: 'Everything held for {callsign}',
     entryUnchecked: 'What this release records for {callsign} could not be checked.',
@@ -489,15 +490,24 @@ export const V1_COPY = {
       // this page speaks for every file, and some files may be unaffected.
       writing: {
         'encoding-failure': { label: 'A character we could not read', text: 'At least one file has a character here that we could not read. We show it as \uFFFD.' },
-        'excel-date-shape': { label: 'A date where a callsign should be', text: 'At least one file has a date here. A spreadsheet can turn a callsign that ends in the letters of a month into a date. We count that row as {key}.' },
-        // A date cell: its year is the spreadsheet's, so no callsign is named.
-        'date-in-full': { label: 'A date where a callsign should be', text: 'At least one file has a date here, and shows only its day and month. We write it in full. A spreadsheet can turn a callsign that ends in the letters of a month into a date. We do not say which callsign it was.' },
+        'excel-date-shape': { label: 'A date where a callsign should be', text: 'At least one file has a date here. A spreadsheet can turn a callsign that ends in the letters of a month into a date. We read it as {key}, and say so beside the file.' },
         'hash-in-register': { label: 'A “#” after the slash', text: 'At least one file has a “#” just after the slash. We read it as a gap to be filled in, not as part of the callsign, and leave it out.' },
         lowercase: { label: 'Lower-case letters', text: 'At least one file has lower-case letters here. We read them as capitals.' },
-        'spreadsheet-error-token': { label: 'A spreadsheet error code', text: 'At least one file has a spreadsheet error code, such as #REF!, where a callsign should be.' },
         whitespace: { label: 'A space or unseen character', text: 'At least one file has a space, or a character that cannot be seen, in this entry. We leave it out.' },
       },
     },
+    // An entry a spreadsheet put where a callsign should be: said under the
+    // heading, which carries the warning mark. The table of which callsign
+    // each was, and why, is reference-data/spreadsheet-cells.csv.
+    damaged: {
+      mark: 'Not a callsign',
+      date: 'This is a date, not a callsign. A spreadsheet can turn a callsign that ends in the letters of a month into a date. The file shows only the day and month, and we write the date in full.',
+      errorCode: 'This is not a callsign. At least one file has {forms} here, which a spreadsheet shows when a formula breaks.',
+      joined: ' We read it as {callsign}, whose page counts this entry too, with any dates it gives.',
+      unknown: ' We do not know which callsign was here.',
+    },
+    // Beside a file that gives a date where this page says a callsign.
+    inferred: 'inferred from “{form}”',
     // What kind of thing the typed text is, where the page can tell and no
     // record is held. Each is one sentence and a link to where the site says
     // more, with its sources: the facts live on that page, not here.

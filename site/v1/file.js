@@ -56,23 +56,23 @@ async function entrySection(callsign, pageName, shared) {
   try {
     const manifest = /** @type {{ datasets: Parameters<typeof entriesFor>[1], shards: string[], legend: { statuses: Record<string, string> } }} */ (await fetchDataJson('datasets.json'));
     const shardNames = new Set(manifest.shards);
-    /** @param {string} key @returns {Promise<string | null>} the history held under exactly this key */
-    const historyOf = async (key) => {
-      const shard = /** @type {{ callsigns: Record<string, { h: string }> }} */ (await fetchDataJson(`${shared.sharedCallsign.shardNameFor(key, shardNames)}.json`));
-      return Object.hasOwn(shard.callsigns, key) ? shard.callsigns[key].h : null;
+    /** @param {string} key @returns {Promise<{ h: string, i?: [number, string][] } | null>} the record held under exactly this key */
+    const recordOf = async (key) => {
+      const shard = /** @type {{ callsigns: Record<string, { h: string, i?: [number, string][] }> }} */ (await fetchDataJson(`${shared.sharedCallsign.shardNameFor(key, shardNames)}.json`));
+      return Object.hasOwn(shard.callsigns, key) ? shard.callsigns[key] : null;
     };
     // As a lookup does: the form given, and failing that the callsign it is
     // a regional form of (MW7TEE is M7TEE). The block names the one found.
     let found = callsign;
-    let history = await historyOf(callsign);
-    if (history === null) {
+    let record = await recordOf(callsign);
+    if (record === null) {
       const core = shared.sharedQuery.canonicalCallsign(callsign);
       if (core !== null && core !== callsign) {
-        const coreHistory = await historyOf(core);
-        if (coreHistory !== null) { found = core; history = coreHistory; }
+        const coreRecord = await recordOf(core);
+        if (coreRecord !== null) { found = core; record = coreRecord; }
       }
     }
-    return { section: renderEntry(found, entriesFor(pageName, manifest.datasets, history), manifest.legend.statuses), named: found };
+    return { section: renderEntry(found, entriesFor(pageName, manifest.datasets, record === null ? null : record.h, record?.i), manifest.legend.statuses), named: found };
   } catch {
     // Data that cannot be fetched or is not the expected shape: say that it
     // could not be checked, and never that the callsign is not listed.

@@ -6,7 +6,9 @@ import { foldEventTimeProjection, type EventTimeProjection } from './event-time-
 import { buildCallsignEventShards, type EventShardBuildSummary } from './build-callsign-event-shards.ts';
 import { computeOnThisDayEntries, type OnThisDayEntry } from './build-on-this-day.ts';
 import { computeTimeline, timelineJson, type Timeline } from './build-timeline.ts';
-import { foldSubjectEvents, foldSubjectUniverse } from './state-at-t.ts';
+import { foldSubjectEvents, foldSubjectUniverse, type SubjectEventRow } from './state-at-t.ts';
+import { cleanedCallsign } from '../sources/ofcom-amateur/components.ts';
+import { spreadsheetCellRows } from '../sources/ofcom-amateur/spreadsheet-cells.ts';
 import { shardNameFor } from './build-callsign-shards.ts';
 import { acquireClaimsSource, type ClaimsSourceHandle } from './event-time-coherency.ts';
 import { duckDbAvailable } from '../v2/report-fold.ts';
@@ -18,7 +20,9 @@ import { assertNonEmpty } from '../testing/non-vacuity.ts';
 // emitEventDateClaims, the S1 emit path run at site-build time) must yield
 // exactly the evidence rows the ledger fold (foldSubjectEvents) yields for the
 // same subjects — the site surfaces and the committed state-at-t report must
-// never disagree about what the corpus asserts. Exemplars are issue #800's
+// never disagree about what the corpus asserts. The one allowed difference is
+// whose rows they are, where a spreadsheet made a date of a callsign: the
+// ledger keeps the date, and the projection the callsign. Exemplars are issue #800's
 // recorded ground truth (G3ATI mechanism A, G3SDS mechanism B) plus the
 // reservation exemplar GB0SNB. Test names follow Subject_Scenario_Outcome.
 
@@ -185,10 +189,43 @@ describe('event-time surfaces over the real corpus (issue #726)', { tags: ['data
       }
     }, 600_000);
 
-    it('ProjectionSubjectCount_MatchesTheLedgerSubjectUniverse', () => {
+    // The dates a spreadsheet made of callsigns: each callsign the reviewed
+    // table names, with the dates' own keys in the ledger.
+    const dateKeysByCallsign = (): Map<string, Set<string>> => {
+      const keys = new Map<string, Set<string>>();
+      for (const { asRead, callsign } of spreadsheetCellRows()) {
+        if (callsign === '') continue;
+        const own = keys.get(callsign) ?? new Set<string>();
+        keys.set(callsign, own.add(cleanedCallsign(asRead)));
+      }
+      return keys;
+    };
+
+    it('Projection_ForCallsignsASpreadsheetMadeDates_HoldsTheLedgerRowsOfBothAndLosesNone', () => {
+      // One row per file and date. Where a file has both, their counts add up.
+      const tally = (rows: readonly SubjectEventRow[]): Record<string, number> => {
+        const counts: Record<string, number> = {};
+        for (const { kind, lane, dataset, vintage, day, nrows } of rows) {
+          const key = [kind, lane, dataset, vintage, day].join(' ');
+          counts[key] = (counts[key] ?? 0) + Number(nrows);
+        }
+        return counts;
+      };
+      const joined = assertNonEmpty([...dateKeysByCallsign()], 'callsigns a spreadsheet made dates');
+      for (const [callsign, dateKeys] of joined) {
+        const ledgerRows = [callsign, ...dateKeys].flatMap(key => foldSubjectEvents(handle.source, key));
+        expect(tally(projection.rows.get(callsign) ?? []), callsign).toEqual(tally(ledgerRows));
+        for (const key of dateKeys) expect(projection.rows.has(key), key).toBe(false);
+      }
+    }, 600_000);
+
+    it('ProjectionSubjectCount_MatchesTheLedgerSubjectUniverse_LessTheDatesJoinedToACallsign', () => {
       const universe = foldSubjectUniverse(handle.source);
-      expect(projection.rows.size).toBe(universe.eventSubjects);
-      expect(summary.subjects).toBe(universe.eventSubjects);
+      const dateKeys = new Set([...dateKeysByCallsign().values()].flatMap(keys => [...keys]));
+      const datedInTheLedger = [...dateKeys].filter(key => foldSubjectEvents(handle.source, key).length > 0);
+      assertNonEmpty(datedInTheLedger, 'joined dates the ledger holds as subjects');
+      expect(projection.rows.size).toBe(universe.eventSubjects - datedInTheLedger.length);
+      expect(summary.subjects).toBe(projection.rows.size);
     }, 600_000);
   });
 });

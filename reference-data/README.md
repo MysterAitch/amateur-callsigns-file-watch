@@ -205,6 +205,36 @@ occasions with no row. GR2HQ, held with a date in 2016, has none: the RSGB
 news item *Support GR2HQ in IARU contest* (8 July 2016) describes it as the
 UK's headquarters station in one contest, and names no wider use of `R`.
 
+### `spreadsheet-cells.csv` — which callsign a damaged entry was
+
+A spreadsheet can store `20APR` as a date, and a broken formula leaves an
+error code such as `#REF!`. The files are kept as given to us, and this table
+changes nothing read from them: the ledger, the databases, and the reports
+still have the date. The callsign lookup uses it to count such a row for the
+callsign it was, and so do the timeline and on-this-day pages, which share the
+lookup's dates. What the file has keeps its own page there, marked as no
+callsign and linked to the callsign.
+
+One row per value per file: `entry` and `file` name the file, `as_read` is the
+value in our normalised copy (a workbook shows only the day and month of a
+date), and `callsign` is what it was. `basis` says how that is known, and a
+test holds each row to it:
+
+- `suffix-column`: the same row has a `suffix` column, which gives the letters.
+- `same-row-elsewhere`: the open data named in `compared_with` lists the
+  callsign with the same status, last changed on the same day.
+- `not-joined`: no callsign is named, and `reason` says why. The lookup page
+  shows the reason.
+
+It is a reviewed table and not a rule, because the day and month do not always
+name the right callsign. `2020-02-20` in the October 2020 list of reserved
+callsigns spells `20FEB`, but its row matches the one other files give for
+`21FEB`. A damaged entry with no row here stops the build.
+
+The text form, `20-Apr`, has no rows: removing the hyphen, as the lookup does
+with every entry, already gives `20APR`. A row for each would hold up every
+monthly file until about fifteen were typed in.
+
 ### `temporary-suffixes.csv` — suffixes that could be added for a time
 
 Suffixes that could be added after a slash for a set period, such as

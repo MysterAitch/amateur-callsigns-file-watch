@@ -790,19 +790,79 @@ describe('Callsign page: structure and wording', { tags: ['ui'] }, () => {
 describe('A callsign the files write in another way', { tags: ['ui'] }, () => {
   const items = (root: HTMLElement) => [...root.querySelectorAll('[data-section="noted"] .noted-item')].map((item) => [...item.children].map((part) => part.textContent));
 
-  it('CallsignPage_ForAnEntryTheFileHoldsAsADate_ShowsTheDateAndThatItWasNoted', () => {
-    const record: CallsignRecord = { h: 'O..', l: { d: 0, s: ['O'] }, a: { ps: 'unparseable' }, v: ['2023-04-20'], w: ['excel-date-shape'] };
-    expect(items(render(record, ARCHIVE, '2023-04-20'))).toEqual([
-      ['Written differently in the Ofcom files', 'We read “2023-04-20” in at least one file, where this page says 20230420.'],
-      ['A date where a callsign should be', 'At least one file has a date here, and shows only its day and month. We write it in full. A spreadsheet can turn a callsign that ends in the letters of a month into a date. We do not say which callsign it was.'],
+  const DATE_ENTRY: CallsignRecord = { h: 'O..', l: { d: 0, s: ['O'] }, a: { ps: 'unparseable' }, v: ['2023-04-20'], w: ['excel-date-shape'] };
+  const warnings = (root: HTMLElement) => [...root.querySelectorAll('h1 [role="img"]')].map((mark) => mark.getAttribute('aria-label'));
+  const said = (root: HTMLElement) => root.querySelector('.cs-damaged')?.textContent;
+
+  it('CallsignPage_ForADateWhoseCallsignIsKnown_WarnsInTheHeadingAndLinksToTheCallsign', () => {
+    const root = render({ ...DATE_ENTRY, j: '20APR' }, ARCHIVE, '2023-04-20');
+    expect(warnings(root)).toEqual(['Not a callsign']);
+    expect(said(root)).toBe('This is a date, not a callsign. A spreadsheet can turn a callsign that ends in the letters of a month into a date. The file shows only the day and month, and we write the date in full. We read it as 20APR, whose page counts this entry too, with any dates it gives.');
+    expect(root.querySelector('.cs-damaged a')?.getAttribute('href')).toBe('callsign.html?c=20APR');
+    // The file's own entry is still there to see.
+    expect(items(root)).toEqual([['Written differently in the Ofcom files', 'We read “2023-04-20” in at least one file, where this page says 20230420.']]);
+    expect(root.querySelector('[data-section="file-listing"], .cs-files')?.textContent).toContain('Allocated');
+  });
+
+  it('CallsignPage_ForADateThatCouldBeTwoCallsigns_SaysWhyNoneIsNamed', () => {
+    const root = render({ ...DATE_ENTRY, n: 'Two callsigns fit.' }, ARCHIVE, '2023-04-20');
+    expect(warnings(root)).toEqual(['Not a callsign']);
+    expect(said(root)).toMatch(/We do not know which callsign was here\. Two callsigns fit\.$/);
+    expect(root.querySelector('.cs-damaged a')).toBeNull();
+  });
+
+  it('CallsignPage_ForASpreadsheetErrorCode_WarnsAndShowsTheCodeTheFileHas', () => {
+    const root = render({ h: 'O..', l: { d: 0, s: ['O'] }, a: { ps: 'unparseable' }, v: ['#REF!'], w: ['spreadsheet-error-token'], n: 'Nothing is left of the callsign.' }, ARCHIVE, 'REF');
+    expect(warnings(root)).toEqual(['Not a callsign']);
+    expect(said(root)).toBe('This is not a callsign. At least one file has “#REF!” here, which a spreadsheet shows when a formula breaks. We do not know which callsign was here. Nothing is left of the callsign.');
+  });
+
+  it('CallsignPage_ForAnOrdinaryCallsignOrOneSomeFilesGiveAsADate_HasNoWarning', () => {
+    for (const record of [CURRENT_RECORD(), { ...CURRENT_RECORD(), v: ['20-Apr'], w: ['excel-date-shape'] }]) {
+      const root = render(record, ARCHIVE, '20APR');
+      expect(warnings(root)).toEqual([]);
+      expect(said(root)).toBeUndefined();
+    }
+  });
+
+  it('CallsignPage_WhereSomeFilesGiveTheCallsignAsADate_MarksThoseFilesAsInferredAndNoOthers', () => {
+    const root = render({ ...CURRENT_RECORD(), h: 'OO.', v: ['20-Apr'], w: ['excel-date-shape'], i: [[0, '20-Apr']] }, ARCHIVE, '20APR');
+    const lines = [...root.querySelectorAll('.files-all li')].map((li) => li.textContent);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/Allocated\. inferred from “20-Apr”$/);
+    expect(lines[1]).not.toContain('inferred');
+    // On the dates, the entry says so without its list of files being opened.
+    const marked = [...root.querySelectorAll('.dates-event')].map((event) => [...event.children].some((part) => part.classList.contains('inferred')));
+    expect(marked).toEqual([true, false]);
+  });
+
+  it('CallsignPage_ForADateGivenByAReleaseOfSeveralSheets_IsMarkedInferredOnlyWhereEverySheetListingItIs', () => {
+    // The event data names a release and not its sheet, so where one sheet
+    // gives the callsign itself, which one gave the date is not known.
+    const sheet = (i: number, entry: string): ShardDataset => ({ ...dataset(i, '2024-10-01', ['register-snapshot']), lane: 'foi', entry, file: `normalised--sheet-${i}.csv` });
+    const manifest = manifestOf([sheet(0, 'mixed'), sheet(1, 'mixed'), sheet(2, 'all-dates'), sheet(3, 'all-dates')]);
+    const eventMeta: Parameters<typeof buildCallsignModel>[0]['eventMeta'] = {
+      schemaVersion: 1, asAt: '2024-10-01', counts: { datasets: 2, subjects: 1, shards: 1, unkeyableEventClaims: 0 },
+      datasets: ['mixed', 'all-dates'].map((key) => ({ lane: 'foi', key, vintage: '2024-10-01', title: key, href: '' })),
+      kinds: [{ id: 'licence-issued', label: 'licence issued', contribution: 'licensing' }],
+      rules: [], caveats: [], episodes: [], shards: [],
+    };
+    // Sheet 3 does not list the callsign, which takes nothing from sheet 2.
+    const record: CallsignRecord = { ...CURRENT_RECORD(), h: 'OOO.', l: { d: 2, s: ['O'] }, v: ['20-Apr'], w: ['excel-date-shape'], i: [[0, '20-Apr'], [2, '20-Apr']] };
+    const model = buildCallsignModel({
+      res: { key: '20APR', record, cleaned: '20APR', typed: '20APR', input: describeLookupInput('20APR', cleanCallsign) },
+      manifest, eventRecord: { e: [[0, '2016-08-17', [[0, 1]]], [0, '2016-08-18', [[1, 1]]]], f: [] }, eventMeta,
+      latestSummary, seenSummary, anatomyFigureParts, twinConflict, stripModel, newestRegister: null,
+    });
+    expect(model.dial.events.map((event) => [event.day, event.assertedBy.map((by) => by.inferred)])).toEqual([
+      ['2016-08-17', [undefined]],
+      ['2016-08-18', ['20-Apr']],
     ]);
   });
 
   it('CallsignPage_ForACallsignSomeFilesWriteAsADayAndMonth_SaysTheRowIsCountedAsThatCallsign', () => {
-    // Unlike a date in full, 20-Apr tidies to a callsign, and the page's
-    // status and dates include that row: it must not say the date is left be.
     const record: CallsignRecord = { ...CURRENT_RECORD(), v: ['20-Apr'], w: ['excel-date-shape'] };
-    expect(items(render(record, ARCHIVE, '20APR'))[1]?.[1]).toBe('At least one file has a date here. A spreadsheet can turn a callsign that ends in the letters of a month into a date. We count that row as 20APR.');
+    expect(items(render(record, ARCHIVE, '20APR'))[1]?.[1]).toBe('At least one file has a date here. A spreadsheet can turn a callsign that ends in the letters of a month into a date. We read it as 20APR, and say so beside the file.');
   });
 
   it('CallsignPage_ForEveryOtherOddityOfWriting_SaysWhatWasReadAndNeverThatTheFileHoldsOurOwnReplacementCharacter', () => {
@@ -811,7 +871,6 @@ describe('A callsign the files write in another way', { tags: ['ui'] }, () => {
     expect(said('m7tee', 'lowercase')).toEqual(['Lower-case letters', 'At least one file has lower-case letters here. We read them as capitals.']);
     expect(said('M7 TEE', 'whitespace')).toEqual(['A space or unseen character', 'At least one file has a space, or a character that cannot be seen, in this entry. We leave it out.']);
     expect(said('M/#M7TEE', 'hash-in-register')?.[1]).toBe('At least one file has a “#” just after the slash. We read it as a gap to be filled in, not as part of the callsign, and leave it out.');
-    expect(said('#REF!', 'spreadsheet-error-token')?.[1]).toBe('At least one file has a spreadsheet error code, such as #REF!, where a callsign should be.');
     // One with no wording yet is shown by its token, never dropped.
     expect(said('M7TEE?', 'a-flag-added-later')).toEqual(['a-flag-added-later', '']);
   });
