@@ -343,7 +343,7 @@ describe('v1 timeline — scrubber readout', { tags: ['ui'] }, () => {
 
 describe('v1 timeline — readout content', { tags: ['unit'] }, () => {
   it('Readout_WhenAYearAssertsNoNewEvent_SaysTheFiguresCarryForward', () => {
-    expect(norm(readoutHost(makeData(), 2).textContent)).toContain('No file held here gives a licence or reservation date in 2020.');
+    expect(norm(readoutHost(makeData(), 2).textContent)).toContain('No Ofcom file we hold gives a licence or reservation date in 2020.');
   });
 
   it('Readout_ForABucket_NamesItsCaveatsEachLinkedToItsOwnNoteNeverBare', () => {
@@ -888,7 +888,7 @@ describe('v1 timeline - the charts as drawn', { tags: ['ui'] }, () => {
     const totals = texts(serveStatic(makeChartData()), 'figure.hx-chart .hx-total');
     expect(totals).toHaveLength(3);
     // 61 years of five cancellations; eleven of ten reservations, then 4, 6, and 1.
-    expect(totals.slice(1)).toEqual(['305 dated events in the files held here', '121 dated events in the files held here']);
+    expect(totals.slice(1)).toEqual(['305 dated events in the Ofcom files we hold', '121 dated events in the Ofcom files we hold']);
   });
 
   it('CancellationsChart_ReadAloud_IsNamedByItsTitle', () => {

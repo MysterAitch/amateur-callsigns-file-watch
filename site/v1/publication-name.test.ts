@@ -122,7 +122,7 @@ describe('Publications as the pages name them', { tags: ['ui'] }, () => {
   });
 
   it('OnThisDayFold_PublicationTitledWithABracket_KeepsTheVintageDefinitionInsideIt', () => {
-    const fold = assertedByFold([{ ...bracketed, vintage: '2025-03-13' }, { ...plain, vintage: '' }], 'asserted by {count} {publication}');
+    const fold = assertedByFold([{ ...bracketed, vintage: '2025-03-13' }, { ...plain, vintage: '' }], 'given in {count} {files}');
     const items = [...fold.querySelectorAll('li')];
     expect(items).toHaveLength(2);
     expect(items[0].firstChild?.textContent).toBe('Amateur callsigns register (Ofcom FOI disclosure log, March 2025; vintage ');

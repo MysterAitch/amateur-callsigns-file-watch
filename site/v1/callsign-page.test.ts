@@ -582,10 +582,10 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
       expect(contestEntries()).toEqual([
         ['16 January 2013', 'G0A: the contest table gives this callsign as the licensee or club.', 'callsign.html?c=G0A'],
         ['16 January 2013', 'G0C: the contest table gives this callsign as the licensee or club.', 'callsign.html?c=G0C'],
-        ['20 October 2015', 'G0B: the contest table gives this callsign as the licensee or club. So does the newest table we hold.', 'callsign.html?c=G0B'],
+        ['20 October 2015', 'G0B: the contest table gives this callsign as the licensee or club. So does the newest contest table we hold.', 'callsign.html?c=G0B'],
         ['20 October 2015', 'G0C: the contest table no longer gives this callsign as the licensee or club.', 'callsign.html?c=G0C'],
         ['18 February 2021', 'G0A: the contest table no longer gives this callsign as the licensee or club.', 'callsign.html?c=G0A'],
-        ['1 December 2026', 'G0C: the contest table gives this callsign as the licensee or club. This is the newest table we hold.', 'callsign.html?c=G0C'],
+        ['1 December 2026', 'G0C: the contest table gives this callsign as the licensee or club. This is the newest contest table we hold.', 'callsign.html?c=G0C'],
       ]);
       const dates = document.querySelector('[data-section="event-timeline"]')?.textContent ?? '';
       expect(dates).toContain('The contest callsign dates are from copies of the RSGB Contest Committee’s table. Each is the first copy we hold that says so, not the day a callsign was issued or given up.');
@@ -625,7 +625,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
       for (const query of ['?c=M7TEE', '?c=MW7TEE']) {
         await openPage(query);
         // The same callsign with and without its letter, so not two listings.
-        expect(contestEntries(), query).toEqual([['20 October 2015', 'G0A: the contest table gives this callsign as the licensee or club, as MW7TEE. So does the newest table we hold.', 'callsign.html?c=G0A']]);
+        expect(contestEntries(), query).toEqual([['20 October 2015', 'G0A: the contest table gives this callsign as the licensee or club, as MW7TEE. So does the newest contest table we hold.', 'callsign.html?c=G0A']]);
       }
     });
   });
@@ -634,7 +634,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     await withContestChanges({ G0A: [{ t: 1, s: 'Issued', c: 'G3ZZ' }] }, async () => {
       await openPage('?c=G3ZZ');
       expect(answerText()).toContain('No record for G3ZZ');
-      expect(contestEntries()).toEqual([['20 October 2015', 'G0A: the contest table gives this callsign as the licensee or club. So does the newest table we hold.', 'callsign.html?c=G0A']]);
+      expect(contestEntries()).toEqual([['20 October 2015', 'G0A: the contest table gives this callsign as the licensee or club. So does the newest contest table we hold.', 'callsign.html?c=G0A']]);
       expect(contestDates()?.querySelectorAll('.note').length).toBeGreaterThan(0);
     });
   });

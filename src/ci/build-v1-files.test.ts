@@ -119,7 +119,7 @@ describe('build-v1-files - the page as served', { tags: ['unit'] }, () => {
     const doc = served(dir);
     expect(doc.querySelectorAll('h1')).toHaveLength(1);
     expect(norm(doc.querySelector('h1')?.textContent)).toBe('Files');
-    expect(norm(doc.querySelector('.files-count')?.textContent)).toBe('6 files in 5 releases, from 2011 to 2027.');
+    expect(norm(doc.querySelector('.files-count')?.textContent)).toBe('6 Ofcom files in 5 releases, from 2011 to 2027.');
     expect(rowsOf(doc, 'published')).toEqual([
       ['2027-03-16 (latest)', '4,323', ''],
       ['2027-01-10', '900', 'Incomplete: published as a partial list.'],
@@ -186,7 +186,7 @@ describe('build-v1-files - the page as served', { tags: ['unit'] }, () => {
     const dir = scaffold([...SIX_FILES, { ...base, lane: 'foi', entry: 'r-undated', vintage: null, title: 'Undated letter', rows: 3 }]);
     buildV1Files(dir);
     const doc = served(dir);
-    expect(norm(doc.querySelector('.files-count')?.textContent)).toBe('6 files in 5 releases, from 2011 to 2027. 1 more has no date.');
+    expect(norm(doc.querySelector('.files-count')?.textContent)).toBe('6 Ofcom files in 5 releases, from 2011 to 2027. 1 more has no date.');
     expect(rowsOf(doc, 'on-request').at(-1)).toEqual(['FOI / date not known', 'Undated letter', '1']);
   });
 
@@ -217,7 +217,7 @@ describe('build-v1-files - the page as served', { tags: ['unit'] }, () => {
     fs.writeFileSync(path.join(dir, 'holdings.json'), JSON.stringify(homeHoldings(seven, [])));
     buildV1Files(dir);
     const doc = served(dir);
-    expect(norm(doc.querySelector('.files-count')?.textContent)).toBe('7 files in 6 releases, from 2011 to 2027.');
+    expect(norm(doc.querySelector('.files-count')?.textContent)).toBe('7 Ofcom files in 6 releases, from 2011 to 2027.');
     expect(rowsOf(doc, 'published').slice(0, 2)).toEqual([['2027-09-19 (latest)', '5,000', ''], ['2027-03-16', '4,323', '']]);
     expect(norm(doc.body.textContent)).not.toContain('6 files');
   });

@@ -491,14 +491,14 @@ describe('v1 home - the lookup beside the files', { tags: ['ui'] }, () => {
     renderHomeSections(root, defaultHomeModel());
     const files = root.querySelector('section[data-section="files"]');
     expect(files?.querySelector('table')).toBeNull();
-    expect(norm(files?.querySelector('.files-total')?.textContent)).toBe(`${defaultHomeModel().facts.count} files, 2013 to 2026.`);
+    expect(norm(files?.querySelector('.files-total')?.textContent)).toBe(`${defaultHomeModel().facts.count} Ofcom files, 2013 to 2026.`);
     expect(files?.querySelector('.files-all a')).not.toBeNull();
   });
 
   it('Files_FromAManifestBuiltBeforeRoutesWereCounted_StatesTheTotalAndDrawsNoTable', () => {
     const files = filesOf(holdingsFixture());
     expect(files.querySelector('table')).toBeNull();
-    expect(norm(files.querySelector('.files-total')?.textContent)).toBe('4 files, 2013 to 2026.');
+    expect(norm(files.querySelector('.files-total')?.textContent)).toBe('4 Ofcom files, 2013 to 2026.');
   });
 
   it('HoldingsManifest_WhoseRouteCountsDoNotAddUpToItsTotal_IsRefusedWhole', () => {
@@ -596,13 +596,13 @@ describe('v1 home script over the stamped baseline', { tags: ['ui'] }, () => {
     const older = parseHoldings({ ...holdingsFixture(), count: 3 });
     if (older === null) throw new Error('the older manifest did not parse');
     remountManifestSections(root, enhanceHomeModel(defaultHomeModel(), older));
-    expect(filesText(root)).toContain('3 files, 2013 to 2026.');
+    expect(filesText(root)).toContain('3 Ofcom files, 2013 to 2026.');
   });
 
   it('HomeScript_OverAPageWithNoStampedSections_RendersItsDefaults', () => {
     const root = document.createElement('div');
     renderHomeOverBaseline(root, defaultHomeModel());
-    expect(filesText(root)).toContain(`${defaultHomeModel().facts.count} files, 2013 to 2026.`);
+    expect(filesText(root)).toContain(`${defaultHomeModel().facts.count} Ofcom files, 2013 to 2026.`);
     expect(sectionIds(root)).toEqual([...HOME_SECTION_ORDER]);
   });
 
@@ -780,7 +780,7 @@ describe('v1 dated-fact chip — cross-page parity (single source)', { tags: ['u
     // (issue #965). The honest tooltip states the record's currency only.
     const title = renderSiteBar('home').querySelector('.chip.asof')?.getAttribute('title') ?? '';
     expect(title.toLowerCase()).not.toContain('generated from that set');
-    expect(title).toContain('newest publication held');
+    expect(title).toContain('The newest file is dated');
   });
 });
 
@@ -2778,12 +2778,12 @@ describe('v1 agreeing-origin semantic row (pure)', { tags: ['unit'] }, () => {
 
 describe('v1 dated-fact chip (pure)', { tags: ['unit'] }, () => {
   it('DatedFactChipParts_WhenCountAlsoAppearsInTheDate_SplitsOnThePlaceholderNotTheValue', () => {
-    // "23 June 2026" with 23 publications held: splitting the rendered string on
+    // "23 June 2026" with 23 files held: splitting the rendered string on
     // the count would break the chip; splitting the template on {count} cannot.
     const parts = datedFactChipParts({ date: '23 June 2026', count: 23 });
-    expect(parts.before).toBe('Record as of 23 June 2026 · ');
+    expect(parts.before).toBe('');
     expect(parts.count).toBe('23');
-    expect(parts.after).toBe(' publications held');
+    expect(parts.after).toBe(' Ofcom files, up to 23 June 2026');
   });
 
   it('RenderSiteBar_DatedFactChip_BoldsTheCountAndIsNotALink', () => {
@@ -2791,7 +2791,7 @@ describe('v1 dated-fact chip (pure)', { tags: ['unit'] }, () => {
     const chip = bar.querySelector('.chip.asof');
     expect(chip?.tagName).toBe('SPAN'); // a stated fact, not a link off the surface
     expect(chip?.querySelector('b')?.textContent).toBe('23');
-    expect(chip?.textContent).toBe('Record as of 23 June 2026 · 23 publications held');
+    expect(chip?.textContent).toBe('23 Ofcom files, up to 23 June 2026');
   });
 });
 
@@ -3308,11 +3308,11 @@ describe('v1 glossary popovers (issue #921, B1)', { tags: ['ui'] }, () => {
 
   it('ProvenanceChip_Rendered_KeepsItsChipTextAndCarriesTheMechanismDefinition', () => {
     // The chip still reads "derived"; clicking it now explains what that means,
-    // naming the mechanism (worked out from the publications) — never a verdict.
+    // naming the mechanism (worked out from the files) — never a verdict.
     const chip = provenanceChip('derived');
     expect(chip.matches('details.term.prov-term')).toBe(true);
     expect(chip.querySelector('.tb')?.textContent).toBe('derived');
-    expect(chip.querySelector('.pop')?.textContent).toContain('worked out from the publications held here');
+    expect(chip.querySelector('.pop')?.textContent).toContain('worked out from the Ofcom files we hold');
   });
 
   it('InlineTerm_WithNoScript_RevealsItsDefinitionOnTheOpenState', () => {

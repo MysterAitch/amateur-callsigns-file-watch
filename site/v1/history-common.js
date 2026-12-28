@@ -76,13 +76,13 @@ export function ledeWithCue(ledeText) {
  * links only to itself. `nrows`, where a source carries a per-claim row count,
  * rides after the title.
  * @param {HistoryDataset[]} datasets  the sources asserting this claim
- * @param {string} foldLabelTemplate   copy template with {count} and {publication}
+ * @param {string} foldLabelTemplate   copy template with {count} and {files}
  * @returns {HTMLElement}
  */
 export function assertedByFold(datasets, foldLabelTemplate) {
   const details = el('details', { class: 'evt-assert' });
   const n = datasets.length;
-  const label = fill(foldLabelTemplate, { count: n, publication: n === 1 ? 'publication' : 'publications' });
+  const label = fill(foldLabelTemplate, { count: n, files: n === 1 ? 'Ofcom file' : 'Ofcom files' });
   details.appendChild(el('summary', null, label));
   const ul = el('ul');
   for (const d of datasets) {

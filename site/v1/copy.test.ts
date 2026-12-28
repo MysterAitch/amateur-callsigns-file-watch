@@ -62,8 +62,8 @@ describe('v1 copy — claims bar (JS)', { tags: ['unit'] }, () => {
     expect(coincident).toContain('too close to tell');
   });
 
-  it('DatedFactChip_Template_SaysRecordAsOfAndNeverCurrent', () => {
-    expect(V1_COPY.chip.template).toContain('Record as of');
+  it('DatedFactChip_Template_NamesOfcomsFilesAndTheirNewestDateAndNeverSaysCurrent', () => {
+    expect(V1_COPY.chip.template).toContain('Ofcom files, up to {date}');
     expect(V1_COPY.chip.template.toLowerCase()).not.toContain('current');
   });
 
