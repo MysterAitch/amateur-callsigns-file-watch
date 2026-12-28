@@ -331,43 +331,42 @@ export const V1_COPY = {
     // The dates of a special contest callsign, from the copies held of the
     // published table. The table dates itself and nothing in it, so every
     // line speaks of a table and none of the day a callsign was issued.
+    //
+    // An entry opens with the status that table gives, in a pill and spelt as
+    // the table spells it. These are the words after it, so none repeats it.
     contestDates: {
-      earliest: 'Earliest table we hold. It lists {code} as “{status}”.',
-      firstListed: 'The table lists {code} for the first time in the copies we hold, as “{status}”.',
+      earliest: 'Earliest table we hold.',
+      firstListed: 'The first table we hold that lists {code}.',
       // {date} is the table before: years can lie between two we hold, and a
       // change can only be placed between them.
-      changed: 'Now listed as “{status}”. The table we hold before this one ({date}) has “{before}”.',
+      changed: 'The table we hold before this one ({date}) has “{before}”.',
+      changedFromHeld: 'The table we hold before this one ({date}) lists it as held.',
       otherCallsign: 'Now against a different callsign from the table we hold before this one ({date}).',
-      callsignGiven: 'Still listed as “{status}”, and now against a callsign.',
-      callsignDropped: 'Still listed as “{status}”, but no longer against a callsign.',
-      relisted: 'Listed again, as “{status}”.',
-      // For a table that gives a callsign and no status. It is never called
-      // issued, which is a word that table does not use of it.
-      earliestHeld: 'Earliest table we hold. It lists {code} as held by {holder}.',
-      firstListedHeld: 'The table lists {code} for the first time in the copies we hold, as held by {holder}.',
-      changedToHeld: 'Now listed as held by {holder}. The table we hold before this one ({date}) has “{before}”.',
-      changedFromHeld: 'Now listed as “{status}”. The table we hold before this one ({date}) lists it as held.',
-      relistedHeld: 'Listed again, as held by {holder}.',
-      otherCallsignHeld: 'Still listed as held by {holder}, but against a different callsign from the table we hold before this one ({date}).',
-      otherCallsignAndHolder: 'Now listed as held by {holder}, against a different callsign. The table we hold before this one ({date}) has “{before}”.',
+      otherCallsignAndHolder: 'Now against a different callsign. The table we hold before this one ({date}) has “{before}”.',
+      callsignGiven: 'Now listed against a callsign.',
+      callsignDropped: 'No longer listed against a callsign.',
+      relisted: 'Listed again.',
+      // For a table that gives a callsign and no status: the pill, and who
+      // holds it ahead of the rest. It is never called issued, which is a word
+      // that table does not use of it.
+      held: 'Held',
+      heldBy: 'By {holder}. ',
       // {holder}: the table has "Individual", or the name of a club or group.
       individual: 'an individual',
       club: '“{club}”',
       // The oldest copy lists only the callsigns that were held, so the first
       // table to list every one of them is named apart from it.
-      heldOnly: 'Earliest list we hold, of held callsigns only. It lists {code} as held by {holder}. It has no date, so this is the day the Internet Archive saved it.',
-      earliestFull: 'Earliest full table we hold. It lists {code} as “{status}”. An older list of held callsigns, saved on {date}, does not have it.',
-      earliestFullHeld: 'Earliest full table we hold. It lists {code} as held by {holder}. An older list of held callsigns, saved on {date}, does not have it.',
+      heldOnly: 'Earliest list we hold, of held callsigns only. It has no date, so this is the day the Internet Archive saved it.',
+      earliestFull: 'Earliest full table we hold. An older list of held callsigns, saved on {date}, does not have {code}.',
       // Only where that list is on the line.
       heldOnlyNote: 'The list saved on {date} may already have been out of date. A change shown in the table after it may have been made before that day.',
-      heldNote: 'Up to 2017 the tables we hold never say “Issued”. Where a callsign is held they say “Individual”, or name the club or group. We do not list a move from that to “Issued” as a change.',
+      heldNote: 'Up to 2017 the tables we hold never say “Issued”. Where a callsign is held they say “Individual”, or name the club or group; “Held” is our word for both. We do not list a move from that to “Issued” as a change.',
       archivedLink: 'Archived copy',
       archivedNote: ' Each archived copy was saved by the Internet Archive.',
       tablesLink: 'See and download every table we hold',
       gone: 'No longer listed.',
-      // Alone where a change is dated to the same table, which has said it.
+      // With no pill where a change is dated to the same table, which has one.
       newest: 'Newest table we hold.',
-      newestLists: 'Newest table we hold. It lists {code} as “{status}”.',
       newestDoesNot: 'Newest table we hold. It does not list {code}.',
       // In the terms of the table's own column, "licensee or club call".
       // "This table", as the sentence before may speak of an earlier one.
