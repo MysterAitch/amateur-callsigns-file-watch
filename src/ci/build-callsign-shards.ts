@@ -100,8 +100,7 @@ import { defaultFoiDir, readFoiEntryMeta } from '../shared/foi-archive.ts';
 import { parseCsvCached } from '../shared/parse-cache.ts';
 import { cleanedCallsign, parseCallsign, loadReferenceData, type ReferenceData } from '../sources/ofcom-amateur/components.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
-import { classifyStatus } from '../sources/rsgb-scc/parse-scc.ts';
-import { parseHistoryCsv, parseHistoryMeta, type SccHistory } from '../sources/rsgb-scc/history.ts';
+import { parseHistoryCsv, parseHistoryMeta, statusMeaning, type HistoryRow, type SccHistory } from '../sources/rsgb-scc/history.ts';
 
 // A two-character bucket larger than this is subdivided by third character so
 // no shard fetch is ever more than a few tens of KB gzipped. Chosen so a full
@@ -627,16 +626,21 @@ const CONTEST_HISTORY_META_FILE = path.resolve(import.meta.dirname, '..', '..', 
 
 // What one copy of the table is the first to say of a code: `t` is the copy's
 // place among the tables, `s` its status as spelt there (empty where that copy
-// no longer lists it), `c` the callsign it is listed against where one is
-// given, and `other` that the status stands and only that callsign changed.
-export interface ContestChange { t: number; s: string; c?: string; other?: true }
+// gives none), `c` the callsign it is listed against where one is given, and
+// `other` that the status stands and only that callsign changed. With neither
+// a status nor a callsign, that copy no longer lists it. `b` is the status in
+// the copy just before, where that is not the `s` of the change before this
+// one: a status can be spelt another way, or first given, without a change.
+export interface ContestChange { t: number; s: string; c?: string; other?: true; b?: string }
 export interface ContestHistory {
   // Oldest first. A table's day is the one it says it was updated; where that
   // is no later than the day given for the table before, it is the day we
-  // fetched it, and says so.
-  tables: { day: string; fetched?: true }[];
-  // Only codes with something to add: one listed throughout with one status
-  // and against no callsign is left out, and the table's status stands for it.
+  // fetched it, and says so. `saved` is when the Internet Archive saved a copy
+  // that comes from there, as its addresses write it.
+  tables: { day: string; fetched?: true; saved?: string }[];
+  // Only codes with something to add: one listed throughout with one status,
+  // spelt one way, and against no callsign is left out, and the table's status
+  // stands for it.
   changes: Record<string, ContestChange[]>;
 }
 
@@ -650,8 +654,7 @@ export function contestCallsignHistory(history: SccHistory = {
   tables: parseHistoryMeta(fs.readFileSync(CONTEST_HISTORY_META_FILE, 'utf8'), CONTEST_HISTORY_META_FILE),
 }): ContestHistory {
   const place = new Map(history.tables.map((table, i) => [table.fetched, i]));
-  const meaning = (status: string): string => classifyStatus(status).canonical ?? status;
-  const all = new Map<string, { changes: ContestChange[]; callsign: string }>();
+  const all = new Map<string, { changes: ContestChange[]; last: HistoryRow }>();
   for (const row of history.rows) {
     const t = place.get(row.fetched);
     if (t === undefined) throw new Error(`contestCallsignHistory: a row for ${row.scc_code} is from a copy fetched ${row.fetched}, which is not among the tables`);
@@ -660,22 +663,28 @@ export function contestCallsignHistory(history: SccHistory = {
     const change: ContestChange = { t, s: row.status, ...(row.base_callsign === '' ? {} : { c: row.base_callsign }) };
     const said = all.get(row.scc_code);
     if (said === undefined) {
-      all.set(row.scc_code, { changes: [change], callsign: row.base_callsign });
+      all.set(row.scc_code, { changes: [change], last: row });
       continue;
     }
-    const before = said.changes[said.changes.length - 1];
-    if (meaning(before.s) !== meaning(row.status)) said.changes.push(change);
-    else if (said.callsign !== row.base_callsign) said.changes.push({ ...change, other: true });
-    said.callsign = row.base_callsign;
+    const { status: before } = said.last;
+    if (before !== said.changes[said.changes.length - 1].s) change.b = before;
+    if (statusMeaning(said.last) !== statusMeaning(row)) said.changes.push(change);
+    else if (said.last.base_callsign !== row.base_callsign) said.changes.push({ ...change, other: true });
+    said.last = row;
   }
   const changes: Record<string, ContestChange[]> = {};
   for (const [code, said] of [...all].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    if (said.changes.length > 1 || said.changes[0].t > 0 || said.changes[0].c !== undefined) changes[code] = said.changes;
+    const [first] = said.changes;
+    if (said.changes.length > 1 || first.t > 0 || first.c !== undefined || first.s !== said.last.status) changes[code] = said.changes;
   }
   const tables: ContestHistory['tables'] = [];
   for (const table of history.tables) {
     const before = tables.at(-1);
-    tables.push(before !== undefined && table.updated <= before.day ? { day: table.fetched, fetched: true } : { day: table.updated });
+    const undated = before !== undefined && table.updated <= before.day;
+    const saved = /^https:\/\/web\.archive\.org\/web\/(\d{14})\//.exec(table.url)?.[1];
+    // The page would say that we fetched it that day, which we did not.
+    if (undated && saved !== undefined) throw new Error(`contestCallsignHistory: the copy the archive saved on ${table.fetched} has no later date than the one before it, and there are no words for that`);
+    tables.push(undated ? { day: table.fetched, fetched: true } : { day: table.updated, ...(saved === undefined ? {} : { saved }) });
   }
   return { tables, changes };
 }

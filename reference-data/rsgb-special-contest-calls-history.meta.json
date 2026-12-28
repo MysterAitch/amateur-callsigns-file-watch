@@ -2,6 +2,146 @@
   "schemaVersion": 1,
   "tables": [
     {
+      "fetched": "2015-10-21",
+      "updated": "2015-10-20",
+      "url": "https://web.archive.org/web/20151021234906/http://www.rsgbcc.org:80/hf/information/scc.shtml",
+      "digest": "PQXPLXAUAYALREILR5JRCSCMW7Z6LYMZ",
+      "rowCount": 520
+    },
+    {
+      "fetched": "2015-11-21",
+      "updated": "2015-11-16",
+      "url": "https://web.archive.org/web/20151121121959/http://www.rsgbcc.org:80/hf/information/scc.shtml",
+      "digest": "DHVGUBQ6WK5IT5XS2MXN7WEXV6XYP5JB",
+      "rowCount": 520
+    },
+    {
+      "fetched": "2016-01-12",
+      "updated": "2016-01-01",
+      "url": "https://web.archive.org/web/20160112185915/http://www.rsgbcc.org:80/hf/information/scc.shtml",
+      "digest": "65QZ4HX3BMBQXWRUXCFOYKH3JY7G7OXX",
+      "rowCount": 520
+    },
+    {
+      "fetched": "2016-02-12",
+      "updated": "2016-02-07",
+      "url": "https://web.archive.org/web/20160212123908/http://www.rsgbcc.org:80/hf/information/scc.shtml",
+      "digest": "54PYLM3CVX6V3QKDVCP33QM2LVUBIIMX",
+      "rowCount": 520
+    },
+    {
+      "fetched": "2016-03-03",
+      "updated": "2016-03-03",
+      "url": "https://web.archive.org/web/20160303222037/http://www.rsgbcc.org/hf/information/scc.shtml",
+      "digest": "DJSDU5SST6XK3BFJ5COX4J2M55EXFY7Y",
+      "rowCount": 520
+    },
+    {
+      "fetched": "2016-07-04",
+      "updated": "2016-06-23",
+      "url": "https://web.archive.org/web/20160704003658/http://www.rsgbcc.org/hf/information/scc.shtml",
+      "digest": "GWMREBYHS5OQAXS74OIV63TDL2PQ7YXU",
+      "rowCount": 520
+    },
+    {
+      "fetched": "2017-07-28",
+      "updated": "2017-07-14",
+      "url": "https://web.archive.org/web/20170728074218/http://www.rsgbcc.org:80/hf/information/scc.shtml",
+      "digest": "BTV56ZA6F4ZWZ73ACHNOOEBLLEF3QHWS",
+      "rowCount": 520
+    },
+    {
+      "fetched": "2017-08-28",
+      "updated": "2017-07-28",
+      "url": "https://web.archive.org/web/20170828022910/http://www.rsgbcc.org:80/hf/information/scc.shtml",
+      "digest": "Z52DN566OWCV43BQK7UUD6XDXSUCAQHA",
+      "rowCount": 520
+    },
+    {
+      "fetched": "2021-02-27",
+      "updated": "2021-02-18",
+      "url": "https://web.archive.org/web/20210227053159/https://www.rsgbcc.org/hf/information/scc.shtml",
+      "digest": "WV2HDE24LZFA3HZ463L2H4PWDKNVX7IE",
+      "rowCount": 520
+    },
+    {
+      "fetched": "2021-05-13",
+      "updated": "2021-04-20",
+      "url": "https://web.archive.org/web/20210513213748/https://www.rsgbcc.org/hf/information/scc.shtml",
+      "digest": "LV4JT6NTVERFIFCCWLVQKXXI67TZN5YJ",
+      "rowCount": 520
+    },
+    {
+      "fetched": "2021-10-26",
+      "updated": "2021-10-11",
+      "url": "https://web.archive.org/web/20211026045649/https://www.rsgbcc.org/hf/information/scc.shtml",
+      "digest": "EJQCFJCHXW4LSCXMD6OIX4B3U3HCLJ26",
+      "rowCount": 520
+    },
+    {
+      "fetched": "2022-06-25",
+      "updated": "2022-06-15",
+      "url": "https://web.archive.org/web/20220625042618/https://www.rsgbcc.org/hf/information/scc.shtml",
+      "digest": "6QRFDCLA7X2HOLEZECAG3NMVXB2DPRKE",
+      "rowCount": 520
+    },
+    {
+      "fetched": "2022-12-05",
+      "updated": "2022-12-05",
+      "url": "https://web.archive.org/web/20221205173257/https://www.rsgbcc.org/hf/information/scc.shtml",
+      "digest": "EV4DPQFJZOI6ZGQJPBWKJT6VBGCN3TAM",
+      "rowCount": 520
+    },
+    {
+      "fetched": "2023-02-09",
+      "updated": "2023-02-07",
+      "url": "https://web.archive.org/web/20230209212804/https://www.rsgbcc.org/hf/information/scc.shtml",
+      "digest": "GIPMQQQRK2ERJM5AVSALE3OVBQ52KGNG",
+      "rowCount": 520
+    },
+    {
+      "fetched": "2023-04-02",
+      "updated": "2023-03-29",
+      "url": "https://web.archive.org/web/20230402203732/https://www.rsgbcc.org/hf/information/scc.shtml",
+      "digest": "GLHSYZEWE3Q57WSFJ445NZALG4JHXPBO",
+      "rowCount": 520
+    },
+    {
+      "fetched": "2023-09-23",
+      "updated": "2023-09-11",
+      "url": "https://web.archive.org/web/20230923140326/https://www.rsgbcc.org/hf/information/scc.shtml",
+      "digest": "SO73K45BZGME7WHAXGT3XGKWWIP4SIPW",
+      "rowCount": 520
+    },
+    {
+      "fetched": "2024-04-18",
+      "updated": "2024-03-25",
+      "url": "https://web.archive.org/web/20240418041018/https://www.rsgbcc.org/hf/information/scc.shtml",
+      "digest": "GCFBKC4UVGZTYJ73F6YBHTOLV5ZLYOBF",
+      "rowCount": 520
+    },
+    {
+      "fetched": "2024-10-09",
+      "updated": "2024-10-01",
+      "url": "https://web.archive.org/web/20241009000949/https://www.rsgbcc.org/hf/information/scc.shtml",
+      "digest": "OAG3NIWWIA5IVJNRNYC2SUILVCT7XNH5",
+      "rowCount": 520
+    },
+    {
+      "fetched": "2025-04-30",
+      "updated": "2025-03-28",
+      "url": "https://web.archive.org/web/20250430001713/https://www.rsgbcc.org/hf/information/scc.shtml",
+      "digest": "FRXZMSLTR5YGHAYKLMBQMS4GHWS5JFJJ",
+      "rowCount": 520
+    },
+    {
+      "fetched": "2026-03-08",
+      "updated": "2026-03-04",
+      "url": "https://web.archive.org/web/20260308102312/https://www.rsgbcc.org/hf/information/scc.shtml",
+      "digest": "FST4FBBUI77T2PSO4RE3POCX2OVVTYJ3",
+      "rowCount": 520
+    },
+    {
       "fetched": "2026-07-17",
       "updated": "2026-06-15",
       "url": "https://rsgbcc.org/hf/information/scc.shtml",

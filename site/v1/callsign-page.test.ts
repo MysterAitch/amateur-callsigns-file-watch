@@ -478,8 +478,8 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
       expect(contestDates()?.querySelector('h2')?.textContent).toBe('Dates');
       expect(contestLine()).toEqual([
         ['15 June 2026', 'Earliest table we hold. It lists G0A as “Available”.'],
-        ['20 July 2026', 'Now listed as “Issued”. The table we hold before this one has “Available”. The table gives M7TEE as the licensee or club.'],
-        ['1 December 2026', 'Still listed as “Issued”, but against a different callsign. The table gives M7TEF as the licensee or club.', 'Newest table we hold.'],
+        ['20 July 2026', 'Now listed as “Issued”. The table we hold before this one (15 June 2026) has “Available”. This table gives M7TEE as the licensee or club.'],
+        ['1 December 2026', 'Now against a different callsign from the table we hold before this one (1 September 2026). This table gives M7TEF as the licensee or club.', 'Newest table we hold.'],
       ]);
       // Each callsign named leads to its own page, and the answer names the
       // one in the newest table.
@@ -512,14 +512,14 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
       await openPage('?c=G0B');
       expect(contestLine()).toEqual([
         ['15 June 2026', 'Earliest table we hold. It lists G0B as “Withdrawn”.'],
-        ['1 September 2026', 'No longer listed. The table changed without a new date of its own, so this is the day we fetched it.'],
+        ['1 September 2026', 'No longer listed. This is the day we fetched the table, as its own date is no later than the day we give for the one before it.'],
         ['1 December 2026', 'Newest table we hold. It does not list G0B.'],
       ]);
       await openPage('?c=G0C');
       expect(contestLine()).toEqual([
         ['20 July 2026', 'The table lists G0C for the first time in the copies we hold, as “Available”.'],
-        ['1 September 2026', 'No longer listed. The table changed without a new date of its own, so this is the day we fetched it.'],
-        ['1 December 2026', 'Listed again, as “Issued”. The table gives M7TEE as the licensee or club.', 'Newest table we hold.'],
+        ['1 September 2026', 'No longer listed. This is the day we fetched the table, as its own date is no later than the day we give for the one before it.'],
+        ['1 December 2026', 'Listed again, as “Issued”. This table gives M7TEE as the licensee or club.', 'Newest table we hold.'],
       ]);
       // The newest table no longer lists G0B, so the answer is still a miss.
       await openPage('?c=G0B');
@@ -532,11 +532,75 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     await withContestHistory(async () => {
       await openPage('?c=G0E');
       expect(contestLine()).toEqual([
-        ['15 June 2026', 'Earliest table we hold. It lists G0E as “Issued”. The table gives M7TEE as the licensee or club.'],
+        ['15 June 2026', 'Earliest table we hold. It lists G0E as “Issued”. This table gives M7TEE as the licensee or club.'],
         ['20 July 2026', 'Still listed as “Issued”, but no longer against a callsign.'],
-        ['1 December 2026', 'Still listed as “Issued”, and now against a callsign. The table gives M7TEE as the licensee or club.', 'Newest table we hold.'],
+        ['1 December 2026', 'Still listed as “Issued”, and now against a callsign. This table gives M7TEE as the licensee or club.', 'Newest table we hold.'],
       ]);
     });
+  });
+
+  it('CallsignPage_ForAContestCallsignInArchivedTables_SaysWhatEachGivesAndNeverCallsAHeldOneIssued', async () => {
+    const manifest = DATA['callsign/data/datasets.json'] as Record<string, unknown>;
+    const kept = manifest.contestCallsigns;
+    // The first two tables gave no status where a callsign was held; the third
+    // comes after a gap of years.
+    manifest.contestCallsigns = {
+      updated: '2026-12-01',
+      byStatus: { Issued: ['G0A', 'G0B'], Withdrawn: ['G0C', 'G0E'], Available: ['G0D'] },
+      history: {
+        tables: [{ day: '2015-10-20', saved: '20151021234906' }, { day: '2017-07-28', saved: '20170828022910' }, { day: '2021-02-18', saved: '20210227053159' }, { day: '2026-12-01' }],
+        changes: {
+          G0A: [{ t: 0, s: '', c: 'M7TEE' }, { t: 1, s: '', c: 'M7TEF', other: true }, { t: 2, s: 'Issued', c: 'M7TEG', other: true }],
+          G0B: [{ t: 0, s: 'Withdrawn until 01.01.2016' }, { t: 1, s: '', c: 'M7TEE' }],
+          G0C: [{ t: 0, s: '', c: 'M7TEE' }, { t: 2, s: 'Withdrawn' }],
+          G0D: [{ t: 0, s: 'Available' }],
+          G0E: [{ t: 0, s: '', c: 'M7TEE' }, { t: 3, s: 'Withdrawn', b: 'Issued' }],
+        },
+      },
+    };
+    // Most of those rows say only "Individual", so the note must not suggest
+    // that a name was left out of each; and a first "Issued" goes unlisted, so
+    // it must say that too.
+    const NAMED = 'Where a callsign is held, the tables we hold from 2015 to 2017 give no status, only the word “Individual” or a name. We leave the names out. We do not list a move from that to “Issued” as a change.';
+    try {
+      await openPage('?c=G0A');
+      expect(contestLine()).toEqual([
+        ['20 October 2015', 'Earliest table we hold. It lists G0A against a callsign. This table gives M7TEE as the licensee or club.'],
+        ['28 July 2017', 'Now against a different callsign from the table we hold before this one (20 October 2015). This table gives M7TEF as the licensee or club.'],
+        ['18 February 2021', 'Now against a different callsign from the table we hold before this one (28 July 2017). This table gives M7TEG as the licensee or club.'],
+        ['1 December 2026', 'Newest table we hold. It lists G0A as “Issued”.'],
+      ]);
+      expect(contestDates()?.textContent).toContain(NAMED);
+      // Each archived table leads to the page the archive saved.
+      expect([...(contestDates()?.querySelectorAll('.dates-day') ?? [])].map((day) => day.querySelector('a.archived')?.getAttribute('href') ?? null)).toEqual([
+        'https://web.archive.org/web/20151021234906/https://www.rsgbcc.org/hf/information/scc.shtml',
+        'https://web.archive.org/web/20170828022910/https://www.rsgbcc.org/hf/information/scc.shtml',
+        'https://web.archive.org/web/20210227053159/https://www.rsgbcc.org/hf/information/scc.shtml',
+        null,
+      ]);
+
+      await openPage('?c=G0B');
+      expect(contestLine().slice(0, 2)).toEqual([
+        ['20 October 2015', 'Earliest table we hold. It lists G0B as “Withdrawn until 01.01.2016”.'],
+        ['28 July 2017', 'Now listed against a callsign. The table we hold before this one (20 October 2015) has “Withdrawn until 01.01.2016”. This table gives M7TEE as the licensee or club.'],
+      ]);
+
+      await openPage('?c=G0C');
+      expect(contestLine()[1]).toEqual(['18 February 2021', 'Now listed as “Withdrawn”. The table we hold before this one (28 July 2017) lists it against a callsign.']);
+      expect(contestLine().flat().join(' ')).not.toContain('Issued');
+
+      // Held in 2015, and "Issued" by the table just before the change: that
+      // table is quoted, and not the one that last said something new.
+      await openPage('?c=G0E');
+      expect(contestLine()[1]).toEqual(['1 December 2026', 'Now listed as “Withdrawn”. The table we hold before this one (18 February 2021) has “Issued”.', 'Newest table we hold.']);
+
+      // Nothing about names where no table shown gave one.
+      await openPage('?c=G0D');
+      expect(contestLine().length).toBe(2);
+      expect(contestDates()?.textContent).not.toContain(NAMED);
+    } finally {
+      manifest.contestCallsigns = kept;
+    }
   });
 
   it('CallsignPage_WhereNoCopyOfTheTableDatesTheCallsign_HasNoDatesSection', async () => {

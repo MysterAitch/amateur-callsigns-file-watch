@@ -530,6 +530,26 @@ copies said, under the same cite-don't-copy treatment:
 A copy is known by the day it was fetched, because the table is edited by hand
 and can change without its date changing. The monthly sweep adds each changed
 copy, and stops if the history does not end where the committed table stands.
+
+The copies from before June 2026 were saved by the Internet Archive, and
+`fetched` is the day it saved them. Each has the archive's address and digest,
+so a page fetched from there again can be shown to be the one that was read.
+`src/sources/rsgb-scc/backfill-history.ts` puts them in from pages saved by
+hand; the pages themselves are not kept here, as they carry the publisher's
+prose. Three things to know when reading them:
+- **Until 2017 the table gave no status where a callsign was held.** In its
+  place most rows have the word "Individual" and the others a name. Neither is
+  kept, so the row has a callsign and a blank status. It is not recorded as
+  `Issued`, which those tables do not say.
+- **Statuses are as spelt**, `Availablel` and `Withdrawn until 01.01.2016l`
+  among them.
+- **There are gaps.** The longest is from 28 July 2017 to 18 February 2021. A
+  change first seen after a gap may have been made at any time in it, and one
+  made and undone within it is not seen at all.
+
+The archive also saved the page on 16 January 2013. That copy is not included:
+it lists only the callsigns that were held and has no date of update, so a
+callsign missing from it cannot be given a status.
 The callsign page draws a contest callsign's dates from these files, and says
 that they are the dates of tables, not of issue.
 

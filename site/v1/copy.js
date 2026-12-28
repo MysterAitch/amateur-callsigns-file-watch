@@ -296,6 +296,7 @@ export const V1_COPY = {
       answer: 'Listed as “{status}”. Special contest callsign.',
       rendering: 'The table lists {code}. You looked up {lookedUp}, which is that callsign with a second letter added.',
       source: 'From the RSGB Contest Committee’s table, updated {date}.',
+      against: ' The table gives {callsign} as the licensee or club.',
       notInFiles: ' The files this lookup searches do not list {code}.',
     },
     // The dates of a special contest callsign, from the copies held of the
@@ -304,19 +305,32 @@ export const V1_COPY = {
     contestDates: {
       earliest: 'Earliest table we hold. It lists {code} as “{status}”.',
       firstListed: 'The table lists {code} for the first time in the copies we hold, as “{status}”.',
-      changed: 'Now listed as “{status}”. The table we hold before this one has “{before}”.',
-      otherCallsign: 'Still listed as “{status}”, but against a different callsign.',
+      // {date} is the table before: years can lie between two we hold, and a
+      // change can only be placed between them.
+      changed: 'Now listed as “{status}”. The table we hold before this one ({date}) has “{before}”.',
+      otherCallsign: 'Now against a different callsign from the table we hold before this one ({date}).',
       callsignGiven: 'Still listed as “{status}”, and now against a callsign.',
       callsignDropped: 'Still listed as “{status}”, but no longer against a callsign.',
       relisted: 'Listed again, as “{status}”.',
+      // For a table that gives a callsign and no status. It is never called
+      // issued, which is a word that table does not use of it.
+      earliestHeld: 'Earliest table we hold. It lists {code} against a callsign.',
+      firstListedHeld: 'The table lists {code} for the first time in the copies we hold, against a callsign.',
+      changedToHeld: 'Now listed against a callsign. The table we hold before this one ({date}) has “{before}”.',
+      changedFromHeld: 'Now listed as “{status}”. The table we hold before this one ({date}) lists it against a callsign.',
+      relistedHeld: 'Listed again, against a callsign.',
+      heldNote: 'Where a callsign is held, the tables we hold from 2015 to 2017 give no status, only the word “Individual” or a name. We leave the names out. We do not list a move from that to “Issued” as a change.',
+      archivedLink: 'Archived copy',
+      archivedNote: ' Each archived copy was saved by the Internet Archive.',
       gone: 'No longer listed.',
       // Alone where a change is dated to the same table, which has said it.
       newest: 'Newest table we hold.',
       newestLists: 'Newest table we hold. It lists {code} as “{status}”.',
       newestDoesNot: 'Newest table we hold. It does not list {code}.',
       // In the terms of the table's own column, "licensee or club call".
-      against: ' The table gives {callsign} as the licensee or club.',
-      fetchedDay: ' The table changed without a new date of its own, so this is the day we fetched it.',
+      // "This table", as the sentence before may speak of an earlier one.
+      against: ' This table gives {callsign} as the licensee or club.',
+      fetchedDay: ' This is the day we fetched the table, as its own date is no later than the day we give for the one before it.',
       note: 'Each date is the day the table says it was updated, not the day a callsign was issued or withdrawn. A change may have been made on any day since the table before it.',
       sourceLead: 'The dates are from copies of ',
       sourceLink: 'the RSGB Contest Committee’s table',

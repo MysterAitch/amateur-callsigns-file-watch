@@ -5,7 +5,7 @@ import * as path from 'path';
 import { parse } from 'csv-parse/sync';
 import { callsignParts, callsignTextFlags, canonicalCallsign } from '../../site/browser-query.js';
 import { holderOfPrefix } from '../../site/prefix-country.js';
-import { appendTable, type SccHistory } from '../sources/rsgb-scc/history.ts';
+import { appendTable, statusMeaning, type SccHistory } from '../sources/rsgb-scc/history.ts';
 import { contestCallsignHistory, contestCallsignTable, internationalSeriesTable, lookupTables, regionalLetterTable, temporaryLetterRows, temporaryLetterTable, temporarySuffixRows, temporarySuffixTable } from './build-callsign-shards.ts';
 import { DIRS } from '../shared/constants.ts';
 import { loadReferenceData, parseCallsign } from '../sources/ofcom-amateur/components.ts';
@@ -542,24 +542,71 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
       changes: {
         G0A: [{ t: 0, s: 'Issued', c: 'M7TEE' }, { t: 2, s: 'Issued', c: 'M7TEF', other: true }],
         G0B: [{ t: 0, s: 'Available' }, { t: 1, s: 'Issued', c: 'M7TEE' }, { t: 2, s: 'Withdrawn' }],
+        // No change, but the earliest table's own spelling is not the newest's.
+        G0C: [{ t: 0, s: 'Available' }],
         G0D: [{ t: 0, s: 'Issued', c: 'M7TEE' }, { t: 2, s: '' }],
         G0E: [{ t: 2, s: 'Available' }],
         // The same in every copy, and here for the callsign it is against.
         G0F: [{ t: 0, s: 'Issued', c: 'M7TEE' }],
       },
     });
+    // A new date of its own, but one before the day shown for the table before
+    // it: shown by that date, the two would stand in the wrong order.
+    const late = [['2027-01-01', '2026-12-28', 'Issued'], ['2027-02-01', '2026-12-28', 'Withdrawn'], ['2027-03-01', '2027-01-15', 'Available']]
+      .reduce<SccHistory>((all, [fetched, updated, status]) => appendTable(all, { fetched, updated, url: 'https://example.test/', rows: rows(`G0A,,${status}`) }), { tables: [], rows: [] });
+    expect(contestCallsignHistory(late).tables).toEqual([{ day: '2026-12-28' }, { day: '2027-02-01', fetched: true }, { day: '2027-03-01', fetched: true }]);
     const named = appendTable({ tables: [], rows: [] }, { fetched: '2026-01-05', updated: '2026-01-01', url: 'https://example.test/', rows: rows('G0A,M7TEE(club),Issued') });
     expect(() => contestCallsignHistory(named)).toThrow(/G0A.*M7TEE\(club\)/);
+  });
+
+  it('ContestCallsignHistory_FromTablesThatNamedTheHolder_DoesNotCountTheWordIssuedAsAChange', () => {
+    const row = (scc_code: string, base_callsign: string, status: string): { scc_code: string; base_callsign: string; status: string } => ({ scc_code, base_callsign, status });
+    const saved = (timestamp: string): string => `https://web.archive.org/web/${timestamp}/http://example.test/`;
+    let history: SccHistory = { tables: [], rows: [] };
+    history = appendTable(history, { fetched: '2017-08-28', updated: '2017-07-28', url: saved('20170828022910'), rows: [row('G0A', 'M7TEE', ''), row('G0B', 'M7TEE', ''), row('G0C', '', 'Withdrawn until 01.01.2019'), row('G0D', '', 'Availablel')] });
+    history = appendTable(history, { fetched: '2021-02-27', updated: '2021-02-18', url: saved('20210227053159'), rows: [row('G0A', 'M7TEE', 'Issued'), row('G0B', 'M7TEF', 'Issued'), row('G0C', '', 'Withdrawn'), row('G0D', '', 'Available')] });
+    expect(contestCallsignHistory(history)).toEqual({
+      tables: [{ day: '2017-07-28', saved: '20170828022910' }, { day: '2021-02-18', saved: '20210227053159' }],
+      changes: {
+        G0A: [{ t: 0, s: '', c: 'M7TEE' }],
+        G0B: [{ t: 0, s: '', c: 'M7TEE' }, { t: 1, s: 'Issued', c: 'M7TEF', other: true }],
+        G0C: [{ t: 0, s: 'Withdrawn until 01.01.2019' }, { t: 1, s: 'Withdrawn' }],
+        // One status throughout, but not as the newest table spells it: sent,
+        // or the page would quote the earliest table in the newest's words.
+        G0D: [{ t: 0, s: 'Availablel' }],
+      },
+    });
+    // A change is told against the table just before it, which need not say it
+    // in the words of the last change: G0A had no status in 2017 and
+    // "Issued" in 2021, and G0D's spelling was put right.
+    const later = contestCallsignHistory(appendTable(history, { fetched: '2021-05-13', updated: '2021-04-20', url: saved('20210513213748'), rows: [row('G0A', '', 'Withdrawn'), row('G0B', 'M7TEF', 'Issued'), row('G0C', '', 'Withdrawn'), row('G0D', 'M7TEE', 'Issued')] }));
+    expect(later.changes.G0A).toEqual([{ t: 0, s: '', c: 'M7TEE' }, { t: 2, s: 'Withdrawn', b: 'Issued' }]);
+    expect(later.changes.G0D).toEqual([{ t: 0, s: 'Availablel' }, { t: 2, s: 'Issued', c: 'M7TEE', b: 'Available' }]);
+    // The page would say we fetched it on the day the archive did.
+    const undated = appendTable(history, { fetched: '2021-05-13', updated: '2021-02-18', url: saved('20210513213748'), rows: [row('G0A', '', 'Withdrawn')] });
+    expect(() => contestCallsignHistory(undated)).toThrow(/2021-05-13/);
   });
 
   it('ContestCallsignHistory_FromTheReferenceData_EndsAtTheTableTheLookupShows', () => {
     const table = contestCallsignTable();
     const history = contestCallsignHistory();
     expect(history.tables.length).toBeGreaterThanOrEqual(5);
-    expect(history.tables.at(-1)?.day).toBe(table.updated);
+    // The table's own date, unless it changed without a new one: it is then
+    // shown by the day it was fetched, which the monthly sweep must not fail on.
+    const newest = history.tables.at(-1);
+    if (newest?.fetched === true) expect(newest.day >= table.updated).toBe(true);
+    else expect(newest?.day).toBe(table.updated);
     const changed = Object.entries(history.changes);
     expect(changed.length).toBeGreaterThan(0);
-    for (const [code, changes] of changed) expect(table.byStatus[changes.at(-1)?.s ?? ''], code).toContain(code);
+    const now = new Map(Object.entries(table.byStatus).flatMap(([status, codes]) => codes.map((code) => [code, status])));
+    for (const [code, changes] of changed) {
+      const last = changes[changes.length - 1];
+      const status = now.get(code);
+      expect(status, code).toBeDefined();
+      // The callsign stands in where the table that last said something new
+      // gave no status.
+      expect(statusMeaning({ base_callsign: last.c ?? '', status: last.s }), code).toBe(statusMeaning({ base_callsign: last.c ?? '', status: status ?? '' }));
+    }
   });
 
   it('InternationalSeriesTable_FromTheReferenceData_CarriesEveryRowAsTheLookupPageReadsThem', () => {

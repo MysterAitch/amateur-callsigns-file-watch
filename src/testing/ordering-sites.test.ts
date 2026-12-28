@@ -39,6 +39,10 @@ const REVIEWED_POSITIONAL_READS: Record<string, { reads: string[]; because: stri
     reads: ['r[0]'],
     because: 'Not guarded: takes the first column of a publication\'s raw file to be the callsign without reading the header',
   },
+  'src/sources/rsgb-scc/archived-page.ts': {
+    reads: ['head.at(-1)', '[code, callsign, last] = cells'],
+    because: 'the table is chosen by a header of exactly three known labels in a known order, and a row without three cells is refused',
+  },
   'src/host-status-report.ts': {
     reads: ['fields[0]', 'fields[0]', 'fields[2]', 'fields[2]'],
     because: 'the operating system\'s passwd format, which has no header and a fixed order',
