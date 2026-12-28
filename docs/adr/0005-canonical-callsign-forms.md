@@ -92,3 +92,8 @@ Three principles govern how these forms are built and defended:
   the source that actually makes the claim, and record what the primary text
   does not say. CEPT/HAREC class labelling (a `cept_level` attribute) stays
   out of scope here — issue #201.
+- **One kind of damage is outside `cleaned`** (found December 2026). A
+  spreadsheet that stores `20APR` as a date leaves digits that no cleaning
+  turns back. `cleaned` is unchanged, and stays the date's digits. The callsign
+  lookup, and the pages that share its dates, also ask a reviewed table which
+  callsign the entry was: `reference-data/README.md`, `spreadsheet-cells.csv`.
