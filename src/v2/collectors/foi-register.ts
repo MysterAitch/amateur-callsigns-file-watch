@@ -9,12 +9,12 @@
  * the entries this family deliberately excludes.
  */
 
-import * as fs from 'fs';
 import * as path from 'path';
 import { parse } from 'csv-parse/sync';
 import { type SourceObservationSet, type EventDateColumnBinding, eventKindForFoiDateColumn } from '../claim.ts';
 import { listFoiEntryKeys, readFoiEntryMeta, defaultFoiDir, type FoiEntryMeta } from '../../shared/foi-archive.ts';
 import { FOI_ENTRY_CONVERSIONS, interpretFoiColumns, type FoiSourceConversion } from '../../shared/foi-normalise.ts';
+import { readSourceText } from '../../shared/source-text.ts';
 import type { LedgerCollector, ResolvedLedgerSource } from './types.ts';
 import { jsonlStem } from './util.ts';
 
@@ -160,7 +160,7 @@ function eventDateColumnsFor(source: RegisterSource): EventDateColumnBinding[] {
 export function loadRegisterSource(foiDir: string, entry: string, meta: FoiEntryMeta, source: RegisterSource): SourceObservationSet {
   const { conversion, callsignColumn } = source;
   const filePath = path.join(foiDir, entry, conversion.sourceFile);
-  const text = fs.readFileSync(filePath).toString(conversion.encoding);
+  const text = readSourceText(filePath, conversion.encoding);
   // `info: true` yields each record beside csv-parse's own physical-line tally
   // (issue #431): info.lines is the 1-based physical line at the record's end,
   // and skip_empty_lines still counts skipped lines in that tally, so it is the

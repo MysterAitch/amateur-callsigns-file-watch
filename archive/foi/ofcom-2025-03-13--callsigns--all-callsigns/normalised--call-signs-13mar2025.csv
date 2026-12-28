@@ -19895,7 +19895,7 @@ callsign,status,licence_class,last_modified_date,created_date
 2E1EGK,Allocated,Amateur Intermediate Radio Licence,2024-06-17,2017-12-01
 2E1EXP,Allocated,Amateur Intermediate Radio Licence,2016-08-12,2016-08-10
 2E1GYP,Allocated,Amateur Intermediate Radio Licence,2024-04-02,2018-01-08
-2E1HON�,Allocated,Amateur Intermediate Radio Licence,2024-04-09,2018-05-14
+2E1HON,Allocated,Amateur Intermediate Radio Licence,2024-04-09,2018-05-14
 2IFJG,Allocated,Amateur Intermediate Radio Licence,2024-03-17,2016-07-23
 2M1DVS,Reserved,Amateur Intermediate Radio Licence,2024-04-15,2018-03-08
 2e1GTD,Allocated,Amateur Intermediate Radio Licence,2017-12-01,2017-12-01
@@ -31668,8 +31668,8 @@ G0TQG,Reserved,Amateur Full Radio Licence,2021-06-22,2016-07-23
 G0TQH,Reserved,,2016-08-12,2016-08-12
 G0TQI,Reserved,,2016-08-12,2016-08-12
 G0TQJ,Allocated,Amateur Full Radio Licence,2024-05-11,2016-07-23
+G0TQK,Allocated,Amateur Full Radio Licence,2024-04-04,2018-02-12
 G0TQK,Reserved,,2016-08-12,2016-08-02
-G0TQK�,Allocated,Amateur Full Radio Licence,2024-04-04,2018-02-12
 G0TQL,Reserved,,2016-08-12,2016-08-12
 G0TQM,Allocated,Amateur Full Radio Licence,2025-01-03,2016-07-23
 G0TQN,Allocated,Amateur Full Radio Licence,2024-08-24,2016-07-23
@@ -80058,8 +80058,8 @@ G7IVY,Allocated,Amateur Full Radio Licence,2024-08-23,2016-07-23
 G7IWA,Allocated,Amateur Full Radio Licence,2024-08-23,2016-07-23
 G7IWB,Reserved,,2016-08-12,2016-08-12
 G7IWD,Reserved,,2016-08-12,2016-08-12
+G7IWE,Allocated,,2024-04-05,2016-08-12
 G7IWE,Allocated,Amateur Full Radio Licence,2023-02-06,2018-02-22
-G7IWE�,Allocated,,2024-04-05,2016-08-12
 G7IWF,Reserved,Amateur Full Radio Licence,2016-08-12,2016-07-23
 G7IWG,Allocated,Amateur Full Radio Licence,2024-08-23,2016-07-23
 G7IWH,Reserved,,2016-08-12,2016-08-12

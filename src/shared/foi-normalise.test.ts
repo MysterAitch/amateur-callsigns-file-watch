@@ -1992,9 +1992,10 @@ describe('FOI archive golden master', { tags: ['data-validity'] }, () => {
     expect(results[0].csv.split('\n', 1)[0]).toBe('callsign,status,licence_class,last_modified_date');
     // Ten blank statuses - data, preserved on the record.
     expect(results[0].notes.blankCounts['status']).toBe(10);
-    // This export carries no NBSP (the December pair matches; the FOI 1734722
-    // complete register carries the trailing-NBSP trio).
-    expect(results[0].notes.nbspCellCount).toBe(0);
+    // Two of the trailing-NBSP trio (2E1HON, G0TQK), trimmed. The file stores
+    // the space as one byte, which its declared encoding has to say.
+    expect(results[0].notes.nbspCellCount).toBe(2);
+    expect(results[0].csv).toContain('\nG0TQK,Allocated,');
     // Thirteen Excel-mangled 20xxx callsigns are carried verbatim.
     expect(results[0].csv).toContain('20-Apr,Allocated');
   });
@@ -2002,7 +2003,8 @@ describe('FOI archive golden master', { tags: ['data-validity'] }, () => {
   it('FoiArchive_Ofcom20231207Entry_ReproducesCommittedNormalisedFilesByteForByte', { timeout: GOLDEN_MASTER_TIMEOUT_MS }, () => {
     const results = expectEntryReproduced('ofcom-2023-12-07--open-data-call-sign-list--all-callsigns', 'ofcom-2023-12-07-register', [108992]);
     expect(results[0].notes.blankCounts['status']).toBe(9);
-    expect(results[0].notes.nbspCellCount).toBe(0);
+    // The same two, stored the same way.
+    expect(results[0].notes.nbspCellCount).toBe(2);
     // Unlike the 24 November list, this export carries no Excel date-mangling.
     expect(results[0].csv).not.toContain('20-Apr,');
   });
@@ -2051,6 +2053,8 @@ describe('FOI archive golden master', { tags: ['data-validity'] }, () => {
     expect(results[0].notes.blankCounts['status']).toBe(11);
     // Excel date-mangled callsigns are carried verbatim, never reconstructed.
     expect(results[0].csv).toContain('\n21-Oct,Allocated,,2024-06-03\n');
+    // The trailing-NBSP trio, stored as one byte each, is trimmed.
+    expect(results[0].notes.nbspCellCount).toBe(3);
   });
 
   it('FoiArchive_Ofcom20241021Entry_ReproducesCommittedNormalisedFilesByteForByte', { timeout: GOLDEN_MASTER_TIMEOUT_MS }, () => {
@@ -2073,6 +2077,8 @@ describe('FOI archive golden master', { tags: ['data-validity'] }, () => {
     // The over-length reciprocal 'M/TKG 2021' (interior space, Temporary
     // Reciprocal) survives verbatim.
     expect(results[0].csv).toContain('M/TKG 2021,Available,Amateur Temporary Reciprocal Radio Licence');
+    // The trailing-NBSP trio, stored as one byte each, is trimmed.
+    expect(results[0].notes.nbspCellCount).toBe(3);
   });
 
   it('FoiArchive_Ofcom202101Entry_ReproducesCommittedNormalisedFilesByteForByte', { timeout: GOLDEN_MASTER_TIMEOUT_MS }, () => {

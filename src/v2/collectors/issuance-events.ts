@@ -70,12 +70,12 @@
  * build-ledger.test.ts).
  */
 
-import * as fs from 'fs';
 import * as path from 'path';
 import { parse } from 'csv-parse/sync';
 import { type SourceObservationSet } from '../claim.ts';
 import { listFoiEntryKeys, readFoiEntryMeta, defaultFoiDir, type FoiEntryMeta } from '../../shared/foi-archive.ts';
 import { FOI_ENTRY_CONVERSIONS, parseMarkdownTable, type FoiSourceConversion } from '../../shared/foi-normalise.ts';
+import { readSourceText } from '../../shared/source-text.ts';
 import type { LedgerCollector, ResolvedLedgerSource } from './types.ts';
 import { jsonlStem } from './util.ts';
 
@@ -213,7 +213,7 @@ export function loadIssuanceEventsSource(foiDir: string, entry: string, meta: Fo
     encoding: conversion.encoding,
   };
   const subjectColumn = callsignHeaderOf(conversion, filePath);
-  const text = fs.readFileSync(filePath).toString(conversion.encoding);
+  const text = readSourceText(filePath, conversion.encoding);
 
   if (conversion.format === MARKDOWN_TABLE_FORMAT) {
     // The markdown lane (the wdtk-251507 transfers table): the SAME

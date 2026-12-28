@@ -27,7 +27,7 @@
       "sha256": "855875658a00a2cce28574c45d3c18d003f900621945b25ba516f03cacc19fbc",
       "role": "data",
       "datasetClasses": ["register-snapshot"],
-      "contentsIndicative": "header Value,Status,Product,Type,Call Sign MMSI: Last Modified Date (no BOM, CRLF, UTF-8); 108,992 data rows - 99,581 Allocated, 9,169 Reserved, 233 Available, 9 blank statuses. Product is the licence-product vocabulary verbatim (Amateur Foundation/Intermediate/Full/Club/Temporary Reciprocal Radio Licence), no blanks. Type is 'Call Sign - Amateur' throughout. Last-modified dates day-first DD/MM/YYYY spanning 2016-07-23..2023-12-07 (day-first verified: 63,930 rows carry a day>12). Anomalies preserved verbatim: 'G6 FMU' interior space; lower-case 'g0jrk'; a ten-character and several seven-to-nine-character reciprocal/regional callsigns. Unlike the 24 November list this export carries NO Excel date-mangling of 20xxx callsigns.",
+      "contentsIndicative": "header Value,Status,Product,Type,Call Sign MMSI: Last Modified Date (no BOM, CRLF, not UTF-8: two non-breaking spaces are lone 0xA0 bytes); 108,992 data rows - 99,581 Allocated, 9,169 Reserved, 233 Available, 9 blank statuses. Product is the licence-product vocabulary verbatim (Amateur Foundation/Intermediate/Full/Club/Temporary Reciprocal Radio Licence), no blanks. Type is 'Call Sign - Amateur' throughout. Last-modified dates day-first DD/MM/YYYY spanning 2016-07-23..2023-12-07 (day-first verified: 63,930 rows carry a day>12). Anomalies preserved verbatim: 'G6 FMU' interior space; lower-case 'g0jrk'; a ten-character and several seven-to-nine-character reciprocal/regional callsigns. Unlike the 24 November list this export carries NO Excel date-mangling of 20xxx callsigns.",
       "witnesses": [
         {
           "channel": "ofcom-open-data-page",
@@ -44,11 +44,11 @@
       "provenanceAgreement": "the live and UKGWA-mirror copies are byte-identical (same sha256 855875...), so the two provenance witnesses agree"
     },
     "normalised--call-sign-list-for-open-data-07-12-23.csv": {
-      "bytes": 6194437,
-      "sha256": "8b203382491d0fb8b9437afef81a995475e564be6a2ee58b60930d477588fa3a",
+      "bytes": 6194431,
+      "sha256": "46b8e637375385c449c6abe1cfcd795a20e05b7695690bce9ed8774472743dfd",
       "role": "normalised",
       "normalisedFrom": "call-sign-list-for-open-data-07-12-23.csv",
-      "contentsIndicative": "header callsign,status,licence_class,last_modified_date; 108,992 rows sorted by callsign (source order carries no meaning). Status and licence_class (from Product) carried verbatim; last_modified_date ISO-rendered from the day-first source. Type is required-present but not carried. The 9 blank statuses are preserved.",
+      "contentsIndicative": "header callsign,status,licence_class,last_modified_date; 108,992 rows sorted by callsign (source order carries no meaning). Status and licence_class (from Product) carried verbatim; last_modified_date ISO-rendered from the day-first source. Type is required-present but not carried. Two trailing non-breaking spaces were trimmed from callsigns (counted in the converter notes, never silent). The 9 blank statuses are preserved.",
       "recordCount": 108992
     },
     "correspondence.md": {
