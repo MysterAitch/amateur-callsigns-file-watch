@@ -17,6 +17,8 @@ import { FOREIGN_PR_URL, GhStandIn, PR_URL, RUNS_HERE, git, requireBashAndJq, st
 const WORKFLOW = path.join('.github', 'workflows', 'scc-sweep.yml');
 const STEP_NAME = 'Open a review PR when the table changed';
 const TABLE = path.join('reference-data', 'rsgb-special-contest-calls.csv');
+// What the intake writes beside the table when it changes.
+const ALONGSIDE = ['-history.csv', '-history.meta.json', '.meta.json'].map((end) => TABLE.replace(/\.csv$/, end));
 const EARLIER_BRANCH = 'data/scc-2026-01-01';
 
 describe.skipIf(!RUNS_HERE)('Special Contest Calls sweep step, executed', { tags: ['unit'] }, () => {
@@ -39,7 +41,7 @@ describe.skipIf(!RUNS_HERE)('Special Contest Calls sweep step, executed', { tags
     git(seed, 'config', 'user.email', 'seed@test.invalid');
     fs.mkdirSync(path.join(seed, 'reference-data'));
     fs.writeFileSync(path.join(seed, TABLE), 'callsign,holder,status\nG1A,Someone,current\n');
-    fs.writeFileSync(path.join(seed, 'reference-data', 'rsgb-special-contest-calls.meta.json'), '{"fetched":"2026-01-01"}\n');
+    for (const file of ALONGSIDE) fs.writeFileSync(path.join(seed, file), 'fetched 2026-01-01\n');
     git(seed, 'add', '-A');
     git(seed, 'commit', '-m', 'seed');
     git(seed, 'push', 'origin', 'HEAD:refs/heads/main');
@@ -56,6 +58,7 @@ describe.skipIf(!RUNS_HERE)('Special Contest Calls sweep step, executed', { tags
   // What the fetch step leaves behind when the source page changed.
   function tableChanged(): void {
     fs.appendFileSync(path.join(runner, TABLE), 'G2B,Someone Else,current\n');
+    for (const file of ALONGSIDE) fs.appendFileSync(path.join(runner, file), 'fetched 2026-02-01\n');
   }
 
   function runStep(): { status: number | null; output: string } {
@@ -92,9 +95,15 @@ describe.skipIf(!RUNS_HERE)('Special Contest Calls sweep step, executed', { tags
     expect(gh.calls()).toEqual(['pr list', 'pr create', ...ASSIGNING_CALLS]);
     expect(gh.callLines().find((l) => l.startsWith('pr edit'))).toBe(`pr edit ${PR_URL} --add-assignee the-owner`);
     expect(refreshBranchesOnOrigin()).toHaveLength(1);
-    // The pushed branch carries the changed table and nothing else.
+    // The pushed branch carries the changed table, its record, and its history,
+    // and nothing else.
     const [branch] = refreshBranchesOnOrigin();
-    expect(git(origin, 'diff', '--name-only', 'main', branch ?? '')).toBe('reference-data/rsgb-special-contest-calls.csv');
+    expect(git(origin, 'diff', '--name-only', 'main', branch ?? '').split('\n').sort()).toEqual([
+      'reference-data/rsgb-special-contest-calls-history.csv',
+      'reference-data/rsgb-special-contest-calls-history.meta.json',
+      'reference-data/rsgb-special-contest-calls.csv',
+      'reference-data/rsgb-special-contest-calls.meta.json',
+    ]);
   });
 
   it('SccSweep_WhenCreateReportsFailureButThePullRequestExists_IsStillAssigned', () => {

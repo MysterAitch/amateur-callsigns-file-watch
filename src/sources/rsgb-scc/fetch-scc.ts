@@ -34,6 +34,7 @@ import {
   type SanityGateOptions,
   type SccSourceHeaders,
 } from './parse-scc.ts';
+import { appendTable, parseHistoryCsv, parseHistoryMeta, tableAsOf, toHistoryCsv, toHistoryMetaJson, type SccHistory } from './history.ts';
 
 // The honest, identifying User-Agent — names the project and its purpose and
 // masquerades as no browser. A contact address is appended when SCC_FETCH_CONTACT
@@ -50,6 +51,13 @@ export const DEFAULT_TIMEOUT_MS = 60_000;
 export const REFERENCE_DATA_DIR = path.resolve(import.meta.dirname, '..', '..', '..', 'reference-data');
 export const SCC_CSV_PATH = path.join(REFERENCE_DATA_DIR, 'rsgb-special-contest-calls.csv');
 export const SCC_META_PATH = path.join(REFERENCE_DATA_DIR, 'rsgb-special-contest-calls.meta.json');
+
+// The history of a table sits beside it, so a run pointed at another folder
+// can never write to the committed one.
+export function historyPathsFor(csvPath: string): { csv: string; meta: string } {
+  const stem = csvPath.replace(/\.csv$/, '');
+  return { csv: `${stem}-history.csv`, meta: `${stem}-history.meta.json` };
+}
 
 // The subset of a fetch Response this module reads; the global fetch's Response
 // satisfies it structurally, and a test double need only supply these.
@@ -364,6 +372,29 @@ function extractSourceHeaders(headers: Record<string, string | null>): SccSource
   return result;
 }
 
+// The history as committed, which must end where the committed table stands: a
+// history that has lost its place would record this copy's changes against the
+// wrong one. With no committed table there is none yet, and it starts empty.
+function readCommittedHistory(csvPath: string, committed: SccRow[]): SccHistory {
+  const paths = historyPathsFor(csvPath);
+  const held = [paths.csv, paths.meta].filter((p) => fs.existsSync(p));
+  if (held.length === 0 && committed.length === 0) return { tables: [], rows: [] };
+  if (held.length < 2) throw new Error(`SCC intake aborted: the history of the table is missing (${[paths.csv, paths.meta].filter((p) => !held.includes(p)).join(', ')})`);
+  const history: SccHistory = {
+    rows: parseHistoryCsv(fs.readFileSync(paths.csv, 'utf8'), paths.csv),
+    tables: parseHistoryMeta(fs.readFileSync(paths.meta, 'utf8'), paths.meta),
+  };
+  const newest = tableAsOf(history, history.tables.at(-1)?.fetched ?? '');
+  const differs = committed.filter((row) => {
+    const said = newest.get(row.scc_code);
+    return said === undefined || said.status !== row.status || said.base_callsign !== row.base_callsign;
+  });
+  if (differs.length > 0 || newest.size !== committed.length) {
+    throw new Error(`SCC intake aborted: the history of the table does not end where the committed table stands (${newest.size} rows against ${committed.length}; differing: ${differs.slice(0, 5).map((row) => row.scc_code).join(', ') || 'none'})`);
+  }
+  return history;
+}
+
 // The full intake: fetch, gate, build the artefacts, diff against the committed
 // table, and (unless dryRun) promote atomically. Throws on any gate failure. The
 // paths and sanity band default to production values; they are injectable so the
@@ -434,8 +465,19 @@ export async function runSccIntake(opts: {
   // otherwise every scheduled run would churn fetchedAt and open a monthly
   // no-op PR (observed on the first production dispatch).
   if (opts.dryRun !== true && changed) {
+    // Worked out before anything is written, so a history this copy cannot
+    // follow leaves every tracked file as it was.
+    const history = appendTable(readCommittedHistory(csvPath, previous), {
+      fetched: fetchedAt.slice(0, 10),
+      updated: parsed.updated?.iso ?? '',
+      url: SCC_SOURCE_URL,
+      rows: parsed.rows,
+    });
+    const historyPaths = historyPathsFor(csvPath);
     promoteAtomically(csvPath, csv);
     promoteAtomically(metaPath, metaJson);
+    promoteAtomically(historyPaths.csv, toHistoryCsv(history.rows));
+    promoteAtomically(historyPaths.meta, toHistoryMetaJson(history.tables));
   }
   return { notModified: false, parsed, csv, metaJson, diff, changed };
 }

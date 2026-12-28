@@ -225,6 +225,34 @@ export const V1_COPY = {
       keptShowOne: 'Show the {count} record-keeping date – when the publisher’s system created or changed the record, not licensing events',
       keptShowMany: 'Show the {count} record-keeping dates – when the publisher’s system created or changed the record, not licensing events',
     },
+    // The answer for a contest callsign the published table lists.
+    contestAnswer: {
+      answer: 'Listed as “{status}”. Special contest callsign.',
+      rendering: 'The table lists {code}. You looked up {lookedUp}, which is that callsign with a second letter added.',
+      source: 'From the RSGB Contest Committee’s table, updated {date}.',
+      notInFiles: ' The files this lookup searches do not list {code}.',
+    },
+    // The dates of a special contest callsign, from the copies held of the
+    // published table.
+    contestDates: {
+      earliest: 'Earliest table we hold. It lists {code} as “{status}”.',
+      firstListed: 'The table lists {code} for the first time in the copies we hold, as “{status}”.',
+      changed: 'Now listed as “{status}”. The table we hold before this one has “{before}”.',
+      otherCallsign: 'Still listed as “{status}”, but against a different callsign.',
+      callsignGiven: 'Still listed as “{status}”, and now against a callsign.',
+      callsignDropped: 'Still listed as “{status}”, but no longer against a callsign.',
+      relisted: 'Listed again, as “{status}”.',
+      gone: 'No longer listed.',
+      newest: 'Newest table we hold.',
+      newestLists: 'Newest table we hold. It lists {code} as “{status}”.',
+      newestDoesNot: 'Newest table we hold. It does not list {code}.',
+      against: ' The table gives {callsign} as the licensee or club.',
+      fetchedDay: ' The table changed without a new date of its own, so this is the day we fetched it.',
+      note: 'Each date is the day the table says it was updated, not the day a callsign was issued or withdrawn. A change may have been made on any day since the table before it.',
+      sourceLead: 'The dates are from copies of ',
+      sourceLink: 'the RSGB Contest Committee’s table',
+      sourceHref: 'https://www.rsgbcc.org/hf/information/scc.shtml',
+    },
     // The table of which held files list the callsign, and what they say.
     files: {
       heading: 'In {listed} of the {held} files we hold',
@@ -278,7 +306,6 @@ export const V1_COPY = {
       specialEvent: 'Callsigns beginning GB are a kind of their own, special-event stations among them, and not the letter, digit, and suffix shape drawn on this site.',
       specialLink: 'Special-event and temporary callsigns',
       contestShape: 'A single-letter suffix is the shape of a special contest callsign.',
-      contestListed: 'The RSGB Contest Committee’s table of special contest callsigns, updated {date}, lists {code} as “{status}”.',
       contestUnlisted: 'The RSGB Contest Committee’s table of special contest callsigns, updated {date}, does not list {code}.',
       contestTable: 'A single-letter suffix is the shape of those callsigns. We keep that table for reference; it is not one of the files searched above.',
       partsLink: 'The parts of a callsign',

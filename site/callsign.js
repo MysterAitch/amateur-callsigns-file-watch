@@ -57,7 +57,7 @@ import { renderEventStrip } from './callsign-events.js';
  * @property {Record<string, { reason: string, period: string, notice: string, recordedBy: string }[]>} [temporarySuffixes]  each suffix that could be added after a slash for a time, with every occasion its sources record; absent likewise
  * @property {Record<string, { level: string, status: string }>} [prefixSeries]  each prefix series' station level and issuing status, as the reference table has them; absent likewise
  * @property {string[]} [withheldSuffixes]  every suffix on any withheld-suffix list held; absent likewise
- * @property {{ updated: string, byStatus: Record<string, string[]> }} [contestCallsigns]  the special contest callsigns under each status the published table gives, as it spells them, and the day that table says it was updated; absent likewise
+ * @property {{ updated: string, byStatus: Record<string, string[]>, history?: { tables: { day: string, fetched?: boolean }[], changes: Record<string, { t: number, s: string, c?: string, other?: boolean }[]> } }} [contestCallsigns]  the special contest callsigns under each status the published table gives, as it spells them, and the day that table says it was updated; absent likewise. Its history gives the day of each copy of the table held, oldest first (the day we fetched it, and marked so, where the table gives no later one), and for each callsign whose status changed or that is listed against another callsign, which copy (t) first gives each status (s, empty where that copy does not list it), the callsign it is against (c), and whether only that callsign changed (other)
  */
 
 /**

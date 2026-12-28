@@ -406,24 +406,151 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     expect(form()?.previousElementSibling?.getAttribute('data-section')).toBe('fast-answer');
   });
 
-  it('CallsignPage_ForAContestShapedCallsignWithNoRecord_GivesTheTablesStatusAsPublishedAndItsDate', async () => {
+  const answerLine = () => document.querySelector('[data-section="fast-answer"] .cs-answer')?.textContent ?? null;
+
+  it('CallsignPage_ForAContestCallsignTheTableLists_AnswersWithItsStatusAndNotThatThereIsNoRecord', async () => {
     await openPage('?c=G0A');
-    // What the table says of this callsign leads; what the shape is, and what
-    // the table is, come beneath it.
-    expect(formLeads()).toEqual(['The RSGB Contest Committee’s table of special contest callsigns, updated 1 December 2026, lists G0A as “Issued”.']);
+    // "No record" at the head of a page that goes on to show where the
+    // callsign was seen contradicts itself.
+    expect(answerText()).not.toContain('No record');
+    expect(answerLine()).toBe('Listed as “Issued”. Special contest callsign.');
+    expect(answerText()).toContain('From the RSGB Contest Committee’s table, updated 1 December 2026. The files this lookup searches do not list G0A.');
+    // Said once: the section beneath gives only what the shape is.
     expect(formItems()).toEqual([{
-      text: 'A single-letter suffix is the shape of those callsigns. We keep that table for reference; it is not one of the files searched above.',
+      text: 'A single-letter suffix is the shape of a special contest callsign.',
       links: ['The parts of a callsign -> anatomy.html#parts'],
     }]);
-    expect(form()?.querySelector('.form-item')?.firstElementChild?.classList.contains('noted-label')).toBe(true);
+    expect(formLeads()).toEqual([]);
     // The table's own spelling of a status is shown, not corrected.
     await openPage('?c=M5Z');
-    expect(formLeads()[0]).toContain('lists M5Z as “Withdrawb”.');
+    expect(answerLine()).toBe('Listed as “Withdrawb”. Special contest callsign.');
   });
 
-  it('CallsignPage_ForAContestShapedCallsignTypedWithARegionalLetter_LooksItUpInTheTableWithoutTheLetter', async () => {
+  it('CallsignPage_ForAContestShapedCallsignTypedWithARegionalLetter_AnswersForTheOneListedAndSaysSo', async () => {
     await openPage('?c=GW0A');
-    expect(formLeads()[0]).toContain('lists G0A as “Issued”.');
+    expect(answerLine()).toBe('Listed as “Issued”. Special contest callsign.');
+    expect(answerText()).toContain('The table lists G0A. You looked up GW0A, which is that callsign with a second letter added.');
+    expect(answerText()).not.toContain('No record');
+    await openPage('?c=G0A');
+    expect(answerText()).not.toContain('You looked up');
+  });
+
+  it('CallsignPage_ForAListedContestCallsignWithSomethingAcrossASlash_KeepsTheMissAndTheWayToIt', async () => {
+    // The table lists neither text, and what was added is not a second letter.
+    for (const query of ['?c=G0A/P', '?c=F/G0A']) {
+      await openPage(query);
+      expect(answerText(), query).toContain('No record for');
+      expect(answerText(), query).not.toContain('second letter added');
+      expect(document.querySelector('[data-section="fast-answer"] .callout a')?.getAttribute('href'), query).toBe('callsign.html?c=G0A');
+    }
+  });
+
+  // The dates of a contest callsign, from copies of the table with known
+  // changes: G0A issued then moved, G0B dropped, G0C listed again, and G0D
+  // the same throughout.
+  const contestDates = () => document.querySelector('[data-section="contest-dates"]');
+  const contestLine = () => [...(contestDates()?.querySelectorAll('.dates-day') ?? [])].map((day) => [
+    day.querySelector('.when')?.textContent ?? '',
+    ...[...day.querySelectorAll('.what')].map((what) => what.textContent ?? ''),
+  ]);
+  const withContestHistory = async (run: () => Promise<void>): Promise<void> => {
+    const manifest = DATA['callsign/data/datasets.json'] as Record<string, unknown>;
+    const kept = manifest.contestCallsigns;
+    manifest.contestCallsigns = {
+      updated: '2026-12-01',
+      byStatus: { Issued: ['G0A', 'G0C', 'G0E'], Available: ['G0D'] },
+      history: {
+        tables: [{ day: '2026-06-15' }, { day: '2026-07-20' }, { day: '2026-09-01', fetched: true }, { day: '2026-12-01' }],
+        changes: {
+          G0A: [{ t: 0, s: 'Available' }, { t: 1, s: 'Issued', c: 'M7TEE' }, { t: 3, s: 'Issued', c: 'M7TEF', other: true }],
+          G0B: [{ t: 0, s: 'Withdrawn' }, { t: 2, s: '' }],
+          G0C: [{ t: 1, s: 'Available' }, { t: 2, s: '' }, { t: 3, s: 'Issued', c: 'M7TEE' }],
+          G0E: [{ t: 0, s: 'Issued', c: 'M7TEE' }, { t: 1, s: 'Issued', other: true }, { t: 3, s: 'Issued', c: 'M7TEE', other: true }],
+        },
+      },
+    };
+    try { await run(); } finally { manifest.contestCallsigns = kept; }
+  };
+
+  it('CallsignPage_ForAContestCallsignWhoseStatusChanged_DatesEachChangeByTheTableThatFirstSaysIt', async () => {
+    await withContestHistory(async () => {
+      await openPage('?c=G0A');
+      expect(contestDates()?.querySelector('h2')?.textContent).toBe('Dates');
+      expect(contestLine()).toEqual([
+        ['15 June 2026', 'Earliest table we hold. It lists G0A as “Available”.'],
+        ['20 July 2026', 'Now listed as “Issued”. The table we hold before this one has “Available”. The table gives M7TEE as the licensee or club.'],
+        ['1 December 2026', 'Still listed as “Issued”, but against a different callsign. The table gives M7TEF as the licensee or club.', 'Newest table we hold.'],
+      ]);
+      // Each callsign named leads to its own page, and the answer names the
+      // one in the newest table.
+      expect([...(contestDates()?.querySelectorAll('.what a') ?? [])].map((a) => a.getAttribute('href'))).toEqual(['callsign.html?c=M7TEE', 'callsign.html?c=M7TEF']);
+      expect(answerText()).toContain('The table gives M7TEF as the licensee or club.');
+      expect(document.querySelector('[data-section="fast-answer"] .note a')?.getAttribute('href')).toBe('callsign.html?c=M7TEF');
+      expect(contestDates()?.textContent).toContain('not the day a callsign was issued or withdrawn');
+      expect([...(contestDates()?.querySelectorAll('p a') ?? [])].map((a) => a.getAttribute('href'))).toEqual(['https://www.rsgbcc.org/hf/information/scc.shtml']);
+      // The other dates on a page are of files, and say so; these are not.
+      expect(contestDates()?.textContent).not.toMatch(/\bfiles?\b/);
+      expect(contestDates()?.previousElementSibling?.getAttribute('data-section')).toBe('this-form');
+      // The regional letter is not part of the table's code.
+      await openPage('?c=GW0A');
+      expect(contestLine().length).toBe(3);
+    });
+  });
+
+  it('CallsignPage_ForAContestCallsignWithOneStatusThroughout_ShowsTheEarliestAndNewestTables', async () => {
+    await withContestHistory(async () => {
+      await openPage('?c=G0D');
+      expect(contestLine()).toEqual([
+        ['15 June 2026', 'Earliest table we hold. It lists G0D as “Available”.'],
+        ['1 December 2026', 'Newest table we hold. It lists G0D as “Available”.'],
+      ]);
+    });
+  });
+
+  it('CallsignPage_ForAContestCallsignThatLeftOrJoinedTheTable_SaysWhen', async () => {
+    await withContestHistory(async () => {
+      await openPage('?c=G0B');
+      expect(contestLine()).toEqual([
+        ['15 June 2026', 'Earliest table we hold. It lists G0B as “Withdrawn”.'],
+        ['1 September 2026', 'No longer listed. The table changed without a new date of its own, so this is the day we fetched it.'],
+        ['1 December 2026', 'Newest table we hold. It does not list G0B.'],
+      ]);
+      await openPage('?c=G0C');
+      expect(contestLine()).toEqual([
+        ['20 July 2026', 'The table lists G0C for the first time in the copies we hold, as “Available”.'],
+        ['1 September 2026', 'No longer listed. The table changed without a new date of its own, so this is the day we fetched it.'],
+        ['1 December 2026', 'Listed again, as “Issued”. The table gives M7TEE as the licensee or club.', 'Newest table we hold.'],
+      ]);
+      // The newest table no longer lists G0B, so the answer is still a miss.
+      await openPage('?c=G0B');
+      expect(answerText()).toContain('No record for G0B');
+      expect(answerLine()).toBeNull();
+    });
+  });
+
+  it('CallsignPage_ForAContestCallsignWhoseLicenseeWasLeftOutThenGiven_DoesNotCallItADifferentCallsign', async () => {
+    await withContestHistory(async () => {
+      await openPage('?c=G0E');
+      expect(contestLine()).toEqual([
+        ['15 June 2026', 'Earliest table we hold. It lists G0E as “Issued”. The table gives M7TEE as the licensee or club.'],
+        ['20 July 2026', 'Still listed as “Issued”, but no longer against a callsign.'],
+        ['1 December 2026', 'Still listed as “Issued”, and now against a callsign. The table gives M7TEE as the licensee or club.', 'Newest table we hold.'],
+      ]);
+    });
+  });
+
+  it('CallsignPage_WhereNoCopyOfTheTableDatesTheCallsign_HasNoDatesSection', async () => {
+    await withContestHistory(async () => {
+      // Of the shape and never listed; not of the shape; and a held record.
+      for (const query of ['?c=G9A', '?c=20A', '?c=M7TEE']) {
+        await openPage(query);
+        expect(contestDates(), query).toBeNull();
+      }
+    });
+    // Data built before the history was sent.
+    await openPage('?c=G0A');
+    expect(answerLine()).toBe('Listed as “Issued”. Special contest callsign.');
+    expect(contestDates()).toBeNull();
   });
 
   it('CallsignPage_ForAContestShapeTheTableDoesNotList_SaysOnlyWhatTheShapeIs', async () => {

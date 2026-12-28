@@ -132,7 +132,10 @@ jobs:
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"
-          git add reference-data/rsgb-special-contest-calls.csv reference-data/rsgb-special-contest-calls.meta.json
+          # The history the intake extends goes with the table: the next run
+          # refuses a table whose history does not end where the table stands.
+          git add reference-data/rsgb-special-contest-calls.csv reference-data/rsgb-special-contest-calls.meta.json \
+            reference-data/rsgb-special-contest-calls-history.csv reference-data/rsgb-special-contest-calls-history.meta.json
           git commit -m "data(scc): refresh RSGB Special Contest Calls table"
           git push origin "$branch"
 

@@ -516,6 +516,23 @@ and opens a review PR when the table changes. The parser
 the committed table's invariants are held by
 `src/sources/rsgb-scc/committed-table.test.ts` (`data-validity`).
 
+**History**: the page dates the whole table and nothing in it, so when a code's
+status changed can only be told by comparing copies. Two files keep what earlier
+copies said, under the same cite-don't-copy treatment:
+- `rsgb-special-contest-calls-history.csv` has every row of the first copy held,
+  then for each later copy only the rows that differ from the copy before
+  (`fetched`, `scc_code`, `base_callsign`, `status`). A row with neither a
+  callsign nor a status says that copy no longer lists the code.
+- `rsgb-special-contest-calls-history.meta.json` lists the copies: the day each
+  was fetched, the day the table says it was updated, where it was fetched from,
+  and its row count.
+
+A copy is known by the day it was fetched, because the table is edited by hand
+and can change without its date changing. The monthly sweep adds each changed
+copy, and stops if the history does not end where the committed table stands.
+The callsign page draws a contest callsign's dates from these files, and says
+that they are the dates of tables, not of issue.
+
 ### `callsign-format.md` — permitted call-sign characters (ITU Article 19)
 
 Not tabular data but a reference note: what characters a call sign may
