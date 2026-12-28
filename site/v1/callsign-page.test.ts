@@ -274,7 +274,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     expect(parts[1].meaning).toBe(R_TILE);
     expect(letterAsides('anatomy')).toEqual([R_ASIDE]);
     expect(anatomy()?.textContent).not.toMatch(/nation letter|regional letter for|is the regional/);
-    // The aside says of this very letter what "About this form" would only
+    // The aside says of this very letter what "About this callsign format" would only
     // say in general, so that general note is not also shown.
     expect(form()).toBeNull();
   });
@@ -399,6 +399,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
   it('CallsignPage_ForASpecialEventCallsignWithNoRecord_SaysWhatKindItIsAndPointsToWhereThatIsExplained', async () => {
     await openPage('?c=GB3ZZ');
     expect(answerText()).toContain('No record for GB3ZZ');
+    expect(form()?.querySelector('h2')?.textContent).toBe('About this callsign format');
     expect(formItems()).toEqual([{
       text: 'Callsigns beginning GB are a kind of their own, special-event stations among them, and not the letter, digit, and suffix shape drawn on this site.',
       links: ['Special-event and temporary callsigns -> anatomy.html#special'],
@@ -801,7 +802,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     // The page has just said which part is which; a line further down saying
     // nothing could be made of the callsign would contradict it.
     const anatomyText = () => document.querySelector('[data-section="anatomy"]')?.textContent ?? '';
-    const pointer = 'No diagram is drawn here. The diagram is of the letter, digit, and suffix shape of a UK callsign, and this callsign has another form, described under About this form, above.';
+    const pointer = 'No diagram is drawn here. The diagram is of the letter, digit, and suffix shape of a UK callsign, and this callsign has another format, described under About this callsign format, above.';
     for (const query of ['?c=M/9A2PIZ', '?c=M/1234']) {
       await openPage(query);
       expect(anatomyText(), query).toContain(pointer);

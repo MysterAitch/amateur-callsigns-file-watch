@@ -1591,7 +1591,7 @@ function appendMiss(head, model) {
     return;
   }
   // A callsign the page can pick out of slashed text (F/M7TEE): "About this
-  // form" says why, and the way to it is offered here.
+  // callsign format" says why, and the way to it is offered here.
   const picked = (model.formNotes ?? []).find((note) => note.base !== undefined)?.base;
   if (picked !== undefined) callout.appendChild(wayOnward(picked));
   const split = operatingSuffixOf(model.cleaned);

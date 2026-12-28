@@ -442,7 +442,7 @@ export const V1_COPY = {
     // record is held. Each is one sentence and a link to where the site says
     // more, with its sources: the facts live on that page, not here.
     thisForm: {
-      label: 'About this form',
+      label: 'About this callsign format',
       // Not "is a special-event callsign": GB callsigns are of more than one
       // kind, and this page cannot tell which from the text.
       specialEvent: 'Callsigns beginning GB are a kind of their own, special-event stations among them, and not the letter, digit, and suffix shape drawn on this site.',
@@ -508,7 +508,7 @@ export const V1_COPY = {
     // Above the parts of a callsign with no record: where the parts come from,
     // and the one thing they must not be taken to show.
     anatomyFromText: 'These are the parts of {key}, read from its text alone. That says what its characters are; it says nothing about whether it was ever issued.',
-    anatomyOtherForm: 'No diagram is drawn here. The diagram is of the letter, digit, and suffix shape of a UK callsign, and this callsign has another form, described under About this form, above.',
+    anatomyOtherForm: 'No diagram is drawn here. The diagram is of the letter, digit, and suffix shape of a UK callsign, and this callsign has another format, described under About this callsign format, above.',
     // What the letter between the country letter and the digit means, by the
     // table of regional letters. A letter the table does not list is said to
     // be unlisted and is given no place.

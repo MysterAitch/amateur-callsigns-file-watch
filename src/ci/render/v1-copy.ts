@@ -341,7 +341,7 @@ export const V1_COPY = {
       },
     },
     thisForm: {
-      label: 'About this form',
+      label: 'About this callsign format',
       specialEvent: 'Callsigns beginning GB are a kind of their own, special-event stations among them, and not the letter, digit, and suffix shape drawn on this site.',
       specialLink: 'Special-event and temporary callsigns',
       contestShape: 'A single-letter suffix is the shape of a special contest callsign.',
@@ -382,7 +382,7 @@ export const V1_COPY = {
     },
     anatomyUnsplit: 'No diagram is drawn. We could not split this into the parts of a standard UK callsign, and we do not guess.',
     anatomyFromText: 'These are the parts of {key}, read from its text alone. That says what its characters are; it says nothing about whether it was ever issued.',
-    anatomyOtherForm: 'No diagram is drawn here. The diagram is of the letter, digit, and suffix shape of a UK callsign, and this callsign has another form, described under About this form, above.',
+    anatomyOtherForm: 'No diagram is drawn here. The diagram is of the letter, digit, and suffix shape of a UK callsign, and this callsign has another format, described under About this callsign format, above.',
     regionalLetter: {
       all: '{letter} is the regional letter for {region}.',
       club: '{letter} is the regional letter for {region}, for club callsigns under a Full licence.',
