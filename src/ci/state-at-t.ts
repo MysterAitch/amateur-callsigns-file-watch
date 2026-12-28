@@ -108,7 +108,11 @@ import { explained } from './explainer-links.ts';
 //                      episode (issue #801) the stamp largely records the
 //                      system episode itself (for pre-2016 records, the
 //                      migration into the current system).
-export type StateContribution = 'licence-start' | 'licence-end' | 'reservation-end' | 'system-presence';
+//  - stated-only:      a date the publisher gives and has not explained. It is
+//                      kept as evidence of what the file says, and no finding
+//                      rests on it: to call it licensing or bookkeeping would
+//                      be to say what the publisher has not.
+export type StateContribution = 'licence-start' | 'licence-end' | 'reservation-end' | 'system-presence' | 'stated-only';
 
 const STATE_CONTRIBUTION: ReadonlyMap<string, StateContribution> = new Map([
   ['record-created', 'system-presence'],
@@ -121,6 +125,7 @@ const STATE_CONTRIBUTION: ReadonlyMap<string, StateContribution> = new Map([
   ['licence-issued', 'licence-start'],
   ['licence-cancelled', 'licence-end'],
   ['reserved-until', 'reservation-end'],
+  ['licence-version-issued', 'stated-only'],
 ]);
 
 export function contributionOf(kind: string): StateContribution {
@@ -1028,7 +1033,9 @@ export function renderStateAtTReport(report: StateAtTReport): string {
           ? 'cancellation evidence (sparsely attested — see coverage)'
           : contribution === 'reservation-end'
             ? 'stated window bound only; three cohort meanings, never a status'
-            : kind === 'licence-created'
+            : contribution === 'stated-only'
+              ? 'shown as the file gives it; the publisher has not said what it means, so no finding rests on it'
+              : kind === 'licence-created'
               ? 'system presence of the licence RECORD (Salesforce-era stamp), never the grant'
               : 'system presence of the register record, never a licensing event';
       return `| ${mdCode(kind)} | ${contribution} | ${reading} |`;

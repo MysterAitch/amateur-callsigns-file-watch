@@ -229,6 +229,30 @@ describe.skipIf(!duckDbAvailable())('survival/cohort fold — controlled ledger'
     }
   });
 
+  it('SurvivalReport_WithLicenceVersionIssuedDatesAdded_IsTheSameReport', () => {
+    // Issue #1089: one added date is earlier than the start, one belongs to a
+    // callsign with no other date, and one to a callsign no longer listed.
+    const rows: Row[] = [
+      listed('G2AAA', '2026-01-01', 1), event('G2AAA', START_KIND, '2000-01-01', 'reg', '2026-01-01'),
+      listed('G2BBB', '2026-01-01', 2),
+      listed('G2CCC', '2016-01-01', 3), event('G2CCC', END_KIND, '2018-03-03', 'reserved', '2020-01-01'),
+    ];
+    const versions = [
+      event('G2AAA', 'licence-version-issued', '1990-01-01', 'reg', '2026-01-01'),
+      event('G2BBB', 'licence-version-issued', '2024-03-05', 'reg', '2026-01-01'),
+      event('G2CCC', 'licence-version-issued', '2024-03-05', 'reg', '2026-01-01'),
+    ];
+    const reportOf = (ledgerRows: Row[]): string => {
+      const dir = writeLedger(ledgerRows);
+      try {
+        return renderSurvivalCohort(computeSurvivalCohort(path.join(dir, 'ledger'), VINTAGES));
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    };
+    expect(reportOf([...rows, ...versions])).toBe(reportOf(rows));
+  });
+
   it('SurvivalCohort_NoDeclaredCompleteVintages_FoldsToTheHonestEmptyReport', () => {
     // The report-sweep fixture / a bare corpus: no declared-complete vintage,
     // so no cohort can form — the report says "no data", never an empty register.

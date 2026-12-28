@@ -41,7 +41,7 @@ describe('allocationRoleOf', { tags: ['unit'] }, () => {
   });
 
   it('AllocationRole_BookkeepingAndReservationKinds_AreNonAllocation', () => {
-    for (const kind of ['record-created', 'record-last-modified', 'licence-version-last-modified', 'licence-cancelled', 'reserved-until', 'licence-created', 'licence-last-modified']) {
+    for (const kind of ['record-created', 'record-last-modified', 'licence-version-last-modified', 'licence-cancelled', 'reserved-until', 'licence-created', 'licence-last-modified', 'licence-version-issued']) {
       expect(allocationRoleOf(kind)).toBe('non-allocation');
     }
   });
@@ -311,6 +311,26 @@ describe.skipIf(!duckDbAvailable())('foldSubjectAllocations — controlled ledge
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
+  });
+
+  it('SequenceReport_WithLicenceVersionIssuedDatesAdded_IsTheSameReport', () => {
+    // Issue #1089: the added dates run against the order of issue, and one is
+    // earlier than every start, so any use of them would move a figure.
+    const suffixes = ['AAA', 'AAB', 'AAC', 'AAD', 'AAE'];
+    const starts = suffixes.map((s, i) => eventClaim(`M7${s}`, 'licence-version-original-start', `2019-0${i + 1}-01`, i));
+    const versions = suffixes.map((s, i) => eventClaim(`M7${s}`, 'licence-version-issued', i === 0 ? '1999-01-01' : `2024-0${9 - i}-01`, i));
+    const reportOf = (claims: Claim[]): string => {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sequence-analytics-version-'));
+      const ledgerDir = path.join(root, 'ledger');
+      fs.mkdirSync(ledgerDir, { recursive: true });
+      fs.writeFileSync(path.join(ledgerDir, 'fixture.jsonl'), serialiseClaimsJsonl(claims));
+      try {
+        return renderSequenceAnalytics(computeSequenceAnalytics(ledgerDir, ref));
+      } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+      }
+    };
+    expect(reportOf([...starts, ...versions])).toBe(reportOf(starts));
   });
 
   it('Fold_ToComputedAnalytics_ProducesASequentialFindingForOrderedFixtureData', () => {

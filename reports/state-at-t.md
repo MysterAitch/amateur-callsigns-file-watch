@@ -75,6 +75,7 @@ publisher’s system.
 | `licence-created` | system-presence | system presence of the licence RECORD (Salesforce-era stamp), never the grant |
 | `licence-last-modified` | system-presence | system presence of the register record, never a licensing event |
 | `licence-original-start` | licence-start | licence-start evidence; earliest SURVIVING start only, pre-1977 unreliability (the **earliest-surviving** and **pre-1977** caveats above) |
+| `licence-version-issued` | stated-only | shown as the file gives it; the publisher has not said what it means, so no finding rests on it |
 
 ## Coverage honesty
 

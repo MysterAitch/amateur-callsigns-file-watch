@@ -240,6 +240,11 @@ const KIND_TEMPORALITY: ReadonlyMap<string, KindTemporality> = new Map([
   ['licence-created', 'past-event'],
   ['licence-last-modified', 'bookkeeping'],
   ['licence-original-start', 'past-event'],
+  // Compared as bookkeeping for how it moves, not for what it means, which the
+  // publisher has not said: between the lists of September and December 2026 it
+  // moved for 1,297 callsigns, always forward. Read as a past event, each would
+  // be reported as the publisher revising its account.
+  ['licence-version-issued', 'bookkeeping'],
 ]);
 
 export function temporalityOf(kind: string): KindTemporality {

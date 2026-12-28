@@ -81,6 +81,14 @@ describe('on-this-day entries (issue #726)', { tags: ['unit'] }, () => {
     expect(g3).toMatchObject({ day: '1952-10-10', monthDay: '10-10', year: '1952', callsigns: ['G3ATI'] });
   });
 
+  it('OnThisDay_WithLicenceVersionIssuedDatesAdded_HasTheSameEntries', () => {
+    // Issue #1089: the added date is earlier than every start and
+    // cancellation, so it would take each series' place if it were read.
+    const plain = fixtureProjection();
+    const rows = new Map([...plain.rows].map(([subject, held]) => [subject, [...held, { ...held[0], kind: 'licence-version-issued', day: '1899-01-01' }]]));
+    expect(computeOnThisDayEntries({ ...plain, rows })).toEqual(computeOnThisDayEntries(plain));
+  });
+
   it('OnThisDay_TieOnTheEarliestDay_ListsEveryTiedCallsign', () => {
     const entries = computeOnThisDayEntries(fixtureProjection());
     const m7 = entries.find(e => e.series === 'M7' && e.event === 'first-start');
