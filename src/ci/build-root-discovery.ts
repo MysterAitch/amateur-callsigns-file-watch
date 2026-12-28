@@ -52,6 +52,8 @@ const PAGE_INDEXABILITY: ReadonlyMap<string, IndexabilityIntent> = new Map([
   ['files.html', 'withheld-pre-launch'],
   // Likewise, stamped by build-v1-contest-tables.ts.
   ['contest-callsigns.html', 'withheld-pre-launch'],
+  // Likewise, stamped by build-v1-withheld-suffixes.ts.
+  ['withheld-suffixes.html', 'withheld-pre-launch'],
   // Query-driven: without ?c= it is a form, and one static file answers every ?c=.
   ['callsign.html', 'no-indexable-content'],
   ['on-this-day.html', 'withheld-pre-launch'],

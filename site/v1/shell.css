@@ -189,6 +189,14 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .files-more>summary{cursor:pointer}
 .files-more>table{margin-top:8px}
 
+/* ---- the withheld suffixes page: the suffixes in runs, one line-group a letter ---- */
+.withheld-lists .files-table td:first-child{white-space:normal}
+.withheld-lists .originals a{display:block}
+.suffix-kind{margin-top:24px}
+.suffix-kind h3{margin:0;font-size:16px;font-weight:600;color:var(--ink)}
+.suffix-kind p{margin:6px 0 0;max-width:44rem}
+.suffix-kind .suffix-run{margin-top:12px;max-width:none;word-spacing:.5em;line-height:1.7}
+
 /* ---- the line under the lookup that says what the values are ---- */
 .trust{display:flex;gap:.7rem;align-items:flex-start;margin:24px 0 0;
   color:var(--muted);font-size:14px;max-width:600px}
@@ -895,7 +903,8 @@ details.fold .b p:last-child{margin-bottom:0}
 .cs-form .noted-item+.noted-item{padding-top:12px}
 .cue-tail{white-space:nowrap}
 .cue-tail .pop{white-space:normal}
-.anat-notes{list-style:none;margin:.7rem 0 0;padding:0;max-width:44rem;font-size:14px}
+/* What is noted about one part: set as an aside of the same kind. */
+.anat-notes{list-style:none;margin:1rem 0 0;padding:0 0 0 .8rem;border-left:2px solid var(--line);color:var(--ink-2);max-width:44rem;font-size:14px;overflow-wrap:anywhere}
 .anat-notes li{display:flex;gap:.6rem;margin:.3rem 0}
 .anat-note-chars{flex:none;min-width:2.2rem;font-weight:700}
 .good-to-know .good-to-know-more{margin-top:.35rem}

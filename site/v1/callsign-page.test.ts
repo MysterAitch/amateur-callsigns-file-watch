@@ -184,8 +184,8 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
   const partNotes = () => [...(anatomy()?.querySelectorAll('.anat-notes li') ?? [])].map((li) => `${li.querySelector('.anat-note-chars')?.textContent ?? ''}: ${li.querySelector('.anat-note-text')?.textContent ?? ''}`);
   const seriesNote = () => anatomy()?.querySelector('.anat-series')?.textContent ?? null;
   const LETTER_SHOWN = 'The Ofcom files usually give a callsign without the letter in this place. This callsign is listed with it.';
-  const WITHHELD_START_LATER = (suffix: string) => `${suffix} is on our list of suffixes Ofcom has withheld from new licences. The start date recorded for this licence is later than the earliest date we have seen ${suffix} withheld. We draw no conclusion from that: the date is the start of a licence, which need not be when this callsign was issued.`;
-  const WITHHELD = (suffix: string) => `${suffix} is on our list of suffixes Ofcom has withheld from new licences. That is about new issues, not about a callsign already held.`;
+  const WITHHELD_START_LATER = (suffix: string) => `${suffix} is on our list of suffixes Ofcom has withheld from new licences. The start date recorded for this licence is later than the earliest date we have for ${suffix} as a withheld suffix. We draw no conclusion from that: the date is the start of a licence, which need not be when this callsign was issued. See the withheld suffixes`;
+  const WITHHELD = (suffix: string) => `${suffix} is on our list of suffixes Ofcom has withheld from new licences. That is about new issues, not about a callsign already held. See the withheld suffixes`;
   const LENGTH = (suffix: string, count: number) => `${suffix} has ${count} ${count === 1 ? 'character' : 'characters'}, outside the usual two or three.`;
   // What is said beside the answer about how to read it.
   const answerCaveats = () => [...document.querySelectorAll('[data-section="fast-answer"] p.cs-answer-caveat')].map((p) => p.textContent ?? '');
@@ -1254,6 +1254,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     // the answer gives before the licence.
     expect(answerCaveats().map((t) => t.split(' ').slice(0, 3).join(' '))).toEqual(['Not in the', 'The licence recorded']);
     expect(partNotes()).toEqual([`UX: ${WITHHELD('UX')}`]);
+    expect([...(anatomy()?.querySelectorAll('.anat-notes a') ?? [])].map((a) => a.getAttribute('href'))).toEqual(['withheld-suffixes.html']);
     expect(noted()).toBeNull();
     // The flag's own token is for the data, not the reader.
     const said = document.querySelector('#main')?.textContent ?? '';
@@ -1288,6 +1289,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     expect(noted()).toBeNull();
     expect(anatomyParts().find((p) => p.chars === 'R')?.meaning).toBe(R_TILE);
     expect(partNotes()).toEqual([`R: ${LETTER_SHOWN}`]);
+    expect(anatomy()?.querySelector('.anat-notes a')).toBeNull();
     expect(letterAsides('anatomy')).toEqual([R_ASIDE]);
     const said = document.querySelector('#main')?.textContent ?? '';
     expect(said).not.toContain('honest unknown');
