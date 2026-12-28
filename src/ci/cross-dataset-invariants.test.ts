@@ -40,7 +40,7 @@ describe('cross-dataset invariants — renderers', { tags: ['unit'] }, () => {
     expect(md).toContain('| `wdtk-174341--available-callsigns-list` | 2013-09-06 | 26,646 | 14,966 | 11,680 | 56.2% |');
     expect(md).toContain('## Absent-from-both, decomposed');
     expect(md).toContain('| `wdtk-174341--available-callsigns-list` | 2013-09-06 | 11,680 | 2,662 | 121 | 8,897 |');
-    expect(md).toContain('## Original-issue-date invariant');
+    expect(md).toContain('## Original start dates before the list that gave the callsign as available');
     expect(md).toContain('| `wdtk-174341--available-callsigns-list` | 2013-09-06 | 14,966 | 25 | 0.2% |');
   });
 

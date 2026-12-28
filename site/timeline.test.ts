@@ -4,7 +4,7 @@ import { renderReadout, buildScrubber, enhanceTimeline } from './timeline.js';
 
 // The timeline scrubber enhancement (issue #726): an input[type=range] laid over
 // the pre-aggregated per-bucket JSON, whose linked readout states the per-instant
-// figures (starts to date, active reservation windows, leading series) with their
+// figures (starts to date, reservation end dates to come, leading series) with their
 // asserting vintages and caveats. Built ON TOP of the complete static page. Test
 // names follow Subject_Scenario_Outcome.
 
@@ -63,7 +63,7 @@ describe('timeline readout', { tags: ['ui'] }, () => {
     renderReadout(host, fixtureData().buckets[1], fixtureData());
     expect(host.textContent).toMatch(/As at end of 2019/);
     expect(host.textContent).toMatch(/3 callsigns have a surviving licence-start/);
-    expect(host.textContent).toMatch(/1 reservation window is stated to still be open/);
+    expect(host.textContent).toMatch(/1 callsign has a reservation end date still to come at the end of 2019/);
     // The leading series links to its series page.
     expect(host.querySelector('a[href^="series/"]')?.textContent).toBe('M7');
     // A caveat renders labelled and glossed (never a bare id), linking to the
@@ -100,8 +100,8 @@ describe('timeline scrubber', { tags: ['ui'] }, () => {
     input.dispatchEvent(new Event('input'));
     expect(readout.textContent).toMatch(/As at end of 2018/);
     expect(readout.textContent).toMatch(/2 callsigns have a surviving licence-start/);
-    // 2018 has no active reservation window yet.
-    expect(readout.textContent).toMatch(/0 reservation windows are stated to still be open/);
+    // No reservation end date falls after 2018 in a file from then.
+    expect(readout.textContent).toMatch(/0 callsigns have a reservation end date still to come/);
   });
 });
 

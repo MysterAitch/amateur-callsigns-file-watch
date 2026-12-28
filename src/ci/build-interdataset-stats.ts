@@ -398,7 +398,7 @@ function relatedSection(): string[] {
     '<p>This page is the static, no-JavaScript, Wayback-complete statistical view across publications. Three adjacent surfaces answer neighbouring questions:</p>',
     '<ul>',
     `<li><a href="${ROOT}compare.html">Compare</a> — the interactive surface: pick any two publications and diff them row-by-row in the browser (needs JavaScript; this page is the crawlable counterpart).</li>`,
-    `<li><a href="${ROOT}reports/cross-dataset-invariants.html">Cross-dataset invariants</a> — the FOI available-pool snapshots joined against the register: depletion over time, the still-absent decomposition, the original-issue-date invariant.</li>`,
+    `<li><a href="${ROOT}reports/cross-dataset-invariants.html">Cross-dataset invariants</a> — the FOI available-pool snapshots joined against the register: depletion over time, the still-absent decomposition, the original start dates before the list that gave the callsign as available.</li>`,
     `<li><a href="${ROOT}reports/value-catalogue.html">Value catalogue</a> — every distinct value of the tracked fields across both lanes, with counts and a timeline; the vocabulary this page only counts.</li>`,
     '</ul>',
     `<p class="dcap">And the per-publication view: the <a href="${ROOT}statistics.html">statistics page</a> describes the latest publication in depth, while each <a href="${ROOT}datasets/index.html">dataset entry</a> carries its own at-a-glance breakdowns.</p>`,

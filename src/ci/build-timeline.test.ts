@@ -329,6 +329,10 @@ describe('timeline page render (issue #726)', { tags: ['unit'] }, () => {
     expect(html).not.toMatch(/As at end of 2026/);
     expect(html).toMatch(/latest proven assertion day/);
     expect(html).toContain('Cumulative figures by year');
+    // The count is of callsigns whose reservation end date is still to come.
+    // "Active" would make a status of it, which the date alone does not give.
+    expect(html).toContain('1 callsign has a reservation end date still to come');
+    expect(html).not.toMatch(/active reservation/i);
   });
 
   it('TimelinePage_ScrubberSlot_IsAProgressiveEnhancementPlaceholder', () => {

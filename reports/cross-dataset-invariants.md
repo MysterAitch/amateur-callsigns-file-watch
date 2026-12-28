@@ -49,7 +49,7 @@ cleaned join). The three sum to the still-absent column above.
 | `wdtk-299321--available-callsigns-list` | 2015-10-13 | 11,069 | 2,208 | 123 | 8,738 |
 | `wdtk-309076--available-callsigns-list` | 2016-01-21 | 10,949 | 2,102 | 123 | 8,724 |
 
-## Original-issue-date invariant
+## Original start dates before the list that gave the callsign as available
 
 Of each pool now allocated, callsigns whose original start date
 **predates** the snapshot that declared them available. A callsign

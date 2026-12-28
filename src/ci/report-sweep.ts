@@ -136,7 +136,7 @@ const INDEPENDENT_REPORT_TASKS: readonly ReportGeneratorTask[] = [
   // and unexpected values.
   { id: 'reports:value-catalogue', run: () => time('reports:value-catalogue', () => writeValueCatalogue()) },
   // The cross-dataset invariant probes (issue #241): available-pool depletion,
-  // the still-absent decomposition and the original-issue-date invariant,
+  // the still-absent decomposition, and start dates before the list,
   // joining the FOI lane against the register. Its own buildDepletion/
   // buildOverlapMatrix spans are recorded internally, so it is left unwrapped
   // here to keep those figures free of a nesting parent.
