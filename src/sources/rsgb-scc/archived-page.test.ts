@@ -23,31 +23,55 @@ describe('reading a page saved by the Internet Archive', { tags: ['unit'] }, () 
     });
   });
 
-  it('ArchivedPage_WithNamesInPlaceOfAStatus_KeepsTheCallsignAndLeavesTheNameOut', () => {
+  it('ArchivedPage_WithAHolderInPlaceOfAStatus_KeepsWhatItSaysOfTheHolder', () => {
     const read = parseArchivedPage(page([
       ['G0A', 'M7TEE', 'An Example Club'],
       ['G0B', '', 'Withdrawn until 01.01.2016l'],
       ['G0C', '', 'Available'],
+      ['G0D', 'M7TEF', 'Individual'],
     ], { third: NAMED, banner: 'SPECIAL CONTEST CALLS updated 01 January 2016' }), 'x');
-    expect(read.updated).toBe('2016-01-01');
+    expect(read).toMatchObject({ updated: '2016-01-01' });
     expect(read.rows).toEqual([
-      { scc_code: 'G0A', base_callsign: 'M7TEE', status: '' },
+      { scc_code: 'G0A', base_callsign: 'M7TEE', status: '', held_by: 'An Example Club' },
       { scc_code: 'G0B', base_callsign: '', status: 'Withdrawn until 01.01.2016l' },
       { scc_code: 'G0C', base_callsign: '', status: 'Available' },
+      { scc_code: 'G0D', base_callsign: 'M7TEF', status: '', held_by: 'Individual' },
     ]);
-    expect(JSON.stringify(read)).not.toContain('Example');
   });
 
-  it('ArchivedPage_WithARowItCannotRead_IsRefusedByCodeWithoutRepeatingAName', () => {
+  it('ArchivedPage_ListingOnlyTheHeldCallsigns_IsReadWithoutADate', () => {
+    // The page of 2013: no banner, other headings, and the regional letter a
+    // callsign is used with in brackets, once for each where there are two.
+    const list = (rows: string[][]): string => page(rows, { banner: 'SPECIAL CONTEST CALLSIGNS currently allocated' })
+      .replace('SPECIAL CONTEST CALL</td>', 'SCC</td>').replace('LICENSEE OR CLUB CALL', 'Licensee').replace('STATUS', 'Name of Club (if applicable)');
+    expect(parseArchivedPage(list([['G0B (M)', 'M7TEE', 'An Example Club'], ['G0D', 'M7TEF', 'INDIVIDUAL'], ['G0E (M)', 'M7TEG', 'Another Club'], ['G0E (Z)', 'M7TEG', 'Another Club']]), 'x')).toEqual({
+      heldOnly: true,
+      rows: [
+        { scc_code: 'G0B', base_callsign: 'M7TEE', status: '', held_by: 'An Example Club' },
+        { scc_code: 'G0D', base_callsign: 'M7TEF', status: '', held_by: 'INDIVIDUAL' },
+        { scc_code: 'G0E', base_callsign: 'M7TEG', status: '', held_by: 'Another Club' },
+      ],
+    });
+    // Two rows for a callsign that say different things of it, and a row that
+    // does not say who holds it.
+    expect(() => parseArchivedPage(list([['G0E (M)', 'M7TEG', 'Another Club'], ['G0E (Z)', 'M7TEE', 'Another Club']]), 'x')).toThrow(/G0E/);
+    expect(() => parseArchivedPage(list([['G0E', 'M7TEG', '']]), 'x')).toThrow(/G0E/);
+    expect(() => parseArchivedPage(list([['G0E', '', 'INDIVIDUAL']]), 'x')).toThrow(/G0E/);
+    const html = list([['G0D', 'M7TEF', 'INDIVIDUAL']]);
+    const entry = { timestamp: '20130116061912', original: 'http://example.test/scc.shtml', digest: sha1Base32(Buffer.from(html)) };
+    // Dated by the day it was saved, and marked as saying no day itself.
+    expect(archivedCopy(Buffer.from(html), entry)).toMatchObject({ fetched: '2013-01-16', updated: '2013-01-16', heldOnly: true });
+  });
+
+  it('ArchivedPage_WithARowItCannotRead_IsRefusedByCode', () => {
     const refused = (rows: string[][], options?: Parameters<typeof page>[1]): string => {
       try { parseArchivedPage(page(rows, options), 'saved.html'); } catch (e) { return (e as Error).message; }
       return 'read';
     };
     // Words that are no known status, where the column is only for statuses.
     expect(refused([['G0A', 'M7TEE', 'An Example Club']])).toMatch(/saved\.html.*G0A/);
-    // A name with no callsign, which the named layout never has.
+    // A holder with no callsign, which the named layout never has.
     expect(refused([['G0A', '', 'An Example Club']], { third: NAMED })).toMatch(/G0A/);
-    expect(refused([['G0A', '', 'An Example Club']], { third: NAMED })).not.toContain('Example');
     // Issued to nobody, available but held, and nothing said at all.
     expect(refused([['G0A', '', 'Issued']])).toMatch(/G0A/);
     expect(refused([['G0A', 'M7TEE', 'Available']])).toMatch(/G0A/);

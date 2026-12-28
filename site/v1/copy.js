@@ -314,12 +314,21 @@ export const V1_COPY = {
       relisted: 'Listed again, as “{status}”.',
       // For a table that gives a callsign and no status. It is never called
       // issued, which is a word that table does not use of it.
-      earliestHeld: 'Earliest table we hold. It lists {code} against a callsign.',
-      firstListedHeld: 'The table lists {code} for the first time in the copies we hold, against a callsign.',
-      changedToHeld: 'Now listed against a callsign. The table we hold before this one ({date}) has “{before}”.',
-      changedFromHeld: 'Now listed as “{status}”. The table we hold before this one ({date}) lists it against a callsign.',
-      relistedHeld: 'Listed again, against a callsign.',
-      heldNote: 'Where a callsign is held, the tables we hold from 2015 to 2017 give no status, only the word “Individual” or a name. We leave the names out. We do not list a move from that to “Issued” as a change.',
+      earliestHeld: 'Earliest table we hold. It lists {code} as held by {holder}.',
+      firstListedHeld: 'The table lists {code} for the first time in the copies we hold, as held by {holder}.',
+      changedToHeld: 'Now listed as held by {holder}. The table we hold before this one ({date}) has “{before}”.',
+      changedFromHeld: 'Now listed as “{status}”. The table we hold before this one ({date}) lists it as held.',
+      relistedHeld: 'Listed again, as held by {holder}.',
+      otherCallsignHeld: 'Now held by {holder}, against a different callsign from the table we hold before this one ({date}).',
+      // {holder}: the table has "Individual", or the name of a club or group.
+      individual: 'an individual',
+      club: '“{club}”',
+      // The oldest copy lists only the callsigns that were held, so the first
+      // table to list every one of them is named apart from it.
+      heldOnly: 'Earliest list we hold, of held callsigns only. It lists {code} as held by {holder}. It has no date, so this is the day the Internet Archive saved it.',
+      earliestFull: 'Earliest full table we hold. It lists {code} as “{status}”. An older list of held callsigns ({date}) does not have it.',
+      earliestFullHeld: 'Earliest full table we hold. It lists {code} as held by {holder}. An older list of held callsigns ({date}) does not have it.',
+      heldNote: 'Up to 2017 the tables we hold never say “Issued”. Where a callsign is held they say “Individual”, or name the club or group. We do not list a move from that to “Issued” as a change.',
       archivedLink: 'Archived copy',
       archivedNote: ' Each archived copy was saved by the Internet Archive.',
       gone: 'No longer listed.',

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
+import { createHash } from 'node:crypto';
 import {
   appendTable,
   insertCopies,
@@ -164,6 +165,10 @@ describe('committed history of the special contest callsign table', { tags: ['da
     };
     // Callsigns held, for which the published table gives no status.
     const held = (table: Map<string, TableRow>): number => [...table.values()].filter((r) => r.base_callsign !== '' && r.status === '').length;
+    const individuals = (table: Map<string, TableRow>): number => [...table.values()].filter((r) => /^individual$/i.test(r.held_by ?? '')).length;
+    // The list of 2013 has 172 rows, two of them for one callsign.
+    expect([held(at('2013-01-16')), individuals(at('2013-01-16'))]).toEqual([171, 33]);
+    expect([individuals(at('2015-10-20')), individuals(at('2017-07-28'))]).toEqual([79, 118]);
     expect(held(at('2015-10-20'))).toBe(138);
     expect(held(at('2017-07-14'))).toBe(177);
     expect(held(at('2017-07-28'))).toBe(172);
@@ -178,9 +183,17 @@ describe('committed history of the special contest callsign table', { tags: ['da
   });
 
   it('CommittedHistory_InEveryRow_HoldsOnlyCodesCallsignsAndKnownStatuses', () => {
-    // The older pages name people, so nothing but a known status may stand in
-    // the status column.
     const odd = history.rows.filter((r) => !/^[GM]\d[A-Z]$/.test(r.scc_code) || !/^[A-Z0-9]*$/.test(r.base_callsign) || !['', 'Issued', 'Available', 'Withdrawn'].includes(statusMeaning(r).replace(/ until \d{2}\.\d{2}\.\d{4}$/, '')));
     expect(odd.map((r) => `${r.fetched} ${r.scc_code}`)).toEqual([]);
+  });
+
+  it('CommittedHistory_WhereAHolderIsGiven_SaysIndividualOrOneOfTheClubsRead', () => {
+    // Given exactly where a callsign is held and has no status.
+    expect(history.rows.filter((r) => (r.held_by !== undefined) !== (r.base_callsign !== '' && r.status === '')).map((r) => `${r.fetched} ${r.scc_code}`)).toEqual([]);
+    // Every one of these was read by eye and is a club or group, or the word
+    // "Individual". The column's heading allows a person's name, so another
+    // table that adds to them has to be looked at before it is kept.
+    const names = [...new Set(history.rows.flatMap((r) => (r.held_by === undefined ? [] : [r.held_by])))].sort();
+    expect({ names: names.length, digest: createHash('sha256').update(names.join('\n')).digest('hex').slice(0, 16) }).toEqual({ names: 159, digest: 'd9dd7868ef963f21' });
   });
 });

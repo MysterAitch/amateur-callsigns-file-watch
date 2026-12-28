@@ -2,6 +2,14 @@
   "schemaVersion": 1,
   "tables": [
     {
+      "fetched": "2013-01-16",
+      "updated": "2013-01-16",
+      "url": "https://web.archive.org/web/20130116061912/http://www.rsgbcc.org:80/hf/information/scc.shtml",
+      "digest": "KLOSQQCNKRH4UPDFJYJIOYJHAVVWZSSW",
+      "heldOnly": true,
+      "rowCount": 171
+    },
+    {
       "fetched": "2015-10-21",
       "updated": "2015-10-20",
       "url": "https://web.archive.org/web/20151021234906/http://www.rsgbcc.org:80/hf/information/scc.shtml",

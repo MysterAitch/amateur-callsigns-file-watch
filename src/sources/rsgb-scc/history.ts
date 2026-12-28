@@ -18,14 +18,17 @@ import { parseJsonObject } from '../../shared/json-shape.ts';
 import { codepointCompare } from '../../shared/normalise.ts';
 import { classifyStatus } from './parse-scc.ts';
 
-export const HISTORY_CSV_HEADER = ['fetched', 'scc_code', 'base_callsign', 'status'] as const;
+export const HISTORY_CSV_HEADER = ['fetched', 'scc_code', 'base_callsign', 'status', 'held_by'] as const;
 
 export interface TableRow {
   scc_code: string;
   base_callsign: string;
   // The table's own word, exactly as it spells it. Blank beside a callsign in
-  // the tables of 2015 to 2017, which gave no status where one was held.
+  // the tables up to 2017, which gave no status where one was held.
   status: string;
+  // What those tables said there instead: the word "Individual", or the name of
+  // a club or group, as spelt. Absent wherever a status is given.
+  held_by?: string;
 }
 
 // A row with neither a callsign nor a status says that this copy, unlike the
@@ -44,6 +47,9 @@ export interface TableCopy {
   // The digest the archive lists for a page it saved, so that anybody can
   // check the page they are shown is the one that was read.
   digest?: string;
+  // This copy lists only the callsigns that were held, so one missing from it
+  // was not known to be. It gives no date, and `updated` is the day it was saved.
+  heldOnly?: true;
   rows: TableRow[];
 }
 
@@ -59,13 +65,23 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 const notListed = (row: TableRow): boolean => row.base_callsign === '' && row.status === '';
 
+const plainRow = ({ scc_code, base_callsign, status, held_by }: TableRow): TableRow => ({ scc_code, base_callsign, status, ...(held_by === undefined || held_by === '' ? {} : { held_by }) });
+
+const sameRow = (a: TableRow | undefined, b: TableRow): boolean => a !== undefined && a.base_callsign === b.base_callsign && a.status === b.status && (a.held_by ?? '') === (b.held_by ?? '');
+
+// What some copies have and others do not.
+const extras = ({ digest, heldOnly }: { digest?: unknown; heldOnly?: unknown }): Pick<TableCopy, 'digest' | 'heldOnly'> => ({
+  ...(typeof digest === 'string' ? { digest } : {}),
+  ...(heldOnly === true ? { heldOnly } : {}),
+});
+
 /** One copy of the table as it stood, each code once. */
 export function tableAsOf(history: SccHistory, fetched: string): Map<string, TableRow> {
   const table = new Map<string, TableRow>();
   for (const row of history.rows) {
     if (row.fetched > fetched) continue;
     if (notListed(row)) table.delete(row.scc_code);
-    else table.set(row.scc_code, { scc_code: row.scc_code, base_callsign: row.base_callsign, status: row.status });
+    else table.set(row.scc_code, plainRow(row));
   }
   return table;
 }
@@ -86,16 +102,15 @@ export function appendTable(history: SccHistory, copy: TableCopy): SccHistory {
   const listed = new Set(copy.rows.map((row) => row.scc_code));
   const changed: HistoryRow[] = [];
   for (const row of copy.rows) {
-    const old = before.get(row.scc_code);
-    if (old !== undefined && old.base_callsign === row.base_callsign && old.status === row.status) continue;
-    changed.push({ fetched: copy.fetched, scc_code: row.scc_code, base_callsign: row.base_callsign, status: row.status });
+    if (sameRow(before.get(row.scc_code), row)) continue;
+    changed.push({ fetched: copy.fetched, ...plainRow(row) });
   }
   for (const code of before.keys()) {
     if (!listed.has(code)) changed.push({ fetched: copy.fetched, scc_code: code, base_callsign: '', status: '' });
   }
   changed.sort((a, b) => codepointCompare(a.scc_code, b.scc_code));
   return {
-    tables: [...history.tables, { fetched: copy.fetched, updated: copy.updated, url: copy.url, ...(copy.digest === undefined ? {} : { digest: copy.digest }), rowCount: copy.rows.length }],
+    tables: [...history.tables, { fetched: copy.fetched, updated: copy.updated, url: copy.url, ...extras(copy), rowCount: copy.rows.length }],
     rows: [...history.rows, ...changed],
   };
 }
@@ -106,15 +121,12 @@ export function appendTable(history: SccHistory, copy: TableCopy): SccHistory {
  * date have to say the same, or one of them was misread.
  */
 export function insertCopies(history: SccHistory, copies: TableCopy[]): SccHistory {
-  const held: TableCopy[] = history.tables.map(({ fetched, updated, url, digest }) => ({ fetched, updated, url, ...(digest === undefined ? {} : { digest }), rows: [...tableAsOf(history, fetched).values()] }));
+  const held: TableCopy[] = history.tables.map((table) => ({ fetched: table.fetched, updated: table.updated, url: table.url, ...extras(table), rows: [...tableAsOf(history, table.fetched).values()] }));
   const added = copies.filter((copy) => {
     const same = held.find((table) => table.updated === copy.updated);
     if (same === undefined) return true;
     const said = new Map(same.rows.map((row) => [row.scc_code, row]));
-    const differs = copy.rows.filter((row) => {
-      const other = said.get(row.scc_code);
-      return other === undefined || other.base_callsign !== row.base_callsign || other.status !== row.status;
-    });
+    const differs = copy.rows.filter((row) => !sameRow(said.get(row.scc_code), row));
     if (differs.length > 0 || said.size !== copy.rows.length) {
       throw new Error(`insertCopies: the copies fetched ${same.fetched} and ${copy.fetched} both say they were updated ${copy.updated} and differ: ${differs.slice(0, 5).map((row) => row.scc_code).join(', ') || 'in their number of rows'}`);
     }
@@ -153,9 +165,10 @@ export function parseHistoryCsv(text: string, name: string): HistoryRow[] {
   } catch (cause) {
     throw new Error(`${name}: not readable as a table: ${cause instanceof Error ? cause.message : String(cause)}`, { cause });
   }
-  return body.map(({ fetched, scc_code, base_callsign, status }) => {
+  return body.map((row) => {
+    const { fetched, scc_code } = row;
     if (!DAY.test(fetched) || scc_code === '') throw new Error(`${name}: a row has no day or no code: ${JSON.stringify([fetched, scc_code])}`);
-    return { fetched, scc_code, base_callsign, status };
+    return { fetched, ...plainRow(row) };
   });
 }
 
@@ -171,6 +184,6 @@ export function parseHistoryMeta(text: string, name: string): HistoryTable[] {
     if (t === null || typeof t !== 'object' || typeof t.fetched !== 'string' || !DAY.test(t.fetched) || typeof t.updated !== 'string' || !DAY.test(t.updated) || typeof t.url !== 'string' || typeof t.rowCount !== 'number') {
       throw new Error(`${name}: a table lacks its days, its address, or its row count: ${JSON.stringify(entry)}`);
     }
-    return { fetched: t.fetched, updated: t.updated, url: t.url, ...(typeof t.digest === 'string' ? { digest: t.digest } : {}), rowCount: t.rowCount };
+    return { fetched: t.fetched, updated: t.updated, url: t.url, ...extras(t), rowCount: t.rowCount };
   });
 }

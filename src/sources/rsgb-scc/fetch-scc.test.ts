@@ -433,7 +433,7 @@ describe('runSccIntake', { tags: ['unit'] }, () => {
       await intake(TWO_GOOD_ROWS, '2026-07-17');
       await intake(TWO_GOOD_ROWS.replace('<td><br /></td><td>Available</td>', '<td>M7TEE</td><td>Issued</td>'), '2026-08-01', '<p>Updated 20 July 2026</p>');
       const paths = historyPathsFor(csvPath);
-      expect(read(paths.csv)).toBe('fetched,scc_code,base_callsign,status\n2026-07-17,G0A,GW4SKA,Issued\n2026-07-17,G0B,,Available\n2026-08-01,G0B,M7TEE,Issued\n');
+      expect(read(paths.csv)).toBe('fetched,scc_code,base_callsign,status,held_by\n2026-07-17,G0A,GW4SKA,Issued,\n2026-07-17,G0B,,Available,\n2026-08-01,G0B,M7TEE,Issued,\n');
       const { tables } = parseJsonObject(read(paths.meta), paths.meta) as { tables: unknown[] };
       expect(tables).toEqual([
         { fetched: '2026-07-17', updated: '2026-06-15', url: 'https://www.rsgbcc.org/hf/information/scc.shtml', rowCount: 2 },

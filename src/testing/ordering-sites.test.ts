@@ -40,7 +40,7 @@ const REVIEWED_POSITIONAL_READS: Record<string, { reads: string[]; because: stri
     because: 'Not guarded: takes the first column of a publication\'s raw file to be the callsign without reading the header',
   },
   'src/sources/rsgb-scc/archived-page.ts': {
-    reads: ['head.at(-1)', '[code, callsign, last] = cells'],
+    reads: ['head.at(-1)', '[first, callsign, last] = cells'],
     because: 'the table is chosen by a header of exactly three known labels in a known order, and a row without three cells is refused',
   },
   'src/host-status-report.ts': {

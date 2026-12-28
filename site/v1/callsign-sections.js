@@ -399,9 +399,11 @@ function contestDatesFor(parts, manifest) {
   const c = V1_COPY.callsign.contestDates;
   const code = `${parts.pre}${parts.sfx}`;
   const listedAs = contestListingFor(parts, manifest)?.status;
-  // The history leaves out a callsign that every copy lists with one status
-  // and against no other.
-  const changes = Object.hasOwn(history.changes, code) ? history.changes[code] : listedAs === undefined ? [] : [{ t: 0, s: listedAs }];
+  // The history leaves out a callsign that every full copy lists with one
+  // status and against no other. The oldest may list only those held.
+  const heldList = history.tables[0].heldOnly === true;
+  const firstFull = heldList ? 1 : 0;
+  const changes = Object.hasOwn(history.changes, code) ? history.changes[code] : listedAs === undefined ? [] : [{ t: firstFull, s: listedAs }];
   if (changes.length === 0) return null;
   const last = history.tables.length - 1;
   /** @param {number} t @param {string} what @param {{ s: string, c?: string }} [change] @returns {DatedEntry} */
@@ -419,21 +421,26 @@ function contestDatesFor(parts, manifest) {
   const isHeld = (change) => change.s === '' && change.c !== undefined;
   /** @param {{ s: string, c?: string }} change */
   const isGone = (change) => change.s === '' && change.c === undefined;
+  /** @param {{ h?: string }} change */
+  const holderIn = ({ h = '' }) => (/^individual$/i.test(h) ? c.individual : fillTemplate(c.club, { club: h }));
   const entries = changes.map((change, i) => {
     const status = change.s;
     const held = isHeld(change);
+    const holder = holderIn(change);
     if (i === 0) {
-      const first = change.t === 0 ? (held ? c.earliestHeld : c.earliest) : (held ? c.firstListedHeld : c.firstListed);
-      return entry(change.t, fillTemplate(first, { code, status }), change);
+      let first = held ? c.firstListedHeld : c.firstListed;
+      if (change.t === 0) first = heldList ? c.heldOnly : held ? c.earliestHeld : c.earliest;
+      else if (change.t === firstFull) first = held ? c.earliestFullHeld : c.earliestFull;
+      return entry(change.t, fillTemplate(first, { code, status, holder, date: dayInWords(history.tables[0].day) }), change);
     }
     const prior = changes[i - 1];
     if (isGone(change)) return entry(change.t, c.gone);
-    if (isGone(prior)) return entry(change.t, fillTemplate(held ? c.relistedHeld : c.relisted, { status }), change);
+    if (isGone(prior)) return entry(change.t, fillTemplate(held ? c.relistedHeld : c.relisted, { status, holder }), change);
     // What the table just before says, which the line is told against.
     const before = change.b ?? prior.s;
     let said = held ? c.changedToHeld : before === '' ? c.changedFromHeld : c.changed;
-    if (change.other === true) said = change.c === undefined ? c.callsignDropped : prior.c === undefined ? c.callsignGiven : c.otherCallsign;
-    return entry(change.t, fillTemplate(said, { status, before, date: dayInWords(history.tables[change.t - 1].day) }), change);
+    if (change.other === true) said = change.c === undefined ? c.callsignDropped : prior.c === undefined ? c.callsignGiven : held ? c.otherCallsignHeld : c.otherCallsign;
+    return entry(change.t, fillTemplate(said, { status, before, holder, date: dayInWords(history.tables[change.t - 1].day) }), change);
   });
   if (changes[changes.length - 1].t === last) {
     if (last > 0) entries.push({ day: history.tables[last].day, what: c.newest, assertedBy: [], seen: true });

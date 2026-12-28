@@ -521,8 +521,8 @@ status changed can only be told by comparing copies. Two files keep what earlier
 copies said, under the same cite-don't-copy treatment:
 - `rsgb-special-contest-calls-history.csv` has every row of the first copy held,
   then for each later copy only the rows that differ from the copy before
-  (`fetched`, `scc_code`, `base_callsign`, `status`). A row with neither a
-  callsign nor a status says that copy no longer lists the code.
+  (`fetched`, `scc_code`, `base_callsign`, `status`, `held_by`). A row with
+  neither a callsign nor a status says that copy no longer lists the code.
 - `rsgb-special-contest-calls-history.meta.json` lists the copies: the day each
   was fetched, the day the table says it was updated, where it was fetched from,
   and its row count.
@@ -536,20 +536,22 @@ The copies from before June 2026 were saved by the Internet Archive, and
 so a page fetched from there again can be shown to be the one that was read.
 `src/sources/rsgb-scc/backfill-history.ts` puts them in from pages saved by
 hand; the pages themselves are not kept here, as they carry the publisher's
-prose. Three things to know when reading them:
+prose. Four things to know when reading them:
 - **Until 2017 the table gave no status where a callsign was held.** In its
-  place most rows have the word "Individual" and the others a name. Neither is
-  kept, so the row has a callsign and a blank status. It is not recorded as
-  `Issued`, which those tables do not say.
+  place is the word "Individual" or the name of a club or group, which is in
+  `held_by` as spelt, so one club can appear under more than one spelling. The
+  status is blank and not `Issued`, which those tables do not say.
+- **The copy of 16 January 2013 lists only the callsigns that were held**, and
+  gives no date. Its `updated` is the day the archive saved it, and it is marked
+  `heldOnly`: a callsign missing from it is not known to have been available or
+  withdrawn. It has some callsigns with a regional letter in brackets, such as
+  `G0B (M)`, which is not kept, so its two rows for `G7V` are one here.
 - **Statuses are as spelt**, `Availablel` and `Withdrawn until 01.01.2016l`
   among them.
 - **There are gaps.** The longest is from 28 July 2017 to 18 February 2021. A
   change first seen after a gap may have been made at any time in it, and one
   made and undone within it is not seen at all.
 
-The archive also saved the page on 16 January 2013. That copy is not included:
-it lists only the callsigns that were held and has no date of update, so a
-callsign missing from it cannot be given a status.
 The callsign page draws a contest callsign's dates from these files, and says
 that they are the dates of tables, not of issue.
 

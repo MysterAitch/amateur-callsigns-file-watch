@@ -3,13 +3,12 @@
  * Internet Archive.
  *
  * Kept apart from the live reader (parse-scc.ts), whose strictness is what
- * tells the monthly sweep that the page has changed. The saved pages use two
- * layouts the live one no longer does or must not accept: until 2017 the last
- * column gave the word "Individual" or a name where a callsign was held, and a
- * status only where it was not.
- *
- * Only the code, callsign, and status are read. A name is neither returned nor
- * repeated in an error.
+ * tells the monthly sweep that the page has changed. The saved pages use
+ * layouts the live one no longer does or must not accept. Until 2017 the last
+ * column gave the word "Individual" or a club's name where a callsign was held,
+ * and a status only where it was not. In 2013 the page listed only the
+ * callsigns that were held, gave no date, and had beside some of them the
+ * regional letter each was used with, which is not kept.
  */
 
 import { createHash } from 'node:crypto';
@@ -20,7 +19,8 @@ import type { TableCopy, TableRow } from './history.ts';
 const CODE = /^[GM]\d[A-Z]$/;
 const HEADER = ['special contest call', 'licensee or club call'];
 const STATUS_COLUMN = 'status';
-const NAME_OR_STATUS_COLUMN = 'individual or club name / status';
+const HOLDER_OR_STATUS_COLUMN = 'individual or club name / status';
+const HELD_ONLY_HEADER = ['scc', 'licensee', 'name of club (if applicable)'];
 
 const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
@@ -48,32 +48,37 @@ function updatedDay(text: string, name: string): string {
   return at.toISOString().slice(0, 10);
 }
 
-export function parseArchivedPage(html: string, name: string): { updated: string; rows: TableRow[] } {
+export function parseArchivedPage(html: string, name: string): { updated: string; rows: TableRow[] } | { heldOnly: true; rows: TableRow[] } {
   const { document } = new JSDOM(html).window;
   const tables = [...document.querySelectorAll('table')].flatMap((table) => {
     const head = cellsOf(table.querySelector('tr')).map((label) => label.toLowerCase());
     const last = head.at(-1);
-    const known = head.length === 3 && HEADER.every((label, i) => head[i] === label) && (last === STATUS_COLUMN || last === NAME_OR_STATUS_COLUMN);
-    return known ? [{ table, named: last === NAME_OR_STATUS_COLUMN }] : [];
+    const heldOnly = head.length === 3 && HELD_ONLY_HEADER.every((label, i) => head[i] === label);
+    const known = head.length === 3 && HEADER.every((label, i) => head[i] === label) && (last === STATUS_COLUMN || last === HOLDER_OR_STATUS_COLUMN);
+    return known || heldOnly ? [{ table, heldOnly, saysHolder: last !== STATUS_COLUMN }] : [];
   });
   if (tables.length !== 1) throw new Error(`${name}: expected one table of special contest calls, found ${tables.length}`);
-  const [{ table, named }] = tables;
+  const [{ table, heldOnly, saysHolder }] = tables;
 
   const rows = new Map<string, TableRow>();
   for (const tr of [...table.querySelectorAll('tr')].slice(1)) {
     const cells = cellsOf(tr);
     if (cells.every((cell) => cell === '')) continue;
-    const [code, callsign, last] = cells;
     if (cells.length !== 3) throw new Error(`${name}: a row has ${cells.length} cells, not 3`);
+    const [first, callsign, last] = cells;
+    const code = heldOnly ? first.replace(/ \([A-Z]\)$/, '') : first;
     if (!CODE.test(code)) throw new Error(`${name}: ${JSON.stringify(code)} is not a special contest call`);
-    if (rows.has(code)) throw new Error(`${name}: ${code} is listed twice`);
     if (!/^[A-Z0-9]*$/.test(callsign)) throw new Error(`${name}: ${code} is against something other than a callsign`);
     const held = callsign !== '';
     const isKnown = isStatus(last);
-    if (!isKnown && !(named && held && last !== '')) throw new Error(`${name}: ${code} has no status this reader knows`);
-    if (isKnown && held !== (classifyStatus(last).canonical === 'Issued')) throw new Error(`${name}: the callsign and status given for ${code} disagree`);
-    rows.set(code, { scc_code: code, base_callsign: callsign, status: isKnown ? last : '' });
+    if (!isKnown && !(saysHolder && held && last !== '')) throw new Error(`${name}: ${code} has no status this reader knows`);
+    if (isKnown && (heldOnly || held !== (classifyStatus(last).canonical === 'Issued'))) throw new Error(`${name}: the callsign and status given for ${code} disagree`);
+    const row: TableRow = { scc_code: code, base_callsign: callsign, status: isKnown ? last : '', ...(isKnown ? {} : { held_by: last }) };
+    const listed = rows.get(code);
+    if (listed !== undefined && !(heldOnly && listed.base_callsign === row.base_callsign && listed.held_by === row.held_by)) throw new Error(`${name}: ${code} is listed twice`);
+    rows.set(code, row);
   }
+  if (heldOnly) return { heldOnly, rows: [...rows.values()] };
   return { updated: updatedDay((document.body.textContent ?? '').replace(/\s+/g, ' '), name), rows: [...rows.values()] };
 }
 
@@ -90,5 +95,5 @@ export function archivedCopy(bytes: Buffer, { timestamp, original, digest }: Arc
   const got = sha1Base32(bytes);
   if (got !== digest) throw new Error(`the page saved ${timestamp} has the digest ${got}, and the archive lists ${digest}`);
   const fetched = `${timestamp.slice(0, 4)}-${timestamp.slice(4, 6)}-${timestamp.slice(6, 8)}`;
-  return { fetched, url: `https://web.archive.org/web/${timestamp}/${original}`, digest, ...parseArchivedPage(bytes.toString('utf8'), timestamp) };
+  return { fetched, updated: fetched, url: `https://web.archive.org/web/${timestamp}/${original}`, digest, ...parseArchivedPage(bytes.toString('utf8'), timestamp) };
 }
