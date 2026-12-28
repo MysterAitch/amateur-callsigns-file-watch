@@ -132,3 +132,33 @@ the publication sat unmerged for two months.
   entry's derived views runs only where a projection is supplied, and no test
   job supplies one; the golden-master job holds those reports instead. Each
   such test says so where it is gated. Both points are tracked on issue #1091.
+
+## Addendum (2026-12-28): a new date column is carried as a dated event, and the frozen shape stays as it is
+
+**Standing: provisional.** This went ahead because nobody objected to it, not
+because it was weighed and chosen over the alternatives. It can be reopened
+without new evidence.
+
+The lists from September 2026 have a column the frozen shape has no place for,
+`Licence_Version.Licence_Issued_Date__c`. Every column of every file is to be
+stored and processed. Until now a date could only become a dated event through a
+column of the canonical shape, so this one was stored and went no further (#1089).
+
+- **The approach.** The column is declared as an event date of its own kind,
+  `licence-version-issued`. It goes to the ledger's dated events, and from there
+  to the callsign pages and the event reports, in the steps listed on #1089. `normalised.csv` and its eight columns do not
+  change, for old entries or new.
+- **It supports no conclusion.** Ofcom has not said what the date is
+  (`docs/hypothesis-register.md`, H15). It is not read as a licence starting, nor
+  as the day a callsign was issued, and the reports on the order of issue and on
+  survival leave it out.
+- **Not chosen: a ninth canonical column.** It would add a cell to every row of
+  all nine frozen entries, so every one would be derived again, and the proof
+  that two separate derivations agree would have to be made again with them. The
+  event work above would still be needed.
+- **What this costs.** What is built from the canonical shape does not have the
+  date: the normalised downloads, the register history, and the statistics. A
+  small table of its own is to make it searchable.
+- **What would reverse it.** Ofcom saying what the date means, if that makes it a
+  fact the canonical shape should have; or a second such column, since a side
+  route used twice is a sign the shape is wrong.

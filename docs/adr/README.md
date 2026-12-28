@@ -190,8 +190,8 @@ the #431 programme.
     <tr>
       <td><a href="0021-frozen-derived-baseline.md">ADR 0021</a></td>
       <td>Freeze the committed derived baseline; the ledger projection is the derivation lane (the #446 retirement)</td>
-      <td>A consumer that can only read committed files needing derived views for a <em>post</em>-freeze entry, or a deliberate derivation-semantics change that makes the fold rightly diverge from the frozen files — either reopens sweep-versus-projection. Removing the baseline itself is explicitly a separate decision (ADR 0013's retention stands)</td>
-      <td>accepted</td>
+      <td>A consumer that can only read committed files needing derived views for a <em>post</em>-freeze entry, or a deliberate derivation-semantics change that makes the fold rightly diverge from the frozen files — either reopens sweep-versus-projection. Removing the baseline itself is explicitly a separate decision (ADR 0013's retention stands). Its 2026-12-28 addendum carries the licence issued date as a dated event and not as a ninth column, and is provisional: Ofcom explaining the date, or a second such column, reopens it</td>
+      <td>accepted; the 2026-12-28 addendum is provisional</td>
       <td>2026-07-17</td>
     </tr>
     <tr>

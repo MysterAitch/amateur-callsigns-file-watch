@@ -409,7 +409,7 @@ the December list, 97,971 callsigns have an original start from before 2024, and
 column headed "Licence Issued Dat". For the 84,892 callsigns dated in both years, the 2019 date is
 the 2026 *original start date* for 83,818, and the 2026 issued date for 1. We
 read the 2026 column as when the present version of the licence was issued;
-Ofcom has not said. The column is read here from the raw files; it is not
+Ofcom has not said (**H15**). The column is read here from the raw files; it is not
 processed yet ([#1089](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues/1089)).
 
 **What the date was called in 2019.** The same comparison says something about
@@ -1054,3 +1054,57 @@ figures are 45,157 blanks of 157,427 records (`2025-04-08`) and 0 of 112,650
   FOI lane is not swept, filter-versus-scope still needs the per-status
   reconciliation, and no standing detector performs the attribution.
   Originally proposed 2026-07-09.
+
+---
+
+## H15 — `Licence_Version.Licence_Issued_Date__c` is the day the present version of a licence was issued
+
+**Status: `undeterminable`** &nbsp;·&nbsp; epistemics: **[hypothesis]**
+
+The lists of 22 September and 24 December 2026 have this column, and Ofcom has
+not said what it holds. What the files show fits the reading above, and does not
+prove it. That it is *not* when the callsign was first issued is recorded at
+**H8**.
+
+**What was seen**
+
+- **Every allocated callsign has one.** 105,890 of 159,654 rows have a date in
+  December, and all 105,890 are allocated. In September six reserved callsigns
+  had one as well.
+- **Most are from one year.** 92,708 of the December dates are in 2024.
+- **It moves, and only forwards.** 104,765 callsigns are dated in both lists.
+  For 1,297 of them the date changed, always to a later day. The original start
+  date stayed the same for 1,293 of those.
+- **It is seldom the last change.** It is the same day as the last modified date
+  for 5,702 of 105,890, and never later than it.
+- **It is mostly the day a licence record was created.** A list disclosed in
+  October 2024 has a "Created Date"
+  (`archive/foi/wdtk-1180568--licence-breakdown-duration-age/`, sheet 2). Of the
+  97,895 callsigns dated in both, 91,667 (93.6%) have the same day. Of the 6,223
+  with a later issued date, 6,167 have one from after that list's last date.
+
+**What does not fit yet.** Six callsigns have an issued date before their
+original start date, each by exactly one day: `M7WNW`, `M7HGH`, `M0OLV`,
+`M9KLV`, `M7OWU`, and `M0XEB`. Three of the six dates are in November or
+December, so summer time does not explain them all. Five callsigns have an
+issued date earlier than the created date in the list of 2024.
+
+**What follows for the pages.** A date nobody has explained is shown as Ofcom's
+column gives it, and is used for no conclusion. How it is carried is in the
+addendum of 28 December 2026 to
+[ADR 0021](adr/0021-frozen-derived-baseline.md).
+
+**What would settle it:** Ofcom saying what the column holds. Until then, further
+lists can only show whether the pattern keeps up.
+
+**Evidence (re-runnable):** compare the column in `archive/2026-09-22/raw.csv`
+and `archive/2026-12-24/raw.csv` with each other, with the two other dates in the
+same files, and with "Created Date" in the FOI sheet, matching on the callsign.
+All dates are day first. Neither list has a committed `normalised.csv`, so the
+raw files are the ones to read. Tracked on
+[#1089](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues/1089).
+
+**Status history:**
+
+- 2026-12-28 — `undeterminable`. Recorded for the first time as an entry of its
+  own; the reading was in H8 without these figures.
