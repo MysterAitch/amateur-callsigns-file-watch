@@ -58,7 +58,7 @@ export function datedFactChipParts(facts) {
 export function renderStatic(facts) {
   const parts = datedFactChipParts(facts);
   return el('span', { class: 'chip asof', title: parts.title },
-    parts.before,
+    parts.before === '' ? null : parts.before,
     el('b', null, parts.count),
     parts.after === '' ? null : parts.after);
 }

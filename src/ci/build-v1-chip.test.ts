@@ -53,7 +53,7 @@ describe('build-v1-chip — dated-fact derivation', { tags: ['unit'] }, () => {
 describe('build-v1-chip — static-HTML stamping', { tags: ['unit'] }, () => {
   it('ChipHtml_FromFacts_CarriesTheTemplateTextBoldCountAndHonestTooltip', () => {
     const html = chipHtml({ date: '23 June 2026', count: 65 });
-    expect(html).toContain('Record as of 23 June 2026 · <b>65</b> publications held');
+    expect(html).toContain('<b>65</b> Ofcom files, up to 23 June 2026');
     // The tooltip is the honest registry title, with no false "generated" claim.
     const expectedTitle = V1_COPY.chip.title.replaceAll('{date}', '23 June 2026').replaceAll('{count}', '65');
     expect(html).toContain(`title="${expectedTitle}"`);
@@ -90,7 +90,7 @@ describe('build-v1-chip — static-HTML stamping', { tags: ['unit'] }, () => {
   it('StampChipHtml_APageCarryingTheChip_RewritesItToTheDerivedFactsExactlyOnce', () => {
     const { html, replaced } = stampChipHtml(SAMPLE_PAGE, { date: '23 June 2026', count: 65 });
     expect(replaced).toBe(1);
-    expect(html).toContain('Record as of 23 June 2026 · <b>65</b> publications held');
+    expect(html).toContain('<b>65</b> Ofcom files, up to 23 June 2026');
     expect(html).not.toContain('1 January 2000');
   });
 
@@ -156,7 +156,7 @@ describe('build-v1-chip — deploy integration', { tags: ['unit'] }, () => {
       .toContain('date: "23 June 2026", count: 65');
     for (const page of ['index.html', 'callsign.html']) {
       expect(fs.readFileSync(path.join(dir, page), 'utf8'))
-        .toContain('Record as of 23 June 2026 · <b>65</b> publications held');
+        .toContain('<b>65</b> Ofcom files, up to 23 June 2026');
     }
     // The non-chip page is left exactly as written.
     expect(fs.readFileSync(path.join(dir, 'redirect.html'), 'utf8')).toBe('<html><body>go</body></html>');

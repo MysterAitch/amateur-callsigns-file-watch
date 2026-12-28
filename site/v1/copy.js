@@ -31,8 +31,8 @@ export const V1_COPY = {
   chip: {
     // Placeholders filled at build time; {date} is the newest held publication
     // date, {count} the number of publications held.
-    template: 'Record as of {date} · {count} publications held',
-    title: 'The record’s currency, stamped into this page at build time: the newest publication held is dated {date}, and {count} publications are held in total.',
+    template: '{count} Ofcom files, up to {date}',
+    title: 'We hold {count} Ofcom files. The newest file is dated {date}.',
   },
 
   // The journeys the v1 surface offers. Only migrated pages appear here: an
@@ -88,8 +88,8 @@ export const V1_COPY = {
   filesPage: {
     title: 'Files',
     pending: 'The list of files is added when the site is built.',
-    count: '{files} files in {releases} releases, from {first} to {last}.',
-    countNoYears: '{files} files in {releases} releases.',
+    count: '{files} Ofcom files in {releases} releases, from {first} to {last}.',
+    countNoYears: '{files} Ofcom files in {releases} releases.',
     undatedOne: '1 more has no date.',
     undatedMany: '{undated} more have no date.',
     publishedLabel: 'Ofcom’s published lists',
@@ -226,7 +226,7 @@ export const V1_COPY = {
     filesLaneFoi: 'Released on request (Freedom of Information)',
     filesYearSpan: '{first} to {last}',
     filesNoYears: 'none',
-    filesTotal: '{count} files, {first} to {last}.',
+    filesTotal: '{count} Ofcom files, {first} to {last}.',
     filesNewest: 'Newest list: {date}, with {records} callsigns.',
     filesAll: 'See all {count} files',
     lookupHint: 'Resolved in-browser from a single small fetch – latest register state, parsed anatomy, and every sighting across the archive.',
@@ -421,8 +421,8 @@ export const V1_COPY = {
       licenseeOf: '{code}: the contest table gives this callsign as the licensee or club.',
       licenseeOfAs: '{code}: the contest table gives this callsign as the licensee or club, as {written}.',
       licenseeNoLonger: '{code}: the contest table no longer gives this callsign as the licensee or club.',
-      licenseeStill: ' So does the newest table we hold.',
-      licenseeInNewest: ' This is the newest table we hold.',
+      licenseeStill: ' So does the newest contest table we hold.',
+      licenseeInNewest: ' This is the newest contest table we hold.',
       licenseeNoteLead: 'The contest callsign dates are from copies of ',
       licenseeNote: '. Each is the first copy we hold that says so, not the day a callsign was issued or given up. ',
       fetchedDay: ' This is the day we fetched the table, as its own date is no later than the day we give for the one before it.',
@@ -835,7 +835,7 @@ export const V1_COPY = {
     vintage: { term: 'Vintage', def: 'The date we give a publication. It is the date the file carries, or Ofcom’s own date for it, where there is one. Where there is not, it is our best estimate, such as the latest date in the file or the day it was downloaded. It may be only a month, can differ from the day the file was published, and is not the date of the events it lists.' },
     publication: { term: 'Publication', def: 'One archived file, held here byte for byte: a register list, an availability list, a statistics table, and so on.' },
     bookkeeping: { term: 'Record-bookkeeping', def: 'The register’s own created and last-modified stamps. They show that a record was in the system by a date, not that a licensing event happened.' },
-    disputed: { term: 'Disputed', def: 'The publications held here give different dates for the same kind of event. Every date is shown, and none is taken as the right one.' },
+    disputed: { term: 'Disputed', def: 'The Ofcom files we hold give different dates for the same kind of event. Every date is shown, and none is taken as the right one.' },
     // The record's central convention, named so it can be linked rather than
     // asserted in passing: everywhere a value looks inconsistent, the record
     // raises a flag and stops there. Every caveat and every fidelity note on the
@@ -851,7 +851,7 @@ export const V1_COPY = {
     // event-time coherency report's counts (reports/event-time-coherency.md): the
     // early finding that they only ever move later compared three open-data
     // publications, and the whole corpus holds moves both ways.
-    earliestSurviving: { term: 'Earliest surviving', def: 'The earliest start date still given for a callsign, which may not be its first. On the timeline and on-this-day pages, that means in any file held here. In a report, it can mean in one file, or in the files up to a given date. Rows drop out of Ofcom’s lists, or are replaced when a callsign is re-issued, so an earlier start may have been there once and left no trace, and a later list can go back less far than an earlier one. Most start dates stay the same from one file to the next. Of those that change, far more move later than earlier. The date shows how far back those files go for the callsign, not that nothing came before it.' },
+    earliestSurviving: { term: 'Earliest surviving', def: 'The earliest start date still given for a callsign, which may not be its first. On the timeline and on-this-day pages, that means in any Ofcom file we hold. In a report, it can mean in one file, or in the files up to a given date. Rows drop out of Ofcom’s lists, or are replaced when a callsign is re-issued, so an earlier start may have been there once and left no trace, and a later list can go back less far than an earlier one. Most start dates stay the same from one file to the next. Of those that change, far more move later than earlier. The date shows how far back those files go for the callsign, not that nothing came before it.' },
     pre1977: { term: 'Pre-1977 start date', def: 'An original start date before 1977, as recorded in the register. The OARC community wiki reports that the register’s original-start field is not reliable before 1977, citing an administrative glitch by the regulator of the time. That is a community source, not yet confirmed by one from Ofcom. The date is shown exactly as held, with this limit beside it. Where such a date is called “attested-unreliable” on this site or in its reports, this is what is meant.' },
     massUpdateEpisode: { term: 'Mass-update episode', def: 'A period in which tens of thousands of records carry the same date stamp. A stamp from one largely records the episode itself – for records from before 2016, the move into the current system – rather than something that happened to that record, so we read it as record-keeping and never as a licensing event.' },
     // Three concepts the committed reports lean on, which link here (issue #965).
@@ -864,7 +864,7 @@ export const V1_COPY = {
     policyInvariant: { term: 'Policy invariant', def: 'A rule the regulator has stated on the record, listed with the statement it comes from and, once written, a check over the held data. The check counts observations: those consistent with the rule, those that are not, and those the data cannot decide. Consistency is not proof that the rule was applied, and an observation that does not fit may mean the rule has changed, a documented exception, or an artefact in the data: the check chooses none of these.' },
     clockConvention: { term: 'Clock convention', def: 'Whether an export writes the dates we read as events in UTC or in UK local time. The two are an hour apart in British Summer Time, so one moment near midnight can carry two different dates. Ofcom states no timezone in any export, so each label is derived: records that two exports share, at least one giving the time of day, are compared near midnight in summer, and a label may rest on a chain of such comparisons. That only these two conventions are possible is an assumption. A label belongs to one export, not to the system behind it, and assumes both exports state the same moment; dates before 1996 are set aside, winter dates cannot tell the two apart, and an export no comparison decides is left unclassified.' },
     claimLedger: { term: 'Claim ledger', def: 'We read the data publications held here into one ledger of claims: one for each value a row carries, kept exactly as published, with the source it came from and its place in that source. Readings are made from the claims, never by changing them, and a claim the ledger derives names the rule that produced it. Not everything held is in the ledger: some letters and sheets are kept only as files.' },
-    derived: { term: 'Derived', def: 'A value we worked out from the publications held here, not copied from any one of them.' },
+    derived: { term: 'Derived', def: 'A value we worked out from the Ofcom files we hold, not copied from any one of them.' },
     inferred: { term: 'Inferred', def: 'Our reading of the values held here, hedged where it is not certain – not something any publication states.' },
     context: { term: 'Context', def: 'Background from reference data, shown to place a record in its wider setting – not a claim about the record itself.' },
     // Callsign-structure vocabulary (issue #931): the domain terms the anatomy
@@ -930,7 +930,7 @@ export const V1_COPY = {
     // shorthand. The build takes these in their place, and does not compile
     // unless every caveat the engine has is worded here.
     caveats: {
-      'earliest-surviving': { label: 'earliest start date in the files held here', gloss: 'rows drop out of Ofcom’s lists, or are replaced when a callsign is re-issued. An earlier start may have been there once and left no trace, so do not read this as “the first ever”.' },
+      'earliest-surviving': { label: 'earliest start date in the Ofcom files we hold', gloss: 'rows drop out of Ofcom’s lists, or are replaced when a callsign is re-issued. An earlier start may have been there once and left no trace, so do not read this as “the first ever”.' },
       'pre-1977': { label: 'start dates before 1977 may be wrong', gloss: 'the OARC community wiki reports that the register’s original start date is not reliable before 1977, citing an administrative glitch by the regulator of the time. We have nothing from Ofcom that confirms it.' },
       'availability-trap': { label: 'a missing date is not evidence', gloss: 'where these files give no date, that does not show that nothing happened, or that a callsign was available or did not exist. They can show only what they record.' },
       'cancellation-sparsity': { label: 'few files give cancellation dates', gloss: 'a licence with no cancellation date here may still have been cancelled.' },
@@ -967,7 +967,7 @@ export const V1_COPY = {
       leadCancellation: 'earliest {series} cancellation in these lists',
       tie: ' – {count} callsigns share the date',
       moreCallsigns: 'and {count} more',
-      sourcesFold: 'Stated in {count} {publication}',
+      sourcesFold: 'Given in {count} {files}',
       sourcesNotes: ', with {count} {note}',
       fieldsLine: 'Date fields: {list}.',
       carriedHistory: 'This start is earlier than the {series} series itself ({month}), so it is not the day this callsign was issued. We read it as the start of an earlier licence, carried over (carried licence history).',
@@ -977,7 +977,7 @@ export const V1_COPY = {
       // covers, appended after the legend (see explainerCarriedHistory /
       // explainerUnparsedSeries / explainerFurtherWorking below).
       explainerLabel: 'How to read these dates',
-      explainerLead: 'Every entry is worked out from the dates in the files held here, and names those files. What to bear in mind:',
+      explainerLead: 'Every entry is worked out from the dates in the Ofcom files we hold, and names those files. What to bear in mind:',
       // What a start date here is, and why it can be from before its series
       // opened. What is Ofcom's and what is ours: see originSemantic above.
       explainerCarriedHistory: 'Carried licence history – an original start date is not always the day the callsign was issued. A letter of 22 December 2017 from Ofcom says of one list of re-issued callsigns that it is the start date of the licence each was re-issued under. We hold an opening month for three series – M7 from October 2018, M8 and M9 from October 2025 – and each has some callsigns with a date before it. Other series may have them too. Where the earliest start in one of those three is such a date, the entry says so.',
@@ -1001,14 +1001,14 @@ export const V1_COPY = {
       // The charts, the per-year table and the readout for the record’s own
       // “as at” year are stamped into the served HTML at build time. The note
       // states what the script ADDS – never that the figures are waiting on it.
-      enhanceNote: 'Every figure is in this page as served, with no script needed to read it: the charts and their data tables, the totals for every year up to the year of the newest file, and that year’s figures in full. The page’s script adds a slider that shows the same figures for any of those years, and shows a year’s figures beside most of the charts when you point at them.',
+      enhanceNote: 'Every figure is in this page as served, with no script needed to read it: the charts and their data tables, the totals for every year up to the year of the newest Ofcom file, and that year’s figures in full. The page’s script adds a slider that shows the same figures for any of those years, and shows a year’s figures beside most of the charts when you point at them.',
       histogramsLabel: 'Events by year',
-      histogramsNote: 'Each bar counts dates, not licences: one for each callsign and day in that date field, however many files give it. A year with no bar is one we hold no such date for. That does not show that nothing happened in it. The charts run to the year of the newest file. A later date is listed beneath its chart, except the end of a reservation, which is drawn and marked as still to come unless it is many years ahead. On a narrow screen a long chart of plain bars is split into rows of years, and its rows share one height scale. Any year with events is drawn at least a sliver high.',
-      histogramTotal: '{count} dated events in the files held here',
+      histogramsNote: 'Each bar counts dates, not licences: one for each callsign and day in that date field, however many files give it. A year with no bar is one we hold no such date for. That does not show that nothing happened in it. The charts run to the year of the newest Ofcom file. A later date is listed beneath its chart, except the end of a reservation, which is drawn and marked as still to come unless it is many years ahead. On a narrow screen a long chart of plain bars is split into rows of years, and its rows share one height scale. Any year with events is drawn at least a sliver high.',
+      histogramTotal: '{count} dated events in the Ofcom files we hold',
       // Events the record dates after its own "as at" year (stated future ends
       // of reservation windows): counted in the caption total, so never dropped
       // silently, but not drawn on an axis that stops at the as-at year.
-      histogramBeyond: 'Also dated after {year}, the year of the newest file, and not drawn: {list}. These are counted in the total above and listed in the data table.',
+      histogramBeyond: 'Also dated after {year}, the year of the newest Ofcom file, and not drawn: {list}. These are counted in the total above and listed in the data table.',
       // Where the later years run past a handful, the rest are counted.
       histogramBeyondMore: 'and {count} more across {years} later years',
       // One sentence per chart on where its DRAWN events fall: visible under
@@ -1085,16 +1085,16 @@ export const V1_COPY = {
       seriesLabel: 'Series with the most licence starts so far',
       sourcesLabel: 'What these figures count, and where they come from',
       readoutAssertedLead: 'Dates in this year come from: ',
-      readoutAssertedNone: 'No file held here gives a licence or reservation date in {year}. The figures above carry over from earlier years.',
+      readoutAssertedNone: 'No Ofcom file we hold gives a licence or reservation date in {year}. The figures above carry over from earlier years.',
       readoutCaveats: 'Caveats: ',
       // The folded mechanism explainer; see the on-this-day copy above for the
       // rationale for the three non-caveat background bullets below.
       explainerLabel: 'How to read this page',
-      explainerLead: 'Every figure is worked out from the dates in the files held here, and the figures for a chosen year name the files that its dates come from. The date of a file is kept apart from the dates in it. What to bear in mind:',
+      explainerLead: 'Every figure is worked out from the dates in the Ofcom files we hold, and the figures for a chosen year name the files that its dates come from. The date of a file is kept apart from the dates in it. What to bear in mind:',
       explainerCarriedHistory: 'Carried licence history – an original start date is not always the day the callsign was issued. A letter of 22 December 2017 from Ofcom says of one list of re-issued callsigns that it is the start date of the licence each was re-issued under. We hold an opening month for three series – M7 from October 2018, M8 and M9 from October 2025 – and each has some callsigns with a date before it. Other series may have them too. The counts of callsigns with a licence start include them.',
       explainerUnparsedSeries: 'A visitor’s M/… form has no series that we can read from it. Special event callsigns (GB…) have no licence start or cancellation date in these files. Neither has a place in the figures by series, but each still has its own page. A few entries that we cannot read as a callsign are left out too.',
       explainerFurtherWorking: 'The full working is in the project’s reports, not on this page: how a start is read from the dates, and where the files give different ones.',
-      empty: 'No entries. The files held here give no dated licensing events to place on a timeline – a statement about these holdings, not about history.',
+      empty: 'No entries. The Ofcom files we hold give no dated licensing events to place on a timeline – a statement about these holdings, not about history.',
       loadError: 'Could not load the timeline data. The framing and reading notes above are the complete record; the on-this-day calendar offers the same event time by calendar day.',
     },
   },

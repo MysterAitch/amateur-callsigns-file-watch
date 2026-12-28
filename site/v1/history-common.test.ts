@@ -81,20 +81,20 @@ describe('v1 history - shared helpers as served', { tags: ['ui'] }, () => {
   });
 
   it('AssertedByFold_GivenDatedUndatedAndKeylessSources_ListsEachWithItsOwnTooltipRule', () => {
-    const fold = assertedByFold(DATASETS, 'asserted by {count} {publication}');
+    const fold = assertedByFold(DATASETS, 'given in {count} {files}');
     const items = [...fold.querySelectorAll('li')];
     expect(items.map(li => li.getAttribute('title'))).toEqual(['ofcom-2024-06-23', 'wdtk-498906', null]);
     expectPinnedMarkup('history-asserted-by-fold', fold.outerHTML);
   });
 
-  it('AssertedByFold_GivenOneSource_SaysPublicationInTheSingular', () => {
-    const fold = assertedByFold(DATASETS.slice(1, 2), 'asserted by {count} {publication}');
-    expect(fold.querySelector('summary')?.textContent).toBe('asserted by 1 publication');
+  it('AssertedByFold_GivenOneSource_SaysFileInTheSingular', () => {
+    const fold = assertedByFold(DATASETS.slice(1, 2), 'given in {count} {files}');
+    expect(fold.querySelector('summary')?.textContent).toBe('given in 1 Ofcom file');
   });
 
   it('AssertedByFold_GivenNoSources_IsAnEmptyListRatherThanAbsent', () => {
-    expect(assertedByFold([], '{count} {publication}').outerHTML)
-      .toBe('<details class="evt-assert"><summary>0 publications</summary><ul></ul></details>');
+    expect(assertedByFold([], '{count} {files}').outerHTML)
+      .toBe('<details class="evt-assert"><summary>0 Ofcom files</summary><ul></ul></details>');
   });
 
   it('CaveatLinks_GivenAKnownAndAnUnknownCaveat_LinksBothAndFlagsTheGap', () => {
