@@ -488,6 +488,72 @@ export interface ConvertResult {
 // 1900 indicates corruption, not history.
 const MIN_PLAUSIBLE_YEAR = 1900;
 
+// One non-empty date cell, read in the format its variant gives dates in.
+// Throws where the cell is not a date in that format, or names a day that does
+// not exist.
+function parseOpenDataDate(rawValue: string, variant: string): ParsedUkDateTime {
+  if (!ISO_DATE_VARIANTS.has(variant)) return parseUkDateTimeDetailed(rawValue);
+  // Workbook-extract dates arrive ISO (typed at source, rendered by the
+  // mechanical extract) and are carried verbatim, with no day-first ordering
+  // to disambiguate.
+  const trimmed = rawValue.trim();
+  if (!isWellFormedIsoExtractDate(trimmed)) throw new Error(`"${trimmed}" is not a well-formed ISO extract date`);
+  return { iso: trimmed, ambiguous: false };
+}
+
+// Why a date that can be read cannot be right, or undefined where it can be.
+function implausibleDate(parsed: ParsedUkDateTime, referenceDateIso: string): string | undefined {
+  const day = parsed.iso.slice(0, 10);
+  if (day > referenceDateIso) return `is in the future relative to ${referenceDateIso}`;
+  if (Number(day.slice(0, 4)) < MIN_PLAUSIBLE_YEAR) return `predates ${MIN_PLAUSIBLE_YEAR}`;
+  return undefined;
+}
+
+// Raw columns that hold dates and have no canonical column to say so.
+const UNPROJECTED_DATE_HEADERS: ReadonlySet<string> = new Set(['Licence_Version.Licence_Issued_Date__c']);
+
+export interface OpenDataDateProblem {
+  column: string;
+  // An unreadable cell stops the build; an implausible one is read and shown.
+  kind: 'unreadable' | 'implausible';
+  count: number;
+  // The first such cell: its row (the header is row 1), callsign, and fault.
+  row: number;
+  callsign: string;
+  detail: string;
+}
+
+// Every date column of one file, projected or not, held to the rules
+// convertRawCsv applies. One problem per column and kind, with a count, so a
+// file whose dates are all wrong gives a line and not a hundred thousand.
+export function openDataDateProblems(records: readonly Record<string, string>[], variant: string, mapping: Readonly<Record<string, CanonicalColumn | null>>, referenceDateIso: string): OpenDataDateProblem[] {
+  const callsignColumn = rawColumnForCanonical(mapping, 'callsign');
+  const found = new Map<string, OpenDataDateProblem>();
+  const columns = Object.entries(mapping)
+    .filter(([header, canonical]) => (canonical === null ? UNPROJECTED_DATE_HEADERS.has(header) : DATE_COLUMNS.has(canonical)))
+    .map(([header]) => header);
+  records.forEach((record, index) => {
+    for (const column of columns) {
+      const rawValue = record[column] ?? '';
+      if (rawValue.trim() === '') continue;
+      let kind: OpenDataDateProblem['kind'] = 'implausible';
+      let detail: string | undefined;
+      try {
+        const reason = implausibleDate(parseOpenDataDate(rawValue, variant), referenceDateIso);
+        if (reason !== undefined) detail = `date "${rawValue}" ${reason}`;
+      } catch (err) {
+        kind = 'unreadable';
+        detail = errorMessage(err);
+      }
+      if (detail === undefined) continue;
+      const seen = found.get(`${column} ${kind}`);
+      if (seen !== undefined) seen.count += 1;
+      else found.set(`${column} ${kind}`, { column, kind, count: 1, row: index + 2, callsign: callsignColumn === undefined ? '' : record[callsignColumn] ?? '', detail });
+    }
+  });
+  return [...found.values()];
+}
+
 // Physical lines of a raw file: split on LF, tolerate CRLF (the terminator
 // is serialisation, not content - stripped), and drop the single empty
 // element a file-terminating newline produces (it ends the last line, it
@@ -514,7 +580,6 @@ export function physicalLines(rawContent: string): string[] {
 //     review is the guard.
 export function convertRawCsv(rawContent: string, context: ConvertContext, curatedIgnores: IgnoredRawLine[] = [], forcedVariant?: string): ConvertResult {
   const { records, variant, mapping, headerLines, ignoredLines } = parseRawRegister(rawContent, curatedIgnores, forcedVariant);
-  const isoDates = ISO_DATE_VARIANTS.has(variant);
 
   const dateStats: Partial<Record<CanonicalColumn, { disambiguated: number; ambiguous: number }>> = {};
   const rows: string[][] = records.map((record, index) => {
@@ -526,30 +591,14 @@ export function convertRawCsv(rawContent: string, context: ConvertContext, curat
       const rawValue = record[rawColumn] ?? '';
       if (DATE_COLUMNS.has(canonicalColumn) && rawValue.trim() !== '') {
         let parsed: ParsedUkDateTime;
-        if (isoDates) {
-          // Workbook-extract dates arrive ISO (typed at source, rendered by
-          // the mechanical extract) - fully calendar-validated (the same real
-          // day-length/leap check the day-first branch applies via
-          // parseUkDateTimeDetailed) and carried verbatim, with no day-first
-          // ordering to disambiguate.
-          const trimmed = rawValue.trim();
-          if (!isWellFormedIsoExtractDate(trimmed)) {
-            throw new Error(`row ${index + 2} (${record[Object.keys(mapping)[0]] ?? '?'}): "${trimmed}" is not a well-formed ISO extract date`);
-          }
-          parsed = { iso: trimmed, ambiguous: false };
-        } else {
-          try {
-            parsed = parseUkDateTimeDetailed(rawValue);
-          } catch (err) {
-            throw new Error(`row ${index + 2} (${record[Object.keys(mapping)[0]] ?? '?'}): ${errorMessage(err)}`);
-          }
+        try {
+          parsed = parseOpenDataDate(rawValue, variant);
+        } catch (err) {
+          throw new Error(`row ${index + 2} (${record[Object.keys(mapping)[0]] ?? '?'}): ${errorMessage(err)}`);
         }
-        const datePart = parsed.iso.slice(0, 10);
-        if (datePart > context.referenceDateIso) {
-          throw new Error(`row ${index + 2}: date "${rawValue}" is in the future relative to ${context.referenceDateIso} - failing plausibility check`);
-        }
-        if (Number(datePart.slice(0, 4)) < MIN_PLAUSIBLE_YEAR) {
-          throw new Error(`row ${index + 2}: date "${rawValue}" predates ${MIN_PLAUSIBLE_YEAR} - failing plausibility check`);
+        const implausible = implausibleDate(parsed, context.referenceDateIso);
+        if (implausible !== undefined) {
+          throw new Error(`row ${index + 2}: date "${rawValue}" ${implausible} - failing plausibility check`);
         }
         const stats = (dateStats[canonicalColumn] ??= { disambiguated: 0, ambiguous: 0 });
         if (parsed.ambiguous) stats.ambiguous += 1;

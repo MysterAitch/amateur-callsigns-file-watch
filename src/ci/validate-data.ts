@@ -39,7 +39,7 @@ import { parse } from 'csv-parse/sync';
 import { calculateFileHash, type ArchiveMeta, type QualityObservation, errorMessage } from '../shared/utils.ts';
 import { DIRS } from '../shared/constants.ts';
 import { FILES } from '../sources/ofcom-amateur/constants.ts';
-import { mappingForVariant, physicalLines, rawColumnForCanonical } from '../sources/ofcom-amateur/normalise.ts';
+import { mappingForVariant, openDataDateProblems, physicalLines, rawColumnForCanonical } from '../sources/ofcom-amateur/normalise.ts';
 import { observeEntryHeader } from '../sources/ofcom-amateur/detect-variant.ts';
 import { listArchiveKeys, parseSourceFileName } from '../shared/archive.ts';
 import { derivedEntryFile, derivedEntryFileExists } from '../shared/derived-entries.ts';
@@ -343,6 +343,30 @@ function duplicatesAttested(meta: DeepValidationMeta | undefined): boolean {
   return (meta?.qualityObservations ?? []).some(o => /duplicate callsign/i.test(o.statement));
 }
 
+// Whether the entry's curation attests that the file really gives a date that
+// cannot be right, which is what lets it be kept as it was published.
+function implausibleDatesAttested(meta: DeepValidationMeta | undefined): boolean {
+  return (meta?.qualityObservations ?? []).some(o => /implausible date/i.test(o.statement));
+}
+
+// A list cannot give a date later than itself: the day Ofcom says it was
+// updated, or the day it was fetched where Ofcom does not say. A new list is
+// fetched with nobody watching, and no later step refuses such a date, so this
+// check is what stops one reaching the pages.
+function dateProblems(records: readonly Record<string, string>[], variant: string, meta: DeepValidationMeta | undefined, rawPath: string): ValidationProblem[] {
+  const mapping = mappingForVariant(variant);
+  const listDay = meta?.ofcomReportedUpdateIso ?? meta?.fetchedAt?.slice(0, 10);
+  // Missing metadata is reported by the structural checks.
+  if (mapping === undefined || listDay === undefined) return [];
+  return openDataDateProblems(records, variant, mapping, listDay)
+    .filter(p => p.kind === 'unreadable' || !implausibleDatesAttested(meta))
+    .map(p => ({
+      path: rawPath,
+      problem: `${p.count} ${p.kind} date(s) in column ${p.column}, first at row ${p.row} (${p.callsign}): ${p.detail}`
+        + (p.kind === 'implausible' ? ' - if the file really gives it, attest the fact in a qualityObservation (statement mentioning an implausible date)' : ''),
+    }));
+}
+
 export function deepValidateEntryCsv(key: string): ValidationProblem[] {
   const problems: ValidationProblem[] = [];
   const metaPath = path.join(entryDir(key), 'meta.json');
@@ -375,6 +399,10 @@ export function deepValidateEntryCsv(key: string): ValidationProblem[] {
   if (declared !== undefined && declared !== records.length) {
     problems.push({ path: rawPath, problem: `recordCount mismatch: meta declares ${declared}, CSV parses to ${records.length}` });
   }
+
+  const observed = observeEntryHeader(entryDir(key), { files: meta?.files });
+  const variant = meta?.converter?.variant ?? meta?.normalised?.headerVariant ?? observed.variant;
+  if (variant !== undefined) problems.push(...dateProblems(records, variant, meta, rawPath));
 
   // Callsign uniqueness: NOTED on raw (the stats detectors record publisher
   // duplicates as a data-quality fact) but ENFORCED as this repository's
@@ -421,8 +449,6 @@ export function deepValidateEntryCsv(key: string): ValidationProblem[] {
       problems.push({ path: normalisedPath, problem: `normalised.csv failed to parse as CSV: ${errorMessage(err)}` });
     }
   } else {
-    const observed = observeEntryHeader(entryDir(key), { files: meta?.files });
-    const variant = meta?.converter?.variant ?? meta?.normalised?.headerVariant ?? observed.variant;
     const mapping = variant === undefined ? undefined : mappingForVariant(variant);
     const callsignColumn = mapping === undefined ? undefined : rawColumnForCanonical(mapping, 'callsign');
     if (callsignColumn !== undefined) {

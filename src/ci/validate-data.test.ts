@@ -487,6 +487,86 @@ describe('deepValidateEntryCsv', { tags: ['unit'] }, () => {
     writeEntry(tmpRoot, '2026-06-23', raw);
     expect(deepValidateEntryCsv('2026-06-23')).toEqual([]);
   });
+
+  // Dates in a newly fetched list. The list is dated 23 June 2026 by Ofcom,
+  // and no fact in it can be later than that; the floor is the year 1900.
+  const ISSUED_DATE_HEADER = 'Callsign,Product__c,Status,Type__c,Licence_Version.LastModifiedDate,Licence_Version.Licence_Issued_Date__c,Licence_Version.Original_start_date__c';
+  const listWith = (modified: string, issued: string, start: string): string =>
+    `${ISSUED_DATE_HEADER}\nG5ABC,,Allocated,Call Sign - Amateur,01/06/2026,01/06/2026,01/06/2026\nM7TEE,,Allocated,Call Sign - Amateur,${modified},${issued},${start}\n`;
+  const REPORTED = { ofcomReportedUpdateIso: '2026-06-23' };
+
+  it.each([
+    ['LastModifiedDate', listWith('24/06/2026', '', '')],
+    ['Licence_Issued_Date__c', listWith('', '24/06/2026', '')],
+    ['Original_start_date__c', listWith('', '', '24/06/2026')],
+  ])('DeepValidation_NewListWithADateAfterTheListItself_InColumn%s_FailsNamingRowColumnAndValue', (column, raw) => {
+    writeEntry(tmpRoot, '2026-06-23', raw, REPORTED);
+    const problems = deepValidateEntryCsv('2026-06-23').map(p => p.problem);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain(column);
+    expect(problems[0]).toContain('row 3');
+    expect(problems[0]).toContain('M7TEE');
+    expect(problems[0]).toContain('24/06/2026');
+    expect(problems[0]).toContain('2026-06-23');
+  });
+
+  it.each([
+    ['OnTheDayOfTheListLateInTheEvening', '23/06/2026 23:59'],
+    ['OnTheFirstDayOf1900', '01/01/1900'],
+    ['Empty', ''],
+  ])('DeepValidation_NewListWithADate%s_Passes', (_scenario, date) => {
+    writeEntry(tmpRoot, '2026-06-23', listWith(date, date, date), REPORTED);
+    expect(deepValidateEntryCsv('2026-06-23')).toEqual([]);
+  });
+
+  it.each([
+    ['BeforeTheYear1900', '31/12/1899'],
+    ['WithMonthAndDaySwapped', '06/23/2026'],
+    ['ThatDoesNotExist', '30/02/2020'],
+    ['ThatIsNotADate', 'soon'],
+  ])('DeepValidation_NewListWithADate%s_Fails', (_scenario, date) => {
+    writeEntry(tmpRoot, '2026-06-23', listWith('', date, ''), REPORTED);
+    const problems = deepValidateEntryCsv('2026-06-23').map(p => p.problem);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain(date);
+  });
+
+  it('DeepValidation_NewListWithNoStatedUpdateDate_IsHeldToTheDayItWasFetched', () => {
+    // The fixture's fetch day is 6 July 2026.
+    writeEntry(tmpRoot, '2026-06-23', listWith('', '', '06/07/2026'));
+    expect(deepValidateEntryCsv('2026-06-23')).toEqual([]);
+    writeEntry(tmpRoot, '2026-06-24', listWith('', '', '07/07/2026'));
+    expect(deepValidateEntryCsv('2026-06-24').map(p => p.problem).join()).toContain('07/07/2026');
+  });
+
+  it('DeepValidation_WorkbookListWithADateAfterTheListItself_Fails', () => {
+    // A workbook's dates arrive as yyyy-mm-dd, under a variant the entry names.
+    const raw = 'Callsign,Product__c,Status,Type__c,Licence_Version.LastModifiedDate,Licence_Version.Original_start_date__c\n'
+      + 'G5ABC,,Allocated,Call Sign - Amateur,2026-06-23,2026-06-23\nM7TEE,,Allocated,Call Sign - Amateur,2026-06-24,2020-01-01\n';
+    writeEntry(tmpRoot, '2026-06-23', raw, { ...REPORTED, converter: { variant: 'v2026-licence-version-iso' } });
+    const problems = deepValidateEntryCsv('2026-06-23').map(p => p.problem);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('2026-06-24');
+  });
+
+  it('DeepValidation_NewListWithManyBadDatesInAColumn_ReportsTheColumnOnceWithACount', () => {
+    const rows = Array.from({ length: 40 }, (_, i) => `M7TE${String.fromCharCode(65 + (i % 26))}${i},,Allocated,Call Sign - Amateur,,,24/06/2026`);
+    writeEntry(tmpRoot, '2026-06-23', `${ISSUED_DATE_HEADER}\n${rows.join('\n')}\n`, REPORTED);
+    const problems = deepValidateEntryCsv('2026-06-23').map(p => p.problem);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('40');
+  });
+
+  it('DeepValidation_NewListWhoseImplausibleDatesAreAttested_PassesThemButNotAnUnreadableOne', () => {
+    // Ofcom's file is kept as it is, so a date it really gives can be let
+    // through by a person who has recorded it. A cell that is no date at all
+    // cannot: the build could not read it.
+    const attested = { ...REPORTED, qualityObservations: [{ observedAt: '2026-06-24', statement: 'One row gives an implausible date, 24 June 2026.', evidence: 'Row 3 of raw.csv.' }] };
+    writeEntry(tmpRoot, '2026-06-23', listWith('', '24/06/2026', ''), attested);
+    expect(deepValidateEntryCsv('2026-06-23')).toEqual([]);
+    writeEntry(tmpRoot, '2026-06-24', listWith('', 'soon', ''), attested);
+    expect(deepValidateEntryCsv('2026-06-24')).toHaveLength(1);
+  });
 });
 
 describe('validateLatestPointers', { tags: ['unit'] }, () => {
