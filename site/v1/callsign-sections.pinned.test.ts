@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, beforeEach } from 'vitest';
-import { renderCallsignSections } from './callsign-sections.js';
+import { renderCallsignSections, typedPiecesOf } from './callsign-sections.js';
+import { callsignParts } from '../browser-query.js';
 import { expectPinnedMarkup } from '../../src/testing/pinned-markup.ts';
 
 // The whole callsign page, rendered from fixed models and held to committed
@@ -155,7 +156,7 @@ describe('v1 callsign page - the markup of the whole page', { tags: ['ui'] }, ()
     // A portable-style suffix on a callsign-shaped base: the miss offers the
     // base as a link.
     expectPinnedMarkup('callsign-not-found-operating-suffix', pageMarkup(model({
-      key: 'M7TEE/P', cleaned: 'M7TEE/P', found: false,
+      key: 'M7TEE/P', cleaned: 'M7TEE/P', found: false, typedPieces: typedPiecesOf('M7TEE/P', undefined, callsignParts),
       currency: { known: false, asOf: null, newest: null, inNewest: false, statusFromNewest: false },
     })));
   });

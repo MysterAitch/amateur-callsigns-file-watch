@@ -38,6 +38,10 @@ type NewestRegister = { vintage: string, records: number };
 // shows as a disagreement rather than as something to judge. Characters that are
 // hard to see or to type are written as escapes.
 
+// Words only the answer to a miss has. A test on a miss finds them, so the
+// tests that they are absent elsewhere cannot outlive a change of wording.
+const MISS_ONLY = 'not the register itself';
+
 beforeEach(() => {
   document.body.innerHTML = '';
   document.title = '';
@@ -221,7 +225,8 @@ describe('Callsign page: input that is not a held callsign', { tags: ['ui'] }, (
     const text = root.textContent ?? '';
     expect(root.querySelector('h1')?.textContent).toBe('ZZ9ZZZ');
     expect(text).toContain('No record for ZZ9ZZZ');
-    expect(text).toContain('Absence here is never evidence about the register');
+    expect(text).toContain('That does not show that it is not on Ofcom’s register');
+    expect(text).toContain(MISS_ONLY);
     expect(text).not.toContain('not shaped like a callsign');
   });
 
@@ -231,7 +236,7 @@ describe('Callsign page: input that is not a held callsign', { tags: ['ui'] }, (
       const text = root.textContent ?? '';
       expect(text).toContain('is not shaped like a callsign this page recognises');
       expect(text).toContain('No record for');
-      expect(text).toContain('Absence here is never evidence about the register');
+      expect(text).toContain('That does not show that it is not on Ofcom’s register');
     });
   }
 
@@ -351,7 +356,7 @@ describe('Callsign page: input that is not a held callsign', { tags: ['ui'] }, (
   }
 });
 
-describe('Callsign page: a status against the newest register list we hold', { tags: ['ui'] }, () => {
+describe('Callsign page: a status against the newest Ofcom register list we hold', { tags: ['ui'] }, () => {
   // G3UO in the live archive: seen only in 2016, absent from the newest register.
   const STALE: CallsignRecord = { h: 'O..', l: { d: 0, s: ['O'] } };
   const CURRENT: CallsignRecord = { h: '.O.', l: { d: 1, s: ['O'] } };
@@ -359,13 +364,13 @@ describe('Callsign page: a status against the newest register list we hold', { t
   it('CallsignPage_ForARecordInOneOfThreeFiles_SaysWhichAndAccountsForTheOtherTwo', () => {
     const root = render(STALE, ARCHIVE, 'G3UO');
     const section = root.querySelector('[data-section="file-listing"]');
-    expect(section?.querySelector('h2')?.textContent).toBe('In 1 of the 3 files we hold');
+    expect(section?.querySelector('h2')?.textContent).toBe('In 1 of the 3 Ofcom files we hold');
     expect([...(section?.querySelectorAll('tbody td') ?? [])].map((c) => c.textContent)).toEqual([
       '20 September 2016', '1', 'Allocated.',
       // Two files of one date read as that date, not as a range from it to itself.
       '22 September 2026', '2', 'Not listed.',
     ]);
-    expect(section?.querySelector('.files-rest')?.textContent).toBe('The other 2 files do not list G3UO. The earliest file we hold is from September 2016.');
+    expect(section?.querySelector('.files-rest')?.textContent).toBe('The other 2 files do not list G3UO. The earliest Ofcom file we hold is from September 2016.');
   });
 
   it('CallsignPage_WhenTheRecordAndTheListOfFilesAreFromDifferentBuilds_SaysTheFilesCouldNotBeListedAndStillAnswers', () => {
@@ -396,7 +401,7 @@ describe('Callsign page: a status against the newest register list we hold', { t
     const archive = manifestOf([dataset(0, '2025-06-04', ['register-snapshot'], 'whole', 157427), dataset(1, '2025-06-08', ['register-snapshot'], 'truncated', 1074)]);
     const root = render({ h: 'O.', l: { d: 0, s: ['O'] } }, archive, 'M7TEE', { vintage: '2025-06-04', records: 157427 });
     expect(root.querySelector('.cs-answer[data-current]')).not.toBeNull();
-    expect(fastAnswer(root)).toContain('the newest register list we hold');
+    expect(fastAnswer(root)).toContain('the newest Ofcom register list we hold');
   });
 
   it('CallsignModel_NewerAvailabilityListDoesNotListIt_TheRegisterStatusStaysCurrent', () => {
@@ -440,9 +445,9 @@ describe('Callsign page: a status against the newest register list we hold', { t
 
   it('FastAnswer_HoldingsCouldNotBeRead_SaysTheCurrencyWasNotCheckedAndIsNotShownAsCurrent', () => {
     const root = render(CURRENT, ARCHIVE, 'G3UO', null);
-    expect(fastAnswer(root)).toContain('We could not check whether that is the newest register list we hold.');
+    expect(fastAnswer(root)).toContain('We could not check whether that is the newest Ofcom register list we hold.');
     expect(root.querySelector('.cs-answer[data-current]')).toBeNull();
-    expect(dialOf(CURRENT, ARCHIVE, 'G3UO', null).querySelector('.dial-legend')?.textContent ?? '').toContain('not checked against the newest register list we hold');
+    expect(dialOf(CURRENT, ARCHIVE, 'G3UO', null).querySelector('.dial-legend')?.textContent ?? '').toContain('not checked against the newest Ofcom register list we hold');
   });
 
   it('FastAnswer_StatusOnlyFromAnOldRegister_NamesThatRegisterAndSaysItIsNotInTheNewest', () => {
@@ -453,10 +458,10 @@ describe('Callsign page: a status against the newest register list we hold', { t
     // sentence, its name one tap away.
     expect(readingText(root.querySelector('.status-currency'))).toContain('Status as recorded in Ofcom open data 20 Sep 2016.');
     expect(root.querySelector('.status-currency .fileref-name')?.textContent).toBe('Amateur callsign database, 20 September 2016');
-    expect(head).toContain('Not in the newest register list we hold, dated 22 September 2026.');
-    expect(head).toContain('This is the last status recorded for it in a register list we hold, not a reading of the register today.');
-    expect(head).toContain('Absence from one publication is never evidence about the register.');
-    for (const word of ['lapsed', 'no longer', 'expired', 'cancelled', 'revoked', 'this mirror holds']) expect(head.toLowerCase()).not.toContain(word);
+    expect(head).toContain('Not in the newest Ofcom register list we hold, dated 22 September 2026.');
+    expect(head).toContain('This is the last status recorded for it in an Ofcom register list we hold, not a reading of the register today.');
+    expect(head).toContain('Being missing from one list does not show that a callsign is not on Ofcom’s register.');
+    for (const word of ['lapsed', 'no longer', 'expired', 'cancelled', 'revoked', MISS_ONLY]) expect(head.toLowerCase()).not.toContain(word);
     expect(root.querySelector('.cs-answer[data-current]')).toBeNull();
   });
 
@@ -469,14 +474,14 @@ describe('Callsign page: a status against the newest register list we hold', { t
       dataset(2, '2026-09-22', ['register-snapshot'], 'Ofcom open data, 2026-09-22', 163342),
     ]);
     const head = fastAnswer(render({ h: 'OA.', l: { d: 0, s: ['O'] } }, archive, 'G3UO'));
-    expect(head).toContain('This is the last status recorded for it in a register list we hold');
-    expect(head).not.toContain('this mirror holds');
+    expect(head).toContain('This is the last status recorded for it in an Ofcom register list we hold');
+    expect(head).not.toContain(MISS_ONLY);
   });
 
   it('FastAnswer_StatusFromTheNewestRegister_IsShownAsCurrentAndSaysItIsTheNewest', () => {
     const root = render(CURRENT, ARCHIVE, 'G3UO');
     expect(root.querySelector('.cs-answer[data-current]')).not.toBeNull();
-    expect(readingText(root.querySelector('.status-currency'))).toContain('Status as recorded in Ofcom open data 22 Sep 2026, the newest register list we hold.');
+    expect(readingText(root.querySelector('.status-currency'))).toContain('Status as recorded in Ofcom open data 22 Sep 2026, the newest Ofcom register list we hold.');
     expect(fastAnswer(root)).not.toContain('Not in the newest');
   });
 
@@ -486,7 +491,7 @@ describe('Callsign page: a status against the newest register list we hold', { t
     const head = fastAnswer(root);
     expect(root.querySelector('.cs-answer')?.textContent).toBe('No status or licence type recorded.');
     expect(readingText(root.querySelector('.status-currency'))).toContain('Ofcom open data 20 Sep 2016 lists it with no status recorded.');
-    expect(head).toContain('Not in the newest register list we hold, dated 22 September 2026.');
+    expect(head).toContain('Not in the newest Ofcom register list we hold, dated 22 September 2026.');
     expect(head).not.toContain('Status as recorded in');
     expect(head).not.toContain('last status');
     expect(root.querySelector('.cs-answer[data-current]')).toBeNull();
@@ -496,7 +501,7 @@ describe('Callsign page: a status against the newest register list we hold', { t
     // G1RRV's live shape: in the September 2026 register with a blank status.
     const root = render({ h: '.-.', l: { d: 1 } }, ARCHIVE, 'G1RRV');
     const head = fastAnswer(root);
-    expect(readingText(root.querySelector('.status-currency'))).toContain('The newest register list we hold, Ofcom open data 22 Sep 2026, lists it with no status recorded.');
+    expect(readingText(root.querySelector('.status-currency'))).toContain('The newest Ofcom register list we hold, Ofcom open data 22 Sep 2026, lists it with no status recorded.');
     expect(head).not.toContain('Status as recorded in');
     expect(root.querySelector('.cs-answer[data-current]')).toBeNull();
   });
@@ -511,7 +516,7 @@ describe('Callsign page: a status against the newest register list we hold', { t
 
   it('FastAnswer_StatusFromAnOldListAndNotInTheNewest_SaysSoInTheBoxUnderTheStatus', () => {
     expect(caveats(render(STALE, ARCHIVE, 'G3UO'))).toEqual([
-      'Not in the newest register list we hold, dated 22 September 2026. The status above is from another file. Absence from one publication is never evidence about the register.',
+      'Not in the newest Ofcom register list we hold, dated 22 September 2026. The status above is from another Ofcom file. Being missing from one list does not show that a callsign is not on Ofcom’s register.',
     ]);
   });
 
@@ -519,7 +524,7 @@ describe('Callsign page: a status against the newest register list we hold', { t
     // A list with a blank status for it, and an availability list only: neither
     // leaves a status above for the sentence to be about.
     const pool = manifestOf([dataset(0, '2015-04-16', ['available-pool'], 'pool', 9000), dataset(1, '2026-09-22', ['register-snapshot'], 'r', 163342)]);
-    const said = ['Not in the newest register list we hold, dated 22 September 2026. Absence from one publication is never evidence about the register.'];
+    const said = ['Not in the newest Ofcom register list we hold, dated 22 September 2026. Being missing from one list does not show that a callsign is not on Ofcom’s register.'];
     expect(caveats(render({ h: '-..', l: { d: 0 } }, ARCHIVE, 'G1BWQ'))).toEqual(said);
     expect(caveats(render({ h: 'A.' }, pool, 'C'))).toEqual(said);
   });
@@ -583,7 +588,7 @@ describe('Callsign page: a status against the newest register list we hold', { t
     const archive = manifestOf([dataset(0, '2015-04-16', ['available-pool'], 'pool', 9000), dataset(1, '2026-09-22', ['register-snapshot'], 'r', 163342)]);
     const root = render({ h: 'A.' }, archive, 'C');
     expect(root.querySelector('.cs-answer[data-current]')).toBeNull();
-    expect(root.textContent ?? '').toContain('Not in the newest register list we hold, dated 22 September 2026.');
+    expect(root.textContent ?? '').toContain('Not in the newest Ofcom register list we hold, dated 22 September 2026.');
   });
 
   it('EvidenceDialAndRail_StatusOnlyFromAnOldRegister_CallItTheLastRecordedStateNotTheCurrentOne', () => {
@@ -596,7 +601,7 @@ describe('Callsign page: a status against the newest register list we hold', { t
     expect(render(STALE, ARCHIVE, 'G3UO').textContent ?? '').not.toContain('current state');
     const legend = dial.querySelector('.dial-legend')?.textContent ?? '';
     expect(legend).not.toContain('current state');
-    expect(legend).not.toContain('this mirror holds');
+    expect(legend).not.toContain(MISS_ONLY);
     expect(dial.querySelector('.scale')?.getAttribute('aria-label') ?? '').not.toContain('current state');
   });
 
@@ -638,7 +643,7 @@ describe('Callsign page: structure and wording', { tags: ['ui'] }, () => {
     // label"), not divs given the heading role.
     const root = render(CURRENT_RECORD(), ARCHIVE, 'G3UO');
     const names = [...root.querySelectorAll('h2.lbl')].map((h) => h.getAttribute('aria-label') ?? (h.textContent ?? '').trim());
-    expect(names).toEqual(['Dates', 'In 1 of the 3 files we hold', 'The parts of this callsign']);
+    expect(names).toEqual(['Dates', 'In 1 of the 3 Ofcom files we hold', 'The parts of this callsign']);
     expect([...root.querySelectorAll('details.fold > summary')].map((s) => s.textContent)).toContain('Where this comes from');
     // The year-axis dial, its legend, and its boxed notes are not on the page.
     expect(root.querySelector('[data-section="the-evidence-dial"], .dial, .dial-finding')).toBeNull();
@@ -788,7 +793,7 @@ describe('A callsign the files write in another way', { tags: ['ui'] }, () => {
   it('CallsignPage_ForAnEntryTheFileHoldsAsADate_ShowsTheDateAndThatItWasNoted', () => {
     const record: CallsignRecord = { h: 'O..', l: { d: 0, s: ['O'] }, a: { ps: 'unparseable' }, v: ['2023-04-20'], w: ['excel-date-shape'] };
     expect(items(render(record, ARCHIVE, '2023-04-20'))).toEqual([
-      ['Written differently in the files', 'We read “2023-04-20” in at least one file, where this page says 20230420.'],
+      ['Written differently in the Ofcom files', 'We read “2023-04-20” in at least one file, where this page says 20230420.'],
       ['A date where a callsign should be', 'At least one file has a date here, and shows only its day and month. We write it in full. A spreadsheet can turn a callsign that ends in the letters of a month into a date. We do not say which callsign it was.'],
     ]);
   });
@@ -813,7 +818,7 @@ describe('A callsign the files write in another way', { tags: ['ui'] }, () => {
 
   it('CallsignPage_ForWritingWithNoNoteOfItsOwn_StillShowsHowTheFileWritesIt', () => {
     const record: CallsignRecord = { ...CURRENT_RECORD(), v: ['M/M7-TEE'] };
-    expect(items(render(record, ARCHIVE, 'M/M7TEE'))).toEqual([['Written differently in the files', 'We read “M/M7-TEE” in at least one file, where this page says M/M7TEE.']]);
+    expect(items(render(record, ARCHIVE, 'M/M7TEE'))).toEqual([['Written differently in the Ofcom files', 'We read “M/M7-TEE” in at least one file, where this page says M/M7TEE.']]);
   });
 
   it('CallsignPage_ForWritingWithCharactersThatCannotBeSeen_NamesThem', () => {

@@ -294,13 +294,14 @@ export const V1_COPY = {
       // The dates of the earliest and newest files that list the callsign.
       // Worded as dates of files, never as something that happened: "first
       // listed" would read as an event the files do not record.
-      seenEarliest: 'Earliest file we hold that lists this callsign',
-      seenNewest: 'Newest file we hold that lists this callsign',
-      seenOnly: 'The only dated file we hold that lists this callsign',
-      seenBoth: 'Earliest and newest files we hold that list this callsign',
+      // Named as Ofcom's, as dates of the contest table can be beside them.
+      seenEarliest: 'Earliest Ofcom file we hold that lists this callsign',
+      seenNewest: 'Newest Ofcom file we hold that lists this callsign',
+      seenOnly: 'The only dated Ofcom file we hold that lists this callsign',
+      seenBoth: 'Earliest and newest Ofcom files we hold that list this callsign',
       oneFileOfDate: '1 file of this date',
       manyFilesOfDate: '{count} files of this date',
-      seenNote: 'The date of a file is when the file is dated, not when anything happened to the licence.',
+      seenNote: 'The date of an Ofcom file is when the file is dated, not when anything happened to the licence.',
       // The timeline takes its names for these dates, and startCaveat, from here.
       kinds: {
         'licence-issued': 'Licence issued',
@@ -313,9 +314,9 @@ export const V1_COPY = {
       },
       startCaveat: 'A start date is the earliest one that survives in the file that gives it. It may not be the original.',
       pre1977: 'A start date before 1977 may be wrong. The register’s start dates from before 1977 are reported to be unreliable; we have not confirmed that with Ofcom. The date is shown as the files give it.',
-      beforeSeries: 'A start date here is before this callsign’s series: our table of prefixes has {series} opening in {month}. It may be carried over from an earlier callsign. The files do not name one.',
-      keptShowOne: 'Show the {count} record-keeping date – when the publisher’s system created or changed the record, not licensing events',
-      keptShowMany: 'Show the {count} record-keeping dates – when the publisher’s system created or changed the record, not licensing events',
+      beforeSeries: 'A start date here is before this callsign’s series: our table of prefixes has {series} opening in {month}. It may be carried over from an earlier callsign. The Ofcom files do not name one.',
+      keptShowOne: 'Show the {count} record-keeping date – when Ofcom’s system created or changed the record, not licensing events',
+      keptShowMany: 'Show the {count} record-keeping dates – when Ofcom’s system created or changed the record, not licensing events',
     },
     // The answer for a contest callsign the published table lists. It leads,
     // where a miss would say no record is held: that is true of the files
@@ -326,7 +327,7 @@ export const V1_COPY = {
       rendering: 'The table lists {code}. You looked up {lookedUp}, which is that callsign with a second letter added.',
       source: 'From the RSGB Contest Committee’s table, updated {date}.',
       against: ' The table gives {callsign} as the licensee or club.',
-      notInFiles: ' The files this lookup searches do not list {code}.',
+      notInFiles: ' The Ofcom files we hold do not list {code}.',
     },
     // The dates of a special contest callsign, from the copies held of the
     // published table. The table dates itself and nothing in it, so every
@@ -335,8 +336,8 @@ export const V1_COPY = {
     // An entry opens with the status that table gives, in a pill and spelt as
     // the table spells it. These are the words after it, so none repeats it.
     contestDates: {
-      earliest: 'Earliest table we hold.',
-      firstListed: 'The first table we hold that lists {code}.',
+      earliest: 'Earliest contest table we hold.',
+      firstListed: 'The first contest table we hold that lists {code}.',
       // {date} is the table before: years can lie between two we hold, and a
       // change can only be placed between them.
       changed: 'The table we hold before this one ({date}) has “{before}”.',
@@ -356,21 +357,31 @@ export const V1_COPY = {
       club: '“{club}”',
       // The oldest copy lists only the callsigns that were held, so the first
       // table to list every one of them is named apart from it.
-      heldOnly: 'Earliest list we hold, of held callsigns only. It has no date, so this is the day the Internet Archive saved it.',
-      earliestFull: 'Earliest full table we hold. An older list of held callsigns, saved on {date}, does not have {code}.',
+      heldOnly: 'Earliest contest list we hold, of held callsigns only. It has no date, so this is the day the Internet Archive saved it.',
+      earliestFull: 'Earliest full contest table we hold. An older list of held callsigns, saved on {date}, does not have {code}.',
       // Only where that list is on the line.
-      heldOnlyNote: 'The list saved on {date} may already have been out of date. A change shown in the table after it may have been made before that day.',
+      heldOnlyNote: 'The contest list saved on {date} may already have been out of date. A change shown in the table after it may have been made before that day.',
       heldNote: 'Up to 2017 the tables we hold never say “Issued”. Where a callsign is held they say “Individual”, or name the club or group; “Held” is our word for both. We do not list a move from that to “Issued” as a change.',
       archivedLink: 'Archived copy',
       archivedNote: ' Each archived copy was saved by the Internet Archive.',
-      tablesLink: 'See and download every table we hold',
+      tablesLink: 'See and download every contest table we hold',
       gone: 'No longer listed.',
       // With no pill where a change is dated to the same table, which has one.
-      newest: 'Newest table we hold.',
-      newestDoesNot: 'Newest table we hold. It does not list {code}.',
+      newest: 'Newest contest table we hold.',
+      newestDoesNot: 'Newest contest table we hold. It does not list {code}.',
       // In the terms of the table's own column, "licensee or club call".
       // "This table", as the sentence before may speak of an earlier one.
       against: ' This table gives {callsign} as the licensee or club.',
+      // On the page of the callsign a contest callsign is listed against.
+      // {code} is a link to the contest callsign's own page.
+      contestPill: 'Contest callsign',
+      licenseeOf: '{code}: the contest table gives this callsign as the licensee or club.',
+      licenseeOfAs: '{code}: the contest table gives this callsign as the licensee or club, as {written}.',
+      licenseeNoLonger: '{code}: the contest table no longer gives this callsign as the licensee or club.',
+      licenseeStill: ' So does the newest table we hold.',
+      licenseeInNewest: ' This is the newest table we hold.',
+      licenseeNoteLead: 'The contest callsign dates are from copies of ',
+      licenseeNote: '. Each is the first copy we hold that says so, not the day a callsign was issued or given up. ',
       fetchedDay: ' This is the day we fetched the table, as its own date is no later than the day we give for the one before it.',
       note: 'Each date is the day the table says it was updated, not the day a callsign was issued or withdrawn. A change may have been made on any day since the table before it.',
       sourceLead: 'The dates are from copies of ',
@@ -379,8 +390,14 @@ export const V1_COPY = {
     },
     // The table of which held files list the callsign, and what they say.
     files: {
-      heading: 'In {listed} of the {held} files we hold',
-      headingAll: 'In all {held} files we hold',
+      // The count is of Ofcom's files: the contest table is checked too, and
+      // is not one of them (alsoContest).
+      heading: 'In {listed} of the {held} Ofcom files we hold',
+      headingAll: 'In all {held} Ofcom files we hold',
+      alsoContest: 'We also check the {count} copies we hold of {table}.',
+      alsoContestTable: 'the RSGB Contest Committee’s table of special contest callsigns',
+      alsoContestGiven: ' This callsign is given there as the licensee or club of {codes}.',
+      alsoContestNot: ' None gives this callsign as the licensee or club.',
       colDated: 'Files dated',
       colCount: 'Files',
       colSays: 'What they say',
@@ -402,7 +419,7 @@ export const V1_COPY = {
       fileLineRef: '{title}: {says}',
       restOne: 'The other file does not list {callsign}.',
       restMany: 'The other {others} files do not list {callsign}.',
-      earliest: 'The earliest file we hold is from {month}.',
+      earliest: 'The earliest Ofcom file we hold is from {month}.',
       problemLabel: 'Files',
       problem: 'The list of files that name this callsign could not be drawn: {problem}.',
     },
@@ -415,12 +432,12 @@ export const V1_COPY = {
     // means is not here: the shared flag-notes table owns that wording.
     noted: {
       label: 'Noted about this callsign',
-      lead: 'Each is something seen when the files were read. None is a judgement about the callsign or its holder.',
+      lead: 'Each is something seen when the Ofcom files were read. None is a judgement about the callsign or its holder.',
       // The lead where no record is held: nothing was read from a file.
       leadFromText: 'Each is read from the callsign’s text and our reference tables alone. No record is held, so none says anything about a licence.',
       // Said first wherever the page works from a tidied form: what the files
       // have, before any note on what is odd about it.
-      writtenLabel: 'Written differently in the files',
+      writtenLabel: 'Written differently in the Ofcom files',
       // "We read", not "the file says": a date cell comes out of our reading in
       // full, though the workbook shows only its day and month.
       written: 'We read {forms} in at least one file, where this page says {key}.',
@@ -448,13 +465,18 @@ export const V1_COPY = {
       specialEvent: 'Callsigns beginning GB are a kind of their own, special-event stations among them, and not the letter, digit, and suffix shape drawn on this site.',
       specialLink: 'Special-event and temporary callsigns',
       contestShape: 'A single-letter suffix is the shape of a special contest callsign.',
+      // Where the page is about more than the callsign, or its answer is not
+      // the table's: named, as "suffix" could be taken for a /P after it.
+      contestShapeOf: '{base} has a single-letter suffix, the shape of a special contest callsign.',
+      contestListed: ' The RSGB Contest Committee’s table of those lists {code}.',
       contestUnlisted: 'The RSGB Contest Committee’s table of special contest callsigns, updated {date}, does not list {code}.',
       // The answer above says no publication holds a record; this keeps a
       // reader from taking the table for one of those publications.
-      contestTable: 'A single-letter suffix is the shape of those callsigns. We keep that table for reference; it is not one of the files searched above.',
+      contestTable: 'A single-letter suffix is the shape of those callsigns. We keep that table for reference; it is not one of the Ofcom files searched above.',
       partsLink: 'The parts of a callsign',
       temporaryLetter: 'Letters outside our table have been used in this place for a time, to mark an occasion.',
-      slashed: '{base} is the callsign here. What is written before or after a slash is added when operating, and is not part of the callsign in the files.',
+      temporaryLetterOf: 'The {letter} in {base} is not in our table of regional letters. Letters outside that table have been used in that place for a time, to mark an occasion.',
+      slashed: '{base} is the callsign here. What is written before or after a slash is added when operating, and is not part of the callsign in the Ofcom files.',
       // What the table says and no more: who its series are allocated to,
       // the holder named as the table spells it. It is not a statement about
       // where anybody operated.
@@ -486,7 +508,7 @@ export const V1_COPY = {
     // Each says what was seen and no more; the first is true of any letter,
     // geographic or not.
     partNotes: {
-      letterShown: 'The files usually give a callsign without the letter in this place. This callsign is listed with it.',
+      letterShown: 'The Ofcom files usually give a callsign without the letter in this place. This callsign is listed with it.',
       suffixWithheld: '{suffix} is on our list of suffixes Ofcom has withheld from new licences. That is about new issues, not about a callsign already held.',
       // In place of the line above where the start of the licence was noted
       // as later than the withholding: a thing to look at, not a finding.
@@ -582,7 +604,7 @@ export const V1_COPY = {
       legendLabel: 'how to read it',
       legendEvent: 'an event – when something happened, as the record states it',
       legendSighting: 'a sighting – a publication that recorded this callsign, at its vintage',
-      legendState: 'current state - the status the newest register list we hold records for it',
+      legendState: 'current state - the status the newest Ofcom register list we hold records for it',
       legendDisputed: 'disputed – held publications assert competing dates for a kind; every one is shown',
       microExample: 'Worked example: a diamond above the axis at 2018 says the record states that happened in 2018; a pip below at 2021 is a publication that recorded this callsign in 2021 – an event can predate the first sighting.',
       // Plain-English names for the tinted event kinds, keyed by kind id, so the
@@ -631,19 +653,19 @@ export const V1_COPY = {
       // present one (see StatusCurrency in callsign-sections.js).
       lastRecordedStateLabel: 'last recorded',
       scrollerLabel: 'The evidence: event time and assertion time on one year axis',
-      legendLastRecordedState: 'last recorded state: the latest status recorded for it in a register list we hold, from a row other than the newest register list\'s own',
-      legendUncheckedState: 'last recorded state: the latest status recorded for it in a register list we hold, not checked against the newest register list we hold',
+      legendLastRecordedState: 'last recorded state: the latest status recorded for it in an Ofcom register list we hold, from a row other than the newest register list\'s own',
+      legendUncheckedState: 'last recorded state: the latest status recorded for it in an Ofcom register list we hold, not checked against the newest Ofcom register list we hold',
       readingLead: 'Reading',
       calibrationLead: 'Calibration',
       calibrationNote: 'The sightings beneath are how the event story is evidenced. A callsign can exist before any held publication records it, so the earliest event may predate the first sighting.',
       // Shown when no event-time claim is held for this callsign – a
       // non-observation state, never "was available" or "did not exist".
-      noEvidence: 'The files give no licensing dates for this callsign. That is not evidence that it was available, nor that it never existed.',
+      noEvidence: 'The Ofcom files give no licensing dates for this callsign. That is not evidence that it was available, nor that it never existed.',
       // Shown when the ONLY dated evidence is record-bookkeeping (created /
       // last-modified stamps): system presence, never a licensing event.
-      bookkeepingOnly: 'The only dates the files give for this callsign are record-keeping ones: when the publisher’s system created or changed the record. They are not licensing events.',
+      bookkeepingOnly: 'The only dates the Ofcom files give for this callsign are record-keeping ones: when Ofcom’s system created or changed the record. They are not licensing events.',
       // The cross-vintage disagreement block (#467): every camp kept, adjudicated nowhere.
-      disagreementLabel: 'The files disagree about this callsign’s dates',
+      disagreementLabel: 'The Ofcom files disagree about this callsign’s dates',
       disagreementGloss: 'They give different dates for the same event. Each date is listed with the files that give it. A later file is not automatically the truer one.',
       // Each kind of date the files disagree about is a table: a row per date
       // given, the files that give it beside it (issue #921). The closing line
@@ -691,12 +713,12 @@ export const V1_COPY = {
     },
     // The regional-rendering note: a looked-up form resolved to the register's
     // core record. {cleaned} is the typed form; {key} the stored core.
-    viaRenderingNote: 'This is the record for {key}. You looked up {cleaned}, which is that callsign with a regional letter; the files list it without one.',
+    viaRenderingNote: 'This is the record for {key}. You looked up {cleaned}, which is that callsign with a regional letter; the Ofcom files list it without one.',
     // The same note where the typed letter is not one the table lists: the
     // record shown is still named, and the form is not called regional.
     viaUnlistedLetterNote: 'This is the record for {key}, which is {cleaned} without its second letter. {meaning}',
     // Which register list a callsign's latest status row came from, and
-    // whether the callsign is in the newest register list we hold (the one the
+    // whether the callsign is in the newest Ofcom register list we hold (the one the
     // site names, see StatusCurrency in callsign-sections.js). {publication} is
     // the title, with its date when the title does not already carry it;
     // {newest} is the newest register list's date. Scope-aware like the
@@ -704,16 +726,17 @@ export const V1_COPY = {
     // never a statement about the register.
     currency: {
       recordedIn: 'Status as recorded in {publication}.',
-      recordedInNewest: 'Status as recorded in {publication}, the newest register list we hold.',
+      recordedInNewest: 'Status as recorded in {publication}, the newest Ofcom register list we hold.',
       noStatusIn: '{publication} lists it with no status recorded.',
-      noStatusInNewest: 'The newest register list we hold, {publication}, lists it with no status recorded.',
-      listedInNewest: 'It is in the newest register list we hold, dated {newest}.',
-      notInNewest: 'Not in the newest register list we hold, dated {newest}.',
+      noStatusInNewest: 'The newest Ofcom register list we hold, {publication}, lists it with no status recorded.',
+      listedInNewest: 'It is in the newest Ofcom register list we hold, dated {newest}.',
+      notInNewest: 'Not in the newest Ofcom register list we hold, dated {newest}.',
       // "Another", not "an older": a part list of the same date can be the source.
-      statusElsewhere: 'The status above is from another file.',
-      lastHeld: 'This is the last status recorded for it in a register list we hold, not a reading of the register today.',
-      absence: 'Absence from one publication is never evidence about the register.',
-      newestUnknown: 'We could not check whether that is the newest register list we hold.',
+      statusElsewhere: 'The status above is from another Ofcom file.',
+      lastHeld: 'This is the last status recorded for it in an Ofcom register list we hold, not a reading of the register today.',
+      // Names its own subject: the line before it can be about another file.
+      absence: 'Being missing from one list does not show that a callsign is not on Ofcom’s register.',
+      newestUnknown: 'We could not check whether that is the newest Ofcom register list we hold.',
     },
     // What was typed against what was looked up (see LookupInput in
     // callsign-sections.js): nothing the cleaning rule drops or changes goes
@@ -744,14 +767,14 @@ export const V1_COPY = {
       suffixUsedForATimeMore: 'Suffixes used for a time, and where they are documented',
       // The label over an aside: worth knowing, not the answer.
       goodToKnow: 'Good to know',
-      noRecord: 'No record for {lookedUp} in any of the publications this mirror holds. Absence here is never evidence about the register – this mirror holds only what has been published or disclosed.',
+      noRecord: 'No record for {lookedUp} in any of the Ofcom files we hold. That does not show that it is not on Ofcom’s register: the files are what Ofcom has published, or released when people asked, and not the register itself.',
     },
     // Blank-but-present value wording (never a bare em dash).
     answerNoStatusOrProduct: 'No status or licence type recorded.',
     answerNoStatus: 'No status recorded.',
     answerNoProduct: 'No licence type recorded, as for many allocations.',
     noStatusRecorded: '(no status recorded)',
-    footer: 'A projection of the archived publications. Absence here is never evidence about the register. Values as published, not independently verified.',
+    footer: 'Values are shown as published, and are not independently verified. A callsign missing from the Ofcom files we hold may still be on Ofcom’s register.',
   },
 
   // The coined-vocabulary glossary (issue #921, B1): the terms this record uses

@@ -85,8 +85,8 @@ const CALLSIGN_HEADINGS: Record<CallsignSectionId, string> = {
   'contest-dates': V1_COPY.callsign.eventTimelineLabel,
   noted: V1_COPY.callsign.noted.label,
   'event-timeline': V1_COPY.callsign.eventTimelineLabel,
-  // The browser heads this section with its counts ("In 31 of the 67 files we
-  // hold"); this is the heading it falls back to when they cannot be drawn.
+  // The browser heads this section with its counts (files.heading); this is the
+  // heading it falls back to when they cannot be drawn.
   'file-listing': V1_COPY.callsign.files.problemLabel,
   anatomy: V1_COPY.callsign.anatomyLabel,
   'record-fidelity': V1_COPY.callsign.recordFidelityLabel,

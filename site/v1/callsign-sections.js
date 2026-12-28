@@ -138,11 +138,14 @@ const link = (href, label, cls = null) => {
  * @property {NotedThing[]} [noted]  what was noted about the record when its rows were read, in the order recorded, less what is said on the parts (notesOnParts)
  * @property {string[]} [answerCaveats]  what was noted that changes how the answer reads, said beside it
  * @property {string | null} [seriesNote]  that the table of prefixes does not list this callsign's series, where that was noted
- * @property {FormNote[]} [formNotes]  what kind of thing this is, where the page can tell: on a miss, from the typed text; on a held record, only for a visitor's callsign
+ * @property {FormNote[]} [formNotes]  what kind of thing this is, where the page can tell: on a miss, from the typed text; on a held record, for a visitor's callsign, a GB one, or one with the form of a contest callsign
  * @property {{ series: string, level: string, status: string } | null} [typedSeries]  on a miss, what the table of prefixes says of the typed callsign's series, when it lists it
- * @property {{ base: string, suffix: string, uses: NonNullable<import('../callsign.js').ShardManifest['temporarySuffixes']>[string] } | null} [suffixUsedForATime]  on a miss, the suffix typed after the last slash when the data's table of suffixes used for a time names it, the callsign before it, and what the table records
+ * @property {TypedPieces} [typedPieces]  on a miss, what the typed text is made of
+ * @property {NonNullable<LetterMeaning['more']>[]} [letterAsides]  on a miss, what is recorded of the second letter of each callsign in a longer text; where the text is the callsign alone, its parts say it
  * @property {ContestListing | null} [contestListing]  on a miss, what the contest table says of a contest-shaped callsign it lists
- * @property {DatedEntry[] | null} [contestDates]  on a miss, what the held copies of the contest table date of a contest-shaped callsign
+ * @property {DatedEntry[] | null} [contestDates]  on a miss, what the held copies of the contest table date of a contest-shaped callsign, or of the contest callsigns listed against any other
+ * @property {DatedEntry[] | null} [contestLicensee]  on a held record, the same of the contest callsigns listed against it
+ * @property {number} [contestCopies]  on a held record, how many copies of the contest table are held; none is said of a contest callsign, which the table lists as itself
  * @property {LetterMeaning | null} [typedLetter]what the middle letter of the callsign as typed means, when it has one and the data carries the table that says
  */
 
@@ -160,7 +163,6 @@ const link = (href, label, cls = null) => {
  * @property {string} [lead]  what is known of this very callsign, set above the text where there is anything
  * @property {string} text
  * @property {{ label: string, href: string }[]} links  each to a page of this site, for reading more
- * @property {string} [base]  on a miss, the callsign the note says is the one here: the way onward, which the miss's own box offers (appendMiss)
  */
 
 /** @typedef {NonNullable<import('../callsign.js').ShardManifest['temporaryLetters']>} TemporaryLetters */
@@ -300,19 +302,50 @@ function letterAside(more) {
 }
 
 /**
- * The prefix written before a callsign and a slash (the F of F/M7TEE), where
- * the text is exactly that: one to three letters or digits, a slash, and a
- * callsign of the UK shape. Null for anything else - a piece after the
- * callsign is an addition made when operating, not a prefix, and a visitor's
- * form (M/...) has a UK prefix before a home callsign.
- * @param {string} cleaned
- * @param {(value: string) => { pre: string, rsl: string, sfx: string } | null} callsignParts
- * @returns {string | null}
+ * What a typed text is made of. Each piece is found whatever else is typed
+ * around it: a page that settles on one of them leaves the others unsaid.
+ * @typedef {object} TypedPieces
+ * @property {{ text: string, suffix: string, uses: NonNullable<import('../callsign.js').ShardManifest['temporarySuffixes']>[string] | null }[]} additions  each suffix after the callsign, in the order typed: the text up to and including it, and what the data's table of suffixes used for a time records of it, when it names it
+ * @property {string[]} callsigns  the UK callsigns in it: the whole text, where that is one
+ * @property {string | null} visitorHome  the home callsign, where the text has the form of a visitor's (M/9A2PIZ)
+ * @property {string | null} visitorRest  what follows the slash of a visitor's form, where that is no callsign
+ * @property {string | null} prefix  what is written before the one callsign and its slash (the F of F/M7TEE)
+ * @property {boolean} slashed  something other than such a suffix is across a slash from the callsign
+ * @property {string[]} onward  what to look up in place of the text
  */
-export function prefixBeforeCallsign(cleaned, callsignParts) {
-  const m = /^([A-Z0-9]{1,3})\/([A-Z0-9]+)$/.exec(cleaned);
-  if (m === null || /^M[A-Z]?$/.test(m[1]) || callsignParts(m[1]) !== null || callsignParts(m[2]) === null) return null;
-  return m[1];
+
+/**
+ * @param {string} cleaned
+ * @param {import('../callsign.js').ShardManifest['temporarySuffixes']} temporarySuffixes
+ * @param {((value: string) => { pre: string, rsl: string, sfx: string } | null) | undefined} callsignParts
+ * @returns {TypedPieces}
+ */
+export function typedPiecesOf(cleaned, temporarySuffixes, callsignParts) {
+  /** @type {TypedPieces['additions']} */
+  const additions = [];
+  let rest = cleaned;
+  for (;;) {
+    const used = temporarySuffixOf(rest, temporarySuffixes);
+    const split = used ?? operatingSuffixOf(rest);
+    if (split === null) break;
+    // Typed twice, a suffix is still one thing to say.
+    if (!additions.some((a) => a.suffix === split.suffix)) additions.unshift({ text: rest, suffix: split.suffix, uses: used?.uses ?? null });
+    rest = split.base;
+  }
+  // GB callsigns are UK ones outside the letter, digit, and suffix shape.
+  const isCallsign = (/** @type {string} */ piece) => /^GB\d[A-Z0-9]*$/.test(piece) || (callsignParts !== undefined && callsignParts(piece) !== null);
+  const pieces = rest.split('/');
+  if (pieces.length === 1) return { additions, callsigns: isCallsign(rest) ? [rest] : [], visitorHome: null, visitorRest: null, prefix: null, slashed: false, onward: additions.length > 0 ? [rest] : [] };
+  const callsigns = [...new Set(pieces.filter(isCallsign))];
+  if (/^M[A-Z]?$/.test(pieces[0]) && (pieces.length === 2 || callsigns.length === 0)) {
+    // The build's own test of a home callsign, as a held one is read by it.
+    const home = pieces.slice(1).join('/');
+    const usual = /^[A-Z0-9]{3,}$/.test(home) && lookupShape(home) === 'callsign' && !/^[01]/.test(home);
+    // The files hold such callsigns whole, so what is left is offered as one.
+    return { additions, callsigns, visitorHome: usual ? home : null, visitorRest: usual || home === '' ? null : home, prefix: null, slashed: false, onward: additions.length > 0 ? [rest, ...callsigns] : callsigns };
+  }
+  const prefix = pieces.length === 2 && callsigns.length === 1 && pieces[1] === callsigns[0] && /^[A-Z0-9]{1,3}$/.test(pieces[0]) ? pieces[0] : null;
+  return { additions, callsigns, visitorHome: null, visitorRest: null, prefix, slashed: callsigns.length === 1, onward: callsigns.length > 0 ? callsigns : additions.length > 0 ? [rest] : [] };
 }
 
 /**
@@ -385,6 +418,52 @@ function contestListingFor(parts, manifest) {
 }
 
 /**
+ * The contest callsigns that the held copies of the contest table list against
+ * a callsign, oldest first: the first copy to give it as the licensee or club
+ * of each, and the first after that no longer to. A change of status alone is
+ * told on the contest callsign's own page. The table writes some callsigns
+ * with a regional letter and the files without, so the two are matched with
+ * it left out. Null where no copy lists any against it.
+ * @param {{ pre: string, rsl: string, sfx: string } | null} parts
+ * @param {import('../callsign.js').ShardManifest} manifest
+ * @param {((value: string) => { pre: string, rsl: string, sfx: string } | null) | undefined} callsignParts
+ * @returns {DatedEntry[] | null}
+ */
+function contestLicenseeDatesFor(parts, manifest, callsignParts) {
+  const history = manifest.contestCallsigns?.history;
+  if (parts === null || callsignParts === undefined || history === undefined) return null;
+  const c = V1_COPY.callsign.contestDates;
+  /** @param {{ c?: string }} change @returns {{ written: string, letter: boolean } | null} */
+  const listedFor = (change) => {
+    const given = change.c === undefined ? null : callsignParts(change.c);
+    if (change.c === undefined || given === null || given.pre !== parts.pre || given.sfx !== parts.sfx) return null;
+    // Every 2 callsign is written with a second letter, so there it is no
+    // other way of writing the callsign.
+    return { written: change.c, letter: given.rsl !== '' && !given.pre.startsWith('2') };
+  };
+  /** @type {DatedEntry[]} */
+  const entries = [];
+  for (const [code, changes] of Object.entries(history.changes)) {
+    let listed = false;
+    changes.forEach((change, i) => {
+      const now = listedFor(change);
+      if ((now !== null) === listed) return;
+      listed = now !== null;
+      const table = history.tables[change.t];
+      let what = c.licenseeNoLonger;
+      if (now !== null) {
+        what = now.letter ? fillTemplate(c.licenseeOfAs, { written: now.written }) : c.licenseeOf;
+        if (change.t === history.tables.length - 1) what += c.licenseeInNewest;
+        else if (changes.slice(i + 1).every((later) => listedFor(later) !== null)) what += c.licenseeStill;
+      }
+      if (table.fetched === true) what += c.fetchedDay;
+      entries.push({ day: table.day, what, assertedBy: [], seen: true, pill: c.contestPill, contest: code, ...(table.saved === undefined ? {} : { saved: table.saved }), ...(table.heldOnly === true ? { heldList: true } : {}) });
+    });
+  }
+  return entries.length === 0 ? null : entries.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+}
+
+/**
  * What the held copies of the contest table date of a contest-shaped
  * callsign, oldest first: the earliest copy to list it, each later one that
  * first says something else of it, and the newest held. Null where no copy
@@ -453,35 +532,55 @@ function contestDatesFor(parts, manifest) {
 
 /**
  * What kind of thing a typed text with no record is, where the page can tell:
- * a special-event callsign, a contest-shaped one, one with a second letter
- * outside the table, or a callsign with something across a slash. Each note
- * is a sentence and links to where this site says more; the facts and their
- * sources live on that page. Nothing is offered for text the page cannot
- * place, nor for a visitor's form (M/..., a shape the files do hold).
+ * a visitor's callsign, one with something across a slash, and what kind each
+ * callsign in it is (kindNotesFor). Each note is a sentence and links to where
+ * this site says more; the facts and their sources live on that page. Nothing
+ * is said for text the page cannot place. What follows the callsign, such as
+ * /P, is said beneath the answer instead (appendMiss).
  * @param {string} cleaned
- * @param {{ pre: string, rsl: string, sfx: string } | null} parts
- * @param {LetterMeaning | null} letter
+ * @param {TypedPieces} typed
  * @param {import('../callsign.js').ShardManifest} manifest
  * @param {((value: string) => { pre: string, rsl: string, sfx: string } | null) | undefined} callsignParts
  * @param {{ holder: string, covered: string } | null} prefixHolder
  * @returns {FormNote[]}
  */
-function formNotesFor(cleaned, parts, letter, manifest, callsignParts, prefixHolder) {
+function formNotesFor(cleaned, typed, manifest, callsignParts, prefixHolder) {
   const c = V1_COPY.callsign.thisForm;
-  if (cleaned.includes('/')) {
-    // A trailing operating suffix already has its own hint under the answer
-    // (operatingSuffixOf), and so has a suffix used for a time
-    // (temporarySuffixOf); this covers what those do not, such as a country
-    // prefix before the slash.
-    if (/^M[A-Z]?\//.test(cleaned) || callsignParts === undefined || operatingSuffixOf(cleaned) !== null || temporarySuffixOf(cleaned, manifest.temporarySuffixes) !== null) return [];
-    const callsigns = cleaned.split('/').filter((piece) => callsignParts(piece) !== null);
-    if (callsigns.length !== 1) return [];
-    const base = callsigns[0];
+  /** @type {FormNote[]} */
+  const notes = [];
+  // As typed, so of any length.
+  const shown = (/** @type {string} */ piece) => boundedQuery(piece).text;
+  const acrossSlash = typed.visitorHome !== null ? fillTemplate(c.visitor, { home: shown(typed.visitorHome) })
+    : typed.visitorRest !== null ? fillTemplate(c.visitorUnusual, { rest: shown(typed.visitorRest) })
+    : typed.slashed ? fillTemplate(c.slashed, { base: shown(typed.callsigns[0]) }) : null;
+  if (acrossSlash !== null) {
     const links = [{ label: c.slashesLink, href: 'anatomy.html#slashes' }];
-    if (prefixHolder === null) return [{ text: fillTemplate(c.slashed, { base }), links, base }];
-    return [{ text: fillTemplate(c.slashed, { base }) + fillTemplate(c.prefixHolder, prefixHolder), links: [...links, { label: c.whoLink, href: 'anatomy.html#who' }], base }];
+    notes.push(prefixHolder === null
+      ? { text: acrossSlash, links }
+      : { text: acrossSlash + fillTemplate(c.prefixHolder, prefixHolder), links: [...links, { label: c.whoLink, href: 'anatomy.html#who' }] });
   }
-  if (/^GB\d/.test(cleaned)) return [{ text: c.specialEvent, links: [{ label: c.specialLink, href: 'anatomy.html#special' }] }];
+  for (const callsign of typed.callsigns) {
+    // The same thing is said once of two callsigns it is true of.
+    for (const note of kindNotesFor(callsign, callsign === cleaned, manifest, callsignParts)) if (!notes.some((n) => n.text === note.text && n.lead === note.lead)) notes.push(note);
+  }
+  return notes;
+}
+
+/**
+ * What kind of callsign one is, from its text: a GB one, one with the form of
+ * a contest callsign, or one with a second letter outside the table.
+ * @param {string} callsign
+ * @param {boolean} alone  the page is about this callsign and no more: its answer and its parts are on the page, and a note need not name it
+ * @param {import('../callsign.js').ShardManifest} manifest
+ * @param {((value: string) => { pre: string, rsl: string, sfx: string } | null) | undefined} callsignParts
+ * @returns {FormNote[]}
+ */
+function kindNotesFor(callsign, alone, manifest, callsignParts) {
+  const c = V1_COPY.callsign.thisForm;
+  const special = [{ label: c.specialLink, href: 'anatomy.html#special' }];
+  if (/^GB\d/.test(callsign)) return [{ text: c.specialEvent, links: special }];
+  const parts = callsignParts === undefined ? null : callsignParts(callsign);
+  if (parts === null) return [];
   /** @type {FormNote[]} */
   const notes = [];
   // Contest callsigns begin G or M; the table lists them without any second
@@ -490,16 +589,37 @@ function formNotesFor(cleaned, parts, letter, manifest, callsignParts, prefixHol
     const code = `${parts.pre}${parts.sfx}`;
     const table = manifest.contestCallsigns;
     const links = [{ label: c.partsLink, href: 'anatomy.html#parts' }];
-    // What the table says of a callsign it lists is the page's answer, and is
-    // said there (contestListingFor).
-    if (table === undefined || contestListingFor(parts, manifest) !== null) notes.push({ text: c.contestShape, links });
-    else notes.push({ lead: fillTemplate(c.contestUnlisted, { date: dayInWords(table.updated), code }), text: c.contestTable, links });
+    const listed = contestListingFor(parts, manifest) !== null;
+    if (table !== undefined && !listed) notes.push({ lead: fillTemplate(c.contestUnlisted, { date: dayInWords(table.updated), code }), text: c.contestTable, links });
+    // What the table says of a callsign it lists is the page's answer where
+    // the page is about that callsign, and is said there.
+    else notes.push({ text: alone ? c.contestShape : fillTemplate(c.contestShapeOf, { base: callsign }) + (listed ? fillTemplate(c.contestListed, { code }) : ''), links });
   }
   // Said in general only where nothing particular is known of the letter:
-  // where the table of letters used for a time names it, the anatomy says
-  // what is recorded of this very letter.
-  if (letter !== null && !letter.listed && letter.more === undefined) notes.push({ text: c.temporaryLetter, links: [{ label: c.specialLink, href: 'anatomy.html#special' }] });
+  // where the table of letters used for a time names it, an aside says what
+  // is recorded of this very letter.
+  const letter = regionalLetterMeaning(parts.rsl, manifest.regionalLetters, manifest.temporaryLetters);
+  if (letter !== null && !letter.listed && letter.more === undefined) notes.push({ text: alone ? c.temporaryLetter : fillTemplate(c.temporaryLetterOf, { letter: parts.rsl, base: callsign }), links: special });
   return notes;
+}
+
+/**
+ * What kind of callsign a held record is, by the same reading as a miss's.
+ * The parts of a held record are on the page and say what its second letter
+ * is, so only what they do not say is said here. A contest callsign that a
+ * file also lists has the file's status as its answer, so the note names it
+ * and leads to what the contest table says.
+ * @param {string} key
+ * @param {import('../callsign.js').ShardManifest} manifest
+ * @param {((value: string) => { pre: string, rsl: string, sfx: string } | null) | undefined} callsignParts
+ * @returns {FormNote[]}
+ */
+function heldKindNotesFor(key, manifest, callsignParts) {
+  const parts = callsignParts === undefined ? null : callsignParts(key);
+  if (!/^GB\d/.test(key) && !isContestShape(parts)) return [];
+  const [note] = kindNotesFor(key, false, manifest, callsignParts);
+  const code = isContestShape(parts) && contestListingFor(parts, manifest) !== null ? `${parts.pre}${parts.sfx}` : key;
+  return [code === key ? note : { ...note, links: [{ label: fillTemplate(V1_COPY.callsign.thisForm.lookUp, { base: code }), href: `callsign.html?c=${encodeURIComponent(code)}` }, ...note.links] }];
 }
 
 /**
@@ -661,7 +781,7 @@ export function operatingSuffixOf(lookedUp) {
 /**
  * @param {string} lookedUp
  * @param {import('../callsign.js').ShardManifest['temporarySuffixes']} table
- * @returns {CallsignModel['suffixUsedForATime'] & {} | null}
+ * @returns {{ base: string, suffix: string, uses: NonNullable<import('../callsign.js').ShardManifest['temporarySuffixes']>[string] } | null}
  */
 export function temporarySuffixOf(lookedUp, table) {
   if (table === undefined) return null;
@@ -740,7 +860,7 @@ function twinLabel(conflict) {
  * @param {(segments: never[]) => string} [deps.segmentsText]  the shared reading of that wording as plain text
  * @param {(value: string) => { pre: string, rsl: string, sfx: string } | null} [deps.callsignParts]  the shared split of a callsign's text into its parts
  * @param {(parts: { pre: string, rsl: string, sfx: string }, tables: import('../callsign.js').ShardManifest) => string[]} [deps.callsignTextFlags]  the shared reading of what the build notes from the text alone
- * @param {{ holder: string, covered: string } | null} [deps.prefixHolder]  who the international table allocates the prefix before the slash to (see prefixBeforeCallsign), where it names one holder
+ * @param {{ holder: string, covered: string } | null} [deps.prefixHolder]  who the international table allocates the prefix before the slash to, or the opening of a visitor's home callsign (see typedPiecesOf), where it names one holder
  * @returns {CallsignModel}
  */
 export function buildCallsignModel(deps) {
@@ -765,8 +885,14 @@ export function buildCallsignModel(deps) {
     const notedFromText = notedThings(onTypedParts.rest, deps.flagNotes, deps.segmentsText);
     const listed = typedParts === null || manifest.prefixSeries === undefined || !Object.hasOwn(manifest.prefixSeries, typedParts.pre) ? null : manifest.prefixSeries[typedParts.pre];
     const typedSeries = typedParts === null || listed === null ? null : { series: typedParts.pre, level: listed.level, status: listed.status };
+    const typedPieces = typedPiecesOf(res.cleaned, manifest.temporarySuffixes, deps.callsignParts);
+    const letterAsides = typedPieces.callsigns.filter((callsign) => callsign !== res.cleaned).flatMap((callsign) => {
+      const parts = deps.callsignParts?.(callsign) ?? null;
+      const more = parts === null ? undefined : regionalLetterMeaning(parts.rsl, manifest.regionalLetters, manifest.temporaryLetters)?.more;
+      return more === undefined ? [] : [more];
+    });
     const currency = { known: registerIndices.length > 0, asOf: null, newest: registerIndices.length > 0 ? (deps.newestRegister?.vintage ?? null) : null, inNewest: false, statusFromNewest: false };
-    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: onTypedParts.anatomy, typedLetter, noted: notedFromText, seriesNote: onTypedParts.seriesNote, typedSeries, formNotes: formNotesFor(res.cleaned, typedParts, typedLetter, manifest, deps.callsignParts, deps.prefixHolder ?? null), dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input, suffixUsedForATime: temporarySuffixOf(res.cleaned, manifest.temporarySuffixes), contestListing: contestListingFor(typedParts, manifest), contestDates: contestDatesFor(typedParts, manifest) };
+    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: onTypedParts.anatomy, typedLetter, noted: notedFromText, seriesNote: onTypedParts.seriesNote, typedSeries, formNotes: formNotesFor(res.cleaned, typedPieces, manifest, deps.callsignParts, deps.prefixHolder ?? null), dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input, typedPieces, letterAsides, contestListing: contestListingFor(typedParts, manifest), contestDates: contestDatesFor(typedParts, manifest) ?? contestLicenseeDatesFor(typedParts, manifest, deps.callsignParts) };
   }
 
   const latest = deps.latestSummary(record, manifest);
@@ -783,8 +909,13 @@ export function buildCallsignModel(deps) {
   const seriesLevels = V1_COPY.callsign.series.levels;
   const level = listedSeries !== null && Object.hasOwn(seriesLevels, listedSeries.level) ? seriesLevels[/** @type {keyof typeof seriesLevels} */ (listedSeries.level)] : null;
   const answerCaveats = !flags.includes('class-product-mismatch') ? [] : [level === null ? ac.classDiffersUnnamed : fillTemplate(ac.classDiffers, { series: ownSeries, level })];
-  const saidOfForm = visitorHomeCallsign(record)?.unusual === true;
-  const onParts = notesOnParts(anatomyOf(key, record.a ?? {}, deps.anatomyFigureParts, manifest.regionalLetters, manifest.temporaryLetters), flags.filter((flag) => flag !== 'class-product-mismatch' && !(saidOfForm && flag === 'malformed-home-callsign')), ownSeries);
+  // And a contest-shaped callsign's one-letter suffix, as on a miss.
+  /** @type {string[]} */
+  const saidElsewhere = ['class-product-mismatch'];
+  if (visitorHomeCallsign(record)?.unusual === true) saidElsewhere.push('malformed-home-callsign');
+  const ownParts = deps.callsignParts?.(key) ?? null;
+  if (isContestShape(ownParts)) saidElsewhere.push('suffix-length-abnormal');
+  const onParts = notesOnParts(anatomyOf(key, record.a ?? {}, deps.anatomyFigureParts, manifest.regionalLetters, manifest.temporaryLetters), flags.filter((flag) => !saidElsewhere.includes(flag)), ownSeries);
   const anatomy = onParts.anatomy;
 
   // Sightings (assertion axis): every dataset where the history string marks a
@@ -903,7 +1034,7 @@ export function buildCallsignModel(deps) {
     filesProblem = err instanceof Error ? err.message : String(err);
   }
 
-  return { key, cleaned: res.cleaned, found: true, viaRendering, formNotes: visitorNotesFor(record, deps.prefixHolder ?? null), latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem, noted: [...writtenDifferently(record.v, record.w, key), ...notedThings(onParts.rest, deps.flagNotes, deps.segmentsText)], seriesNote: onParts.seriesNote, answerCaveats, typedLetter };
+  return { key, cleaned: res.cleaned, found: true, viaRendering, formNotes: [...visitorNotesFor(record, deps.prefixHolder ?? null), ...heldKindNotesFor(key, manifest, deps.callsignParts)], latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem, noted: [...writtenDifferently(record.v, record.w, key), ...notedThings(onParts.rest, deps.flagNotes, deps.segmentsText)], seriesNote: onParts.seriesNote, answerCaveats, typedLetter, contestLicensee: contestLicenseeDatesFor(ownParts, manifest, deps.callsignParts), contestCopies: isContestShape(ownParts) ? 0 : manifest.contestCallsigns?.history?.tables.length ?? 0 };
 }
 
 /**
@@ -1563,47 +1694,48 @@ function appendMiss(head, model) {
   if (shape === 'unrecognised') callout.append(`${fillTemplate(c.unrecognisedShape, { lookedUp })} `);
   callout.append(fillTemplate(c.noRecord, { lookedUp }));
   head.appendChild(callout);
-  const used = model.suffixUsedForATime ?? null;
-  if (used !== null) {
-    // What is recorded of this very suffix is said in place of the guess
-    // that it "looks like" an operating suffix.
-    const letter = V1_COPY.callsign.regionalLetter;
-    callout.appendChild(wayOnward(used.base));
-    const p = el('p');
-    p.append(fillTemplate(c.suffixUsedForATime, { lookedUp, suffix: used.suffix }));
-    for (const use of used.uses) {
-      p.append(fillTemplate(c.suffixUse, {
-        recordedBy: use.recordedBy,
-        suffix: used.suffix,
-        period: use.period,
-        reason: use.reason,
-        notice: Object.hasOwn(letter.usedForATimeNotice, use.notice) ? letter.usedForATimeNotice[/** @type {keyof typeof letter.usedForATimeNotice} */ (use.notice)] : '',
-      }));
-    }
-    p.append(c.suffixNotThisCallsign);
-    const body = el('div', { class: 'suffix-used-for-a-time' });
-    body.appendChild(p);
-    // As for a letter: where such suffixes are listed with their sources.
-    const further = el('p', { class: 'good-to-know-more' });
-    further.appendChild(link('anatomy.html#temporary-suffixes', c.suffixUsedForATimeMore));
-    body.appendChild(further);
-    head.appendChild(goodToKnow(body));
-    return;
-  }
-  // A callsign the page can pick out of slashed text (F/M7TEE): "About this
-  // callsign format" says why, and the way to it is offered here.
-  const picked = (model.formNotes ?? []).find((note) => note.base !== undefined)?.base;
-  if (picked !== undefined) callout.appendChild(wayOnward(picked));
-  const split = operatingSuffixOf(model.cleaned);
-  if (split !== null) {
-    callout.appendChild(wayOnward(split.base));
-    const p = el('p');
-    p.append(fillTemplate(c.operatingSuffix, { lookedUp, suffix: split.suffix }));
+  // Every way onward, then an aside for each thing worth knowing: none stands
+  // in for another.
+  for (const way of model.typedPieces?.onward ?? []) callout.appendChild(wayOnward(way));
+  for (const more of model.letterAsides ?? []) head.appendChild(letterAside(more));
+  for (const addition of model.typedPieces?.additions ?? []) head.appendChild(goodToKnow(additionBody(addition)));
+}
+
+// What is said of a suffix typed after a callsign. What is recorded of this
+// very suffix is said in place of the guess that it "looks like" an operating
+// one.
+/** @param {TypedPieces['additions'][number]} addition @returns {HTMLElement} */
+function additionBody(addition) {
+  const c = V1_COPY.callsign.lookup;
+  const { suffix, uses } = addition;
+  const lookedUp = boundedQuery(addition.text).text;
+  const p = el('p');
+  if (uses === null) {
+    p.append(fillTemplate(c.operatingSuffix, { lookedUp, suffix }));
     // The hint uses the term without defining it: the glossary's definition
     // is offered beside it, and not restated here.
     p.appendChild(termCue('operatingSuffix'));
-    head.appendChild(goodToKnow(p));
+    return p;
   }
+  const letter = V1_COPY.callsign.regionalLetter;
+  p.append(fillTemplate(c.suffixUsedForATime, { lookedUp, suffix }));
+  for (const use of uses) {
+    p.append(fillTemplate(c.suffixUse, {
+      recordedBy: use.recordedBy,
+      suffix,
+      period: use.period,
+      reason: use.reason,
+      notice: Object.hasOwn(letter.usedForATimeNotice, use.notice) ? letter.usedForATimeNotice[/** @type {keyof typeof letter.usedForATimeNotice} */ (use.notice)] : '',
+    }));
+  }
+  p.append(c.suffixNotThisCallsign);
+  const body = el('div', { class: 'suffix-used-for-a-time' });
+  body.appendChild(p);
+  // As for a letter: where such suffixes are listed with their sources.
+  const further = el('p', { class: 'good-to-know-more' });
+  further.appendChild(link('anatomy.html#temporary-suffixes', c.suffixUsedForATimeMore));
+  body.appendChild(further);
+  return body;
 }
 
 // The callsign the contest table lists another against, as a sentence with a
@@ -2308,6 +2440,7 @@ export function wholeYearsBetween(earlier, later) {
  * @property {boolean} [kept]  a record-keeping date: the publisher's system created or changed the record
  * @property {string} [pill]  the status the contest table gives, or our word where it names a holder instead
  * @property {string} [against]  the callsign the contest table lists this one against
+ * @property {string} [contest]  the contest callsign this entry is about, on the page of the callsign it is listed against; `what` has {code} where its link goes
  * @property {boolean} [unstated]  that table gives the callsign and no status
  * @property {boolean} [heldList]  that table lists only held callsigns, and is dated by the day it was saved
  * @property {string} [saved]  when the Internet Archive saved the copy this is from, as its addresses write it
@@ -2324,17 +2457,18 @@ export function wholeYearsBetween(earlier, later) {
 // break there would say no dates are held where they are.
 /**
  * @param {DatedEntry[]} entries  in date order
- * @param {{ from: string, to: string } | null} [covered]  the dates of the earliest and newest files on the line
+ * @param {{ from: string, to: string }[]} [covered]  the dates of the earliest and newest files on the line, and of the earliest and newest copies of the contest table
  * @returns {HTMLElement}
  */
-function datesLine(entries, covered = null) {
+function datesLine(entries, covered = []) {
   const c = V1_COPY.callsign.dates;
   const line = el('ol', { class: 'dates-line' });
   /** @type {string | null} */
   let previous = null;
   for (const group of groupEventsByDay(entries)) {
-    const within = covered !== null && previous !== null && previous >= covered.from && group.day <= covered.to;
-    const gap = previous === null || within ? null : wholeYearsBetween(previous, group.day);
+    const since = previous;
+    const within = since !== null && covered.some(({ from, to }) => since >= from && group.day <= to);
+    const gap = since === null || within ? null : wholeYearsBetween(since, group.day);
     if (gap !== null && gap.years >= SUBSTANTIAL_GAP_YEARS) {
       line.appendChild(el('li', { class: 'dates-gap' }, fillTemplate(gap.exact ? c.gap : c.gapAbout, { years: String(gap.years) })));
     }
@@ -2350,7 +2484,9 @@ function datesLine(entries, covered = null) {
     for (const entry of group.events) {
       const item = el('li', { class: entry.disputed === true ? 'dates-event disputed' : entry.seen === true ? 'dates-event seen' : entry.kept === true ? 'dates-event kept' : 'dates-event' });
       if (entry.pill !== undefined) item.append(el('span', { class: 'status-pill' }, entry.pill), ' ');
-      const what = el('span', { class: 'what' }, entry.what);
+      const what = el('span', { class: 'what' });
+      if (entry.contest === undefined) what.append(entry.what);
+      else what.append(...fillTemplateNodes(entry.what, { code: link(`callsign.html?c=${encodeURIComponent(entry.contest)}`, entry.contest, 'cs') }));
       if (entry.against !== undefined) what.append(...listedAgainst(V1_COPY.callsign.contestDates.against, entry.against));
       item.appendChild(what);
       if (entry.saved !== undefined && /^\d{14}$/.test(entry.saved)) {
@@ -2450,7 +2586,9 @@ function mountEventTimeline(host, model) {
   // line as dates of files (see fileDateEntries), after anything the files
   // date to the same day.
   const fileDates = fileDateEntries(model.dial.sightings);
-  const covered = fileDates.length === 0 ? null : { from: fileDates[0].day, to: fileDates[fileDates.length - 1].day };
+  // So do the dates of the contest table, where it lists the callsign.
+  const contest = model.contestLicensee ?? [];
+  const covered = [fileDates, contest].filter((dates) => dates.length > 0).map((dates) => ({ from: dates[0].day, to: dates[dates.length - 1].day }));
 
   // Record-keeping dates (when the publisher's system created or changed the
   // record, never licensing events) share the one line, so each kind of date
@@ -2462,7 +2600,7 @@ function mountEventTimeline(host, model) {
   const kept = model.dial.bookkeeping.map((bk) => ({ day: bk.day, what: bk.label, assertedBy: bk.assertedBy, kept: true }));
   /** @param {boolean} withKept @returns {HTMLElement | null} */
   const lineWith = (withKept) => {
-    const onLine = [...events.map(eventEntry), ...(withKept ? kept : []), ...fileDates].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+    const onLine = [...events.map(eventEntry), ...(withKept ? kept : []), ...contest, ...fileDates].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
     return onLine.length > 0 ? datesLine(onLine, covered) : null;
   };
   let line = lineWith(!hasEvents);
@@ -2487,6 +2625,14 @@ function mountEventTimeline(host, model) {
   }
   if (line !== null) surface.appendChild(line);
   if (fileDates.length > 0) surface.appendChild(el('p', { class: 'note dates-seen-note' }, c.seenNote));
+  if (contest.length > 0) {
+    const cc = V1_COPY.callsign.contestDates;
+    const source = el('p', { class: 'note dates-contest-note' }, cc.licenseeNoteLead);
+    source.append(link(cc.sourceHref, cc.sourceLink), cc.licenseeNote, link('contest-callsigns.html', cc.tablesLink), '.');
+    surface.appendChild(source);
+    const heldList = contest.find((entry) => entry.heldList === true);
+    if (heldList !== undefined) surface.appendChild(el('p', { class: 'note' }, fillTemplate(cc.heldOnlyNote, { date: dayInWords(heldList.day) })));
+  }
   if (!hasEvents && hasBookkeeping) surface.appendChild(el('p', { class: 'note muted dates-kept-only' }, V1_COPY.callsign.dial.bookkeepingOnly));
 
   // The plain row names leave out a caveat the data's own names carry, so it
@@ -2597,6 +2743,23 @@ function mountFileListing(host, model) {
   const rest = others === 0 ? '' : fillTemplate(others === 1 ? c.restOne : c.restMany, { others: count(others), callsign: model.key });
   const tail = [rest, earliest].filter((s) => s !== '').join(' ');
   if (tail !== '') surface.appendChild(el('p', { class: 'note files-rest' }, tail));
+  const copies = model.contestCopies ?? 0;
+  if (copies > 0) {
+    const also = el('p', { class: 'note files-also' });
+    also.append(...fillTemplateNodes(c.alsoContest, { count: count(copies), table: link('contest-callsigns.html', c.alsoContestTable) }));
+    const codes = [...new Set((model.contestLicensee ?? []).flatMap((entry) => entry.contest ?? []))].sort();
+    if (codes.length === 0) also.append(c.alsoContestNot);
+    else {
+      /** @type {(string | Node)[]} */
+      const named = codes.flatMap((code, i) => {
+        const before = i === 0 ? '' : i < codes.length - 1 ? ', ' : codes.length === 2 ? ' and ' : ', and ';
+        return [before, link(`callsign.html?c=${encodeURIComponent(code)}`, code, 'cs')];
+      });
+      const [lead, close] = c.alsoContestGiven.split('{codes}');
+      also.append(lead, ...named, close);
+    }
+    surface.appendChild(also);
+  }
   host.appendChild(surface);
 }
 
@@ -2723,7 +2886,7 @@ function mountContestDates(host, model) {
   const entries = model.contestDates ?? [];
   const surface = el('section', { class: 'surface cs-dates cs-contest-dates' });
   surface.appendChild(sectionLabel(V1_COPY.callsign.eventTimelineLabel));
-  if (entries.length > 0) surface.appendChild(datesLine(entries, { from: entries[0].day, to: entries[entries.length - 1].day }));
+  if (entries.length > 0) surface.appendChild(datesLine(entries, [{ from: entries[0].day, to: entries[entries.length - 1].day }]));
   surface.appendChild(el('p', { class: 'note' }, c.note));
   const heldList = entries.find((entry) => entry.heldList === true);
   if (heldList !== undefined) surface.appendChild(el('p', { class: 'note' }, fillTemplate(c.heldOnlyNote, { date: dayInWords(heldList.day) })));
