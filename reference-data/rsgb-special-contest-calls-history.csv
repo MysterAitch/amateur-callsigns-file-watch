@@ -1,528 +1,1357 @@
-fetched,scc_code,base_callsign,status
-2026-07-17,G0A,GW4SKA,Issued
-2026-07-17,G0B,M0BUL,Issued
-2026-07-17,G0C,G0CER,Issued
-2026-07-17,G0D,,Withdrawn
-2026-07-17,G0E,,Available
-2026-07-17,G0F,G5IAN,Issued
-2026-07-17,G0G,,Available
-2026-07-17,G0H,G0HEU,Issued
-2026-07-17,G0I,,Available
-2026-07-17,G0J,,Available
-2026-07-17,G0K,,Available
-2026-07-17,G0L,,Available
-2026-07-17,G0M,,Available
-2026-07-17,G0N,,Available
-2026-07-17,G0O,,Available
-2026-07-17,G0P,,Available
-2026-07-17,G0Q,,Available
-2026-07-17,G0R,,Available
-2026-07-17,G0S,,Available
-2026-07-17,G0T,,Available
-2026-07-17,G0U,,Available
-2026-07-17,G0V,GM0OQV,Issued
-2026-07-17,G0W,G0VDZ,Issued
-2026-07-17,G0X,,Available
-2026-07-17,G0Y,,Available
-2026-07-17,G0Z,G1RVD,Issued
-2026-07-17,G1A,M0NKR,Issued
-2026-07-17,G1B,,Withdrawn
-2026-07-17,G1C,,Withdrawn
-2026-07-17,G1D,M0AQM,Issued
-2026-07-17,G1E,G1TPA,Issued
-2026-07-17,G1F,M1AOB,Issued
-2026-07-17,G1G,G4KIV,Issued
-2026-07-17,G1H,,Available
-2026-07-17,G1I,,Available
-2026-07-17,G1J,MM0BQI,Issued
-2026-07-17,G1K,M0RTQ,Issued
-2026-07-17,G1L,,Available
-2026-07-17,G1M,G0PZE,Issued
-2026-07-17,G1N,G0URR,Issued
-2026-07-17,G1O,,Available
-2026-07-17,G1P,M0IEP,Issued
-2026-07-17,G1Q,G8OO,Issued
-2026-07-17,G1R,GM5RDX,Issued
-2026-07-17,G1S,,Available
-2026-07-17,G1T,GM0ULK,Issued
-2026-07-17,G1U,,Available
-2026-07-17,G1V,G4CZP,Issued
-2026-07-17,G1W,M0HAO,Issued
-2026-07-17,G1X,GM0HBF,Issued
-2026-07-17,G1Y,,Available
-2026-07-17,G1Z,,Available
-2026-07-17,G2A,GJ3IT,Issued
-2026-07-17,G2B,G8VVY,Issued
-2026-07-17,G2C,,Withdrawn
-2026-07-17,G2D,G3RAT,Issued
-2026-07-17,G2E,G3AKX,Issued
-2026-07-17,G2F,M0URL,Issued
-2026-07-17,G2G,MM0DFV,Issued
-2026-07-17,G2H,,Available
-2026-07-17,G2I,,Available
-2026-07-17,G2J,,Available
-2026-07-17,G2K,,Withdrawn
-2026-07-17,G2L,G3SVJ,Issued
-2026-07-17,G2M,G0HDB,Issued
-2026-07-17,G2N,G4ARN,Issued
-2026-07-17,G2O,G0UVX,Issued
-2026-07-17,G2P,G0JCC,Issued
-2026-07-17,G2Q,,Available
-2026-07-17,G2R,,Withdrawn
-2026-07-17,G2S,GM3ZDH,Issued
-2026-07-17,G2T,MM0CPS,Issued
-2026-07-17,G2U,G0UGO,Issued
-2026-07-17,G2V,GM3WOJ,Issued
-2026-07-17,G2W,G4DBW,Issued
-2026-07-17,G2X,G0DCK,Issued
-2026-07-17,G2Y,MM0DXH,Issued
-2026-07-17,G2Z,,Withdrawn
-2026-07-17,G3A,GM3ARA,Issued
-2026-07-17,G3B,G2DPQ,Issued
-2026-07-17,G3C,,Withdrawn
-2026-07-17,G3D,,Withdrawn
-2026-07-17,G3E,,Available
-2026-07-17,G3F,,Withdrawn
-2026-07-17,G3G,G3XLG,Issued
-2026-07-17,G3H,,Available
-2026-07-17,G3I,,Available
-2026-07-17,G3J,,withdrawn
-2026-07-17,G3K,,Available
-2026-07-17,G3L,,Withdrawn
-2026-07-17,G3M,G5LK,Issued
-2026-07-17,G3N,G3OTK,Issued
-2026-07-17,G3O,,Available
-2026-07-17,G3P,G3WPH,Issued
-2026-07-17,G3Q,G3RXQ,Issued
-2026-07-17,G3R,G0CDA,Issued
-2026-07-17,G3S,GM3SEK,Issued
-2026-07-17,G3T,G3VGZ,Issued
-2026-07-17,G3U,G3UJE,Issued
-2026-07-17,G3V,G3VER,Issued
-2026-07-17,G3W,GM4RIV,Issued
-2026-07-17,G3X,GM3POI,Issued
-2026-07-17,G3Y,G3YBY,Issued
-2026-07-17,G3Z,G3ZME,Issued
-2026-07-17,G4A,G4TSH,Issued
-2026-07-17,G4B,MM0MUN,Issued
-2026-07-17,G4C,G1FCW,Issued
-2026-07-17,G4D,,Withdrawn
-2026-07-17,G4E,G4ENZ,Issued
-2026-07-17,G4F,,Available
-2026-07-17,G4G,M0RRG,Issued
-2026-07-17,G4H,GI4JTF,Issued
-2026-07-17,G4I,,Available
-2026-07-17,G4J,GW0ETF,Issued
-2026-07-17,G4K,G4OED,Issued
-2026-07-17,G4L,G4LDL,Issued
-2026-07-17,G4M,GM4UBJ,Issued
-2026-07-17,G4N,G4ZVB,Issued
-2026-07-17,G4O,,Withdrawn
-2026-07-17,G4P,G3YPP,Issued
-2026-07-17,G4Q,,Withdrawb
-2026-07-17,G4R,G4RFR,Issued
-2026-07-17,G4S,G3TXF,Issued
-2026-07-17,G4T,MI0SMK,Issued
-2026-07-17,G4U,G4SGX,Issued
-2026-07-17,G4V,MM0CCC,Issued
-2026-07-17,G4W,GW4EVX,Issued
-2026-07-17,G4X,GM3TTN,Issued
-2026-07-17,G4Y,,Withdrawn
-2026-07-17,G4Z,GM4ZUK,Issued
-2026-07-17,G5A,GM8VL,Issued
-2026-07-17,G5B,G4SIV,Issued
-2026-07-17,G5C,G4OGB,Issued
-2026-07-17,G5D,,Withdrawn
-2026-07-17,G5E,G4AFF,Issued
-2026-07-17,G5F,,Withdrawn
-2026-07-17,G5G,MM0TGH,Issued
-2026-07-17,G5H,G8TRF,Issued
-2026-07-17,G5I,GI4DOH,Issued
-2026-07-17,G5J,,Available
-2026-07-17,G5K,G0BNR,Issued
-2026-07-17,G5L,GW4ZAR,Issued
-2026-07-17,G5M,MS0TJT,Issued
-2026-07-17,G5N,,Withdrawn
-2026-07-17,G5O,G6UQ,Issued
-2026-07-17,G5P,GW0EGH,Issued
-2026-07-17,G5Q,G3SVL,Issued
-2026-07-17,G5R,,Withdrawn
-2026-07-17,G5S,,Available
-2026-07-17,G5T,G3XSD,Issued
-2026-07-17,G5U,,Withdrawn
-2026-07-17,G5V,G3KAF,Issued
-2026-07-17,G5W,G3BJ,Issued
-2026-07-17,G5X,GM4YXI,Issued
-2026-07-17,G5Y,G5RAR,Issued
-2026-07-17,G5Z,MM0DGI,Issued
-2026-07-17,G6A,G3VDB,Issued
-2026-07-17,G6B,,Available
-2026-07-17,G6C,,Withdrawn
-2026-07-17,G6D,G0JSP,Issued
-2026-07-17,G6E,,Available
-2026-07-17,G6F,,Available
-2026-07-17,G6G,,Available
-2026-07-17,G6H,,Available
-2026-07-17,G6I,,Available
-2026-07-17,G6J,,Available
-2026-07-17,G6K,G0EAK,Issued
-2026-07-17,G6L,,Available
-2026-07-17,G6M,G4BYG,Issued
-2026-07-17,G6N,G0GDU,Issued
-2026-07-17,G6O,,Available
-2026-07-17,G6P,G4FAL,Issued
-2026-07-17,G6Q,,Available
-2026-07-17,G6R,,Available
-2026-07-17,G6S,,Available
-2026-07-17,G6T,G4MKP,Issued
-2026-07-17,G6U,,Available
-2026-07-17,G6V,,Available
-2026-07-17,G6W,,Available
-2026-07-17,G6X,,Withdrawn
-2026-07-17,G6Y,,Available
-2026-07-17,G6Z,,Available
-2026-07-17,G7A,GM0ADX,Issued
-2026-07-17,G7B,,Available
-2026-07-17,G7C,M5ARC,Issued
-2026-07-17,G7D,G3XTZ,Issued
-2026-07-17,G7E,,Available
-2026-07-17,G7F,,Available
-2026-07-17,G7G,,Withdrawn
-2026-07-17,G7H,G7SYW,Issued
-2026-07-17,G7I,,Available
-2026-07-17,G7J,,Available
-2026-07-17,G7K,,Available
-2026-07-17,G7L,G7LRQ,Issued
-2026-07-17,G7M,M0SDC,Issued
-2026-07-17,G7N,,Withdrawn
-2026-07-17,G7O,,Available
-2026-07-17,G7P,,Available
-2026-07-17,G7Q,,Available
-2026-07-17,G7R,GM0NAI,Issued
-2026-07-17,G7S,,Available
-2026-07-17,G7T,,Withdrawn
-2026-07-17,G7U,,Available
-2026-07-17,G7V,GM2MP,Issued
-2026-07-17,G7W,GC0VPR,Issued
-2026-07-17,G7X,G0MCV,Issued
-2026-07-17,G7Y,,Available
-2026-07-17,G7Z,,Available
-2026-07-17,G8A,G3XSV,Issued
-2026-07-17,G8B,,Withdrawn
-2026-07-17,G8C,M0WLY,Issued
-2026-07-17,G8D,G3SJJ,Issued
-2026-07-17,G8E,,Available
-2026-07-17,G8F,,Available
-2026-07-17,G8G,,Available
-2026-07-17,G8H,,Available
-2026-07-17,G8I,,Available
-2026-07-17,G8J,,Available
-2026-07-17,G8K,,Withdrawn
-2026-07-17,G8L,,Available
-2026-07-17,G8M,,Available
-2026-07-17,G8N,G8LED,Issued
-2026-07-17,G8O,,Available
-2026-07-17,G8P,G4LIP,Issued
-2026-07-17,G8Q,,Available
-2026-07-17,G8R,,Available
-2026-07-17,G8S,G4IDF,Issued
-2026-07-17,G8T,M0BAA,Issued
-2026-07-17,G8U,MS0KQC,Issued
-2026-07-17,G8V,,Available
-2026-07-17,G8W,M0VCT,Issued
-2026-07-17,G8X,G4FJK,Issued
-2026-07-17,G8Y,,Available
-2026-07-17,G8Z,,Available
-2026-07-17,G9A,,Withdrawn
-2026-07-17,G9B,,Available
-2026-07-17,G9C,,Withdrawn
-2026-07-17,G9D,G6NHU,Issued
-2026-07-17,G9E,,Available
-2026-07-17,G9F,G4BVY,Issued
-2026-07-17,G9G,,Available
-2026-07-17,G9H,,Available
-2026-07-17,G9I,,Available
-2026-07-17,G9J,GW0GEI,Issued
-2026-07-17,G9K,,Available
-2026-07-17,G9L,,Available
-2026-07-17,G9M,,Available
-2026-07-17,G9N,,Available
-2026-07-17,G9O,,Available
-2026-07-17,G9P,M0NCG,Issued
-2026-07-17,G9Q,,Available
-2026-07-17,G9R,MS0EPC,Issued
-2026-07-17,G9S,,Available
-2026-07-17,G9T,GW4WXM,Issued
-2026-07-17,G9U,,Available
-2026-07-17,G9V,,Withdrawn
-2026-07-17,G9W,M0DXR,Issued
-2026-07-17,G9X,M1LCR,Issued
-2026-07-17,G9Y,,Withdrawn
-2026-07-17,G9Z,GW1YQM,Issued
-2026-07-17,M0A,G8APB,Issued
-2026-07-17,M0B,G4KZD,Issued
-2026-07-17,M0C,MM0CEZ,Issued
-2026-07-17,M0D,,Available
-2026-07-17,M0E,,Available
-2026-07-17,M0F,,Available
-2026-07-17,M0G,,Available
-2026-07-17,M0H,MI0KOA,Issued
-2026-07-17,M0I,MI0RRE,Issued
-2026-07-17,M0J,,Available
-2026-07-17,M0K,G8FMC,Issued
-2026-07-17,M0L,,Available
-2026-07-17,M0M,MN0NID,Issued
-2026-07-17,M0N,M0NVS,Issued
-2026-07-17,M0O,,Available
-2026-07-17,M0P,,Withdrawn
-2026-07-17,M0Q,M0DSL,Issued
-2026-07-17,M0R,,Available
-2026-07-17,M0S,,Available
-2026-07-17,M0T,GM3WUX,Issued
-2026-07-17,M0U,,Available
-2026-07-17,M0V,,Available
-2026-07-17,M0W,,Available
-2026-07-17,M0X,M0RTI,Issued
-2026-07-17,M0Y,,Available
-2026-07-17,M0Z,,Available
-2026-07-17,M1A,,Withdrawn
-2026-07-17,M1B,G1YBB,Issued
-2026-07-17,M1C,G1XOW,Issued
-2026-07-17,M1D,M1CKD,Issued
-2026-07-17,M1E,MM0GOR,Issued
-2026-07-17,M1F,M0NVK,Issued
-2026-07-17,M1G,G0UWS,Issued
-2026-07-17,M1H,,Available
-2026-07-17,M1I,,Available
-2026-07-17,M1J,,Available
-2026-07-17,M1K,M1ABK,Issued
-2026-07-17,M1L,G0LGS,Issued
-2026-07-17,M1M,MI0LLG,Issued
-2026-07-17,M1N,M1DST,Issued
-2026-07-17,M1O,,Available
-2026-07-17,M1P,M0PLA,Issued
-2026-07-17,M1Q,M1AQR,Issued
-2026-07-17,M1R,,Withdrawn
-2026-07-17,M1S,,Available
-2026-07-17,M1T,M0KYB,Issued
-2026-07-17,M1U,M0UTD,Issued
-2026-07-17,M1V,M1VPN,Issued
-2026-07-17,M1W,,Withdrawn
-2026-07-17,M1X,G0CKP,Issued
-2026-07-17,M1Y,,Available
-2026-07-17,M1Z,MS0KPV,Issued
-2026-07-17,M2A,G3SDC,Issued
-2026-07-17,M2B,,Available
-2026-07-17,M2C,MD0CCE,Issued
-2026-07-17,M2D,G4NVR,Issued
-2026-07-17,M2E,G0RPM,Issued
-2026-07-17,M2F,,Withdrawn
-2026-07-17,M2G,G4RCG,Issued
-2026-07-17,M2H,,Available
-2026-07-17,M2I,G0FRE,Issued
-2026-07-17,M2J,G4NBS,Issued
-2026-07-17,M2K,GU3HFN,Issued
-2026-07-17,M2L,M0BJL,Issued
-2026-07-17,M2M,MM0XDG,Issued
-2026-07-17,M2N,MM0GPZ,Issued
-2026-07-17,M2O,G1GEY,Issued
-2026-07-17,M2P,,Withdrawn
-2026-07-17,M2Q,,Available
-2026-07-17,M2R,,Withdrawn
-2026-07-17,M2S,,Withdrawn
-2026-07-17,M2T,GM0LIR,Issued
-2026-07-17,M2U,M0DHP,Issued
-2026-07-17,M2V,,Available
-2026-07-17,M2W,G0MIN,Issued
-2026-07-17,M2X,G4ASR,Issued
-2026-07-17,M2Y,,Withdrawn
-2026-07-17,M2Z,,Available
-2026-07-17,M3A,G4TDX,Issued
-2026-07-17,M3B,,Available
-2026-07-17,M3C,G4GFI,Issued
-2026-07-17,M3D,G3XTT,Issued
-2026-07-17,M3E,G4CWH,Issued
-2026-07-17,M3F,G3WZD,Issued
-2026-07-17,M3G,,Available
-2026-07-17,M3H,,Available
-2026-07-17,M3I,GM5TDX,Issued
-2026-07-17,M3J,,Available
-2026-07-17,M3K,,Available
-2026-07-17,M3L,M0LKX,Issued
-2026-07-17,M3M,,Withdrawn
-2026-07-17,M3N,,Withdrawn
-2026-07-17,M3O,M0SDB,Issued
-2026-07-17,M3P,G3PIA,Issued
-2026-07-17,M3Q,,Available
-2026-07-17,M3R,G3RTU,Issued
-2026-07-17,M3S,,Withdrawn
-2026-07-17,M3T,MM0LCG,Issued
-2026-07-17,M3U,,Available
-2026-07-17,M3V,G0ORY,Issued
-2026-07-17,M3W,G3MHZ,Issued
-2026-07-17,M3X,M0IHT,Issued
-2026-07-17,M3Y,,Available
-2026-07-17,M3Z,,Available
-2026-07-17,M4A,G6UW,Issued
-2026-07-17,M4B,,Available
-2026-07-17,M4C,G0FCT,Issued
-2026-07-17,M4D,GM4ATA,Issued
-2026-07-17,M4E,M0AGP,Issued
-2026-07-17,M4F,M0TTQ,Issued
-2026-07-17,M4G,G4BFG,Issued
-2026-07-17,M4H,,Available
-2026-07-17,M4I,GI4SJQ,Issued
-2026-07-17,M4J,G0DVJ,Issued
-2026-07-17,M4K,GD0EMG,Issued
-2026-07-17,M4L,,Available
-2026-07-17,M4M,M0PNN,Issued
-2026-07-17,M4N,G4IZZ,Issued
-2026-07-17,M4O,,Available
-2026-07-17,M4P,G0SKW,Issued
-2026-07-17,M4Q,,Available
-2026-07-17,M4R,GD4XUM,Issued
-2026-07-17,M4S,,Available
-2026-07-17,M4T,M0BEW,Issued
-2026-07-17,M4U,G0RGH,Issued
-2026-07-17,M4V,,Available
-2026-07-17,M4W,G8SRC,Issued
-2026-07-17,M4X,G3SZU,Issued
-2026-07-17,M4Y,M5ESE,Issued
-2026-07-17,M4Z,M0HDO,Issued
-2026-07-17,M5A,G0AAA,Issued
-2026-07-17,M5B,M0ZIP,Issued
-2026-07-17,M5C,G3CO,Issued
-2026-07-17,M5D,G4WQI,Issued
-2026-07-17,M5E,GU4YOX,Issued
-2026-07-17,M5F,,Available
-2026-07-17,M5G,M0ROA,Issued
-2026-07-17,M5H,,Available
-2026-07-17,M5I,GI0RQK,Issued
-2026-07-17,M5J,,Available
-2026-07-17,M5K,,Withdrawn
-2026-07-17,M5L,M5LMG,Issued
-2026-07-17,M5M,G4BRK,Issued
-2026-07-17,M5N,G0GJV,Issued
-2026-07-17,M5O,,Withdrawn
-2026-07-17,M5P,M5BIR,Issued
-2026-07-17,M5Q,,Available
-2026-07-17,M5R,,Withdrawn
-2026-07-17,M5S,G4IRN,Issued
-2026-07-17,M5T,,Withdrawn
-2026-07-17,M5U,,Available
-2026-07-17,M5V,,Available
-2026-07-17,M5W,G6EMA,Issued
-2026-07-17,M5X,G3RLE,Issued
-2026-07-17,M5Y,G3UES,Issued
-2026-07-17,M5Z,M0CFW,Issued
-2026-07-17,M6A,,Withdrawn
-2026-07-17,M6B,,Available
-2026-07-17,M6C,M0HFC,Issued
-2026-07-17,M6D,,Available
-2026-07-17,M6E,,Available
-2026-07-17,M6F,,Available
-2026-07-17,M6G,,Available
-2026-07-17,M6H,,Available
-2026-07-17,M6I,,Available
-2026-07-17,M6J,,Available
-2026-07-17,M6K,,Available
-2026-07-17,M6L,,Available
-2026-07-17,M6M,GW4BVJ,Issued
-2026-07-17,M6N,M0NPK,Issued
-2026-07-17,M6O,G3WGN,Issued
-2026-07-17,M6P,,Available
-2026-07-17,M6Q,,Available
-2026-07-17,M6R,M0KUM,Issued
-2026-07-17,M6S,,Available
-2026-07-17,M6T,G4MRS,Issued
-2026-07-17,M6U,,Available
-2026-07-17,M6V,,Available
-2026-07-17,M6W,G3WW,Issued
-2026-07-17,M6X,,Available
-2026-07-17,M6Y,,Available
-2026-07-17,M6Z,,Available
-2026-07-17,M7A,,Withdrawn
-2026-07-17,M7B,,Available
-2026-07-17,M7C,M5RIC,Issued
-2026-07-17,M7D,,Available
-2026-07-17,M7E,,Available
-2026-07-17,M7F,,Available
-2026-07-17,M7G,,Available
-2026-07-17,M7H,,Available
-2026-07-17,M7I,,Available
-2026-07-17,M7J,,Available
-2026-07-17,M7K,M0SDV,Issued
-2026-07-17,M7L,,Available
-2026-07-17,M7M,M0SQC,Issued
-2026-07-17,M7N,G3RWF,Issued
-2026-07-17,M7O,,Withdrawn
-2026-07-17,M7P,,Available
-2026-07-17,M7Q,G4PIQ,Issued
-2026-07-17,M7R,G0TPH,Issued
-2026-07-17,M7S,,Available
-2026-07-17,M7T,G3YYD,Issued
-2026-07-17,M7U,,Available
-2026-07-17,M7V,M0VAA,Issued
-2026-07-17,M7W,G3TBK,Issued
-2026-07-17,M7X,G0TSM,Issued
-2026-07-17,M7Y,,Available
-2026-07-17,M7Z,G4BWP,Issued
-2026-07-17,M8A,M0HDF,Issued
-2026-07-17,M8B,,Available
-2026-07-17,M8C,G3RCV,Issued
-2026-07-17,M8D,,Available
-2026-07-17,M8E,,Available
-2026-07-17,M8F,,Available
-2026-07-17,M8G,,Available
-2026-07-17,M8H,,Available
-2026-07-17,M8I,,Available
-2026-07-17,M8J,,Available
-2026-07-17,M8K,M0HMO,Issued
-2026-07-17,M8L,G8LNR,Issued
-2026-07-17,M8M,G0JJG,Issued
-2026-07-17,M8N,,Available
-2026-07-17,M8O,,Available
-2026-07-17,M8P,MW0OMB,Issued
-2026-07-17,M8Q,,Available
-2026-07-17,M8R,GW4SHF,Issued
-2026-07-17,M8S,,Available
-2026-07-17,M8T,MM0CWJ,Issued
-2026-07-17,M8U,,Available
-2026-07-17,M8V,,Available
-2026-07-17,M8W,,Available
-2026-07-17,M8X,,Available
-2026-07-17,M8Y,,Available
-2026-07-17,M8Z,GM7VSB,Issued
-2026-07-17,M9A,G3ZVW,Issued
-2026-07-17,M9B,G5LKW,Issued
-2026-07-17,M9C,G0TKZ,Issued
-2026-07-17,M9D,,Available
-2026-07-17,M9E,,Available
-2026-07-17,M9F,,Available
-2026-07-17,M9G,,Available
-2026-07-17,M9H,,Available
-2026-07-17,M9I,GM0OPS,Issued
-2026-07-17,M9J,,Available
-2026-07-17,M9K,,Withdrawn
-2026-07-17,M9L,,Available
-2026-07-17,M9M,G4BEE,Issued
-2026-07-17,M9N,G7WHI,Issued
-2026-07-17,M9O,,Available
-2026-07-17,M9P,,Available
-2026-07-17,M9Q,,Available
-2026-07-17,M9R,,Available
-2026-07-17,M9S,,Available
-2026-07-17,M9T,M0MCG,Issued
-2026-07-17,M9U,,Available
-2026-07-17,M9V,,Available
-2026-07-17,M9W,GW0KRL,Issued
-2026-07-17,M9X,,Withdrawn
-2026-07-17,M9Y,,Available
-2026-07-17,M9Z,,Available
-2026-08-01,M0D,M0TZM,Issued
-2026-09-01,G0X,GW4XMR,Issued
-2026-11-01,G0K,M0RYB,Issued
-2026-11-01,G1K,G5KTX,Issued
-2026-11-01,M6X,G4XZL,Issued
-2026-12-02,G8D,,Withdrawn
-2026-12-02,G8G,GM5WXA,Issued
+fetched,scc_code,base_callsign,status,held_by
+2013-01-16,G0B,GM0EGI,,Scottish DX & Contest Club
+2013-01-16,G0D,M0CHW,,QRZ Amateur Radio Grp of Sussex
+2013-01-16,G0F,GM4ZUK,,Aberdeen VHF Group
+2013-01-16,G0G,GM0EEY,,Stromness
+2013-01-16,G0W,G0VDZ,,INDIVIDUAL
+2013-01-16,G1A,M0CLW,,UK Young Contesters Group
+2013-01-16,G1F,GM4FAM,,INDIVIDUAL
+2013-01-16,G1J,MM0BQI,,INDIVIDUAL
+2013-01-16,G1N,G3MZV,,INDIVIDUAL
+2013-01-16,G1T,G0RDH,,Sands AR Contest Group
+2013-01-16,G1X,MM0CCC,,INDIVIDUAL
+2013-01-16,G2A,MJ0JER,,The Jersey ARS
+2013-01-16,G2B,G0GFQ,,Bittern DX Group
+2013-01-16,G2C,G7MUD,,Christchurch ARS
+2013-01-16,G2E,G0SWS,,Eagle Radio Group
+2013-01-16,G2F,M0CKE,,Wisbech Amateur Radio & Electronics Club
+2013-01-16,G2G,GW4GJT,,Rhymney Valley Amateur Radio Club
+2013-01-16,G2L,G8ATD,,Luton VHF Group
+2013-01-16,G2R,M0AZZ,,Stevenage & DARS
+2013-01-16,G2T,GM4UYZ,,Cockenzie & Port Seton ARC
+2013-01-16,G2V,GM3WOJ,,INDIVIDUAL
+2013-01-16,G2W,G0WXJ,,Worcester Radio Amateurs Association
+2013-01-16,G2X,G0JLX,,Hampshire Hilltoppers ARC
+2013-01-16,G2Y,MM0DXH,,INDIVIDUAL
+2013-01-16,G2Z,MM0DFV,,Scottish - Russian ARS
+2013-01-16,G3A,GM0SHD,,Strathmore ARC
+2013-01-16,G3B,G4YRF,,Shefford ARC
+2013-01-16,G3C,GM0NBM,,INDIVIDUAL
+2013-01-16,G3F,GM4AFF,,INDIVIDUAL
+2013-01-16,G3H,GW4ZRW,,Hoover GW3RDB
+2013-01-16,G3P,G3WPH,,INDIVIDUAL
+2013-01-16,G3Q,G5KC,,Flaxton Moor Contest Group
+2013-01-16,G3R,G0DCK,,INDIVIDUAL
+2013-01-16,G3S,M0TNX,,Over Wyre ARG
+2013-01-16,G3T,G3LHJ,,Torbay ARS
+2013-01-16,G3V,G3UJZ,,Verulam ARC
+2013-01-16,G3W,GM0HPK,,Wigtownshire ARC
+2013-01-16,G3X,GM3POI,,INDIVIDUAL
+2013-01-16,G3Z,G3UKV,,Telford & District ARS
+2013-01-16,G4A,G4TSH,,INDIVIDUAL
+2013-01-16,G4B,G7GSX,,Bolsover ARS
+2013-01-16,G4C,G4ZUL,,Essex CW Club
+2013-01-16,G4D,G8FMJ,,Channel Contest Group
+2013-01-16,G4F,G4DHF,,Lincolnshire Poachers Contest Grp
+2013-01-16,G4O,GM0IIO,,INDIVIDUAL
+2013-01-16,G4P,GW0GUY,,INDIVIDUAL
+2013-01-16,G4W,GM0NTL,,Woodpecker Contest Group
+2013-01-16,G4Z,G4VVZ,,A1 Contest Group
+2013-01-16,G5A,GM3YTS,,GM DX Group
+2013-01-16,G5B,G4ODA,,Five Bells Group
+2013-01-16,G5C,GM0DEQ,,Crocodile Rock Amateur Group
+2013-01-16,G5D,G3UJE,,Tall Trees Contest Group
+2013-01-16,G5E,G3RAU,,INDIVIDUAL
+2013-01-16,G5G,M0NNH,,KDARS
+2013-01-16,G5K,MN0LDX,,INDIVIDUAL
+2013-01-16,G5L,G5LP,,Northants Expedition Group
+2013-01-16,G5M,GM4ZNC,,The Jaggy Thistles
+2013-01-16,G5N,M0BQD,,Tynemouth ARC
+2013-01-16,G5O,G3SHF,,Stockport RS
+2013-01-16,G5T,G1JKE,,The Triode Technology Group
+2013-01-16,G5V,GM3PMB,,Windy Yett Contest Grp
+2013-01-16,G5W,G3BJ,,WPX Contest Group
+2013-01-16,G5X,GM4YXI,,INDIVIDUAL
+2013-01-16,G5Y,GM4SSA,,Eshaness Radio Club
+2013-01-16,G5Z,M0NOK,,Rothwell Radio Club
+2013-01-16,G6A,G4NXG,,The Northwest 320 DX Club
+2013-01-16,G6K,GI0KOW,,INDIVIDUAL
+2013-01-16,G6T,G4MKP,,INDIVIDUAL
+2013-01-16,G6W,GW3VVC,,Dragon Amateur Radio Group
+2013-01-16,G6Z,GM0GAV,,INDIVIDUAL
+2013-01-16,G7A,GM3OZB,,Kilmarnock & Loudoun ARC
+2013-01-16,G7M,MM0ERK,,Montrose Amateur Radio Station
+2013-01-16,G7N,G3LLK,,Newbury & District ARS
+2013-01-16,G7R,GM0NAI,,Inverclyde Contest Group
+2013-01-16,G7T,G3NYY,,The Squarebashers
+2013-01-16,G7V,GM4YXI,,North of Scotland Contest Group
+2013-01-16,G7X,GW3NJW,,Contest Cymru
+2013-01-16,G8A,G4WSE,,South Wirral Contest Group
+2013-01-16,G8D,G3SJJ,,Central Contest Association
+2013-01-16,G8K,GW0JGJ,,Barry Amateur Radio Society
+2013-01-16,G8M,GM3POI,,Orkney ARS
+2013-01-16,G8N,G4CZB,,INDIVIDUAL
+2013-01-16,G8P,G4ECY,,Parallel Lines Contest Group
+2013-01-16,G8T,G4MJS,,Blacksheep Contest Group
+2013-01-16,G8W,GM4XZZ,,Border ARS
+2013-01-16,G9A,G4IAU,,North Wakefield Radio Club
+2013-01-16,G9M,G3ZPU,,Thorpe Camp Museum Radio Group
+2013-01-16,G9T,GW6NLP,,Wrexham ARS
+2013-01-16,G9W,M0DXR,,INDIVIDUAL
+2013-01-16,G9Z,G4DEZ,,Mudhoppers Contest Grp
+2013-01-16,M0B,M0BOX,,Hadley Wood Contest Group
+2013-01-16,M0C,G3NUG,,Chiltern DX Club
+2013-01-16,M0F,MI0KPA,,Windy Hill Contest Group
+2013-01-16,M0I,GM0HBF,,Island Radio Club
+2013-01-16,M0M,MI0SAI,,Northern Ireland Dxers Group
+2013-01-16,M0O,G4SSH,,Scarborough Special Events Group
+2013-01-16,M0Q,MM0BQI,,Summer Isles R.C.
+2013-01-16,M0R,MM0RKT,,INDIVIDUAL
+2013-01-16,M0T,M0IPR,,Simpson ARS
+2013-01-16,M0W,G4CLI,,Wakefield & DARS
+2013-01-16,M0X,M0OXO,,Oxo Contest Club
+2013-01-16,M1A,G4BAH,,Martlesham DX Contest Group
+2013-01-16,M1B,G4FOH,,INDIVIDUAL
+2013-01-16,M1D,MM1DHU,,Croy Hill ARC
+2013-01-16,M1M,G3VCQ,,Sheffield DX Net
+2013-01-16,M1P,G3GAF,,Crossways Contest Group
+2013-01-16,M1X,MM0XXW,,INDIVIDUAL
+2013-01-16,M2A,G3ORY,,De Montfort University ARS
+2013-01-16,M2B,M1PRV,,South Leeds ARS
+2013-01-16,M2C,MD0CCE,,INDIVIDUAL
+2013-01-16,M2D,G3LZQ,,East Yorkshire Contest
+2013-01-16,M2F,G3BBR,,Reigate ATS
+2013-01-16,M2G,G4RCG,,INDIVIDUAL
+2013-01-16,M2H,G3VYE,,Stratford Upon Avon & DRS
+2013-01-16,M2I,G4FRE,,Denzil Contest Grp
+2013-01-16,M2K,GU0SUP,,Guernsey ARS
+2013-01-16,M2M,G3ZRR,,Croham Callers
+2013-01-16,M2R,GM3YOR,,Inverclyde Amateur Radio Group
+2013-01-16,M2T,G0IPU,,Chelmsford ARS
+2013-01-16,M2V,G2FTK,,Coventry ARS
+2013-01-16,M2W,G0OFN,,Whitton ARG
+2013-01-16,M2X,G4RCG,,Strictly Contest Club
+2013-01-16,M2Z,G0EVW,,South Dorset RS
+2013-01-16,M3C,G0VQR,,Reading University ARS
+2013-01-16,M3M,G0HSA,,Sheffield ARC
+2013-01-16,M3T,GM0ELP,,Lanarkshire Contest Group
+2013-01-16,M3X,G4HBY,,Burton ARC
+2013-01-16,M4A,G4EZN,,Cambridge University Wireless Society
+2013-01-16,M4C,GW4HSH,,Swansea ARS
+2013-01-16,M4F,G3KPU,,Finningley ARS
+2013-01-16,M4K,G4XUM,,The Northern Lights
+2013-01-16,M4R,G4AXX,,Granta Contest Group
+2013-01-16,M4T,G0LHZ,,Reading & District ARC
+2013-01-16,M4U,G0DVJ,,Harwich (HARIG)
+2013-01-16,M4W,M0ACM,,Swindon & District ARC
+2013-01-16,M5A,G3SXW,,The Three A's Contest Group
+2013-01-16,M5B,G3WVG,,Cross Border Contest Group
+2013-01-16,M5C,G3FIJ,,Colchester Radio Amateurs
+2013-01-16,M5D,G3NLY,,Lichfield ARS
+2013-01-16,M5E,G0CKV,,INDIVIDUAL
+2013-01-16,M5M,G8BHE,,Midland ARS
+2013-01-16,M5O,G3LET,,INDIVIDUAL
+2013-01-16,M5S,G0TOG,,Manchester Wireless Society
+2013-01-16,M5T,G4VSS,,Warrington Radio Club
+2013-01-16,M5W,G0MTN,,Wythall Contest Group
+2013-01-16,M5X,G3TDR,,Echelford ARS
+2013-01-16,M6C,G0MVX,,Ripon & DARS
+2013-01-16,M6M,G3ZYY,,UK 6 metre Contest Group
+2013-01-16,M6Q,G4BUO,,Gravesend Radio Society
+2013-01-16,M6T,G4PIQ,,Martlesham Radio Society
+2013-01-16,M6V,GD4GNH,,Isle of Man DX Pedition Group
+2013-01-16,M6W,G0DEZ,,INDIVIDUAL
+2013-01-16,M6X,GI0BJH,,Co.Antrim ARS DX Group
+2013-01-16,M7A,G1HIP,,Newton-Le-Willows ARC
+2013-01-16,M7M,G0CKP,,Medway Contest Group
+2013-01-16,M7T,G3YYD,,INDIVIDUAL
+2013-01-16,M7Z,G4BWP,,Mid Beds Contest Association
+2013-01-16,M8A,MM0XAU,,Shetland Contest Group
+2013-01-16,M8C,G3SXE,,Cray Valley Radio Society
+2013-01-16,M8M,G3LNP,,Marches Contesters
+2013-01-16,M8T,MM0CWJ,,INDIVIDUAL
+2013-01-16,M8Y,M0JSE,,Otley Amateur Radio Society
+2013-01-16,M9C,G4RRM,,South Cheshire ARS
+2013-01-16,M9D,G7DMO,,Dudley & District ARS
+2013-01-16,M9M,MM0CWJ,,NA FIR CHLIS ARC
+2013-01-16,M9R,G4AFJ,,Rushey Mead School
+2013-01-16,M9T,G0GVI,,Moors Contest Club
+2013-01-16,M9W,MW0RLJ,,Strumble Head DX & Contest Group
+2013-01-16,M9X,M0MCX,,Dorridge Scout Group
+2013-01-16,M9Y,GD4XOD,,Manpak Club
+2013-01-16,M9Z,G4WMH,,Sierra Hotel ARCG
+2015-10-21,G0A,GW4SKA,,Individual
+2015-10-21,G0B,MM0AIK,,Scottish DX & Contest Club
+2015-10-21,G0C,,Available,
+2015-10-21,G0D,,Withdrawn until 01.01.2016,
+2015-10-21,G0E,,Available,
+2015-10-21,G0F,,Withdrawn until 01.01.2016,
+2015-10-21,G0G,,Withdrawn until 01.01.2016,
+2015-10-21,G0H,,Available,
+2015-10-21,G0I,,Available,
+2015-10-21,G0J,,Available,
+2015-10-21,G0K,,Available,
+2015-10-21,G0L,,Available,
+2015-10-21,G0M,,Withdrawn until 01.01.2016l,
+2015-10-21,G0N,,Available,
+2015-10-21,G0O,,Available,
+2015-10-21,G0P,,Available,
+2015-10-21,G0Q,,Available,
+2015-10-21,G0R,,Available,
+2015-10-21,G0S,,Available,
+2015-10-21,G0T,M0SFR,,Individual
+2015-10-21,G0U,,Available,
+2015-10-21,G0V,,Available,
+2015-10-21,G0W,G0VDZ,,Individual
+2015-10-21,G0X,,Available,
+2015-10-21,G0Y,,Available,
+2015-10-21,G0Z,,Available,
+2015-10-21,G1A,,Withdrawn until 01.01.2016,
+2015-10-21,G1B,,Available,
+2015-10-21,G1C,GM1BSG,,Individual
+2015-10-21,G1D,,Available,
+2015-10-21,G1E,,Available,
+2015-10-21,G1F,,Withdrawn until 01.01.2016,
+2015-10-21,G1G,,Available,
+2015-10-21,G1H,,Available,
+2015-10-21,G1I,,Available,
+2015-10-21,G1J,MM0BQI,,Individual
+2015-10-21,G1K,,Available,
+2015-10-21,G1L,,Available,
+2015-10-21,G1M,,Available,
+2015-10-21,G1N,G3MZV,,Individual
+2015-10-21,G1O,,Available,
+2015-10-21,G1P,,Available,
+2015-10-21,G1Q,,Available,
+2015-10-21,G1R,,Available,
+2015-10-21,G1S,,Available,
+2015-10-21,G1T,M0SCG,,Sands AR Contest Group
+2015-10-21,G1U,,Available,
+2015-10-21,G1V,,Available,
+2015-10-21,G1W,,Available,
+2015-10-21,G1X,,Withdrawn until 01.01.2016,
+2015-10-21,G1Y,,Available,
+2015-10-21,G1Z,,Available,
+2015-10-21,G2A,GJ3DVC,,The Jersey ARS
+2015-10-21,G2B,M0NBG,,Bittern DX Group
+2015-10-21,G2C,,Withdrawn until 01.01.2016,
+2015-10-21,G2D,,Available,
+2015-10-21,G2E,,Withdrawn until 01.01.2016,
+2015-10-21,G2F,M5ARC,,Wisbech Amateur Radio & Electronics Club
+2015-10-21,G2G,,Withdrawn until 01.01.2016,
+2015-10-21,G2H,,Available,
+2015-10-21,G2I,,Available,
+2015-10-21,G2J,,Available,
+2015-10-21,G2K,,Available,
+2015-10-21,G2L,G3SVJ,,Luton VHF Group
+2015-10-21,G2M,,Available,
+2015-10-21,G2N,,Available,
+2015-10-21,G2O,,Available,
+2015-10-21,G2P,,Available,
+2015-10-21,G2Q,,Available,
+2015-10-21,G2R,,Withdrawn until 01.01.2016,
+2015-10-21,G2S,,Available,
+2015-10-21,G2T,MM0CPS,,Cockenzie & Port Seton ARC
+2015-10-21,G2U,G0UGO,,Individual
+2015-10-21,G2V,GM3WOJ,,Individual
+2015-10-21,G2W,,Withdrawn until 01.01.2016,
+2015-10-21,G2X,,Withdrawn until 01.01.2016,
+2015-10-21,G2Y,MM0DXH,,Individual
+2015-10-21,G2Z,,Withdrawn until 01.01.2016,
+2015-10-21,G3A,,Withdrawn until 01.01.2016,
+2015-10-21,G3B,G2DPQ,,Shefford ARC
+2015-10-21,G3C,,Withdrawn until 01.01.2016,
+2015-10-21,G3D,GM0NBM,,Individual
+2015-10-21,G3E,,Available,
+2015-10-21,G3F,GM4AFF,,Individual
+2015-10-21,G3G,,Available,
+2015-10-21,G3H,,Withdrawn until 01.01.2016,
+2015-10-21,G3I,,Available,
+2015-10-21,G3J,,Available,
+2015-10-21,G3K,,Available,
+2015-10-21,G3L,,Available,
+2015-10-21,G3M,G5LK,,Reigate ATS
+2015-10-21,G3N,,Available,
+2015-10-21,G3O,,Available,
+2015-10-21,G3P,G3WPH,,Individual
+2015-10-21,G3Q,,Withdrawn until 01.01.2016,
+2015-10-21,G3R,G0DCK,,Individual
+2015-10-21,G3S,M0WYR,,Over Wyre ARG
+2015-10-21,G3T,,Withdrawn until 01.01.2016,
+2015-10-21,G3U,G3UJE,,Individual
+2015-10-21,G3V,G3VER,,Verulam ARC
+2015-10-21,G3W,GM4RIV,,Wigtownshire ARC
+2015-10-21,G3X,GM3POI,,Individual
+2015-10-21,G3Y,G3YBY,,Individual
+2015-10-21,G3Z,G3ZME,,Telford & District ARS
+2015-10-21,G4A,G4TSH,,Individual
+2015-10-21,G4B,,Withdrawn until 01.01.2016,
+2015-10-21,G4C,G1FCW,,Essex CW Club
+2015-10-21,G4D,,Withdrawn until 01.01.2016,
+2015-10-21,G4E,G4BUE,,Individual
+2015-10-21,G4F,,Withdrawn until 01.01.2016,
+2015-10-21,G4G,M0RRG,,Richmond Radio Group
+2015-10-21,G4H,,Available,
+2015-10-21,G4I,,Available,
+2015-10-21,G4J,GW0ETF,,Individual
+2015-10-21,G4K,,Available,
+2015-10-21,G4L,G4LDL,,Individual
+2015-10-21,G4M,,Available,
+2015-10-21,G4N,,Available,
+2015-10-21,G4O,,Withdrawn until 01.01.2016,
+2015-10-21,G4P,,Withdrawn until 01.01.2016,
+2015-10-21,G4Q,,Available,
+2015-10-21,G4R,G4RFR,,Flight Refuelling ARS
+2015-10-21,G4S,G3TXF,,Individual
+2015-10-21,G4T,,Withdrawn until 01.01.2016,
+2015-10-21,G4U,G4SGX,,Individual
+2015-10-21,G4V,,Available,
+2015-10-21,G4W,,Withdrawn until 01.01.2016,
+2015-10-21,G4X,GM4WZG,,Individual
+2015-10-21,G4Y,,Available,
+2015-10-21,G4Z,,Withdrawn until 01.01.2016,
+2015-10-21,G5A,GS8VL,,GM DX Group
+2015-10-21,G5B,G4SIV,,Five Bells Group
+2015-10-21,G5C,,Withdrawn until 01.01.2016,
+2015-10-21,G5D,M0TTG,,Tall Trees Contest Group
+2015-10-21,G5E,G3RAU,,Individual
+2015-10-21,G5F,GD4RFZ,,Individual
+2015-10-21,G5G,,Withdrawn until 01.01.2016,
+2015-10-21,G5H,,Available,
+2015-10-21,G5I,GI4DOH,,Individual
+2015-10-21,G5J,,Available,
+2015-10-21,G5K,,Withdrawn until 01.01.2016l,
+2015-10-21,G5L,,Withdrawn until 01.01.2016,
+2015-10-21,G5M,MS0TJT,,The Jaggy Thistles
+2015-10-21,G5N,M0GAE,,Tynemouth ARC
+2015-10-21,G5O,G6UQ,,Stockport RS
+2015-10-21,G5P,,Available,
+2015-10-21,G5Q,,Available,
+2015-10-21,G5R,GW3YDX,,Individual
+2015-10-21,G5S,,Available,
+2015-10-21,G5T,,Withdrawn until 01.01.2016,
+2015-10-21,G5U,G3RXP,,Individual
+2015-10-21,G5V,,Withdrawn until 01.01.2016,
+2015-10-21,G5W,G0WPX,,WPX Contest Group
+2015-10-21,G5X,GM4YXI,,Individual
+2015-10-21,G5Y,MS0ZET,,Eshaness Radio Club
+2015-10-21,G5Z,,Withdrawn until 01.01.2016,
+2015-10-21,G6A,M0AJB,,The Northwest 320 DX Club
+2015-10-21,G6B,,Available,
+2015-10-21,G6C,,Available,
+2015-10-21,G6D,,Available,
+2015-10-21,G6E,,Available,
+2015-10-21,G6F,,Available,
+2015-10-21,G6G,,Available,
+2015-10-21,G6H,,Available,
+2015-10-21,G6I,,Available,
+2015-10-21,G6J,GW0GEI,,Individual
+2015-10-21,G6K,GI0KOW,,Individual
+2015-10-21,G6L,,Available,
+2015-10-21,G6M,G4BYG,,Individual
+2015-10-21,G6N,,Available,
+2015-10-21,G6O,,Available,
+2015-10-21,G6P,,Available,
+2015-10-21,G6Q,,Available,
+2015-10-21,G6R,,Available,
+2015-10-21,G6S,,Available,
+2015-10-21,G6T,G4MKP,,Individual
+2015-10-21,G6U,,Available,
+2015-10-21,G6V,,Available,
+2015-10-21,G6W,GW4TTA,,Dragon Amateur Radio Group
+2015-10-21,G6X,M0KLO,,Individual
+2015-10-21,G6Y,,Available,
+2015-10-21,G6Z,,Withdrawn until 01.01.2016,
+2015-10-21,G7A,GM0ADX,,Kilmarnock & Loudoun ARC
+2015-10-21,G7B,,Available,
+2015-10-21,G7C,,Available,
+2015-10-21,G7D,,Available,
+2015-10-21,G7E,,Available,
+2015-10-21,G7F,,Available,
+2015-10-21,G7G,,Available,
+2015-10-21,G7H,,Available,
+2015-10-21,G7I,,Available,
+2015-10-21,G7J,,Available,
+2015-10-21,G7K,,Available,
+2015-10-21,G7L,,Available,
+2015-10-21,G7M,,Withdrawn until 01.01.2016,
+2015-10-21,G7N,,Withdrawn until 01.01.2016,
+2015-10-21,G7O,GW3SQX,,Individual
+2015-10-21,G7P,,Available,
+2015-10-21,G7Q,,Available,
+2015-10-21,G7R,MM0APF,,Inverclyde Contest Group
+2015-10-21,G7S,,Available,
+2015-10-21,G7T,,Withdrawn until 01.01.2016,
+2015-10-21,G7U,,Available,
+2015-10-21,G7V,GM2MP,,North of Scotland Contest Group
+2015-10-21,G7W,,Available,
+2015-10-21,G7X,GW3XEJ,,Contest Cymru
+2015-10-21,G7Y,M0ZDZ,,Individual
+2015-10-21,G7Z,,Available,
+2015-10-21,G8A,G3CSA,,South Wirral Contest Group
+2015-10-21,G8B,,Available,
+2015-10-21,G8C,,Available,
+2015-10-21,G8D,,Withdrawn until 01.01.2016,
+2015-10-21,G8E,,Available,
+2015-10-21,G8F,,Available,
+2015-10-21,G8G,,Available,
+2015-10-21,G8H,,Available,
+2015-10-21,G8I,,Available,
+2015-10-21,G8J,,Available,
+2015-10-21,G8K,GW3VKL,,Barry Amateur Radio Society
+2015-10-21,G8L,,Available,
+2015-10-21,G8M,MM0MWW,,Orkney ARS
+2015-10-21,G8N,G8LED,,Northampton Radio Club
+2015-10-21,G8O,,Available,
+2015-10-21,G8P,G4LIP,,Parallel Lines Contest Group
+2015-10-21,G8Q,,Available,
+2015-10-21,G8R,,Available,
+2015-10-21,G8S,,Available,
+2015-10-21,G8T,M0BAA,,Blacksheep Contest Group
+2015-10-21,G8U,,Available,
+2015-10-21,G8V,,Available,
+2015-10-21,G8W,,Withdrawn until 01.01.2016,
+2015-10-21,G8X,G4FJK,,Individual
+2015-10-21,G8Y,,Available,
+2015-10-21,G8Z,,Available,
+2015-10-21,G9A,,Withdrawn until 01.01.2016,
+2015-10-21,G9B,,Available,
+2015-10-21,G9C,,Available,
+2015-10-21,G9D,,Withdrawn until 01.01.2016,
+2015-10-21,G9E,,Available,
+2015-10-21,G9F,G4BVY,,Individual
+2015-10-21,G9G,,Available,
+2015-10-21,G9H,,Available,
+2015-10-21,G9I,,Available,
+2015-10-21,G9J,,Available,
+2015-10-21,G9K,,Available,
+2015-10-21,G9L,,Available,
+2015-10-21,G9M,,Withdrawn until 01.01.2016,
+2015-10-21,G9N,GM6NX,,Stirling District Amateur Radio Society
+2015-10-21,G9O,,Available,
+2015-10-21,G9P,,Available,
+2015-10-21,G9Q,,Withdrawn until 01.01.2016,
+2015-10-21,G9R,,Available,
+2015-10-21,G9S,,Available,
+2015-10-21,G9T,GW4WXM,,Wrexham ARS
+2015-10-21,G9U,,Available,
+2015-10-21,G9V,M0VSQ,,The Vulture Squadron C.G
+2015-10-21,G9W,M0DXR,,Individual
+2015-10-21,G9X,M1LCR,,Individual
+2015-10-21,G9Y,,Available,
+2015-10-21,G9Z,,Withdrawn until 01.01.2016,
+2015-10-21,M0A,G8APB,,Individual
+2015-10-21,M0B,,Withdrawn until 01.01.2016,
+2015-10-21,M0C,,Withdrawn until 01.01.2016,
+2015-10-21,M0D,,Available,
+2015-10-21,M0E,,Available,
+2015-10-21,M0F,,Withdrawn until 01.01.2016,
+2015-10-21,M0G,,Available,
+2015-10-21,M0H,,Available,
+2015-10-21,M0I,,Withdrawn until 01.01.2016,
+2015-10-21,M0J,,Available,
+2015-10-21,M0K,,Available,
+2015-10-21,M0L,,Available,
+2015-10-21,M0M,,Withdrawn until 01.01.2016,
+2015-10-21,M0N,,Available,
+2015-10-21,M0O,,Withdrawn until 01.01.2016,
+2015-10-21,M0P,M0RYB,,Individual
+2015-10-21,M0Q,,Withdrawn until 01.01.2016,
+2015-10-21,M0R,,Withdrawn until 01.01.2016,
+2015-10-21,M0S,,Available,
+2015-10-21,M0T,,Withdrawn until 01.01.2016,
+2015-10-21,M0U,,Available,
+2015-10-21,M0V,,Available,
+2015-10-21,M0W,,Withdrawn until 01.01.2016,
+2015-10-21,M0X,,Withdrawn until 01.01.2016,
+2015-10-21,M0Y,,Available,
+2015-10-21,M0Z,,Available,
+2015-10-21,M1A,,Withdrawn until 01.01.2016,
+2015-10-21,M1B,,Withdrawn until 01.01.2016,
+2015-10-21,M1C,,Available,
+2015-10-21,M1D,,Withdrawn until 01.01.2016,
+2015-10-21,M1E,MM0GOR,,Individual
+2015-10-21,M1F,,Available,
+2015-10-21,M1G,,Available,
+2015-10-21,M1H,,Available,
+2015-10-21,M1I,,Available,
+2015-10-21,M1J,,Available,
+2015-10-21,M1K,M1KTA,,Individual
+2015-10-21,M1L,,Available,
+2015-10-21,M1M,,Withdrawn until 01.01.2016,
+2015-10-21,M1N,M1DST,,Individual
+2015-10-21,M1O,,Available,
+2015-10-21,M1P,,Withdrawn until 01.01.2016,
+2015-10-21,M1Q,,Available,
+2015-10-21,M1R,M0FCR,,Individual
+2015-10-21,M1S,,Available,
+2015-10-21,M1T,MM0XXW,,Individual
+2015-10-21,M1U,M0UTD,,Individual
+2015-10-21,M1V,,Available,
+2015-10-21,M1W,,Available,
+2015-10-21,M1X,,Withdrawn until 01.01.2016,
+2015-10-21,M1Y,,Available,
+2015-10-21,M1Z,,Available,
+2015-10-21,M2A,G3SDC,,De Montfort University ARS
+2015-10-21,M2B,,Withdrawn until 01.01.2016,
+2015-10-21,M2C,,Withdrawn until 01.01.2016,
+2015-10-21,M2D,,Withdrawn until 01.01.2016,
+2015-10-21,M2E,,Available,
+2015-10-21,M2F,,Withdrawn until 01.01.2016,
+2015-10-21,M2G,G4RCG,,Individual
+2015-10-21,M2H,,Withdrawn until 01.01.2016,
+2015-10-21,M2I,G0FRE,,Denzil Contest Group
+2015-10-21,M2J,,Available,
+2015-10-21,M2K,,Withdrawn until 01.01.2016,
+2015-10-21,M2L,M0BJL,,Individual
+2015-10-21,M2M,,Withdrawn until 01.01.2016,
+2015-10-21,M2N,MM0GPZ,,Individual
+2015-10-21,M2O,,Available,
+2015-10-21,M2P,,Available,
+2015-10-21,M2Q,,Available,
+2015-10-21,M2R,GM0GNK,,Inverclyde Amateur Radio Group
+2015-10-21,M2S,,Available,
+2015-10-21,M2T,,Withdrawn until 01.01.2016,
+2015-10-21,M2U,,Available,
+2015-10-21,M2V,,Withdrawn until 01.01.2016,
+2015-10-21,M2W,G0MIN,,Whitton ARG
+2015-10-21,M2X,G3VMW,,Individual
+2015-10-21,M2Y,,Available,
+2015-10-21,M2Z,,Withdrawn until 01.01.2016,
+2015-10-21,M3A,,Withdrawn until 01.01.2016,
+2015-10-21,M3B,,Available,
+2015-10-21,M3C,MX0CYB,,Reading University ARS
+2015-10-21,M3D,G3XTT,,Individual
+2015-10-21,M3E,,Available,
+2015-10-21,M3F,,Available,
+2015-10-21,M3G,,Available,
+2015-10-21,M3H,,Available,
+2015-10-21,M3I,G0ORH,,Individual
+2015-10-21,M3J,,Available,
+2015-10-21,M3K,,Available,
+2015-10-21,M3L,,Available,
+2015-10-21,M3M,,Withdrawn until 01.01.2016,
+2015-10-21,M3N,GM4SID,,Individual
+2015-10-21,M3O,,Available,
+2015-10-21,M3P,G3PIA,,Harwell ARS
+2015-10-21,M3Q,,Available,
+2015-10-21,M3R,,Available,
+2015-10-21,M3S,,Available,
+2015-10-21,M3T,MM0LCG,,Lanarkshire contest Group
+2015-10-21,M3U,,Available,
+2015-10-21,M3V,,Available,
+2015-10-21,M3W,M0HDG,,Hallam DX Group
+2015-10-21,M3X,,Withdrawn until 01.01.2016,
+2015-10-21,M3Y,,Available,
+2015-10-21,M3Z,MM0LBX,,Individual
+2015-10-21,M4A,G6UW,,Cambridge University Wireless Society
+2015-10-21,M4B,,Available,
+2015-10-21,M4C,,Withdrawn until 01.01.2016,
+2015-10-21,M4D,G8DYT,,Individual
+2015-10-21,M4E,,Available,
+2015-10-21,M4F,,Withdrawn until 01.01.2016,
+2015-10-21,M4G,,Available,
+2015-10-21,M4H,,Available,
+2015-10-21,M4I,,Available,
+2015-10-21,M4J,,Available,
+2015-10-21,M4K,GD0EMG,,The Northern Lights
+2015-10-21,M4L,,Available,
+2015-10-21,M4M,,Available,
+2015-10-21,M4N,,Available,
+2015-10-21,M4O,,Available,
+2015-10-21,M4P,M0PMV,,Individual
+2015-10-21,M4Q,,Available,
+2015-10-21,M4R,,Withdrawn until 01.01.2016,
+2015-10-21,M4S,,Available,
+2015-10-21,M4T,,Withdrawn until 01.01.2016,
+2015-10-21,M4U,G0RGH,,Harwich (HARIG)
+2015-10-21,M4V,,Available,
+2015-10-21,M4W,G8SRC,,Swindon & District ARC
+2015-10-21,M4X,,Available,
+2015-10-21,M4Y,,Available,
+2015-10-21,M4Z,,Available,
+2015-10-21,M5A,G0AAA,,The Three A's Contest Group
+2015-10-21,M5B,M0ZIP,,Cross Border Contest Group
+2015-10-21,M5C,,Withdrawn until 01.01.2016,
+2015-10-21,M5D,,Withdrawn until 01.01.2016,
+2015-10-21,M5E,G0CKV,,Individual
+2015-10-21,M5F,,Available,
+2015-10-21,M5G,,Available,
+2015-10-21,M5H,,Available,
+2015-10-21,M5I,GI0RQK,,Individual
+2015-10-21,M5J,,Available,
+2015-10-21,M5K,,Available,
+2015-10-21,M5L,,Withdrawn until 01.01.2016,
+2015-10-21,M5M,,Withdrawn until 01.01.2016,
+2015-10-21,M5N,,Available,
+2015-10-21,M5O,G3LET,,Individual
+2015-10-21,M5P,,Available,
+2015-10-21,M5Q,,Available,
+2015-10-21,M5R,MW0EDX,,Individual
+2015-10-21,M5S,,Withdrawn until 01.01.2016,
+2015-10-21,M5T,G0WRS,,Warrington ARC
+2015-10-21,M5U,,Available,
+2015-10-21,M5V,,Available,
+2015-10-21,M5W,,Withdrawn until 01.01.2016,
+2015-10-21,M5X,,Withdrawn until 01.01.2016,
+2015-10-21,M5Y,,Available,
+2015-10-21,M5Z,M0CFW,,Individual
+2015-10-21,M6A,,Available,
+2015-10-21,M6B,,Available,
+2015-10-21,M6C,,Withdrawn until 01.01.2016,
+2015-10-21,M6D,,Available,
+2015-10-21,M6E,,Available,
+2015-10-21,M6F,,Available,
+2015-10-21,M6G,,Available,
+2015-10-21,M6H,,Available,
+2015-10-21,M6I,,Available,
+2015-10-21,M6J,,Available,
+2015-10-21,M6K,,Available,
+2015-10-21,M6L,,Available,
+2015-10-21,M6M,,Withdrawn until 01.01.2016,
+2015-10-21,M6N,,Available,
+2015-10-21,M6O,G3WGN,,Individual
+2015-10-21,M6P,,Available,
+2015-10-21,M6Q,,Withdrawn until 01.01.2016,
+2015-10-21,M6R,,Available,
+2015-10-21,M6S,,Available,
+2015-10-21,M6T,G4MRS,,Martlesham Radio Society
+2015-10-21,M6U,,Available,
+2015-10-21,M6V,GD0IOM,,Individual
+2015-10-21,M6W,G0DEZ,,Individual
+2015-10-21,M6X,,Withdrawn until 01.01.2016,
+2015-10-21,M6Y,,Available,
+2015-10-21,M6Z,M0STY,,Individual
+2015-10-21,M7A,,Withdrawn until 01.01.2016,
+2015-10-21,M7B,,Available,
+2015-10-21,M7C,M5RIC,,Individual
+2015-10-21,M7D,,Available,
+2015-10-21,M7E,,Available,
+2015-10-21,M7F,,Available,
+2015-10-21,M7G,,Available,
+2015-10-21,M7H,,Available,
+2015-10-21,M7I,,Available,
+2015-10-21,M7J,,Available,
+2015-10-21,M7K,,Available,
+2015-10-21,M7L,,Available,
+2015-10-21,M7M,,Withdrawn until 01.01.2016,
+2015-10-21,M7N,,Available,
+2015-10-21,M7O,M0VKY,,Individual
+2015-10-21,M7P,G6NHU,,Individual
+2015-10-21,M7Q,G4PIQ,,Individual
+2015-10-21,M7R,,Available,
+2015-10-21,M7S,,Available,
+2015-10-21,M7T,G3YYD,,Individual
+2015-10-21,M7U,,Available,
+2015-10-21,M7V,M0VAA,,Individual
+2015-10-21,M7W,G3TBK,,Individual
+2015-10-21,M7X,G0TSM,,Individual
+2015-10-21,M7Y,,Available,
+2015-10-21,M7Z,,Withdrawn until 01.01.2016,
+2015-10-21,M8A,,Withdrawn until 01.01.2016,
+2015-10-21,M8B,,Available,
+2015-10-21,M8C,G3RCV,,Cray Valley Radio Society
+2015-10-21,M8D,,Available,
+2015-10-21,M8E,,Available,
+2015-10-21,M8F,,Available,
+2015-10-21,M8G,,Available,
+2015-10-21,M8H,,Available,
+2015-10-21,M8I,,Available,
+2015-10-21,M8J,,Available,
+2015-10-21,M8K,,Available,
+2015-10-21,M8L,,Available,
+2015-10-21,M8M,M0GOU,,Marches Contesters
+2015-10-21,M8N,,Available,
+2015-10-21,M8O,,Available,
+2015-10-21,M8P,,Available,
+2015-10-21,M8Q,,Available,
+2015-10-21,M8R,,Available,
+2015-10-21,M8S,,Available,
+2015-10-21,M8T,MM0CWJ,,Individual
+2015-10-21,M8U,,Available,
+2015-10-21,M8V,,Available,
+2015-10-21,M8W,,Available,
+2015-10-21,M8X,,Available,
+2015-10-21,M8Y,,Withdrawn until 01.01.2016,
+2015-10-21,M8Z,GM7VSB,,Individual
+2015-10-21,M9A,G3ZVW,,Individual
+2015-10-21,M9B,,Available,
+2015-10-21,M9C,,Withdrawn until 01.01.2016,
+2015-10-21,M9D,,Withdrawn until 01.01.2016,
+2015-10-21,M9E,,Available,
+2015-10-21,M9F,,Available,
+2015-10-21,M9G,,Available,
+2015-10-21,M9H,,Available,
+2015-10-21,M9I,,Available,
+2015-10-21,M9J,,Available,
+2015-10-21,M9K,M0SIY,,Individual
+2015-10-21,M9L,,Available,
+2015-10-21,M9M,,Withdrawn until 01.01.2016,
+2015-10-21,M9N,,Available,
+2015-10-21,M9O,,Available,
+2015-10-21,M9P,,Available,
+2015-10-21,M9Q,,Available,
+2015-10-21,M9R,G4RMS,,Rushey Mead School
+2015-10-21,M9S,,Available,
+2015-10-21,M9T,M0MCG,,Moors Contest Club
+2015-10-21,M9U,,Available,
+2015-10-21,M9V,,Available,
+2015-10-21,M9W,,Withdrawn until 01.01.2016,
+2015-10-21,M9X,,Withdrawn until 01.01.2016,
+2015-10-21,M9Y,,Withdrawn until 01.01.2016,
+2015-10-21,M9Z,,Withdrawn until 01.01.2016,
+2015-11-21,G4O,GM0IIO,,Individual
+2015-11-21,G5K,,Withdrawn until 01.01.2016,
+2015-11-21,M2C,MD0CCE,,Individual
+2016-01-12,G0D,,Available,
+2016-01-12,G0F,,Available,
+2016-01-12,G0G,,Available,
+2016-01-12,G0M,,Availablel,
+2016-01-12,G1A,,Available,
+2016-01-12,G1F,,Available,
+2016-01-12,G1X,,Available,
+2016-01-12,G2C,,Available,
+2016-01-12,G2E,,Available,
+2016-01-12,G2G,,Available,
+2016-01-12,G2R,,Available,
+2016-01-12,G2W,,Available,
+2016-01-12,G2X,,Available,
+2016-01-12,G2Z,,Available,
+2016-01-12,G3A,,Available,
+2016-01-12,G3C,,Available,
+2016-01-12,G3H,,Available,
+2016-01-12,G3Q,,Available,
+2016-01-12,G3T,,Available,
+2016-01-12,G4B,,Available,
+2016-01-12,G4D,,Available,
+2016-01-12,G4F,,Available,
+2016-01-12,G4P,,Available,
+2016-01-12,G4T,,Available,
+2016-01-12,G4W,,Available,
+2016-01-12,G4Z,,Available,
+2016-01-12,G5C,,Available,
+2016-01-12,G5G,,Available,
+2016-01-12,G5K,,Available,
+2016-01-12,G5L,,Available,
+2016-01-12,G5T,,Available,
+2016-01-12,G5V,,Available,
+2016-01-12,G5Z,,Available,
+2016-01-12,G6J,,Withdrawn until 20.11.2017,
+2016-01-12,G6Z,,Available,
+2016-01-12,G7M,,Available,
+2016-01-12,G7N,,Available,
+2016-01-12,G7R,GM0NAI,,Individual
+2016-01-12,G7T,,Available,
+2016-01-12,G8D,,Available,
+2016-01-12,G8W,,Available,
+2016-01-12,G9A,,Available,
+2016-01-12,G9D,,Available,
+2016-01-12,G9J,GW0GEI,,Individual
+2016-01-12,G9M,,Available,
+2016-01-12,G9Q,,Available,
+2016-01-12,G9Z,,Available,
+2016-01-12,M0B,,Available,
+2016-01-12,M0C,,Available,
+2016-01-12,M0F,,Available,
+2016-01-12,M0I,,Available,
+2016-01-12,M0M,,Available,
+2016-01-12,M0O,,Available,
+2016-01-12,M0Q,,Available,
+2016-01-12,M0R,,Available,
+2016-01-12,M0T,,Available,
+2016-01-12,M0W,,Available,
+2016-01-12,M0X,,Available,
+2016-01-12,M1A,,Available,
+2016-01-12,M1B,,Available,
+2016-01-12,M1D,,Available,
+2016-01-12,M1M,,Available,
+2016-01-12,M1P,,Available,
+2016-01-12,M1X,,Available,
+2016-01-12,M2B,,Available,
+2016-01-12,M2D,,Available,
+2016-01-12,M2F,,Available,
+2016-01-12,M2H,,Available,
+2016-01-12,M2K,,Available,
+2016-01-12,M2M,,Available,
+2016-01-12,M2T,,Available,
+2016-01-12,M2V,,Available,
+2016-01-12,M2Z,,Available,
+2016-01-12,M3A,,Available,
+2016-01-12,M3M,,Available,
+2016-01-12,M3X,,Available,
+2016-01-12,M4C,,Available,
+2016-01-12,M4F,,Available,
+2016-01-12,M4M,M0PNN,,Individual
+2016-01-12,M4R,,Available,
+2016-01-12,M4T,,Available,
+2016-01-12,M5C,,Available,
+2016-01-12,M5D,,Available,
+2016-01-12,M5L,,Available,
+2016-01-12,M5M,,Available,
+2016-01-12,M5S,,Available,
+2016-01-12,M5W,,Available,
+2016-01-12,M5X,,Available,
+2016-01-12,M6C,,Available,
+2016-01-12,M6M,,Available,
+2016-01-12,M6Q,,Available,
+2016-01-12,M6X,,Available,
+2016-01-12,M7A,,Available,
+2016-01-12,M7M,,Available,
+2016-01-12,M7Z,,Available,
+2016-01-12,M8A,,Available,
+2016-01-12,M8Y,,Available,
+2016-01-12,M9C,,Available,
+2016-01-12,M9D,,Available,
+2016-01-12,M9M,,Available,
+2016-01-12,M9W,,Available,
+2016-01-12,M9X,,Available,
+2016-01-12,M9Y,,Available,
+2016-01-12,M9Z,,Available,
+2016-02-12,G4Z,GM4ZUK,,Individual
+2016-02-12,G8D,G3SJJ,,Individual
+2016-03-03,G2Z,G8JYV,,Individual
+2016-03-03,G4B,G4BRK,,Individual
+2016-03-03,G4F,G4AFJ,,Individual
+2016-03-03,G5K,G0BNR,,Individual
+2016-03-03,G5T,M0HYX,,Magnetic Fields Contest Group
+2016-03-03,G5W,G3BJ,,Individual
+2016-03-03,G8M,,Available,
+2016-03-03,G9V,M0VSQ,,The Vulture Squadron Contest Group
+2016-03-03,M0T,GM3WUX,,Individual
+2016-03-03,M1M,MI0LLG,,Individual
+2016-03-03,M4K,GD0EMG,,The Manx Kippers
+2016-03-03,M5M,G4OGB,,Individual
+2016-03-03,M6W,G3WW,,Individual
+2016-07-04,G0C,G0CER,,Individual
+2016-07-04,G2M,G4LPD,,Individual
+2016-07-04,G3K,G3KNU,,Individual
+2016-07-04,G4K,G4AMT,,Individual
+2016-07-04,G4M,GM4UBJ,,Individual
+2016-07-04,G5A,GM8VL,,GM DX Group
+2016-07-04,G5Q,G3SVL,,Individual
+2016-07-04,G6N,G0GDU,,Individual
+2016-07-04,G7O,G3SQX,,Individual
+2016-07-04,G8C,M0WLY,,Individual
+2016-07-04,G8Z,GW0IRW,,Individual
+2016-07-04,M4J,G0DVJ,,Individual
+2016-07-04,M7A,G4HVC,,Individual
+2016-07-04,M7M,M0INN,,Individual
+2016-07-04,M7R,G0TPH,,Individual
+2017-07-28,G0V,GM0OQV,,Individual
+2017-07-28,G0W,,Withdrawn until 01.01.2019,
+2017-07-28,G1A,M0NKR,,Individual
+2017-07-28,G1B,G1PPA,,Individual
+2017-07-28,G1M,G0PZE,,Poldhu ARC
+2017-07-28,G1T,M0SCG,,Sands ARCG
+2017-07-28,G2R,GW4BVE,,Individual
+2017-07-28,G2X,G0DCK,,Individual
+2017-07-28,G3A,MM0JOM,,Individual
+2017-07-28,G3C,GM0WED,,Individual
+2017-07-28,G3D,,Withdrawn until 01.01.2019,
+2017-07-28,G3N,M0JWB,,Individual
+2017-07-28,G3Q,G3RXQ,,Individual
+2017-07-28,G3R,,Withdrawn until 01.01.2019,
+2017-07-28,G4E,,Withdrawn until 01.01.2019,
+2017-07-28,G4G,,Withdrawn until 01.01.2019,
+2017-07-28,G4Q,G3PRI,,Individual
+2017-07-28,G4T,MI0SMK,,Individual
+2017-07-28,G4W,GW4EVX,,Individual
+2017-07-28,G6K,,Withdrawn until 01.01.2019,
+2017-07-28,G7T,M0VSE,,Individual
+2017-07-28,G8A,,Withdrawn until 01.01.2019,
+2017-07-28,G8M,,Withdrawn until 01.01.2019,
+2017-07-28,G8W,M0VCT,,Vecta Contest Group
+2017-07-28,G9C,MM0GHM,,Individual
+2017-07-28,G9X,,Withdrawn until 01.01.2019,
+2017-07-28,G9Y,M0YHC,,The Young Hamsters
+2017-07-28,M1G,G0UWS,,Individual
+2017-07-28,M1R,,Withdrawn until 01.01.2019,
+2017-07-28,M2M,G0WAT,,Individual
+2017-07-28,M2T,GM0LIR,,Individual
+2017-07-28,M3A,M0UKR,,Individual
+2017-07-28,M3Z,,Withdrawn until 01.01.2019,
+2017-07-28,M4F,G0GHK,,Finningley Amateur Radio Society
+2017-07-28,M4I,GI4SJQ,,Individual
+2017-07-28,M4T,M0MDG,,Middlesex DX Group
+2017-07-28,M4X,G3SZU,,Individual
+2017-07-28,M5D,G4WQI,,Individual
+2017-07-28,M6V,,Withdrawn until 01.01.2019,
+2017-07-28,M6Z,,Withdrawn until 01.01.2019,
+2017-07-28,M7K,M0SDV,,Individual
+2017-07-28,M7P,,Withdrawn until 01.01.2019,
+2017-07-28,M7Z,G4BWP,,Individual
+2017-07-28,M8A,M0HDF,,Individual
+2017-07-28,M8M,,Withdrawn until 01.01.2019,
+2017-07-28,M9R,,Withdrawn until 01.01.2019,
+2017-08-28,G1N,,Withdrawn until 01.01.2019,
+2017-08-28,G2B,,Withdrawn until 01.01.2019,
+2017-08-28,G3S,,Withdrawn until 01.01.2019,
+2017-08-28,G7X,,Withdrawn until 01.01.2019,
+2017-08-28,G8K,,Withdrawn until 01.01.2019,
+2021-02-27,G0A,GW4SKA,Issued,
+2021-02-27,G0B,,Withdrawn,
+2021-02-27,G0C,G0CER,Issued,
+2021-02-27,G0D,,Withdrawn,
+2021-02-27,G0T,,Withdrawn,
+2021-02-27,G0V,GM0OQV,Issued,
+2021-02-27,G0W,,Available,
+2021-02-27,G1A,M0NKR,Issued,
+2021-02-27,G1B,G1PPA,Issued,
+2021-02-27,G1C,GM1BSG,Issued,
+2021-02-27,G1E,G1TPA,Issued,
+2021-02-27,G1J,MM0BQI,Issued,
+2021-02-27,G1M,G0PZE,Issued,
+2021-02-27,G1N,G0URR,Issued,
+2021-02-27,G1P,M0IEP,Issued,
+2021-02-27,G1T,,Withdrawn,
+2021-02-27,G2A,,Withdrawn,
+2021-02-27,G2B,,Available,
+2021-02-27,G2C,M0VCB,Issued,
+2021-02-27,G2D,M0HRF,Issued,
+2021-02-27,G2F,,Withdrawn,
+2021-02-27,G2L,G3SVJ,Issued,
+2021-02-27,G2M,,Withdrawn,
+2021-02-27,G2R,GW4BVE,Issued,
+2021-02-27,G2T,MM0CPS,Issued,
+2021-02-27,G2U,G0UGO,Issued,
+2021-02-27,G2V,GM3WOJ,Issued,
+2021-02-27,G2W,G4DBW,Issued,
+2021-02-27,G2X,G0DCK,Issued,
+2021-02-27,G2Y,MM0DXH,Issued,
+2021-02-27,G2Z,G8JYV,Issued,
+2021-02-27,G3A,MM0JOM,Issued,
+2021-02-27,G3B,G2DPQ,Issued,
+2021-02-27,G3C,GM0WED,Issued,
+2021-02-27,G3D,G4PDS,Issued,
+2021-02-27,G3F,GM4AFF,Issued,
+2021-02-27,G3K,,Withdrawn,
+2021-02-27,G3L,G3LHJ,Issued,
+2021-02-27,G3M,G5LK,Issued,
+2021-02-27,G3N,,Withdrawn,
+2021-02-27,G3P,G3WPH,Issued,
+2021-02-27,G3Q,G3RXQ,Issued,
+2021-02-27,G3R,G3CKR,Issued,
+2021-02-27,G3S,GM3SEK,Issued,
+2021-02-27,G3T,G3VGZ,Issued,
+2021-02-27,G3U,G3UJE,Issued,
+2021-02-27,G3V,G3VER,Issued,
+2021-02-27,G3W,GM4RIV,Issued,
+2021-02-27,G3X,GM3POI,Issued,
+2021-02-27,G3Y,G3YBY,Issued,
+2021-02-27,G3Z,G3ZME,Issued,
+2021-02-27,G4A,G4TSH,Issued,
+2021-02-27,G4B,,Withdrawn,
+2021-02-27,G4C,G1FCW,Issued,
+2021-02-27,G4D,GW4OKT,Issued,
+2021-02-27,G4E,,Available,
+2021-02-27,G4F,,Withdrawn,
+2021-02-27,G4G,M0RRG,Issued,
+2021-02-27,G4H,GI4JTF,Issued,
+2021-02-27,G4J,GW0ETF,Issued,
+2021-02-27,G4K,,Withdrawn,
+2021-02-27,G4L,G4LDL,Issued,
+2021-02-27,G4M,GM4UBJ,Issued,
+2021-02-27,G4N,G4ZVB,Issued,
+2021-02-27,G4O,GM0IIO,Issued,
+2021-02-27,G4P,G3YPP,Issued,
+2021-02-27,G4Q,G3PRI,Issued,
+2021-02-27,G4R,G4RFR,Issued,
+2021-02-27,G4S,G3TXF,Issued,
+2021-02-27,G4T,MI0SMK,Issued,
+2021-02-27,G4U,G4SGX,Issued,
+2021-02-27,G4W,GW4EVX,Issued,
+2021-02-27,G4X,GM4WZG,Issued,
+2021-02-27,G4Y,G0CCT,Issued,
+2021-02-27,G4Z,GM4ZUK,Issued,
+2021-02-27,G5A,GM8VL,Issued,
+2021-02-27,G5B,G4SIV,Issued,
+2021-02-27,G5C,G4OGB,Issued,
+2021-02-27,G5D,M0TTG,Issued,
+2021-02-27,G5E,,Withdrawn,
+2021-02-27,G5F,GD4RFZ,Issued,
+2021-02-27,G5G,MM0TGH,Issued,
+2021-02-27,G5I,GI4DOH,Issued,
+2021-02-27,G5K,G0BNR,Issued,
+2021-02-27,G5L,GW4ZAR,Issued,
+2021-02-27,G5M,MS0TJT,Issued,
+2021-02-27,G5N,G0NWM,Issued,
+2021-02-27,G5O,G6UQ,Issued,
+2021-02-27,G5Q,G3SVL,Issued,
+2021-02-27,G5R,GW3YDX,Issued,
+2021-02-27,G5T,,Withdrawn,
+2021-02-27,G5U,G3RXP,Issued,
+2021-02-27,G5V,G3KAF,Issued,
+2021-02-27,G5W,G3BJ,Issued,
+2021-02-27,G5X,GM4YXI,Issued,
+2021-02-27,G5Y,,Withdrawn,
+2021-02-27,G5Z,G3HRH,Issued,
+2021-02-27,G6A,,Withdrawn,
+2021-02-27,G6C,M0ITR,Issued,
+2021-02-27,G6J,,Available,
+2021-02-27,G6K,G0EAK,Issued,
+2021-02-27,G6M,G4BYG,Issued,
+2021-02-27,G6N,G0GDU,Issued,
+2021-02-27,G6T,G4MKP,Issued,
+2021-02-27,G6W,,Withdrawn,
+2021-02-27,G6X,M0KLO,Issued,
+2021-02-27,G7A,GM0ADX,Issued,
+2021-02-27,G7C,M5ARC,Issued,
+2021-02-27,G7H,G7SYW,Issued,
+2021-02-27,G7N,GW4MVA,Issued,
+2021-02-27,G7O,,Withdrawn,
+2021-02-27,G7R,GM0NAI,Issued,
+2021-02-27,G7T,M0VSE,Issued,
+2021-02-27,G7V,GM2MP,Issued,
+2021-02-27,G7W,GC0VPR,Issued,
+2021-02-27,G7X,G0MCV,Issued,
+2021-02-27,G7Y,,Withdrawn,
+2021-02-27,G8A,G3XSV,Issued,
+2021-02-27,G8B,G3UBX,Issued,
+2021-02-27,G8C,M0WLY,Issued,
+2021-02-27,G8D,G3SJJ,Issued,
+2021-02-27,G8K,GW4BRS,Issued,
+2021-02-27,G8L,G8LZE,Issued,
+2021-02-27,G8M,,Available,
+2021-02-27,G8N,G8LED,Issued,
+2021-02-27,G8P,G4LIP,Issued,
+2021-02-27,G8T,M0BAA,Issued,
+2021-02-27,G8W,M0VCT,Issued,
+2021-02-27,G8X,G4FJK,Issued,
+2021-02-27,G8Z,,Withdrawn,
+2021-02-27,G9A,GM4FDM,Issued,
+2021-02-27,G9C,MM0GHM,Issued,
+2021-02-27,G9D,G6NHU,Issued,
+2021-02-27,G9F,G4BVY,Issued,
+2021-02-27,G9J,GW0GEI,Issued,
+2021-02-27,G9N,,Withdrawn,
+2021-02-27,G9P,M0NCG,Issued,
+2021-02-27,G9T,GW4WXM,Issued,
+2021-02-27,G9V,M0VSQ,Issued,
+2021-02-27,G9W,,Withdrawn,
+2021-02-27,G9X,M1LCR,Issued,
+2021-02-27,G9Y,M0YHC,Issued,
+2021-02-27,G9Z,GW1YQM,Issued,
+2021-02-27,M0A,G8APB,Issued,
+2021-02-27,M0B,G4KZD,Issued,
+2021-02-27,M0C,MM0CEZ,Issued,
+2021-02-27,M0I,MI0RRE,Issued,
+2021-02-27,M0M,MN0NID,Issued,
+2021-02-27,M0P,M0RYB,Issued,
+2021-02-27,M0T,GM3WUX,Issued,
+2021-02-27,M0X,M0RTI,Issued,
+2021-02-27,M1A,MI0ULK,Issued,
+2021-02-27,M1B,G1YBB,Issued,
+2021-02-27,M1C,G1XOW,Issued,
+2021-02-27,M1E,MM0GOR,Issued,
+2021-02-27,M1G,G0UWS,Issued,
+2021-02-27,M1K,,Withdrawn,
+2021-02-27,M1M,MI0LLG,Issued,
+2021-02-27,M1N,M1DST,Issued,
+2021-02-27,M1R,MM0ZBH,Issued,
+2021-02-27,M1T,,Withdrawn,
+2021-02-27,M1U,M0UTD,Issued,
+2021-02-27,M1W,M0ICK,Issued,
+2021-02-27,M1X,G0CKP,Issued,
+2021-02-27,M2A,G3SDC,Issued,
+2021-02-27,M2C,MD0CCE,Issued,
+2021-02-27,M2D,G4NVR,Issued,
+2021-02-27,M2E,G0RPM,Issued,
+2021-02-27,M2G,G4RCG,Issued,
+2021-02-27,M2I,G0FRE,Issued,
+2021-02-27,M2J,G4NBS,Issued,
+2021-02-27,M2K,GU3HFN,Issued,
+2021-02-27,M2L,M0BJL,Issued,
+2021-02-27,M2M,,Withdrawn,
+2021-02-27,M2N,MM0GPZ,Issued,
+2021-02-27,M2P,G1ZJP,Issued,
+2021-02-27,M2R,GM0GNK,Issued,
+2021-02-27,M2S,G0MGM,Issued,
+2021-02-27,M2T,GM0LIR,Issued,
+2021-02-27,M2U,M0DHP,Issued,
+2021-02-27,M2W,G0MIN,Issued,
+2021-02-27,M2X,,Withdrawn,
+2021-02-27,M3A,M0UKR,Issued,
+2021-02-27,M3C,,Withdrawn,
+2021-02-27,M3D,G3XTT,Issued,
+2021-02-27,M3E,G4CWH,Issued,
+2021-02-27,M3I,,Withdrawn,
+2021-02-27,M3M,G3PLE,Issued,
+2021-02-27,M3N,GM4SID,Issued,
+2021-02-27,M3P,G3PIA,Issued,
+2021-02-27,M3R,G3RTU,Issued,
+2021-02-27,M3T,MM0LCG,Issued,
+2021-02-27,M3W,M0HDG,Issued,
+2021-02-27,M3X,M0IHT,Issued,
+2021-02-27,M3Z,,Available,
+2021-02-27,M4A,G6UW,Issued,
+2021-02-27,M4C,G0FCT,Issued,
+2021-02-27,M4D,G8DYT,Issued,
+2021-02-27,M4F,,Withdrawn,
+2021-02-27,M4I,GI4SJQ,Issued,
+2021-02-27,M4J,G0DVJ,Issued,
+2021-02-27,M4K,GD0EMG,Issued,
+2021-02-27,M4M,M0PNN,Issued,
+2021-02-27,M4P,,Withdrawn,
+2021-02-27,M4R,GD4XUM,Issued,
+2021-02-27,M4T,,Withdrawn,
+2021-02-27,M4U,G0RGH,Issued,
+2021-02-27,M4W,G8SRC,Issued,
+2021-02-27,M4X,G3SZU,Issued,
+2021-02-27,M4Y,M5ESE,Issued,
+2021-02-27,M5A,G0AAA,Issued,
+2021-02-27,M5B,M0ZIP,Issued,
+2021-02-27,M5C,G3CO,Issued,
+2021-02-27,M5D,G4WQI,Issued,
+2021-02-27,M5E,,Withdrawn,
+2021-02-27,M5G,M0ROA,Issued,
+2021-02-27,M5I,GI0RQK,Issued,
+2021-02-27,M5K,MI0SLE,Issued,
+2021-02-27,M5M,,Withdrawn,
+2021-02-27,M5N,G0GJV,Issued,
+2021-02-27,M5O,G3LET,Issued,
+2021-02-27,M5P,M5BIR,Issued,
+2021-02-27,M5R,MW0EDX,Issued,
+2021-02-27,M5T,M0RIU,Issued,
+2021-02-27,M5W,M0HMJ,Issued,
+2021-02-27,M5X,G3RLE,Issued,
+2021-02-27,M5Z,M0CFW,Issued,
+2021-02-27,M6A,G4KZY,Issued,
+2021-02-27,M6M,GW4BVJ,Issued,
+2021-02-27,M6O,G3WGN,Issued,
+2021-02-27,M6T,G4MRS,Issued,
+2021-02-27,M6V,,Available,
+2021-02-27,M6W,G3WW,Issued,
+2021-02-27,M6Z,,Available,
+2021-02-27,M7A,G4HVC,Issued,
+2021-02-27,M7C,M5RIC,Issued,
+2021-02-27,M7K,M0SDV,Issued,
+2021-02-27,M7M,,Withdrawn,
+2021-02-27,M7N,G3RWF,Issued,
+2021-02-27,M7O,M0VKY,Issued,
+2021-02-27,M7P,,Withdrawn,
+2021-02-27,M7Q,G4PIQ,Issued,
+2021-02-27,M7R,G0TPH,Issued,
+2021-02-27,M7T,G3YYD,Issued,
+2021-02-27,M7V,M0VAA,Issued,
+2021-02-27,M7W,G3TBK,Issued,
+2021-02-27,M7X,G0TSM,Issued,
+2021-02-27,M7Z,G4BWP,Issued,
+2021-02-27,M8A,M0HDF,Issued,
+2021-02-27,M8C,G3RCV,Issued,
+2021-02-27,M8M,,Available,
+2021-02-27,M8P,MW0OMB,Issued,
+2021-02-27,M8R,GW4SHF,Issued,
+2021-02-27,M8T,MM0CWJ,Issued,
+2021-02-27,M8Z,GM7VSB,Issued,
+2021-02-27,M9A,G3ZVW,Issued,
+2021-02-27,M9I,GM0OPS,Issued,
+2021-02-27,M9K,M0SIY,Issued,
+2021-02-27,M9M,,Withdrawn,
+2021-02-27,M9N,G7WHI,Issued,
+2021-02-27,M9R,G4RMS,Issued,
+2021-02-27,M9T,M0MCG,Issued,
+2021-02-27,M9W,GW0KRL,Issued,
+2021-02-27,M9X,M0PGX,Issued,
+2021-05-13,G0H,G0HEU,Issued,
+2021-05-13,G0W,G0VDZ,Issued,
+2021-05-13,G0Z,G1RVD,Issued,
+2021-05-13,G5P,GW0EGH,Issued,
+2021-05-13,G7M,M0SDC,Issued,
+2021-05-13,G9W,M0DXR,Issued,
+2021-05-13,M0H,MI0KOA,Issued,
+2021-05-13,M8K,M0HMO,Issued,
+2021-10-26,G0M,,Available,
+2021-10-26,G1K,M0RTQ,Issued,
+2021-10-26,G1W,M0HAO,Issued,
+2021-10-26,G2B,G8VVY,Issued,
+2021-10-26,G2E,M0ORD,Issued,
+2021-10-26,G3G,G3XLG,Issued,
+2021-10-26,G4E,G4ENZ,Issued,
+2021-10-26,G5H,G8TRF,Issued,
+2021-10-26,G7G,M0XAR,Issued,
+2021-10-26,G7L,G7LRQ,Issued,
+2021-10-26,G8S,G4IDF,Issued,
+2021-10-26,G8Z,GW0IRW,Issued,
+2021-10-26,M0K,G8FMC,Issued,
+2021-10-26,M0N,M0NVS,Issued,
+2021-10-26,M1L,G0LGS,Issued,
+2021-10-26,M4N,G4IZZ,Issued,
+2022-06-25,G0B,M0BUL,Issued,
+2022-06-25,G0T,,Available,
+2022-06-25,G1G,G4KIV,Issued,
+2022-06-25,G1T,,Available,
+2022-06-25,G1X,GM0HBF,Issued,
+2022-06-25,G2A,GJ3IT,Issued,
+2022-06-25,G2F,,Available,
+2022-06-25,G2K,M0ICR,Issued,
+2022-06-25,G2M,,Available,
+2022-06-25,G2O,G0UVX,Issued,
+2022-06-25,G2P,G0JCC,Issued,
+2022-06-25,G3J,G4RMV,Issued,
+2022-06-25,G3K,G3SVK,Issued,
+2022-06-25,G3N,,Available,
+2022-06-25,G4B,,Available,
+2022-06-25,G4F,,Available,
+2022-06-25,G4K,,Available,
+2022-06-25,G5E,,Available,
+2022-06-25,G5T,,Available,
+2022-06-25,G5Y,,Available,
+2022-06-25,G6A,,Available,
+2022-06-25,G6W,,Available,
+2022-06-25,G7O,,Available,
+2022-06-25,G7Y,,Available,
+2022-06-25,G9N,,Available,
+2022-06-25,M1K,,Available,
+2022-06-25,M1T,M0KYB,Issued,
+2022-06-25,M2F,G0OOG,Issued,
+2022-06-25,M2M,,Available,
+2022-06-25,M2X,,Available,
+2022-06-25,M3C,,Available,
+2022-06-25,M3I,,Available,
+2022-06-25,M4F,,Available,
+2022-06-25,M4P,,Available,
+2022-06-25,M4T,M0BEW,Issued,
+2022-06-25,M5E,GU4YOX,Issued,
+2022-06-25,M5M,G4BRK,Issued,
+2022-06-25,M6N,M0NPK,Issued,
+2022-06-25,M7M,,Available,
+2022-06-25,M7P,,Available,
+2022-06-25,M8M,G0JJG,Issued,
+2022-06-25,M9M,,Available,
+2022-06-25,M9R,,Withdrawn,
+2022-12-05,G1D,M0AQM,Issued,
+2022-12-05,G1V,G4CZP,Issued,
+2022-12-05,G3F,G4AFF,Issued,
+2022-12-05,G4F,,Withdrawn,
+2022-12-05,G4V,MM0CCC,Issued,
+2022-12-05,G6A,G3VDB,Issued,
+2022-12-05,G8Z,,Withdrawn,
+2022-12-05,M1F,M0NVK,Issued,
+2022-12-05,M3F,G3WZD,Issued,
+2022-12-05,M9B,M0LKW,Issued,
+2023-02-09,G2G,MM0DFV,Issued,
+2023-02-09,G2M,G0HDB,Issued,
+2023-02-09,M5S,G4IRN,Issued,
+2023-04-02,M1V,M1VPN,Issued,
+2023-04-02,M6C,M0HFC,Issued,
+2023-09-23,G2N,G4ARN,Issued,
+2023-09-23,G3N,G3OTK,Issued,
+2023-09-23,G5T,G3XSD,Issued,
+2023-09-23,M1K,M1ABK,Issued,
+2023-09-23,M2Y,MW0YVK,Issued,
+2023-09-23,M3C,G4GFI,Issued,
+2023-09-23,M3O,M0SDB,Issued,
+2023-09-23,M3S,G0MFR,Issued,
+2023-09-23,M5Y,G3UES,Issued,
+2024-04-18,G1F,M1AOB,Issued,
+2024-04-18,G1R,GM5RDX,Issued,
+2024-04-18,G2S,GM3ZDH,Issued,
+2024-04-18,G3K,,Withdrawn,
+2024-04-18,G4B,MM0MUN,Issued,
+2024-04-18,G4K,G4OED,Issued,
+2024-04-18,G5Z,,Withdrawn,
+2024-04-18,G7D,G3XTZ,Issued,
+2024-04-18,G9R,MS0EPC,Issued,
+2024-04-18,M0Q,M0DSL,Issued,
+2024-04-18,M2O,G1GEY,Issued,
+2024-04-18,M3I,GM5TDX,Issued,
+2024-04-18,M5L,M5LMG,Issued,
+2024-04-18,M9C,G0TKZ,Issued,
+2024-04-18,M9M,G4BEE,Issued,
+2024-10-09,G1T,GM0ULK,Issued,
+2024-10-09,G2F,M0URL,Issued,
+2024-10-09,G4D,,Withdrawn,
+2024-10-09,G6C,,Withdrawn,
+2024-10-09,M1D,M1CKD,Issued,
+2024-10-09,M1Z,MS0KPV,Issued,
+2024-10-09,M3V,G0ORY,Issued,
+2024-10-09,M4D,GM4ATA,Issued,
+2024-10-09,M6R,M0KUM,Issued,
+2025-04-30,G1B,,Withdrawn,
+2025-04-30,G1C,,Withdrawn,
+2025-04-30,G1J,,Withdrawn,
+2025-04-30,G2C,,Withdrawn,
+2025-04-30,G2D,,Withdrawn,
+2025-04-30,G2K,,Withdrawn,
+2025-04-30,G2R,,Withdrawn,
+2025-04-30,G2Z,,Withdrawn,
+2025-04-30,G3C,,Withdrawn,
+2025-04-30,G3D,,Withdrawn,
+2025-04-30,G3F,,Withdrawn,
+2025-04-30,G3J,,withdrawn,
+2025-04-30,G3R,G0CDA,Issued,
+2025-04-30,G4O,,Withdrawn,
+2025-04-30,G4Q,,Withdrawb,
+2025-04-30,G4Y,,Withdrawn,
+2025-04-30,G5D,,Withdrawn,
+2025-04-30,G5E,G4AFF,Issued,
+2025-04-30,G5F,,Withdrawn,
+2025-04-30,G5N,,Withdrawn,
+2025-04-30,G5R,,Withdrawn,
+2025-04-30,G5U,,Withdrawn,
+2025-04-30,G6X,,Withdrawn,
+2025-04-30,G7G,,Withdrawn,
+2025-04-30,G7N,,Withdrawn,
+2025-04-30,G7T,,Withdrawn,
+2025-04-30,G8B,,Withdrawn,
+2025-04-30,G8K,,Withdrawn,
+2025-04-30,G8L,,Withdrawn,
+2025-04-30,G9A,,Withdrawn,
+2025-04-30,G9C,,Withdrawn,
+2025-04-30,G9V,,Withdrawn,
+2025-04-30,G9Y,,Withdrawn,
+2025-04-30,M0P,,Withdrawn,
+2025-04-30,M1A,,Withdrawn,
+2025-04-30,M1P,M0PLA,Issued,
+2025-04-30,M1R,,Withdrawn,
+2025-04-30,M1W,,Withdrawn,
+2025-04-30,M2F,,Withdrawn,
+2025-04-30,M2L,,Withdrawn,
+2025-04-30,M2P,,Withdrawn,
+2025-04-30,M2R,,Withdrawn,
+2025-04-30,M2S,,Withdrawn,
+2025-04-30,M2Y,,Withdrawn,
+2025-04-30,M3M,,Withdrawn,
+2025-04-30,M3N,,Withdrawn,
+2025-04-30,M3S,,Withdrawn,
+2025-04-30,M4Z,M0HDO,Issued,
+2025-04-30,M5K,,Withdrawn,
+2025-04-30,M5O,,Withdrawn,
+2025-04-30,M5R,,Withdrawn,
+2025-04-30,M5T,,Withdrawn,
+2025-04-30,M6A,,Withdrawn,
+2025-04-30,M7A,,Withdrawn,
+2025-04-30,M7M,M0SQC,Issued,
+2025-04-30,M7O,,Withdrawn,
+2025-04-30,M9K,,Withdrawn,
+2025-04-30,M9X,,Withdrawn,
+2026-03-08,G0F,G5IAN,Issued,
+2026-03-08,G1Q,G8OO,Issued,
+2026-03-08,G2D,G3RAT,Issued,
+2026-03-08,G2E,G3AKX,Issued,
+2026-03-08,G3A,GM3ARA,Issued,
+2026-03-08,G3L,,Withdrawn,
+2026-03-08,G4X,GM3TTN,Issued,
+2026-03-08,G5Z,,Available,
+2026-03-08,G6D,G0JSP,Issued,
+2026-03-08,G6P,G4FAL,Issued,
+2026-03-08,G8L,,Available,
+2026-03-08,G8U,MS0KQC,Issued,
+2026-03-08,G8Z,,Available,
+2026-03-08,M2L,M0BJL,Issued,
+2026-03-08,M2M,MM0XDG,Issued,
+2026-03-08,M2X,G4ASR,Issued,
+2026-03-08,M3A,G4TDX,Issued,
+2026-03-08,M3L,M0LKX,Issued,
+2026-03-08,M3W,G3MHZ,Issued,
+2026-03-08,M4E,M0AGP,Issued,
+2026-03-08,M4F,M0TTQ,Issued,
+2026-03-08,M5W,G6EMA,Issued,
+2026-03-08,M8L,G8LNR,Issued,
+2026-03-08,M9B,G5LKW,Issued,
+2026-03-08,M9R,,Available,
+2026-07-17,G1J,MM0BQI,Issued,
+2026-07-17,G3K,,Available,
+2026-07-17,G4F,,Available,
+2026-07-17,G5Y,G5RAR,Issued,
+2026-07-17,G5Z,MM0DGI,Issued,
+2026-07-17,M1Q,M1AQR,Issued,
+2026-07-17,M4G,G4BFG,Issued,
+2026-07-17,M4P,G0SKW,Issued,
+2026-08-01,M0D,M0TZM,Issued,
+2026-09-01,G0X,GW4XMR,Issued,
+2026-11-01,G0K,M0RYB,Issued,
+2026-11-01,G1K,G5KTX,Issued,
+2026-11-01,M6X,G4XZL,Issued,
+2026-12-02,G8D,,Withdrawn,
+2026-12-02,G8G,GM5WXA,Issued,

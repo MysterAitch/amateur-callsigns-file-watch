@@ -399,22 +399,49 @@ function contestDatesFor(parts, manifest) {
   const c = V1_COPY.callsign.contestDates;
   const code = `${parts.pre}${parts.sfx}`;
   const listedAs = contestListingFor(parts, manifest)?.status;
-  // The history leaves out a callsign that every copy lists with one status
-  // and against no other.
-  const changes = Object.hasOwn(history.changes, code) ? history.changes[code] : listedAs === undefined ? [] : [{ t: 0, s: listedAs }];
+  // The history leaves out a callsign that every full copy lists with one
+  // status and against no other. The oldest may list only those held.
+  const heldList = history.tables[0].heldOnly === true;
+  const firstFull = heldList ? 1 : 0;
+  const changes = Object.hasOwn(history.changes, code) ? history.changes[code] : listedAs === undefined ? [] : [{ t: firstFull, s: listedAs }];
   if (changes.length === 0) return null;
   const last = history.tables.length - 1;
-  /** @param {number} t @param {string} what @param {string} [against] @returns {DatedEntry} */
-  const entry = (t, what, against) => ({ day: history.tables[t].day, what: history.tables[t].fetched === true ? `${what}${c.fetchedDay}` : what, assertedBy: [], seen: true, ...(against === undefined ? {} : { against }) });
+  /** @param {number} t @param {string} what @param {{ s: string, c?: string }} [change] @returns {DatedEntry} */
+  const entry = (t, what, change) => {
+    const { day, fetched, saved, heldOnly } = history.tables[t];
+    /** @type {DatedEntry} */
+    const said = { day, what: fetched === true ? `${what}${c.fetchedDay}` : what, assertedBy: [], seen: true };
+    if (heldOnly === true) said.heldList = true;
+    if (change?.c !== undefined) said.against = change.c;
+    if (change !== undefined && isHeld(change)) said.unstated = true;
+    if (saved !== undefined) said.saved = saved;
+    return said;
+  };
+  // A row can give a callsign and no status; one with neither is not listed.
+  /** @param {{ s: string, c?: string }} change */
+  const isHeld = (change) => change.s === '' && change.c !== undefined;
+  /** @param {{ s: string, c?: string }} change */
+  const isGone = (change) => change.s === '' && change.c === undefined;
+  /** @param {{ h?: string }} change */
+  const holderIn = ({ h = '' }) => (/^individual$/i.test(h) ? c.individual : fillTemplate(c.club, { club: h }));
   const entries = changes.map((change, i) => {
     const status = change.s;
-    if (i === 0) return entry(change.t, fillTemplate(change.t === 0 ? c.earliest : c.firstListed, { code, status }), change.c);
-    const before = changes[i - 1].s;
-    if (status === '') return entry(change.t, c.gone);
-    if (before === '') return entry(change.t, fillTemplate(c.relisted, { status }), change.c);
-    if (change.other !== true) return entry(change.t, fillTemplate(c.changed, { status, before }), change.c);
-    const moved = change.c === undefined ? c.callsignDropped : changes[i - 1].c === undefined ? c.callsignGiven : c.otherCallsign;
-    return entry(change.t, fillTemplate(moved, { status }), change.c);
+    const held = isHeld(change);
+    const holder = holderIn(change);
+    if (i === 0) {
+      let first = held ? c.firstListedHeld : c.firstListed;
+      if (change.t === 0) first = heldList ? c.heldOnly : held ? c.earliestHeld : c.earliest;
+      else if (change.t === firstFull) first = held ? c.earliestFullHeld : c.earliestFull;
+      return entry(change.t, fillTemplate(first, { code, status, holder, date: dayInWords(history.tables[0].day) }), change);
+    }
+    const prior = changes[i - 1];
+    if (isGone(change)) return entry(change.t, c.gone);
+    if (isGone(prior)) return entry(change.t, fillTemplate(held ? c.relistedHeld : c.relisted, { status, holder }), change);
+    // What the table just before says, which the line is told against.
+    const before = change.b ?? prior.s;
+    let said = held ? c.changedToHeld : before === '' ? c.changedFromHeld : c.changed;
+    if (change.other === true) said = change.c === undefined ? c.callsignDropped : prior.c === undefined ? c.callsignGiven : !held ? c.otherCallsign : before === '' ? c.otherCallsignHeld : c.otherCallsignAndHolder;
+    return entry(change.t, fillTemplate(said, { status, before, holder, date: dayInWords(history.tables[change.t - 1].day) }), change);
   });
   if (changes[changes.length - 1].t === last) {
     if (last > 0) entries.push({ day: history.tables[last].day, what: c.newest, assertedBy: [], seen: true });
@@ -1601,9 +1628,9 @@ function appendMiss(head, model) {
 
 // The callsign the contest table lists another against, as a sentence with a
 // link to its page.
-/** @param {string} callsign @returns {(string | Node)[]} */
-function listedAgainst(callsign) {
-  return fillTemplateNodes(V1_COPY.callsign.contestDates.against, { callsign: link(`callsign.html?c=${encodeURIComponent(callsign)}`, callsign) });
+/** @param {string} sentence @param {string} callsign @returns {(string | Node)[]} */
+function listedAgainst(sentence, callsign) {
+  return fillTemplateNodes(sentence, { callsign: link(`callsign.html?c=${encodeURIComponent(callsign)}`, callsign) });
 }
 
 // The answer for a contest callsign the table lists, in the same order as a
@@ -1621,7 +1648,7 @@ function appendContestAnswer(head, listing, lookedUp) {
     head.appendChild(box);
   }
   const note = el('p', { class: 'note' }, fillTemplate(c.source, { date: dayInWords(listing.updated) }));
-  if (listing.against !== null) note.append(...listedAgainst(listing.against));
+  if (listing.against !== null) note.append(...listedAgainst(c.against, listing.against));
   note.append(fillTemplate(c.notInFiles, { code }));
   head.appendChild(note);
 }
@@ -2298,6 +2325,9 @@ export function wholeYearsBetween(earlier, later) {
  * @property {boolean} [seen]  the date of a file that lists the callsign, not of anything the files date
  * @property {boolean} [kept]  a record-keeping date: the publisher's system created or changed the record
  * @property {string} [against]  the callsign the contest table lists this one against
+ * @property {boolean} [unstated]  that table gives the callsign and no status
+ * @property {boolean} [heldList]  that table lists only held callsigns, and is dated by the day it was saved
+ * @property {string} [saved]  when the Internet Archive saved the copy this is from, as its addresses write it
  */
 
 // The dates as a line down the page, oldest first: each day once, with what
@@ -2337,8 +2367,13 @@ function datesLine(entries, covered = null) {
     for (const entry of group.events) {
       const item = el('li', { class: entry.disputed === true ? 'dates-event disputed' : entry.seen === true ? 'dates-event seen' : entry.kept === true ? 'dates-event kept' : 'dates-event' });
       const what = el('span', { class: 'what' }, entry.what);
-      if (entry.against !== undefined) what.append(...listedAgainst(entry.against));
+      if (entry.against !== undefined) what.append(...listedAgainst(V1_COPY.callsign.contestDates.against, entry.against));
       item.appendChild(what);
+      if (entry.saved !== undefined && /^\d{14}$/.test(entry.saved)) {
+        const c = V1_COPY.callsign.contestDates;
+        item.append(' ');
+        item.appendChild(link(`https://web.archive.org/web/${entry.saved}/${c.sourceHref}`, c.archivedLink, 'archived'));
+      }
       if (entry.disputed === true) {
         item.append(' ');
         item.appendChild(link(`#${DISAGREEMENT_ANCHOR_ID}`, V1_COPY.callsign.dial.disputeLink, 'dispute-link'));
@@ -2706,9 +2741,13 @@ function mountContestDates(host, model) {
   surface.appendChild(sectionLabel(V1_COPY.callsign.eventTimelineLabel));
   if (entries.length > 0) surface.appendChild(datesLine(entries, { from: entries[0].day, to: entries[entries.length - 1].day }));
   surface.appendChild(el('p', { class: 'note' }, c.note));
+  const heldList = entries.find((entry) => entry.heldList === true);
+  if (heldList !== undefined) surface.appendChild(el('p', { class: 'note' }, fillTemplate(c.heldOnlyNote, { date: dayInWords(heldList.day) })));
+  if (entries.some((entry) => entry.unstated === true)) surface.appendChild(el('p', { class: 'note' }, c.heldNote));
   const source = el('p', { class: 'note' }, c.sourceLead);
   source.appendChild(link(c.sourceHref, c.sourceLink));
   source.append('.');
+  if (entries.some((entry) => entry.saved !== undefined)) source.append(c.archivedNote);
   surface.appendChild(source);
   host.appendChild(surface);
 }

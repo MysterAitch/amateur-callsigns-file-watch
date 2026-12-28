@@ -1,15 +1,19 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
+import { createHash } from 'node:crypto';
 import {
   appendTable,
+  insertCopies,
   parseHistoryCsv,
   parseHistoryMeta,
+  statusMeaning,
   tableAsOf,
   toHistoryCsv,
   toHistoryMetaJson,
   type HistoryRow,
   type SccHistory,
   type TableCopy,
+  type TableRow,
 } from './history.ts';
 import { SCC_CSV_PATH, SCC_META_PATH, historyPathsFor, readCommittedRows } from './fetch-scc.ts';
 import { parseJsonObject } from '../../shared/json-shape.ts';
@@ -90,6 +94,39 @@ describe('history of the special contest callsign table', { tags: ['unit'] }, ()
     expect({ rows: parseHistoryCsv(toHistoryCsv(history.rows), 'x.csv'), tables: parseHistoryMeta(toHistoryMetaJson(history.tables), 'x.json') }).toEqual(history);
   });
 
+  it('History_GivenAnEarlierCopy_IsTheSameAsHadItBeenThereFromTheStart', () => {
+    const may: TableCopy = { ...copy('2021-05-13', '2021-04-20', [['G0A', '', 'Available'], ['G0B', '', 'Withdrawn']]), url: 'https://web.archive.org/web/20210513213748/x', digest: 'ABC' };
+    const held = appendTable(appendTable(EMPTY, JULY), AUGUST);
+    const all = insertCopies(held, [may]);
+    expect(all).toEqual(appendTable(appendTable(appendTable(EMPTY, may), JULY), AUGUST));
+    expect(all.tables[0].digest).toBe('ABC');
+    for (const original of [may, JULY, AUGUST]) expect([...tableAsOf(all, original.fetched).values()]).toEqual(original.rows);
+    // Adding it again changes nothing.
+    expect(insertCopies(all, [may])).toEqual(all);
+  });
+
+  it('History_GivenAnotherCopyOfATableItHolds_ChecksItAndDoesNotAddIt', () => {
+    const held = appendTable(appendTable(EMPTY, JULY), AUGUST);
+    const saved = { ...AUGUST, fetched: '2026-07-25' };
+    expect(insertCopies(held, [saved])).toEqual(held);
+    const other = copy('2026-07-25', '2026-07-20', [['G0A', 'M7TEE', 'Issued'], ['G0B', '', 'Available']]);
+    expect(() => insertCopies(held, [other])).toThrow(/2026-08-01.*2026-07-25.*G0B/);
+    expect(() => insertCopies(held, [{ ...saved, rows: AUGUST.rows.slice(1) }])).toThrow(/number of rows/);
+  });
+
+  it('StatusMeaning_OfEverySpellingMet_IsTheSameWhereTheTableSaysTheSame', () => {
+    const meaning = (status: string, base_callsign = ''): string => statusMeaning({ base_callsign, status });
+    expect(meaning('', 'M7TEE')).toBe('Issued');
+    expect(meaning('Issued', 'M7TEE')).toBe('Issued');
+    expect(meaning('')).toBe('');
+    expect(meaning('Availablel')).toBe('Available');
+    expect(meaning('Withdrawb')).toBe('Withdrawn');
+    expect(meaning('withdrawn')).toBe('Withdrawn');
+    expect(meaning('Withdrawn until 01.01.2016l')).toBe('Withdrawn until 01.01.2016');
+    // A withdrawal with an end is not one without, nor one with another end.
+    expect(new Set(['Withdrawn', 'Withdrawn until 01.01.2016', 'Withdrawn until 01.01.2019'].map((s) => meaning(s))).size).toBe(3);
+  });
+
   it('HistoryFile_WithAnotherShape_IsRefusedByName', () => {
     expect(() => parseHistoryCsv('scc_code,fetched\nG0A,2026-07-17\n', 'x.csv')).toThrow(/x\.csv/);
     expect(() => parseHistoryCsv('fetched,scc_code,base_callsign,status\n2026-07-17,G0A,Issued\n', 'x.csv')).toThrow(/x\.csv/);
@@ -117,5 +154,46 @@ describe('committed history of the special contest callsign table', { tags: ['da
   it('CommittedHistory_AtEveryCopy_HasTheNumberOfRowsRecordedForIt', () => {
     expect(history.tables.length).toBeGreaterThanOrEqual(5);
     for (const table of history.tables) expect(tableAsOf(history, table.fetched).size, table.fetched).toBe(table.rowCount);
+  });
+
+  it('CommittedHistory_FromTheArchive_HasTheCountsTakenFromThePagesByAnotherReader', () => {
+    const at = (updated: string): Map<string, TableRow> => {
+      const table = history.tables.find((t) => t.updated === updated);
+      expect(table?.url, updated).toMatch(/^https:\/\/web\.archive\.org\/web\/\d{14}\/https?:\/\/www\.rsgbcc\.org/);
+      expect(table?.digest, updated).toMatch(/^[A-Z2-7]{32}$/);
+      return tableAsOf(history, table?.fetched ?? '');
+    };
+    // Callsigns held, for which the published table gives no status.
+    const held = (table: Map<string, TableRow>): number => [...table.values()].filter((r) => r.base_callsign !== '' && r.status === '').length;
+    const individuals = (table: Map<string, TableRow>): number => [...table.values()].filter((r) => /^individual$/i.test(r.held_by ?? '')).length;
+    // The list of 2013 has 172 rows, two of them for one callsign.
+    expect([held(at('2013-01-16')), individuals(at('2013-01-16'))]).toEqual([171, 33]);
+    expect([individuals(at('2015-10-20')), individuals(at('2017-07-28'))]).toEqual([79, 118]);
+    expect(held(at('2015-10-20'))).toBe(138);
+    expect(held(at('2017-07-14'))).toBe(177);
+    expect(held(at('2017-07-28'))).toBe(172);
+    expect(held(at('2021-02-18'))).toBe(0);
+    // A hundred withdrawals that were to end on 1 January 2016 did.
+    const before = at('2015-11-16');
+    const freed = [...at('2016-01-01').values()].filter((r) => r.status.startsWith('Available') && before.get(r.scc_code)?.status.startsWith('Withdrawn until 01.01.2016'));
+    expect(freed.length).toBe(100);
+    // And the many withdrawn between October 2024 and March 2025.
+    const october = at('2024-10-01');
+    expect([...at('2025-03-28').values()].filter((r) => statusMeaning(r) === 'Withdrawn' && october.get(r.scc_code)?.status === 'Issued').length).toBe(53);
+  });
+
+  it('CommittedHistory_InEveryRow_HoldsOnlyCodesCallsignsAndKnownStatuses', () => {
+    const odd = history.rows.filter((r) => !/^[GM]\d[A-Z]$/.test(r.scc_code) || !/^[A-Z0-9]*$/.test(r.base_callsign) || !['', 'Issued', 'Available', 'Withdrawn'].includes(statusMeaning(r).replace(/ until \d{2}\.\d{2}\.\d{4}$/, '')));
+    expect(odd.map((r) => `${r.fetched} ${r.scc_code}`)).toEqual([]);
+  });
+
+  it('CommittedHistory_WhereAHolderIsGiven_SaysIndividualOrOneOfTheClubsRead', () => {
+    // Given exactly where a callsign is held and has no status.
+    expect(history.rows.filter((r) => (r.held_by !== undefined) !== (r.base_callsign !== '' && r.status === '')).map((r) => `${r.fetched} ${r.scc_code}`)).toEqual([]);
+    // Every one of these was read by eye and is a club or group, or the word
+    // "Individual". The column's heading allows a person's name, so another
+    // table that adds to them has to be looked at before it is kept.
+    const names = [...new Set(history.rows.flatMap((r) => (r.held_by === undefined ? [] : [r.held_by])))].sort();
+    expect({ names: names.length, digest: createHash('sha256').update(names.join('\n')).digest('hex').slice(0, 16) }).toEqual({ names: 159, digest: 'd9dd7868ef963f21' });
   });
 });
