@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { DatabaseSync } from 'node:sqlite';
-import { fillObservations, openDataEntryCsvNames, openDataEntryCsvPath, historyCoverageFields } from './build-sqlite.ts';
+import { fillDatasetTables, fillObservations, openDataEntryCsvNames, openDataEntryCsvPath, historyCoverageFields } from './build-sqlite.ts';
 import { BUILDER_PROJECTION_DIR_ENV } from '../shared/derived-entries.ts';
 import { type FoiObservationRow } from '../shared/foi-observations.ts';
 
@@ -125,6 +125,37 @@ describe('Download-tier entry CSV enumeration', { tags: ['unit'] }, () => {
     fs.mkdirSync(path.join(archiveDir, '2099-06-01'), { recursive: true });
     fs.writeFileSync(path.join(archiveDir, '2099-06-01', 'raw.csv'), 'Callsign\nM7TEE\n');
     expect(openDataEntryCsvNames('2099-06-01', archiveDir)).toEqual(['raw.csv']);
+  });
+});
+
+describe('Per-dataset download database', { tags: ['unit'] }, () => {
+  const NBSP = String.fromCharCode(0xa0);
+  const register = `Value,Status\r\nG0TQK${NBSP},Reserved\r\nM7TEE,Allocated\r\n`;
+
+  function callsignsFrom(files: Record<string, Buffer>, table: string): unknown[] {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dataset-tables-test-'));
+    const db = new DatabaseSync(':memory:');
+    try {
+      for (const [name, bytes] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), bytes);
+      fillDatasetTables(db, Object.keys(files), file => path.join(dir, file));
+      return db.prepare(`SELECT Value FROM "${table}" ORDER BY rowid`).all().map(row => row.Value);
+    } finally {
+      db.close();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it('DatasetDatabase_WhenAFileStoresANoBreakSpaceAsOneByte_ShowsTheCallsignAsPublished', () => {
+    expect(callsignsFrom({ 'raw.csv': Buffer.from(register, 'latin1') }, 'raw')).toEqual([`G0TQK${NBSP}`, 'M7TEE']);
+  });
+
+  it('DatasetDatabase_WhenAFileIsUtf8WithAByteOrderMark_ShowsTheCallsignAsPublished', () => {
+    expect(callsignsFrom({ 'raw.csv': Buffer.from(`\uFEFF${register}`, 'utf8') }, 'raw')).toEqual([`G0TQK${NBSP}`, 'M7TEE']);
+  });
+
+  it('DatasetDatabase_WhenAFileHoldsAnUnreviewedByte_RefusesToBuildAndNamesTheFile', () => {
+    const damaged = Buffer.concat([Buffer.from('Value,Status\r\nG0TQK', 'latin1'), Buffer.from([0x92]), Buffer.from(',Reserved\r\n', 'latin1')]);
+    expect(() => callsignsFrom({ 'raw.csv': damaged }, 'raw')).toThrow(/raw\.csv.*0x92 at line 2/);
   });
 });
 

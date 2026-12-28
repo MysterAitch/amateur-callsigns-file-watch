@@ -38,6 +38,7 @@ import { buildFoiObservations, renderObservationsCsvBuffer, OBSERVATION_VALUE_CO
 import { time, timeAsync, perfReport } from '../shared/perf.ts';
 import { gzipFileToFile, gzipBufferToFile, gzipManyFilesToFiles, type GzipJob } from '../shared/gzip.ts';
 import { parseCsvCached } from '../shared/parse-cache.ts';
+import { readSourceText } from '../shared/source-text.ts';
 import { applyBuildPragmas } from '../shared/sqlite-build.ts';
 import { cleanedCallsign, parseCallsign, loadReferenceData, normaliseLicenceCategory, componentsFlagsForRows, type ComponentRow } from '../sources/ofcom-amateur/components.ts';
 import { parseJsonObject, isPlainObject } from '../shared/json-shape.ts';
@@ -195,6 +196,26 @@ export function openDataEntryCsvPath(key: string, file: string, archiveDir: stri
   return isDerivedEntryFile(file) ? derivedEntryFile(key, file, archiveDir) : path.join(archiveDir, key, file);
 }
 
+// One table per CSV that has rows, named for its file. The CSVs include the
+// publishers' own files, hence readSourceText.
+export function fillDatasetTables(db: DatabaseSync, csvNames: string[], csvPath: (file: string) => string): number {
+  let tables = 0;
+  for (const file of csvNames) {
+    const records = time('parse:per-dataset-csv', () => parse(readSourceText(csvPath(file)), { columns: true, skip_empty_lines: true, bom: true }) as Record<string, string>[]);
+    if (records.length === 0) continue;
+    const columns = Object.keys(records[0]);
+    const tableName = file.replace(/\.csv$/, '').replace(/[^a-zA-Z0-9]+/g, '_');
+    db.exec(`CREATE TABLE "${tableName}" (${columns.map(c => `"${c}" TEXT`).join(', ')})`);
+    time('sqlite:per-dataset-insert', () => {
+      db.exec('BEGIN');
+      insertBatched(db, `"${tableName}"`, columns.length, records, record => columns.map(c => record[c] ?? ''));
+      db.exec('COMMIT');
+    }, records.length);
+    tables += 1;
+  }
+  return tables;
+}
+
 // Reduces a register-history meta.json's coverage-related fields to the four
 // strings history_datasets stores. meta has already passed the top-level
 // object-shape check (parseJsonObject), but intendedCoverage and
@@ -301,20 +322,7 @@ export async function buildPublishedTiers(dataDir: string, options: { compress?:
     fs.rmSync(buildPath, { force: true });
     const db = new DatabaseSync(buildPath);
     applyBuildPragmas(db);
-    let tables = 0;
-    for (const file of csvNames) {
-      const records = time('parse:per-dataset-csv', () => parse(fs.readFileSync(csvPath(file), 'utf8'), { columns: true, skip_empty_lines: true, bom: true }) as Record<string, string>[]);
-      if (records.length === 0) continue;
-      const columns = Object.keys(records[0]);
-      const tableName = file.replace(/\.csv$/, '').replace(/[^a-zA-Z0-9]+/g, '_');
-      db.exec(`CREATE TABLE "${tableName}" (${columns.map(c => `"${c}" TEXT`).join(', ')})`);
-      time('sqlite:per-dataset-insert', () => {
-        db.exec('BEGIN');
-        insertBatched(db, `"${tableName}"`, columns.length, records, record => columns.map(c => record[c] ?? ''));
-        db.exec('COMMIT');
-      }, records.length);
-      tables += 1;
-    }
+    const tables = fillDatasetTables(db, csvNames, csvPath);
     db.close();
     if (tables > 0) {
       if (compress) {
