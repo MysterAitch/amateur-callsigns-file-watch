@@ -435,6 +435,16 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     expect(answerText()).not.toContain('You looked up');
   });
 
+  it('CallsignPage_ForAListedContestCallsignWithSomethingAcrossASlash_KeepsTheMissAndTheWayToIt', async () => {
+    // The table lists neither text, and what was added is not a second letter.
+    for (const query of ['?c=G0A/P', '?c=F/G0A']) {
+      await openPage(query);
+      expect(answerText(), query).toContain('No record for');
+      expect(answerText(), query).not.toContain('second letter added');
+      expect(document.querySelector('[data-section="fast-answer"] .callout a')?.getAttribute('href'), query).toBe('callsign.html?c=G0A');
+    }
+  });
+
   // The dates of a contest callsign, from copies of the table with known
   // changes: G0A issued then moved, G0B dropped, G0C listed again, and G0D
   // the same throughout.
