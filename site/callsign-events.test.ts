@@ -200,6 +200,50 @@ describe('renderEventStripInto (issue #726)', { tags: ['ui'] }, () => {
     expect(host.textContent).toMatch(/never “was available” or “did not exist”/);
   });
 
+  // The issued date in Ofcom's lists (issue #1089). Ofcom has not said what it
+  // is, so it is neither licensing evidence nor a bookkeeping stamp.
+  const metaWithIssued = (): EventsMeta => {
+    const m = meta();
+    return { ...m, kinds: [...m.kinds, { id: 'licence-version-issued', label: 'issued date for the licence version, as Ofcom’s list gives it', contribution: 'stated-only' }] };
+  };
+  const renderIssued = (e: EventRecord['e']): HTMLElement => {
+    const host = document.createElement('div');
+    renderEventStripInto(host, 'G3ZZZ', { e, f: [] }, metaWithIssued());
+    return host;
+  };
+  const issued: EventRecord['e'][number] = [3, '2024-04-08', [[2, 1]]];
+
+  it('EventStrip_RecordWithAnIssuedDate_ListsItApartFromLicensingAndBookkeeping', () => {
+    const host = renderIssued([[0, '2016-08-01', [[0, 1]], 0], [1, '1977-07-09', [[1, 1]]], issued]);
+    const lists = [...host.querySelectorAll('ol.evt-lines')].map(ol => [ol.getAttribute('aria-label'), ol.querySelectorAll('li').length]);
+    expect(lists).toEqual([
+      ['Dated licensing evidence, oldest first', 1],
+      ['Issued dates of unknown meaning, oldest first', 1],
+      ['Record bookkeeping stamps, oldest first', 1],
+    ]);
+    const stated = host.querySelector('.evt-stated');
+    expect(stated?.textContent).toContain('8 April 2024');
+    expect(stated?.textContent).toContain('Ofcom has not said what this date is');
+  });
+
+  it('EventStrip_RecordWithOnlyAnIssuedDate_SaysNoLicensingEvidenceAndPointsToNoBookkeeping', () => {
+    const host = renderIssued([issued]);
+    expect(host.textContent).toContain('No dated licensing evidence');
+    expect(host.textContent).not.toMatch(/stamps below/);
+    expect(host.querySelector('details.evt-bookkeeping')).toBeNull();
+    expect(host.querySelector('.evt-stated')?.textContent).toContain('8 April 2024');
+  });
+
+  it('EventStrip_RecordWithAnIssuedDateAndBookkeeping_DoesNotCallTheStampsTheOnlyEvidence', () => {
+    const host = renderIssued([[0, '2016-08-01', [[0, 1]], 0], issued]);
+    expect(host.textContent).toContain('No dated licensing evidence');
+    expect(host.textContent).not.toMatch(/stamps below are the only/);
+  });
+
+  it('EventStrip_RecordWithNoIssuedDate_SaysNothingAboutOne', () => {
+    expect(render(stableRecord()).querySelector('.evt-stated')).toBeNull();
+  });
+
   it('EventStrip_MassEpisodeLine_CarriesTheEpisodeAnnotation', () => {
     const host = render(stableRecord());
     expect(host.textContent).toMatch(/mass-update episode 2016-07-23 → 2016-08-12/);

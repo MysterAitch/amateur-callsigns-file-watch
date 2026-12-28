@@ -105,6 +105,7 @@ import { dateTime } from './datetime.js';
  * @typedef {object} StripModel
  * @property {EvidenceLineView[]} licensing
  * @property {EvidenceLineView[]} bookkeeping
+ * @property {EvidenceLineView[]} stated  dates whose meaning the publisher has not said: in neither list above
  * @property {FindingView[]} findings
  * @property {DisagreementView[]} disagreements
  * @property {boolean} bookkeepingOpen  bookkeeping is the only evidence
@@ -144,8 +145,9 @@ export function stripModel(record, meta) {
       episode,
     };
   });
-  const licensing = lines.filter(l => l.contribution !== 'system-presence');
   const bookkeeping = lines.filter(l => l.contribution === 'system-presence');
+  const stated = lines.filter(l => l.contribution === 'stated-only');
+  const licensing = lines.filter(l => l.contribution !== 'system-presence' && l.contribution !== 'stated-only');
 
   /** @type {FindingView[]} */
   const findings = record.f.map(([ruleIdx, statement, caveatIdxs]) => {
@@ -194,6 +196,7 @@ export function stripModel(record, meta) {
   return {
     licensing,
     bookkeeping,
+    stated,
     findings,
     disagreements,
     bookkeepingOpen: licensing.length === 0 && bookkeeping.length > 0,
@@ -333,14 +336,26 @@ export function renderEventStripInto(host, key, record, meta) {
   if (model.licensing.length === 0) {
     const none = el('p', 'obs-mini');
     none.append('No dated licensing evidence (start, cancellation or reservation bound) is held for this record — '
-      + 'non-observation, never “was available” or “did not exist”. The bookkeeping stamps below are the only '
-      + 'dated evidence the corpus carries here.');
+      + 'non-observation, never “was available” or “did not exist”.');
+    if (model.stated.length === 0) none.append(' The bookkeeping stamps below are the only dated evidence the corpus carries here.');
     host.appendChild(none);
   } else {
     const ol = el('ol', 'evt-lines');
     ol.setAttribute('aria-label', 'Dated licensing evidence, oldest first');
     for (const line of model.licensing) ol.appendChild(evidenceLineEl(line));
     host.appendChild(ol);
+  }
+
+  // --- Dates whose meaning the publisher has not said (issue #1089). -------
+  if (model.stated.length > 0) {
+    const section = el('div', 'evt-stated');
+    section.appendChild(el('p', 'obs-mini', 'The files also give an issued date for the licence version. Ofcom has not said what this date is, '
+      + 'so it is listed apart and nothing here is worked out from it.'));
+    const ol = el('ol', 'evt-lines');
+    ol.setAttribute('aria-label', 'Issued dates of unknown meaning, oldest first');
+    for (const line of model.stated) ol.appendChild(evidenceLineEl(line));
+    section.appendChild(ol);
+    host.appendChild(section);
   }
 
   // --- Bookkeeping stamps: folded when licensing evidence carries the story,

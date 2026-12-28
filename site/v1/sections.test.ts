@@ -2056,7 +2056,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
   // the licence, so each can be read against the other. They are off the
   // line until asked for, by one control: a record commonly has more of them
   // than of anything else, and they are not licensing events.
-  const keptModel = (events: { day: string, label: string }[], bookkeeping: { day: string, label: string }[]) => cm({
+  const keptModel = (events: { day: string, label: string }[], bookkeeping: { day: string, label: string, kindId?: string }[]) => cm({
     dial: {
       hasEvents: events.length > 0, hasBookkeeping: bookkeeping.length > 0,
       events: events.map((e) => ({ ...e, kindId: 'licence-issued', state: false, assertedBy: [] })),
@@ -2157,6 +2157,70 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(whens(root)).toEqual(['18 October 2018']);
     expect(days(root).map((d) => d.className)).toEqual(['dates-day']);
     expect(entries(root).map((e) => e.className)).toEqual(['dates-event', 'dates-event kept']);
+  });
+
+  // The issued date in Ofcom's lists (issue #1089). It is off the line with
+  // the record-keeping dates, but is not one of them: Ofcom has not said what
+  // it is, so the control and the note beneath say what it is called and that
+  // it is not to be read as the day the callsign was issued.
+  const ISSUED = { day: '2024-04-08', label: 'the label the data gives', kindId: 'licence-version-issued' };
+  const ISSUED_NAME = 'Issued date for the licence version, as Ofcom’s list gives it';
+  const issuedNote = (root: HTMLElement): string | null => root.querySelector('.dates-issued-note')?.textContent ?? null;
+
+  it('Dates_WhenAnIssuedDateAndRecordKeepingDatesAreHeld_NamesBothInTheControlAndExplainsTheIssuedDateOnlyWhileShown', () => {
+    const root = mountDates(keptModel([{ day: '1977-07-09', label: 'licence issued' }], [{ day: '2025-01-01', label: 'record last modified' }, ISSUED]));
+    expect(root.querySelector('.dates-kept-toggle')?.textContent).toBe('Also show when Ofcom’s system created or changed the record, and the issued date its lists have given since September 2026 (2 dates)');
+    expect(whats(root)).toEqual(['Licence issued']);
+    expect(issuedNote(root)).toBeNull();
+
+    setKept(root, true);
+    expect(whens(root)).toEqual(['9 July 1977', '8 April 2024', '1 January 2025']);
+    expect(whats(root)).toEqual(['Licence issued', ISSUED_NAME, 'record last modified']);
+    expect(issuedNote(root)).toBe('Ofcom has not said what the issued date for the licence version is. Most are in 2024, including for callsigns with much older start dates, so do not read it as the day the callsign was issued.');
+
+    setKept(root, false);
+    expect(issuedNote(root)).toBeNull();
+  });
+
+  it('Dates_WhenAnIssuedDateIsTheOnlyOtherDate_SaysNothingOfRecordKeepingInTheControl', () => {
+    const root = mountDates(keptModel([{ day: '1977-07-09', label: 'licence issued' }], [ISSUED]));
+    expect(root.querySelector('.dates-kept-toggle')?.textContent).toBe('Also show the issued date Ofcom’s lists have given since September 2026 (1 date)');
+  });
+
+  it('Dates_WhenAnIssuedDateAndARecordKeepingDateShareADay_CountsOneDate', () => {
+    const root = mountDates(keptModel([{ day: '1977-07-09', label: 'licence issued' }], [{ day: '2024-04-08', label: 'record last modified' }, ISSUED]));
+    expect(root.querySelector('.dates-kept-toggle')?.textContent).toBe('Also show when Ofcom’s system created or changed the record, and the issued date its lists have given since September 2026 (1 date)');
+  });
+
+  it('Dates_WhenAnIssuedDateIsHeldWithNoLicensingDate_ShowsAndExplainsItAndDoesNotCallItRecordKeeping', () => {
+    for (const others of [[], [{ day: '2025-01-01', label: 'record last modified' }]]) {
+      const root = mountDates(keptModel([], [...others, ISSUED]));
+      expect(root.querySelector('.dates-kept-toggle')).toBeNull();
+      expect(whats(root)).toContain(ISSUED_NAME);
+      expect(issuedNote(root)).toContain('Ofcom has not said');
+      expect(root.querySelector('.dates-kept-only')).toBeNull();
+      expect(root.textContent).not.toContain('are record-keeping ones');
+      expect(root.querySelector('.dates-none-licensing')?.textContent).toBe('The Ofcom files give no licence start, cancellation, or reservation date for this callsign.');
+    }
+  });
+
+  it('CallsignModel_WhenAnIssuedDateIsHeld_KeepsItOutOfTheLicensingDatesAndOutOfRecordKeeping', () => {
+    const strip = stripModel(
+      { e: [[0, '1977-07-09', [[0, 1]]], [1, '2025-01-01', [[0, 1]]], [2, '2024-04-08', [[0, 1]]]], f: [] },
+      {
+        schemaVersion: 1, asAt: '2026-12-24', counts: { datasets: 1, subjects: 1, shards: 1, unkeyableEventClaims: 0 },
+        datasets: [{ lane: 'opendata', key: '2026-12-24', vintage: '2026-12-24', title: 'Ofcom open data, 2026-12-24', href: '#' }],
+        kinds: [
+          { id: 'licence-original-start', label: 'start', contribution: 'licence-start' },
+          { id: 'licence-last-modified', label: 'modified', contribution: 'system-presence' },
+          { id: 'licence-version-issued', label: 'issued', contribution: 'stated-only' },
+        ],
+        rules: [], caveats: [], episodes: [], shards: ['M7'],
+      },
+    );
+    expect(strip.licensing.map((l) => l.kindId)).toEqual(['licence-original-start']);
+    expect(strip.bookkeeping.map((l) => l.kindId)).toEqual(['licence-last-modified']);
+    expect(strip.stated.map((l) => l.kindId)).toEqual(['licence-version-issued']);
   });
 
   it('Dates_WhenNoRecordKeepingDatesAreHeld_OffersNoControlForThem', () => {
