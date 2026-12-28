@@ -184,6 +184,7 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
    takes what room is left; the first names the release and never breaks. */
 .files-list .files-table th:last-child,.files-list .files-table td:last-child{white-space:normal}
 .files-list .files-table td:first-child{white-space:nowrap}
+.files-table .whose-day{display:block;font-size:14px;color:var(--muted)}
 .files-more{margin-top:12px}
 .files-more>summary{cursor:pointer}
 .files-more>table{margin-top:8px}

@@ -534,6 +534,9 @@ copy, and stops if the history does not end where the committed table stands.
 The copies from before June 2026 were saved by the Internet Archive, and
 `fetched` is the day it saved them. Each has the archive's address and digest,
 so a page fetched from there again can be shown to be the one that was read.
+A copy we fetched ourselves has `archived`, the address of a page the archive
+saved with the same table, where one was found and agrees in every row. The site
+offers each copy as a CSV file, with that page as its original.
 `src/sources/rsgb-scc/backfill-history.ts` puts them in from pages saved by
 hand; the pages themselves are not kept here, as they carry the publisher's
 prose. Four things to know when reading them:

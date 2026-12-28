@@ -81,6 +81,7 @@ describe('root discovery files', { tags: ['unit'] }, () => {
     expect(urls).toEqual([
       'https://example.test/mirror/',
       'https://example.test/mirror/files.html',
+      'https://example.test/mirror/contest-callsigns.html',
       'https://example.test/mirror/on-this-day.html',
       'https://example.test/mirror/timeline.html',
       'https://example.test/mirror/how-to-get-the-raw-data.html',

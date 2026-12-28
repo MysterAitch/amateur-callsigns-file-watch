@@ -389,6 +389,17 @@ describe('cicd.yaml structure', { tags: ['unit'] }, () => {
     expect(stamp, 'the files page is stamped after the site has been uploaded').toBeLessThan(upload);
   });
 
+  it('ContestTablesPage_IsStampedAfterThePagesExist_AndBeforeTheSiteIsScannedAndUploaded', () => {
+    // Without this step the page ships as a placeholder and none of the CSV
+    // files other pages lead readers to exists.
+    const block = jobBlock(workflow(), 'build-site-databases');
+    const [pages, stamp, scan, upload] = ['cp site/v1/*.html site/v1/*.js site/v1/*.css _site/', 'node src/ci/build-v1-contest-tables.ts _site', 'src/ci/scan-built-site.ts', 'actions/upload-pages-artifact@'].map((step) => block.indexOf(step));
+    expect(pages).toBeGreaterThan(-1);
+    expect(stamp, 'the contest tables step is missing or runs before the v1 pages reach the root').toBeGreaterThan(pages);
+    expect(scan, 'the page is written after the built site has been scanned').toBeGreaterThan(stamp);
+    expect(upload, 'the page is written after the site has been uploaded').toBeGreaterThan(stamp);
+  });
+
   it('ReleasePages_AreWrittenFromTheDatasetListAndTheArchive_BeforeAnythingThatReadsEveryPage', () => {
     // file.html is a template: without this step the files page links to fifty
     // pages that do not exist, and the template ships as a page. It reads the

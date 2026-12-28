@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Contest callsign tables · Files · UK amateur radio callsigns</title>
+<meta name="description" content="Every copy held here of the RSGB Contest Committee's table of special contest callsigns, each as a CSV file with a link to the archived page.">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="shell.css">
+<script type="module" src="contest-tables.js"></script>
+</head>
+<!-- The header, nav and footer read with no script; contest-tables.js only
+     re-mounts them. What stands between the v1-contest-tables-static markers is
+     written at deploy by src/ci/build-v1-contest-tables.ts, which also writes
+     the CSV files it links to. -->
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<div id="sitebar">
+  <header class="sitebar">
+    <div class="wrap">
+      <nav class="journeys" aria-label="Journeys">
+        <a class="brand" href="index.html">UK amateur radio callsigns</a>
+        <a href="files.html" aria-current="page">Files</a>
+        <a href="on-this-day.html">On this day</a>
+        <a href="timeline.html">Timeline</a>
+        <a href="how-to-get-the-raw-data.html">Get the raw data</a>
+        <a href="glossary.html">Glossary</a>
+        <a href="anatomy.html">Anatomy</a>
+      </nav>
+      <form class="bar-lookup" role="search" aria-label="Look up a callsign" action="callsign.html" method="get"><label for="csq-bar">Callsign</label><input id="csq-bar" name="c" type="text" autocomplete="off" spellcheck="false"><button type="submit">Look up</button></form>
+      <span class="chip asof" title="The record’s currency, stamped into this page at build time: the newest publication held is dated 23 June 2026, and 65 publications are held in total.">Record as of 23 June 2026 · <b>65</b> publications held</span>
+    </div>
+  </header>
+</div>
+
+<main id="main" tabindex="-1" data-page="contest-tables">
+  <div class="wrap">
+<!-- v1-contest-tables-static -->
+<header class="head">
+  <h1>Contest callsign tables</h1>
+</header>
+<p class="note">This page is filled in when the site is built.</p>
+<!-- /v1-contest-tables-static -->
+  </div>
+</main>
+
+<div id="sitefooter">
+  <footer class="sitefoot">
+    <div class="wrap">
+      <p class="foot-prov">An independent archive. Not run by Ofcom, and not endorsed by it. Values are shown as published and have not been checked.</p>
+    </div>
+  </footer>
+</div>
+
+</body>
+</html>

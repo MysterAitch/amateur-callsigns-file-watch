@@ -111,6 +111,35 @@ export const V1_COPY = {
     usingLabel: 'Using the files',
     howToGet: 'How to get the files',
     independent: 'An independent archive. Not run by Ofcom.',
+    contestLabel: 'Contest callsigns',
+    contest: 'The RSGB Contest Committee’s table of special contest callsigns, as it stood on different dates. ',
+    contestLink: 'See the contest callsign tables',
+  },
+  // The page of every held copy of the contest callsign table.
+  contestTablesPage: {
+    title: 'Contest callsign tables',
+    crumb: 'Contest callsigns',
+    count: '{count} copies of the table, from {first} to {last}.',
+    all: 'Get every table in one file (CSV, {size})',
+    updated: 'Table updated',
+    originalColumn: 'Original',
+    fileColumn: 'Our reading',
+    original: 'Archived copy',
+    noOriginal: 'None found',
+    csv: 'CSV',
+    // What a screen reader calls a link whose label is the same on every row.
+    named: '{label}, table of {date}',
+    // Beneath the date, where it is not the table's own.
+    fetchedDay: 'the day we fetched it',
+    sourceLabel: 'Where these come from',
+    sourceLead: 'The RSGB Contest Committee publishes ',
+    sourceLink: 'a table of special contest callsigns',
+    sourceRest: ' and replaces it from time to time. We began keeping copies in July 2026. The older ones were saved by the Internet Archive.',
+    readingLabel: 'Reading the files',
+    heldOnlyDay: 'the day it was saved',
+    reading: 'Each CSV has the contest callsign, the licensee or club callsign beside it, and the status, spelt as the table spells them. Up to 2017, where a callsign is held, the tables say “Individual” or name the club or group instead of a status. That is in the last column, and the status is blank.',
+    heldOnlyLabel: 'The list of January 2013',
+    heldOnly: 'The oldest copy lists only the callsigns that were held, and does not say when it was updated. A callsign missing from it may have been available or withdrawn. It has a regional letter in brackets after some callsigns, as in “G0B (M)”, which our CSV leaves out.',
   },
   filePage: {
     title: '{heading} · Files · UK amateur radio callsigns',
@@ -334,6 +363,7 @@ export const V1_COPY = {
       heldNote: 'Up to 2017 the tables we hold never say “Issued”. Where a callsign is held they say “Individual”, or name the club or group. We do not list a move from that to “Issued” as a change.',
       archivedLink: 'Archived copy',
       archivedNote: ' Each archived copy was saved by the Internet Archive.',
+      tablesLink: 'See and download every table we hold',
       gone: 'No longer listed.',
       // Alone where a change is dated to the same table, which has said it.
       newest: 'Newest table we hold.',
