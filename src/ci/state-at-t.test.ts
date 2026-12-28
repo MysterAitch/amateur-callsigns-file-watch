@@ -58,8 +58,31 @@ function rulesOf(answer: ReturnType<typeof deriveStateAtT>): string[] {
 describe('state contributions are total over the S1 vocabulary', { tags: ['unit'] }, () => {
   it('EveryAuthoredEventKind_HasAnAuthoredStateContribution_SoNoKindEscapesTheStateReading', () => {
     for (const kind of EVENT_DATE_KINDS) {
-      expect(['licence-start', 'licence-end', 'reservation-end', 'system-presence']).toContain(contributionOf(kind));
+      expect(['licence-start', 'licence-end', 'reservation-end', 'system-presence', 'stated-only']).toContain(contributionOf(kind));
     }
+  });
+
+  it('LicenceVersionIssuedDate_WhichOfcomHasNotExplained_SupportsNoFindingAboutACallsign', () => {
+    // Issue #1089. The same callsign with and without the date, on both sides
+    // of the day asked about and earlier than every start.
+    expect(contributionOf('licence-version-issued')).toBe('stated-only');
+    const without = [
+      row('licence-version-original-start', '2018-10-18'),
+      row('licence-version-last-modified', '2025-10-11'),
+    ];
+    const issued = ['1999-01-01', '2024-03-05', '2026-01-01'].map(day => row('licence-version-issued', day));
+    for (const t of ['2000-01-01', '2024-06-01', '2026-06-01']) {
+      const query = { subject: 'M7TEE', t };
+      const before = deriveStateAtT(without, query, { episodes: [] });
+      const after = deriveStateAtT([...without, ...issued], query, { episodes: [] });
+      expect(after.findings).toEqual(before.findings);
+      expect(after.disagreements).toEqual(before.disagreements);
+    }
+  });
+
+  it('LicenceVersionIssuedDate_WhenItIsTheOnlyDateHeld_IsNoEvidenceOfALicence', () => {
+    const answer = deriveStateAtT([row('licence-version-issued', '2024-03-05')], { subject: 'M7TEE', t: '2026-06-01' }, { episodes: [] });
+    expect(rulesOf(answer)).toEqual(['no-licensing-evidence-on-or-before-t']);
   });
 
   it('ContributionRegistry_WhenAskedForAnUnknownKind_FailsLoudRatherThanGuessing', () => {

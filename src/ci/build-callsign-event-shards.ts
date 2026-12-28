@@ -107,6 +107,7 @@ export const KIND_LABELS: ReadonlyMap<string, string> = new Map([
   ['licence-created', 'licence record created (publisher bookkeeping)'],
   ['licence-last-modified', 'licence record last modified (publisher bookkeeping)'],
   ['licence-original-start', 'licence original start — the earliest surviving in the asserting vintage'],
+  ['licence-version-issued', 'issued date for the licence version, as Ofcom’s list gives it'],
 ]);
 
 // Short reader-facing labels for the engine's caveat vocabulary — total over

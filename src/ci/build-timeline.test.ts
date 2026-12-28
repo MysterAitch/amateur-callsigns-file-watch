@@ -108,6 +108,18 @@ describe('timeline aggregation (issue #726)', { tags: ['unit'] }, () => {
     expect(LICENSING_KINDS).not.toContain('licence-created');
   });
 
+  it('Timeline_WithLicenceVersionIssuedDatesAdded_IsTheSameTimeline', () => {
+    // Issue #1089: every callsign gains one in 2024, and one before any other
+    // date held, which would move the first year if it were counted.
+    const plain = fixtureProjection();
+    const rows = new Map([...plain.rows].map(([subject, held]) => [subject, [
+      ...held,
+      { ...held[0], kind: 'licence-version-issued', day: '1899-01-01' },
+      { ...held[0], kind: 'licence-version-issued', day: '2024-03-05' },
+    ]]));
+    expect(computeTimeline({ ...plain, rows })).toEqual(computeTimeline(plain));
+  });
+
   it('Timeline_HistogramPerKind_CountsDatedEventsInEachYear', () => {
     const timeline = computeTimeline(fixtureProjection());
     const starts = timeline.histograms['licence-version-original-start'];

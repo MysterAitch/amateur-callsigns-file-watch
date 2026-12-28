@@ -127,6 +127,11 @@ export const EVENT_DATE_RULE = 'event-date-extraction';
 //    version history at all. The #565 pre-1977 unreliability caveat applies to
 //    this field family too. An authored equivalence bridge across the scopes
 //    is deliberately NOT baked here.
+//  - 'licence-version-issued': the date in the 2026 lists'
+//    'Licence_Version.Licence_Issued_Date__c' column (issue #1089). Ofcom has
+//    not said what it is; what was seen of it is H15 in the hypothesis
+//    register. NOT 'licence-issued', which holds the 2019 disclosures' dates:
+//    of 84,892 callsigns dated in both, the two agree for one.
 export const EVENT_DATE_KINDS: readonly string[] = [
   'record-created',
   'record-last-modified',
@@ -138,6 +143,7 @@ export const EVENT_DATE_KINDS: readonly string[] = [
   'licence-created',
   'licence-last-modified',
   'licence-original-start',
+  'licence-version-issued',
 ];
 
 const KIND_SET: ReadonlySet<string> = new Set(EVENT_DATE_KINDS);

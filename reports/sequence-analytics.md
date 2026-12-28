@@ -26,7 +26,7 @@ Roles (each used only with this meaning):
 
 - **issued** — a firm stated licence issue date (the 2019 disclosures’ `Licence Issued Dat` column) — the closest the corpus holds to a true allocation date
 - **earliest-surviving-start** — an original-start date that is only [the earliest start SURVIVING](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-earliest-surviving) in the asserting vintage, [pre-1977 attested-unreliable](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-pre1977) — a ceiling on how early the allocation was, moved by a reissue or a dropped version row
-- **non-allocation** — bookkeeping (created / last-modified), a cancellation, or a reservation window bound — none dates an allocation, so it feeds no sequence figure
+- **non-allocation** — bookkeeping (created / last-modified), a cancellation, a reservation window bound, or a licence version’s issued date — none dates an allocation, so it feeds no sequence figure
 
 | event kind | allocation role |
 |---|---|
@@ -40,6 +40,7 @@ Roles (each used only with this meaning):
 | `licence-created` | non-allocation |
 | `licence-last-modified` | non-allocation |
 | `licence-original-start` | earliest-surviving-start |
+| `licence-version-issued` | non-allocation |
 
 ## Coverage honesty
 
