@@ -407,14 +407,18 @@ function contestDatesFor(parts, manifest) {
   const changes = Object.hasOwn(history.changes, code) ? history.changes[code] : listedAs === undefined ? [] : [{ t: firstFull, s: listedAs }];
   if (changes.length === 0) return null;
   const last = history.tables.length - 1;
-  /** @param {number} t @param {string} what @param {{ s: string, c?: string }} [change] @returns {DatedEntry} */
+  /** @param {number} t @param {string} what @param {{ s: string, c?: string, h?: string }} [change] @returns {DatedEntry} */
   const entry = (t, what, change) => {
     const { day, fetched, saved, heldOnly } = history.tables[t];
     /** @type {DatedEntry} */
     const said = { day, what: fetched === true ? `${what}${c.fetchedDay}` : what, assertedBy: [], seen: true };
     if (heldOnly === true) said.heldList = true;
     if (change?.c !== undefined) said.against = change.c;
-    if (change !== undefined && isHeld(change)) said.unstated = true;
+    if (change !== undefined && isHeld(change)) {
+      said.unstated = true;
+      said.pill = c.held;
+      said.what = `${fillTemplate(c.heldBy, { holder: holderIn(change) })}${said.what}`;
+    } else if (change !== undefined && change.s !== '') said.pill = change.s;
     if (saved !== undefined) said.saved = saved;
     return said;
   };
@@ -426,27 +430,24 @@ function contestDatesFor(parts, manifest) {
   /** @param {{ h?: string }} change */
   const holderIn = ({ h = '' }) => (/^individual$/i.test(h) ? c.individual : fillTemplate(c.club, { club: h }));
   const entries = changes.map((change, i) => {
-    const status = change.s;
-    const held = isHeld(change);
-    const holder = holderIn(change);
     if (i === 0) {
-      let first = held ? c.firstListedHeld : c.firstListed;
-      if (change.t === 0) first = heldList ? c.heldOnly : held ? c.earliestHeld : c.earliest;
-      else if (change.t === firstFull) first = held ? c.earliestFullHeld : c.earliestFull;
-      return entry(change.t, fillTemplate(first, { code, status, holder, date: dayInWords(history.tables[0].day) }), change);
+      let first = c.firstListed;
+      if (change.t === 0) first = heldList ? c.heldOnly : c.earliest;
+      else if (change.t === firstFull) first = c.earliestFull;
+      return entry(change.t, fillTemplate(first, { code, date: dayInWords(history.tables[0].day) }), change);
     }
     const prior = changes[i - 1];
     if (isGone(change)) return entry(change.t, c.gone);
-    if (isGone(prior)) return entry(change.t, fillTemplate(held ? c.relistedHeld : c.relisted, { status, holder }), change);
+    if (isGone(prior)) return entry(change.t, c.relisted, change);
     // What the table just before says, which the line is told against.
     const before = change.b ?? prior.s;
-    let said = held ? c.changedToHeld : before === '' ? c.changedFromHeld : c.changed;
-    if (change.other === true) said = change.c === undefined ? c.callsignDropped : prior.c === undefined ? c.callsignGiven : !held ? c.otherCallsign : before === '' ? c.otherCallsignHeld : c.otherCallsignAndHolder;
-    return entry(change.t, fillTemplate(said, { status, before, holder, date: dayInWords(history.tables[change.t - 1].day) }), change);
+    let said = before === '' ? c.changedFromHeld : c.changed;
+    if (change.other === true) said = change.c === undefined ? c.callsignDropped : prior.c === undefined ? c.callsignGiven : !isHeld(change) || before === '' ? c.otherCallsign : c.otherCallsignAndHolder;
+    return entry(change.t, fillTemplate(said, { before, date: dayInWords(history.tables[change.t - 1].day) }), change);
   });
   if (changes[changes.length - 1].t === last) {
     if (last > 0) entries.push({ day: history.tables[last].day, what: c.newest, assertedBy: [], seen: true });
-  } else entries.push(entry(last, listedAs === undefined ? fillTemplate(c.newestDoesNot, { code }) : fillTemplate(c.newestLists, { code, status: listedAs })));
+  } else entries.push(listedAs === undefined ? entry(last, fillTemplate(c.newestDoesNot, { code })) : entry(last, c.newest, { s: listedAs }));
   return entries;
 }
 
@@ -1590,7 +1591,7 @@ function appendMiss(head, model) {
     return;
   }
   // A callsign the page can pick out of slashed text (F/M7TEE): "About this
-  // form" says why, and the way to it is offered here.
+  // callsign format" says why, and the way to it is offered here.
   const picked = (model.formNotes ?? []).find((note) => note.base !== undefined)?.base;
   if (picked !== undefined) callout.appendChild(wayOnward(picked));
   const split = operatingSuffixOf(model.cleaned);
@@ -1609,7 +1610,7 @@ function appendMiss(head, model) {
 // link to its page.
 /** @param {string} sentence @param {string} callsign @returns {(string | Node)[]} */
 function listedAgainst(sentence, callsign) {
-  return fillTemplateNodes(sentence, { callsign: link(`callsign.html?c=${encodeURIComponent(callsign)}`, callsign) });
+  return fillTemplateNodes(sentence, { callsign: link(`callsign.html?c=${encodeURIComponent(callsign)}`, callsign, 'cs') });
 }
 
 // The answer for a contest callsign the table lists, in the same order as a
@@ -1638,7 +1639,9 @@ function appendContestAnswer(head, listing, lookedUp) {
 /** @param {string} base @returns {HTMLElement} */
 function wayOnward(base) {
   const p = el('p', { class: 'callout-action' });
-  p.appendChild(link(`callsign.html?c=${encodeURIComponent(base)}`, fillTemplate(V1_COPY.callsign.lookup.operatingSuffixTry, { base: boundedQuery(base).text })));
+  const a = link(`callsign.html?c=${encodeURIComponent(base)}`, '');
+  a.append(...fillTemplateNodes(V1_COPY.callsign.lookup.operatingSuffixTry, { base: el('span', { class: 'cs' }, boundedQuery(base).text) }));
+  p.appendChild(a);
   return p;
 }
 
@@ -2303,6 +2306,7 @@ export function wholeYearsBetween(earlier, later) {
  * @property {boolean} [disputed]  the held files disagree about this date
  * @property {boolean} [seen]  the date of a file that lists the callsign, not of anything the files date
  * @property {boolean} [kept]  a record-keeping date: the publisher's system created or changed the record
+ * @property {string} [pill]  the status the contest table gives, or our word where it names a holder instead
  * @property {string} [against]  the callsign the contest table lists this one against
  * @property {boolean} [unstated]  that table gives the callsign and no status
  * @property {boolean} [heldList]  that table lists only held callsigns, and is dated by the day it was saved
@@ -2345,6 +2349,7 @@ function datesLine(entries, covered = null) {
     const list = el('ul', { class: 'dates-events' });
     for (const entry of group.events) {
       const item = el('li', { class: entry.disputed === true ? 'dates-event disputed' : entry.seen === true ? 'dates-event seen' : entry.kept === true ? 'dates-event kept' : 'dates-event' });
+      if (entry.pill !== undefined) item.append(el('span', { class: 'status-pill' }, entry.pill), ' ');
       const what = el('span', { class: 'what' }, entry.what);
       if (entry.against !== undefined) what.append(...listedAgainst(V1_COPY.callsign.contestDates.against, entry.against));
       item.appendChild(what);

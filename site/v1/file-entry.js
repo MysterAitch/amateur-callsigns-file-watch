@@ -132,7 +132,8 @@ export function renderEntry(callsign, entries, statuses) {
   }
   section.appendChild(el('p', { class: 'note file-entry-reading' }, copy.entryReading));
   const back = el('p', { class: 'file-entry-back' });
-  const a = el('a', null, fill(copy.entryBack, { callsign }));
+  const [before, after] = copy.entryBack.split('{callsign}');
+  const a = el('a', null, before, el('span', { class: 'cs' }, callsign), after);
   a.setAttribute('href', neutraliseDisallowedScheme(`callsign.html?c=${encodeURIComponent(callsign)}`));
   back.appendChild(a);
   section.appendChild(back);

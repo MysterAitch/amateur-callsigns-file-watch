@@ -395,6 +395,10 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .dates-day.seen-only>.when{font-weight:400}
 .dates-event.seen .what{color:var(--muted)}
 .dates-event .archived{white-space:nowrap}
+/* A status the entry opens with, on a line of its own above the words. Round,
+   outlined, and unfilled, where a callsign (.cs) is square and filled, so the
+   two are not taken for the same kind of thing. */
+.status-pill{display:table;max-width:100%;box-sizing:border-box;margin:0 0 4px;padding:1px 12px;border:1px solid var(--ink);border-radius:999px;font-size:14px;font-weight:600;line-height:1.5;color:var(--ink);overflow-wrap:anywhere}
 .dates-events{list-style:none;margin:0;padding:0}
 .dates-event{padding:0 0 6px}
 .dates-event:last-child{padding-bottom:0}
@@ -882,6 +886,12 @@ details.fold .b p:last-child{margin-bottom:0}
 .good-to-know ul{margin:.3rem 0;padding-left:1.1rem}
 .good-to-know li{margin:.15rem 0}
 .surface > .good-to-know{max-width:44rem}
+/* What format a callsign has: set as an aside of the same kind. It keeps a
+   heading, as the words where a diagram would be point to it by name. */
+.cs-form{max-width:44rem;margin-top:24px;padding-left:.8rem;border-left:2px solid var(--line);color:var(--ink-2);font-size:14px;overflow-wrap:anywhere}
+.cs-form>.lbl{margin:0;font-size:14px}
+.cs-form .noted-list{margin-top:0}
+.cs-form .noted-item{padding:4px 0 0;border-top:0}
 .cue-tail{white-space:nowrap}
 .cue-tail .pop{white-space:normal}
 .anat-notes{list-style:none;margin:.7rem 0 0;padding:0;max-width:44rem;font-size:14px}

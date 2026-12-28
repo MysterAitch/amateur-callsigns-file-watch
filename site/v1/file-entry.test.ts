@@ -117,6 +117,7 @@ describe('the callsign a release page was reached from', { tags: ['ui'] }, () =>
     // And the way back to everything held for the callsign.
     expect(main.querySelector('.file-entry-back a')?.getAttribute('href')).toBe('callsign.html?c=M7TEE');
     expect(text(main, '.file-entry-back a')).toBe('Everything held for M7TEE');
+    expect(text(main, '.file-entry-back a .cs')).toBe('M7TEE');
     // It sits under the page's summary, above the files to get.
     expect(main.querySelector('.file-summary + .file-entry')).not.toBeNull();
   });
