@@ -448,12 +448,17 @@ export const V1_COPY = {
       specialEvent: 'Callsigns beginning GB are a kind of their own, special-event stations among them, and not the letter, digit, and suffix shape drawn on this site.',
       specialLink: 'Special-event and temporary callsigns',
       contestShape: 'A single-letter suffix is the shape of a special contest callsign.',
+      // Where the page is about more than the callsign, or its answer is not
+      // the table's: named, as "suffix" could be taken for a /P after it.
+      contestShapeOf: '{base} has a single-letter suffix, the shape of a special contest callsign.',
+      contestListed: ' The RSGB Contest Committee’s table of those lists {code}.',
       contestUnlisted: 'The RSGB Contest Committee’s table of special contest callsigns, updated {date}, does not list {code}.',
       // The answer above says no publication holds a record; this keeps a
       // reader from taking the table for one of those publications.
       contestTable: 'A single-letter suffix is the shape of those callsigns. We keep that table for reference; it is not one of the files searched above.',
       partsLink: 'The parts of a callsign',
       temporaryLetter: 'Letters outside our table have been used in this place for a time, to mark an occasion.',
+      temporaryLetterOf: 'The {letter} in {base} is not in our table of regional letters. Letters outside that table have been used in that place for a time, to mark an occasion.',
       slashed: '{base} is the callsign here. What is written before or after a slash is added when operating, and is not part of the callsign in the files.',
       // What the table says and no more: who its series are allocated to,
       // the holder named as the table spells it. It is not a statement about

@@ -860,10 +860,10 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
       await openPage(query);
       return requested.some((p) => p.endsWith('/itu-series.json'));
     };
-    for (const query of ['?c=M7TEE', '?c=G3ZZ', '?c=GB3ZZ', '?c=G0A', '?c=M7TEE/P', '?c=G3ZZ/EA8', '?c=M/F1ABC', '?c=M/G3ZZ', '?c=MW/G3ZZ', '?c=A/B']) expect(await asked(query), query).toBe(false);
-    for (const query of ['?c=F/M7TEE', '?c=Q/M7TEE']) expect(await asked(query), query).toBe(true);
-    // And for a held visitor's callsign, whose home callsign it places.
-    expect(await asked('?c=M/9A2PIZ')).toBe(true);
+    for (const query of ['?c=M7TEE', '?c=G3ZZ', '?c=GB3ZZ', '?c=G0A', '?c=M7TEE/P', '?c=G3ZZ/EA8', '?c=M/1ABC', '?c=A/B']) expect(await asked(query), query).toBe(false);
+    for (const query of ['?c=F/M7TEE', '?c=Q/M7TEE', '?c=F/M7TEE/P']) expect(await asked(query), query).toBe(true);
+    // And for a visitor's callsign, whose home callsign it places, held or not.
+    for (const query of ['?c=M/9A2PIZ', '?c=M/F1ABC']) expect(await asked(query), query).toBe(true);
   });
 
   it('CallsignPage_WhenTheInternationalTableCannotBeFetched_StillNamesTheCallsignAndSaysNothingOfAHolder', async () => {
@@ -878,11 +878,82 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     expect(onward()).toEqual(['Look up M7TEE instead -> callsign.html?c=M7TEE']);
   });
 
-  it('CallsignPage_ForACallsignTypedWithAnOperatingSuffix_KeepsTheOneHintItAlreadyHadAndSaysItOnce', async () => {
-    for (const query of ['?c=M7TEE/P', '?c=F/M7TEE/P']) {
-      await openPage(query);
-      expect(answerText(), query).toContain('ends in what looks like an operating suffix (/P)');
-      expect(form(), query).toBeNull();
+  it('CallsignPage_ForACallsignTypedWithAnOperatingSuffix_SaysItOnceAndSaysNothingOfAFormThereIsNothingToSayOf', async () => {
+    await openPage('?c=M7TEE/P');
+    expect(answerText().split('ends in what looks like an operating suffix (/P)')).toHaveLength(2);
+    expect(form()).toBeNull();
+    await openPage('?c=M7TEE/P/P');
+    expect(answerText().split('ends in what looks like an operating suffix')).toHaveLength(2);
+  });
+
+  // Typed text can be several things at once. Each piece is said to be what it
+  // is, whatever else is typed around it: the pieces used to be alternatives,
+  // so an added /P hid that a callsign has the form of a contest one.
+  it('CallsignPage_ForTextWithSeveralThingsToSayOfIt_SaysEveryOne', async () => {
+    const SLASHED = (base: string) => `${base} is the callsign here.`;
+    const FRANCE = 'every series beginning F is allocated to France.';
+    const CONTEST = (base: string, code: string) => `${base} has a single-letter suffix, the shape of a special contest callsign. The RSGB Contest Committee’s table of those lists ${code}.`;
+    const GB = 'Callsigns beginning GB are a kind of their own';
+    const LETTER_Q = 'The Q in GQ3ZZ is not in our table of regional letters.';
+    const VISITOR = (home: string) => `This has the form of a visitor’s callsign: a UK prefix, a slash, and then a home callsign, here ${home}.`;
+    const OPERATING = (text: string) => `${text} ends in what looks like an operating suffix`;
+    const CORONATION = (text: string) => `${text} ends in /23C. The RSGB records`;
+    const LETTER_R = LEAD('R');
+    // Two sentences in brackets are both in the one note.
+    const cases: { typed: string, form: (string | string[])[], asides: string[], onward: string[] }[] = [
+      { typed: 'G0A/P', form: [CONTEST('G0A', 'G0A')], asides: [OPERATING('G0A/P')], onward: ['G0A'] },
+      { typed: 'GW0A/P', form: [CONTEST('GW0A', 'G0A')], asides: [OPERATING('GW0A/P')], onward: ['GW0A'] },
+      { typed: 'G0A/23C', form: [CONTEST('G0A', 'G0A')], asides: [CORONATION('G0A/23C')], onward: ['G0A'] },
+      { typed: 'F/G0A', form: [[SLASHED('G0A'), FRANCE], CONTEST('G0A', 'G0A')], asides: [], onward: ['G0A'] },
+      { typed: 'F/G0A/P', form: [[SLASHED('G0A'), FRANCE], CONTEST('G0A', 'G0A')], asides: [OPERATING('F/G0A/P')], onward: ['G0A'] },
+      { typed: 'GB3ZZ/P', form: [GB], asides: [OPERATING('GB3ZZ/P')], onward: ['GB3ZZ'] },
+      { typed: 'F/GB3ZZ', form: [[SLASHED('GB3ZZ'), FRANCE], GB], asides: [], onward: ['GB3ZZ'] },
+      { typed: 'GR3ZZ/P', form: [], asides: [LETTER_R, OPERATING('GR3ZZ/P')], onward: ['GR3ZZ'] },
+      { typed: 'F/GR3ZZ', form: [[SLASHED('GR3ZZ'), FRANCE]], asides: [LETTER_R], onward: ['GR3ZZ'] },
+      { typed: 'GQ3ZZ/P', form: [LETTER_Q], asides: [OPERATING('GQ3ZZ/P')], onward: ['GQ3ZZ'] },
+      { typed: 'F/M7TEE/P', form: [[SLASHED('M7TEE'), FRANCE]], asides: [OPERATING('F/M7TEE/P')], onward: ['M7TEE'] },
+      { typed: 'F/M7TEE/23C', form: [[SLASHED('M7TEE'), FRANCE]], asides: [CORONATION('F/M7TEE/23C')], onward: ['M7TEE'] },
+      { typed: 'M7TEE/23C/P', form: [], asides: [CORONATION('M7TEE/23C'), OPERATING('M7TEE/23C/P')], onward: ['M7TEE'] },
+      { typed: 'M/F1ABC', form: [[VISITOR('F1ABC'), FRANCE]], asides: [], onward: [] },
+      { typed: 'MW/F1ABC', form: [[VISITOR('F1ABC'), FRANCE]], asides: [], onward: [] },
+      { typed: 'M/F1ABC/P', form: [[VISITOR('F1ABC'), FRANCE]], asides: [OPERATING('M/F1ABC/P')], onward: ['M/F1ABC'] },
+      // The home callsign may be one the files list by itself.
+      { typed: 'M/G3ZZ', form: [VISITOR('G3ZZ')], asides: [], onward: ['G3ZZ'] },
+      { typed: 'MW/G0A', form: [VISITOR('G0A'), CONTEST('G0A', 'G0A')], asides: [], onward: ['G0A'] },
+      // Two callsigns: nothing says which is meant, so both are offered.
+      { typed: 'M7TEE/G0A', form: [CONTEST('G0A', 'G0A')], asides: [], onward: ['M7TEE', 'G0A'] },
+    ];
+    for (const { typed, form: forms, asides: said, onward: ways } of cases) {
+      await openPage(`?c=${typed}`);
+      const items = formItems().map((item) => item.text);
+      expect(items, typed).toHaveLength(forms.length);
+      forms.forEach((expected, i) => { for (const part of [expected].flat()) expect(items[i], typed).toContain(part); });
+      const aside = [...document.querySelectorAll('[data-section="fast-answer"] aside.good-to-know')].map((a) => a.textContent ?? '');
+      expect(aside, typed).toHaveLength(said.length);
+      said.forEach((expected, i) => { expect(aside[i], typed).toContain(expected); });
+      expect(onward(), typed).toEqual(ways.map((way) => `Look up ${way} instead -> callsign.html?c=${encodeURIComponent(way)}`));
+    }
+  });
+
+  it('CallsignPage_ForAHeldRecordOfAKindTheTextShows_SaysWhatKindItIsAsAMissDoes', async () => {
+    const shards = DATA as Record<string, { callsigns: Record<string, unknown> }>;
+    const irregular = shards['callsign/data/irregular.json'].callsigns;
+    const gr3 = shards['callsign/data/GR3.json'].callsigns;
+    // A special event callsign, and one with the form of a contest callsign.
+    irregular.GB90ZZ = { h: '.O', l: { d: 1, s: ['O'] } };
+    gr3.GR3A = { h: 'O.', l: { d: 0, s: ['O'] }, a: { pre: 'G3', rsl: 'R', sfx: 'A', ph: 'G#3A' }, f: ['suffix-length-abnormal'] };
+    try {
+      await openPage('?c=GB90ZZ');
+      expect(answerText()).not.toContain('No record');
+      expect(formItems().map((item) => item.text)).toEqual([expect.stringMatching(/^Callsigns beginning GB are a kind of their own/)]);
+      await openPage('?c=GR3A');
+      expect(answerText()).not.toContain('No record');
+      expect(formItems()).toEqual([{ text: 'A single-letter suffix is the shape of those callsigns. We keep that table for reference; it is not one of the files searched above.', links: ['The parts of a callsign -> anatomy.html#parts'] }]);
+      // One letter is what that form has, so its length is not also noted.
+      expect(partNotes().join(' ')).not.toContain('outside the usual two or three');
+    } finally {
+      delete irregular.GB90ZZ;
+      delete gr3.GR3A;
     }
   });
 
@@ -920,21 +991,6 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
       expect(document.querySelector('.suffix-used-for-a-time .good-to-know-more a')?.getAttribute('href'), query).toBe('anatomy.html#temporary-suffixes');
       expect(form(), query).toBeNull();
     }
-  });
-
-  it('CallsignPage_ForASuffixUsedForATimeTypedWithMoreAroundIt_SaysOneThingAndOffersOneWayOnward', async () => {
-    // A prefix before it: the suffix is said, and what is before it is offered whole.
-    await openPage('?c=F/M7TEE/23C');
-    expect(answerText()).toContain('F/M7TEE/23C ends in /23C. The RSGB records that');
-    expect(onward()).toEqual(['Look up F/M7TEE instead -> callsign.html?c=F%2FM7TEE']);
-    expect(form()).toBeNull();
-    // An operating suffix after it: that is the last thing typed, so it is
-    // the one hinted at, and the suffix used for a time is said one step on.
-    await openPage('?c=M7TEE/23C/P');
-    expect(answerText()).toContain('ends in what looks like an operating suffix (/P)');
-    expect(answerText()).not.toContain('ends in /23C');
-    expect(onward()).toEqual(['Look up M7TEE/23C instead -> callsign.html?c=M7TEE%2F23C']);
-    expect(form()).toBeNull();
   });
 
   it('CallsignPage_ForASuffixOfLettersThatTheTableNames_SaysWhatIsRecordedAndNotThatItLooksLikeAnOperatingSuffix', async () => {
@@ -992,14 +1048,19 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     }
   });
 
-  it('CallsignPage_ForSlashedTextWithNoOneCallsignInIt_OffersNothing', async () => {
-    // No callsign; two callsigns; and a visitor's form, which is a shape of
-    // its own that the files do hold.
-    // (M/G3ZZ: the visitor's form stays a visitor's form even where the home
-    // callsign in it happens to be of the UK shape.)
-    for (const query of ['?c=A/B', '?c=M7TEE/G3ZZ', '?c=M/F1ABC', '?c=MW/F1ABC', '?c=M/G3ZZ']) {
+  it('CallsignPage_ForSlashedTextItCannotPlace_SaysNothingOfItsForm', async () => {
+    // No callsign, and two with nothing to say of either.
+    for (const query of ['?c=A/B', '?c=M7TEE/G3ZZ', '?c=M/']) {
       await openPage(query);
       expect(form(), query).toBeNull();
+    }
+  });
+
+  it('CallsignPage_ForAVisitorsFormWithNoHomeCallsignInIt_SaysSoWhetherOrNotItIsHeld', async () => {
+    // M/1234 is held; the rest are not.
+    for (const [typed, rest] of [['M/1234', '1234'], ['MW/5678', '5678'], ['M/1ABC', '1ABC'], ['MW/XYZW', 'XYZW'], ['M/M/9A2ZZ', 'M/9A2ZZ']]) {
+      await openPage(`?c=${typed}`);
+      expect(formItems().map((item) => item.text), typed).toEqual([`This has the form of a visitor’s callsign: a UK prefix and a slash. What follows the slash here is ${rest}, which does not have the shape of a callsign.`]);
     }
   });
 
