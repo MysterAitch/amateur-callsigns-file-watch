@@ -48,6 +48,7 @@ export function markInWords(marker, statuses) {
  * @property {string} title
  * @property {string} marker                    the file's mark for the callsign
  * @property {'partial' | 'omits' | null} note  how the file is known to be incomplete, where it is
+ * @property {string} [inferred]                the date the file gives in the callsign's place, where it does
  */
 
 /**
@@ -61,9 +62,11 @@ export function markInWords(marker, statuses) {
  * @param {string} pageName  the page's own file name
  * @param {ReadonlyArray<{ lane?: unknown, entry?: unknown, file?: unknown, title?: unknown, intendedComplete?: unknown, coverageNote?: unknown }>} datasets  the list of files held
  * @param {string | null} history  the callsign's history; null when it is in no file
+ * @param {ReadonlyArray<readonly [number, string]>} [inferred]  the files that give a date in the callsign's place, by position, and that date
  * @returns {FileEntry[] | null}
  */
-export function entriesFor(pageName, datasets, history) {
+export function entriesFor(pageName, datasets, history, inferred = []) {
+  const dates = new Map(inferred);
   if (history !== null && history.length !== datasets.length) return null;
   /** @type {(FileEntry & { fileName: string | null })[]} */
   const entries = [];
@@ -76,6 +79,7 @@ export function entriesFor(pageName, datasets, history) {
       fileName: typeof file.file === 'string' ? file.file : null,
       marker: history === null ? '.' : history.charAt(at),
       note: incompleteNote(file),
+      inferred: dates.get(at),
     });
   });
   if (entries.length === 0) return null;
@@ -103,6 +107,7 @@ export function fileNameInWords(fileName) {
  */
 function says(entry, statuses) {
   const said = markInWords(entry.marker, statuses);
+  if (entry.inferred !== undefined) return `${said} ${fill(V1_COPY.filePage.entryInferred, { form: entry.inferred })}`;
   // Not being listed in a file known to be incomplete says little, so the
   // reader is told. A file that does list the callsign is not faulted for it.
   if (entry.marker !== '.' || entry.note === null) return said;

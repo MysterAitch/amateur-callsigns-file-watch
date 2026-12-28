@@ -49,6 +49,9 @@ interface Record594 {
   w?: string[];
   tw?: { r: string; s?: string; m?: string; p?: number }[];
   m?: number[];
+  j?: string;
+  n?: string;
+  i?: [number, string][];
 }
 
 let outA: string;
@@ -253,11 +256,57 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
     // the eight FOI files loaded, every one a real date cell.
     const dates = [...shardRecords.values()].flatMap((records) => Object.entries(records))
       .filter(([, record]) => record.v?.some((form) => /^\d{4}-\d{2}-\d{2}$/.test(form)) === true);
-    expect(dates).toHaveLength(26);
-    for (const [key, record] of dates) {
+    // Under their own digits, and again among the forms of the callsign each was.
+    const own = dates.filter(([key]) => /^\d{8}$/.test(key));
+    expect(own).toHaveLength(26);
+    for (const [key, record] of own) {
       expect(record.w, key).toEqual(['excel-date-shape']);
       expect(record.a?.ps, key).toBe('unparseable');
     }
+  });
+
+  it('Lookup_ADateACallsignWasTurnedInto_IsFoundUnderBothAndSaysWhichCallsignItWas', () => {
+    const at = manifest.datasets.findIndex((d) => d.entry === 'ofcom-2023-01-25--call-sign-list-with-status--all-callsigns');
+    const date = findRecord('20230420');
+    const callsign = findRecord('20APR');
+    expect(date?.j).toBe('20APR');
+    expect(date?.i).toBeUndefined();
+    // The file is on both pages, with what its one row says.
+    expect(date?.h[at]).not.toBe('.');
+    expect(callsign?.h[at]).toBe(date?.h[at]);
+    expect(callsign?.i).toContainEqual([at, '2023-04-20']);
+    // A row read from a date is one row of the callsign, never a second.
+    expect(callsign?.m).toBeUndefined();
+  });
+
+  it('Lookup_EveryDateInFull_IsJoinedOrSaysWhyNot', () => {
+    const own = [...shardRecords.values()].flatMap((records) => Object.entries(records))
+      // Not every eight digits are a spreadsheet's: 22032024 is text in the files.
+      .filter(([key, record]) => /^\d{8}$/.test(key) && record.w?.includes('excel-date-shape') === true);
+    const joined = own.filter(([, record]) => record.j !== undefined);
+    expect(joined).toHaveLength(25);
+    for (const [key, record] of joined) {
+      const callsign = findRecord(record.j ?? '');
+      [...record.h].forEach((mark, i) => {
+        if (mark !== '.') expect(callsign?.h[i], `${key} in ${manifest.datasets[i].key}`).toBe(mark);
+      });
+    }
+    expect(own.filter(([, record]) => record.j === undefined).map(([key, record]) => [key, record.n])).toEqual([
+      ['20200220', 'Its day and month give 20FEB, but its status and the date it was last changed are the ones other files give for 21FEB.'],
+    ]);
+    // Neither callsign the date could be is given its row.
+    const at = manifest.datasets.findIndex((d) => d.entry === 'ofcom-2020-10-23--reserved-callsigns');
+    expect([findRecord('20FEB')?.h[at], findRecord('21FEB')?.h[at]]).toEqual(['.', '.']);
+    expect(findRecord('REF')?.n).toBe('Nothing is left of the callsign.');
+  });
+
+  it('Lookup_ACallsignSomeFilesGiveAsADayAndMonth_MarksThoseFilesAndNoOthers', () => {
+    const record = findRecord('20APR');
+    const read = new Map(record?.i);
+    expect([...read.values()].filter((form) => form === '20-Apr').length).toBeGreaterThan(0);
+    const itself = manifest.datasets.findIndex((d) => d.entry === 'ofcom-2023-08-18--call-sign-list--all-callsigns');
+    expect(record?.h[itself]).not.toBe('.');
+    expect(read.has(itself)).toBe(false);
   });
 
   it('Lookup_EntriesWorkedFromATidiedForm_AllKeepTheWrittenFormAndOnlyTheKnownOnesHaveNothingMoreToSay', () => {

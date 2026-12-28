@@ -31,6 +31,7 @@ import { defaultArchiveDir } from '../v2/collectors/open-data-register.ts';
 import type { ResolvedLedgerSource } from '../v2/collectors/types.ts';
 import { defaultFoiDir, readFoiEntryMeta, type FoiEntryMeta } from '../shared/foi-archive.ts';
 import { cleanedCallsign } from '../sources/ofcom-amateur/components.ts';
+import { spreadsheetCellReader } from '../sources/ofcom-amateur/spreadsheet-cells.ts';
 import { vintageDaySpan, type SubjectEventRow } from './state-at-t.ts';
 import type { DaySignal } from './event-time-coherency.ts';
 import { time } from '../shared/perf.ts';
@@ -132,13 +133,14 @@ export function foldEventTimeProjection(options: EventProjectionOptions = {}): E
   // "lane\ndataset\nkind\nday" -> { vintage, n }
   const dayAgg = new Map<string, { lane: string; dataset: string; vintage: string; kind: string; day: string; n: number }>();
   let unkeyableEventClaims = 0;
+  const readCell = spreadsheetCellReader();
 
   for (const source of sources) {
     const set = time(`event-projection:load:${source.sourceFile}`, () => source.load());
     const claims = emitEventDateClaims(set);
     if (claims.length === 0) continue;
 
-    const [lane, dataset] = set.sourceFile.split('/');
+    const [lane, dataset, sheet = ''] = set.sourceFile.split('/');
     const vintage = set.vintage;
     // Fail loud on a vintage outside the authored grammar (day- or
     // month-keyed): the state engine could not compare it, so a source
@@ -159,7 +161,10 @@ export function foldEventTimeProjection(options: EventProjectionOptions = {}): E
       if (kind === undefined) {
         throw new Error(`foldEventTimeProjection: ${set.sourceFile} emitted an event claim under unclassified predicate "${claim.predicate}"`);
       }
-      const subject = cleanedCallsign(claim.rawSubject);
+      // The dates of a row whose callsign a spreadsheet made a date of belong
+      // to the callsign. The ledger's own claims keep the date as the subject.
+      const cell = readCell(dataset, sheet, claim.rawSubject);
+      const subject = cell !== null && 'callsign' in cell ? cell.callsign : cleanedCallsign(claim.rawSubject);
       if (subject === '') {
         unkeyableEventClaims += 1;
         continue;

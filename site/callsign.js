@@ -72,6 +72,9 @@ import { renderEventStrip } from './callsign-events.js';
  * @property {string[]} [w]
  * @property {TwinRow[]} [tw]
  * @property {number[]} [m]
+ * @property {string} [j]
+ * @property {string} [n]
+ * @property {[number, string][]} [i]
  */
 
 /**

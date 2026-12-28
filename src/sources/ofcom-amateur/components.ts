@@ -158,7 +158,7 @@ const REPLACEMENT_CHAR_RE = /\uFFFD/g;
 // trimmed, upper-cased value so a whitespace- or case-damaged token is still
 // recognised, while the raw value stays verbatim in the row and is flagged
 // `spreadsheet-error-token` rather than silently treated as valid or dropped.
-const SPREADSHEET_ERROR_TOKENS: ReadonlySet<string> = new Set([
+export const SPREADSHEET_ERROR_TOKENS: ReadonlySet<string> = new Set([
   '#REF!', '#N/A', '#VALUE!', '#DIV/0!', '#NAME?', '#NULL!', '#NUM!', '#SPILL!', '#CALC!', '#GETTING_DATA',
 ]);
 // The maintainer-defined plain callsign alphabet (alphanumerics plus the

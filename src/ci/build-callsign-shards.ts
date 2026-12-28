@@ -82,6 +82,12 @@
  *      surfaced, never adjudicated. Rows are in file order.
  *   m  dataset indices where this cleaned form appears MORE THAN ONCE
  *      (e.g. a clean row beside a stripped-collision twin); omitted when none.
+ *   j  on an entry a spreadsheet damaged, the callsign it was (see
+ *      src/sources/ofcom-amateur/spreadsheet-cells.ts). Its row is in that
+ *      callsign's record too, so counting both records counts the row twice.
+ *   n  on such an entry left alone, why no callsign is named.
+ *   i  on a callsign, the files that give a date in its place:
+ *      [[dataset index, the date as read]]; omitted when none.
  *
  * Like the SQLite artefacts this is BUILT AT DEPLOY, never committed - though
  * unlike them it IS byte-deterministic, which is what the self-check asserts.
@@ -99,6 +105,7 @@ import { buildFoiObservations, type FoiObservationRow } from '../shared/foi-obse
 import { defaultFoiDir, readFoiEntryMeta } from '../shared/foi-archive.ts';
 import { parseCsvCached } from '../shared/parse-cache.ts';
 import { cleanedCallsign, parseCallsign, loadReferenceData, type ReferenceData } from '../sources/ofcom-amateur/components.ts';
+import { inferredFrom, spreadsheetCellReader } from '../sources/ofcom-amateur/spreadsheet-cells.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
 import { parseHistoryCsv, parseHistoryMeta, statusMeaning, type HistoryRow, type SccHistory } from '../sources/rsgb-scc/history.ts';
 
@@ -203,6 +210,11 @@ interface EntityAcc {
   // snapshot so it always tracks `latest`.
   twins: TwinVariant[] | null;
   multi: number[];
+  // Of an entry a spreadsheet damaged: the callsign it was, or why none is named.
+  joinedTo: string | null;
+  leftAlone: string | null;
+  // Of a callsign: the files that give a date in its place, each with the date.
+  inferred: [number, string][];
 }
 
 // Per-dataset aggregation for one cleaned form, discarded once the dataset's
@@ -827,6 +839,7 @@ export function buildCallsignShards(
 
   const letters = new StatusLetters();
   const entities = new Map<string, EntityAcc>();
+  const readCell = spreadsheetCellReader();
 
   sources.forEach((source, index) => {
     const { dataset } = source;
@@ -839,26 +852,37 @@ export function buildCallsignShards(
         continue;
       }
       dataset.rows += 1;
-      let cell = cells.get(cleaned);
-      if (cell === undefined) {
-        cell = { count: 0, statuses: new Set(), products: new Set(), types: new Set(), onlyRow: null, rows: [] };
-        cells.set(cleaned, cell);
-      }
-      cell.count += 1;
-      cell.onlyRow = cell.count === 1 ? row : null;
-      cell.rows.push(row);
-      if (row.status !== null) cell.statuses.add(row.status.trim());
-      if (row.product !== null && row.product.trim() !== '') cell.products.add(row.product.trim());
-      if (row.type !== null && row.type.trim() !== '') cell.types.add(row.type.trim());
+      // An entry a spreadsheet damaged keeps its own record, so what the file
+      // has can still be looked up, and its row also counts for the callsign
+      // it was, where that is known.
+      const damaged = readCell(dataset.entry, dataset.file, row.callsign);
+      const joined = damaged !== null && 'callsign' in damaged ? damaged.callsign : null;
+      for (const key of joined === null ? [cleaned] : [cleaned, joined]) {
+        let cell = cells.get(key);
+        if (cell === undefined) {
+          cell = { count: 0, statuses: new Set(), products: new Set(), types: new Set(), onlyRow: null, rows: [] };
+          cells.set(key, cell);
+        }
+        cell.count += 1;
+        cell.onlyRow = cell.count === 1 ? row : null;
+        cell.rows.push(row);
+        if (row.status !== null) cell.statuses.add(row.status.trim());
+        if (row.product !== null && row.product.trim() !== '') cell.products.add(row.product.trim());
+        if (row.type !== null && row.type.trim() !== '') cell.types.add(row.type.trim());
 
-      let entity = entities.get(cleaned);
-      if (entity === undefined) {
-        entity = { h: '', forms: null, latest: null, dates: null, twins: null, multi: [] };
-        entities.set(cleaned, entity);
-      }
-      if (row.callsign !== cleaned) {
-        entity.forms ??= new Set();
-        entity.forms.add(row.callsign);
+        let entity = entities.get(key);
+        if (entity === undefined) {
+          entity = { h: '', forms: null, latest: null, dates: null, twins: null, multi: [], joinedTo: null, leftAlone: null, inferred: [] };
+          entities.set(key, entity);
+        }
+        if (row.callsign !== key) {
+          entity.forms ??= new Set();
+          entity.forms.add(row.callsign);
+        }
+        if (key === cleaned && damaged !== null) {
+          if ('callsign' in damaged) entity.joinedTo = damaged.callsign;
+          else entity.leftAlone = damaged.reason;
+        }
       }
     }
 
@@ -868,6 +892,11 @@ export function buildCallsignShards(
       if (entity === undefined) continue; // unreachable: every cell created its entity
       entity.h = entity.h.padEnd(index, '.') + cellChar(cell, letters);
       if (cell.count > 1) entity.multi.push(index);
+      // Inferred only where every row is: a file that also gives the callsign
+      // itself does list it.
+      const readFrom = cell.rows.map((row) => inferredFrom(cleaned, row.callsign));
+      const [form] = readFrom;
+      if (form !== null && !readFrom.includes(null)) entity.inferred.push([index, form]);
       if (isRegister) {
         entity.latest = {
           d: index,
@@ -983,6 +1012,9 @@ export function buildCallsignShards(
       });
     }
     if (entity.multi.length > 0) record.m = entity.multi;
+    if (entity.joinedTo !== null) record.j = entity.joinedTo;
+    if (entity.leftAlone !== null) record.n = entity.leftAlone;
+    if (entity.inferred.length > 0) record.i = entity.inferred;
     return record;
   };
 

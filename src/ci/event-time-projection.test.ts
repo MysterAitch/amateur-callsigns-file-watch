@@ -53,6 +53,28 @@ function fixtureSource(spec: FixtureSourceSpec): ResolvedLedgerSource {
 }
 
 describe('event-time projection (issue #726)', { tags: ['unit'] }, () => {
+  it('Projection_ARowWhoseCallsignIsASpreadsheetDate_DatesTheCallsignItWas', () => {
+    const file = 'foi/ofcom-2023-01-25--call-sign-list-with-status--all-callsigns/raw-extract-sheet-1-report1674642037414.csv';
+    const projection = foldEventTimeProjection({
+      sources: [fixtureSource({ sourceFile: file, vintage: '2023-01-25', rows: [{ callsign: '2023-04-20', start: '20/12/2018' }] })],
+    });
+    expect([...projection.rows.keys()]).toEqual(['20APR']);
+  });
+
+  it('Projection_ADateReviewedAndLeftAlone_StaysUnderItsOwnDigits', () => {
+    const file = 'foi/ofcom-2020-10-23--reserved-callsigns/raw-extract-sheet-1-reserved-callsigns-23-10-2020.csv';
+    const projection = foldEventTimeProjection({
+      sources: [fixtureSource({ sourceFile: file, vintage: '2020-10-23', rows: [{ callsign: '2020-02-20', start: '20/12/2018' }] })],
+    });
+    expect([...projection.rows.keys()]).toEqual(['20200220']);
+  });
+
+  it('Projection_ADamagedCellNobodyHasReviewed_StopsTheBuild', () => {
+    expect(() => foldEventTimeProjection({
+      sources: [fixtureSource({ sourceFile: 'foi/entry-a/reg.csv', vintage: '2023-01-25', rows: [{ callsign: '2023-04-20', start: '20/12/2018' }] })],
+    })).toThrow(/entry-a\/reg\.csv.*2023-04-20/);
+  });
+
   it('Projection_TwoVintagesAssertTheSameStart_YieldsOneRowPerVintageOnTheSharedDay', () => {
     const projection = foldEventTimeProjection({
       sources: [

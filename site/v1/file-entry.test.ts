@@ -53,6 +53,8 @@ const DATA: Record<string, unknown> = {
       M7TEE: { h: 'OL...A' },
       // In the list published as a part, and in no other file.
       M7TAB: { h: '...O..' },
+      // The first file has a date where this callsign should be.
+      M7TAP: { h: 'OL....', i: [[0, '20-Apr']] },
       // One character short of the six files held.
       M7TXX: { h: 'OL...' },
     },
@@ -120,6 +122,12 @@ describe('the callsign a release page was reached from', { tags: ['ui'] }, () =>
     expect(text(main, '.file-entry-back a .cs')).toBe('M7TEE');
     // It sits under the page's summary, above the files to get.
     expect(main.querySelector('.file-summary + .file-entry')).not.toBeNull();
+  });
+
+  it('FilePage_WhereTheFileGivesADateInTheCallsignsPlace_SaysSoAndOnlyForThatFile', async () => {
+    const main = await openPage('/file-open-data-e0.html?c=M7TAP');
+    expect(text(main, '.file-entry-says')).toBe('Allocated. The file has a date in its place, “20-Apr”, which we read as this callsign.');
+    expect(texts(await openPage('/file-foi-r1.html?c=M7TAP'), '.file-entry-files li')[0]).toBe('Sheet of issued callsigns: Live.');
   });
 
   it('FilePage_WhenTheReleaseHasSeveralFiles_SaysWhatEachRecords', async () => {
