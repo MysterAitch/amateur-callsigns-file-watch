@@ -488,8 +488,8 @@ export function renderTimelinePage(timeline: Timeline, projection: EventTimeProj
     '<p>The held corpus’s licensing activity along <b>event time</b>: for each '
     + 'licensing kind, how many dated events the archived '
     + 'publications place in each year, and — as you scrub the timeline — what the mirror can say '
-    + `<b>as at</b> any instant: how many callsigns had a surviving start by then, how many reservation `
-    + `windows were stated to still be open, and which ${glossaryTerm('prefix-series', 0)} lead. Every figure is `
+    + `<b>as at</b> any instant: how many callsigns had a surviving start by then, how many had a `
+    + `reservation end date still to come, and which ${glossaryTerm('prefix-series', 0)} lead. Every figure is `
     + `${epistemicsPill('derived', 0)} from what the archived publications assert, and cites the datasets `
     + '(and their vintages — the assertion time) that state it — the two time axes are never merged. '
     + `Counts describe this mirror’s holdings${asAt === '' ? '' : ` (assertions up to ${dateTime(asAt, { precision: 'full-date' })})`}, never “the whole truth”.</p>`,
