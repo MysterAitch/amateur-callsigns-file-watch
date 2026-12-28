@@ -371,6 +371,16 @@ export const V1_COPY = {
       // In the terms of the table's own column, "licensee or club call".
       // "This table", as the sentence before may speak of an earlier one.
       against: ' This table gives {callsign} as the licensee or club.',
+      // On the page of the callsign a contest callsign is listed against.
+      // {code} is a link to the contest callsign's own page.
+      contestPill: 'Contest callsign',
+      licenseeOf: '{code}: the contest table gives this callsign as the licensee or club.',
+      licenseeOfAs: '{code}: the contest table gives this callsign as the licensee or club, as {written}.',
+      licenseeNoLonger: '{code}: the contest table no longer gives this callsign as the licensee or club.',
+      licenseeStill: ' So does the newest table we hold.',
+      licenseeInNewest: ' This is the newest table we hold.',
+      licenseeNoteLead: 'The contest callsign dates are from copies of ',
+      licenseeNote: '. Each is the first copy we hold that says so, not the day a callsign was issued or given up. ',
       fetchedDay: ' This is the day we fetched the table, as its own date is no later than the day we give for the one before it.',
       note: 'Each date is the day the table says it was updated, not the day a callsign was issued or withdrawn. A change may have been made on any day since the table before it.',
       sourceLead: 'The dates are from copies of ',

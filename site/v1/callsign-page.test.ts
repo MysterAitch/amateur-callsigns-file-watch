@@ -549,6 +549,83 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     });
   });
 
+  // The other end of the same listing: what the page of the callsign listed
+  // says of the contest callsigns it was listed for.
+  const contestEntries = () => [...document.querySelectorAll('.dates-event')].filter((entry) => entry.querySelector('.status-pill')?.textContent === 'Contest callsign').map((entry) => [
+    entry.closest('.dates-day')?.querySelector('.when')?.textContent ?? '',
+    entry.querySelector('.what')?.textContent ?? '',
+    entry.querySelector('.what a')?.getAttribute('href') ?? '',
+  ]);
+  const withContestChanges = async (changes: Record<string, unknown[]>, run: () => Promise<void>): Promise<void> => {
+    const manifest = DATA['callsign/data/datasets.json'] as Record<string, unknown>;
+    const kept = manifest.contestCallsigns;
+    manifest.contestCallsigns = {
+      updated: '2026-12-01',
+      byStatus: { Issued: Object.keys(changes) },
+      history: { tables: [{ day: '2013-01-16', saved: '20130116061912', heldOnly: true }, { day: '2015-10-20' }, { day: '2021-02-18' }, { day: '2026-12-01' }], changes },
+    };
+    try { await run(); } finally { manifest.contestCallsigns = kept; }
+  };
+
+  it('CallsignPage_ForACallsignListedForContestCallsigns_DatesEachOnItsTimeline', async () => {
+    await withContestChanges({
+      // Held at first, then another callsign's.
+      G0A: [{ t: 0, s: '', c: 'M7TEE', h: 'Individual' }, { t: 2, s: 'Issued', c: 'M7TEF', other: true }],
+      // Its status changes and the callsign does not; still listed.
+      G0B: [{ t: 1, s: '', c: 'M7TEE', h: 'Individual' }, { t: 2, s: 'Issued', c: 'M7TEE' }],
+      // Left out for a time, and given again.
+      G0C: [{ t: 0, s: '', c: 'M7TEE', h: 'Individual' }, { t: 1, s: 'Available' }, { t: 3, s: 'Issued', c: 'M7TEE' }],
+      // Never this callsign's.
+      G0D: [{ t: 1, s: 'Issued', c: 'M7TEF' }],
+    }, async () => {
+      await openPage('?c=M7TEE');
+      expect(contestEntries()).toEqual([
+        ['16 January 2013', 'G0A: the contest table gives this callsign as the licensee or club.', 'callsign.html?c=G0A'],
+        ['16 January 2013', 'G0C: the contest table gives this callsign as the licensee or club.', 'callsign.html?c=G0C'],
+        ['20 October 2015', 'G0B: the contest table gives this callsign as the licensee or club. So does the newest table we hold.', 'callsign.html?c=G0B'],
+        ['20 October 2015', 'G0C: the contest table no longer gives this callsign as the licensee or club.', 'callsign.html?c=G0C'],
+        ['18 February 2021', 'G0A: the contest table no longer gives this callsign as the licensee or club.', 'callsign.html?c=G0A'],
+        ['1 December 2026', 'G0C: the contest table gives this callsign as the licensee or club. This is the newest table we hold.', 'callsign.html?c=G0C'],
+      ]);
+      const dates = document.querySelector('[data-section="event-timeline"]')?.textContent ?? '';
+      expect(dates).toContain('The contest callsign dates are from copies of the RSGB Contest Committee’s table. Each is the first copy we hold that says so, not the day a callsign was issued or given up.');
+      // Its own dates and files are told as they were, and the table is
+      // counted among neither.
+      expect(dates).toContain('The only dated file we hold that lists this callsign');
+      expect(answerText()).toContain('Allocated');
+    });
+  });
+
+  it('CallsignPage_ForACallsignTheTableWritesWithARegionalLetter_NamesItAsTheTableDoes', async () => {
+    await withContestChanges({ G0A: [{ t: 1, s: 'Issued', c: 'MW7TEE' }, { t: 2, s: 'Issued', c: 'M7TEE', other: true }] }, async () => {
+      for (const query of ['?c=M7TEE', '?c=MW7TEE']) {
+        await openPage(query);
+        // The same callsign with and without its letter, so not two listings.
+        expect(contestEntries(), query).toEqual([['20 October 2015', 'G0A: the contest table gives this callsign as the licensee or club, as MW7TEE. So does the newest table we hold.', 'callsign.html?c=G0A']]);
+      }
+    });
+  });
+
+  it('CallsignPage_ForACallsignWithNoRecordListedForAContestCallsign_StillDatesIt', async () => {
+    await withContestChanges({ G0A: [{ t: 1, s: 'Issued', c: 'G3ZZ' }] }, async () => {
+      await openPage('?c=G3ZZ');
+      expect(answerText()).toContain('No record for G3ZZ');
+      expect(contestEntries()).toEqual([['20 October 2015', 'G0A: the contest table gives this callsign as the licensee or club. So does the newest table we hold.', 'callsign.html?c=G0A']]);
+      expect(contestDates()?.querySelectorAll('.note').length).toBeGreaterThan(0);
+    });
+  });
+
+  it('CallsignPage_ForACallsignListedForNoContestCallsign_SaysNothingOfTheTable', async () => {
+    await withContestChanges({ G0A: [{ t: 1, s: 'Issued', c: 'M7TEF' }] }, async () => {
+      for (const query of ['?c=M7TEE', '?c=G3ZZ', '?c=M/9A2PIZ', '?c=M7TEE/P']) {
+        await openPage(query);
+        expect(contestEntries(), query).toEqual([]);
+        expect(document.body.textContent, query).not.toContain('contest table');
+        expect(document.body.textContent, query).not.toContain('contest callsign dates');
+      }
+    });
+  });
+
   it('CallsignPage_ForAContestCallsignWhereTheOldestCopyListsOnlyHeldOnes_SaysWhatThatListCanTell', async () => {
     const manifest = DATA['callsign/data/datasets.json'] as Record<string, unknown>;
     const kept = manifest.contestCallsigns;

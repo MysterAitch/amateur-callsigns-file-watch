@@ -143,7 +143,8 @@ const link = (href, label, cls = null) => {
  * @property {TypedPieces} [typedPieces]  on a miss, what the typed text is made of
  * @property {NonNullable<LetterMeaning['more']>[]} [letterAsides]  on a miss, what is recorded of the second letter of each callsign in a longer text; where the text is the callsign alone, its parts say it
  * @property {ContestListing | null} [contestListing]  on a miss, what the contest table says of a contest-shaped callsign it lists
- * @property {DatedEntry[] | null} [contestDates]  on a miss, what the held copies of the contest table date of a contest-shaped callsign
+ * @property {DatedEntry[] | null} [contestDates]  on a miss, what the held copies of the contest table date of a contest-shaped callsign, or of the contest callsigns listed against any other
+ * @property {DatedEntry[] | null} [contestLicensee]  on a held record, the same of the contest callsigns listed against it
  * @property {LetterMeaning | null} [typedLetter]what the middle letter of the callsign as typed means, when it has one and the data carries the table that says
  */
 
@@ -413,6 +414,52 @@ function contestListingFor(parts, manifest) {
   if (status === undefined) return null;
   const changes = table.history !== undefined && Object.hasOwn(table.history.changes, code) ? table.history.changes[code] : [];
   return { code, status, updated: table.updated, against: changes.length > 0 ? (changes[changes.length - 1].c ?? null) : null };
+}
+
+/**
+ * The contest callsigns that the held copies of the contest table list against
+ * a callsign, oldest first: the first copy to give it as the licensee or club
+ * of each, and the first after that no longer to. A change of status alone is
+ * told on the contest callsign's own page. The table writes some callsigns
+ * with a regional letter and the files without, so the two are matched with
+ * it left out. Null where no copy lists any against it.
+ * @param {{ pre: string, rsl: string, sfx: string } | null} parts
+ * @param {import('../callsign.js').ShardManifest} manifest
+ * @param {((value: string) => { pre: string, rsl: string, sfx: string } | null) | undefined} callsignParts
+ * @returns {DatedEntry[] | null}
+ */
+function contestLicenseeDatesFor(parts, manifest, callsignParts) {
+  const history = manifest.contestCallsigns?.history;
+  if (parts === null || callsignParts === undefined || history === undefined) return null;
+  const c = V1_COPY.callsign.contestDates;
+  /** @param {{ c?: string }} change @returns {{ written: string, letter: boolean } | null} */
+  const listedFor = (change) => {
+    const given = change.c === undefined ? null : callsignParts(change.c);
+    if (change.c === undefined || given === null || given.pre !== parts.pre || given.sfx !== parts.sfx) return null;
+    // Every 2 callsign is written with a second letter, so there it is no
+    // other way of writing the callsign.
+    return { written: change.c, letter: given.rsl !== '' && !given.pre.startsWith('2') };
+  };
+  /** @type {DatedEntry[]} */
+  const entries = [];
+  for (const [code, changes] of Object.entries(history.changes)) {
+    let listed = false;
+    changes.forEach((change, i) => {
+      const now = listedFor(change);
+      if ((now !== null) === listed) return;
+      listed = now !== null;
+      const table = history.tables[change.t];
+      let what = c.licenseeNoLonger;
+      if (now !== null) {
+        what = now.letter ? fillTemplate(c.licenseeOfAs, { written: now.written }) : c.licenseeOf;
+        if (change.t === history.tables.length - 1) what += c.licenseeInNewest;
+        else if (changes.slice(i + 1).every((later) => listedFor(later) !== null)) what += c.licenseeStill;
+      }
+      if (table.fetched === true) what += c.fetchedDay;
+      entries.push({ day: table.day, what, assertedBy: [], seen: true, pill: c.contestPill, contest: code, ...(table.saved === undefined ? {} : { saved: table.saved }), ...(table.heldOnly === true ? { heldList: true } : {}) });
+    });
+  }
+  return entries.length === 0 ? null : entries.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
 }
 
 /**
@@ -844,7 +891,7 @@ export function buildCallsignModel(deps) {
       return more === undefined ? [] : [more];
     });
     const currency = { known: registerIndices.length > 0, asOf: null, newest: registerIndices.length > 0 ? (deps.newestRegister?.vintage ?? null) : null, inNewest: false, statusFromNewest: false };
-    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: onTypedParts.anatomy, typedLetter, noted: notedFromText, seriesNote: onTypedParts.seriesNote, typedSeries, formNotes: formNotesFor(res.cleaned, typedPieces, manifest, deps.callsignParts, deps.prefixHolder ?? null), dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input, typedPieces, letterAsides, contestListing: contestListingFor(typedParts, manifest), contestDates: contestDatesFor(typedParts, manifest) };
+    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: onTypedParts.anatomy, typedLetter, noted: notedFromText, seriesNote: onTypedParts.seriesNote, typedSeries, formNotes: formNotesFor(res.cleaned, typedPieces, manifest, deps.callsignParts, deps.prefixHolder ?? null), dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input, typedPieces, letterAsides, contestListing: contestListingFor(typedParts, manifest), contestDates: contestDatesFor(typedParts, manifest) ?? contestLicenseeDatesFor(typedParts, manifest, deps.callsignParts) };
   }
 
   const latest = deps.latestSummary(record, manifest);
@@ -985,7 +1032,7 @@ export function buildCallsignModel(deps) {
     filesProblem = err instanceof Error ? err.message : String(err);
   }
 
-  return { key, cleaned: res.cleaned, found: true, viaRendering, formNotes: [...visitorNotesFor(record, deps.prefixHolder ?? null), ...heldKindNotesFor(key, manifest, deps.callsignParts)], latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem, noted: [...writtenDifferently(record.v, record.w, key), ...notedThings(onParts.rest, deps.flagNotes, deps.segmentsText)], seriesNote: onParts.seriesNote, answerCaveats, typedLetter };
+  return { key, cleaned: res.cleaned, found: true, viaRendering, formNotes: [...visitorNotesFor(record, deps.prefixHolder ?? null), ...heldKindNotesFor(key, manifest, deps.callsignParts)], latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem, noted: [...writtenDifferently(record.v, record.w, key), ...notedThings(onParts.rest, deps.flagNotes, deps.segmentsText)], seriesNote: onParts.seriesNote, answerCaveats, typedLetter, contestLicensee: contestLicenseeDatesFor(deps.callsignParts?.(key) ?? null, manifest, deps.callsignParts) };
 }
 
 /**
@@ -2391,6 +2438,7 @@ export function wholeYearsBetween(earlier, later) {
  * @property {boolean} [kept]  a record-keeping date: the publisher's system created or changed the record
  * @property {string} [pill]  the status the contest table gives, or our word where it names a holder instead
  * @property {string} [against]  the callsign the contest table lists this one against
+ * @property {string} [contest]  the contest callsign this entry is about, on the page of the callsign it is listed against; `what` has {code} where its link goes
  * @property {boolean} [unstated]  that table gives the callsign and no status
  * @property {boolean} [heldList]  that table lists only held callsigns, and is dated by the day it was saved
  * @property {string} [saved]  when the Internet Archive saved the copy this is from, as its addresses write it
@@ -2407,17 +2455,18 @@ export function wholeYearsBetween(earlier, later) {
 // break there would say no dates are held where they are.
 /**
  * @param {DatedEntry[]} entries  in date order
- * @param {{ from: string, to: string } | null} [covered]  the dates of the earliest and newest files on the line
+ * @param {{ from: string, to: string }[]} [covered]  the dates of the earliest and newest files on the line, and of the earliest and newest copies of the contest table
  * @returns {HTMLElement}
  */
-function datesLine(entries, covered = null) {
+function datesLine(entries, covered = []) {
   const c = V1_COPY.callsign.dates;
   const line = el('ol', { class: 'dates-line' });
   /** @type {string | null} */
   let previous = null;
   for (const group of groupEventsByDay(entries)) {
-    const within = covered !== null && previous !== null && previous >= covered.from && group.day <= covered.to;
-    const gap = previous === null || within ? null : wholeYearsBetween(previous, group.day);
+    const since = previous;
+    const within = since !== null && covered.some(({ from, to }) => since >= from && group.day <= to);
+    const gap = since === null || within ? null : wholeYearsBetween(since, group.day);
     if (gap !== null && gap.years >= SUBSTANTIAL_GAP_YEARS) {
       line.appendChild(el('li', { class: 'dates-gap' }, fillTemplate(gap.exact ? c.gap : c.gapAbout, { years: String(gap.years) })));
     }
@@ -2433,7 +2482,9 @@ function datesLine(entries, covered = null) {
     for (const entry of group.events) {
       const item = el('li', { class: entry.disputed === true ? 'dates-event disputed' : entry.seen === true ? 'dates-event seen' : entry.kept === true ? 'dates-event kept' : 'dates-event' });
       if (entry.pill !== undefined) item.append(el('span', { class: 'status-pill' }, entry.pill), ' ');
-      const what = el('span', { class: 'what' }, entry.what);
+      const what = el('span', { class: 'what' });
+      if (entry.contest === undefined) what.append(entry.what);
+      else what.append(...fillTemplateNodes(entry.what, { code: link(`callsign.html?c=${encodeURIComponent(entry.contest)}`, entry.contest, 'cs') }));
       if (entry.against !== undefined) what.append(...listedAgainst(V1_COPY.callsign.contestDates.against, entry.against));
       item.appendChild(what);
       if (entry.saved !== undefined && /^\d{14}$/.test(entry.saved)) {
@@ -2533,7 +2584,9 @@ function mountEventTimeline(host, model) {
   // line as dates of files (see fileDateEntries), after anything the files
   // date to the same day.
   const fileDates = fileDateEntries(model.dial.sightings);
-  const covered = fileDates.length === 0 ? null : { from: fileDates[0].day, to: fileDates[fileDates.length - 1].day };
+  // So do the dates of the contest table, where it lists the callsign.
+  const contest = model.contestLicensee ?? [];
+  const covered = [fileDates, contest].filter((dates) => dates.length > 0).map((dates) => ({ from: dates[0].day, to: dates[dates.length - 1].day }));
 
   // Record-keeping dates (when the publisher's system created or changed the
   // record, never licensing events) share the one line, so each kind of date
@@ -2545,7 +2598,7 @@ function mountEventTimeline(host, model) {
   const kept = model.dial.bookkeeping.map((bk) => ({ day: bk.day, what: bk.label, assertedBy: bk.assertedBy, kept: true }));
   /** @param {boolean} withKept @returns {HTMLElement | null} */
   const lineWith = (withKept) => {
-    const onLine = [...events.map(eventEntry), ...(withKept ? kept : []), ...fileDates].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+    const onLine = [...events.map(eventEntry), ...(withKept ? kept : []), ...contest, ...fileDates].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
     return onLine.length > 0 ? datesLine(onLine, covered) : null;
   };
   let line = lineWith(!hasEvents);
@@ -2570,6 +2623,14 @@ function mountEventTimeline(host, model) {
   }
   if (line !== null) surface.appendChild(line);
   if (fileDates.length > 0) surface.appendChild(el('p', { class: 'note dates-seen-note' }, c.seenNote));
+  if (contest.length > 0) {
+    const cc = V1_COPY.callsign.contestDates;
+    const source = el('p', { class: 'note dates-contest-note' }, cc.licenseeNoteLead);
+    source.append(link(cc.sourceHref, cc.sourceLink), cc.licenseeNote, link('contest-callsigns.html', cc.tablesLink), '.');
+    surface.appendChild(source);
+    const heldList = contest.find((entry) => entry.heldList === true);
+    if (heldList !== undefined) surface.appendChild(el('p', { class: 'note' }, fillTemplate(cc.heldOnlyNote, { date: dayInWords(heldList.day) })));
+  }
   if (!hasEvents && hasBookkeeping) surface.appendChild(el('p', { class: 'note muted dates-kept-only' }, V1_COPY.callsign.dial.bookkeepingOnly));
 
   // The plain row names leave out a caveat the data's own names carry, so it
@@ -2806,7 +2867,7 @@ function mountContestDates(host, model) {
   const entries = model.contestDates ?? [];
   const surface = el('section', { class: 'surface cs-dates cs-contest-dates' });
   surface.appendChild(sectionLabel(V1_COPY.callsign.eventTimelineLabel));
-  if (entries.length > 0) surface.appendChild(datesLine(entries, { from: entries[0].day, to: entries[entries.length - 1].day }));
+  if (entries.length > 0) surface.appendChild(datesLine(entries, [{ from: entries[0].day, to: entries[entries.length - 1].day }]));
   surface.appendChild(el('p', { class: 'note' }, c.note));
   const heldList = entries.find((entry) => entry.heldList === true);
   if (heldList !== undefined) surface.appendChild(el('p', { class: 'note' }, fillTemplate(c.heldOnlyNote, { date: dayInWords(heldList.day) })));
