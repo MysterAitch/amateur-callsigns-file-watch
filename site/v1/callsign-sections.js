@@ -26,6 +26,7 @@
 // bookkeeping distinction rather than reading as no evidence at all.
 
 import { V1_COPY } from './copy.js';
+import { dayInWords, formatSeriesIntroMonth } from './day-in-words.js';
 import { el } from './el.js';
 import { carryCallsign, fileRefFinder, fileRefNode, fileRefOf } from './file-ref.js';
 import { markInWords } from './file-entry.js';
@@ -1001,29 +1002,7 @@ function statusCurrency(record, registerIndices, newestRegister, statusDataset) 
   return { known, asOf, newest: known && newestRegister !== null ? newestRegister.vintage : null, inNewest, statusFromNewest };
 }
 
-// A yyyy-mm introduction month rendered for readers ('2018-10' -> 'October
-// 2018'). Falls back to the raw value on any unexpected shape, so a marker is
-// never blank.
-const SERIES_INTRO_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-/** @param {string} ym @returns {string} */
-export function formatSeriesIntroMonth(ym) {
-  const m = /^(\d{4})-(\d{2})$/.exec(ym);
-  if (m === null) return ym;
-  const month = SERIES_INTRO_MONTHS[Number(m[2]) - 1];
-  return month === undefined ? ym : `${month} ${m[1]}`;
-}
-
-// A yyyy-mm-dd day rendered for readers ('2018-10-18' -> '18 October 2018'),
-// and a yyyy-mm month as its month and year. Anything else - a bare year, a
-// month or day out of range, text - is shown exactly as given, never guessed at.
-/** @param {string} day @returns {string} */
-export function dayInWords(day) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
-  if (m === null) return formatSeriesIntroMonth(day);
-  const month = SERIES_INTRO_MONTHS[Number(m[2]) - 1];
-  const date = Number(m[3]);
-  return month === undefined || date < 1 || date > 31 ? day : `${date} ${month} ${m[1]}`;
-}
+export { dayInWords, formatSeriesIntroMonth };
 
 // How a sentence tells one file from the others: "the file dated 23 June 2026".
 /** @param {string | null} vintage @returns {string} */
@@ -2748,6 +2727,9 @@ function mountContestDates(host, model) {
   source.appendChild(link(c.sourceHref, c.sourceLink));
   source.append('.');
   if (entries.some((entry) => entry.saved !== undefined)) source.append(c.archivedNote);
+  source.append(' ');
+  source.appendChild(link('contest-callsigns.html', c.tablesLink));
+  source.append('.');
   surface.appendChild(source);
   host.appendChild(surface);
 }

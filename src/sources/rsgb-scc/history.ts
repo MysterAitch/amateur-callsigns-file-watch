@@ -47,6 +47,9 @@ export interface TableCopy {
   // The digest the archive lists for a page it saved, so that anybody can
   // check the page they are shown is the one that was read.
   digest?: string;
+  // For a copy we fetched, the address of one the archive saved of the same
+  // table, found to agree with it in every row.
+  archived?: string;
   // This copy lists only the callsigns that were held, so one missing from it
   // was not known to be. It gives no date, and `updated` is the day it was saved.
   heldOnly?: true;
@@ -70,8 +73,9 @@ const plainRow = ({ scc_code, base_callsign, status, held_by }: TableRow): Table
 const sameRow = (a: TableRow | undefined, b: TableRow): boolean => a !== undefined && a.base_callsign === b.base_callsign && a.status === b.status && (a.held_by ?? '') === (b.held_by ?? '');
 
 // What some copies have and others do not.
-const extras = ({ digest, heldOnly }: { digest?: unknown; heldOnly?: unknown }): Pick<TableCopy, 'digest' | 'heldOnly'> => ({
+const extras = ({ digest, archived, heldOnly }: { digest?: unknown; archived?: unknown; heldOnly?: unknown }): Pick<TableCopy, 'digest' | 'archived' | 'heldOnly'> => ({
   ...(typeof digest === 'string' ? { digest } : {}),
+  ...(typeof archived === 'string' ? { archived } : {}),
   ...(heldOnly === true ? { heldOnly } : {}),
 });
 
@@ -130,6 +134,7 @@ export function insertCopies(history: SccHistory, copies: TableCopy[]): SccHisto
     if (differs.length > 0 || said.size !== copy.rows.length) {
       throw new Error(`insertCopies: the copies fetched ${same.fetched} and ${copy.fetched} both say they were updated ${copy.updated} and differ: ${differs.slice(0, 5).map((row) => row.scc_code).join(', ') || 'in their number of rows'}`);
     }
+    if (copy.digest !== undefined && same.digest === undefined) same.archived ??= copy.url;
     return false;
   });
   return [...held, ...added]

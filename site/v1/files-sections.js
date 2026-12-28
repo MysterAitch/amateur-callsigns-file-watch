@@ -57,7 +57,7 @@ function fill(template, values) {
 const number = (/** @type {number} */ n) => n.toLocaleString('en-GB');
 
 /** @param {string[]} labels @param {(string | HTMLElement)[][]} rows */
-function table(labels, rows) {
+export function table(labels, rows) {
   const t = el('table', { class: 'files-table' });
   const head = el('tr');
   for (const label of labels) {
@@ -144,6 +144,12 @@ export function renderStatic(model) {
     }
   }
   lists.appendChild(onRequest);
+
+  // Not Ofcom's, and not counted among its files.
+  const contest = el('section', { class: 'files-list', id: 'contest' });
+  contest.appendChild(el('h2', null, copy.contestLabel));
+  contest.appendChild(el('p', null, copy.contest, el('a', { href: 'contest-callsigns.html' }, copy.contestLink), '.'));
+  lists.appendChild(contest);
   page.appendChild(lists);
 
   const side = el('aside', { class: 'files-side' });

@@ -109,6 +109,13 @@ describe('history of the special contest callsign table', { tags: ['unit'] }, ()
     const held = appendTable(appendTable(EMPTY, JULY), AUGUST);
     const saved = { ...AUGUST, fetched: '2026-07-25' };
     expect(insertCopies(held, [saved])).toEqual(held);
+    // One the archive saved is not added either, but is where anybody can see
+    // the page itself, so its address goes with the copy held, and stays.
+    const archived = 'https://web.archive.org/web/20260725130952/x';
+    const noted = insertCopies(held, [{ ...saved, url: archived, digest: 'ABC' }]);
+    expect(noted).toEqual({ ...held, tables: [held.tables[0], { ...held.tables[1], archived }] });
+    expect(insertCopies(noted, [])).toEqual(noted);
+    expect(parseHistoryMeta(toHistoryMetaJson(noted.tables), 'x.json')).toEqual(noted.tables);
     const other = copy('2026-07-25', '2026-07-20', [['G0A', 'M7TEE', 'Issued'], ['G0B', '', 'Available']]);
     expect(() => insertCopies(held, [other])).toThrow(/2026-08-01.*2026-07-25.*G0B/);
     expect(() => insertCopies(held, [{ ...saved, rows: AUGUST.rows.slice(1) }])).toThrow(/number of rows/);

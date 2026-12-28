@@ -637,8 +637,8 @@ export interface ContestChange { t: number; s: string; c?: string; h?: string; o
 export interface ContestHistory {
   // Oldest first. A table's day is the one it says it was updated; where that
   // is no later than the day given for the table before, it is the day we
-  // fetched it, and says so. `saved` is when the Internet Archive saved a copy
-  // that comes from there, as its addresses write it.
+  // fetched it, and says so. `saved` is when the Internet Archive saved a page
+  // with that table, as its addresses write it, where we know of one.
   // `heldOnly` marks one that lists only the callsigns that were held and gives
   // no date, so its day is the one the archive saved it.
   tables: { day: string; fetched?: true; saved?: string; heldOnly?: true }[];
@@ -699,9 +699,10 @@ export function contestCallsignHistory(history: SccHistory = {
   for (const table of history.tables) {
     const before = tables.at(-1);
     const undated = before !== undefined && table.updated <= before.day;
-    const saved = /^https:\/\/web\.archive\.org\/web\/(\d{14})\//.exec(table.url)?.[1];
+    const savedAt = (url: string | undefined): string | undefined => /^https:\/\/web\.archive\.org\/web\/(\d{14})\//.exec(url ?? '')?.[1];
+    const saved = savedAt(table.url) ?? savedAt(table.archived);
     // The page would say that we fetched it that day, which we did not.
-    if (undated && saved !== undefined) throw new Error(`contestCallsignHistory: the copy the archive saved on ${table.fetched} has no later date than the one before it, and there are no words for that`);
+    if (undated && savedAt(table.url) !== undefined) throw new Error(`contestCallsignHistory: the copy the archive saved on ${table.fetched} has no later date than the one before it, and there are no words for that`);
     tables.push(undated ? { day: table.fetched, fetched: true } : { day: table.updated, ...(saved === undefined ? {} : { saved }), ...(table.heldOnly === true ? { heldOnly: true } : {}) });
   }
   return { tables, changes };

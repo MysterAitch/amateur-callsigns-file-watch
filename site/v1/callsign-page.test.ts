@@ -487,7 +487,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
       expect(answerText()).toContain('The table gives M7TEF as the licensee or club.');
       expect(document.querySelector('[data-section="fast-answer"] .note a')?.getAttribute('href')).toBe('callsign.html?c=M7TEF');
       expect(contestDates()?.textContent).toContain('not the day a callsign was issued or withdrawn');
-      expect([...(contestDates()?.querySelectorAll('p a') ?? [])].map((a) => a.getAttribute('href'))).toEqual(['https://www.rsgbcc.org/hf/information/scc.shtml']);
+      expect([...(contestDates()?.querySelectorAll('p a') ?? [])].map((a) => a.getAttribute('href'))).toEqual(['https://www.rsgbcc.org/hf/information/scc.shtml', 'contest-callsigns.html']);
       // The other dates on a page are of files, and say so; these are not.
       expect(contestDates()?.textContent).not.toMatch(/\bfiles?\b/);
       expect(contestDates()?.previousElementSibling?.getAttribute('data-section')).toBe('this-form');

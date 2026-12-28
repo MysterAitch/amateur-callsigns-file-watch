@@ -640,6 +640,9 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
     const later = contestCallsignHistory(appendTable(history, { fetched: '2021-05-13', updated: '2021-04-20', url: saved('20210513213748'), rows: [row('G0A', '', 'Withdrawn'), row('G0B', 'M7TEF', 'Issued'), row('G0C', '', 'Withdrawn'), row('G0D', 'M7TEE', 'Issued')] }));
     expect(later.changes.G0A).toEqual([{ t: 0, s: '', c: 'M7TEE', h: 'Individual' }, { t: 2, s: 'Withdrawn', b: 'Issued' }]);
     expect(later.changes.G0D).toEqual([{ t: 0, s: 'Availablel' }, { t: 2, s: 'Issued', c: 'M7TEE', b: 'Available' }]);
+    // One we fetched ourselves, and the archive saved too, leads there as well.
+    const ours = appendTable(history, { fetched: '2026-08-01', updated: '2026-07-20', url: 'https://example.test/', archived: saved('20260725130952'), rows: [row('G0A', '', 'Withdrawn')] });
+    expect(contestCallsignHistory(ours).tables.at(-1)).toEqual({ day: '2026-07-20', saved: '20260725130952' });
     // The page would say we fetched it on the day the archive did.
     const undated = appendTable(history, { fetched: '2021-05-13', updated: '2021-02-18', url: saved('20210513213748'), rows: [row('G0A', '', 'Withdrawn')] });
     expect(() => contestCallsignHistory(undated)).toThrow(/2021-05-13/);
