@@ -64,7 +64,7 @@ const REVIEWED_POSITIONAL_READS: Record<string, { reads: string[]; because: stri
     because: 'not a column position: the list is the columns found to hold callsign-shaped values, and two or more has already thrown',
   },
   'src/sources/ofcom-amateur/normalise.ts': {
-    reads: ['Object.keys(mapping)[0]', 'Object.keys(mapping)[0]', 'a[0]', 'b[0]', 'r[0]', 'r[1]'],
+    reads: ['Object.keys(mapping)[0]', 'a[0]', 'b[0]', 'r[0]', 'r[1]'],
     because: 'the rows are in CANONICAL_COLUMNS order, written just above; the mapping names a row in an error message',
   },
   'src/sources/ofcom-amateur/scrape.ts': {
