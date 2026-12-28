@@ -408,9 +408,10 @@ function contestDatesFor(parts, manifest) {
   const last = history.tables.length - 1;
   /** @param {number} t @param {string} what @param {{ s: string, c?: string }} [change] @returns {DatedEntry} */
   const entry = (t, what, change) => {
-    const { day, fetched, saved } = history.tables[t];
+    const { day, fetched, saved, heldOnly } = history.tables[t];
     /** @type {DatedEntry} */
     const said = { day, what: fetched === true ? `${what}${c.fetchedDay}` : what, assertedBy: [], seen: true };
+    if (heldOnly === true) said.heldList = true;
     if (change?.c !== undefined) said.against = change.c;
     if (change !== undefined && isHeld(change)) said.unstated = true;
     if (saved !== undefined) said.saved = saved;
@@ -439,7 +440,7 @@ function contestDatesFor(parts, manifest) {
     // What the table just before says, which the line is told against.
     const before = change.b ?? prior.s;
     let said = held ? c.changedToHeld : before === '' ? c.changedFromHeld : c.changed;
-    if (change.other === true) said = change.c === undefined ? c.callsignDropped : prior.c === undefined ? c.callsignGiven : held ? c.otherCallsignHeld : c.otherCallsign;
+    if (change.other === true) said = change.c === undefined ? c.callsignDropped : prior.c === undefined ? c.callsignGiven : !held ? c.otherCallsign : before === '' ? c.otherCallsignHeld : c.otherCallsignAndHolder;
     return entry(change.t, fillTemplate(said, { status, before, holder, date: dayInWords(history.tables[change.t - 1].day) }), change);
   });
   if (changes[changes.length - 1].t === last) {
@@ -2325,6 +2326,7 @@ export function wholeYearsBetween(earlier, later) {
  * @property {boolean} [kept]  a record-keeping date: the publisher's system created or changed the record
  * @property {string} [against]  the callsign the contest table lists this one against
  * @property {boolean} [unstated]  that table gives the callsign and no status
+ * @property {boolean} [heldList]  that table lists only held callsigns, and is dated by the day it was saved
  * @property {string} [saved]  when the Internet Archive saved the copy this is from, as its addresses write it
  */
 
@@ -2739,6 +2741,8 @@ function mountContestDates(host, model) {
   surface.appendChild(sectionLabel(V1_COPY.callsign.eventTimelineLabel));
   if (entries.length > 0) surface.appendChild(datesLine(entries, { from: entries[0].day, to: entries[entries.length - 1].day }));
   surface.appendChild(el('p', { class: 'note' }, c.note));
+  const heldList = entries.find((entry) => entry.heldList === true);
+  if (heldList !== undefined) surface.appendChild(el('p', { class: 'note' }, fillTemplate(c.heldOnlyNote, { date: dayInWords(heldList.day) })));
   if (entries.some((entry) => entry.unstated === true)) surface.appendChild(el('p', { class: 'note' }, c.heldNote));
   const source = el('p', { class: 'note' }, c.sourceLead);
   source.appendChild(link(c.sourceHref, c.sourceLink));

@@ -550,7 +550,9 @@ prose. Four things to know when reading them:
   among them.
 - **There are gaps.** The longest is from 28 July 2017 to 18 February 2021. A
   change first seen after a gap may have been made at any time in it, and one
-  made and undone within it is not seen at all.
+  made and undone within it is not seen at all. The list saved in January 2013
+  may already have been out of date, so a change first seen after it may have
+  been made before that day.
 
 The callsign page draws a contest callsign's dates from these files, and says
 that they are the dates of tables, not of issue.

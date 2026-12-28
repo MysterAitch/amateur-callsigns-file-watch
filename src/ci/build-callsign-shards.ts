@@ -632,7 +632,7 @@ const CONTEST_HISTORY_META_FILE = path.resolve(import.meta.dirname, '..', '..', 
 // the copy just before, where that is not the `s` of the change before this
 // one: a status can be spelt another way, or first given, without a change.
 // `h` is who a copy that gives no status says holds it: "Individual", or a club.
-// Where that name is all that differs from the copy before, `b` is that copy's.
+// Where the copy before gives another name, `b` is that name.
 export interface ContestChange { t: number; s: string; c?: string; h?: string; other?: true; b?: string }
 export interface ContestHistory {
   // Oldest first. A table's day is the one it says it was updated; where that
@@ -659,6 +659,7 @@ export function contestCallsignHistory(history: SccHistory = {
 }): ContestHistory {
   const place = new Map(history.tables.map((table, i) => [table.fetched, i]));
   const firstFull = history.tables.findIndex((table) => table.heldOnly !== true);
+  if (firstFull === -1 && history.tables.length > 0) throw new Error('contestCallsignHistory: there is a list of held callsigns only and no full table after it');
   // The page tells such a list only as the earliest thing held.
   if (history.tables.some((table, i) => table.heldOnly === true && i > 0)) throw new Error('contestCallsignHistory: a list of held callsigns only comes after another table, and there are no words for that');
   const all = new Map<string, { changes: ContestChange[]; last: HistoryRow }>();
@@ -667,7 +668,10 @@ export function contestCallsignHistory(history: SccHistory = {
     if (t === undefined) throw new Error(`contestCallsignHistory: a row for ${row.scc_code} is from a copy fetched ${row.fetched}, which is not among the tables`);
     // The callsign becomes a link on the page, so it has to look like one.
     if (row.base_callsign !== '' && !/^[A-Z0-9]+$/.test(row.base_callsign)) throw new Error(`contestCallsignHistory: ${row.scc_code} is listed against ${JSON.stringify(row.base_callsign)}, which is not letters and digits alone`);
-    if (row.base_callsign !== '' && row.status === '' && row.held_by === undefined) throw new Error(`contestCallsignHistory: ${row.scc_code} is held in the copy fetched ${row.fetched}, which says neither a status nor by whom`);
+    // Who holds it is said exactly where a callsign is given and a status is
+    // not. The page has no words for any other row.
+    if ((row.held_by !== undefined && row.held_by.trim() !== '') !== (row.base_callsign !== '' && row.status === '')) throw new Error(`contestCallsignHistory: ${row.scc_code} has a callsign, status, and holder that do not go together in the copy fetched ${row.fetched}`);
+    if (row.held_by === undefined && history.tables[t].heldOnly === true) throw new Error(`contestCallsignHistory: ${row.scc_code} is not held in the copy fetched ${row.fetched}, which is marked as listing only held callsigns`);
     const change: ContestChange = { t, s: row.status, ...(row.base_callsign === '' ? {} : { c: row.base_callsign }), ...(row.held_by === undefined ? {} : { h: row.held_by }) };
     const said = all.get(row.scc_code);
     if (said === undefined) {
@@ -677,10 +681,13 @@ export function contestCallsignHistory(history: SccHistory = {
     const { status: before } = said.last;
     if (before !== said.changes[said.changes.length - 1].s) change.b = before;
     if (statusMeaning(said.last) !== statusMeaning(row)) said.changes.push(change);
-    else if (said.last.base_callsign !== row.base_callsign) said.changes.push({ ...change, other: true });
-    // Whether another name is another club or the same one respelt is not for
-    // this to say, so it gives both; other capitals are the same name.
-    else if (said.last.held_by !== undefined && row.held_by !== undefined && said.last.held_by.toLowerCase() !== row.held_by.toLowerCase()) said.changes.push({ ...change, b: said.last.held_by });
+    else {
+      // Whether another name is another club or the same one respelt is not for
+      // this to say, so it gives both; other capitals are the same name.
+      const renamed = said.last.held_by !== undefined && row.held_by !== undefined && said.last.held_by.toLowerCase() !== row.held_by.toLowerCase();
+      const other = said.last.base_callsign !== row.base_callsign;
+      if (other || renamed) said.changes.push({ ...change, ...(other ? { other: true } : {}), ...(renamed ? { b: said.last.held_by } : {}) });
+    }
     said.last = row;
   }
   const changes: Record<string, ContestChange[]> = {};

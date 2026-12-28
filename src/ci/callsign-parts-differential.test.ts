@@ -564,17 +564,21 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
     const list = appendTable({ tables: [], rows: [] }, { fetched: '2013-01-16', updated: '2013-01-16', heldOnly: true, url: saved('20130116061912'), rows: [
       { scc_code: 'G0A', base_callsign: 'M7TEE', status: '', held_by: 'An Example Club' },
       { scc_code: 'G0B', base_callsign: 'M7TEF', status: '', held_by: 'INDIVIDUAL' },
+      { scc_code: 'G0E', base_callsign: 'M7TEE', status: '', held_by: 'An Example Club' },
     ] });
     const both = appendTable(list, { fetched: '2015-10-21', updated: '2015-10-20', url: saved('20151021234906'), rows: [
       { scc_code: 'G0A', base_callsign: '', status: 'Withdrawn' },
       { scc_code: 'G0B', base_callsign: 'M7TEG', status: '', held_by: 'Individual' },
       { scc_code: 'G0C', base_callsign: '', status: 'Available' },
+      { scc_code: 'G0E', base_callsign: 'M7TEF', status: '', held_by: 'Another Club' },
     ] });
     expect(contestCallsignHistory(both)).toEqual({
       tables: [{ day: '2013-01-16', saved: '20130116061912', heldOnly: true }, { day: '2015-10-20', saved: '20151021234906' }],
       changes: {
         G0A: [{ t: 0, s: '', c: 'M7TEE', h: 'An Example Club' }, { t: 1, s: 'Withdrawn' }],
         G0B: [{ t: 0, s: '', c: 'M7TEF', h: 'INDIVIDUAL' }, { t: 1, s: '', c: 'M7TEG', h: 'Individual', other: true }],
+        // Another callsign and another name for who holds it: both names.
+        G0E: [{ t: 0, s: '', c: 'M7TEE', h: 'An Example Club' }, { t: 1, s: '', c: 'M7TEF', h: 'Another Club', other: true, b: 'An Example Club' }],
         // G0C has said one thing since the first table that lists every
         // callsign, and the list before it says nothing of one not held.
       },
@@ -593,9 +597,24 @@ describe('regional letters - the table the lookup page is sent', { tags: ['unit'
     ] });
     expect(contestCallsignHistory(again).changes.G0A.slice(2)).toEqual([{ t: 2, s: '', c: 'M7TEE', h: 'An Example Club' }, { t: 3, s: '', c: 'M7TEE', h: 'Another Club', b: 'An Example Club' }]);
     expect(contestCallsignHistory(again).changes.G0B).toHaveLength(2);
-    // A callsign held, and not said by whom, would have no words on the page.
-    const unsaid = appendTable({ tables: [], rows: [] }, { fetched: '2015-10-21', updated: '2015-10-20', url: saved('20151021234906'), rows: [{ scc_code: 'G0A', base_callsign: 'M7TEE', status: '' }] });
-    expect(() => contestCallsignHistory(unsaid)).toThrow(/G0A.*2015-10-21/);
+    // A row says who holds a callsign exactly where it gives a callsign and no
+    // status. The page has no words for any other, and would quote nothing or
+    // call a holder's name a status.
+    for (const odd of [
+      { scc_code: 'G0A', base_callsign: 'M7TEE', status: '' },
+      { scc_code: 'G0A', base_callsign: 'M7TEE', status: '', held_by: ' ' },
+      { scc_code: 'G0A', base_callsign: '', status: '', held_by: 'An Example Club' },
+      { scc_code: 'G0A', base_callsign: 'M7TEE', status: 'Issued', held_by: 'An Example Club' },
+    ]) {
+      const first = appendTable({ tables: [], rows: [] }, { fetched: '2015-10-21', updated: '2015-10-20', url: saved('20151021234906'), rows: [odd] });
+      expect(() => contestCallsignHistory(first), JSON.stringify(odd)).toThrow(/G0A.*2015-10-21/);
+    }
+    // A list of held callsigns that gives one as available, and one with no
+    // full table after it.
+    const available = [{ scc_code: 'G0A', base_callsign: '', status: 'Available' }];
+    const mixed = appendTable(appendTable({ tables: [], rows: [] }, { fetched: '2013-01-16', updated: '2013-01-16', heldOnly: true, url: saved('20130116061912'), rows: available }), { fetched: '2015-10-21', updated: '2015-10-20', url: saved('20151021234906'), rows: available });
+    expect(() => contestCallsignHistory(mixed)).toThrow(/G0A.*2013-01-16/);
+    expect(() => contestCallsignHistory(list)).toThrow(/no full table/);
   });
 
   it('ContestCallsignHistory_FromTablesThatNamedTheHolder_DoesNotCountTheWordIssuedAsAChange', () => {
