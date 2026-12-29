@@ -6,13 +6,29 @@
  * of 59 runs without recording which it was (issue #1233, December 2026).
  */
 
-const DATABASE_FILE = /\/([^/?]+\.sqlite(?:\.[a-z]+)?\.\d+)(?:\?|$)/;
+// A read that is sent again spells the dots of its path as %2E: see
+// site/database-worker.js.
+const DATABASE_FILE = /\/([^/?]+(?:\.|%2E)sqlite(?:(?:\.|%2E)[a-z]+)?\.\d+)(?:\?|$)/;
 const WAITING_LISTED = 5;
 
 // The warning site/database-worker.js gives when it sends a read again. A check
 // prints it and does not fail for it: whether the page then worked is what the
 // rest of the check asks.
-export const READ_SENT_AGAIN = /^No answer to [A-Z]+ \S+ \([^)]*\)\. Asking again, attempt \d of \d\.$/;
+export const READ_SENT_AGAIN = /^(?:No answer to|Status 5\d\d for) [A-Z]+ \S+ \([^)]*\)\. Asking again, attempt \d of \d\.$/;
+
+export const isDatabaseFile = (url: string): boolean => DATABASE_FILE.test(url);
+
+// Which of the host's servers gave an error, and whether it was passing on an
+// answer it held: these tell a fault in its cache from one behind it.
+const CACHE_HEADERS = ['x-served-by', 'x-cache', 'x-proxy-cache', 'age', 'x-github-request-id'];
+
+/** What to log for an error status on a database file, or undefined for anything else. */
+export function refusedRead(url: string, status: number, headers: Record<string, string>): string | undefined {
+  const file = DATABASE_FILE.exec(url)?.[1];
+  if (file === undefined || status < 400) return undefined;
+  const named = CACHE_HEADERS.filter(name => name in headers).map(name => `${name}: ${headers[name]}`);
+  return `status ${status} for ${file} (${named.length === 0 ? 'no cache headers' : named.join(', ')})`;
+}
 
 interface Read { name: string; startedAt: number }
 interface EndedRead { name: string; tookMs: number; outcome: string }
