@@ -490,13 +490,16 @@ describe('cicd.yaml structure', { tags: ['unit'] }, () => {
     expect(discovery, 'root discovery runs after the site has been uploaded').toBeLessThan(upload);
   });
 
-  it('AssembledSite_IsScannedForRefusedLinkTargets_AfterTheLastStepThatWritesAPageAndBeforeTheUploadOnEveryTrigger', () => {
+  it.each([
+    ['RefusedLinkTargets', 'node src/ci/scan-built-site.ts _site'],
+    ['LinksThatLeadNowhere', 'node src/ci/scan-built-links.ts _site https://mysteraitch.github.io/amateur-callsigns-file-watch/'],
+  ])('AssembledSite_IsScannedFor%s_AfterTheLastStepThatWritesAPageAndBeforeTheUploadOnEveryTrigger', (_what, command) => {
     // Issue #1204: the scan reads the tree that is about to be published, so
     // it has to follow every step that writes or stamps a page, and a page it
     // refuses must never reach the upload. It is not gated to main: a pull
     // request has to meet the refusal before it merges.
     const block = stripComments(jobBlock(workflow(), 'build-site-databases'));
-    const scan = block.indexOf('node src/ci/scan-built-site.ts _site');
+    const scan = block.indexOf(command);
     expect(scan, 'the assembled-site scan step is missing').toBeGreaterThan(-1);
     const writers = [...block.matchAll(/node src\/ci\/build-[a-z0-9-]+\.ts|cp (?:-al )?(?:site|_site)\S*/g)].map(m => ({ step: m[0], at: m.index }));
     expect(writers.length, 'no page-writing steps were found to order the scan against').toBeGreaterThan(10);
@@ -506,6 +509,7 @@ describe('cicd.yaml structure', { tags: ['unit'] }, () => {
     expect(scan, 'the site is scanned after it has been uploaded').toBeLessThan(upload);
     const step = block.slice(block.lastIndexOf('\n      - ', scan), scan);
     expect(step, 'the scan step is gated to main').not.toContain(MAIN_GATE);
+    expect(step, 'the build goes on whatever the scan finds').not.toContain('continue-on-error');
   });
 
   it('BuildCaches_UseTheTestExcludingClosureHash_NotBareHashFiles', () => {
