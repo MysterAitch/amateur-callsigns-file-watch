@@ -10,6 +10,7 @@ import {
 } from './glossary-sections.js';
 import { inlineTerm, glossaryAnchorId } from './glossary.js';
 import { V1_COPY } from './copy.js';
+import { glossaryPage } from '../../src/ci/build-v1-glossary.ts';
 import { expectPinnedMarkup } from '../../src/testing/pinned-markup.ts';
 
 // The v1 glossary page (issue #930): the full-page home for the coined
@@ -26,7 +27,7 @@ type GlossaryKey = keyof typeof V1_COPY.glossary;
 const norm = (s: string | null | undefined): string => (s ?? '').replace(/\s+/g, ' ').trim();
 
 // Extract each rendered definition, keyed by its anchor id, from a sections
-// container (the JS render root, or the static page's #sections element).
+// container.
 function extractGlossaryEntries(scope: ParentNode): Record<string, { term: string; def: string }> {
   const out: Record<string, { term: string; def: string }> = {};
   for (const dt of scope.querySelectorAll('dl.gloss dt')) {
@@ -43,18 +44,19 @@ function renderIntoSections(): HTMLElement {
   return root;
 }
 
+// The whole page with its definitions written in, as the deploy writes them.
+function servedPage(): Document {
+  return new DOMParser().parseFromString(glossaryPage(fs.readFileSync('site/v1/glossary.html', 'utf8'), 'the glossary page'), 'text/html');
+}
+
 describe('v1 glossary page sections', { tags: ['ui'] }, () => {
   beforeEach(() => { document.body.innerHTML = ''; });
 
   it('GlossaryPage_EachGroupLabel_IsAHeadingOneLevelBelowThePageTitle', () => {
-    // A heading-list reader gets an outline of the groups, both as served and
-    // after the script re-renders them.
-    const staticDoc = new DOMParser().parseFromString(fs.readFileSync('site/v1/glossary.html', 'utf8'), 'text/html');
-    for (const scope of [staticDoc.querySelector('#sections'), renderIntoSections()]) {
-      const labels = [...(scope?.querySelectorAll('.lbl') ?? [])];
-      expect(labels.length).toBe(GLOSSARY_SECTION_ORDER.length);
-      expect(labels.map((l) => l.tagName)).toEqual(labels.map(() => 'H2'));
-    }
+    // A heading-list reader gets an outline of the groups.
+    const labels = [...servedPage().querySelectorAll('#sections .lbl')];
+    expect(labels.length).toBe(GLOSSARY_SECTION_ORDER.length);
+    expect(labels.map((l) => l.tagName)).toEqual(labels.map(() => 'H2'));
   });
 
   it('GlossaryPage_EveryTerm_StartsWithACapital', () => {
@@ -67,7 +69,8 @@ describe('v1 glossary page sections', { tags: ['ui'] }, () => {
   it('GlossaryPage_NowThatNoPageDrawsTheDial_ExplainsItsTermsWithoutIt', () => {
     // The terms for the two kinds of date outlived the year-axis dial they were
     // first written for, and went on pointing readers at its scales and pips.
-    const doc = new DOMParser().parseFromString(fs.readFileSync('site/v1/glossary.html', 'utf8'), 'text/html');
+    const doc = servedPage();
+    expect(doc.querySelectorAll('main dd').length).toBeGreaterThan(20);
     const description = doc.querySelector('meta[name="description"]')?.getAttribute('content') ?? '';
     const words = `${description} ${doc.querySelector('main')?.textContent ?? ''}`;
     expect(words.match(/\b(dials?|pips?|scales?|two[- ]clocks?|instruments?|popovers?|#anchor)\b/gi) ?? []).toEqual([]);
@@ -171,24 +174,7 @@ describe('v1 glossary page - the markup of a group', { tags: ['ui'] }, () => {
   });
 });
 
-describe('v1 glossary static/JS parity (issue #930)', { tags: ['unit'] }, () => {
-  it('StaticBaseline_GlossaryDefinitions_MatchTheModelRenderedDefinitions', () => {
-    // The hand-maintained JS-off baseline in glossary.html is held identical to
-    // the single-source render, so an edit to a registry definition cannot
-    // silently split the static and scripted pages.
-    const staticDoc = new DOMParser().parseFromString(fs.readFileSync('site/v1/glossary.html', 'utf8'), 'text/html');
-    const staticSections = staticDoc.querySelector('#sections');
-    expect(staticSections).not.toBeNull();
-    expect(extractGlossaryEntries(staticSections as ParentNode)).toEqual(extractGlossaryEntries(renderIntoSections()));
-  });
-
-  it('StaticBaseline_SectionOrderAndHeadings_MatchTheConfigArray', () => {
-    const staticDoc = new DOMParser().parseFromString(fs.readFileSync('site/v1/glossary.html', 'utf8'), 'text/html');
-    const ids = [...(staticDoc.querySelector('#sections')?.querySelectorAll('section[data-section]') ?? [])]
-      .map(s => s.getAttribute('data-section'));
-    expect(ids).toEqual([...GLOSSARY_SECTION_ORDER]);
-  });
-
+describe('v1 glossary page - the words written by hand in it', { tags: ['unit'] }, () => {
   it('StaticGlossary_HeaderAndFoot_CarryTheRegistryCopy', () => {
     // The page header and foot are authored copy sourced from the registry; guard
     // that they carry the registry wording rather than a drifted hand copy.
