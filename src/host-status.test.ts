@@ -451,8 +451,11 @@ describe('ownership and versions', { tags: ['unit'] }, () => {
   // user's, everything below it root's. The owners are supplied, because a test
   // cannot create another user's files.
   it('Owners_AfterAnInstallAsRoot_CountsEverythingBelowTheTopLevel', () => {
-    const top = fs.lstatSync(path.join(root, 'node_modules'), { bigint: false }).ino;
-    const result = wrongOwners(root, 1000, (stat) => (stat.ino === top ? 1000 : 0));
+    // The top level is asked about first. It cannot be told by its file number:
+    // those are 64 bits on Windows and rounded in a plain Stats, where 1 folder
+    // in 3,000 came out with the number of something inside it.
+    let asked = 0;
+    const result = wrongOwners(root, 1000, () => (asked++ === 0 ? 1000 : 0));
     // axios, axios/package.json, and .package-lock.json.
     expect(result.count).toBe(3);
     expect(result.unreadable).toBe(0);

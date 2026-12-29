@@ -16,6 +16,10 @@ import { linkOrCopyFileSync, type LinkOrCopyIo } from './link-or-copy.ts';
 const sha256 = (filePath: string): string =>
   createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
 
+// In full: on Windows it has 64 bits, and as a plain number two files made one
+// after the other can round to the same one.
+const inodeOf = (filePath: string): bigint => fs.statSync(filePath, { bigint: true }).ino;
+
 let workDir: string;
 let sourcePath: string;
 const sourceBytes = Buffer.from('callsign,cleaned\nM7TEE,M7TEE\nG6FMU,G6FMU\n', 'utf8');
@@ -40,7 +44,7 @@ describe('linkOrCopyFileSync', { tags: ['unit'] }, () => {
     expect(fs.readFileSync(targetPath).equals(sourceBytes)).toBe(true);
     // A hardlink names the same inode as the source: the block-level saving the
     // fix depends on. Both entries then report a link count of two.
-    expect(fs.statSync(targetPath).ino).toBe(fs.statSync(sourcePath).ino);
+    expect(inodeOf(targetPath)).toBe(inodeOf(sourcePath));
     expect(fs.statSync(targetPath).nlink).toBe(2);
   });
 
@@ -61,7 +65,7 @@ describe('linkOrCopyFileSync', { tags: ['unit'] }, () => {
     // Byte-identical to the source, and an independent inode (a real copy, not
     // a link) - so the published output is the same regardless of which path ran.
     expect(sha256(targetPath)).toBe(sha256(sourcePath));
-    expect(fs.statSync(targetPath).ino).not.toBe(fs.statSync(sourcePath).ino);
+    expect(inodeOf(targetPath)).not.toBe(inodeOf(sourcePath));
   });
 
   it('AssembledFile_WhenTargetAlreadyExists_IsOverwrittenWithTheSource', () => {
