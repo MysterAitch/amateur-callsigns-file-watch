@@ -864,7 +864,7 @@ function anomalyFlagsHtml(flags: Record<string, number>): string {
 function atAGlanceOpenData(key: string, previousKey: string | undefined, stats: OpenDataStats, meta: {
   sourceUrl?: string; ofcomReportedUpdateIso?: string; ofcomReportedUpdate?: string; fetchedAt?: string;
   diffSummary?: OpenDataDiffSummary;
-}): string {
+} & RecordedGaps): string {
   const bd = openDataBreakdowns(key);
   const allocatedCount = bd.status.find(([s]) => s === 'Allocated')?.[1] ?? 0;
 
@@ -913,7 +913,9 @@ function atAGlanceOpenData(key: string, previousKey: string | undefined, stats: 
     // false byte-identical claim against the PREVIOUS publication (#893).
     notable.push(`<li class="rel"><b>Re-fetch:</b> a later fetch of this publication returned the archived file byte for byte — the source file is stable at Ofcom. For what changed since the previous publication, see the comparison with <a href="../${escapeHtml(previousKey)}/index.html">${humanDate(previousKey)}</a> above.</li>`);
   } else if (shown !== undefined && diff !== undefined) {
-    notable.push(`<li class="rel"><b>vs <a href="../${escapeHtml(diff.previousArchiveKey)}/index.html">${humanDate(diff.previousArchiveKey)}</a>:</b> ${publicationComparisonCounts(diff)}${recomputedComparisonNote(shown)}</li>`);
+    const previousMetaPath = path.join(DIRS.archive, diff.previousArchiveKey, 'meta.json');
+    const gapNote = comparisonGapNote(diff.previousArchiveKey, parseJsonObject(fs.readFileSync(previousMetaPath, 'utf8'), previousMetaPath) as RecordedGaps, meta);
+    notable.push(`<li class="rel"><b>vs <a href="../${escapeHtml(diff.previousArchiveKey)}/index.html">${humanDate(diff.previousArchiveKey)}</a>:</b> ${publicationComparisonCounts(diff)}${gapNote}${recomputedComparisonNote(shown)}</li>`);
   }
 
   const publishedIso = meta.ofcomReportedUpdateIso ?? key;
@@ -1295,6 +1297,21 @@ export function recomputedComparisonNote(shown: ShownComparison): string {
   if (!shown.recomputed) return '';
   const stored = shown.storedChanged === undefined ? '' : ` (it gives ${shown.storedChanged.toLocaleString('en-GB')} changed)`;
   return ` <small>These figures were recomputed from the two raw files when this page was built. The summary stored in <a href="meta.json">meta.json</a> predates counting column changes apart${stored}, and is kept as it was written.</small>`;
+}
+
+interface RecordedGaps {
+  qualityObservations?: { coverageAffecting?: boolean }[];
+}
+
+// Said beside the counts of added and removed where either list is recorded as
+// leaving callsigns out. A gap in the previous list swells "added" on this
+// page, where this list's own notices say nothing of it.
+export function comparisonGapNote(previousKey: string, previous: RecordedGaps, own: RecordedGaps): string {
+  const leavesSomeOut = (meta: RecordedGaps): boolean => (meta.qualityObservations ?? []).some(o => o.coverageAffecting === true);
+  return [
+    leavesSomeOut(previous) ? ` The list of ${escapeHtml(humanDate(previousKey))} is recorded as leaving callsigns out, so some of those added may only have been missing from it.` : '',
+    leavesSomeOut(own) ? ' This list is recorded as leaving callsigns out, so some of those removed may only be missing from it.' : '',
+  ].join('');
 }
 
 // What changed since the previous publication, as the page states it. Records

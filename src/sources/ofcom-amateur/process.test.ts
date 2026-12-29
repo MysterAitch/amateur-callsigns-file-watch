@@ -92,6 +92,23 @@ describe('intake of a publication whose columns differ from the previous one', {
     expect(validateArchiveEntry('2027-01-15')).toEqual([]);
   });
 
+  it('Intake_WhenTheSamePublicationIsFetchedAgain_KeepsWhatWasRecordedAboutItByHand', async () => {
+    // The scheduled fetch stages the same bytes until Ofcom replaces them, and
+    // a gap found in a list is recorded in its meta.json by hand.
+    stage([...PREVIOUS_CSV.trimEnd().split('\r\n'), 'G0EEE,Full,Allocated']);
+    await runProcess();
+    const metaFile = path.join('archive', '2026-09-22', 'meta.json');
+    const recorded = {
+      ...await loadJsonFile<ArchiveMeta>(metaFile),
+      qualityObservations: [{ observedAt: '2026-12-29', statement: 'Leaves some out.', evidence: 'Counted.', coverageAffecting: true }],
+    };
+    fs.writeFileSync(metaFile, JSON.stringify(recorded, null, 2));
+
+    expect(await runProcess()).toMatchObject({ archiveKey: '2026-09-22', wasNewArchiveEntry: false });
+    expect(await loadJsonFile<ArchiveMeta>(metaFile)).toEqual(recorded);
+    expect(await loadJsonFile<ArchiveMeta>(FILES.latestMeta)).toEqual(recorded);
+  });
+
   it('Intake_WhenThePublicationReordersItsColumns_StoresEveryRecordAsUnchanged', async () => {
     // Known answer: the same four records, so nothing added and nothing
     // removed - where matching on the first column would take the licence

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { publicationComparisonCounts, recomputedComparisonNote } from './build-dataset-pages.ts';
+import { comparisonGapNote, publicationComparisonCounts, recomputedComparisonNote } from './build-dataset-pages.ts';
 
 describe('the note beside a recomputed comparison', { tags: ['unit'] }, () => {
   const diff = { previousArchiveKey: '2026-06-23', previousRecordCount: 158_318, unchanged: 0, fieldChanged: 6_259, added: 5_288, removed: 264 };
@@ -12,6 +12,33 @@ describe('the note beside a recomputed comparison', { tags: ['unit'] }, () => {
 
   it('ComparisonNote_WhenTheFiguresAreTheStoredOnes_IsEmpty', () => {
     expect(recomputedComparisonNote({ diff, recomputed: false })).toBe('');
+  });
+});
+
+// The page for 22 September 2026 gave 5,285 callsigns as added since June, when
+// 4,553 of them were ones June's list had left out (issue #1307).
+describe('the note beside a comparison with a list that leaves callsigns out', { tags: ['unit'] }, () => {
+  const whole = {};
+  const short = { qualityObservations: [{ coverageAffecting: true }] };
+
+  it('ComparisonGap_WhenThePreviousListLeavesSomeOut_SaysSomeAddedMayOnlyHaveBeenMissing', () => {
+    expect(comparisonGapNote('2026-06-23', short, whole)).toBe(
+      ' The list of 23 June 2026 is recorded as leaving callsigns out, so some of those added may only have been missing from it.');
+  });
+
+  it('ComparisonGap_WhenThisListLeavesSomeOut_SaysSomeRemovedMayOnlyBeMissing', () => {
+    expect(comparisonGapNote('2026-09-22', whole, short)).toBe(
+      ' This list is recorded as leaving callsigns out, so some of those removed may only be missing from it.');
+  });
+
+  it('ComparisonGap_WhenBothLeaveSomeOut_SaysBoth', () => {
+    const note = comparisonGapNote('2025-11-11', short, short);
+    expect(note).toContain('those added');
+    expect(note).toContain('those removed');
+  });
+
+  it('ComparisonGap_WhenNeitherIsRecordedAsLeavingAnyOut_SaysNothing', () => {
+    expect(comparisonGapNote('2026-06-23', whole, { qualityObservations: [{ coverageAffecting: false }, {}] })).toBe('');
   });
 });
 

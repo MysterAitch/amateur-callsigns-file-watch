@@ -250,7 +250,7 @@ claimed. **Verified quality is a separate axis**: `meta.qualityObservations`
 carries hand-curated, cited findings about the data's *actual* quality, each
 with `observedAt`, a `statement`, its `evidence`, and an optional
 `coverageAffecting` flag. A `coverageAffecting` observation means the
-publication silently omits records it claims to hold — the confirmed case is
+publication silently omits records it claims to hold — the first confirmed case is
 2025-06-04, which declared complete but filtered out every blank-product row
 (~45,000, many live allocations, identified by the automated change-tracking analysis). Consumers must then treat
 that publication's absences exactly like a declared-partial's: **not
