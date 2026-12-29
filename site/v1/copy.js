@@ -104,6 +104,8 @@ export const V1_COPY = {
     noDate: 'date not known',
     notePartial: 'Incomplete: published as a partial list.',
     noteOmits: 'Incomplete: leaves out records it should hold.',
+    // {what} is the list's own phrase (leavesOut in its meta.json).
+    noteLeavesOut: 'Incomplete: leaves out {what}.',
     more: 'and {count} more',
     none: 'None held.',
     sourceLabel: 'Where these come from',
@@ -802,6 +804,7 @@ export const V1_COPY = {
       noStatusInNewest: 'The newest Ofcom register list we hold, {publication}, lists it with no status recorded.',
       listedInNewest: 'It is in the newest Ofcom register list we hold, dated {newest}.',
       notInNewest: 'Not in the newest Ofcom register list we hold, dated {newest}.',
+      newestLeavesOut: 'That list leaves out {what}.',
       // "Another", not "an older": a part list of the same date can be the source.
       statusElsewhere: 'The status above is from another Ofcom file.',
       lastHeld: 'This is the last status recorded for it in an Ofcom register list we hold, not a reading of the register today.',

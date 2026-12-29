@@ -73,14 +73,24 @@ describe('a reference to a file held', { tags: ['ui'] }, () => {
   });
 
   it('IncompleteNote_ForEachWayAFileCanFallShort_GivesOneAnswerAFile', () => {
-    expect(incompleteNote({ intendedComplete: false, coverageNote: '' })).toBe('partial');
-    expect(incompleteNote({ intendedComplete: true, coverageNote: 'Leaves some out.' })).toBe('omits');
+    const partial = 'Incomplete: published as a partial list.';
+    expect(incompleteNote({ intendedComplete: false, coverageNote: '' })).toBe(partial);
+    expect(incompleteNote({ intendedComplete: true, coverageNote: 'Leaves some out.' })).toBe('Incomplete: leaves out records it should hold.');
     // A list published as a part is not also faulted for what a part leaves out.
-    expect(incompleteNote({ intendedComplete: false, coverageNote: 'Leaves some out.' })).toBe('partial');
+    expect(incompleteNote({ intendedComplete: false, coverageNote: 'Leaves some out.', leavesOut: { what: 'some' } })).toBe(partial);
     expect(incompleteNote({ intendedComplete: true, coverageNote: '' })).toBeNull();
     // Not known either way is not known to be incomplete.
     expect(incompleteNote({ intendedComplete: null })).toBeNull();
     expect(incompleteNote({})).toBeNull();
+  });
+
+  it('IncompleteNote_WhereWhatIsLeftOutIsRecorded_SaysWhat', () => {
+    const list = { ...published, coverageNote: 'For the archive.', leavesOut: { what: 'callsigns with a Z in them, except Allocated ones', letter: 'Z' } };
+    expect(incompleteNote(list)).toBe('Incomplete: leaves out callsigns with a Z in them, except Allocated ones.');
+    expect(text(asElement(fileRefNode('x', fileRefOf(list))), '.fileref-doubt')).toBe('Incomplete: leaves out callsigns with a Z in them, except Allocated ones.');
+    // A phrase with no recorded gap behind it, or one that is not text, says nothing.
+    expect(incompleteNote({ ...list, coverageNote: '' })).toBeNull();
+    expect(incompleteNote({ ...list, leavesOut: { what: 7 } })).toBe('Incomplete: leaves out records it should hold.');
   });
 
   it('FileReference_ForAFileNotKnownToBeIncomplete_CarriesNoWarning', () => {

@@ -20,7 +20,7 @@ import { neutraliseDisallowedScheme } from './safe-url.js';
  * @property {string | null} date     the release's date as it carries it; null where it has none
  * @property {number} records         every record in the file
  * @property {boolean} latest         the newest whole list held
- * @property {'partial' | 'omits' | null} note   published as a partial list; or leaves out records it should hold
+ * @property {string | null} note     how the list is known to be incomplete, in words
  */
 /**
  * One release made on request, however many files it holds.
@@ -89,8 +89,7 @@ function countLine(model) {
 /** @param {PublishedFile} file */
 function publishedRow(file) {
   const copy = V1_COPY.filesPage;
-  const note = file.note === 'partial' ? copy.notePartial : file.note === 'omits' ? copy.noteOmits : '';
-  return [releaseLink('open-data', file.entry, `${file.date ?? copy.noDate}${file.latest ? copy.latest : ''}`), number(file.records), note];
+  return [releaseLink('open-data', file.entry, `${file.date ?? copy.noDate}${file.latest ? copy.latest : ''}`), number(file.records), file.note ?? ''];
 }
 
 /** @param {string} lane @param {string} entry @param {string} label */

@@ -54,6 +54,7 @@ import { parse } from 'csv-parse/sync';
 import { KIND_LETTER } from './build-publisher-pages.ts';
 import { OPEN_DATA_IMPLICIT_CLASS } from './build-class-pages.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
+import type { LeavesOut } from '../shared/utils.ts';
 
 // The FOI-lane fallback kind, matching build-publisher-pages.primaryClass: a FOI
 // dataset that declares no class is drawn as reference context.
@@ -100,6 +101,7 @@ export interface ManifestDataset {
   // feed the whole-register test (isWholeRegister).
   intendedComplete?: boolean | null;
   coverageNote?: string;
+  leavesOut?: LeavesOut;
 }
 
 // One held publication, as the down-markers read it.

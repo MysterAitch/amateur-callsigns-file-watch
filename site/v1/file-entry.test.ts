@@ -10,7 +10,7 @@ import * as path from 'node:path';
 
 import { initFilePage } from './file.js';
 import { renderStatic } from './file-sections.js';
-import { ENTRY_CALLSIGN_MAX } from './file-entry.js';
+import { ENTRY_CALLSIGN_MAX, entriesFor, renderEntry } from './file-entry.js';
 import { QUERY_DISPLAY_MAX } from './callsign-sections.js';
 import * as sharedCallsign from '../callsign.js';
 import * as sharedLedger from '../ledger-query.js';
@@ -150,6 +150,13 @@ describe('the callsign a release page was reached from', { tags: ['ui'] }, () =>
   it('FilePage_WhenTheFileDoesNotListTheCallsignAndIsIncomplete_SaysBoth', async () => {
     const main = await openPage('/file-open-data-e3.html?c=M7TEE');
     expect(text(main, '.file-entry-says')).toBe('Not listed. Incomplete: published as a partial list.');
+  });
+
+  it('FilePage_WhenTheFileDoesNotListTheCallsignAndWhatItLeavesOutIsRecorded_SaysWhat', () => {
+    const list = ds('open-data', 'e0', 'Ofcom open data, 2026-06-23', { coverageNote: 'For the archive.', leavesOut: { what: 'callsigns with a Z in them', letter: 'Z' } });
+    const entries = entriesFor('file-open-data-e0.html', [list], '.');
+    if (entries === null) throw new Error('the page is of a release in the list');
+    expect(text(renderEntry('M7TEZ', entries, {}), '.file-entry-says')).toBe('Not listed. Incomplete: leaves out callsigns with a Z in them.');
   });
 
   it('FilePage_WhenTheFileListsTheCallsignAndIsIncomplete_DoesNotFaultTheListing', async () => {

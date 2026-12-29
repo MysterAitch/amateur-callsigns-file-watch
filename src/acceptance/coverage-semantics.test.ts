@@ -75,6 +75,15 @@ describe('published lists that leave out every callsign with some letter', { tag
     ]);
     expect(missing.filter(m => m.letters.length > 0 && !m.recorded).map(m => `archive/${m.key} lists no callsign that is ${m.letters.join(', or ')}: add a qualityObservation to its meta.json saying what it leaves out, with coverageAffecting true`)).toEqual([]);
   }, 120_000);
+
+  it('PublishedList_WhenRecordedAsLeavingCallsignsOut_SaysWhichInWordsForAReader', () => {
+    const said = listArchiveKeys().flatMap(key => (readRegisterMeta(key).qualityObservations ?? [])
+      .filter(o => o.coverageAffecting === true).map(o => ({ key, letter: o.leavesOut?.letter, said: o.leavesOut !== undefined })));
+    expect(said.filter(s => s.key <= '2026-12-24').map(s => [s.key, s.letter])).toEqual([
+      ['2025-06-04', undefined], ['2026-01-14', 'Z'], ['2026-06-23', 'Z'], ['2026-12-24', 'Z'],
+    ]);
+    expect(said.filter(s => !s.said).map(s => `archive/${s.key} is recorded as leaving callsigns out: add leavesOut to that qualityObservation, so its pages can say which`)).toEqual([]);
+  });
 });
 
 describe('declared-partial register publications (acceptance criteria D1 / D2)', { tags: ['data-validity'] }, () => {

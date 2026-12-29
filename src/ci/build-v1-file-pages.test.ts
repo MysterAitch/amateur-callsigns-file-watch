@@ -25,7 +25,7 @@ const SIX_FILES: FilesDataset[] = [
   { ...base, lane: 'foi', entry: 'r-one', file: 'normalised--one.csv', vintage: '2011-09-06', title: 'Available callsigns', classes: ['available-pool'], rows: 100 },
   { ...base, lane: 'foi', entry: 'r-one', file: 'normalised--two.csv', vintage: '2011-09-06', title: 'Available callsigns', classes: ['available-pool'], rows: 120 },
   { ...base, lane: 'foi', entry: 'r-two', file: 'register.csv', vintage: '2019-05', title: 'Register', rows: 5000 },
-  { ...base, lane: 'open-data', entry: '2026-11-02', file: null, vintage: '2026-11-02', title: 'Ofcom open data, 2026-11-02', rows: 4000, coverageNote: 'omits a block' },
+  { ...base, lane: 'open-data', entry: '2026-11-02', file: null, vintage: '2026-11-02', title: 'Ofcom open data, 2026-11-02', rows: 4000, coverageNote: 'omits a block', leavesOut: { what: 'a block' } },
   { ...base, lane: 'open-data', entry: '2027-01-10', file: null, vintage: '2027-01-10', title: 'Ofcom open data, 2027-01-10', rows: 900, intendedComplete: false },
   { ...base, lane: 'open-data', entry: '2027-03-16', file: null, vintage: '2027-03-16', title: 'Ofcom open data, 2027-03-16', rows: 4321, unkeyable: 2 },
 ];
@@ -121,13 +121,19 @@ describe('build-v1-file-pages - what a page says of its release', { tags: ['unit
   it('FilePageModel_ForAListPublishedAsAWorkbook_OffersTheWorkbookNotTheCsvsMadeFromIt', () => {
     const model = models().get('file-open-data-2027-01-10.html');
     expect(model?.originals).toEqual([{ name: 'raw.xlsx', format: 'XLSX', bytes: 500, href: `${RAW}/2027-01-10/raw.xlsx` }]);
-    expect(model?.note).toBe('partial');
+    expect(model?.note).toBe('Incomplete: published as a partial list.');
     expect(model?.previous).toEqual({ page: 'file-open-data-2026-11-02.html', label: '2026-11-02' });
     expect(model?.next).toEqual({ page: 'file-open-data-2027-03-16.html', label: '2027-03-16' });
   });
 
   it('FilePageModel_ForTheOldestPublishedList_HasNoListBeforeIt', () => {
     expect(models().get('file-open-data-2026-11-02.html')?.previous).toBeNull();
+  });
+
+  it('FilePage_ForAListRecordedAsLeavingSomeOut_SaysWhat', () => {
+    const { site, archiveDir } = scaffold(SIX_FILES, ARCHIVE);
+    buildV1FilePages(site, archiveDir);
+    expect(norm(page(site, 'file-open-data-2026-11-02.html').querySelector('.file-summary')?.textContent)).toBe('4,000 callsigns. Incomplete: leaves out a block.');
   });
 
   it('FilePageModel_ForAReleaseOfTwoSheetsOfOneWorkbook_OffersThatWorkbookOnceWithItsNameEncoded', () => {

@@ -102,6 +102,30 @@ describe('validateArchiveEntry', { tags: ['unit'] }, () => {
     expect(validateArchiveEntry('2026-06-23')).toEqual([]);
   });
 
+  it('ArchiveEntry_WhenAnObservationSaysWhatIsLeftOut_AcceptsOnlyAPhraseThePagesCanUse', () => {
+    const problemsWith = (leavesOut: unknown, coverageAffecting = true): string => {
+      writeEntry(tmpRoot, '2026-06-23', CSV, {
+        qualityObservations: [{ observedAt: '2026-12-29', statement: 'Leaves some out.', evidence: 'Counted.', coverageAffecting, leavesOut } as never],
+      });
+      return validateArchiveEntry('2026-06-23').map(p => p.problem).join('; ');
+    };
+    expect(problemsWith({ what: 'callsigns with a Z in them', letter: 'Z' })).toBe('');
+    expect(problemsWith({ what: 'callsigns with no licence product' })).toBe('');
+    // It is set inside a sentence that brings its own full stop.
+    for (const what of ['', 'callsigns with a Z.', ' callsigns', 7]) expect(problemsWith({ what }), String(what)).toContain('leavesOut.what');
+    for (const letter of ['z', 'ZZ', '', 7]) expect(problemsWith({ what: 'some', letter }), String(letter)).toContain('leavesOut.letter');
+    expect(problemsWith('callsigns with a Z')).toContain('leavesOut must be an object');
+    // It would never be shown.
+    expect(problemsWith({ what: 'some' }, false)).toContain('leavesOut needs coverageAffecting');
+  });
+
+  it('ArchiveEntry_WhenTwoObservationsEachSayWhatIsLeftOut_Fails', () => {
+    // A page has room for one phrase, so the second would go unsaid.
+    const saying = (what: string) => ({ observedAt: '2026-12-29', statement: 'Leaves some out.', evidence: 'Counted.', coverageAffecting: true, leavesOut: { what } });
+    writeEntry(tmpRoot, '2026-06-23', CSV, { qualityObservations: [saying('some'), saying('others')] });
+    expect(validateArchiveEntry('2026-06-23').map(p => p.problem).join('; ')).toContain('(leavesOut) once');
+  });
+
   it('ArchiveEntry_WhenQualityObservationLacksEvidence_Fails', () => {
     // A cited observation with no citation is not an observation.
     writeEntry(tmpRoot, '2026-06-23', CSV, {

@@ -520,6 +520,22 @@ describe('Callsign page: a status against the newest Ofcom register list we hold
     ]);
   });
 
+  it('FastAnswer_NotInTheNewestListWhichLeavesOutCallsignsWithItsLetter_SaysWhatThatListLeavesOut', () => {
+    // G0HZN's live shape: Reserved with a Z, and so left out of the list of 24
+    // December 2026 (issue #1307).
+    const leavesOut = { what: 'callsigns with a Z in them, except Allocated ones', letter: 'Z' };
+    const short = manifestOf(ARCHIVE.datasets.map((d) => (d.vintage === '2026-09-22' ? { ...d, leavesOut } : d)));
+    expect(caveats(render(STALE, short, 'G3UZ'))).toEqual([
+      'Not in the newest Ofcom register list we hold, dated 22 September 2026. That list leaves out callsigns with a Z in them, except Allocated ones. The status above is from another Ofcom file. Being missing from one list does not show that a callsign is not on Ofcom’s register.',
+    ]);
+    // The gap says nothing of a callsign without the letter, nor of one the list holds.
+    expect(caveats(render(STALE, short, 'G3UO')).join(' ')).not.toContain('leaves out');
+    expect(render(CURRENT, short, 'G3UZ').querySelector('.cs-caveats')).toBeNull();
+    // A gap not tied to a letter cannot be tied to a callsign.
+    const other = manifestOf(short.datasets.map((d) => ({ ...d, leavesOut: { what: 'some callsigns' } })));
+    expect(caveats(render(STALE, other, 'G3UZ')).join(' ')).not.toContain('leaves out');
+  });
+
   it('FastAnswer_NotInTheNewestListAndNoStatusAnywhere_SaysSoWithoutSpeakingOfAStatusAbove', () => {
     // A list with a blank status for it, and an availability list only: neither
     // leaves a status above for the sentence to be about.

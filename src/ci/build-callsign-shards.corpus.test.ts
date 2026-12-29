@@ -159,6 +159,14 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
     expect(manifest.shards).not.toContain('itu-series');
   });
 
+  it('Manifest_AsBuilt_SaysWhatEachListLeavesOutInWordsForAReader', () => {
+    // Every list the pages mark as leaving records out can say which.
+    const short = manifest.datasets.filter(d => d.coverageNote !== '');
+    expect(short.filter(d => d.leavesOut === undefined).map(d => d.key)).toEqual([]);
+    expect(short.find(d => d.key === 'open-data--2026-06-23')?.leavesOut).toEqual({ what: 'callsigns with a Z in them, except Allocated ones', letter: 'Z' });
+    expect(manifest.datasets.filter(d => d.coverageNote === '' && d.leavesOut !== undefined)).toEqual([]);
+  });
+
   it('Manifest_DatasetList_IsVintageOrderedAndAccountsForEveryRow', () => {
     expect(manifest.datasets.length).toBe(manifest.counts.datasets);
     for (let i = 1; i < manifest.datasets.length; i += 1) {
