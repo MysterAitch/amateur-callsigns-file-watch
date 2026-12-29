@@ -163,7 +163,7 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
     // Every list the pages mark as leaving records out can say which.
     const short = manifest.datasets.filter(d => d.coverageNote !== '');
     expect(short.filter(d => d.leavesOut === undefined).map(d => d.key)).toEqual([]);
-    expect(short.find(d => d.key === 'open-data--2026-12-24')?.leavesOut).toEqual({ what: 'callsigns with a Z in them, except Allocated ones', letter: 'Z' });
+    expect(short.find(d => d.key === 'open-data--2026-06-23')?.leavesOut).toEqual({ what: 'callsigns with a Z in them, except Allocated ones', letter: 'Z' });
     expect(manifest.datasets.filter(d => d.coverageNote === '' && d.leavesOut !== undefined)).toEqual([]);
   });
 
