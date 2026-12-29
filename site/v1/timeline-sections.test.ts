@@ -1278,7 +1278,7 @@ describe('v1 timeline - what comes first, and what the slider changes', { tags: 
       expect(text).toContain(caveat.gloss);
     }
     const copy = V1_COPY.history.timeline;
-    for (const note of [copy.histogramsNote, copy.enhanceNote, copy.explainerCarriedHistory, copy.explainerUnparsedSeries, copy.explainerFurtherWorking]) {
+    for (const note of [copy.histogramsNote, copy.enhanceNote, copy.explainerCarriedHistory, copy.explainerIssuedDate, copy.explainerUnparsedSeries, copy.explainerFurtherWorking]) {
       expect(text).toContain(norm(note));
     }
   });
