@@ -95,6 +95,12 @@ describe('Published data tiers', { tags: ['unit', 'data-validity'] }, () => {
       const filtered = db.prepare("SELECT intended_complete, coverage_affecting FROM history_datasets WHERE dataset = '2025-06-04'").get() as { intended_complete: string; coverage_affecting: string };
       expect(filtered.intended_complete).toBe('true');
       expect(filtered.coverage_affecting).toContain('blank product');
+      // The issued date has no column in register_history, so it is a table
+      // of its own that joins to it.
+      const issued = db.prepare(`SELECT i.licence_version_issued_date AS issued, h.licence_version_original_start_date AS start
+        FROM licence_version_issued_dates i JOIN register_history h ON h.callsign = i.callsign AND h.dataset = i.dataset
+        WHERE i.callsign = 'M7TEE' AND i.dataset = '2026-12-24'`).all();
+      expect(issued.map(row => ({ ...row }))).toEqual([{ issued: '2024-06-18', start: '2018-10-18' }]);
       // Longitudinal join keys: cleaned unifies publisher artefacts
       // (2E1HON and its NBSP-damaged 2022 twin share one key), suffix
       // enables cohort joins against the withheld list, which rides into

@@ -43,6 +43,7 @@ import { sqlIdentifier } from '../shared/sql-identifier.ts';
 import { applyBuildPragmas } from '../shared/sqlite-build.ts';
 import { cleanedCallsign, parseCallsign, loadReferenceData, normaliseLicenceCategory, componentsFlagsForRows, type ComponentRow } from '../sources/ofcom-amateur/components.ts';
 import { parseJsonObject, isPlainObject } from '../shared/json-shape.ts';
+import { fillIssuedDates, issuedDatesFromArchive } from '../v2/licence-version-issued-dates.ts';
 
 // Gzip level for the published .gz download artefacts. The deploy uses maximum
 // compression (level 9) for the smallest downloads; tests set
@@ -448,6 +449,8 @@ export async function buildPublishedTiers(dataDir: string, options: { compress?:
   // (WHERE dataset = ?); index it so the entry-page data browser reads
   // pages instead of scanning the whole cross-publication history.
   combined.exec('CREATE INDEX idx_register_history_dataset ON register_history("dataset")');
+  summary['combined licence_version_issued_dates'] = time('sqlite:issued-dates', () =>
+    fillIssuedDates(combined, issuedDatesFromArchive(publications.map(publication => publication.key))));
 
   // The withheld-suffix list rides into the combined so cohort queries
   // (join register_history/observations against it) run in one database.

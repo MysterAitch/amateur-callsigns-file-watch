@@ -99,6 +99,11 @@
       (one row per callsign per publication, keyed by <code>dataset</code>)
       ↔ <code>observations</code> (one row per FOI-witnessed assertion,
       keyed by <code>entry</code>).</p>
+      <p><strong>The issued date</strong> in Ofcom's lists from September 2026
+      is in a table of its own in the combined database,
+      <code>licence_version_issued_dates</code>, which joins to
+      <code>register_history</code> on <code>dataset</code> and
+      <code>callsign</code>. Ofcom has not said what this date is.</p>
       <p><strong>NULL vs empty string</strong> (combined
       <code>observations</code>): <code>NULL</code> means the source dataset
       never asserted that column; <code>''</code> means the source asserted
