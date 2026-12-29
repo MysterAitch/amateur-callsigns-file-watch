@@ -13,7 +13,7 @@ record-keeping mechanics, not about the people who hold these callsigns.*
 >
 > **Corrected 29 December 2026.** This page said that the same six pairs were in
 > every snapshot checked. It had checked four. They are in six of the nine now
-> held, and in the other three some of the rows are missing.
+> tabulated below, and in the other three some of the rows are missing.
 
 Every claim below carries one of three tags — **[observed]**, **[derived]**,
 or **[hypothesis]** — so you can tell at a glance what kind of statement it is
@@ -39,10 +39,10 @@ snapshots tabulated below, from 30 May 2022 to 24 December 2026. In the other th
 one row or both of some pairs is missing. These are long-lived features of the
 published register, not one-off noise.
 
-**[derived]** In most of these pairs the *oddly-shaped* member — the one carrying an
-embedded space, an invisible character, or a stray hyphen — is the one holding
-the **active licence**, while the clean, ordinary-looking form sits **parked**
-in the register's reservation pool. That inverts the naive expectation that the
+**[derived]** In three of the six (`G0TQK`, `G6FMU`, and `G7IWE`) the *oddly-shaped*
+member — the one carrying an embedded space or an invisible character — is the one
+that has held the **active licence**, while the clean, ordinary-looking form is
+`Reserved` or `Available` in nearly every snapshot that lists it. That inverts the naive expectation that the
 tidy form would be the "real" one.
 
 **[hypothesis]** One recorded explanation — clearly a hypothesis, not a finding — is
@@ -135,17 +135,21 @@ The twin is in the source, not introduced downstream.
 2026 except the two partial lists of 1,074 rows, which have no pairs. A pair is two
 *different* tokens on one cleaned key:
 
-| snapshot | pairs | of which disagree on status | of the six, not a pair | other pairs |
-|---|---:|---:|---|---|
-| [2022-05-30](../../archive/2022-05-30/normalised.csv) | 6 | 5 | none | none |
-| [2023-02-20](../../archive/2023-02-20/normalised.csv) | 6 | 5 | none | none |
-| [2025-04-08](../../archive/2025-04-08/normalised.csv) | 7 | 5 | none | `M/MKG4BZB` |
-| [2025-06-04](../../archive/2025-06-04/normalised.csv) | 4 | 3 | `G6FMU`, `G7IWE`, `G0TQK` | `M/MKG4BZB` |
-| [2025-11-11](../../archive/2025-11-11/normalised.csv) | 3 | 2 | `G7IWE`, `M/EI8DJ`, `M/PT2FM`, `M/VK4VGK` | `20MVL` |
-| [2026-01-14](../../archive/2026-01-14/normalised.csv) | 3 | 2 | `G7IWE`, `M/EI8DJ`, `M/PT2FM`, `M/VK4VGK` | `20MVL` |
-| [2026-06-23](../../archive/2026-06-23/normalised.csv) | 6 | 2 | none | none |
-| [2026-09-22](../../archive/2026-09-22/raw.csv) | 8 | 3 | none | `M/MKG4BZB`, `20MVL` |
-| [2026-12-24](../../archive/2026-12-24/raw.csv) | 7 | 3 | none | `20MVL` |
+| snapshot | pairs | of the six | disagree on status |
+|---|---:|---:|---:|
+| [2022-05-30](../../archive/2022-05-30/normalised.csv) | 6 | 6 | 5 |
+| [2023-02-20](../../archive/2023-02-20/normalised.csv) | 6 | 6 | 5 |
+| [2025-04-08](../../archive/2025-04-08/normalised.csv) | 7 | 6 | 5 |
+| [2025-06-04](../../archive/2025-06-04/normalised.csv) | 4 | 3 | 3 |
+| [2025-11-11](../../archive/2025-11-11/normalised.csv) | 3 | 2 | 2 |
+| [2026-01-14](../../archive/2026-01-14/normalised.csv) | 3 | 2 | 2 |
+| [2026-06-23](../../archive/2026-06-23/normalised.csv) | 6 | 6 | 2 |
+| [2026-09-22](../../archive/2026-09-22/raw.csv) | 8 | 6 | 3 |
+| [2026-12-24](../../archive/2026-12-24/raw.csv) | 7 | 6 | 3 |
+
+**[observed]** Two other callsigns are pairs in some snapshots: `M/MKG4BZB` in
+2025-04-08, 2025-06-04, and 2026-09-22, and `20MVL` in 2025-11-11, 2026-01-14,
+2026-09-22, and 2026-12-24.
 
 **[observed]** Where one of the six is not a pair, the missing rows have something
 in common:
