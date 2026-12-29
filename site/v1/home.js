@@ -18,7 +18,7 @@ import { renderHomeOverBaseline, defaultHomeModel, enhanceHomeModel, parseHoldin
 /** @param {HTMLElement} root */
 async function enhanceFromHoldings(root) {
   try {
-    const res = await fetch(new URL('holdings.json', document.baseURI).toString());
+    const res = await fetch(new URL('holdings.json', document.baseURI).toString(), { cache: 'no-cache' });
     if (!res.ok) return;
     const text = await res.text();
     const parsed = /** @type {unknown} */ (JSON.parse(text));

@@ -29,7 +29,7 @@ registerComponent(timeline.COMPONENT, timeline);
 async function ensureTimeline(root) {
   if (root.querySelector('[data-component]') !== null) return;
   try {
-    const res = await fetch(new URL('timeline.json', document.baseURI).toString());
+    const res = await fetch(new URL('timeline.json', document.baseURI).toString(), { cache: 'no-cache' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const parsed = /** @type {unknown} */ (JSON.parse(await res.text()));
     const data = timeline.parseTimeline(parsed);

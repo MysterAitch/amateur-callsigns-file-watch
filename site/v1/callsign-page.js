@@ -29,7 +29,7 @@ const DATA_BASE = `${SHARED_MODULE_BASE}callsign/data/`;
 
 /** @param {string} rel @returns {Promise<{ json: unknown, bytes: number }>} */
 async function fetchDataJson(rel) {
-  const res = await fetch(new URL(`${DATA_BASE}${rel}`, document.baseURI).toString());
+  const res = await fetch(new URL(`${DATA_BASE}${rel}`, document.baseURI).toString(), { cache: 'no-cache' });
   if (!res.ok) throw new Error(`could not fetch ${rel} (HTTP ${res.status})`);
   const text = await res.text();
   return { json: JSON.parse(text), bytes: text.length };
@@ -83,7 +83,7 @@ export function lookupBreadcrumb(lookedUp) {
  */
 async function fetchNewestRegister() {
   try {
-    const res = await fetch(new URL(`${SHARED_MODULE_BASE}holdings.json`, document.baseURI).toString());
+    const res = await fetch(new URL(`${SHARED_MODULE_BASE}holdings.json`, document.baseURI).toString(), { cache: 'no-cache' });
     if (!res.ok) return null;
     const json = /** @type {unknown} */ (await res.json());
     if (json === null || typeof json !== 'object' || !('latestRegister' in json)) return null;
