@@ -6,7 +6,7 @@ import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
 import { V1_COPY } from './copy.js';
 import { renderHomeSections, defaultHomeModel } from './home-sections.js';
 import { renderStatic as renderTimelineStatic } from './timeline-sections.js';
-import { renderBreadcrumb } from './shell.js';
+import { renderBreadcrumb } from './page-parts.js';
 import { lookupBreadcrumb } from './callsign-page.js';
 import { servedV1Page } from '../../src/testing/served-v1-page.ts';
 

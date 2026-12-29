@@ -164,7 +164,7 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .files-list{margin-top:40px}
 
 /* ---- the page of one release: its name, what it holds, the file, its neighbours ---- */
-.file-page .crumbs{padding:0}
+.file-page .crumbs{padding:0 0 14px}
 .file-summary{margin:8px 0 0;font-size:28px;line-height:1.3;color:var(--ink)}
 @media(max-width:560px){.file-summary{font-size:20px}}
 /* What the release records for the callsign the page was reached from. */

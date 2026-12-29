@@ -25,6 +25,8 @@ import { cleanCallsign } from '../ledger-query.js';
 import { lookupBreadcrumb } from './callsign-page.js';
 import { latestSummary, seenSummary, anatomyFigureParts, twinConflict } from '../callsign.js';
 import { stripModel } from '../callsign-events.js';
+import { WRITING_FLAGS } from '../../src/ci/build-callsign-shards.ts';
+import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
 import { readingText } from '../../src/testing/reading-text.ts';
 
 type CallsignRecord = import('../callsign.js').CallsignRecord;
@@ -934,6 +936,16 @@ describe('A callsign the files write in another way', { tags: ['ui'] }, () => {
     expect(said('M/#M7TEE', 'hash-in-register')?.[1]).toBe('At least one file has a “#” just after the slash. We read it as a gap to be filled in, not as part of the callsign, and leave it out.');
     // One with no wording yet is shown by its token, never dropped.
     expect(said('M7TEE?', 'a-flag-added-later')).toEqual(['a-flag-added-later', '']);
+  });
+
+  it('CallsignPage_ForEveryFlagTheBuildCanRaiseAboutWriting_SaysItInWordsAndNeverByItsCode', () => {
+    for (const flag of assertNonEmpty([...WRITING_FLAGS], 'flags about writing')) {
+      const root = render({ ...CURRENT_RECORD(), v: ['x'], w: [flag] }, ARCHIVE, 'M7TEE');
+      // Among the notes, or under the heading where the entry is no callsign.
+      const [label, words] = items(root)[1] ?? ['', root.querySelector('.cs-damaged')?.textContent];
+      expect(words ?? '', `${flag} has no words on the callsign page`).not.toBe('');
+      expect(label, `${flag} is shown by its code`).not.toBe(flag);
+    }
   });
 
   it('CallsignPage_ForWritingWithNoNoteOfItsOwn_StillShowsHowTheFileWritesIt', () => {
