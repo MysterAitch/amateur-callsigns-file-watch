@@ -1303,7 +1303,7 @@ describe('FOI markdown-table normaliser - counts variant (wdtk-184767)', { tags:
       '| 2003–2004 | 29,190 | 6,371 |',
     ]);
     const result = convertFoiSource(input, countsExtract);
-    expect(result.csv.indexOf('2012–2013')).toBeLessThan(result.csv.indexOf('2003–2004'));
+    expect(result.csv).toMatch(/2012–2013[^]*2003–2004/);
   });
 });
 
@@ -1344,7 +1344,7 @@ describe('FOI markdown-table normaliser - transfers variant (wdtk-251507)', { ta
       transfersRow('1-62T-1151', '1-214465959', 'G8WQ', 'Amateur Club Radio Licence', '30/07/2012'),
     ]);
     const result = convertFoiSource(input, transfersExtract);
-    expect(result.csv.indexOf('G8JC')).toBeLessThan(result.csv.indexOf('G8WQ'));
+    expect(result.csv).toMatch(/G8JC[^]*G8WQ/);
   });
 
   it('FoiNormaliser_TransfersStartDateAfterResponseDate_ThrowsPlausibilityFailure', () => {

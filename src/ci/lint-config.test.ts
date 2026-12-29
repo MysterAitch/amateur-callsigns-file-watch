@@ -1,11 +1,10 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { ESLint } from 'eslint';
 
-// The asserted-JSON.parse ban, exercised rather than read.
+// The syntax bans in eslint.config.mjs, exercised rather than read (each one's rationale is there).
 //
-// The ban is a pair of syntax selectors in eslint.config.mjs (its rationale is there).
-// A selector pair is easy to scope too narrowly without anything failing:
-// the ban was applied to src/ alone, and two assertions in a site/ test went unreported,
+// A selector is easy to scope too narrowly without anything failing:
+// the asserted-JSON.parse ban was applied to src/ alone, and two assertions in a site/ test went unreported,
 // while lint stayed green.
 // So this lints a known sample under a path from each tree and checks what is reported.
 //
@@ -16,6 +15,15 @@ const SAMPLE = [
   'export const asAssertion = JSON.parse("[]") as unknown[];',
   'export const angleAssertion = <unknown[]>JSON.parse("[]");',
   'export const annotated: unknown = JSON.parse("[]");',
+  "import { expect } from 'vitest';",
+  'declare const row: { cell?: { text: string | null } | null } | undefined;',
+  'expect(row?.cell).not.toBeNull();',
+  "expect(row?.cell?.text, 'with a message').not.toBeNull();",
+  'expect(row?.cell).not.toBe(null);',
+  'expect(row).not.toBeNull();',
+  'expect(row?.cell).toBeNull();',
+  "expect(row?.cell).not.toBe('');",
+  'expect(row?.cell).toBeTruthy();',
   '',
 ].join('\n');
 
@@ -24,7 +32,8 @@ const TREES = [
   { tree: 'src', filePath: 'src/ci/lint-config.test.ts' },
   { tree: 'site', filePath: 'site/v1/timeline-sections.test.ts' },
 ];
-const REPORTED_LINES = [1, 2];
+const JSON_PARSE_LINES = [1, 2];
+const MISSING_PARENT_LINES = [6, 7, 8];
 
 async function bannedLines(filePath: string): Promise<number[]> {
   // With CI set, the parser assumes one lint run over files on disk,
@@ -48,8 +57,9 @@ describe('Lint configuration', { tags: ['unit'] }, () => {
   });
 
   for (const { tree, filePath } of TREES) {
-    it(`AssertedJsonParse_InAFileUnder_${tree}_IsReportedInBothSyntaxesAndTheAnnotatedFormIsNot`, async () => {
-      expect(await bannedLines(filePath)).toEqual(REPORTED_LINES);
+    // One test for both bans, because each lint of the sample builds the tree's TypeScript program.
+    it(`BannedSyntax_InAFileUnder_${tree}_IsReportedOnItsOwnLinesAndNoOthers`, async () => {
+      expect(await bannedLines(filePath)).toEqual([...JSON_PARSE_LINES, ...MISSING_PARENT_LINES]);
     }, 120_000);
   }
 });

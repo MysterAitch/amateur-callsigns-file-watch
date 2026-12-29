@@ -124,7 +124,7 @@ describe('build-v1-withheld-suffixes - the page and its file', { tags: ['unit'] 
     const others = served(dir).querySelectorAll('.suffix-kind')[3];
     expect(norm(others?.textContent)).toContain('Ofcom gives no reason for any one of these.');
     // Some are offensive words, so they are not on the page until asked for.
-    expect(others?.querySelector('details .suffix-run')).not.toBeNull();
+    expect(others?.querySelector('details .suffix-run')).toBeTruthy();
     expect(others?.querySelector('details[open]')).toBeNull();
   });
 

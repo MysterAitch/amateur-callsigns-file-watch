@@ -230,7 +230,7 @@ describe('v1 anatomy page — structure-reference completeness (issue #959)', { 
       const cells = [...tr.querySelectorAll('td, th')];
       const source = norm(cells[cells.length - 1]?.textContent);
       expect(source.length, `a temporary-RSL row has an empty source cell: "${norm(tr.textContent)}"`).toBeGreaterThan(0);
-      expect(cells[cells.length - 1]?.querySelector('a[href^="https://"]'), `a temporary-RSL row's source links to no document: "${source}"`).not.toBeNull();
+      expect(cells[cells.length - 1]?.querySelector('a[href^="https://"]'), `a temporary-RSL row's source links to no document: "${source}"`).toBeTruthy();
     }
   });
 

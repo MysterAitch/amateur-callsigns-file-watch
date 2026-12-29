@@ -119,7 +119,7 @@ describe('raw-data page - what it offers is what is here', { tags: ['ui'] }, () 
 
   it('RawDataPage_TheClaimLedger_IsLinkedToWhatTheGlossarySaysOfIt', () => {
     const row = [...servedDocument().querySelectorAll('.dl .row')].find((r) => /claim ledger/i.test(norm(r.querySelector('h3')?.textContent)));
-    expect(row?.querySelector('p a[href="glossary.html#def-claim-ledger"]')).not.toBeNull();
+    expect(row?.querySelector('p a[href="glossary.html#def-claim-ledger"]')).toBeTruthy();
     // One record for each value in a row, not one for each byte of a file.
     expect(norm(row?.textContent)).not.toMatch(/per raw byte|per byte/i);
   });

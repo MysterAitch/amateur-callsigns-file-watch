@@ -176,8 +176,8 @@ describe('v1 home sections', { tags: ['ui'] }, () => {
     expect(foot).toContain(String(model.span.latestYear));
     expect(foot).toContain(String(model.span.historyStartYear));
     // A distinct history segment and its scale break are drawn for a real span.
-    expect(dial?.querySelector('.sd-seg.history')).not.toBeNull();
-    expect(dial?.querySelector('.sd-break')).not.toBeNull();
+    expect(dial?.querySelector('.sd-seg.history')).toBeTruthy();
+    expect(dial?.querySelector('.sd-break')).toBeTruthy();
     // The needle count divisions across the held run derive from the year span.
     const geo = spanDialGeometry(model.span);
     expect(dial?.querySelectorAll('.sd-ticks span').length).toBe(geo.heldDivisions);
@@ -216,7 +216,7 @@ describe('v1 home sections', { tags: ['ui'] }, () => {
     expect(() => renderRetiredHomeSections(root, model)).not.toThrow();
     const glance = root.querySelector('section[data-section="at-a-glance"]');
     expect(glance?.querySelector('.spandial')).toBeNull();
-    expect(glance?.querySelector('.readout')).not.toBeNull();
+    expect(glance?.querySelector('.readout')).toBeTruthy();
   });
 
   it('HomeAtAGlance_TheReading_IsAlwaysPresentInTheFootText', () => {
@@ -416,7 +416,7 @@ describe('v1 home - the lookup beside the files', { tags: ['ui'] }, () => {
     expect(norm(form?.querySelector('button')?.textContent)).toBe('Look up');
     // Every input is named by a label, and describes itself by nothing absent.
     const input = form?.querySelector('input');
-    expect(hero?.querySelector(`label[for="${input?.id ?? ''}"]`)).not.toBeNull();
+    expect(hero?.querySelector(`label[for="${input?.id ?? ''}"]`)).toBeTruthy();
     expect(input?.hasAttribute('aria-describedby')).toBe(false);
     expect(norm(hero?.textContent)).toContain('An independent archive. Not run by Ofcom.');
     expect(norm(hero?.textContent)).not.toMatch(/in-browser|fetch|projection|source byte/i);
@@ -470,7 +470,7 @@ describe('v1 home - the lookup beside the files', { tags: ['ui'] }, () => {
     const files = root.querySelector('section[data-section="files"]');
     expect(files?.querySelector('table')).toBeNull();
     expect(norm(files?.querySelector('.files-total')?.textContent)).toBe(`${defaultHomeModel().facts.count} Ofcom files, 2013 to 2026.`);
-    expect(files?.querySelector('.files-all a')).not.toBeNull();
+    expect(files?.querySelector('.files-all a')).toBeTruthy();
   });
 
   it('Files_FromAManifestBuiltBeforeRoutesWereCounted_StatesTheTotalAndDrawsNoTable', () => {
@@ -3286,7 +3286,7 @@ describe('v1 glossary popovers (issue #921, B1)', { tags: ['ui'] }, () => {
       dial: { hasEvents: true, events: [{ day: '2021-04-16', label: 'licence issued', state: false, assertedBy: [] }], sightings: [{ vintage: '2026-06-23' }] },
     }));
     const evLab = root.querySelector('.tracklab.event');
-    expect(evLab?.querySelector('details.term.cue')).not.toBeNull();
+    expect(evLab?.querySelector('details.term.cue')).toBeTruthy();
     // The verbatim gloss is still contiguous within the label text.
     expect(evLab?.textContent).toContain(EVENT_TIME_GLOSS);
   });
