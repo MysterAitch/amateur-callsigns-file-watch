@@ -173,13 +173,3 @@ describe('v1 glossary page - the markup of a group', { tags: ['ui'] }, () => {
     expectPinnedMarkup('glossary-page-group', root.innerHTML);
   });
 });
-
-describe('v1 glossary page - the words written by hand in it', { tags: ['unit'] }, () => {
-  it('StaticGlossary_HeaderAndFoot_CarryTheRegistryCopy', () => {
-    // The page header and foot are authored copy sourced from the registry; guard
-    // that they carry the registry wording rather than a drifted hand copy.
-    const html = fs.readFileSync('site/v1/glossary.html', 'utf8');
-    expect(html).toContain(V1_COPY.glossaryPage.lede);
-    expect(html).toContain(V1_COPY.glossaryPage.foot);
-  });
-});

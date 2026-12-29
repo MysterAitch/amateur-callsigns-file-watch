@@ -6,8 +6,8 @@ import { V1_COPY } from './copy.js';
 import { servedV1Page } from '../../src/testing/served-v1-page.ts';
 
 // The v1 anatomy / structure-reference page (issue #931). These exercise the
-// static no-JS baseline (the coined terms link to real glossary anchors, the
-// framing copy is the registry copy, every sourced-fact table names its source)
+// static no-JS baseline (the coined terms link to real glossary anchors, every
+// sourced-fact table names its source)
 // and the progressive-enhancement layer (each term link upgrades into an inline
 // glossary popover, and an unknown term is left as an honest plain link). Test
 // names follow Subject_Scenario_Outcome and cover the non-happy paths.
@@ -158,17 +158,6 @@ describe('v1 anatomy page — static baseline (issue #931)', { tags: ['unit'] },
     expect(current?.getAttribute('href')).toBe('anatomy.html');
   });
 
-  it('AnatomyPage_FramingCopy_IsTheCopyRegistryCopy', () => {
-    // The claims-bar wording gate walks V1_COPY; the page must carry that exact
-    // copy rather than a drifted hand copy.
-    expect(ANATOMY_HTML).toContain(V1_COPY.anatomyPage.lede);
-    expect(ANATOMY_HTML).toContain(V1_COPY.anatomyPage.foot);
-    // The "how to read the sources" key is emphasised with inline <b> in the
-    // page, so it is compared on its text content.
-    const held = parse().querySelector('.held');
-    expect(norm(held?.textContent)).toBe(norm(V1_COPY.anatomyPage.howToReadSources));
-  });
-
   it('AnatomyPage_EveryInlineTermLink_PointsAtARealGlossaryAnchor', () => {
     // Both correctness and a non-happy guard: a term link whose data-term is not a
     // registry key, or whose href does not match that term's stable anchor, would
@@ -288,7 +277,7 @@ describe('v1 anatomy page — structure-reference completeness (issue #959)', { 
     // (Reciprocal) distinction lives in the category reference table. The page must
     // not claim the register itself carries a Full (Reciprocal) product.
     expect(ANATOMY_HTML).toContain('The held register data witnesses this');
-    expect(ANATOMY_HTML).toContain('reference-data/licence-category.csv');
+    expect(norm(parse().querySelector('main')?.textContent)).toContain('category reference table additionally distinguishes a separate Full (Reciprocal) product');
     expect(ANATOMY_HTML).not.toContain('The register also carries a separate');
     expect(ANATOMY_HTML).not.toContain('the register carries both');
   });

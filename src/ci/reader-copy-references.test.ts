@@ -3,7 +3,8 @@ import { CAVEAT_GLOSSES, RULE_GLOSSES } from './state-at-t.ts';
 import { CAVEAT_LABELS, KIND_LABELS } from './build-callsign-event-shards.ts';
 import { V1_COPY, V1_COPY_STRINGS, CAVEAT_GLOSSARY_TERMS } from '../../site/v1/copy.js';
 import { assertNonEmpty } from '../testing/non-vacuity.ts';
-import { internalReferenceOffenders, internalReferencesIn } from '../testing/reader-copy-references.ts';
+import { pageWords } from '../testing/page-words.ts';
+import { internalReferenceOffenders, internalReferencesIn, TRACKER_REFERENCE } from '../testing/reader-copy-references.ts';
 
 // The reader-facing reference guard (issue #965).
 //
@@ -43,6 +44,16 @@ describe('reader-facing copy carries no internal reference', { tags: ['unit'] },
     expect(internalReferenceOffenders(strings)).toEqual([]);
   });
 
+  it('V1Pages_TheWordsWrittenInThem_CiteNoTrackerNumberOrRepositoryFile', () => {
+    // The raw data page is about the files themselves, so it names them. It is
+    // held to tracker numbers only.
+    const RAW = 'how-to-get-the-raw-data.html';
+    const words = assertNonEmpty(pageWords(), 'words of the v1 pages');
+    expect(internalReferenceOffenders(words.filter(([where]) => !where.startsWith(RAW)))).toEqual([]);
+    const raw = assertNonEmpty(words.filter(([where]) => where.startsWith(RAW)), 'words of the raw data page');
+    expect(raw.filter(([, said]) => said.match(TRACKER_REFERENCE) !== null)).toEqual([]);
+  });
+
   it('ReferenceDetector_GivenTheReferenceFormsThisSurfaceHasShipped_FlagsEveryOne', () => {
     // The guard proved able to fail, against the exact shapes that were found on
     // the surface: a prefixed issue number, a bare parenthesised one, a
@@ -70,6 +81,7 @@ describe('reader-facing copy carries no internal reference', { tags: ['unit'] },
       'The column headings of Ofcom’s licence database, disclosed under FOI, 2014/15.',
       'Zoom out to the whole record: the on-this-day calendar and the timeline.',
       'MW/ before a non-UK callsign keeps the reciprocal forms distinct.',
+      'In Ofcom’s table the Intermediate format is written 2#0/2#1.',
     ]) {
       expect(internalReferencesIn(ordinary), `over-flagged: ${ordinary}`).toEqual([]);
     }
