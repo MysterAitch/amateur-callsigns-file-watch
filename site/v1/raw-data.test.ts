@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
+import { readPublisherRegister } from '../../src/shared/publishers.ts';
 
 // The "Get the raw data" page: what it offers on arrival must match what is
 // actually here. Every download row either links to something that exists or
@@ -122,6 +123,35 @@ describe('raw-data page - what it offers is what is here', { tags: ['ui'] }, () 
     expect(row?.querySelector('p a[href="glossary.html#def-claim-ledger"]')).toBeTruthy();
     // One record for each value in a row, not one for each byte of a file.
     expect(norm(row?.textContent)).not.toMatch(/per raw byte|per byte/i);
+  });
+
+  it('Reuse_ForAReaderAskingWhatTheyMayDo_IsAnsweredOnThePageWithEachOfOfcomsConditions', () => {
+    const section = servedDocument().querySelector('#reuse + section');
+    const conditions = [...(section?.querySelectorAll('li') ?? [])].map((li) => norm(li.textContent));
+    expect(conditions).toHaveLength(3);
+    // Each condition the register records is on the page, and in no fewer words
+    // than it takes to follow it. If the register's account of the terms
+    // changes, this fails and the page is read again.
+    const ofcom = readPublisherRegister().publishers.find((p) => p.id === 'ofcom');
+    expect(ofcom?.licenceBasis).toBe('ofcom-terms');
+    const recorded = `${ofcom?.licenceStatement} ${ofcom?.licenceCitations.map((c) => c.note).join(' ')}`;
+    for (const [inRegister, onPage] of [
+      [/reproduced accurately/, /accurate/],
+      [/misleading context/, /misleading context/],
+      [/acknowledged as Ofcom copyright with the document title/, /Ofcom copyright.*title/],
+    ] as const) {
+      expect(recorded).toMatch(inRegister);
+      expect(conditions.filter((c) => onPage.test(c)), String(onPage)).toHaveLength(1);
+    }
+    expect(recorded).toMatch(/free of charge/);
+    expect(norm(section?.textContent)).toMatch(/free of charge/);
+    expect([...(section?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href'))).toContain(ofcom?.licenceUrl);
+  });
+
+  it('Reuse_ForDataThatIsNotOfcoms_DoesNotLetOfcomsTermsStandForIt', () => {
+    const text = norm(servedDocument().querySelector('#reuse + section')?.textContent);
+    expect(text).toMatch(/not everything here is Ofcom’s/i);
+    expect(text).toMatch(/RSGB/);
   });
 
   it('RawDataPage_Outline_DoesNotSkipALevelBelowThePageTitle', () => {
