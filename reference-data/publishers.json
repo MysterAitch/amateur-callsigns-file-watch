@@ -134,7 +134,7 @@
       "url": "https://rsgb.org",
       "channels": [],
       "licenceBasis": "copyright-cite-only",
-      "licenceStatement": "The RSGB is the UK's national amateur-radio society. Its operating guidance (visitor and reciprocal-operating rules, CEPT T/R 61-01 vs 61-02) is cited as an authoritative reference in reference-data — the licence-category and RSL derivations, and the visitor-callsign sourcing of ADR 0005. Its material is © RSGB and is cited with acknowledgement, not redistributed.",
+      "licenceStatement": "The RSGB is the UK's national amateur-radio society. Its operating guidance (visitor and reciprocal-operating rules, CEPT T/R 61-01 vs 61-02) is cited as an authoritative reference in reference-data — the licence-category and RSL derivations, and the visitor-callsign sourcing of ADR 0005. That guidance is © RSGB and is cited with acknowledgement, not redistributed. The table of special contest callsigns is different: the mirror holds every row of it, as it stood on several dates, and offers each copy as a CSV file (reference-data/rsgb-special-contest-calls.csv and rsgb-special-contest-calls-history.csv). The rest of the page it comes from is not reproduced. No terms for reusing the table, and no permission to, are recorded here.",
       "licenceUrl": "https://rsgb.org",
       "licenceCitations": [
         {
@@ -143,7 +143,7 @@
         }
       ],
       "authorityCeiling": "Reference",
-      "notes": "Role is community-documentation, but its guidance is used as a cited reference (Reference ceiling) rather than mirrored bulk. Citation-only in increment 1 (no witness channels)."
+      "notes": "Role is community-documentation, but its guidance is used as a cited reference (Reference ceiling) rather than mirrored bulk. No witness channels. The exception is the special contest callsign table, which is held and offered whole. reference-data/README.md gives the project's reason, that only facts are taken. The findings on issue #563 raise a point about the ITU's table that applies here too and is not answered there: a right in a compiled table can exist even where its separate facts have no copyright. The licence basis is left as it was; it describes the guidance, not the table."
     },
     {
       "id": "oarc-wiki",
