@@ -25,7 +25,7 @@
  */
 
 import { chromium, expect, type ConsoleMessage, type Page } from '@playwright/test';
-import { DatabaseReads } from './database-reads.ts';
+import { DatabaseReads, READ_SENT_AGAIN } from './database-reads.ts';
 import { primeLedgerCdn } from './ledger-warmup.ts';
 
 // Benign console output shared with console-check.ts. Keep tight + documented.
@@ -258,12 +258,13 @@ async function run(browser: Awaited<ReturnType<typeof chromium.launch>>, check: 
   const consoleIssues: string[] = [];
   page.on('console', (msg: ConsoleMessage) => {
     const type = msg.type();
-    if ((type === 'error' || type === 'warning') && !allowed(msg.text())) consoleIssues.push(`console.${type}: ${msg.text()}`);
+    if (READ_SENT_AGAIN.test(msg.text())) console.log(`  note ${check.page} ${msg.text()}`);
+    else if ((type === 'error' || type === 'warning') && !allowed(msg.text())) consoleIssues.push(`console.${type}: ${msg.text()}`);
   });
   page.on('pageerror', err => { if (!allowed(err.message)) consoleIssues.push(`pageerror: ${err.message}`); });
   // The page's own requests and its database worker's both arrive here.
   const reads = new DatabaseReads();
-  page.on('request', request => { reads.started(request, request.url(), request.headers()['range'], Date.now()); });
+  page.on('request', request => { reads.started(request, request.url(), request.headers()['range'], Date.now(), request.method()); });
   page.on('requestfinished', request => { reads.ended(request, 'answered', Date.now()); });
   page.on('requestfailed', request => { reads.ended(request, request.failure()?.errorText ?? 'failed', Date.now()); });
   const failuresBefore = failures.length;

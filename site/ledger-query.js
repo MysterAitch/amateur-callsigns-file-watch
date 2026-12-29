@@ -1073,7 +1073,8 @@ export async function openLedgerQuery() {
   // to window, so it is read through a typed view of that global here - the one
   // place the untyped vendor boundary is crossed.
   const { createDbWorker } = /** @type {{ createDbWorker: (configs: unknown[], workerUrl: string, wasmUrl: string) => Promise<{ db: { query: QueryExecutor } }> }} */ (/** @type {unknown} */ (window));
-  const workerUrl = new URL('./vendor/sqlite.worker.js', import.meta.url);
+  // The library's worker, with a time limit on each read.
+  const workerUrl = new URL('./database-worker.js', import.meta.url);
   const wasmUrl = new URL('./vendor/sql-wasm.wasm', import.meta.url);
   const [version, chunks] = await Promise.all([ledgerVersion(), ledgerChunks()]);
   const urlPrefix = new URL(`./data/${LEDGER_DB_FILE}.`, document.baseURI).toString();

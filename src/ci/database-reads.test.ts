@@ -47,6 +47,15 @@ describe('database reads of a failed check (issue #1233)', { tags: ['unit'] }, (
     ]);
   });
 
+  it('FailedCheck_WhenTheLibrarysSizeCheckWasNeverAnswered_DoesNotCallItAReadOfTheWholeFile', () => {
+    const reads = new DatabaseReads();
+    reads.started({}, file('000'), undefined, 0, 'HEAD');
+    expect(reads.report(60_000)).toEqual([
+      '0 database reads answered',
+      'no answer after 60.0 s: claim-ledger.sqlite.png.000 HEAD only',
+    ]);
+  });
+
   it('FailedCheck_WhenThePageReadNoDatabase_SaysSo', () => {
     const reads = new DatabaseReads();
     reads.started({}, 'https://host/ledger.js', undefined, 0);

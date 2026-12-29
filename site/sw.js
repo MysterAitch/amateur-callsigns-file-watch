@@ -64,6 +64,7 @@ const SHELL_ASSETS = [
   'callsign-pill.js',
   'callsign.js',
   'compare.js',
+  'database-worker.js',
   'datetime.js',
   'country-flag.js',
   'db-loading.js',

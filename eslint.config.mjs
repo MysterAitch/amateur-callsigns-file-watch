@@ -82,7 +82,7 @@ export default tseslint.config(
     },
   },
   {
-    // The browser runtime (site/), everything except the service worker: a
+    // The browser runtime (site/), everything except the worker scripts: a
     // second, DOM-scoped tsc program (tsconfig.site.json, issue #464/#530).
     // It is a differently-named, non-referenced tsconfig, so the project
     // service (which only auto-discovers files literally named tsconfig.json)
@@ -91,7 +91,7 @@ export default tseslint.config(
     // tsconfig's include is site/**/*), so they get the same rules as the
     // .js modules, matching how src/**/*.test.ts get no special treatment.
     files: ['site/**/*.js', 'site/**/*.ts'],
-    ignores: ['site/sw.js', 'site/v1/sw.js'],
+    ignores: ['site/sw.js', 'site/v1/sw.js', 'site/database-worker.js'],
     languageOptions: {
       parserOptions: {
         project: ['./tsconfig.site.json'],
@@ -114,6 +114,20 @@ export default tseslint.config(
         tsconfigRootDir: import.meta.dirname,
       },
       globals: globals.serviceworker,
+    },
+    rules: sharedTypeAwareRules,
+  },
+  {
+    // The database worker: the same program as the service workers, with the
+    // globals of an ordinary worker.
+    files: ['site/database-worker.js'],
+    languageOptions: {
+      parserOptions: {
+        project: ['./tsconfig.site-worker.json'],
+        projectService: false,
+        tsconfigRootDir: import.meta.dirname,
+      },
+      globals: globals.worker,
     },
     rules: sharedTypeAwareRules,
   },
