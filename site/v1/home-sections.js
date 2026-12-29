@@ -592,11 +592,11 @@ const fillTemplate = (tpl, vals) =>
 // page ground (the round-3 backing-surface rule); only the header/footer bars
 // and the ground itself are uncarded.
 
-/** @param {HTMLElement} host */
-function mountLookupHero(host) {
+/** @param {HTMLElement} host @param {HomeModel} model */
+function mountLookupHero(host, model) {
   const head = el('header', { class: 'head hero' });
   head.appendChild(el('h1', null, V1_COPY.home.title));
-  head.appendChild(el('p', { class: 'lede' }, V1_COPY.home.lede));
+  head.appendChild(el('p', { class: 'lede' }, fillTemplate(V1_COPY.home.lede, { first: model.files.firstYear })));
 
   const form = el('form', { class: 'lookup' });
   form.setAttribute('role', 'search');

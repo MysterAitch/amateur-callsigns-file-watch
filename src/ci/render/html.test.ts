@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { escapeHtml, passesSchemeAllowlist, neutraliseDisallowedScheme, externalLink } from './html.ts';
 import { passesSchemeAllowlist as shippedPassesSchemeAllowlist } from '../../../site/v1/safe-url.js';
+import { escapeHtml as shippedEscapeHtml } from '../../../site/callsign-pill.js';
 import { JSDOM } from 'jsdom';
 import { findUnsafeSinks } from '../output-safety-scan.ts';
 import { LINK_TARGET_CORPUS, MARKUP_SPELT_CORPUS } from '../../testing/link-target-corpus.ts';
@@ -19,6 +20,14 @@ describe('escapeHtml', { tags: ['unit'] }, () => {
 
   it('EscapeHtml_WhenTextContainsEveryMetacharacter_EncodesAllOfThem', () => {
     expect(escapeHtml(`&<>"'`)).toBe('&amp;&lt;&gt;&quot;&#x27;');
+  });
+
+  it('EscapeHtml_InTheBrowserAndInTheBuild_GivesTheSameAnswers', () => {
+    // Two functions, since the browser module takes nothing from the build.
+    // Until 29 December 2026 the browser's left the apostrophe alone while
+    // its comment said the two were the same.
+    const everyAsciiCharacter = Array.from({ length: 128 }, (_, code) => String.fromCharCode(code)).join('');
+    for (const text of [everyAsciiCharacter, '&amp;', "O'Brien & Co", '']) expect(shippedEscapeHtml(text)).toBe(escapeHtml(text));
   });
 
   it('EscapeHtml_WhenValueSitsInADoubleQuotedAttribute_CannotBreakOut', () => {

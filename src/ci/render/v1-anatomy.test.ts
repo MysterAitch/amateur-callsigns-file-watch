@@ -1,30 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 import { v1CallsignAnatomyFigure } from './v1-anatomy.ts';
 import { ANATOMY_PARTS } from './anatomy.ts';
 import { V1_COPY } from '../../../site/v1/copy.js';
 
-// The v1 anatomy / structure-reference page (issue #931): the labelled diagram
-// and its key table are the byte-identical output of the ONE shared anatomy
-// renderer, embedded once into the static page, with the glossary deep-links
-// resolved to the v1 anchor scheme. These guard that the committed page carries
-// exactly that output (a drift guard, like the v0 anatomy.test.ts), that the
-// v1-specific glossary anchors are used rather than the v0 ones, that the
-// surface stays isolated from the legacy tree, and — the show-the-working rule —
-// that every part whose meaning is sourced carries its citation. Test names
-// follow Subject_Scenario_Outcome.
-
-const ANATOMY_HTML = fs.readFileSync(path.join('site', 'v1', 'anatomy.html'), 'utf8');
+// The Anatomy page's diagram and the table of its parts (issue #931), drawn by
+// the ONE shared anatomy renderer. These guard that the v1-specific glossary
+// anchors are used rather than the v0 ones, that the surface stays isolated from
+// the legacy tree, and — the show-the-working rule — that every part whose
+// meaning is sourced carries its citation. How it reaches the page is tested in
+// src/ci/build-v1-anatomy.test.ts. Test names follow Subject_Scenario_Outcome.
 
 describe('v1 anatomy figure (issue #931)', { tags: ['unit'] }, () => {
-  it('AnatomyPage_EmbeddedFigure_MatchesTheSharedRendererOutputVerbatim', () => {
-    // The committed page must contain the canonical figure exactly, so the
-    // diagram and its key table cannot silently diverge from the one renderer the
-    // live per-callsign figure also uses.
-    expect(ANATOMY_HTML).toContain(v1CallsignAnatomyFigure());
-  });
-
   it('AnatomyFigure_PartsACallsignPageAlsoDescribes_AreDescribedInTheSameWords', () => {
     // A reader who follows a callsign page's link to the diagram must not meet
     // a second description of the same part.
@@ -81,15 +67,6 @@ describe('v1 anatomy figure (issue #931)', { tags: ['unit'] }, () => {
       // uncited fact would be a silent omission, which this catches.
       expect(figure, `part "${part.name}" is missing its citation href`).toContain(citation.href);
       expect(figure, `part "${part.name}" is missing its citation label`).toContain(`>${citation.label}</a>`);
-    }
-  });
-
-  it('AnatomyPage_KeyTable_NamesEveryCanonicalPart', () => {
-    // The page's structure vocabulary must AGREE with the shared part list the
-    // per-callsign anatomy section also derives from — the same names, never a
-    // forked vocabulary.
-    for (const part of ANATOMY_PARTS) {
-      expect(ANATOMY_HTML, `anatomy page does not name the part "${part.name}"`).toContain(part.name);
     }
   });
 });

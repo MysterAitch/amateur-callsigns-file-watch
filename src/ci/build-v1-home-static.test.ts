@@ -151,11 +151,15 @@ describe('build-v1-home-static - the home page served with no script', { tags: [
     const dir = scaffold(holdingsJson(MARCH_2027));
     buildV1HomeStatic(dir);
     const doc = served(dir);
-    // The look-up states one year, "since 2013", which is wording in copy.js and
-    // comes from no manifest.
-    const text = norm(doc.querySelector(FILES)?.textContent);
+    const text = norm(doc.querySelector('main')?.textContent);
     expect(text).toContain('16 March 2027');
-    for (const stale of HAND_WRITTEN_DEFAULTS) expect(text, `the files section still says ${stale}`).not.toContain(stale);
+    for (const stale of HAND_WRITTEN_DEFAULTS) expect(text, `the page still says ${stale}`).not.toContain(stale);
+  });
+
+  it('HomePage_ForTheEarliestFileHeld_SaysSinceItsYear', () => {
+    const dir = scaffold(holdingsJson(MARCH_2027));
+    buildV1HomeStatic(dir);
+    expect(norm(served(dir).querySelector('.lede')?.textContent)).toMatch(/^Ofcom’s lists since 2011, /);
   });
 
   it('HomePage_WhenStamped_IsTheLookupAndTheFilesAndKeepsItsForm', () => {
@@ -257,6 +261,11 @@ describe('build-v1-home-static - refusing to ship a lesser baseline', { tags: ['
     const older = JSON.stringify({ ...holdingsOf(MARCH_2027), lanes: undefined });
     expect(older).not.toContain('"lanes"');
     expect(() => buildV1HomeStatic(scaffold(older))).toThrow(/route they came by/);
+  });
+
+  it('BuildV1HomeStatic_WhenTheManifestNamesNoFirstYear_FailsRatherThanSayTheYearInTheSource', () => {
+    const undated = JSON.stringify({ ...holdingsOf(MARCH_2027), heldStartYear: null });
+    expect(() => buildV1HomeStatic(scaffold(undated))).toThrow(/earliest file/);
   });
 
   it('BuildV1HomeStatic_WhenTheNewestRegistersDateCannotBePutInWords_FailsRatherThanStateItAsWritten', () => {

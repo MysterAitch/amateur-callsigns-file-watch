@@ -1163,6 +1163,10 @@ jobs:
       # from the words the pop-ups on other pages open.
       - name: Stamp the glossary page
         run: node src/ci/build-v1-glossary.ts _site
+      # Anatomy page: draw the diagram and the table of its parts into the
+      # served anatomy.html, with the renderer every callsign diagram uses.
+      - name: Stamp the Anatomy page's diagram
+        run: node src/ci/build-v1-anatomy.ts _site
       # v1 history manifests (issue #932): the on-this-day calendar and the
       # event-time timeline are derived here as small, root-served JSON
       # (_site/on-this-day.json, _site/timeline.json), so the v1 history pages
