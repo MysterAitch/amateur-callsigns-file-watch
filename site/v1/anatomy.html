@@ -17,10 +17,13 @@
 
   /* The diagram's colour groups (issue #468 convention: colour is only ever a
      SECONDARY cue — every part is also labelled in words on the diagram and named,
-     with its colour spelled out, in the key table). Light-ground hues chosen for
-     legible strokes and swatches on the white datasheet card. */
+     with its colour spelled out, in the key table). Each theme has its own five,
+     which must be the colours the table names in both. */
   .anatomy-figure{--surface-2:#f4f7fb;--anat-prefix:#1f5fa8;--anat-rsl:#1f7a44;--anat-digit:#8a5a06;--anat-suffix:#b23a2a;--anat-op:#6b3fa0;
     margin:1.1rem 0 0;border:1px solid var(--line);background:var(--panel);border-radius:3px;box-shadow:var(--elevation);padding:1.1rem 1.2rem 1.2rem}
+  @media(prefers-color-scheme:dark){
+    .anatomy-figure{--surface-2:#212121;--anat-prefix:#6ea8ea;--anat-rsl:#63bd86;--anat-digit:#e0a63e;--anat-suffix:#f07f6e;--anat-op:#b794ea;}
+  }
   .anatomy-figure figcaption{color:var(--muted);font-size:.85rem;line-height:1.45;margin-bottom:.6rem}
   .anatomy-figure svg{width:100%;height:auto;max-width:34rem;display:block;margin:.5rem auto 1.1rem}
   /* The layouts below fit every table to its box from 320 px up. Should one not

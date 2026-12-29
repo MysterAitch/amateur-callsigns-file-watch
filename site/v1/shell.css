@@ -1002,9 +1002,8 @@ main[data-page="glossary"] #sections + .note{margin-top:2rem}
    v1 HISTORY journey (issue #932): the on-this-day calendar and the event-time
    timeline. Reuses the .surface / .lbl / .tl rail / .evt-assert idioms; this
    block adds only the surface-specific pieces (the lede axis cue, the calendar
-   month headings, the histogram bars and the scrubber readout). Light-only for
-   now (#927 later); every colour is a shared design token, so it stays in the
-   site's visual language. */
+   month headings, the histogram bars and the scrubber readout). Every colour is a
+   shared design token, so it follows the theme. */
 .hx-lede .hx-ax{display:inline-flex;align-items:center;gap:.25rem;margin-left:.15rem;
   font-family:var(--mono);font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;
   color:var(--signal-strong);border:1px solid var(--signal-dim);background:var(--signal-tint);
@@ -1107,7 +1106,7 @@ main[data-page="glossary"] #sections + .note{margin-top:2rem}
    its column is black, or empty. Neither takes the pointer, so moving onto the box cannot end the
    readout; the named years let it through for the same reason, all but the one
    link among them. */
-.hx-mark{position:absolute;top:-10px;bottom:0;min-width:3px;background:rgba(0,0,0,.14);border-top:6px solid var(--ink);
+.hx-mark{position:absolute;top:-10px;bottom:0;min-width:3px;background:var(--mark);border-top:6px solid var(--ink);
   box-sizing:border-box;pointer-events:none}
 .hx-point{position:absolute;top:0;z-index:2;max-width:calc(100% - 16px);margin:0 6px;padding:6px 10px;box-sizing:border-box;
   background:var(--bg);border:1px solid var(--ink);font-size:14px;line-height:1.35;font-variant-numeric:tabular-nums;
@@ -1167,7 +1166,7 @@ main[data-page="glossary"] #sections + .note{margin-top:2rem}
    foot of the chart for the early years and was lost among the bars for the
    late ones. */
 .tl-trend-bars{position:relative;margin-top:14px}
-.tl-trend-mark{position:absolute;top:-10px;bottom:0;min-width:3px;background:rgba(0,0,0,.14);border-top:6px solid var(--ink);
+.tl-trend-mark{position:absolute;top:-10px;bottom:0;min-width:3px;background:var(--mark);border-top:6px solid var(--ink);
   box-sizing:border-box;pointer-events:none}
 .tl-live .tl-trend-bars{cursor:pointer}
 /* A year chosen in a table, and the button that chooses it. */

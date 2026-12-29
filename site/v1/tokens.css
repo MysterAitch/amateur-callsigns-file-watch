@@ -1,36 +1,52 @@
 /* ============================================================
    v1 DESIGN TOKENS
-   A plain page: black text on white, one grey for secondary
-   text, one grey for rules, and one typeface. Nothing is carried
-   by colour, shadow, or a second font; emphasis is size and
-   weight alone.
+   A plain page: black text on white, or near-white on
+   near-black where the reader's device asks for a dark page; one
+   grey for secondary text, one grey for rules, and one typeface.
+   Nothing is carried by colour, shadow, or a second font;
+   emphasis is size and weight alone.
 
-   The names predate this palette and are kept so the component
-   rules in shell.css need no renaming. Several now share a
-   value: where two names resolve to the same colour, the
-   distinction they once drew is no longer drawn.
+   Five colours and the mark are written out, once for each
+   theme. Every other name stands for one of them: the names
+   predate this palette and are kept so the component rules in
+   shell.css need no renaming.
    ============================================================ */
 :root{
+  /* Both themes are served, so form controls and scrollbars follow the page. */
+  color-scheme:light dark;
   --bg:#ffffff;            /* the page */
   --bg-2:#f2f2f2;          /* an inset region */
-  --panel:#ffffff;         /* a region on the page; same as the page */
-  --panel-2:#f2f2f2;       /* alternate row, hover */
-  --ink:#111111;           /* text, ~19:1 on white */
-  --ink-2:#555555;         /* secondary text, ~7.5:1 on white */
-  --muted:#555555;         /* labels; same as secondary text */
+  --ink:#111111;           /* text, ~19:1 on the page */
+  --ink-2:#555555;         /* secondary text, ~7.5:1 on the page */
   --line:#bdbdbd;          /* rules between rows and regions */
-  --line-2:#bdbdbd;
-  --signal:#111111;        /* links and focus are the text colour; links are underlined */
-  --signal-strong:#111111;
-  --signal-tint:#f2f2f2;
-  --signal-dim:#bdbdbd;
-  --ok:#111111;--ok-tint:#f2f2f2;
-  --warn:#111111;--warn-tint:#f2f2f2;--warn-line:#bdbdbd;
-  --flag:#111111;--flag-tint:#f2f2f2;
+  --mark:rgba(0,0,0,.14);  /* the band over a chart's chosen column; the bars show through */
+  --panel:var(--bg);       /* a region on the page; same as the page */
+  --panel-2:var(--bg-2);   /* alternate row, hover */
+  --muted:var(--ink-2);    /* labels; same as secondary text */
+  --line-2:var(--line);
+  --signal:var(--ink);     /* links and focus are the text colour; links are underlined */
+  --signal-strong:var(--ink);
+  --signal-tint:var(--bg-2);
+  --signal-dim:var(--line);
+  --ok:var(--ink);--ok-tint:var(--bg-2);
+  --warn:var(--ink);--warn-tint:var(--bg-2);--warn-line:var(--line);
+  --flag:var(--ink);--flag-tint:var(--bg-2);
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   /* One typeface: what was set in a monospace face is set in the same face as
      everything else. */
   --mono:var(--sans);
   /* Regions are separated by rules and space, not by a shadow. */
   --elevation:none;
+}
+/* Not black and white exchanged: pure white text on pure black glares, and an
+   inset region has to be lighter than the page to be seen as one. */
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#121212;
+    --bg-2:#212121;
+    --ink:#ececec;         /* ~16:1 on the page */
+    --ink-2:#b3b3b3;       /* ~9:1 on the page */
+    --line:#555555;
+    --mark:rgba(255,255,255,.24);
+  }
 }
