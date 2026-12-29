@@ -22,7 +22,11 @@ runs:
         sha256="1f2fa724fb054b3dbe1a9cbd13de5b76997d850e7087ec762ba88db04e0180cf"
         dest="$RUNNER_TEMP/duckdb"
         mkdir -p "$dest"
-        curl -fsSL -o "$dest/duckdb.zip" \
+        # Asked for again, with a wait between, where the server is busy (408, 429,
+        # and most 5xx), or the connection is refused or times out.
+        # On 29 December 2026 one 503 failed a build of main, in one job of the
+        # many that download this. A 404 still fails at once.
+        curl -fsSL --retry 5 --retry-connrefused -o "$dest/duckdb.zip" \
           "https://github.com/duckdb/duckdb/releases/download/${version}/duckdb_cli-linux-amd64.zip"
         echo "${sha256}  $dest/duckdb.zip" | sha256sum -c -
         unzip -o "$dest/duckdb.zip" -d "$dest" >/dev/null
