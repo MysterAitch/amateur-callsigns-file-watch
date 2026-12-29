@@ -39,6 +39,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { DIRS } from '../shared/constants.ts';
 import { listArchiveKeys } from '../shared/archive.ts';
+import { isDeclaredIncomplete } from '../shared/declared-coverage.ts';
 import { derivedEntryFile, derivedEntryFileExists } from '../shared/derived-entries.ts';
 import { listFoiEntryKeys, readFoiEntryMeta } from '../shared/foi-archive.ts';
 import { foldQuery, csvFileList, cleanedKeyExpr, sqlPathLiteral, sqlStringLiteral } from '../v2/report-fold.ts';
@@ -141,15 +142,9 @@ function enumeratePools(foiDir: string): PoolSource[] {
 function enumerateRegisters(foiDir: string): RegisterSource[] {
   const registers: RegisterSource[] = [];
   for (const key of listArchiveKeys()) {
-    const dir = path.join(DIRS.archive, key);
-    let partial = false;
-    try {
-      const metaPath = path.join(dir, 'meta.json');
-      const meta = parseJsonObject(fs.readFileSync(metaPath, 'utf8'), metaPath) as { intendedCoverage?: { complete?: boolean } };
-      partial = meta.intendedCoverage?.complete === false;
-    } catch { /* absent/unreadable/malformed meta: treat as complete, the file itself is the evidence */ }
+    const partial = isDeclaredIncomplete(key);
     // The register content is a derived file, so it resolves through the
-    // archive/projection switch; meta.json above stays an archive read.
+    // archive/projection switch; whether it is partial is an archive read.
     const hasFile = derivedEntryFileExists(key, 'normalised.csv');
     const file = hasFile ? derivedEntryFile(key, 'normalised.csv') : undefined;
     registers.push({ key, vintage: key, kind: 'open-data', partial, files: file !== undefined && hasCallsignColumn(file) ? [file] : [] });

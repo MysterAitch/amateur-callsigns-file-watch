@@ -37,6 +37,7 @@ import { parse } from 'csv-parse/sync';
 import { type ArchiveMeta, errorMessage } from '../shared/utils.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
 import { DIRS } from '../shared/constants.ts';
+import { isDeclaredIncomplete } from '../shared/declared-coverage.ts';
 import { OFCOM_AMATEUR_SOURCE_KEY } from '../sources/ofcom-amateur/constants.ts';
 import { listArchiveKeys } from '../shared/archive.ts';
 import { BUILDER_PROJECTION_DIR_ENV, DERIVED_ENTRY_FILES, derivedEntriesMode, derivedEntryFile, derivedEntryFileExists, derivedEntryFileNamesPresent } from '../shared/derived-entries.ts';
@@ -112,12 +113,14 @@ function entryCoverage(key: string, failed: ReportSweepReport['failed']): EntryC
     failed.push({ key, reason: `partial derived view - missing ${missing.join(', ')}` });
     return { key, sourceKey, state: 'FAILED', note: `partial derived view (missing ${missing.join(', ')})` };
   }
-  const stats = readStats(key);
-  if (stats === undefined) {
-    failed.push({ key, reason: 'stats.json is unreadable' });
+  try {
+    const stats = readStats(key);
+    if (stats === undefined) throw new Error('not found');
+    return { key, sourceKey, state: 'derived', note: `${stats.recordCount} records` };
+  } catch (err) {
+    failed.push({ key, reason: `stats.json is unreadable: ${errorMessage(err)}` });
     return { key, sourceKey, state: 'FAILED', note: 'stats.json unreadable' };
   }
-  return { key, sourceKey, state: 'derived', note: `${stats.recordCount} records` };
 }
 
 // The independent report generators (issue #929): each is a producer over the
@@ -246,7 +249,7 @@ export function runReportSweep(): ReportSweepReport {
   // stats - the durable, diffable, browsable home for the pattern matrix and
   // pairwise comparisons. Reads the shared fold above, so it stays on the
   // folding thread in both sweep paths.
-  time('reports:quality-reports', () => writeQualityReports(keys, dataQualityFold));
+  time('reports:quality-reports', () => writeQualityReports(keys, dataQualityFold, failed));
 
   for (const task of INDEPENDENT_REPORT_TASKS) task.run();
 
@@ -321,7 +324,7 @@ export async function runReportSweepParallel(concurrency: number = defaultReport
     // path the pool resolves and this handler is never invoked.
     pool.catch(() => {});
 
-    time('reports:quality-reports', () => writeQualityReports(keys, dataQualityFold));
+    time('reports:quality-reports', () => writeQualityReports(keys, dataQualityFold, failed));
 
     await pool;
   } finally {
@@ -394,20 +397,16 @@ const REPORTS_DIR = 'reports/entries';
 // Read of a derived file, resolved through the archive/projection switch: the
 // workflows run projection-fed (BUILDER_PROJECTION_DIR), so a publication
 // newer than the frozen committed baseline contributes its statistics too.
-// Absence is honest (a raw-only entry); unreadability is surfaced as a run
-// failure by entryCoverage above, so this returning undefined never hides an
-// integrity problem.
+// Absence is honest (a raw-only entry) and gives undefined; a file that is there
+// and cannot be read is an error naming it.
 //
 // Exported: issue #467's dataset-anomaly-flags module reuses this rather than
-// re-deriving the same "which entries have a readable stats.json" logic.
+// re-deriving the same "which entries have a stats.json" logic. It runs outside
+// the sweep, where nothing would report a damaged file that came back as absent.
 export function readStats(key: string): EntryStats | undefined {
   if (!derivedEntryFileExists(key, 'stats.json')) return undefined;
   const p = derivedEntryFile(key, 'stats.json');
-  try {
-    return parseJsonObject(fs.readFileSync(p, 'utf8'), p) as EntryStats;
-  } catch {
-    return undefined;
-  }
+  return parseJsonObject(fs.readFileSync(p, 'utf8'), p) as EntryStats;
 }
 
 // Chronological window for comparisons, bidirectional so a retrospectively
@@ -423,17 +422,6 @@ export function readStats(key: string): EntryStats | undefined {
 // over on the way.
 const COMPLETE_QUOTA = 3;
 const WINDOW_CAP = 10;
-
-// Exported alongside readStats/windowFor for #467's reuse.
-export function isDeclaredIncomplete(key: string): boolean {
-  try {
-    const metaPath = path.join(DIRS.archive, key, 'meta.json');
-    const meta = parseJsonObject(fs.readFileSync(metaPath, 'utf8'), metaPath) as ArchiveMeta;
-    return meta.intendedCoverage?.complete === false;
-  } catch {
-    return false;
-  }
-}
 
 // candidates are ordered nearest-first; returns nearest-first.
 function takeUntilQuota(candidates: string[]): string[] {
@@ -508,9 +496,13 @@ function matrixTable(key: string, window: string[], statsByKey: Map<string, Entr
 // One committed report per entry: its own full pattern table, the window
 // matrix, and pairwise comparisons. Deterministic (no timestamps, stable
 // ordering) so unchanged windows regenerate byte-identically.
-function writeQualityReports(keys: string[], dataQuality: DataQualityFold): void {
+//
+// `failed` holds the entries entryCoverage has already reported, which turn the
+// run red. They are passed over here so that the run still ends with that report.
+function writeQualityReports(keys: string[], dataQuality: DataQualityFold, failed: ReportSweepReport['failed']): void {
   const statsByKey = new Map<string, EntryStats>();
   for (const k of keys) {
+    if (failed.some(f => f.key === k)) continue;
     const s = readStats(k);
     if (s) statsByKey.set(k, s);
   }
