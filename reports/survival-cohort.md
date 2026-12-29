@@ -75,6 +75,12 @@ outcome. Each term is used only with this meaning:
 | vanished | 4,390 | 2.7% |
 | **total** | **164,757** | — |
 
+**The latest export has a recorded gap.** It leaves out callsigns with a Z in them, except Allocated ones
+(issue #1307). Of the 5,111 subjects
+missing from it, 4,715 have a `Z`. They count as
+`vanished` or `cancelled-and-departed` in every table here, whether or not
+the gap is why they are missing: one list cannot show that.
+
 The censored share is decisive: **96.9%** of
 subjects are still listed in the latest export (alive/right-censored). A
 survival curve read off the observed ends alone would be catastrophically
@@ -183,6 +189,9 @@ token that resolves to none is bucketed `(unresolved)`, never dropped.
 | Foundation | 38,891 | 38,103 | 98.0% |
 | Intermediate | 18,985 | 18,373 | 96.8% |
 | (unresolved) | 95 | 83 | 87.4% |
+
+Of the 4,715 subjects of the base vintage missing from the latest, 4,526 have a `Z`
+(the recorded gap described under the outcome taxonomy).
 
 ## Curve D — reservation → reallocation cycle
 

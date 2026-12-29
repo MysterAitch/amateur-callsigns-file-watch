@@ -83,7 +83,7 @@ import { acquireClaimsSource, type ClaimsSourceHandle } from './event-time-coher
 import { listArchiveKeys } from '../shared/archive.ts';
 import { DIRS } from '../shared/constants.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
-import { type ArchiveMeta } from '../shared/utils.ts';
+import { type ArchiveMeta, type LeavesOut } from '../shared/utils.ts';
 import { time, perfReport } from '../shared/perf.ts';
 import { explained } from './explainer-links.ts';
 
@@ -169,7 +169,28 @@ export function declaredCompleteOpenDataVintages(): string[] {
   });
 }
 
+// What a list is recorded as leaving out (leavesOut in its meta.json), or null.
+export function recordedLeavesOut(key: string): LeavesOut | null {
+  const metaPath = path.join(DIRS.archive, key, 'meta.json');
+  if (!fs.existsSync(metaPath)) return null;
+  const meta = parseJsonObject(fs.readFileSync(metaPath, 'utf8'), metaPath) as ArchiveMeta;
+  return meta.qualityObservations?.find(o => o.leavesOut !== undefined)?.leavesOut ?? null;
+}
+
 // --- Result shapes ----------------------------------------------------------
+
+// How much of the absence from the latest vintage has the letter that vintage is
+// recorded as leaving out. Every curve reads absence from that one list, so a
+// gap in it reads as thousands of departures: 4,715 of the 5,111 subjects
+// missing from the list of 24 December 2026 have a Z (issue #1307).
+export interface RecordedGap {
+  what: string;
+  letter: string;
+  missing: number;
+  missingWithLetter: number;
+  missingFromBase: number;
+  missingFromBaseWithLetter: number;
+}
 
 // Per lifecycle kind: how much dated evidence exists at all — the "coverage is
 // sparse, here is how sparse" basis every curve rests on.
@@ -245,6 +266,7 @@ export interface SurvivalCohort {
   eraCohort: EraCohortRow[];
   classRetention: ClassRetentionRow[];
   reservation: ReservationSummary;
+  recordedGap: RecordedGap | null; // null where the latest vintage has none that a letter picks out
 }
 
 // --- SQL helpers ------------------------------------------------------------
@@ -414,6 +436,22 @@ GROUP BY decade
 ORDER BY decade`);
 }
 
+function foldRecordedGap(source: string | ClaimsSource, vintages: readonly string[], base: string, latest: string, leavesOut: LeavesOut | null): RecordedGap | null {
+  const letter = leavesOut?.letter;
+  const claims = toClaimsSource(source);
+  if (leavesOut === null || letter === undefined || !claimsSourcePresent(claims)) return null;
+  const has = `contains(subject, ${sqlLiteral(letter)})`;
+  // base is the first vintage, so a subject first listed in it was in it.
+  const inBase = `first_od = ${sqlLiteral(base)}`;
+  const rows = foldQuery<Omit<RecordedGap, 'what' | 'letter'>>(`WITH ${subjectModelCtes(claims, vintages, latest)}
+SELECT count(*)::BIGINT AS "missing",
+       count(*) FILTER (WHERE ${has})::BIGINT AS "missingWithLetter",
+       count(*) FILTER (WHERE ${inBase})::BIGINT AS "missingFromBase",
+       count(*) FILTER (WHERE ${inBase} AND ${has})::BIGINT AS "missingFromBaseWithLetter"
+FROM subj WHERE has_od AND NOT present_latest`);
+  return rows.length === 0 ? null : { what: leavesOut.what, letter, ...rows[0] };
+}
+
 // Curve C: licence-class retention across the mirror's own observation window —
 // subjects present in the base (earliest declared-complete) vintage under a
 // resolved prefix-implied class, and how many survive into the latest. The
@@ -490,7 +528,7 @@ SELECT substr(rend, 1, 4) AS year, count(*)::BIGINT AS claims FROM rv GROUP BY y
 
 // --- Assemble ---------------------------------------------------------------
 
-export function computeSurvivalCohort(source: string | ClaimsSource, vintages: string[] = declaredCompleteOpenDataVintages()): SurvivalCohort {
+export function computeSurvivalCohort(source: string | ClaimsSource, vintages: string[] = declaredCompleteOpenDataVintages(), latestLeavesOut?: LeavesOut): SurvivalCohort {
   const claims = toClaimsSource(source);
   const latest = vintages.length > 0 ? vintages[vintages.length - 1] : null;
   const base = vintages.length > 0 ? vintages[0] : null;
@@ -502,6 +540,7 @@ export function computeSurvivalCohort(source: string | ClaimsSource, vintages: s
     return {
       latestVintage: latest, baseVintage: base, declaredCompleteVintages: vintages,
       coverage: [], outcomes: [], livingAge: [], observedEnds: emptyEnds, eraCohort: [], classRetention: [], reservation: emptyReservation,
+      recordedGap: null,
     };
   }
   const coverage = time('survival:coverage', () => foldKindCoverage(claims));
@@ -511,9 +550,10 @@ export function computeSurvivalCohort(source: string | ClaimsSource, vintages: s
   const eraCohort = time('survival:era-cohort', () => foldEraCohort(claims, vintages, latest));
   const classRetention = time('survival:class-retention', () => foldClassRetention(claims, base, latest));
   const reservation = time('survival:reservation', () => foldReservation(claims));
+  const recordedGap = time('survival:recorded-gap', () => foldRecordedGap(claims, vintages, base, latest, latestLeavesOut ?? recordedLeavesOut(latest)));
   return {
     latestVintage: latest, baseVintage: base, declaredCompleteVintages: vintages,
-    coverage, outcomes, livingAge, observedEnds, eraCohort, classRetention, reservation,
+    coverage, outcomes, livingAge, observedEnds, eraCohort, classRetention, reservation, recordedGap,
   };
 }
 
@@ -634,6 +674,14 @@ export function renderSurvivalCohort(c: SurvivalCohort): string {
     ...c.outcomes.map(o => `| ${o.outcome} | ${num(o.subjects)} | ${pct(o.subjects, outcomeTotal)} |`),
     `| **total** | **${num(outcomeTotal)}** | — |`,
     '',
+    ...(c.recordedGap === null ? [] : [
+      `**The latest export has a recorded gap.** It leaves out ${c.recordedGap.what}`,
+      `(issue #1307). Of the ${num(c.recordedGap.missing)} subjects`,
+      `missing from it, ${num(c.recordedGap.missingWithLetter)} have a ${mdCode(c.recordedGap.letter)}. They count as`,
+      '`vanished` or `cancelled-and-departed` in every table here, whether or not',
+      'the gap is why they are missing: one list cannot show that.',
+      '',
+    ]),
     `The censored share is decisive: **${pct(stillListed + cancelledListed, outcomeTotal)}** of`,
     'subjects are still listed in the latest export (alive/right-censored). A',
     'survival curve read off the observed ends alone would be catastrophically',
@@ -727,6 +775,11 @@ export function renderSurvivalCohort(c: SurvivalCohort): string {
     ...c.classRetention.map(r =>
       `| ${r.licenceClass} | ${num(r.base)} | ${num(r.stillListed)} | ${pct(r.stillListed, r.base)} |`),
     '',
+    ...(c.recordedGap === null ? [] : [
+      `Of the ${num(c.recordedGap.missingFromBase)} subjects of the base vintage missing from the latest, ${num(c.recordedGap.missingFromBaseWithLetter)} have a ${mdCode(c.recordedGap.letter)}`,
+      '(the recorded gap described under the outcome taxonomy).',
+      '',
+    ]),
   );
 
   lines.push(...renderReservation(c.reservation));
