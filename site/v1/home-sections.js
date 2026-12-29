@@ -18,9 +18,8 @@ import { el } from './el.js';
 export const HOME_BITEMPORAL_GLOSSES = [EVENT_TIME_GLOSS, ASSERTION_TIME_GLOSS];
 
 // Everything here is built through el(), whose render document is the browser's
-// own or the Node build's jsdom, so the deploy can stamp the manifest-derived
-// sections into the no-script page from this same code
-// (src/ci/build-v1-home-static.ts).
+// own or the Node build's jsdom, so the deploy can write the sections into
+// the page, which has no script, from this code (src/ci/build-v1-home-static.ts).
 
 // The target goes to el() with the element, never onto the element afterwards:
 // el() guards the attributes it is handed, and nothing guards a setAttribute
@@ -34,9 +33,8 @@ const link = (href, label, cls = null) => el('a', { class: cls || null, href }, 
 // and the site-bar chip cannot split — one figure, authored once and stamped at
 // build time. The remaining figures (the 1903 history horizon, the latest-
 // register callsign total, the ISO/month rendering of the newest date) are
-// hand-authored CONSTANTS. The page itself states only the count and the two
-// held-run years from here, and only as committed: the deploy
-// replaces them in the served page (see staticHomeModel in
+// hand-authored CONSTANTS. The served page states none of them: the deploy puts
+// the manifest's figures over them (see staticHomeModel in
 // src/ci/build-v1-home-static.ts for when it refuses instead). The rest feed
 // the registered sections that are on no page (see HOME_SECTION_REGISTRY).
 // Citations:
@@ -1112,10 +1110,3 @@ export function renderHomeSections(root, model, order = HOME_SECTION_ORDER, regi
     root.appendChild(section);
   }
 }
-
-// The sections whose content the holdings manifest changes, which the deploy
-// writes (src/ci/build-v1-home-static.ts). A section missing from this list is
-// served with the hand-authored default: after the publication of 2026-09-22
-// only "at a glance" was redrawn, and the page went on naming the previous
-// publication two sections further down.
-export const MANIFEST_DERIVED_SECTIONS = ['files'];

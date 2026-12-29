@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 
 /**
- * The files section of the v1 HOME page (ADR 0022).
+ * The two sections of the v1 HOME page (ADR 0022): the look-up, and the files.
  *
- * It states figures that change with every publication: how many files are
- * held by each route, over which years, and the newest list's callsign total.
- * They were once written by hand, and after the 22 September 2026 publication
- * the page as served went on saying 158,318 callsigns and naming 23 June 2026
- * as the newest publication held.
+ * The files section states figures that change with every publication: how many
+ * files are held by each route, over which years, and the newest list's
+ * callsign total. They were once written by hand, and after the 22 September
+ * 2026 publication the page as served went on saying 158,318 callsigns and
+ * naming 23 June 2026 as the newest publication held.
  *
- * This step writes the section into the served index.html from the holdings
- * manifest (holdings.json), through the mount function in
- * site/v1/home-sections.js. The page has no script, so what this writes is what
- * every reader sees. It runs after build-home-holdings.ts, outside the
- * golden-master closure.
+ * This step writes both sections into the served index.html, from the holdings
+ * manifest (holdings.json) and through the mount functions in
+ * site/v1/home-sections.js. The page has no script and says nothing of its own,
+ * so what this writes is what every reader sees. It runs after
+ * build-home-holdings.ts, outside the golden-master closure.
  *
  * WHAT IT REFUSES is stated once, at staticHomeModel below, where it is enforced.
  *
@@ -36,8 +36,8 @@ import {
   humaniseIsoDate,
   humaniseIsoMonth,
   parseHoldings,
+  HOME_SECTION_ORDER,
   HOME_SECTION_REGISTRY,
-  MANIFEST_DERIVED_SECTIONS,
 } from '../../site/v1/home-sections.js';
 import { assertBalancedRegions, assertReparsesIdentically, stampMarkedRegion } from './static-region.ts';
 
@@ -54,8 +54,7 @@ type HomeHoldings = NonNullable<ReturnType<typeof parseHoldings>>;
 export const HOME_REGION_START = (id: string): string => `<!-- v1-home-static: ${id} -->`;
 export const HOME_REGION_END = '<!-- /v1-home-static -->';
 
-// A section whose content the manifest changes goes stale if it is not stamped.
-export const STAMPED_HOME_SECTIONS: readonly string[] = MANIFEST_DERIVED_SECTIONS;
+export const STAMPED_HOME_SECTIONS: readonly string[] = HOME_SECTION_ORDER;
 
 /**
  * The model the section is stamped from: the defaults in home-sections.js, with
@@ -119,6 +118,20 @@ function readHoldings(siteRoot: string): HomeHoldings {
   return holdings;
 }
 
+/** The home page with every section written into its place. */
+export function homePage(page: string, model: HomeModel, where: string): string {
+  assertBalancedRegions(page, new Map(STAMPED_HOME_SECTIONS.map(id => [id, HOME_REGION_START(id)])), HOME_REGION_END, `build-v1-home-static: ${where}`);
+  let html = page;
+  for (const id of STAMPED_HOME_SECTIONS) {
+    const stamped = stampMarkedRegion(html, HOME_REGION_START(id), HOME_REGION_END, homeSectionHtml(model, id));
+    if (stamped.replaced !== 1) {
+      throw new Error(`build-v1-home-static: expected exactly one "${id}" region in ${where}, rewrote ${stamped.replaced} - the page's markers are the contract between the page and this stamp`);
+    }
+    html = stamped.html;
+  }
+  return html;
+}
+
 export function buildV1HomeStatic(siteRoot: string): { sections: string[]; newest: string } {
   const manifestPath = path.join(siteRoot, 'holdings.json');
   const holdings = readHoldings(siteRoot);
@@ -128,21 +141,12 @@ export function buildV1HomeStatic(siteRoot: string): { sections: string[]; newes
   if (!fs.existsSync(target)) {
     throw new Error(`build-v1-home-static: ${target} not found - the v1 shell must be deployed before the home baseline is stamped`);
   }
-  let html = fs.readFileSync(target, 'utf8');
-  assertBalancedRegions(html, new Map(STAMPED_HOME_SECTIONS.map(id => [id, HOME_REGION_START(id)])), HOME_REGION_END, `build-v1-home-static: ${target}`);
-  for (const id of STAMPED_HOME_SECTIONS) {
-    const stamped = stampMarkedRegion(html, HOME_REGION_START(id), HOME_REGION_END, homeSectionHtml(model, id));
-    if (stamped.replaced !== 1) {
-      throw new Error(`build-v1-home-static: expected exactly one "${id}" region in ${target}, rewrote ${stamped.replaced} - the page's markers are the contract between the page and this stamp`);
-    }
-    html = stamped.html;
-  }
-  fs.writeFileSync(target, html);
+  fs.writeFileSync(target, homePage(fs.readFileSync(target, 'utf8'), model, target));
   return { sections: [...STAMPED_HOME_SECTIONS], newest: model.files.newest?.date ?? '(none named)' };
 }
 
 if (import.meta.main) {
   const siteRoot = process.argv.slice(2).filter(a => a.trim().length > 0)[0] ?? '_site';
   const { sections, newest } = buildV1HomeStatic(siteRoot);
-  console.log(`stamped the home page's no-script baseline, newest list ${newest}: ${sections.join(', ')}`);
+  console.log(`wrote the sections of the home page, newest list ${newest}: ${sections.join(', ')}`);
 }

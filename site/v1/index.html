@@ -9,10 +9,9 @@
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="shell.css">
 </head>
-<!-- This page has no script. The lookup is a plain GET form. Each
-     v1-home-static region is rewritten at deploy from the holdings manifest by
-     src/ci/build-v1-home-static.ts; what is committed there is that stamp's
-     render of the defaults in home-sections.js. -->
+<!-- This page has no script. The lookup is a plain GET form. What the page says
+     is written into each v1-home-static region at deploy, by
+     src/ci/build-v1-home-static.ts from home-sections.js. -->
 <body>
 
 <a class="skip" href="#main">Skip to content</a>
@@ -25,23 +24,9 @@
 <main id="main" tabindex="-1" data-page="home">
   <div class="wrap">
     <div id="sections">
-      <section data-section="lookup-hero">
-        <header class="head hero">
-          <h1>Every UK amateur radio callsign Ofcom has published</h1>
-          <p class="lede">Ofcom’s lists since 2013, kept as they were published. Look up a callsign, or take the files.</p>
-          <form class="lookup" role="search" aria-label="Look up a callsign" action="callsign.html" method="get">
-            <label class="lk-lbl" for="csq">Look up a callsign</label>
-            <div class="lk-row">
-              <input id="csq" name="c" class="lk-in" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. M7TEE">
-              <button type="submit" class="lk-go">Look up</button>
-            </div>
-          </form>
-          <p class="hero-note">An independent archive. Not run by Ofcom.</p>
-        </header>
-      </section>
-
+<!-- v1-home-static: lookup-hero -->
+<!-- /v1-home-static -->
 <!-- v1-home-static: files -->
-<section data-section="files"><h2>The files</h2><p class="files-total">65 Ofcom files, 2013 to 2026.</p><p class="files-all"><a href="files.html">See all 65 files</a></p></section>
 <!-- /v1-home-static -->
     </div>
   </div>

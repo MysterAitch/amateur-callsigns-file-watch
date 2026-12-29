@@ -194,9 +194,9 @@ const ATTRIBUTE_NAME_ALLOWLIST = new Set([
   'alt', 'cite', 'class', 'colspan', 'datetime', 'dir', 'for', 'headers',
   'hidden', 'href', 'id', 'lang', 'open', 'rel', 'role', 'rowspan', 'scope',
   'src', 'style', 'tabindex', 'title', 'type', 'value',
-  // The look-up form in the header, which is written at deploy. `action` is an
-  // address (URL_VALUED_ATTRIBUTES).
-  'action', 'autocomplete', 'method', 'name', 'spellcheck',
+  // The look-up forms in the header and on the home page, which are written at
+  // deploy. `action` is an address (URL_VALUED_ATTRIBUTES).
+  'action', 'autocomplete', 'method', 'name', 'placeholder', 'spellcheck',
 ]);
 
 // `style` carries GEOMETRY the stylesheet cannot express — a chart bar's height
