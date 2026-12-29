@@ -9,7 +9,8 @@ import { findOrderingSites, programOf, repositoryProgram } from './ordering-site
 // allows a site that has gone would let a new one take its place unseen.
 
 // Every read of a row or header by fixed position, and what makes it safe.
-// "Not guarded" marks the ones where a reordered source would be misread.
+// One where a reordered source would be misread is marked "Not guarded"; there
+// is none.
 const REVIEWED_POSITIONAL_READS: Record<string, { reads: string[]; because: string }> = {
   'site/v1/timeline-sections.js': {
     reads: ['cells[0]'],
@@ -34,10 +35,6 @@ const REVIEWED_POSITIONAL_READS: Record<string, { reads: string[]; because: stri
   'src/ci/register-crosscheck.ts': {
     reads: ['parts[0]'],
     because: 'tests for the empty text before the leading pipe; cells are then found by header name',
-  },
-  'src/ci/value-catalogue.ts': {
-    reads: ['r[0]'],
-    because: 'Not guarded: takes the first column of a publication\'s raw file to be the callsign without reading the header',
   },
   'src/sources/rsgb-scc/archived-page.ts': {
     reads: ['head.at(-1)', '[first, callsign, last] = cells'],
@@ -66,10 +63,6 @@ const REVIEWED_POSITIONAL_READS: Record<string, { reads: string[]; because: stri
   'src/sources/ofcom-amateur/normalise.ts': {
     reads: ['Object.keys(mapping)[0]', 'a[0]', 'b[0]', 'r[0]', 'r[1]'],
     because: 'the rows are in CANONICAL_COLUMNS order, written just above; the mapping names a row in an error message',
-  },
-  'src/sources/ofcom-amateur/scrape.ts': {
-    reads: ['cells[1]'],
-    because: 'Not guarded: takes the second cell beside the download link to be the date without reading the table\'s header',
   },
   'src/sources/rsgb-scc/fetch-scc.ts': {
     reads: ['cells[0]', 'cells[1]', 'cells[2]', 'cells[3]'],

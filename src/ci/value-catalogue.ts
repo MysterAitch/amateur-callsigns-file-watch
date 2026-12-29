@@ -21,6 +21,7 @@ import { listArchiveKeys, parseSourceFileName } from '../shared/archive.ts';
 import { derivedEntryFile, derivedEntryFileExists, isDerivedEntryFile } from '../shared/derived-entries.ts';
 import { buildFoiObservations } from '../shared/foi-observations.ts';
 import { parseCallsign, cleanedCallsign, loadReferenceData, normaliseLicenceCategory, type ReferenceData } from '../sources/ofcom-amateur/components.ts';
+import { callsignColumnsByTitle } from '../sources/ofcom-amateur/normalise.ts';
 import { mdCode } from '../shared/markdown.ts';
 import { readSourceText } from '../shared/source-text.ts';
 import { escapeHtml } from './render/html.ts';
@@ -652,9 +653,21 @@ function sparkline(bySource: Map<string, number>, timeline: string[]): string {
 // fidelity guard - mostly empty for clean exports, lighting up on a messy one.
 export interface EntryFidelity { key: string; rawRows: number; normalisedRows: number; dropped: string[]; coerced: [string, string][] }
 
+// The callsign cell of each row under the header, as published: the one column
+// titled as the callsign, wherever it is. Read as rows and not as records,
+// because the 2022 file has lines of one cell that belong to no column.
+export function rawCallsigns(rows: string[][], source: string): string[] {
+  const [header = [], ...body] = rows;
+  const titled = callsignColumnsByTitle(header);
+  const [title] = titled;
+  if (title === undefined || titled.length > 1) throw new Error(`${source}: ${titled.length} columns are titled as the callsign, and the fidelity check needs one`);
+  const at = header.indexOf(title);
+  return body.map(row => row[at] ?? '');
+}
+
 // Join each open-data publication's raw.csv against its normalised.csv by the
 // cleaned callsign key (order-independent - the two files are sorted
-// differently). Reads column 1 (the callsign) only, so it is uniform across
+// differently). Reads the callsign column only, so it is uniform across
 // source vintages whose other columns differ.
 export function buildNormalisationFidelity(): EntryFidelity[] {
   const result: EntryFidelity[] = [];
@@ -670,8 +683,7 @@ export function buildNormalisationFidelity(): EntryFidelity[] {
     // side is a derived file and resolves through the archive/projection switch.
     if (!fs.existsSync(rawPath) || !derivedEntryFileExists(key, 'normalised.csv')) continue;
     const normPath = derivedEntryFile(key, 'normalised.csv');
-    const rawRows = (parse(readSourceText(rawPath), { bom: true, skip_empty_lines: true, relax_column_count: true }) as string[][])
-      .slice(1).map(r => r[0] ?? '');
+    const rawRows = rawCallsigns(parse(readSourceText(rawPath), { bom: true, skip_empty_lines: true, relax_column_count: true }) as string[][], rawPath);
     const normRows = (parse(fs.readFileSync(normPath, 'utf8'), { columns: true, bom: true, skip_empty_lines: true }) as Record<string, string>[])
       .map(r => r['callsign'] ?? '');
     const normByCleaned = new Map<string, Set<string>>();

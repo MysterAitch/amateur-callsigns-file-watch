@@ -15,6 +15,7 @@ import {
   type ScrapeResult,
   errorMessage,
 } from '../../shared/utils.ts';
+import { parseOfcomHumanDate } from '../../shared/archive.ts';
 import { FILES, URLS } from './constants.ts';
 
 // Constants
@@ -287,31 +288,30 @@ export function verifyAmateurCsv(filePath: string, bounds: { minBytes?: number; 
   logger.info("Sanity check passed: file looks like the amateur callsign CSV.");
 }
 
-function extractUpdateDateFromHtmlTable(linkElement: Element): string | null {
-  let element: Element | null = linkElement;
-  let tableRow: Element | null = null;
-
-  while (element && element.tagName !== 'TR') {
-    element = element.parentElement;
-    if (element && element.tagName === 'TR') {
-      tableRow = element;
-      break;
-    }
+/**
+ * The date Ofcom's page gives for the file, as the page writes it: the cell in
+ * the link's row under the one column headed "Last updated". Undefined where
+ * there is no such column, more than one, or no date in the cell.
+ *
+ * It is recorded as what Ofcom said and names the archive entry, so nothing
+ * stands in for it. Today's date once did, and would have been published as
+ * Ofcom's own; intake files an undated publication under the day it was
+ * fetched and says that no date was read.
+ */
+export function reportedUpdateDate(link: Element): string | undefined {
+  const row = link.closest('tr');
+  const headings = [...row?.closest('table')?.querySelectorAll('th') ?? []]
+    .filter(heading => heading.textContent.trim().toLowerCase() === 'last updated');
+  const [heading, another] = headings;
+  const cell = heading === undefined || another !== undefined
+    ? undefined
+    : row?.children.item([...heading.parentElement?.children ?? []].indexOf(heading));
+  const date = cell?.textContent.trim();
+  if (date === undefined || parseOfcomHumanDate(date) === undefined) {
+    logger.warn('No date could be read from the "Last updated" column beside the link on Ofcom\'s page.');
+    return undefined;
   }
-
-  if (tableRow) {
-    const cells = tableRow.querySelectorAll('td');
-    if (cells.length > 1) {
-      const date = cells[1].textContent?.trim() || null;
-      if (date) {
-        logger.debug(`Found date from table: ${date}`);
-        return date;
-      }
-    }
-  }
-
-  logger.info("Could not find date in table");
-  return null;
+  return date;
 }
 
 // Extract the ?v= query parameter from the CSV URL. Ofcom uses this as a
@@ -428,23 +428,20 @@ export async function runScrape(options?: ScrapeOptions): Promise<ScrapeResult> 
 
   const csvLinkDetails = findCsvLink(document);
 
-  const updatedDate = extractUpdateDateFromHtmlTable(csvLinkDetails.element) ||
-    new Date().toLocaleDateString('en-GB', {
-      day: 'numeric', month: 'long', year: 'numeric'
-    });
+  const updatedDate = reportedUpdateDate(csvLinkDetails.element);
 
   const fullUrl = buildAbsoluteOfcomUrl(csvLinkDetails.href);
   const currentV = extractVersionParam(fullUrl);
 
   logger.info(`Found CSV URL :`, fullUrl);
   logger.info(`Link text :`, csvLinkDetails.text);
-  logger.info(`Ofcom-reported last updated date:`, updatedDate);
+  logger.info(`Ofcom-reported last updated date:`, updatedDate ?? '(none could be read)');
   logger.info(`Observed ?v= : ${currentV ?? '(none)'}`);
 
   const downloadMetadata: CsvDownloadMetadata = {
     url: fullUrl,
     linkText: csvLinkDetails.text,
-    ofcomReportedLastUpdate: updatedDate,
+    ...(updatedDate === undefined ? {} : { ofcomReportedLastUpdate: updatedDate }),
   };
 
   const decision = decideVersionCheckPath(currentV, options, new Date());

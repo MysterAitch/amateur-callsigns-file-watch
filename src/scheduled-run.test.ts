@@ -264,6 +264,11 @@ describe('the commit message of a new publication', { tags: ['unit'] }, () => {
     expect(message).toBe(`${SUBJECT}\n\nvs archive/2026-06-23/: 1200 added, 7 removed, 41 field-changed`);
   });
 
+  it('CommitMessage_WhenOfcomsDateCouldNotBeRead_DoesNotSayOfcomGaveOne', () => {
+    const message = buildCommitMessage({ ...published(undefined), ofcomReportedUpdate: undefined });
+    expect(message).toBe('Update amateur callsigns CSV (filed under 2026-09-22; no date could be read from Ofcom\'s page)');
+  });
+
   it('CommitMessage_WhenThePublicationAddedAColumn_CountsTheRecordsThatDifferOnlyInThatApart', () => {
     const message = buildCommitMessage(published({
       previousArchiveKey: '2026-06-23', currentRecordCount: 163_342,

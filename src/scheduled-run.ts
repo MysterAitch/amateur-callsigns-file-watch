@@ -1776,8 +1776,10 @@ function columnChange(d: DiffSummary): { gained: number; lost: number; recordsDi
 }
 
 export function buildCommitMessage(result: ProcessResult): string {
-  const dateStr = result.ofcomReportedUpdate ?? result.archiveKey;
-  const parts = [`Update amateur callsigns CSV (Ofcom updated: ${dateStr})`];
+  const dated = result.ofcomReportedUpdate === undefined
+    ? `filed under ${result.archiveKey}; no date could be read from Ofcom's page`
+    : `Ofcom updated: ${result.ofcomReportedUpdate}`;
+  const parts = [`Update amateur callsigns CSV (${dated})`];
   const d = result.diffSummary;
   const columns = d === undefined ? undefined : columnChange(d);
   if (d && d.previousArchiveKey && (d.added || d.removed || d.fieldChanged || columns !== undefined)) {

@@ -14,7 +14,9 @@ export interface FileMetadata {
 
 export interface CsvDownloadMetadata {
   url: string;
-  ofcomReportedLastUpdate: string;
+  // Absent where no date could be read from Ofcom's page. Never filled in from
+  // the clock: it is recorded as what Ofcom said.
+  ofcomReportedLastUpdate?: string;
   linkText: string;
 }
 

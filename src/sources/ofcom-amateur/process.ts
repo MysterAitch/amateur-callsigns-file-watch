@@ -334,7 +334,7 @@ export async function runProcess(): Promise<ProcessResult> {
   const downloadMetadata = await loadJsonFile<CsvDownloadMetadata>(FILES.downloadMetadataFile);
   if (downloadMetadata) {
     logger.info(`Download metadata found. URL: ${downloadMetadata.url}`);
-    logger.info(`Ofcom-reported last updated date: ${downloadMetadata.ofcomReportedLastUpdate}`);
+    logger.info(`Ofcom-reported last updated date: ${downloadMetadata.ofcomReportedLastUpdate ?? '(none could be read)'}`);
   } else {
     logger.warn(`${FILES.downloadMetadataFile} not found. Archive meta will be missing provenance fields.`);
   }
