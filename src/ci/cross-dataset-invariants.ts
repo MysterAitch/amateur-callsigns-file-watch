@@ -44,6 +44,9 @@ import { listFoiEntryKeys, readFoiEntryMeta } from '../shared/foi-archive.ts';
 import { foldQuery, csvFileList, cleanedKeyExpr, sqlPathLiteral, sqlStringLiteral } from '../v2/report-fold.ts';
 import { time, perfReport } from '../shared/perf.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
+import { newestWhole } from '../shared/newest-whole-register.ts';
+import type { ArchiveMeta, LeavesOut } from '../shared/utils.ts';
+import { recordedLeavesOut } from './survival-cohort.ts';
 
 export interface DepletionRow {
   entry: string;
@@ -57,6 +60,12 @@ export interface DepletionRow {
   nowReserved: number;
   stillAvailable: number;
   absentFromRegister: number;
+  // Of absentFromRegister, how many have the letter the register is recorded as
+  // leaving out AND are in the newest list with nothing recorded as left out:
+  // the ones the gap accounts for. The letter alone would overstate it. In
+  // December 2026, 2,398 of the first pool's absent callsigns had a Z, and only
+  // 310 of them were in September's list. Zero where there is no such record.
+  absentInTheGap: number;
   // Probe 5 (original start dates before the list): of the pool now allocated, how
   // many carry a licence original-start-date PREDATING the snapshot's vintage —
   // i.e. declared available at V yet dated before V.
@@ -64,7 +73,10 @@ export interface DepletionRow {
   issuedBeforeVintage: number;
 }
 
-export interface CrossDataset { register: string; allocatedTotal: number; rows: DepletionRow[] }
+// What the register is recorded as leaving out, and the newest list with nothing
+// recorded as left out, which says what would have been in the gap.
+export interface RegisterGap { leavesOut: LeavesOut; fullList: string | null }
+export interface CrossDataset { register: string; allocatedTotal: number; gap: RegisterGap | null; rows: DepletionRow[] }
 
 // --- Source enumeration ----------------------------------------------------
 //
@@ -157,10 +169,23 @@ function enumerateRegisters(foiDir: string): RegisterSource[] {
   return registers;
 }
 
-// The newest register (the depletion join's "latest register"): the last
-// open-data key by lexicographic date order, exactly as the prior join chose it.
-function latestRegisterKey(): string | undefined {
-  return listArchiveKeys().sort().at(-1);
+// The depletion join's "latest register": the newest whole one among the given
+// open-data lists, by the rule every surface shares. The newest list of any
+// size would do until Ofcom next published a truncated one, as it did twice in
+// 2025; every pool would then read as almost wholly absent. A list whose
+// meta.json cannot be read fails here, as nothing would say how large it is.
+export function wholeOpenDataRegisterAmong(keys: readonly string[], { withNothingLeftOut = false } = {}): string | null {
+  const lists = keys.map((key) => {
+    const metaPath = path.join(DIRS.archive, key, 'meta.json');
+    const meta = parseJsonObject(fs.readFileSync(metaPath, 'utf8'), metaPath) as ArchiveMeta;
+    return {
+      key, date: key, complete: meta.intendedCoverage?.complete !== false,
+      // The published file's own count; a workbook has none, and its extract does.
+      records: Math.max(0, ...Object.values(meta.files).map((file) => file.recordCount ?? 0)),
+      omitsRecords: (meta.qualityObservations ?? []).some((o) => o.coverageAffecting === true),
+    };
+  });
+  return newestWhole(lists.filter((list) => list.complete && !(withNothingLeftOut && list.omitsRecords)))?.key ?? null;
 }
 
 // A read_csv branch tagging every callsign key of a source's files with an index
@@ -202,16 +227,22 @@ interface DepletionFoldRow {
   nowReserved: number;
   stillAvailable: number;
   absentFromRegister: number;
+  absentInTheGap: number;
   allocatedWithDate: number;
   issuedBeforeVintage: number;
 }
 
 function buildDepletionImpl(): CrossDataset {
-  const register = latestRegisterKey();
-  if (register === undefined) return { register: '', allocatedTotal: 0, rows: [] };
+  const register = wholeOpenDataRegisterAmong(listArchiveKeys());
+  if (register === null) return { register: '', allocatedTotal: 0, gap: null, rows: [] };
+  const leavesOut = recordedLeavesOut(register);
+  const gap = leavesOut === null ? null : { leavesOut, fullList: wholeOpenDataRegisterAmong(listArchiveKeys(), { withNothingLeftOut: true }) };
   const foiDir = path.join(DIRS.archive, 'foi');
   const pools = enumeratePools(foiDir);
-  if (pools.length === 0) return { register, allocatedTotal: 0, rows: [] };
+  if (pools.length === 0) return { register, allocatedTotal: 0, gap, rows: [] };
+  const absent = `(sm.status IS NULL OR sm.status NOT IN ('Allocated', 'Reserved', 'Available'))`;
+  const inTheGap = gap === null || gap.fullList === null || gap.leavesOut.letter === undefined ? 'false'
+    : `contains(p.ck, ${sqlStringLiteral(gap.leavesOut.letter)}) AND p.ck IN (SELECT ${cleanedKeyExpr()} FROM read_csv(${sqlPathLiteral(derivedEntryFile(gap.fullList, 'normalised.csv'))}, header=true, all_varchar=true) WHERE callsign IS NOT NULL AND callsign <> '')`;
 
   // Derived-file read (archive/projection switched), forward-slashed for the
   // DuckDB read_csv literal it is interpolated into.
@@ -244,10 +275,11 @@ SELECT
   count(*) FILTER (WHERE sm.status = 'Allocated') AS nowAllocated,
   count(*) FILTER (WHERE sm.status = 'Reserved') AS nowReserved,
   count(*) FILTER (WHERE sm.status = 'Available') AS stillAvailable,
-  count(*) FILTER (WHERE sm.status IS NULL OR sm.status NOT IN ('Allocated', 'Reserved', 'Available')) AS absentFromRegister,
+  count(*) FILTER (WHERE ${absent}) AS absentFromRegister,
+  count(*) FILTER (WHERE ${absent} AND p.inGap) AS absentInTheGap,
   count(*) FILTER (WHERE sm.status = 'Allocated' AND dm.d IS NOT NULL) AS allocatedWithDate,
   count(*) FILTER (WHERE sm.status = 'Allocated' AND dm.d IS NOT NULL AND pv.vintage <> '—' AND dm.d < pv.vintage) AS issuedBeforeVintage
-FROM pool_keys p
+FROM (SELECT p.*, ${inTheGap} AS inGap FROM pool_keys p) p
 JOIN pool_vintage pv ON pv.pidx = p.pidx
 LEFT JOIN status_map sm ON sm.ck = p.ck
 LEFT JOIN date_map dm ON dm.ck = p.ck
@@ -257,7 +289,7 @@ ORDER BY p.pidx`;
   const folded = foldQuery<DepletionFoldRow>(sql);
   const byPidx = new Map(folded.map(row => [row.pidx, row]));
   const allocatedTotal = folded[0]?.allocatedTotal ?? 0;
-  const empty: Omit<DepletionFoldRow, 'pidx' | 'allocatedTotal'> = { available: 0, nowAllocated: 0, nowReserved: 0, stillAvailable: 0, absentFromRegister: 0, allocatedWithDate: 0, issuedBeforeVintage: 0 };
+  const empty: Omit<DepletionFoldRow, 'pidx' | 'allocatedTotal'> = { available: 0, nowAllocated: 0, nowReserved: 0, stillAvailable: 0, absentFromRegister: 0, absentInTheGap: 0, allocatedWithDate: 0, issuedBeforeVintage: 0 };
   const rows: DepletionRow[] = pools.map((pool, index) => {
     // A pool present in enumeration always yields a fold row (its own keys are a
     // non-empty group), so the fallback is defensive only.
@@ -265,11 +297,11 @@ ORDER BY p.pidx`;
     return {
       entry: pool.entry, vintage: pool.vintage, available: f.available, nowAllocated: f.nowAllocated,
       stillAbsent: f.available - f.nowAllocated,
-      nowReserved: f.nowReserved, stillAvailable: f.stillAvailable, absentFromRegister: f.absentFromRegister,
+      nowReserved: f.nowReserved, stillAvailable: f.stillAvailable, absentFromRegister: f.absentFromRegister, absentInTheGap: f.absentInTheGap,
       allocatedWithDate: f.allocatedWithDate, issuedBeforeVintage: f.issuedBeforeVintage,
     };
   });
-  return { register, allocatedTotal, rows };
+  return { register, allocatedTotal, gap, rows };
 }
 
 // --- Probe 1: available x record-of overlap matrix -------------------------
@@ -582,10 +614,18 @@ export function renderCrossDatasetInvariants(d: CrossDataset, overlap?: OverlapM
   out.push('(no current row — withdrawn, never re-listed, or an artefact of the');
   out.push('cleaned join). The three sum to the still-absent column above.');
   out.push('');
-  out.push('| available-pool snapshot | vintage | still absent | now reserved | still available | absent from register |');
-  out.push('|---|---|---:|---:|---:|---:|');
+  const counted = d.gap !== null && d.gap.fullList !== null && d.gap.leavesOut.letter !== undefined;
+  if (d.gap !== null) {
+    out.push(`The register of \`${d.register}\` is recorded as leaving out ${d.gap.leavesOut.what}.`);
+    out.push(counted
+      ? `The last column counts the absent callsigns that have a ${d.gap.leavesOut.letter} and are in \`${d.gap.fullList}\`, the newest list with nothing recorded as left out. That gap is the likely reason they are absent.`
+      : 'Some of the absent callsigns may be missing for that reason alone.');
+    out.push('');
+  }
+  out.push(`| available-pool snapshot | vintage | still absent | now reserved | still available | absent from register |${counted ? ' of those, in the gap |' : ''}`);
+  out.push(`|---|---|---:|---:|---:|---:|${counted ? '---:|' : ''}`);
   for (const r of d.rows) {
-    out.push(`| \`${r.entry}\` | ${r.vintage} | ${num(r.stillAbsent)} | ${num(r.nowReserved)} | ${num(r.stillAvailable)} | ${num(r.absentFromRegister)} |`);
+    out.push(`| \`${r.entry}\` | ${r.vintage} | ${num(r.stillAbsent)} | ${num(r.nowReserved)} | ${num(r.stillAvailable)} | ${num(r.absentFromRegister)} |${counted ? ` ${num(r.absentInTheGap)} |` : ''}`);
   }
   out.push('');
 

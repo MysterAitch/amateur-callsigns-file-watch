@@ -37,17 +37,20 @@ years on, never taken up), or **absent from the register entirely**
 (no current row — withdrawn, never re-listed, or an artefact of the
 cleaned join). The three sum to the still-absent column above.
 
-| available-pool snapshot | vintage | still absent | now reserved | still available | absent from register |
-|---|---|---:|---:|---:|---:|
-| `wdtk-174341--available-callsigns-list` | 2013-09-06 | 11,843 | 2,912 | 133 | 8,798 |
-| `wdtk-197896--available-callsigns-list` | 2014-03-14 | 11,684 | 2,765 | 131 | 8,788 |
-| `wdtk-224333--available-callsigns-list` | 2014-08-18 | 11,503 | 2,603 | 130 | 8,770 |
-| `wdtk-247308--available-callsigns-list` | 2015-02-25 | 11,335 | 2,449 | 127 | 8,759 |
-| `wdtk-261814--available-callsigns-list` | 2015-04-16 | 11,252 | 2,376 | 125 | 8,751 |
-| `wdtk-271469--available-callsigns-list` | 2015-06-11 | 11,185 | 2,313 | 125 | 8,747 |
-| `wdtk-294011--available-callsigns-list` | 2015-10-13 | 11,069 | 2,208 | 123 | 8,738 |
-| `wdtk-299321--available-callsigns-list` | 2015-10-13 | 11,069 | 2,208 | 123 | 8,738 |
-| `wdtk-309076--available-callsigns-list` | 2016-01-21 | 10,949 | 2,102 | 123 | 8,724 |
+The register of `2026-12-24` is recorded as leaving out callsigns with a Z in them, except Allocated ones.
+The last column counts the absent callsigns that have a Z and are in `2026-09-22`, the newest list with nothing recorded as left out. That gap is the likely reason they are absent.
+
+| available-pool snapshot | vintage | still absent | now reserved | still available | absent from register | of those, in the gap |
+|---|---|---:|---:|---:|---:|---:|
+| `wdtk-174341--available-callsigns-list` | 2013-09-06 | 11,843 | 2,912 | 133 | 8,798 | 310 |
+| `wdtk-197896--available-callsigns-list` | 2014-03-14 | 11,684 | 2,765 | 131 | 8,788 | 302 |
+| `wdtk-224333--available-callsigns-list` | 2014-08-18 | 11,503 | 2,603 | 130 | 8,770 | 283 |
+| `wdtk-247308--available-callsigns-list` | 2015-02-25 | 11,335 | 2,449 | 127 | 8,759 | 267 |
+| `wdtk-261814--available-callsigns-list` | 2015-04-16 | 11,252 | 2,376 | 125 | 8,751 | 262 |
+| `wdtk-271469--available-callsigns-list` | 2015-06-11 | 11,185 | 2,313 | 125 | 8,747 | 259 |
+| `wdtk-294011--available-callsigns-list` | 2015-10-13 | 11,069 | 2,208 | 123 | 8,738 | 248 |
+| `wdtk-299321--available-callsigns-list` | 2015-10-13 | 11,069 | 2,208 | 123 | 8,738 | 248 |
+| `wdtk-309076--available-callsigns-list` | 2016-01-21 | 10,949 | 2,102 | 123 | 8,724 | 236 |
 
 ## Original start dates before the list that gave the callsign as available
 
