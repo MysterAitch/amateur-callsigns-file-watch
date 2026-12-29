@@ -1,8 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { execFileSync } from 'child_process';
+import { sortAsOnAHostSetTo } from '../testing/host-language.ts';
 import { buildZip } from './zip.ts';
 
 // Test names follow Subject_Scenario_Outcome per project convention.
@@ -57,6 +58,21 @@ describe('Deterministic zip writer', { tags: ['unit'] }, () => {
     const first = buildZip([a, b]);
     const second = buildZip([b, a]);
     expect(first.equals(second)).toBe(true);
+  });
+
+  // English order, on any host. Code point order would put README.md first, and
+  // Danish puts aa.csv last: either changes the bytes of zips already published.
+  it.each(['en', 'da'])('BuildZip_OnAHostSetTo_%s_HoldsItsFilesInTheOrderOfThePublishedZips', (language) => {
+    const names = ['aa.csv', 'meta.json', 'README.md', 'zz.csv'];
+    sortAsOnAHostSetTo(language);
+    try {
+      const zip = buildZip([...names].reverse().map((name) => ({ name, data: Buffer.from('x') })));
+      const placed = names.map((name) => ({ name, at: zip.indexOf(name) })).sort((a, b) => a.at - b.at);
+      expect(placed[0].at).toBeGreaterThan(-1);
+      expect(placed.map(({ name }) => name)).toEqual(names);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it('BuildZip_CompressibleVsIncompressible_ChoosesSmallerRepresentation', () => {

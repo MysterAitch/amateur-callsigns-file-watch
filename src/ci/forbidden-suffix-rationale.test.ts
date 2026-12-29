@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -9,6 +9,7 @@ import {
   loadForbiddenSuffixRationale,
   OFCOM_FOI_SOURCE,
 } from './forbidden-suffix-rationale.ts';
+import { sortAsOnAHostSetTo } from '../testing/host-language.ts';
 import { assertNonEmpty } from '../testing/non-vacuity.ts';
 
 // Issue #196: categorise WHY each withheld suffix is likely restricted.
@@ -93,11 +94,6 @@ describe('forbidden-suffix rationale — real archive', { tags: ['data-validity'
     expect(classifiedSuffixes.has('JIZ')).toBe(false);
   });
 
-  it('BuildForbiddenSuffixRationale_Output_IsSortedBySuffixForDeterministicDiffs', () => {
-    const rows = buildForbiddenSuffixRationale();
-    const suffixes = rows.map(r => r.suffix);
-    expect(suffixes).toEqual([...suffixes].sort((a, b) => a.localeCompare(b)));
-  });
 });
 
 describe('forbidden-suffix rationale — committed CSV', { tags: ['data-validity'] }, () => {
@@ -112,6 +108,17 @@ describe('forbidden-suffix rationale — committed CSV', { tags: ['data-validity
     expect(map.size).toBe(generated.length);
     for (const row of assertNonEmpty(generated, 'generated forbidden-suffix rationale rows')) {
       expect(map.get(row.suffix)).toEqual(row);
+    }
+  });
+
+  // Nothing in CI writes this file again, so whoever does must get this order.
+  it.each(['en', 'da'])('CommittedRationaleCsv_WrittenAgainOnAHostSetTo_%s_KeepsItsOrder', (language) => {
+    const committed = [...loadForbiddenSuffixRationale(csvPath).keys()];
+    sortAsOnAHostSetTo(language);
+    try {
+      expect(buildForbiddenSuffixRationale().map(r => r.suffix)).toEqual(committed);
+    } finally {
+      vi.restoreAllMocks();
     }
   });
 
