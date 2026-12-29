@@ -389,7 +389,7 @@ describe('a whole scheduled tick', { tags: ['unit'] }, () => {
     writeIn('.nvmrc', '0.0.1\n');
     const run = tick();
     expect(run.status, run.output).toBe(0);
-    for (const title of ['Package install needed', 'Wrong Node version']) expect(run.output).toContain(`[low] ${title} on ${thisHost()}: `);
+    for (const title of ['[default] Update waiting for Node', '[low] Wrong Node version']) expect(run.output).toContain(`${title} on ${thisHost()}: `);
   });
 
   it('Tick_Always_RecordsTheZoneItsOwnProcessUses', () => {

@@ -65,6 +65,7 @@ import {
   packageInstallFailedAlert,
   packagesAlert,
   packagesInstalledAlert,
+  packagesWaitingAlert,
   publicationKeptAlert,
   recoveredAlert,
   runFailedAlert,
@@ -83,6 +84,7 @@ import {
   type GitAlertKind,
   type InstallFailed,
   type NewData,
+  type NodeDifference,
   type PackageProblem,
 } from './shared/alerts.ts';
 import { shortCommit } from './shared/checkout-commit.ts';
@@ -368,6 +370,8 @@ interface Drifted {
   previousFingerprint?: string;
   // `seen` is when this state was first met, where that is known.
   alert: (context: AlertContext, seen: Date | null) => Alert;
+  // The kind of alert that is, where it is not this drift's usual one.
+  alertKind?: AlertKind;
   // For packages: what differs, as the alerts describe it.
   problem?: PackageProblem;
 }
@@ -664,7 +668,8 @@ export interface PackageStep {
   persist?: (state: NotifyState) => Promise<boolean>;
 }
 
-type NotNow = { install: false; reason: string; alert: boolean };
+// `node` is given where what the install waits for is the pinned Node version.
+type NotNow = { install: false; reason: string; alert: boolean; node?: NodeDifference };
 
 // Whether to install now, and if not, why not and whether to say so. Where the
 // reason is one that waiting removes (a window, the time left, a retry not yet
@@ -678,15 +683,18 @@ function installDecision(
   const window = fetchWindowAt(now);
   if (window !== null) return { install: false, reason: `a fetch window is open until ${window.closesAt.toISOString()}`, alert: false };
 
-  let node: ReturnType<typeof checkNodePin>['state'];
+  let node: ReturnType<typeof checkNodePin> | null;
   try {
-    node = checkNodePin(step.root, step.running).state;
+    node = checkNodePin(step.root, step.running);
   } catch (err) {
     logger.warn(`Node pin not read for the package install (${errorMessage(err)}).`);
-    node = 'unknown';
+    node = null;
   }
-  if (node !== 'match') {
-    return { install: false, reason: node === 'unknown' ? 'the Node version merged on GitHub could not be read' : 'the Node running is not the version merged on GitHub', alert: true };
+  if (node?.state === 'differs') {
+    return { install: false, reason: 'the Node running is not the version merged on GitHub', alert: true, node };
+  }
+  if (node?.state !== 'match') {
+    return { install: false, reason: 'the Node version merged on GitHub could not be read', alert: true };
   }
   if (fsSync.existsSync(path.join(step.root, SET_ASIDE))) {
     return { install: false, reason: 'packages set aside by an earlier install are still there', alert: true };
@@ -823,7 +831,17 @@ export async function handlePackages(state: NotifyState, given: PackageStep = {}
   const decision = installDecision(state, step, key, now);
   if (!decision.install) {
     logger.info(`Packages differ from package-lock.json, and are not installed now: ${decision.reason}.`);
-    if (decision.alert) {
+    const { node } = decision;
+    if (node !== undefined) {
+      // A state of its own, so that a notice sent earlier in the day about the
+      // same packages, for another reason and at LOW, does not hold this one back.
+      await handleDrift(state, {
+        drifted: true,
+        fingerprint: fingerprintOf(`${drift.fingerprint} waiting for Node ${node.running} ${node.pin}`),
+        alertKind: 'packages-waiting',
+        alert: (context, seen) => packagesWaitingAlert(context, problem, node, seen),
+      }, 'dependencies');
+    } else if (decision.alert) {
       await handleDrift(state, { ...drift, alert: (context, seen) => packagesAlert(context, { ...problem, notInstalled: decision.reason }, seen) }, 'dependencies');
     }
     return false;
@@ -1018,7 +1036,7 @@ const DRIFT_KINDS = {
   },
 } as const;
 
-// Fire a LOW notification when we hit new drift, or refresh a 24h-stale
+// Fire a notification when we hit new drift, or refresh a 24h-stale
 // notify for the same drift state. Clear state fields when drift resolves.
 export async function handleDrift(
   state: NotifyState,
@@ -1053,7 +1071,7 @@ export async function handleDrift(
 
   if (state[fpField] !== drift.fingerprint) state[seenField] = new Date().toISOString();
   const seen = storedTime(state[seenField]);
-  await ntfy(alert, (context) => drift.alert(context, seen));
+  await ntfy(drift.alertKind ?? alert, (context) => drift.alert(context, seen));
   state[fpField] = drift.fingerprint;
   state[tsField] = new Date().toISOString();
 }

@@ -321,13 +321,82 @@ describe('a tick installing the packages merged on GitHub', { tags: ['unit'] }, 
     expect(sent[0].body).toContain('It was not installed automatically: packages set aside by an earlier install are still there.');
   });
 
-  it('PackageInstall_WhenNodeIsNotThePinnedVersion_InstallsNothingAndSaysWhyAtLow', async () => {
-    writeIn('.nvmrc', '0.0.1\n');
+  // On 24 December 2026 a package update for a security alert waited more than
+  // seven hours for a Node version that had been merged three days before, and
+  // both notices about it were LOW.
+  it('PackageInstall_WhenNodeIsNotThePinnedVersion_InstallsNothingAndSaysAtDefaultWhatIsWaitingForWhat', async () => {
+    writeIn('.nvmrc', '26.15.1\n');
+    expect(await handlePackages({ consecutiveFailures: 0 }, step('install', { running: '26.15.0' }))).toBe(false);
+    expect(npmRuns()).toBe(0);
+    expect(installedVersion()).toBe('1.0.0');
+    expect(sent).toHaveLength(1);
+    expect(sent[0].priority).toBe('3');
+    expect(sent[0].title).toBe('Update waiting for Node on mirror-one');
+    expect(sent[0].click).toBe(`${README}#install-node`);
+    expect(sent[0].body).toContain('The packages merged on GitHub are waiting for Node 26.15.1: the mirror is running 26.15.0, which is older.');
+    expect(sent[0].body).toContain('fake-pkg from 1.0.0 to 2.0.0.');
+    expect(sent[0].body).toContain('The packages follow by themselves once it is there.');
+  });
+
+  it('PackageInstall_WhenThePinIsOlderThanTheNodeRunning_SaysItIsNewer', async () => {
+    writeIn('.nvmrc', '26.15.0\n');
+    await handlePackages({ consecutiveFailures: 0 }, step('install', { running: '26.15.1' }));
+    expect(sent[0].body).toContain('waiting for Node 26.15.0: the mirror is running 26.15.1, which is newer.');
+  });
+
+  it('PackageInstall_WhenAMissingPackageWaitsForNode_AsksForNodeBeforeTheNextFetch', async () => {
+    writeIn('.nvmrc', '26.15.1\n');
+    lockAt('1.0.0', { 'node_modules/second-pkg': { version: '3.0.0' } });
+    await handlePackages({ consecutiveFailures: 0 }, step('install', { running: '26.15.0' }));
+    expect(sent[0].priority).toBe('3');
+    expect(sent[0].body).toContain('second-pkg missing (3.0.0 wanted).');
+    expect(sent[0].body).toContain('The mirror may fail at its next run.');
+    expect(sent[0].body).toContain('Install Node 26.15.1 before the next fetch window');
+  });
+
+  it('PackageInstall_WhenTheSameUpdateWasReportedAtLowEarlierToday_StillSaysAtOnceThatItWaitsForNode', async () => {
+    const state: NotifyState = { consecutiveFailures: 0 };
+    await handlePackages(state, step('install', { npm: null }));
+    writeIn('.nvmrc', '26.15.1\n');
+    at(OUTSIDE_A_WINDOW.getTime() + 5 * 60_000);
+    await handlePackages(state, step('install', { running: '26.15.0' }));
+    expect(sent.map(({ priority, title }) => [priority, title])).toEqual([
+      ['2', 'Package install needed on mirror-one'],
+      ['3', 'Update waiting for Node on mirror-one'],
+    ]);
+  });
+
+  it('PackageInstall_WhileTheUpdateGoesOnWaitingForNode_IsSaidOnceADayWithWhenItBegan', async () => {
+    writeIn('.nvmrc', '26.15.1\n');
+    const state: NotifyState = { consecutiveFailures: 0 };
+    for (const hours of [0, 1, 23]) {
+      at(OUTSIDE_A_WINDOW.getTime() + hours * HOUR);
+      await handlePackages(state, step('install', { running: '26.15.0' }));
+    }
+    expect(sent).toHaveLength(1);
+    at(OUTSIDE_A_WINDOW.getTime() + 24 * HOUR);
+    await handlePackages(state, step('install', { running: '26.15.0' }));
+    expect(sent).toHaveLength(2);
+    expect(sent[1].body).toContain('First seen Tue 1 Dec 12:30 GMT.');
+  });
+
+  it('PackageInstall_OnceThePinnedNodeIsRunning_InstallsWhatWasWaitingAndForgetsTheWait', async () => {
+    writeIn('.nvmrc', '26.15.1\n');
+    const state: NotifyState = { consecutiveFailures: 0 };
+    await handlePackages(state, step('install', { running: '26.15.0' }));
+    at(OUTSIDE_A_WINDOW.getTime() + 5 * 60_000);
+    expect(await handlePackages(state, step('install', { running: '26.15.1' }))).toBe(true);
+    expect(installedVersion()).toBe('2.0.0');
+    expect(sent.map(({ title }) => title)).toEqual(['Update waiting for Node on mirror-one', 'Packages installed on mirror-one']);
+    expect(state.lastDependencyDriftFingerprint).toBeUndefined();
+  });
+
+  it('PackageInstall_WhenThePinnedVersionCannotBeRead_InstallsNothingAndSaysWhyAtLow', async () => {
+    writeIn('.nvmrc', 'latest\n');
     expect(await handlePackages({ consecutiveFailures: 0 }, step('install'))).toBe(false);
     expect(npmRuns()).toBe(0);
-    expect(sent).toHaveLength(1);
-    expect(sent[0].title).toBe('Package install needed on mirror-one');
-    expect(sent[0].body).toContain('It was not installed automatically: the Node running is not the version merged on GitHub.');
+    expect(sent.map(({ priority, title }) => [priority, title])).toEqual([['2', 'Package install needed on mirror-one']]);
+    expect(sent[0].body).toContain('It was not installed automatically: the Node version merged on GitHub could not be read.');
   });
 
   it('PackageInstall_WhenNoInstallerCanBeFound_InstallsNothingAndSaysWhyAtLow', async () => {
