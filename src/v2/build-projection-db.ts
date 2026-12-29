@@ -63,6 +63,7 @@ import { buildLedger, type EntrySelector } from './build-ledger.ts';
 import { readClaimsJsonlSync } from './serialise.ts';
 import { type Claim } from './claim.ts';
 import { projectNormalised } from './project-normalised.ts';
+import { indexRegisterHistory } from './register-history-indexes.ts';
 import { collectOpenDataRegisterSources } from './collectors/open-data-register.ts';
 import {
   CANONICAL_COLUMNS,
@@ -602,10 +603,7 @@ export function buildHistoryDb(
     historyRows += publication.rows.length;
   }
   db.exec('COMMIT');
-  db.exec('CREATE INDEX idx_register_history_callsign ON register_history("callsign")');
-  db.exec('CREATE INDEX idx_register_history_cleaned ON register_history("cleaned")');
-  // Scoped-browser lookups filter one publication at a time (WHERE dataset = ?).
-  db.exec('CREATE INDEX idx_register_history_dataset ON register_history("dataset")');
+  indexRegisterHistory(db);
   counts['register_history'] = historyRows;
   counts['licence_version_issued_dates'] = fillIssuedDates(db, publications);
 

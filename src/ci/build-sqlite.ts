@@ -44,6 +44,7 @@ import { applyBuildPragmas } from '../shared/sqlite-build.ts';
 import { cleanedCallsign, parseCallsign, loadReferenceData, normaliseLicenceCategory, componentsFlagsForRows, type ComponentRow } from '../sources/ofcom-amateur/components.ts';
 import { parseJsonObject, isPlainObject } from '../shared/json-shape.ts';
 import { fillIssuedDates, issuedDatesFromArchive } from '../v2/licence-version-issued-dates.ts';
+import { indexRegisterHistory } from '../v2/register-history-indexes.ts';
 
 // Gzip level for the published .gz download artefacts. The deploy uses maximum
 // compression (level 9) for the smallest downloads; tests set
@@ -443,12 +444,7 @@ export async function buildPublishedTiers(dataDir: string, options: { compress?:
     }
     combined.exec('COMMIT');
   });
-  combined.exec('CREATE INDEX idx_register_history_callsign ON register_history("callsign")');
-  combined.exec('CREATE INDEX idx_register_history_cleaned ON register_history("cleaned")');
-  // Scoped-browser lookups filter one publication at a time
-  // (WHERE dataset = ?); index it so the entry-page data browser reads
-  // pages instead of scanning the whole cross-publication history.
-  combined.exec('CREATE INDEX idx_register_history_dataset ON register_history("dataset")');
+  indexRegisterHistory(combined);
   summary['combined licence_version_issued_dates'] = time('sqlite:issued-dates', () =>
     fillIssuedDates(combined, issuedDatesFromArchive(publications.map(publication => publication.key))));
 
