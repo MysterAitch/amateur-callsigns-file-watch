@@ -409,8 +409,9 @@ the December list, 97,971 callsigns have an original start from before 2024, and
 column headed "Licence Issued Dat". For the 84,892 callsigns dated in both years, the 2019 date is
 the 2026 *original start date* for 83,818, and the 2026 issued date for 1. We
 read the 2026 column as when the present version of the licence was issued;
-Ofcom has not said (**H15**). The column is read here from the raw files; it is not
-processed yet ([#1089](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues/1089)).
+Ofcom has not said (**H15**). The figures here were read from the raw files. In
+the ledger it is a dated event of its own kind, `licence-version-issued`
+([#1089](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues/1089)).
 
 **What the date was called in 2019.** The same comparison says something about
 the original start date itself: for 98.7% of those callsigns it is the day that

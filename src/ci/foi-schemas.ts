@@ -35,6 +35,7 @@ function ignoredColumnVerificationLabel(verification: IgnoredColumnVerification)
     case 'empty': return 'verified empty on every row';
     case 'constant': return `verified constant \`${verification.value}\` on every row`;
     case 'content-bearing': return `content-bearing, not value-verified - ${verification.note}`;
+    case 'event-date': return `carried as a dated event (\`${verification.output}\`) - ${verification.note}`;
   }
 }
 

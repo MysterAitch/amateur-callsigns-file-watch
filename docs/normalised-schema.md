@@ -200,6 +200,11 @@ verbatim from raw.
 | `licence_version_last_modified_date` | ISO-ordered; populated by the 2026 variant only |
 | `licence_version_original_start_date` | ISO-ordered; populated by the 2026 variant only. **The start of a licence, and not always the day the call sign was issued** (see the note below) |
 
+- **Not here: the issued date in the lists from September 2026.**
+  `Licence_Version.Licence_Issued_Date__c` has no column in this shape. It is
+  carried as a dated event instead, `licence-version-issued`; why is in the
+  addendum of 28 December 2026 to
+  [ADR 0021](adr/0021-frozen-derived-baseline.md).
 - **`licence_version_original_start_date` semantics**: Ofcom said of one list
   of re-issued call signs, in a letter of 22 December 2017, that the original
   start date is the start date of the licence each was re-issued under. We read

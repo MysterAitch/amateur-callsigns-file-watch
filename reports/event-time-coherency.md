@@ -87,6 +87,8 @@ kind is a non-observation, never "nothing happened".
 | `licence-original-start` | corroborated | 103,052 |
 | `licence-original-start` | revised-backward | 1 |
 | `licence-original-start` | revised-forward | 120 |
+| `licence-version-issued` | corroborated | 103,467 |
+| `licence-version-issued` | expected-progression | 1,297 |
 | `licence-version-last-modified` | corroborated | 380,195 |
 | `licence-version-last-modified` | expected-progression | 27,809 |
 | `licence-version-last-modified` | revised-backward | 5 |
@@ -191,6 +193,7 @@ exactly the revision material classified above.
 |---|---:|---:|---:|
 | `licence-issued` | 2 | 103,901 | 0 |
 | `licence-original-start` | 2 | 103,052 | 121 |
+| `licence-version-issued` | 2 | 103,467 | 1,297 |
 | `licence-version-last-modified` | 2 | 2,429 | 477 |
 | `licence-version-last-modified` | 3 | 1,889 | 524 |
 | `licence-version-last-modified` | 4 | 8,248 | 2,495 |

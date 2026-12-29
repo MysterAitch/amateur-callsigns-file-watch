@@ -276,7 +276,9 @@ nothing without a pairwise experiment.
 | `opendata/2026-01-14` | `licence-version-original-start` | 2026-01-14 | 95,957 | 73 | 0 | 0 | 0 | — |
 | `opendata/2026-06-23` | `licence-version-last-modified` | 2026-06-23 | 105,332 | 0 | 0 | 0 | 0 | — |
 | `opendata/2026-06-23` | `licence-version-original-start` | 2026-06-23 | 105,332 | 0 | 0 | 0 | 0 | — |
+| `opendata/2026-09-22` | `licence-version-issued` | 2026-09-22 | 105,320 | 0 | 0 | 0 | 0 | — |
 | `opendata/2026-09-22` | `licence-version-last-modified` | 2026-09-22 | 105,319 | 0 | 0 | 0 | 0 | — |
 | `opendata/2026-09-22` | `licence-version-original-start` | 2026-09-22 | 105,319 | 0 | 0 | 0 | 0 | — |
+| `opendata/2026-12-24` | `licence-version-issued` | 2026-12-24 | 105,889 | 0 | 0 | 0 | 0 | — |
 | `opendata/2026-12-24` | `licence-version-last-modified` | 2026-12-24 | 105,889 | 0 | 0 | 0 | 0 | — |
 | `opendata/2026-12-24` | `licence-version-original-start` | 2026-12-24 | 105,889 | 0 | 0 | 0 | 0 | — |
