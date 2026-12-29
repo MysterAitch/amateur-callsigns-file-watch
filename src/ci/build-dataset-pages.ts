@@ -24,7 +24,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { listArchiveKeys } from '../shared/archive.ts';
+import { listArchiveKeys, parseSourceFileName } from '../shared/archive.ts';
 import { derivedEntryFile, derivedEntryFileExists, derivedEntryFileNamesPresent, isDerivedEntryFile } from '../shared/derived-entries.ts';
 import { type ArchiveMeta } from '../shared/utils.ts';
 import { DIRS } from '../shared/constants.ts';
@@ -1606,7 +1606,7 @@ function buildOpenDataEntry(outputDir: string, key: string, previousKey: string 
     qualityObservations?: { statement: string; evidence: string; coverageAffecting?: boolean }[];
     sourceUrl?: string; ofcomReportedUpdateIso?: string; ofcomReportedUpdate?: string; fetchedAt?: string;
     witnesses?: { channel: string; url: string; fetchedAt: string; sha256?: string; originalFilename?: string; note?: string }[];
-    files?: Record<string, { sha256?: string }>;
+    files: ArchiveMeta['files'];
     diffSummary?: OpenDataDiffSummary;
     ignoredLines?: { line: number; content: string; reason: string }[];
   };
@@ -1638,7 +1638,8 @@ function buildOpenDataEntry(outputDir: string, key: string, previousKey: string 
   // workbook (verbatim binary - the schema panel shows its mechanical extract,
   // the file the normaliser parses).
   const rawIsCsv = fs.existsSync(path.join(sourceDir, 'raw.csv'));
-  const extractName = fs.readdirSync(sourceDir).find(n => n.startsWith('raw-extract') && n.endsWith('.csv'));
+  const parseSource = parseSourceFileName(meta);
+  const extractName = parseSource === 'raw.csv' ? undefined : parseSource;
   const rawTabs: InspectTab[] = rawIsCsv
     ? [{ id: 'i-raw', label: 'raw.csv', panel: csvSchemaPanel(path.join(sourceDir, 'raw.csv'), "Ofcom's bytes, verbatim") }]
     : [{ id: 'i-raw', label: 'raw.xlsx', panel: '<p class="lead">Published as a workbook and archived verbatim — no CSV schema of its own. The mechanical sheet extract below is the parse source.</p>' }];

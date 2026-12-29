@@ -94,9 +94,12 @@ interface PubStat {
   qualityObservations: { statement: string; evidence: string; coverageAffecting?: boolean }[];
 }
 
-function columnEmptiness(stats: EntryStats, column: string): ColumnEmptiness {
+// The normalised form always has these columns, so figures without one are
+// broken, and zeros in their place would read as a publication with no blanks.
+export function columnEmptiness(stats: { columns: Record<string, ColumnEmptiness | undefined> }, column: string, key: string): ColumnEmptiness {
   const c = stats.columns[column];
-  return c === undefined ? { distinct: 0, empty: 0 } : { distinct: c.distinct, empty: c.empty };
+  if (c === undefined) throw new Error(`stats.json of ${key} has no figures for the column ${column}`);
+  return { distinct: c.distinct, empty: c.empty };
 }
 
 // Whether the SOURCE a publication was parsed from carried a product column.
@@ -129,7 +132,7 @@ function readPub(key: string): PubStat {
   const metaPath = path.join(dir, 'meta.json');
   const meta = parseJsonObject(fs.readFileSync(metaPath, 'utf8'), metaPath) as ArchiveMeta;
   const hasProductColumn = sourceHasProductColumn(meta, key);
-  const product = columnEmptiness(stats, 'product');
+  const product = columnEmptiness(stats, 'product', key);
   return {
     key,
     declaredComplete: meta.intendedCoverage?.complete,
@@ -138,8 +141,8 @@ function readPub(key: string): PubStat {
     recordCount: stats.recordCount,
     blankProduct: hasProductColumn ? product.empty : undefined,
     product,
-    status: columnEmptiness(stats, 'status'),
-    type: columnEmptiness(stats, 'type'),
+    status: columnEmptiness(stats, 'status', key),
+    type: columnEmptiness(stats, 'type', key),
     flags: stats.callsignFlags,
     stats,
     qualityObservations: meta.qualityObservations ?? [],

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { buildInterdatasetStats, sourceHasProductColumn } from './build-interdataset-stats.ts';
+import { buildInterdatasetStats, columnEmptiness, sourceHasProductColumn } from './build-interdataset-stats.ts';
 import { listArchiveKeys } from '../shared/archive.ts';
 import { BUILDER_PROJECTION_DIR_ENV } from '../shared/derived-entries.ts';
 import { DIRS } from '../shared/constants.ts';
@@ -266,6 +266,14 @@ describe('Inter-dataset statistics — product-column resolution (issue #895)', 
       },
     };
     expect(() => sourceHasProductColumn(meta, '2026-01-14')).toThrow(/no declared columnNames/);
+  });
+});
+
+describe('a publication whose figures lack a column (issue #895)', { tags: ['unit'] }, () => {
+  it('ColumnFigures_WhenTheColumnIsMissing_StopTheBuildRatherThanReadZero', () => {
+    const stats = { columns: { status: { distinct: 4, empty: 15 } } };
+    expect(columnEmptiness(stats, 'status', '2026-09-22')).toEqual({ distinct: 4, empty: 15 });
+    expect(() => columnEmptiness(stats, 'type', '2026-09-22')).toThrow(/2026-09-22.*type/);
   });
 });
 
