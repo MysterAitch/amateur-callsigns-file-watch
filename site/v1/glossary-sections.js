@@ -4,7 +4,8 @@
 // pattern as home-sections.js and callsign-sections.js. renderGlossarySections
 // appends one <section data-section="id"> per entry in GLOSSARY_SECTION_ORDER and
 // mounts each group's definition list, throwing on any id with no registered
-// mount so a config array can never render a silent gap.
+// mount so a config array can never render a silent gap. Rendered once, at
+// deploy, by src/ci/build-v1-glossary.ts; no page draws it in the browser.
 //
 // SINGLE SOURCE OF TRUTH: every definition is read from V1_COPY.glossary — the
 // exact registry the inline popovers open (site/v1/glossary.js) — never a second
@@ -120,4 +121,14 @@ export function renderGlossarySections(root, order = GLOSSARY_SECTION_ORDER, reg
     entry.mount(section);
     root.appendChild(section);
   }
+}
+
+/**
+ * Every definition, as the page is served with them.
+ * @returns {HTMLElement}
+ */
+export function renderStatic() {
+  const root = el('div', { id: 'sections' });
+  renderGlossarySections(root);
+  return root;
 }

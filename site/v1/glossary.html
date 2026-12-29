@@ -10,12 +10,11 @@
 <link rel="stylesheet" href="shell.css">
 <script type="module" src="glossary-page.js"></script>
 </head>
-<!-- The static markup below is the JavaScript-off baseline: the header, nav and
-     footer read with no script, and the full definition list is present as
-     served. glossary-page.js re-mounts the shared chrome and re-renders the
-     definitions from the single V1_COPY.glossary registry the inline popovers
-     also open, so the page and the popovers cannot drift; a parity test holds
-     this static baseline identical to that render. -->
+<!-- The header, nav and footer read with no script; glossary-page.js only
+     re-mounts them. The definitions between the v1-glossary-static markers are
+     written at deploy by src/ci/build-v1-glossary.ts, from the words the
+     pop-ups on other pages open. Nothing is committed there but a line saying
+     so: a hand-written copy is what that step replaces. -->
 <body>
 
 <a class="skip" href="#main">Skip to content</a>
@@ -45,98 +44,9 @@
       <p class="lede" style="font-size:1.3rem">What some of the words on this site mean.</p>
     </header>
 
-    <div id="sections">
-      <!-- JS-off baseline: the full definition list, mirrored from the
-           V1_COPY.glossary registry and held identical to the JS render by a
-           parity test (site/v1/glossary-sections.test.ts). -->
-      <section data-section="reading-the-record">
-        <section class="surface">
-          <h2 class="lbl">Reading the record</h2>
-          <dl class="gloss">
-            <dt id="def-event-time">Event time</dt>
-            <dd>When something happened, as a publication states it – the day a licence started, for example. The publication that states it may be dated years later.</dd>
-            <dt id="def-assertion-time">Assertion time</dt>
-            <dd>When a publication said so: the date we give that publication, not the date of what it describes.</dd>
-            <dt id="def-sighting">Sighting</dt>
-            <dd>One publication that lists a callsign, shown at the date we give that publication.</dd>
-            <dt id="def-disputed">Disputed</dt>
-            <dd>The Ofcom files we hold give different dates for the same kind of event. Every date is shown, and none is taken as the right one.</dd>
-            <dt id="def-flag">Flag, never a verdict</dt>
-            <dd>A note about a value as the source published it – never a correction, and never a verdict about a record or its holder. The value is kept exactly as published. Where a page works from a tidied form of it, a flag is there to say what was found. Where the files disagree about a callsign, its page shows every version and chooses none. A report may flag a whole column or file in the same way, giving possible explanations and choosing none. A value with no flag has not been shown to be right.</dd>
-            <dt id="def-policy-invariant">Policy invariant</dt>
-            <dd>A rule the regulator has stated on the record, listed with the statement it comes from and, once written, a check over the held data. The check counts observations: those consistent with the rule, those that are not, and those the data cannot decide. Consistency is not proof that the rule was applied, and an observation that does not fit may mean the rule has changed, a documented exception, or an artefact in the data: the check chooses none of these.</dd>
-          </dl>
-        </section>
-      </section>
-
-      <section data-section="what-the-record-holds">
-        <section class="surface">
-          <h2 class="lbl">What the record holds</h2>
-          <dl class="gloss">
-            <dt id="def-publication">Publication</dt>
-            <dd>One archived file, held here byte for byte: a register list, an availability list, a statistics table, and so on.</dd>
-            <dt id="def-vintage">Vintage</dt>
-            <dd>The date we give a publication. It is the date the file carries, or Ofcom’s own date for it, where there is one. Where there is not, it is our best estimate, such as the latest date in the file or the day it was downloaded. It may be only a month, can differ from the day the file was published, and is not the date of the events it lists.</dd>
-            <dt id="def-bookkeeping">Record-bookkeeping</dt>
-            <dd>The register’s own created and last-modified stamps. They show that a record was in the system by a date, not that a licensing event happened.</dd>
-            <dt id="def-series">Series</dt>
-            <dd>A block of callsigns opened on a date, such as the M7 series. That date says when the block opened, not when any one callsign in it was licensed.</dd>
-            <dt id="def-carried-origin">Carried origin</dt>
-            <dd>A licence start date earlier than the callsign’s own series. The licence history may have been carried over from an earlier callsign. Where we hold the month the series opened, the callsign’s page says so above its dates.</dd>
-          </dl>
-        </section>
-      </section>
-
-      <section data-section="how-the-record-reads-a-date">
-        <section class="surface">
-          <h2 class="lbl">How the record reads a date</h2>
-          <dl class="gloss">
-            <dt id="def-earliest-surviving">Earliest surviving</dt>
-            <dd>The earliest start date still given for a callsign, which may not be its first. On the timeline and on-this-day pages, that means in any Ofcom file we hold. In a report, it can mean in one file, or in the files up to a given date. Rows drop out of Ofcom’s lists, or are replaced when a callsign is re-issued, so an earlier start may have been there once and left no trace, and a later list can go back less far than an earlier one. Most start dates stay the same from one file to the next. Of those that change, far more move later than earlier. The date shows how far back those files go for the callsign, not that nothing came before it.</dd>
-            <dt id="def-pre1977">Pre-1977 start date</dt>
-            <dd>An original start date before 1977, as recorded in the register. The OARC community wiki reports that the register’s original-start field is not reliable before 1977, citing an administrative glitch by the regulator of the time. That is a community source, not yet confirmed by one from Ofcom. The date is shown exactly as held, with this limit beside it. Where such a date is called “attested-unreliable” on this site or in its reports, this is what is meant.</dd>
-            <dt id="def-mass-update-episode">Mass-update episode</dt>
-            <dd>A period in which tens of thousands of records carry the same date stamp. A stamp from one largely records the episode itself – for records from before 2016, the move into the current system – rather than something that happened to that record, so we read it as record-keeping and never as a licensing event.</dd>
-            <dt id="def-clock-convention">Clock convention</dt>
-            <dd>Whether an export writes the dates we read as events in UTC or in UK local time. The two are an hour apart in British Summer Time, so one moment near midnight can carry two different dates. Ofcom states no timezone in any export, so each label is derived: records that two exports share, at least one giving the time of day, are compared near midnight in summer, and a label may rest on a chain of such comparisons. That only these two conventions are possible is an assumption. A label belongs to one export, not to the system behind it, and assumes both exports state the same moment; dates before 1996 are set aside, winter dates cannot tell the two apart, and an export no comparison decides is left unclassified.</dd>
-          </dl>
-        </section>
-      </section>
-
-      <section data-section="how-a-value-is-produced">
-        <section class="surface">
-          <h2 class="lbl">How a value is produced</h2>
-          <dl class="gloss">
-            <dt id="def-claim-ledger">Claim ledger</dt>
-            <dd>We read the data publications held here into one ledger of claims: one for each value a row carries, kept exactly as published, with the source it came from and its place in that source. Readings are made from the claims, never by changing them, and a claim the ledger derives names the rule that produced it. Not everything held is in the ledger: some letters and sheets are kept only as files.</dd>
-            <dt id="def-derived">Derived</dt>
-            <dd>A value we worked out from the Ofcom files we hold, not copied from any one of them.</dd>
-            <dt id="def-inferred">Inferred</dt>
-            <dd>Our reading of the values held here, hedged where it is not certain – not something any publication states.</dd>
-            <dt id="def-context">Context</dt>
-            <dd>Background from reference data, shown to place a record in its wider setting – not a claim about the record itself.</dd>
-          </dl>
-        </section>
-      </section>
-
-      <section data-section="the-parts-of-a-callsign">
-        <section class="surface">
-          <h2 class="lbl">The parts of a callsign</h2>
-          <dl class="gloss">
-            <dt id="def-prefix">Prefix</dt>
-            <dd>The opening character or characters of a callsign, showing the country that issued it. UK amateur callsigns begin G, M, or 2, allocated by the ITU.</dd>
-            <dt id="def-rsl">Regional Secondary Locator</dt>
-            <dd>A letter inserted after the first character of a callsign to show which UK nation or Crown Dependency the station is in – for example W for Wales. Often abbreviated RSL. Club stations may instead use a letter from a club-only set (the GX/MX forms), and Ofcom may notify a temporary RSL to mark a national occasion.</dd>
-            <dt id="def-suffix">Suffix</dt>
-            <dd>The ending letters of a callsign – for example the TEE in M7TEE. Normally three letters, though some heritage callsigns carry only two, and a single letter belongs to a special contest callsign granted by Ofcom and administered by the RSGB. This is the sense of “suffix” used across the record, distinct from the optional post-slash operating suffix.</dd>
-            <dt id="def-operating-suffix">Operating suffix</dt>
-            <dd>An optional addition after a forward slash, such as /P for portable – what Ofcom’s licence conditions call a “suffix”. The record names it the operating suffix to keep it distinct from a callsign’s ending-letter suffix.</dd>
-            <dt id="def-visitor-prefix">Visitor prefix</dt>
-            <dd>The form a visiting operator uses in the UK: a UK prefix and Regional Secondary Locator before a slash, then their home callsign – for example MW/ before a non-UK callsign. The record keeps these reciprocal forms distinct from core callsigns.</dd>
-          </dl>
-        </section>
-      </section>
-    </div>
+<!-- v1-glossary-static -->
+<p class="note">The definitions are added when the site is built.</p>
+<!-- /v1-glossary-static -->
 
     <p class="note muted">A term is added when a page here needs it, or when one of the project’s reports links to it. The register’s status values and the kinds of file are not here yet.</p>
   </div>

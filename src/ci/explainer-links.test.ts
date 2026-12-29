@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { glossaryPage } from './build-v1-glossary.ts';
 import { EXPLAINER_ANCHORS, explained } from './explainer-links.ts';
 import { assertNonEmpty } from '../testing/non-vacuity.ts';
 
@@ -19,7 +20,7 @@ const reports = () => assertNonEmpty(
     .map((f) => ({ file: f, text: fs.readFileSync(path.join('reports', f), 'utf8') })),
   'committed reports',
 );
-const glossary = () => fs.readFileSync('site/v1/glossary.html', 'utf8');
+const glossary = () => glossaryPage(fs.readFileSync('site/v1/glossary.html', 'utf8'), 'the glossary page');
 
 describe('reports explain the concepts they lean on', { tags: ['unit'] }, () => {
   it('ExplainerLink_ForEveryConcept_LandsOnATermTheGlossaryPageShips', () => {

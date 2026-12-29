@@ -6,6 +6,7 @@ import { caveatTermCue, explainer } from './history-common.js';
 import { glossaryAnchorId } from './glossary.js';
 import { V1_COPY, CAVEAT_GLOSSARY_TERMS } from './copy.js';
 import { CAVEAT_GLOSSES } from '../../src/ci/state-at-t.ts';
+import { glossaryPage } from '../../src/ci/build-v1-glossary.ts';
 import { historyCaveatLegend } from '../../src/ci/build-v1-history.ts';
 import { internalReferencesIn } from '../../src/testing/reader-copy-references.ts';
 import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
@@ -101,7 +102,7 @@ describe('history caveat explainers route readers to a definition', { tags: ['ui
   it('EveryOfferedDefinition_OnTheServedGlossaryPage_ResolvesToARealAnchor', () => {
     // The link-out has to land somewhere: follow each offered anchor into the
     // glossary page as it is served, rather than trusting the anchor scheme.
-    const glossary = new DOMParser().parseFromString(fs.readFileSync('site/v1/glossary.html', 'utf8'), 'text/html');
+    const glossary = new DOMParser().parseFromString(glossaryPage(fs.readFileSync('site/v1/glossary.html', 'utf8'), 'the glossary page'), 'text/html');
     const mapped = assertNonEmpty(Object.values(CAVEAT_GLOSSARY_TERMS), 'glossary terms offered by a caveat');
     for (const key of mapped) {
       const anchor = glossaryAnchorId(key);
