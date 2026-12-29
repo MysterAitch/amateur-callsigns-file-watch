@@ -308,7 +308,9 @@ petite-vue / Alpine), never a full SPA framework.
   (`src/ci/build-v1-glossary.ts`), so its StaticBaseline tests are gone too,
   and so are the header and footer of every page (`src/ci/build-v1-shell.ts`)
   and all that the home page says (`src/ci/build-v1-home-static.ts`), which no
-  script draws again. A guard
+  script draws again. The Anatomy page's diagram is written at deploy too
+  (`src/ci/build-v1-anatomy.ts`), so the test that a committed copy matched the
+  renderer has gone with the copy. A guard
   disappearing *before* its surface migrates would be the duplicate-plus-guard
   failure this ADR exists to end, minus the guard.
 - **The test surface shifts rather than shrinks.** Retiring the parity tests is

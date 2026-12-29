@@ -205,7 +205,7 @@ export const V1_COPY = {
 
   home: {
     title: 'Every UK amateur radio callsign Ofcom has published',
-    lede: 'Ofcom’s lists since 2013, kept as they were published. Look up a callsign, or take the files.',
+    lede: 'Ofcom’s lists since {first}, kept as they were published. Look up a callsign, or take the files.',
     lookupLabel: 'Look up a callsign',
     placeholder: 'e.g. M7TEE',
     lookupButton: 'Look up',

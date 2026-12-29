@@ -23,6 +23,12 @@
 
 import { passesSchemeAllowlist } from '../ci/render/html.ts';
 
+// Not the escaper in ../ci/render/html.ts, which also writes the apostrophe as a
+// reference. The passes below read the escaped text: they undo the four
+// references this writes, and end a bare address at any but the ampersand's,
+// so with a fifth an address holding an apostrophe would no longer be a link.
+// Nothing here writes an attribute in single quotes, which is where an
+// apostrophe left alone would matter.
 function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }

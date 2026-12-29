@@ -29,6 +29,11 @@ describe('Markdown renderer', { tags: ['unit'] }, () => {
     expect(html).toContain('<p>After.</p>');
   });
 
+  it('RenderMarkdown_BareAddressHoldingAnApostrophe_IsALinkToTheWholeOfIt', () => {
+    expect(renderMarkdown("See https://example.test/o'brien for it."))
+      .toBe(`<p>See <a href="https://example.test/o'brien">https://example.test/o'brien</a> for it.</p>`);
+  });
+
   it('RenderMarkdown_PipeTable_RendersHeaderAndRows', () => {
     const html = renderMarkdown('| period | count |\n|---|---:|\n| 2003–2004 | 29,190 |\n| 2004–2005 | 167,561 |');
     expect(html).toContain('<th>period</th>');

@@ -214,14 +214,14 @@ export function callsignPillRaw(el, raw) {
  */
 
 /**
- * Minimal HTML escaping for text and double-quoted attribute contexts -
- * byte-identical to the build-side src/ci/render/html.ts helper, restated
- * here so this module stays dependency-free in the browser.
+ * HTML escaping for text and attributes. The build has the same function
+ * (src/ci/render/html.ts), and a test holds the two to the same answers; it is
+ * restated here so this module stays dependency-free in the browser.
  * @param {string} text
  * @returns {string}
  */
 export function escapeHtml(text) {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;');
 }
 
 // Layout constants (SVG user units). The geometry below is derived from these

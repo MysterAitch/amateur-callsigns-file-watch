@@ -14,11 +14,8 @@
  * also describes, which come from the copy both pages share. The part names,
  * colours, citations and other meanings are carried from the shared source.
  *
- * This is a BUILD-side module (never shipped to the v1 root): it generates the
- * figure string that is embedded, once, into site/v1/anatomy.html, and a drift
- * guard (v1-anatomy.test.ts) asserts the committed page still contains this
- * generator's exact output — so the page and the canonical renderer cannot
- * silently diverge.
+ * This is a BUILD-side module (never shipped to the v1 root). The deploy writes
+ * what it draws into the page (src/ci/build-v1-anatomy.ts).
  */
 
 import { anatomyFigureHtml } from '../../../site/callsign-pill.js';
@@ -40,8 +37,7 @@ const V1_GLOSSARY_ANCHOR: Record<string, string> = {
 /**
  * The complete v1 anatomy <figure> as a single-line HTML string: the accessible
  * SVG diagram plus the always-visible key table, with glossary deep-links
- * resolved to the v1 glossary's stable anchors. Deterministic and pure — two
- * calls are byte-identical — so the drift guard can pin the committed page to it.
+ * resolved to the v1 glossary's stable anchors. Deterministic and pure.
  */
 export function v1CallsignAnatomyFigure(): string {
   return anatomyFigureHtml({

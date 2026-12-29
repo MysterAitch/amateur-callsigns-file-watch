@@ -71,11 +71,9 @@ export const STAMPED_HOME_SECTIONS: readonly string[] = HOME_SECTION_ORDER;
  *   - no register snapshot named: there is no newest list to state;
  *   - the register's date cannot be put in words to the day or the month: the
  *     page would state it as written, whatever it was;
- *   - files not counted by route: there is no table to draw.
- * One refusal was retired with the sections it guarded (a held run with no
- * years): the page no longer states a span of its own, and a gate left asking
- * a question its page does not is a build that fails for nothing a reader
- * would see.
+ *   - files not counted by route: there is no table to draw;
+ *   - no first year: the page says "since" that year, and would fall back to
+ *     the one written in home-sections.js.
  */
 export function staticHomeModel(holdings: HomeHoldings, where: string): HomeModel {
   if (holdings.latestRegister === null || holdings.latestRegister === undefined) {
@@ -84,6 +82,9 @@ export function staticHomeModel(holdings: HomeHoldings, where: string): HomeMode
   const registerDate = holdings.latestRegister.vintage;
   if (humaniseIsoDate(registerDate) === null && humaniseIsoMonth(registerDate) === null) {
     throw new Error(`build-v1-home-static: ${where} dates its newest register "${registerDate}", which the page cannot put in words - refusing to stamp it as written`);
+  }
+  if (holdings.heldStartYear === null) {
+    throw new Error(`build-v1-home-static: ${where} gives no year for the earliest file held, which the page says its lists run from - refusing to stamp the year in the source instead`);
   }
   const model = enhanceHomeModel(defaultHomeModel(), holdings);
   if (model.files.lanes === null) {
