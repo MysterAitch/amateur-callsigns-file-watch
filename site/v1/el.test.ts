@@ -186,7 +186,7 @@ describe('v1 el() foundation — a child built elsewhere is held to the same rul
 
   it('El_RefusedChild_LeavesNothingHalfBuilt', () => {
     const before = document.createElement('b');
-    expect(() => el('div', null, before, document.createElement('script'))).toThrow(/<script>/);
+    expect(() => el('div', null, before, document.createElement('script'))).toThrow('<script>');
     expect(before.parentNode).toBeNull();
   });
 
