@@ -306,9 +306,9 @@ petite-vue / Alpine), never a full SPA framework.
   twin is gone: the build imports `site/v1/copy.js`, which nothing had to
   migrate for. The glossary page's definitions are written at deploy
   (`src/ci/build-v1-glossary.ts`), so its StaticBaseline tests are gone too,
-  and so are the header and footer of every page (`src/ci/build-v1-shell.ts`),
-  which no script draws again.
-  Those for the home page's look-up section are still live. A guard
+  and so are the header and footer of every page (`src/ci/build-v1-shell.ts`)
+  and all that the home page says (`src/ci/build-v1-home-static.ts`), which no
+  script draws again. A guard
   disappearing *before* its surface migrates would be the duplicate-plus-guard
   failure this ADR exists to end, minus the guard.
 - **The test surface shifts rather than shrinks.** Retiring the parity tests is

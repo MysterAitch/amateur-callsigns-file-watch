@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from 'vitest';
-import * as fs from 'node:fs';
 import { enhanceTermLinks, markScrollingTables } from './anatomy-page.js';
 import { glossaryAnchorId } from './glossary.js';
 import { V1_COPY } from './copy.js';
-import { shellPage } from '../../src/ci/build-v1-shell.ts';
+import { servedV1Page } from '../../src/testing/served-v1-page.ts';
 
 // The v1 anatomy / structure-reference page (issue #931). These exercise the
 // static no-JS baseline (the coined terms link to real glossary anchors, the
@@ -16,7 +15,7 @@ import { shellPage } from '../../src/ci/build-v1-shell.ts';
 type GlossaryKey = keyof typeof V1_COPY.glossary;
 
 const norm = (s: string | null | undefined): string => (s ?? '').replace(/\s+/g, ' ').trim();
-const ANATOMY_HTML = shellPage(fs.readFileSync('site/v1/anatomy.html', 'utf8'), { date: '16 March 2027', count: 4323 }, 'anatomy.html');
+const ANATOMY_HTML = servedV1Page('anatomy.html');
 
 function parse(): Document {
   return new DOMParser().parseFromString(ANATOMY_HTML, 'text/html');

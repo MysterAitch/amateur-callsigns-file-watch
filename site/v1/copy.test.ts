@@ -92,10 +92,6 @@ describe('v1 copy — claims bar', { tags: ['unit'] }, () => {
     // the files page's link to that page is held to the same promise.
     expect(V1_COPY.home.cards.rawData.say.toLowerCase()).not.toContain('download');
     expect(V1_COPY.filesPage.howToGet.toLowerCase()).not.toContain('download');
-    // The front page as served must word its link to the files as the registry
-    // does. This suite runs without a DOM, so the served link is read by pattern.
-    const served = /class="files-all"><a href="files\.html">([^<]*)<\/a>/.exec(fs.readFileSync('site/v1/index.html', 'utf8'));
-    expect(served?.[1]).toMatch(new RegExp(`^${V1_COPY.home.filesAll.replace('{count}', '[0-9,]+')}$`));
   });
 
   it('GlossaryRegistry_RslAndSuffix_AcknowledgeTheirVariants', () => {

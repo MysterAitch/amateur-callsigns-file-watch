@@ -12,7 +12,6 @@ import {
   spanDialGeometry,
   enhanceHomeModel,
   parseHoldings,
-  MANIFEST_DERIVED_SECTIONS,
   fractionalYearOf,
   milestoneRotationStart,
   humaniseIsoDate,
@@ -39,7 +38,7 @@ import { datedFactChipParts } from './chip.js';
 import { preserveLookupInput } from './callsign-page.js';
 import { provenanceChip, inlineTerm, termCue, wireTermPopovers } from './glossary.js';
 import { EVENT_TIME_GLOSS, ASSERTION_TIME_GLOSS, V1_COPY } from './copy.js';
-import { shellPage } from '../../src/ci/build-v1-shell.ts';
+import { servedV1Page } from '../../src/testing/served-v1-page.ts';
 import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
 import { expectPinnedMarkup } from '../../src/testing/pinned-markup.ts';
 // The shared pure data functions, reused by injection (the exact functions the
@@ -375,21 +374,6 @@ describe('v1 home sections', { tags: ['ui'] }, () => {
   });
 });
 
-// The committed index.html is hand-written outside its stamp markers, so the
-// lookup every reader receives is a second copy of what home-sections.js
-// builds. This reads both down to what a reader meets - the words in order,
-// and each form control and link with the attributes that make it work - so an
-// edit to one without the other shows here.
-function whatAReaderMeets(section: Element | null) {
-  if (section === null) throw new Error('section not found');
-  const norm = (s: string | null | undefined): string => (s ?? '').replace(/\s+/g, ' ').trim();
-  const attrs = (e: Element): string => [...e.attributes].map(a => `${a.name}=${a.value}`).sort().join(' ');
-  return {
-    words: [...section.querySelectorAll('h1, h2, p, label, button, th, td')].map(e => `${e.tagName} ${norm(e.textContent)}`),
-    controls: [...section.querySelectorAll('form, input, button, label, a')].map(e => `${e.tagName} ${attrs(e)}`),
-  };
-}
-
 // The front page is two things side by side: the lookup, and what files are
 // held. The fixture's known answers: four dated files in all - three of Ofcom's
 // published lists (2017, 2021, 2026) and one released on request (2013) - and
@@ -609,23 +593,6 @@ describe('v1 home - the markup of the whole page', { tags: ['ui'] }, () => {
     renderRetiredHomeSections(root, enhanceHomeModel(defaultHomeModel(), holdingsFixture()));
     expect(root.querySelectorAll('.spandial.enhanced')).toHaveLength(1);
     expectPinnedMarkup('home-retired-sections', root.innerHTML);
-  });
-});
-
-describe('v1 home static/JS parity', { tags: ['unit'] }, () => {
-  it.each(['lookup-hero', 'files'])('StaticBaseline_The_%s_Section_SaysAndOffersWhatTheScriptRenders', (id) => {
-    const jsRoot = document.createElement('div');
-    renderHomeSections(jsRoot, defaultHomeModel());
-    const staticDoc = new DOMParser().parseFromString(fs.readFileSync('site/v1/index.html', 'utf8'), 'text/html');
-    const of = (scope: ParentNode): Element | null => scope.querySelector(`section[data-section="${id}"]`);
-    expect(whatAReaderMeets(of(staticDoc)).words.length).toBeGreaterThan(1);
-    expect(whatAReaderMeets(of(staticDoc))).toEqual(whatAReaderMeets(of(jsRoot)));
-  });
-
-  it('StaticBaseline_AsCommitted_CarriesNoSectionTheScriptWouldNotRender', () => {
-    const staticDoc = new DOMParser().parseFromString(fs.readFileSync('site/v1/index.html', 'utf8'), 'text/html');
-    expect([...staticDoc.querySelectorAll('#sections > section[data-section]')].map(s => s.getAttribute('data-section')))
-      .toEqual([...HOME_SECTION_ORDER]);
   });
 });
 
@@ -930,11 +897,6 @@ describe('v1 home holdings manifest validation (untrusted input)', { tags: ['uni
     expect(files).toContain('all 4 files');
     expect(files).toContain('with 4,323 callsigns');
     expect(files).not.toContain(`all ${defaultCount} files`);
-  });
-
-  it('ManifestDerivedSections_AreAllRegistered_SoTheDeployCannotSkipOneSilently', () => {
-    for (const id of MANIFEST_DERIVED_SECTIONS) expect(HOME_SECTION_REGISTRY[id], id).toBeDefined();
-    expect(MANIFEST_DERIVED_SECTIONS.length).toBeGreaterThan(0);
   });
 
   it('ParseHoldings_ManifestWithTheNewestRegister_CarriesItThrough', () => {
@@ -2470,8 +2432,7 @@ describe('v1 odd-count grids (issue #921, C1)', { tags: ['ui'] }, () => {
     // cards). Instead the card set is derived from the page's own nav: every
     // journey link's href must have a matching route card, and vice versa, so
     // the next journey added to the nav fails this test until its card exists.
-    const served = shellPage(fs.readFileSync('site/v1/404.html', 'utf8'), { date: '16 March 2027', count: 4323 }, '404.html');
-    const doc = new DOMParser().parseFromString(served, 'text/html');
+    const doc = new DOMParser().parseFromString(servedV1Page('404.html'), 'text/html');
     // The lookup is in the header as a form, not a link, so its page counts
     // through the form's target.
     const navHrefs = [

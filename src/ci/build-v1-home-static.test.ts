@@ -151,12 +151,11 @@ describe('build-v1-home-static - the home page served with no script', { tags: [
     const dir = scaffold(holdingsJson(MARCH_2027));
     buildV1HomeStatic(dir);
     const doc = served(dir);
-    for (const id of STAMPED_HOME_SECTIONS) {
-      const section = doc.querySelector(`section[data-section="${id}"]`);
-      expect(section, id).not.toBeNull();
-      const text = norm(section?.textContent);
-      for (const stale of HAND_WRITTEN_DEFAULTS) expect(text, `${id} still says ${stale}`).not.toContain(stale);
-    }
+    // The look-up states one year, "since 2013", which is wording in copy.js and
+    // comes from no manifest.
+    const text = norm(doc.querySelector(FILES)?.textContent);
+    expect(text).toContain('16 March 2027');
+    for (const stale of HAND_WRITTEN_DEFAULTS) expect(text, `the files section still says ${stale}`).not.toContain(stale);
   });
 
   it('HomePage_WhenStamped_IsTheLookupAndTheFilesAndKeepsItsForm', () => {
@@ -267,9 +266,10 @@ describe('build-v1-home-static - refusing to ship a lesser baseline', { tags: ['
     expect(() => buildV1HomeStatic(scaffold(holdingsJson(badDate)))).toThrow(/2027-13-16/);
   });
 
-  it('BuildV1HomeStatic_WhenThePageHasLostItsMarkers_FailsTheBuild', () => {
-    const page = committedPage().split(HOME_REGION_START('files')).join('');
-    expect(() => buildV1HomeStatic(scaffold(holdingsJson(MARCH_2027), page))).toThrow(/"files"|closes no region/);
+  it.each(['lookup-hero', 'files'])('BuildV1HomeStatic_WhenThePageHasLostItsPlaceFor_%s_FailsTheBuild', (id) => {
+    const page = committedPage().split(HOME_REGION_START(id)).join('');
+    expect(page).not.toBe(committedPage());
+    expect(() => buildV1HomeStatic(scaffold(holdingsJson(MARCH_2027), page))).toThrow(`"${id}"`);
   });
 
   it('BuildV1HomeStatic_WhenThePageCarriesARegionTwice_FailsTheBuild', () => {
@@ -279,7 +279,7 @@ describe('build-v1-home-static - refusing to ship a lesser baseline', { tags: ['
 
   it('BuildV1HomeStatic_WhenARegionLostItsClosingMarker_FailsNamingThatRegion', () => {
     const html = committedPage();
-    const at = html.indexOf(HOME_REGION_END);
+    const at = html.indexOf(HOME_REGION_END, html.indexOf(HOME_REGION_START('files')));
     const page = html.slice(0, at) + html.slice(at + HOME_REGION_END.length);
     expect(() => buildV1HomeStatic(scaffold(holdingsJson(MARCH_2027), page))).toThrow(/"files" region has no closing marker/);
   });
@@ -314,15 +314,12 @@ describe('build-v1-home-static - the committed page', { tags: ['unit'] }, () => 
     expect(html.split(HOME_REGION_END).length - 1).toBe(STAMPED_HOME_SECTIONS.length);
   });
 
-  it('CommittedHomePage_StampedRegions_AreTheRenderOfTheScriptDefaults', () => {
-    // The committed regions are what the stamp writes from the script's own
-    // defaults, so a page viewed straight from the repository says the same as
-    // the script before its manifest arrives, and an edit to either shows here.
-    const committed = new JSDOM(committedPage()).window.document;
-    for (const id of STAMPED_HOME_SECTIONS) {
-      const expected = new JSDOM(`<!DOCTYPE html><body>${homeSectionHtml(defaultHomeModel(), id)}</body>`).window.document.body.firstElementChild;
-      const actual = committed.querySelector(`section[data-section="${id}"]`);
-      expect(actual?.outerHTML, id).toBe(expected?.outerHTML);
-    }
+  it('CommittedHomePage_BeforeTheStamp_SaysNothingOfItsOwn', () => {
+    // Words written here by hand would be a second copy of what the stamp
+    // writes, and the one that falls behind.
+    const main = new JSDOM(committedPage()).window.document.querySelector('main');
+    expect(main).not.toBeNull();
+    expect(norm(main?.textContent)).toBe('');
+    expect(main?.querySelectorAll('section, form, input, a')).toHaveLength(0);
   });
 });

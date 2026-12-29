@@ -8,7 +8,7 @@ import { renderHomeSections, defaultHomeModel } from './home-sections.js';
 import { renderStatic as renderTimelineStatic } from './timeline-sections.js';
 import { renderBreadcrumb } from './shell.js';
 import { lookupBreadcrumb } from './callsign-page.js';
-import { shellPage } from '../../src/ci/build-v1-shell.ts';
+import { servedV1Page } from '../../src/testing/served-v1-page.ts';
 
 // The shared shell's structure, held on every page the v1 surface serves at
 // the site root (the deploy copies site/v1/*.html there, so that glob IS the
@@ -23,9 +23,8 @@ import { shellPage } from '../../src/ci/build-v1-shell.ts';
 const V1 = path.join('site', 'v1');
 const PAGES = fs.readdirSync(V1).filter((f) => f.endsWith('.html')).sort();
 const committed = (file: string): string => fs.readFileSync(path.join(V1, file), 'utf8');
-// A page is read as it is served: with the header and footer the deploy writes.
-const read = (file: string): string =>
-  file.endsWith('.html') ? shellPage(committed(file), { date: '16 March 2027', count: 4323 }, file) : committed(file);
+// A page is read with what the deploy writes into it.
+const read = (file: string): string => (file.endsWith('.html') ? servedV1Page(file) : committed(file));
 const parse = (html: string): Document => new DOMParser().parseFromString(html, 'text/html');
 
 // The not-found page is served at whatever path was missed, so it carries a
