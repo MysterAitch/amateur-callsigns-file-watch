@@ -158,6 +158,11 @@ Imperial War Museum and the Abbey Mills pumping station as its own examples)
 — corroborating the "standing institution" half of the conjecture directly,
 not just the paperwork half.
 
+This five-year term is not the five-yearly check that applies to every
+amateur licence. Under sections 3.2 and 3.2.1 of the same guidance, each
+licensee must confirm their details to Ofcom every five years. That is a
+check on a lifetime licence, not a new application.
+
 Reading all three cohorts through this confirmed mechanism, they reconcile
 without contradiction: `Allocated` + blank (cohort 1) is a station whose
 current term simply is not surfaced in this field; `Reserved` + future date
