@@ -42,6 +42,22 @@ describe('report-fold — SQL fragment builders', { tags: ['unit'] }, () => {
     expect(sqlPathLiteral("a\\b'c''d")).toBe("'a/b''c''''d'");
   });
 
+  // DuckDB reads these as patterns, so sheet-[1].csv is a request for the file
+  // sheet-1.csv beside it: a wrong answer, and nothing to show for it.
+  it.each(['sheet-[1].csv', 'sheet-*.csv', 'sheet-?.csv'])('SqlPathLiteral_WhenANameIsAlsoAPattern_IsRefusedByName: %s', (name) => {
+    expect(() => sqlPathLiteral(`archive/foi/x/normalised--${name}`)).toThrow(`archive/foi/x/normalised--${name}`);
+    expect(() => csvFileList(['archive/foi/x/normalised--sheet-1.csv', `archive/foi/x/normalised--${name}`])).toThrow(/wildcard/);
+  });
+
+  it('SqlPathLiteral_WhenANameHoldsOtherPunctuation_IsTakenAsItIs', () => {
+    expect(sqlPathLiteral('a/b (1) {2} ~3 ]4.csv')).toBe("'a/b (1) {2} ~3 ]4.csv'");
+  });
+
+  it('ClaimsRelation_WhenTheLedgerDirectoryIsAlsoAPattern_IsRefusedByName', () => {
+    // The relation adds a pattern of its own, *.jsonl, and only that one.
+    expect(() => claimsRelation({ kind: 'ledger', dir: 'out/run-[1]' })).toThrow('out/run-[1]');
+  });
+
   // A disclosure's dataVintage is free text in its meta.json.
   it('SqlStringLiteral_WhenAMetadataValueHoldsAQuote_KeepsItInsideTheLiteralAndLeavesBackslashesAlone', () => {
     expect(sqlStringLiteral("2024'), (9, 'x\\y")).toBe("'2024''), (9, ''x\\y'");
@@ -173,6 +189,26 @@ describe.skipIf(!duckDbAvailable())('report-fold — DuckDB query runner', { tag
       `SET threads TO 1; SELECT ${cleanedKeyExpr('c')} AS ck, 1 AS n FROM (VALUES ('2e1hon'), ('G6 FMU')) t(c) ORDER BY ck`,
     );
     expect(rows).toEqual([{ ck: '2E1HON', n: 1 }, { ck: 'G6FMU', n: 1 }]);
+  });
+
+  // Why sqlPathLiteral refuses a wildcard. The file asked for holds two
+  // callsigns and the one beside it holds one, so an answer of 1 came from the
+  // wrong file. If this ever answers 2, the refusal is no longer needed.
+  it('DuckDb_WhenANameIsAlsoAPattern_AnswersFromTheFileBesideIt', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fold-pattern-name-'));
+    try {
+      const asked = path.join(dir, 'sheet-[1].csv');
+      fs.writeFileSync(asked, 'callsign\nG1AAA\nG1AAB\n');
+      fs.writeFileSync(path.join(dir, 'sheet-1.csv'), 'callsign\nG9ZZZ\n');
+
+      const rows = foldQuery<{ n: number }>(
+        `SELECT count(*) AS n FROM read_csv(${sqlStringLiteral(asked.replace(/\\/g, '/'))}, header=true, all_varchar=true)`,
+      );
+
+      expect(rows).toEqual([{ n: 1 }]);
+    } finally {
+      fs.rmSync(dir, { recursive: true });
+    }
   });
 
   // The file name is written to end the string literal early and carry a

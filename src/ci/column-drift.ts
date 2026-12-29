@@ -44,7 +44,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { foldQuery } from '../v2/report-fold.ts';
+import { foldQuery, sqlPathLiteral } from '../v2/report-fold.ts';
 import { listArchiveKeys } from '../shared/archive.ts';
 import { derivedEntryFile, derivedEntryFileExists } from '../shared/derived-entries.ts';
 import { CANONICAL_COLUMNS } from '../sources/ofcom-amateur/normalise.ts';
@@ -197,10 +197,6 @@ export function openDataVintageCsvs(): VintageCsv[] {
     .map(key => ({ vintage: key, file: derivedEntryFile(key, 'normalised.csv') }));
 }
 
-function sqlPath(file: string): string {
-  return path.resolve(process.cwd(), file).replace(/\\/g, '/').replace(/'/g, "''");
-}
-
 // The fold SQL for ONE vintage: read the normalised.csv once into a temp
 // table, melt the canonical columns into (col, value) rows, and aggregate each
 // column's fingerprint — the counts, the length distribution, the char-class
@@ -214,7 +210,7 @@ function vintageFingerprintSql(file: string, depth: number): string {
   const classCols = CHAR_CLASSES
     .map(cls => `count(*) FILTER (WHERE tv <> '' AND regexp_matches(v, '${CHAR_CLASS_REGEX[cls]}')) AS cls_${cls}`)
     .join(',\n    ');
-  return `CREATE TEMP TABLE src AS SELECT * FROM read_csv('${sqlPath(file)}', header=true, all_varchar=true);
+  return `CREATE TEMP TABLE src AS SELECT * FROM read_csv(${sqlPathLiteral(path.resolve(process.cwd(), file))}, header=true, all_varchar=true);
 WITH melted AS (
   ${melt}
 ),

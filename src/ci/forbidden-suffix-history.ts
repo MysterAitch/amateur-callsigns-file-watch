@@ -85,6 +85,8 @@ import {
   foldQuery,
   claimsRelation,
   deployClaimsSource,
+  sqlPathLiteral,
+  sqlStringLiteral,
   type ClaimsSource,
 } from '../v2/report-fold.ts';
 import { emitClaims, LISTED_PREDICATE, type Claim } from '../v2/claim.ts';
@@ -356,10 +358,9 @@ interface ForbiddenFoldRow {
 // file JSONL branches (the ledger path) or a sourceFile→index tag over the shared
 // Parquet — so the reduction below is identical whichever source fed it.
 function foldSqlOver(claimsCte: string, lastModifiedPredicates: readonly string[]): string {
-  const literal = (value: string): string => `'${value.replace(/'/g, "''")}'`;
   // A never-matching filter when no enumerated disclosure declares a dated
   // column, so the CTE stays valid SQL and every join yields NULL.
-  const inList = lastModifiedPredicates.length === 0 ? "''" : lastModifiedPredicates.map(literal).join(', ');
+  const inList = lastModifiedPredicates.length === 0 ? "''" : lastModifiedPredicates.map(sqlStringLiteral).join(', ');
   return `WITH claims AS NOT MATERIALIZED (
 ${claimsCte}
 ),
@@ -383,9 +384,8 @@ function lastModifiedPredicatesOf(sources: readonly ForbiddenLedgerSource[]): st
 // query folds every disclosure at once. Each forbidden source writes exactly one
 // JSONL file, so a file IS a disclosure.
 function readBranch(file: string, didx: number): string {
-  const escaped = file.replace(/\\/g, '/').replace(/'/g, "''");
   return `SELECT ${didx} AS didx, ordinal, layer, predicate, rawSubject, object `
-    + `FROM read_json('${escaped}', format='newline_delimited', columns=${LEDGER_COLUMNS})`;
+    + `FROM read_json(${sqlPathLiteral(file)}, format='newline_delimited', columns=${LEDGER_COLUMNS})`;
 }
 
 // The ledger-directory `claims` CTE: one UNION ALL read branch per source's JSONL
@@ -401,9 +401,8 @@ function ledgerClaimsCte(files: readonly string[]): string {
 // exactly, so the reduction — and thus the folded report — is byte-identical to
 // the ledger path.
 function parquetClaimsCte(source: ClaimsSource, sourceFiles: readonly string[]): string {
-  const literal = (value: string): string => `'${value.replace(/'/g, "''")}'`;
-  const cases = sourceFiles.map((sf, index) => `WHEN ${literal(sf)} THEN ${index}`).join(' ');
-  const inList = sourceFiles.map(literal).join(', ');
+  const cases = sourceFiles.map((sf, index) => `WHEN ${sqlStringLiteral(sf)} THEN ${index}`).join(' ');
+  const inList = sourceFiles.map(sqlStringLiteral).join(', ');
   return `SELECT CASE sourceFile ${cases} END AS didx, ordinal, layer, predicate, rawSubject, object
   FROM ${claimsRelation(source)}
   WHERE sourceFile IN (${inList})`;
