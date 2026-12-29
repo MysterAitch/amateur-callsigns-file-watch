@@ -14,6 +14,8 @@
 export const EVENT_TIME_GLOSS = 'Event time — when things happened, as the record states it.';
 export const ASSERTION_TIME_GLOSS = 'Assertion time — when each publication said so.';
 
+const OARC_WIKI = 'https://wiki.oarc.uk/uk-callsigns';
+
 // Ofcom's letters that the wording rests on. `named` is how a sentence that
 // cites one names it, and is the part of the sentence that becomes the link.
 export const OFCOM_LETTERS = {
@@ -931,7 +933,7 @@ export const V1_COPY = {
     // early finding that they only ever move later compared three open-data
     // publications, and the whole corpus holds moves both ways.
     earliestSurviving: { term: 'Earliest surviving', def: 'The earliest start date still given for a callsign, which may not be its first. On the timeline and on-this-day pages, that means in any Ofcom file we hold. In a report, it can mean in one file, or in the files up to a given date. Rows drop out of Ofcom’s lists, or are replaced when a callsign is re-issued, so an earlier start may have been there once and left no trace, and a later list can go back less far than an earlier one. Most start dates stay the same from one file to the next. Of those that change, far more move later than earlier. The date shows how far back those files go for the callsign, not that nothing came before it.' },
-    pre1977: { term: 'Pre-1977 start date', sources: [{ label: 'The OARC wiki’s page on UK callsigns', href: 'https://wiki.oarc.uk/uk-callsigns' }], def: 'An original start date before 1977, as recorded in the register. The OARC community wiki reports that the register’s original-start field is not reliable before 1977, citing an administrative glitch by the regulator of the time. That is a community source, not yet confirmed by one from Ofcom. The date is shown exactly as held, with this limit beside it. Where such a date is called “attested-unreliable” on this site or in its reports, this is what is meant.' },
+    pre1977: { term: 'Pre-1977 start date', sources: [{ label: 'The OARC wiki’s page on UK callsigns', href: OARC_WIKI }], def: 'An original start date before 1977, as recorded in the register. The OARC community wiki reports that the register’s original-start field is not reliable before 1977, citing an administrative glitch by the regulator of the time. That is a community source, not yet confirmed by one from Ofcom. The date is shown exactly as held, with this limit beside it. Where such a date is called “attested-unreliable” on this site or in its reports, this is what is meant.' },
     massUpdateEpisode: { term: 'Mass-update episode', def: 'A period in which tens of thousands of records carry the same date stamp. A stamp from one largely records the episode itself – for records from before 2016, the move into the current system – rather than something that happened to that record, so we read it as record-keeping and never as a licensing event.', more: 'We have found two, by looking for three weeks or less that hold most of a list’s dates of one kind. The first ran from 23 July to 12 August 2016. In Ofcom’s list of 8 April 2025, 133,659 of the 157,427 records with a creation date have one from then. The second ran from 11 to 30 October 2025. In its list of 11 November 2025, 104,221 of the 105,716 records with a date for when the licence version was last changed have one from then. An update spread over longer would not be found this way.' },
     // Three concepts the committed reports lean on, which link here (issue #965).
     // Each definition restates a source that carries the working: the claim ledger
@@ -1174,6 +1176,12 @@ export const CAVEAT_GLOSSARY_TERMS = {
   'pre-1977': 'pre1977',
   'mass-episode-window': 'massUpdateEpisode',
   'vintages-disagree': 'flag',
+};
+
+// The source a caveat's own sentence names, by the caveat's id.
+/** @type {Readonly<Record<string, { named: string, href: string } | undefined>>} */
+export const CAVEAT_SOURCES = {
+  'pre-1977': { named: 'OARC community wiki', href: OARC_WIKI },
 };
 
 // Every string value in the registry, flattened – the surface the claims-bar

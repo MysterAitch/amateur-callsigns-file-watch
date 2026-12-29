@@ -744,7 +744,7 @@ function makeChartData() {
     ],
     caveats: [
       { id: 'earliest-surviving', label: 'earliest surviving date, not “the true original”', gloss: 'The earliest start surviving in the asserting vintage.' },
-      { id: 'pre-1977', label: 'pre-1977 start dates are attested-unreliable', gloss: 'Dates before 1977 are unreliable.' },
+      { id: 'pre-1977', label: 'pre-1977 start dates are attested-unreliable', gloss: 'the OARC community wiki reports that dates before 1977 are unreliable.' },
     ],
     histograms,
     totals: Object.fromEntries(Object.keys(histograms).map((id) => [id, total(id as keyof typeof histograms)])),
@@ -1657,7 +1657,7 @@ describe('v1 timeline - choosing a year', { tags: ['ui'] }, () => {
     expect(href).toBe('#reading-this-timeline-pre-1977');
     const note = surface.querySelector('#reading-this-timeline-pre-1977');
     expect(note?.tagName).toBe('LI');
-    expect(norm(note?.textContent)).toContain('Dates before 1977 are unreliable.');
+    expect(norm(note?.textContent)).toContain('dates before 1977 are unreliable.');
   });
 
   it('NoteLink_WhenFollowed_OpensTheFoldItsNoteIsIn', () => {

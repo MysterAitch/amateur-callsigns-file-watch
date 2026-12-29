@@ -9,9 +9,9 @@
 // pages (file-ref.js): the two hold different things, not two copies of one.
 
 import { inlineTerm, termCue } from './glossary.js';
-import { V1_COPY, CAVEAT_GLOSSARY_TERMS } from './copy.js';
+import { V1_COPY, CAVEAT_GLOSSARY_TERMS, CAVEAT_SOURCES } from './copy.js';
 import { el } from './el.js';
-import { fill, link } from './page-parts.js';
+import { fill, link, withLink } from './page-parts.js';
 import { bracketedDate } from './publication-name.js';
 
 /**
@@ -159,7 +159,8 @@ export function explainer(explainerId, labelText, leadText, caveats, backgroundB
     const li = el('li');
     li.id = `${explainerId}-${c.id}`;
     li.appendChild(el('b', null, c.label));
-    li.append(` – ${c.gloss}`);
+    const source = CAVEAT_SOURCES[c.id];
+    li.append(' – ', ...(source === undefined ? [c.gloss] : withLink(c.gloss, source.named, source.href)));
     const cue = caveatTermCue(c.id);
     if (cue !== null) {
       li.append(' ');
