@@ -305,7 +305,9 @@ petite-vue / Alpine), never a full SPA framework.
   its surface migrates onto the component model. As of 2026-12-29 the wording
   twin is gone: the build imports `site/v1/copy.js`, which nothing had to
   migrate for. The glossary page's definitions are written at deploy
-  (`src/ci/build-v1-glossary.ts`), so its StaticBaseline tests are gone too.
+  (`src/ci/build-v1-glossary.ts`), so its StaticBaseline tests are gone too,
+  and so are the header and footer of every page (`src/ci/build-v1-shell.ts`),
+  which no script draws again.
   Those for the home page's look-up section are still live. A guard
   disappearing *before* its surface migrates would be the duplicate-plus-guard
   failure this ADR exists to end, minus the guard.

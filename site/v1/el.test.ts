@@ -79,7 +79,7 @@ describe('v1 el() foundation — fail-loud guards', { tags: ['ui'] }, () => {
   });
 
   it('El_UnknownAttributeName_ThrowsSoTheAllowlistGrowsDeliberately', () => {
-    for (const name of ['srcdoc', 'formaction', 'background', 'action']) {
+    for (const name of ['srcdoc', 'formaction', 'background', 'ping']) {
       expect(() => el('div', { [name]: 'x' }), name).toThrow(/allowlist/);
     }
   });
@@ -239,6 +239,16 @@ describe('v1 el() foundation — URL-valued attributes route through the scheme 
 
   it('El_CiteAttribute_IsUrlValuedAndGuardedToo', () => {
     expect(el('blockquote', { cite: 'javascript:alert(1)' }, 'q').getAttribute('cite')).toBe('#');
+  });
+
+  it('El_FormAction_IsUrlValuedAndGuardedTooAtBothLayers', () => {
+    // The look-up form in the header is written at deploy, so a form's address
+    // is serialised, and is held to the rule every other address is.
+    expect(el('form', { action: 'callsign.html' }).getAttribute('action')).toBe('callsign.html');
+    expect(el('form', { action: SCRIPT_SCHEME_URL }).getAttribute('action')).toBe('#');
+    const form = el('form', { action: 'callsign.html' });
+    form.setAttribute('action', SCRIPT_SCHEME_URL);
+    expect(() => serialise(form)).toThrow(/action whose scheme/);
   });
 });
 

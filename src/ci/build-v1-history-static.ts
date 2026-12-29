@@ -23,7 +23,7 @@
  * test builds twice and asserts byte-identity.
  *
  * Runs in the deploy pipeline AFTER build-v1-history.ts writes the manifests it
- * consumes, and OUTSIDE the golden-master closure — as the chip stamp does.
+ * consumes, and OUTSIDE the golden-master closure.
  *
  * Usage: node src/ci/build-v1-history-static.ts <site-root>
  *   reads    <site-root>/on-this-day.json, <site-root>/timeline.json

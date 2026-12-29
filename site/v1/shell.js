@@ -1,9 +1,9 @@
 // @ts-check
 // v1 SITE SHELL (issue #921): the three chrome renderers shared by every v1
 // page — the header (the site's name and the other pages in one row, then the
-// dated-fact chip), the breadcrumb, and the footer. No script draws the header
-// or footer in the browser: they are what each page's own copy is held to
-// (shell-structure.test.ts). Dependency-free of any third party;
+// dated-fact chip), the breadcrumb, and the footer. The deploy writes the header
+// and footer into every page (src/ci/build-v1-shell.ts), and no script draws
+// them in the browser. Dependency-free of any third party;
 // all wording comes from the copy registry (site/v1/copy.js), and the DOM is
 // built with the same el() idiom as the shared page modules.
 //
@@ -88,16 +88,14 @@ function renderBarLookup() {
 }
 
 // ---------------------------------------------------------------------------
-// renderSiteBar — the white full-width header bar. The dated-fact chip itself
-// is the shared component (site/v1/chip.js, ADR 0022): the same renderStatic
-// the build stamp serialises into the static baselines renders it here.
+// renderSiteBar — the white full-width header bar, which holds the dated-fact
+// chip (site/v1/chip.js).
 
 /**
- * Build the header bar. `currentJourney` is the id of the active journey (or ''
- * / unknown for pages outside the nav, e.g. the raw-data guide when it is not
- * the current journey). `facts` fills the dated-fact chip and defaults to the
- * single build-injected source (record-facts.js, issues #965/#966), so no page
- * re-authors the value; pass `null` to omit the chip entirely.
+ * Build the header bar. `currentJourney` is the id of the active journey, or
+ * any other word for a page that is not in the header. `facts` fills the
+ * dated-fact chip and defaults to the committed figures (record-facts.js);
+ * pass `null` to omit the chip entirely.
  * @param {string} currentJourney
  * @param {{ date: string, count: number | string } | null} [facts]
  * @returns {HTMLElement}

@@ -13,7 +13,7 @@
  * manifest (holdings.json), through the mount function in
  * site/v1/home-sections.js. The page has no script, so what this writes is what
  * every reader sees. It runs after build-home-holdings.ts, outside the
- * golden-master closure, as the chip and history stamps do.
+ * golden-master closure.
  *
  * WHAT IT REFUSES is stated once, at staticHomeModel below, where it is enforced.
  *

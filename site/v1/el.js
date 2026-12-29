@@ -194,6 +194,9 @@ const ATTRIBUTE_NAME_ALLOWLIST = new Set([
   'alt', 'cite', 'class', 'colspan', 'datetime', 'dir', 'for', 'headers',
   'hidden', 'href', 'id', 'lang', 'open', 'rel', 'role', 'rowspan', 'scope',
   'src', 'style', 'tabindex', 'title', 'type', 'value',
+  // The look-up form in the header, which is written at deploy. `action` is an
+  // address (URL_VALUED_ATTRIBUTES).
+  'action', 'autocomplete', 'method', 'name', 'spellcheck',
 ]);
 
 // `style` carries GEOMETRY the stylesheet cannot express — a chart bar's height
@@ -222,7 +225,7 @@ const ATTRIBUTE_NAME_PATTERN = /^(?:data|aria)-[a-z0-9-]+$/;
 
 // Attributes whose value the browser treats as a URL; their values route
 // through the scheme allowlist (safe-url.js) rather than landing verbatim.
-const URL_VALUED_ATTRIBUTES = new Set(['href', 'src', 'cite']);
+const URL_VALUED_ATTRIBUTES = new Set(['href', 'src', 'cite', 'action']);
 
 // Event-handler attribute names (onclick, onerror, ONLOAD, …): checked first
 // and named in their own error, because a handler smuggled through markup is
@@ -441,7 +444,7 @@ const TAG_NAME_PATTERN = /^[a-z][a-z0-9]*$/;
 // ---------------------------------------------------------------------------
 // The render document: the browser's own `document` when one exists (browser,
 // jsdom test environment), otherwise the injected build backend. The build
-// (src/ci/build-v1-chip.ts and successors) supplies a jsdom document once at
+// (src/ci/build-v1-shell.ts and others) supplies a jsdom document once at
 // startup; this module itself never imports jsdom, because this file ships to
 // the browser verbatim (repo file = runtime file, ADR 0022).
 

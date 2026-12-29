@@ -2,6 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'node:fs';
 import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
+import { shellPage } from '../../src/ci/build-v1-shell.ts';
 
 // A page can be read and typed into before its scripts arrive, which on a slow
 // connection is seconds. Until 29 December 2026 every script drew the header,
@@ -15,7 +16,8 @@ import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
 const PAGES = fs.readdirSync('site/v1').filter((name) => name.endsWith('.html')).sort();
 
 function open(page: string): string[] {
-  const doc = new DOMParser().parseFromString(fs.readFileSync(`site/v1/${page}`, 'utf8'), 'text/html');
+  const served = shellPage(fs.readFileSync(`site/v1/${page}`, 'utf8'), { date: '16 March 2027', count: 4323 }, page);
+  const doc = new DOMParser().parseFromString(served, 'text/html');
   const scripts = [...doc.querySelectorAll('script[src]')].map((script) => script.getAttribute('src') ?? '');
   document.body.replaceWith(document.importNode(doc.body, true));
   return scripts;

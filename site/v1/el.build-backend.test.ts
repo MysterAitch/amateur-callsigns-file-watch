@@ -6,7 +6,7 @@ import { el, serialise, setBuildDocument } from './el.js';
 // at build time against a jsdom document supplied via setBuildDocument. This
 // file deliberately runs in the plain node environment (no jsdom test
 // environment), so `document` is genuinely absent — proving the fail-loud path
-// and the injected backend, exactly as src/ci/build-v1-chip.ts exercises them.
+// and the injected backend, exactly as src/ci/build-v1-shell.ts exercises them.
 // Test names follow Subject_Scenario_Outcome.
 
 describe('v1 el() foundation — Node build backend', { tags: ['unit'] }, () => {
