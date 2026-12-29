@@ -137,6 +137,10 @@ export function renderFooter() {
   foot.setAttribute('role', 'contentinfo');
   const wrap = el('div', { class: 'wrap' });
   wrap.appendChild(el('p', { class: 'foot-prov' }, V1_COPY.footer.line));
+  // Ofcom's terms ask whoever copies its files to say whose copyright they are.
+  const owner = el('p', { class: 'foot-prov' }, `${V1_COPY.footer.owner} `);
+  owner.appendChild(el('a', { href: 'how-to-get-the-raw-data.html#reuse' }, V1_COPY.footer.reuse));
+  wrap.appendChild(owner);
   foot.appendChild(wrap);
   return foot;
 }

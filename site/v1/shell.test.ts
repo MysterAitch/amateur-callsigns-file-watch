@@ -100,6 +100,13 @@ describe('v1 shell - the chrome as rendered', { tags: ['ui'] }, () => {
     expect(text).not.toContain('claim ledger');
   });
 
+  it('Footer_OnEveryPage_SaysTheFilesAreOfcomsCopyrightAndLinksToTheTermsForReuse', () => {
+    // Ofcom lets its files be copied if its copyright is acknowledged.
+    const foot = renderFooter();
+    expect(foot.textContent).toContain('Ofcom’s files are © Ofcom.');
+    expect(foot.querySelector('a')?.getAttribute('href')).toBe('how-to-get-the-raw-data.html#reuse');
+  });
+
   it('SiteBar_GivenNoFacts_OmitsTheChipAndKeepsTheRest', () => {
     const bar = renderSiteBar('home', null);
     expect(bar.querySelector('.chip')).toBeNull();

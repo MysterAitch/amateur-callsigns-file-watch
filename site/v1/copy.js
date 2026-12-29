@@ -47,6 +47,8 @@ export const V1_COPY = {
 
   footer: {
     line: 'An independent archive. Not run by Ofcom, and not endorsed by it. Values are shown as published and have not been checked.',
+    owner: 'Ofcom’s files are © Ofcom.',
+    reuse: 'Who owns the data, and how you may use it',
   },
 
   // The honest 404 for an address the v1 surface does not serve. Record-scoped:
