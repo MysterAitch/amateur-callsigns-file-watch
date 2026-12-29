@@ -359,7 +359,7 @@ The same lock is tried once in six hours, however that went, and a failure for i
 
 It installs nothing, and a notification says why, while:
 
-- **the running Node is not the version in `.nvmrc`.** The notification is "Update waiting for Node", at DEFAULT. The packages follow once [Node is installed](#install-node). For the others here, it is "Package install needed", at LOW.
+- **the running Node is not the version in `.nvmrc`.** The notification is "Update waiting for Node", at DEFAULT. Once [Node is installed](#install-node), the run installs the packages, unless one of the others here applies. For the others here, it is "Package install needed", at LOW.
 - **`.install-previous` is there**, left by an install by hand, or by one that was stopped part way. The status command says so. It is not the run's to judge which copy works: remove it, or put it back, as below.
 - **npm cannot be found** beside the Node that runs the tick.
 
@@ -398,7 +398,7 @@ mirror rm -rf .install-previous                       # once the new packages ar
 
 First: [which machine, how to log in, and the status command](#8-check-the-host-and-install-updates).
 
-A LOW notification says when the running Node is older or newer than the version in `.nvmrc`. The host's configuration management installs the pinned version, with the timer stopped, so there is normally nothing to do. Merged packages are not installed until it has: a second notification, "Update waiting for Node", at DEFAULT, says when any are waiting, and names them. Neither alert knows whether the version is a security release: if it is, the pull request that pinned it has a comment saying so. By hand, with no fetch window open, and X.Y.Z being the version in `.nvmrc` on `main`, read on GitHub:
+A LOW notification says when the running Node is older or newer than the version in `.nvmrc`. The host's configuration management installs the pinned version, with the timer stopped, so there is normally nothing to do. Merged packages are not installed until it has: a second notification, "Update waiting for Node", at DEFAULT, says when any are waiting, and names the first few. Neither alert knows whether the version is a security release: if it is, the pull request that pinned it has a comment saying so. By hand, with no fetch window open, and X.Y.Z being the version in `.nvmrc` on `main`, read on GitHub:
 
 ```bash
 systemctl stop amateur-callsigns-mirror.timer
@@ -603,7 +603,7 @@ Every alert's title ends "on" and the machine's name. Except for the last row, i
 | Packages installed | The run installed the packages merged on GitHub itself, and its code loaded with them. | Nothing; [how it installs](#install-packages) | LOW: news. |
 | Package install failed | The run's own install of the packages merged on GitHub failed. The packages it had were put back, unless the text says not. | [Find out why, or install by hand](#install-packages) | HIGH: today. |
 | Wrong Node version | The running Node is not the version in `.nvmrc`. | Nothing the first day; if it repeats, [install Node](#install-node) | LOW: tomorrow. |
-| Update waiting for Node | Packages merged on GitHub are not installed, because the running Node is not the version in `.nvmrc`. | [Install Node](#install-node), unless the host's configuration management has by then; the packages follow by themselves | DEFAULT: within two days, or before the next fetch if the text says the mirror may fail. Repeats daily. |
+| Update waiting for Node | Packages merged on GitHub are not installed, because the running Node is not the version in `.nvmrc`. | [Install Node](#install-node), unless the host's configuration management has by then; the run then installs the packages, or says why it cannot | DEFAULT: within two days, or before the next fetch if the text says the mirror may fail. Repeats daily. |
 | Service files out of date | The systemd files on the host are not the ones in the repository. | [Reinstall them](#7-install-and-later-update-systemd-units) | LOW: when convenient. |
 | Unexpected local changes | Files in the checkout were changed or added by something else. | [Find out where they came from](#local-changes-in-the-checkout) | LOW: when convenient, or today if any is under `archive/`. |
 | Ofcom mirror systemd failure | A tick crashed or hung before it could say so itself. Sent by the `OnFailure=` sibling unit. | [Find out why](#a-run-is-failing) | HIGH: today. |

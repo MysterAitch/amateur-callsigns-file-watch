@@ -333,15 +333,15 @@ describe('a tick installing the packages merged on GitHub', { tags: ['unit'] }, 
     expect(sent[0].priority).toBe('3');
     expect(sent[0].title).toBe('Update waiting for Node on mirror-one');
     expect(sent[0].click).toBe(`${README}#install-node`);
-    expect(sent[0].body).toContain('The packages merged on GitHub are waiting for Node 26.15.1: the mirror is running 26.15.0, which is older.');
+    expect(sent[0].body).toContain('The mirror cannot update its packages until it runs Node 26.15.1. It is running 26.15.0, which is older.');
     expect(sent[0].body).toContain('fake-pkg from 1.0.0 to 2.0.0.');
-    expect(sent[0].body).toContain('The packages follow by themselves once it is there.');
+    expect(sent[0].body).toContain('Once it is there, the mirror installs the packages itself, or says why it cannot.');
   });
 
   it('PackageInstall_WhenThePinIsOlderThanTheNodeRunning_SaysItIsNewer', async () => {
     writeIn('.nvmrc', '26.15.0\n');
     await handlePackages({ consecutiveFailures: 0 }, step('install', { running: '26.15.1' }));
-    expect(sent[0].body).toContain('waiting for Node 26.15.0: the mirror is running 26.15.1, which is newer.');
+    expect(sent[0].body).toContain('until it runs Node 26.15.0. It is running 26.15.1, which is newer.');
   });
 
   it('PackageInstall_WhenAMissingPackageWaitsForNode_AsksForNodeBeforeTheNextFetch', async () => {
@@ -364,6 +364,33 @@ describe('a tick installing the packages merged on GitHub', { tags: ['unit'] }, 
       ['2', 'Package install needed on mirror-one'],
       ['3', 'Update waiting for Node on mirror-one'],
     ]);
+    // The packages have been waiting since the first, whatever they waited for.
+    expect(sent[1].body).toContain('First seen Tue 1 Dec 12:30 GMT.');
+  });
+
+  it('PackageInstall_WhenTheReasonKeepsChanging_StillSendsNoMoreThanOneExtraNoticeADay', async () => {
+    const state: NotifyState = { consecutiveFailures: 0 };
+    for (let tick = 0; tick < 12; tick += 1) {
+      writeIn('.nvmrc', tick % 2 === 0 ? '26.15.1\n' : 'latest\n');
+      at(OUTSIDE_A_WINDOW.getTime() + tick * 5 * 60_000);
+      await handlePackages(state, step('install', { running: '26.15.0' }));
+    }
+    expect(sent.map(({ title }) => title)).toEqual(['Update waiting for Node on mirror-one']);
+  });
+
+  it('PackageInstall_WhenAnotherNodeIsPinnedDuringTheWait_KeepsWhenItBeganAndTheDailyLimit', async () => {
+    writeIn('.nvmrc', '26.15.1\n');
+    const state: NotifyState = { consecutiveFailures: 0 };
+    await handlePackages(state, step('install', { running: '26.15.0' }));
+    writeIn('.nvmrc', '26.15.2\n');
+    at(OUTSIDE_A_WINDOW.getTime() + HOUR);
+    await handlePackages(state, step('install', { running: '26.15.0' }));
+    expect(sent).toHaveLength(1);
+    at(OUTSIDE_A_WINDOW.getTime() + 24 * HOUR);
+    await handlePackages(state, step('install', { running: '26.15.0' }));
+    expect(sent).toHaveLength(2);
+    expect(sent[1].body).toContain('until it runs Node 26.15.2.');
+    expect(sent[1].body).toContain('First seen Tue 1 Dec 12:30 GMT.');
   });
 
   it('PackageInstall_WhileTheUpdateGoesOnWaitingForNode_IsSaidOnceADayWithWhenItBegan', async () => {

@@ -552,14 +552,14 @@ export function packagesWaitingAlert(context: AlertContext, problem: PackageProb
   const { happened, effect, mayFail } = aboutPackages(problem);
   return write('packages-waiting', context, {
     happened: [
-      `The packages merged on GitHub are waiting for Node ${node.pin}: the mirror is running ${node.running}, which is ${node.direction}.`,
+      `The mirror cannot update its packages until it runs Node ${node.pin}. It is running ${node.running}, which is ${node.direction}.`,
       ...happened,
     ],
     effect,
     action: [
       `${mayFail ? `Install Node ${node.pin} before the next fetch window` : 'Look within two days'}, ` +
       `unless the host's configuration management has installed ${mayFail ? 'it' : `Node ${node.pin}`} by then.`,
-      'The packages follow by themselves once it is there.',
+      'Once it is there, the mirror installs the packages itself, or says why it cannot.',
       notDuringAFetch(context.now),
     ],
     since: firstSeen(seen),

@@ -42,8 +42,8 @@ installs Node on the host, which reads the file and shares no code with it.
   `nodejs=26.13.1-*`. The revision after the hyphen was `1nodesource1` for all 21.
 - **That the host is told.** Once Node is held at a version, the host's own package
   updates no longer mention it. The daily check is the only notice of a newer release,
-  and the scheduled run's LOW notification is the only notice that a merged one is not
-  installed.
+  and the scheduled run's own notifications are the only notice that a merged one is not
+  installed: one at LOW, and one at DEFAULT while merged packages wait for it.
 
 ## The load check
 

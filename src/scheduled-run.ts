@@ -153,6 +153,8 @@ export interface NotifyState {
   lastDependencyDriftNotifiedAt?: string;
   lastDependencyDriftFingerprint?: string;
   lastDependencyDriftFirstSeenAt?: string;
+  // The last package drift reported as waiting for Node (handlePackages).
+  lastDependencyWaitFingerprint?: string;
   lastNodeDriftNotifiedAt?: string;
   lastNodeDriftFingerprint?: string;
   lastNodeDriftFirstSeenAt?: string;
@@ -351,8 +353,8 @@ async function healthchecksPing(): Promise<void> {
 //    .nvmrc, as it does from the tick that pulls a merged Node update until the
 //    host's configuration management installs it.
 //
-// All are informational, LOW priority, rate-limited to at most one notify
-// per 24h per distinct drift state. An automatic install's own notices are
+// Each is rate-limited to at most one notify per 24h per distinct drift state,
+// with the priority ALERTS gives it. An automatic install's own notices are
 // handlePackages'.
 //
 
@@ -833,14 +835,16 @@ export async function handlePackages(state: NotifyState, given: PackageStep = {}
     logger.info(`Packages differ from package-lock.json, and are not installed now: ${decision.reason}.`);
     const { node } = decision;
     if (node !== undefined) {
-      // A state of its own, so that a notice sent earlier in the day about the
-      // same packages, for another reason and at LOW, does not hold this one back.
+      // The first time these packages wait for Node, it is said at once: a LOW
+      // notice about them earlier in the day does not hold it back. Once only,
+      // or a reason that kept changing would send a notice at every change.
+      if (state.lastDependencyWaitFingerprint !== drift.fingerprint) state.lastDependencyDriftNotifiedAt = undefined;
       await handleDrift(state, {
-        drifted: true,
-        fingerprint: fingerprintOf(`${drift.fingerprint} waiting for Node ${node.running} ${node.pin}`),
+        ...drift,
         alertKind: 'packages-waiting',
         alert: (context, seen) => packagesWaitingAlert(context, problem, node, seen),
       }, 'dependencies');
+      state.lastDependencyWaitFingerprint = drift.fingerprint;
     } else if (decision.alert) {
       await handleDrift(state, { ...drift, alert: (context, seen) => packagesAlert(context, { ...problem, notInstalled: decision.reason }, seen) }, 'dependencies');
     }
