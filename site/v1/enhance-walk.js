@@ -54,6 +54,20 @@ export function registeredComponents() {
 }
 
 /**
+ * What a reader is told where an island failed: without it the page looks
+ * finished and answers nothing. The words are here and not in copy.js, and the
+ * element is made without el(), because the one failure seen was an out-of-date
+ * copy.js (issue #1236): the message must not need the thing that broke.
+ * @returns {HTMLElement}
+ */
+function notStarted() {
+  const p = document.createElement('p');
+  p.className = 'note';
+  p.textContent = 'The controls for this part of the page did not start. Reloading the page may bring them back.';
+  return p;
+}
+
+/**
  * Enhance every component root within (and including) `root`. Safe to call
  * again on the same subtree and on newly-inserted subtrees.
  * @param {HTMLElement | Document} root
@@ -82,6 +96,7 @@ export function enhanceWithin(root) {
     } catch (error) {
       failed.push(name);
       console.error(`enhanceWithin: the "${name}" island failed to enhance and stays in its static form`, error);
+      node.prepend(notStarted());
     }
   }
   return { enhanced, failed };
