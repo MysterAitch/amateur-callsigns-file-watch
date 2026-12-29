@@ -369,7 +369,7 @@ export const TWO_YEAR_RESERVATION_INVARIANT: PolicyInvariant = {
   asserts:
     'A reservation is a two-year cooling-down window: a callsign is Reserved because it was used within the past two years and is no longer, re-appliable after the two-year period. The stated end of a reservation window (the `reserved-until` cell) should therefore lie on or after, and within two years of, the assertion that records it.',
   check:
-    'Fold every `reserved-until` S1 event claim (foldReservationObservations) and classify each stated end against its asserting vintage with the pure classifier (classifyReservationWindow): conformant / longer-than-stated / shorter-than-stated / undeterminable, honouring day- vs month-vintage precision. Report counts, a per-disclosure breakdown, exemplars per class, and the beyond-five-years subset that generalises #568.',
+    'Fold every `reserved-until` S1 event claim (foldReservationObservations) and classify each stated end against its asserting vintage with the pure classifier (classifyReservationWindow): conformant / longer-than-stated / shorter-than-stated / undeterminable, honouring day- vs month-vintage precision. Report counts, a per-disclosure breakdown, exemplars per class, and the beyond-five-years subset that generalises the community observation cross-referenced below.',
   findingVocabulary: CLASS_GLOSSES as ReadonlyMap<string, string>,
   status: 'implemented',
 };
@@ -522,7 +522,7 @@ export function renderPolicyInvariantsReport(report: PolicyInvariantsReport): st
     'by the December 2023 FOI response) describes a two-year cooling period; Ofcom’s',
     'October 2025 licensing guidance moved the callsign rest period to **five years**',
     '(“in all circumstances”), alongside the portal changes that introduced the',
-    'M8/M9 corresponding-callsign scheme (issues #863, #915). So a `reserved-until`',
+    'M8/M9 corresponding-callsign scheme (quoted on issue #863). So a `reserved-until`',
     'end asserted from a post-October-2025 vintage should be read against a',
     'five-year, not a two-year, expectation. This report does not silently re-scope',
     'the check: it still classifies every observation against the on-the-record',
@@ -589,9 +589,9 @@ export function renderPolicyInvariantsReport(report: PolicyInvariantsReport): st
       }
     }
     lines.push(
-      '#### Cross-reference: #568 (reserved beyond five years)',
+      '#### Cross-reference: reserved beyond five years',
       '',
-      'Issue #568 records a community-tier (OARC wiki) observation that callsigns',
+      'The OARC community wiki observes (followed up on issue #568) that callsigns',
       'Reserved for more than five years are, in practice, available again — a',
       'specific instance of a reservation outliving the stated two-year window.',
       'This invariant generalises it: the beyond-five-years observations below are',

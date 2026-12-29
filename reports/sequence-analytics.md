@@ -7,8 +7,8 @@ sequentially") moved off opinion and onto re-runnable evidence. Folded from
 the S1 allocation-time event claims and committed, so a new vintage shifting
 the picture shows up as a PR diff.
 
-**Epistemics (issue #723):** every rate and projection is **[derived]** or
-**[inferred]**, never observed. Projections are NAIVE EXTRAPOLATION, not
+**Epistemics:** every rate and projection is **[derived](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-derived)** or
+**[inferred](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-inferred)**, never observed. Projections are NAIVE EXTRAPOLATION, not
 prediction — flat-rate arithmetic over a stated capacity, behind the
 dated-evidence ceiling named below. Absence of dated evidence is
 non-observation: a sparsely-dated series is not one that stopped being
@@ -98,7 +98,7 @@ caveat wherever a series leans on original-start rather than firm
 `licence-issued` dates, and is only as strong as the series’ dated coverage.
 
 For a recently-introduced series that caveat sharpens into a scope warning
-(#915/#918): an original-start date can be from before the callsign’s series
+([a carried origin](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-carried-origin)): an original-start date can be from before the callsign’s series
 opened, so it is not always when the callsign was handed out (H8 in the
 hypothesis register). This bites on M8 and M9 (introduced October 2025, 0%
 firm-issued). In the 2026-06-23 register 781 of the 840 dated M8 callsigns and
@@ -138,7 +138,7 @@ full detail is re-derivable from the fold (`analyseSeries`,
 src/ci/sequence-analytics.ts).
 
 One contamination to carry into the rate curves and projections below
-(#915/#918): in a recently-introduced series an original-start date can be from
+([a carried origin](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-carried-origin)): in a recently-introduced series an original-start date can be from
 before the series opened, and a slot lacking a firm `licence-issued` date is then
 counted in the year of that date, not the year the callsign was issued. For M7
 (introduced October 2018) the run-out projection’s rate window is its most-recent

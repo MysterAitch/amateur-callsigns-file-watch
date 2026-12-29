@@ -42,7 +42,7 @@ A reservation is a two-year cooling-down window: a callsign is Reserved because 
 
 ### The check
 
-Fold every `reserved-until` S1 event claim (foldReservationObservations) and classify each stated end against its asserting vintage with the pure classifier (classifyReservationWindow): conformant / longer-than-stated / shorter-than-stated / undeterminable, honouring day- vs month-vintage precision. Report counts, a per-disclosure breakdown, exemplars per class, and the beyond-five-years subset that generalises #568.
+Fold every `reserved-until` S1 event claim (foldReservationObservations) and classify each stated end against its asserting vintage with the pure classifier (classifyReservationWindow): conformant / longer-than-stated / shorter-than-stated / undeterminable, honouring day- vs month-vintage precision. Report counts, a per-disclosure breakdown, exemplars per class, and the beyond-five-years subset that generalises the community observation cross-referenced below.
 
 The reservation’s START (the last-use date) is nowhere attested, so the
 check reads the STATED END against the assertion that records it: under the
@@ -60,7 +60,7 @@ The two-year window is **era-scoped**. The cited 2019 FOI statement (reaffirmed
 by the December 2023 FOI response) describes a two-year cooling period; Ofcom’s
 October 2025 licensing guidance moved the callsign rest period to **five years**
 (“in all circumstances”), alongside the portal changes that introduced the
-M8/M9 corresponding-callsign scheme (issues #863, #915). So a `reserved-until`
+M8/M9 corresponding-callsign scheme (quoted on issue #863). So a `reserved-until`
 end asserted from a post-October-2025 vintage should be read against a
 five-year, not a two-year, expectation. This report does not silently re-scope
 the check: it still classifies every observation against the on-the-record
@@ -169,9 +169,9 @@ not a ranking. Any subject’s observations are re-derivable from the fold.
 | `GB0CSG` | 2024-09-20 | ofcom-2024-09--every-radio-callsign--all-callsigns | 2024-09 | undeterminable |
 | `GB0FLS` | 2024-09-14 | ofcom-2024-09--every-radio-callsign--all-callsigns | 2024-09 | undeterminable |
 
-#### Cross-reference: #568 (reserved beyond five years)
+#### Cross-reference: reserved beyond five years
 
-Issue #568 records a community-tier (OARC wiki) observation that callsigns
+The OARC community wiki observes (followed up on issue #568) that callsigns
 Reserved for more than five years are, in practice, available again — a
 specific instance of a reservation outliving the stated two-year window.
 This invariant generalises it: the beyond-five-years observations below are

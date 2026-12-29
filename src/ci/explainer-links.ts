@@ -18,6 +18,10 @@ export const EXPLAINER_ANCHORS = {
   claimLedger: 'def-claim-ledger',
   policyInvariant: 'def-policy-invariant',
   clockConvention: 'def-clock-convention',
+  derived: 'def-derived',
+  inferred: 'def-inferred',
+  massUpdate: 'def-mass-update-episode',
+  carriedOrigin: 'def-carried-origin',
 } as const;
 
 /** A markdown link to the glossary's explanation of a concept. */

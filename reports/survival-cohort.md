@@ -16,9 +16,9 @@ distribution. **"Vanished" is evidence-of-absence-from-exports, never
 death** (the availability trap): a subject absent from the newest export is
 not cancelled, available, or expired — only "no longer published".
 **The denominators are sparse and kind-dependent**, stated per curve.
-**Bookkeeping never reads as a lifecycle event** (issue #801): the
+**Bookkeeping never reads as a lifecycle event**: the
 created / last-modified / version-last-modified stamps cluster onto
-mass-update episode days and are EXCLUDED from every curve here — only the
+[mass-update episode](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-mass-update-episode) days and are EXCLUDED from every curve here — only the
 licence-start, licence-end and reservation-end kinds feed a curve.
 **Flags, never verdicts** ([what that means](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-flag)).
 
@@ -39,7 +39,7 @@ lifespan is near-absent by construction (see the observed-ends section).
 Start-date kinds carry the [earliest-surviving](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-earliest-surviving) and [pre-1977](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-pre1977)
 unreliability caveats.
 
-A THIRD start-date caveat bites here (issues #915/#918): the
+A THIRD start-date caveat bites here, [the carried origin](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-carried-origin): the
 `licence-version-original-start` value is not always the callsign’s issuance.
 We read it as the LICENCE CHAIN’s original start (the evidence is under H8 in
 the hypothesis register). A callsign that did not exist before its series was
@@ -98,7 +98,7 @@ The start date is the earliest of the [SURVIVING](https://mysteraitch.github.io/
 true first start may be earlier and an age here is a lower bound.
 
 The lower-bound direction reverses for carried licence-chain origins
-(#915/#918): the 1,528 M8/M9 and 16 M7 callsigns whose start is inherited
+([what those are](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-carried-origin)): the 1,528 M8/M9 and 16 M7 callsigns whose start is inherited
 licence history are aged from a date before the callsign existed, some by decades, so
 their age here is an OVER-estimate of the callsign’s life — an under-a-year-
 old M8/M9 callsign with a 1990s carried origin lands in the multi-decade
@@ -146,7 +146,7 @@ stops in `2020-10-06`, so a later cohort structurally
 cannot show `cancelled-departed` — its absentees are `vanished` by
 construction, not by a change in behaviour.
 
-Carried licence-chain origins (#915/#918) mis-place cohorts here, and the
+[Carried licence-chain origins](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-carried-origin) mis-place cohorts here, and the
 effect is not confined to one row: the 1,528 M8/M9 and 16 M7 callsigns are
 bucketed by their inherited chain origin (spanning 1991–2025), so those with
 a pre-2020 origin swell the 1990s–2010s decades they never belonged to and
@@ -155,8 +155,8 @@ nearly all still-listed — they lift the older cohorts’ retention slightly. T
 decade of an M8/M9/M7 subject here is its
 licence chain’s decade, not the callsign’s. The rows are annotated rather
 than the subjects excluded (flag, not adjudicate): excluding them would
-itself assert a semantics for the column the held data cannot confirm (the
-ask-Ofcom question of #915).
+itself assert a semantics for the column the held data cannot confirm (only
+Ofcom could).
 
 | start decade | subjects | still-listed | cancelled-departed | vanished | retention |
 |---|---:|---:|---:|---:|---:|
@@ -199,7 +199,7 @@ The `reserved-until` windows (the stated END of a reservation). The
 window's START is nowhere attested (the state-at-t
 reservation-window-start-unattested rule), so what is measured is the
 stated end minus the assertion's own vintage — never a true window length.
-This pairs with the two-year reservation policy test (**issue #863**), now
+This pairs with the two-year reservation policy test, now
 folded as an executable invariant in `reports/policy-invariants.md` (the
 two-year reservation window): that report classifies these same
 `reserved-until` observations against the stated cooling policy
@@ -212,14 +212,14 @@ The two-year threshold below is **era-scoped**, exactly as the
 `reports/policy-invariants.md` era note records: the cited 2019 FOI
 statement (reaffirmed December 2023) describes a two-year cooling period,
 but Ofcom’s October 2025 licensing guidance moved the callsign rest period
-to **five years** (issues #863, #915). So a `reserved-until` window asserted
+to **five years** (quoted on issue #863). So a `reserved-until` window asserted
 from a post-October-2025 vintage should be read against a five-year, not a
 two-year, expectation — a longer-than-two-years count from such a vintage is
 a candidate policy change, not an anomaly. Flag, not verdict.
 
 - **5,257** reservation-window assertions across **4,369** subjects.
 - **3,240** state an end BEFORE their own asserting vintage — a retrospective termination record, not a future window (the reserved-cohort-ambiguity: the same column carries a planned close on Reserved rows and a retrospective termination on Available rows; not adjudicated here).
-- **374** state an end more than two years beyond their asserting vintage — candidate exceptions to the stated two-year cooling policy (issue #863); **1** exceed five years (the shape of issue #568's reserved-over-five-years observation).
+- **374** state an end more than two years beyond their asserting vintage — candidate exceptions to the stated two-year cooling policy ([how a policy is tested](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-policy-invariant)); **1** exceed five years (the shape of the community observation that `reports/policy-invariants.md` cross-references).
 - **1** carry the far-future indefinite sentinel (`2099-12-31`).
 - **130** reserved subjects later carry start evidence dated after the reservation — a coarse reallocation signal (the callsign moving on from its reservation), not a completed cycle time: the reservation's own start is unattested.
 
