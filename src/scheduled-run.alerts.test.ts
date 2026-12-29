@@ -17,7 +17,7 @@ import {
   sendPackagesInstalled,
   type NotifyState,
 } from './scheduled-run.ts';
-import { ALERTS, fallbackAlert, hostLabel, localChangesAlert, packagesAlert, serviceFilesAlert, unlinked, type AlertKind } from './shared/alerts.ts';
+import { ALERTS, fallbackAlert, hostLabel, localChangesAlert, packagesAlert, packagesWaitingAlert, serviceFilesAlert, unlinked, type AlertKind } from './shared/alerts.ts';
 import { cleanText } from './shared/clean-text.ts';
 import { logger } from './shared/utils.ts';
 import { PublicationKept } from './sources/ofcom-amateur/kept-publication.ts';
@@ -142,6 +142,16 @@ const SEND: Record<AlertKind, (texts: Texts) => Promise<void>> = {
       packages: Array.from({ length: 400 }, () => ({ kind: 'version' as const, name: texts.pkg, installed: '1.20.0', wanted: '1.21.0' })),
       counts: '400 at another version',
     }, seen),
+  }, 'dependencies'),
+  'packages-waiting': (texts) => handleDrift(working(), {
+    drifted: true,
+    fingerprint: 'f',
+    alertKind: 'packages-waiting',
+    alert: (context, seen) => packagesWaitingAlert(context, {
+      install: ['unfinished', 'unusable'],
+      packages: Array.from({ length: 400 }, () => ({ kind: 'version' as const, name: texts.pkg, installed: '1.20.0', wanted: '1.21.0' })),
+      counts: '400 at another version',
+    }, { running: '26.15.0', pin: '26.15.1', direction: 'older' }, seen),
   }, 'dependencies'),
   'packages-installed': (texts) => sendPackagesInstalled({
     install: [],

@@ -56,6 +56,12 @@ export const ALERTS = {
     priority: 'low',
     link: readme('install-packages'),
   },
+  'packages-waiting': {
+    title: 'Update waiting for Node',
+    priority: 'default',
+    link: readme('install-node'),
+    button: ['What changed', NODE_PIN_HISTORY],
+  },
   'packages-installed': {
     title: 'Packages installed',
     priority: 'low',
@@ -485,7 +491,9 @@ function listed(packages: PackageProblem['packages'], separator: string): string
   return `${shown.join(separator)}${more > 0 ? `, and ${more} more` : ''}`;
 }
 
-export function packagesAlert(context: AlertContext, problem: PackageProblem, seen: Date | null): Alert {
+// What differs between the packages installed and those merged, and what that
+// means for the next run.
+function aboutPackages(problem: PackageProblem): { happened: string[]; effect: string; mayFail: boolean } {
   const { install } = problem;
   const packages = problem.packages.filter(({ kind }) => kind !== 'leftover');
   const leftovers = problem.packages.filter(({ kind }) => kind === 'leftover');
@@ -508,17 +516,50 @@ export function packagesAlert(context: AlertContext, problem: PackageProblem, se
       `and the mirror may still load ${leftovers.length === 1 ? 'it' : 'them'}: ${listed(leftovers, ', ')}.`,
     );
   }
-  if (problem.notInstalled !== undefined) happened.push(`It was not installed automatically: ${problem.notInstalled}.`);
-
   const mayFail = install.length > 0 || packages.some(({ kind }) => kind === 'missing' || kind === 'unreadable');
-  return write('packages', context, {
+  return {
     happened,
     effect: `${absent
       ? 'The next run cannot start without them.'
       : mayFail ? 'The mirror may fail at its next run.' : 'The mirror still runs, on the packages it has.'
     } Whether this is a security matter is not known here.`,
+    mayFail,
+  };
+}
+
+export function packagesAlert(context: AlertContext, problem: PackageProblem, seen: Date | null): Alert {
+  const { happened, effect, mayFail } = aboutPackages(problem);
+  return write('packages', context, {
+    happened: problem.notInstalled === undefined ? happened : [...happened, `It was not installed automatically: ${problem.notInstalled}.`],
+    effect,
     action: [
       mayFail ? 'Install before the next fetch window.' : 'Nothing urgent: install when convenient.',
+      notDuringAFetch(context.now),
+    ],
+    since: firstSeen(seen),
+  });
+}
+
+export interface NodeDifference {
+  running: string;
+  pin: string;
+  direction: 'older' | 'newer';
+}
+
+// The packages are not installed because the Node running is not the one merged.
+// Node comes first: the list of packages is what is cut where there are many.
+export function packagesWaitingAlert(context: AlertContext, problem: PackageProblem, node: NodeDifference, seen: Date | null): Alert {
+  const { happened, effect, mayFail } = aboutPackages(problem);
+  return write('packages-waiting', context, {
+    happened: [
+      `The mirror cannot update its packages until it runs Node ${node.pin}. It is running ${node.running}, which is ${node.direction}.`,
+      ...happened,
+    ],
+    effect,
+    action: [
+      `${mayFail ? `Install Node ${node.pin} before the next fetch window` : 'Look within two days'}, ` +
+      `unless the host's configuration management has installed ${mayFail ? 'it' : `Node ${node.pin}`} by then.`,
+      'Once it is there, the mirror installs the packages itself, or says why it cannot.',
       notDuringAFetch(context.now),
     ],
     since: firstSeen(seen),
@@ -605,7 +646,7 @@ export function packageInstallFailedAlert(context: AlertContext, problem: Packag
 
 export function nodeAlert(
   context: AlertContext,
-  node: { running: string; pin: string; direction: 'older' | 'newer' },
+  node: NodeDifference,
   seen: Date | null,
 ): Alert {
   return write('node', context, {
