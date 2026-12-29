@@ -30,7 +30,7 @@ describe('ledgerWarmupTargets (issue #537 CDN warm-up)', { tags: ['unit'] }, () 
 
   it('WarmupTargets_UrlAndCacheBust_MatchTheBrowsersChunkRequest', () => {
     // The priming URL must equal the browser's exactly (path + ?cb=<version>) or
-    // it warms a different CDN cache object. The version is URL-encoded, mirroring
+    // it could warm a different CDN cache object. The version is URL-encoded, mirroring
     // validateLedgerLength in site/ledger-query.js.
     const [first] = ledgerWarmupTargets(largeManifest, 'https://host/data/claim-ledger.sqlite.png.', 'a b/c', options);
     expect(first.url).toBe('https://host/data/claim-ledger.sqlite.png.000?cb=a%20b%2Fc');

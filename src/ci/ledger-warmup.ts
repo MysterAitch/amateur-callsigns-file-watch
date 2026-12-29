@@ -16,15 +16,16 @@
  *     data/claim-ledger.sqlite.png.000, .001, ... (serverChunkSize each);
  *   - a manifest data/claim-ledger.chunks.json declares databaseLengthBytes,
  *     serverChunkSize and the numeric-suffix width;
- *   - the browser range-reads WITHIN those chunk files, busting the CDN per
- *     deploy with a ?cb=<version> query (version from data/version.txt).
+ *   - the browser range-reads WITHIN those chunk files, with a ?cb=<version>
+ *     query (version from data/version.txt; what it does and does not do is in
+ *     ledgerVersion, site/ledger-query.js).
  * A cold open's first reads are the SQLite header and schema/btree root pages,
  * which live at the START of the first chunk file(s). Priming a leading range of
  * the first chunk or two pulls those objects to the CDN edge (GitHub Pages/Fastly
  * caches the whole object on a cacheable range miss), so the browser's subsequent
  * range reads within them are warm hits. The priming URL matches the browser's
- * exactly - same path and same ?cb=<version> cache key - or it would warm the
- * wrong cache object and prime nothing useful.
+ * exactly, query included, so it still warms the right object should the CDN
+ * ever tell one query from another.
  *
  * The warm-up is BOUNDED and BEST-EFFORT: a fixed few small reads, each with its
  * own timeout, and any failure is logged and skipped - it must never abort or
