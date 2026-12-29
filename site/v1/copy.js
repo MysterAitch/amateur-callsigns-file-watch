@@ -1,12 +1,9 @@
 // @ts-check
 // v1 COPY REGISTRY (issue #921) – the single home for every wording-sensitive
-// string on the v1 shell: the dated-fact chip template, journey labels, the
-// dial's track labels and glosses, the carried-origin explainer, the home lede
-// and card blurbs. The owner's wording rules are binding and machine-checked:
-// the claims-bar test (site/v1/copy.test.ts) asserts the two bitemporal glosses
-// appear here verbatim, that no banned verdict phrasing ever appears in any
-// string, that carried-origin wording stays record-scoped, and that the chip
-// template names Ofcom's files and never says "current".
+// string that a script or the build writes into a page. What a page says in its
+// own prose is written in that page and not here.
+// The wording rules are binding and machine-checked, over these strings and the
+// pages' own words: see site/v1/copy.test.ts.
 //
 // The build imports this file too: there is no second copy to keep in step.
 
@@ -60,11 +57,6 @@ export const V1_COPY = {
     name: 'Look up a callsign',
     label: 'Callsign',
     button: 'Look up',
-  },
-
-  notFound: {
-    title: 'This address isn’t part of the site',
-    lede: 'The record is being migrated to a new home, and this part of it has not moved here yet. Start from one of the pages that has:',
   },
 
   // A reference to one file held, wherever a page names it: a tag of the kind
@@ -909,39 +901,15 @@ export const V1_COPY = {
   // The v1 glossary page (issue #930): the full-page home for the coined
   // vocabulary above. Its entries render from the SAME V1_COPY.glossary registry
   // the popovers open — one source of truth, never a second copy — and every
-  // inline popover links out to the matching anchor here. Record-scoped wording,
-  // walked by the claims-bar test like every other string.
+  // inline popover links out to the matching anchor here. The page's heading,
+  // introduction, and foot are written in the page alone.
   glossaryPage: {
-    title: 'Glossary',
-    lede: 'What some of the words on this site mean.',
     readingLabel: 'Reading the record',
     holdingsLabel: 'What the record holds',
     datesLabel: 'How the record reads a date',
     provenanceLabel: 'How a value is produced',
     structureLabel: 'The parts of a callsign',
     popMore: 'Full definition',
-    foot: 'A term is added when a page here needs it, or when one of the project’s reports links to it. The register’s status values and the kinds of file are not here yet.',
-  },
-
-  // The v1 anatomy / structure-reference page (issue #931): the full-page home
-  // for the callsign-structure explainer migrated from the previous surface. The
-  // labelled diagram and the sourced facts tables are authored in the static
-  // baseline (site/v1/anatomy.html); these strings are its framing copy, walked
-  // by the claims-bar test and held against the page by a parity test.
-  // Record-scoped, plain-English, no verdict words.
-  anatomyPage: {
-    title: 'Anatomy',
-    lede: 'The parts of a UK amateur callsign, which characters belong in one, and who decides what is allowed – background for the notes shown across the record. This is not official guidance; for that, see Ofcom. Each fact below carries its source and how confident the reading is.',
-    howToReadSources: 'How to read the sources – authoritative means stated in an Ofcom-published document; best available means a reputable secondary source where the primary is silent; institutional knowledge means widely known but not sourced here.',
-    diagramLabel: 'A callsign, taken apart',
-    partsLabel: 'The parts of a callsign',
-    rslLabel: 'Regional Secondary Locators',
-    classesLabel: 'Licence classes and their prefixes',
-    charactersLabel: 'Which characters belong',
-    slashesLabel: 'Operating away or abroad',
-    whoLabel: 'Who decides what is allowed',
-    sourcesLabel: 'Sources',
-    foot: 'An independent, unofficial mirror. Plain-English background, not official guidance – for licensing questions consult Ofcom directly.',
   },
 
   // The v1 history journey (issue #932): two event-first surfaces built on the

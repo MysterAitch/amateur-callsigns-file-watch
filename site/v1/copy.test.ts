@@ -7,6 +7,7 @@ import {
   ASSERTION_TIME_GLOSS,
   collectCopyStrings,
 } from './copy.js';
+import { pageWords } from '../../src/testing/page-words.ts';
 
 // The binding claims-bar wording gate (issue #921), over the one registry that
 // the browser and the build both import. Test names follow
@@ -39,13 +40,34 @@ describe('v1 copy — claims bar', { tags: ['unit'] }, () => {
     }
   });
 
-  it('CopyStrings_BannedPhrasings_NeverAppear', () => {
-    for (const s of V1_COPY_STRINGS) {
+  it('CopyStringsAndPages_BannedPhrasings_NeverAppear', () => {
+    const said = [...V1_COPY_STRINGS, ...pageWords().map(([, words]) => words)];
+    expect(said.length).toBeGreaterThan(V1_COPY_STRINGS.length + 100);
+    for (const s of said) {
       const lower = s.toLowerCase();
       for (const banned of BANNED_PHRASES) {
         expect(lower.includes(banned), `banned phrasing "${banned}" found in: ${s}`).toBe(false);
       }
     }
+  });
+
+  it('PageProse_WhereAPageStatesItItself_IsNotInTheCopyRegistryToo', () => {
+    // One place for each sentence: a page's own prose in the page, and what is
+    // said in more than one place here. Short labels, such as a page's name in
+    // the header and at its head, are the same word used twice, not a copy.
+    const own = pageWords().filter(([, words]) => words.length > 60);
+    expect(own.length).toBeGreaterThan(50);
+    expect(own.filter(([, words]) => V1_COPY_STRINGS.includes(words))).toEqual([]);
+  });
+
+  it('NotFoundPage_ForAnAddressThatWasMistyped_DoesNotSayThePageIsOnItsWay', () => {
+    // The page is served for any address that is not there, most of which never
+    // were. Until 29 December 2026 it said that this part of the record "has
+    // not moved here yet".
+    const said = pageWords().filter(([where]) => where.startsWith('404.html')).map(([, words]) => words).join('\n');
+    expect(said).toContain('may have been mistyped');
+    expect(said).not.toMatch(/migrat|not moved here|yet/i);
+    expect(said).not.toMatch(/in-browser|fetch|event time|scrub|surface/i);
   });
 
   it('CarriedOriginCopy_WhenRendered_UsesOnlyRecordScopedWording', () => {

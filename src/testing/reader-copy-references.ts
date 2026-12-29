@@ -16,9 +16,10 @@
  */
 
 // A tracker reference: "issue #800", "(#800)", "PR #956", or a bare "#565". The
-// bare form is included because it is the shape that actually shipped, and no
-// reader-facing string has a legitimate use for a hash followed by digits.
-export const TRACKER_REFERENCE = /(?:\b(?:issue|issues|pr|prs|pull request)\b\s*)?#\d+/gi;
+// bare form is included because it is the shape that actually shipped. A hash
+// between a letter or digit and another digit is not one: Ofcom writes 2#0 for
+// an Intermediate callsign with a place for its regional letter.
+export const TRACKER_REFERENCE = /(?:\b(?:issue|issues|pr|prs|pull request)\b\s*)?(?<!\w)#\d+/gi;
 
 // A path into this repository's tree: one of its top-level directories followed
 // by a path. Anchored on a non-word, non-slash boundary so a URL path segment
