@@ -215,7 +215,9 @@ describe.skipIf(!duckDbAvailable())('report-fold — DuckDB query runner', { tag
   // query of its own. Known answer: the named file holds two callsigns, so
   // the count is 2 and there is one row. Were the name read as SQL, the list
   // would stop at the decoy file beside it (one callsign) and the name's own
-  // query would add a second row: 1, then 42.
+  // query would add a second row: 1, then 42. That is asked for first, with the
+  // name put between quotes as it stands: a name that broke out of nothing would
+  // pass the rest of this test whatever the quoting did.
   it('FoldQuery_WhenAFileNameIsWrittenToBreakOutOfItsLiteral_ReadsTheFileAndRunsNothingElse', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fold-hostile-name-'));
     try {
@@ -223,11 +225,12 @@ describe.skipIf(!duckDbAvailable())('report-fold — DuckDB query runner', { tag
       fs.writeFileSync(file, 'callsign\nG1AAA\nG1AAB\n');
       fs.writeFileSync(path.join(dir, 'normalised--x'), 'callsign\nG9ZZZ\n');
 
-      const rows = foldQuery<{ n: number }>(
-        `SELECT count(*) AS n FROM read_csv(${csvFileList([file])}, header=true, all_varchar=true)`,
+      const countOf = (list: string) => foldQuery<{ n: number }>(
+        `SELECT count(*) AS n FROM read_csv(${list}, header=true, all_varchar=true)`,
       );
 
-      expect(rows).toEqual([{ n: 2 }]);
+      expect(countOf(`['${file.replace(/\\/g, '/')}']`)).toEqual([{ n: 1 }, { n: 42 }]);
+      expect(countOf(csvFileList([file]))).toEqual([{ n: 2 }]);
     } finally {
       fs.rmSync(dir, { recursive: true });
     }
