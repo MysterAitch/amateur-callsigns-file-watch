@@ -174,6 +174,7 @@ const REAL_REGISTER_ERA: [number, string, string, number, boolean | null, boolea
   [63, '2026-01-14', 'register-snapshot', 146417, true, true],
   [64, '2026-06-23', 'register-snapshot', 158318, true, false],
   [65, '2026-09-22', 'register-snapshot', 163342, true, false],
+  [66, '2026-12-24', 'register-snapshot', 159654, true, false],
 ];
 
 // Truncated after manifest index → the index the site should call the newest
@@ -183,7 +184,7 @@ const NEWEST_REGISTER_AFTER: Record<number, number> = {
   27: 27, 28: 28, 29: 29, 30: 29, 31: 29, 32: 32, 33: 33, 34: 33, 35: 33, 36: 33,
   37: 37, 38: 38, 39: 39, 40: 40, 41: 41, 42: 42, 43: 43, 44: 44, 45: 45, 46: 45,
   47: 45, 48: 48, 49: 49, 50: 50, 51: 50, 52: 52, 53: 53, 54: 53, 55: 55, 56: 56,
-  57: 57, 58: 57, 59: 57, 60: 57, 61: 61, 62: 62, 63: 62, 64: 64, 65: 65,
+  57: 57, 58: 57, 59: 57, 60: 57, 61: 61, 62: 62, 63: 62, 64: 64, 65: 65, 66: 66,
 };
 
 function realEraUpTo(lastIndex: number): ManifestDataset[] {
@@ -202,6 +203,35 @@ describe('home holdings — the newest register (whole files only)', { tags: ['u
       expect(homeHoldings(realEraUpTo(Number(after)), PREFIX_ROWS).latestRegister).toEqual({ vintage, records });
     });
   }
+
+  it('LatestRegister_WhenAListIsRecordedAsLeavingOutAFewPercent_IsStillTheNewest', () => {
+    // The lists of 23 June and 24 December 2026 leave out every Reserved
+    // callsign with a Z in it: about 4,600 records, under 3% of the register
+    // (issue #1307). Recording that must change no answer above: 2025-06-04 and
+    // 2026-01-14 are recorded as leaving out far more, and are never the newest.
+    const noted = (after: number): ManifestDataset[] => realEraUpTo(after)
+      .map(d => (d.vintage === '2026-06-23' || d.vintage === '2026-12-24' ? { ...d, coverageNote: 'leaves out Reserved callsigns with a Z' } : d));
+    for (const [after, expected] of Object.entries(NEWEST_REGISTER_AFTER)) {
+      const [, vintage] = REAL_REGISTER_ERA.find(([i]) => i === expected) ?? [];
+      expect(homeHoldings(noted(Number(after)), PREFIX_ROWS).latestRegister?.vintage, `after ${after}`).toBe(vintage);
+    }
+  });
+
+  it('LatestRegister_WhenAListIsRecordedAsLeavingRecordsOut_IsTheNewestOnlyAtNineteenTwentiethsOfTheLast', () => {
+    const newest = (rows: number, coverageNote: string): string | undefined => homeHoldings([
+      { lane: 'open-data', vintage: '2030-01-01', title: 'a', classes: ['register-snapshot'], rows: 160000 },
+      { lane: 'open-data', vintage: '2030-06-01', title: 'b', classes: ['register-snapshot'], rows, coverageNote },
+    ], PREFIX_ROWS).latestRegister?.vintage;
+    expect(newest(152000, 'leaves some out')).toBe('2030-06-01');
+    expect(newest(151999, 'leaves some out')).toBe('2030-01-01');
+    expect(newest(151999, '')).toBe('2030-06-01');
+  });
+
+  it('LatestRegister_WhenTheOnlyListIsRecordedAsLeavingRecordsOut_IsNone', () => {
+    // Nothing to measure it against, so it cannot be shown to be nearly whole.
+    const only: ManifestDataset[] = [{ lane: 'open-data', vintage: '2030-01-01', title: 'a', classes: ['register-snapshot'], rows: 160000, coverageNote: 'leaves some out' }];
+    expect(homeHoldings(only, PREFIX_ROWS).latestRegister).toBeNull();
+  });
 
   it('LatestRegister_RealArchiveTruncatedAtEachPoint_RingsTheSameFileItCounts', () => {
     for (const after of [34, 36, 46, 51, 54, 58, 59, 60, 63, 65]) {
