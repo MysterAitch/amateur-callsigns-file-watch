@@ -95,6 +95,15 @@ describe('Published data tiers', { tags: ['unit', 'data-validity'] }, () => {
       const filtered = db.prepare("SELECT intended_complete, coverage_affecting FROM history_datasets WHERE dataset = '2025-06-04'").get() as { intended_complete: string; coverage_affecting: string };
       expect(filtered.intended_complete).toBe('true');
       expect(filtered.coverage_affecting).toContain('blank product');
+      // The table of issued dates is here, and holds nothing: this build has
+      // only the lists whose converted files are committed, and all of them
+      // are from before Ofcom gave the date. The table is filled from the
+      // lists that do give it in licence-version-issued-dates.test.ts, and
+      // joined to a full register_history in projection-invariants.test.ts.
+      const issued = db.prepare(`SELECT COUNT(*) AS c FROM licence_version_issued_dates i
+        JOIN register_history h ON h.callsign = i.callsign AND h.dataset = i.dataset`).get() as { c: number | bigint };
+      expect(Number(issued.c)).toBe(0);
+      expect(summary['combined licence_version_issued_dates']).toBe(0);
       // Longitudinal join keys: cleaned unifies publisher artefacts
       // (2E1HON and its NBSP-damaged 2022 twin share one key), suffix
       // enables cohort joins against the withheld list, which rides into

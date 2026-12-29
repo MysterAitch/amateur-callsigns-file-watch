@@ -300,11 +300,12 @@ jobs:
       # deploy's compressed tiers (see the job comment). The key is the closure hash
       # with test files excluded (closure-hash action); .nvmrc is in the paths since
       # node's SQLite output can shift across versions without any hashed source
-      # changing.
+      # changing. src/v2 is in them because the combined database takes the
+      # licence issued dates from the dated events there.
       - id: closure
         uses: ./.github/actions/closure-hash
         with:
-          paths: archive reference-data src/ci/build-sqlite.ts src/shared src/sources package-lock.json .nvmrc
+          paths: archive reference-data src/ci/build-sqlite.ts src/v2 src/shared src/sources package-lock.json .nvmrc
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .tier-cache

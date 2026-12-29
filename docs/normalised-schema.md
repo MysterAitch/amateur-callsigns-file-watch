@@ -204,7 +204,11 @@ verbatim from raw.
   `Licence_Version.Licence_Issued_Date__c` has no column in this shape. It is
   carried as a dated event instead, `licence-version-issued`; why is in the
   addendum of 28 December 2026 to
-  [ADR 0021](adr/0021-frozen-derived-baseline.md).
+  [ADR 0021](adr/0021-frozen-derived-baseline.md). The combined database has it
+  as a table of its own, `licence_version_issued_dates` (`dataset`, `callsign`,
+  `cleaned`, `licence_version_issued_date`), which joins to `register_history`
+  on `dataset` and `callsign`. Ofcom has not said what the date is, so do not
+  read it as the day a call sign was first issued.
 - **`licence_version_original_start_date` semantics**: Ofcom said of one list
   of re-issued call signs, in a letter of 22 December 2017, that the original
   start date is the start date of the licence each was re-issued under. We read

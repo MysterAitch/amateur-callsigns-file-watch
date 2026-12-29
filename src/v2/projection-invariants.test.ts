@@ -224,10 +224,21 @@ describe('Ledger projection invariants - history database', { tags: ['data-valid
     expect(tableNames(history)).toEqual([
       'build_info',
       'history_datasets',
+      'licence_version_issued_dates',
       'observations',
       'ref_forbidden_suffixes',
       'register_history',
     ]);
+  });
+
+  it('HistoryProjection_IssuedDates_EachBelongToARowOfTheSameList', () => {
+    const perList = all(history, 'SELECT dataset, COUNT(*) AS n FROM licence_version_issued_dates GROUP BY dataset');
+    const counts = new Map(perList.map(row => [String(row.dataset), Number(row.n)]));
+    expect(counts.get('2026-09-22')).toBe(105_321);
+    expect(counts.get('2026-12-24')).toBe(105_890);
+    expect(counts.has('2026-06-23')).toBe(false);
+    expect(scalar(history, `SELECT COUNT(*) AS n FROM licence_version_issued_dates i
+      WHERE NOT EXISTS (SELECT 1 FROM register_history h WHERE h.callsign = i.callsign AND h.dataset = i.dataset)`)).toBe(0);
   });
 
   it('HistoryProjection_RegisterHistory_RowCountIsTheSumOfPerDatasetCounts', () => {
