@@ -82,6 +82,7 @@ import { contributionOf } from './state-at-t.ts';
 import { acquireClaimsSource, type ClaimsSourceHandle } from './event-time-coherency.ts';
 import { listArchiveKeys } from '../shared/archive.ts';
 import { DIRS } from '../shared/constants.ts';
+import { isDeclaredIncomplete } from '../shared/declared-coverage.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
 import { type ArchiveMeta, type LeavesOut } from '../shared/utils.ts';
 import { time, perfReport } from '../shared/perf.ts';
@@ -157,16 +158,7 @@ function ageBucketCase(spanExpr: string): string {
 // the latest declared-complete vintage — the censoring horizon and the
 // retention endpoint.
 export function declaredCompleteOpenDataVintages(): string[] {
-  return listArchiveKeys().filter(key => {
-    const metaPath = path.join(DIRS.archive, key, 'meta.json');
-    if (!fs.existsSync(metaPath)) return false;
-    try {
-      const meta = parseJsonObject(fs.readFileSync(metaPath, 'utf8'), metaPath) as ArchiveMeta;
-      return meta.intendedCoverage?.complete !== false;
-    } catch {
-      return false;
-    }
-  });
+  return listArchiveKeys().filter(key => !isDeclaredIncomplete(key));
 }
 
 // What a list is recorded as leaving out (leavesOut in its meta.json), or null.

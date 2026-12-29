@@ -4,7 +4,7 @@
  * Dataset-level anomaly flags (issue #467).
  *
  * Extends the neighbour-window machinery report-sweep.ts already builds for
- * the per-entry data-quality reports (windowFor/isDeclaredIncomplete/readStats)
+ * the per-entry data-quality reports (windowFor/readStats)
  * with a statistical DEVIATION FLAG: does this dataset's record count,
  * status-value distribution, or product-column emptiness sit outside the norm
  * its own neighbour window (the ~10 datasets before and after it) sets?
@@ -68,7 +68,8 @@ import { listArchiveKeys } from '../shared/archive.ts';
 import { derivedEntryFile, derivedEntryFileExists } from '../shared/derived-entries.ts';
 import { foldQuery, duckDbAvailable, sqlPathLiteral } from '../v2/report-fold.ts';
 import type { EntryStats } from '../shared/stats.ts';
-import { readStats, windowFor, isDeclaredIncomplete } from './report-sweep.ts';
+import { isDeclaredIncomplete } from '../shared/declared-coverage.ts';
+import { readStats, windowFor } from './report-sweep.ts';
 
 // --- Robust statistics -------------------------------------------------
 
