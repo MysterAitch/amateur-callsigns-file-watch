@@ -319,6 +319,7 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
     const read = new Map(record?.i);
     expect([...read.values()].filter((form) => form === '20-Apr').length).toBeGreaterThan(0);
     const itself = manifest.datasets.findIndex((d) => d.entry === 'ofcom-2023-08-18--call-sign-list--all-callsigns');
+    expect(itself).toBeGreaterThanOrEqual(0);
     expect(record?.h[itself]).not.toBe('.');
     expect(read.has(itself)).toBe(false);
   });

@@ -56,6 +56,8 @@ describe('Skip links on the hand-authored pages', { tags: ['unit'] }, () => {
     expect(pages.length).toBeGreaterThan(5);
     for (const page of pages) {
       const html = fs.readFileSync(path.join(SITE, page), 'utf8');
+      // Without this, a page that lost its skip link would pass.
+      expect(new DOMParser().parseFromString(html, 'text/html').querySelectorAll(SKIP_LINK_SELECTOR).length, `${page} has no skip link`).toBeGreaterThan(0);
       expect(brokenSkipTargets(html), page).toEqual([]);
     }
   });

@@ -146,7 +146,7 @@ describe('renderEventStripInto (issue #726)', { tags: ['ui'] }, () => {
       const assert = li.querySelector('.evt-assert');
       expect(assert, 'every event-time line must carry an asserted-by run').not.toBeNull();
       expect(assert?.textContent).toMatch(/asserted by/);
-      expect(assert?.querySelector('a')).not.toBeNull();
+      expect(assert?.querySelector('a')).toBeTruthy();
       expect(assert?.textContent).toMatch(/vintage/);
     }
   });

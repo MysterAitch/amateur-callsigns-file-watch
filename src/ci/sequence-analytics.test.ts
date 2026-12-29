@@ -171,7 +171,7 @@ describe('analyseSeries', { tags: ['unit'] }, () => {
     expect(a.projection?.capacity).toBe(26 ** 3);
     expect(a.projection?.used).toBe(3);
     expect(a.projection?.remaining).toBe(26 ** 3 - 3);
-    expect(a.projection?.yearsRemaining).not.toBeNull();
+    expect(a.projection?.yearsRemaining).toBeGreaterThan(0);
   });
 
   it('AnalyseSeries_FormerlyIssuedSeries_MakesNoExhaustionProjection', () => {

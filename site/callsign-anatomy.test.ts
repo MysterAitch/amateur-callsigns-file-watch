@@ -191,7 +191,7 @@ describe('Anatomy figure on the per-callsign page', { tags: ['ui'] }, () => {
     const params = new URLSearchParams(href.slice(href.indexOf('?') + 1));
     expect(params.get('title')).toBe('Observation about M7TEE');
     expect(params.get('body') ?? '').toContain('Surface: the per-callsign page');
-    expect(report?.querySelector('a[href="fidelity.html#reporting"]')).not.toBeNull();
+    expect(report?.querySelector('a[href="fidelity.html#reporting"]')).toBeTruthy();
     // Calm framing, matching the server-rendered affordance's language.
     expect(report?.textContent).toContain('observation for investigation, not a verdict');
   });

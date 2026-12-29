@@ -188,7 +188,7 @@ describe('enhanceTable', { tags: ['ui'] }, () => {
   it('EnhanceTable_WhenTableRendersMarkers_OffersTheCodePointsToggle', () => {
     const table = makeTable(MARKER_TABLE);
     enhanceTable(table);
-    expect(table.previousElementSibling?.querySelector('.tc-codepoints')).not.toBeNull();
+    expect(table.previousElementSibling?.querySelector('.tc-codepoints')).toBeTruthy();
   });
 
   it('EnhanceTable_WhenTableHasNoHeaderRow_DeclinesAndLeavesTheTableUntouched', () => {

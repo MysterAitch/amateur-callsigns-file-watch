@@ -283,7 +283,7 @@ describe('Ledger page render (JSDOM smoke test, live query)', { tags: ['ui'] }, 
     // non-accusatory canonical-form note, not the internal flag id).
     expect(dossier?.textContent).toContain('record fidelity');
     expect(dossier?.textContent).toContain('canonical form');
-    expect(dossier?.querySelector('details.fid-why')).not.toBeNull();
+    expect(dossier?.querySelector('details.fid-why')).toBeTruthy();
 
     // A miss clears the views and states the register-snapshot scope honestly
     // rather than hanging.
@@ -333,7 +333,7 @@ describe('Ledger entity timeline — vertical activity-feed layout (issue #466)'
     // Every event places its date on the right in a <time datetime=…>, and its
     // content (the event chips) on the left in a .tl-lead.
     const first = events[0];
-    expect(first?.querySelector('.tl-lead .ev')).not.toBeNull();
+    expect(first?.querySelector('.tl-lead .ev')).toBeTruthy();
     const when = first?.querySelector('time.tl-date');
     // The datetime attribute always carries the exact ISO vintage (#551's
     // transparency rule: nothing known is lost); the visible text is the
@@ -353,7 +353,7 @@ describe('Ledger entity timeline — vertical activity-feed layout (issue #466)'
     const twenty22 = [...(entity?.querySelectorAll('.tl-group') ?? [])]
       .find(g => g.querySelector('.tl-period time')?.textContent === '2022');
     expect(twenty22?.querySelectorAll('li.tl-event').length).toBe(2);
-    expect(twenty22?.querySelector('li.tl-event.parallel')).not.toBeNull();
+    expect(twenty22?.querySelector('li.tl-event.parallel')).toBeTruthy();
 
     // 2022-03-07 carries a real day, so its full date is shown - never
     // truncated to the month on this detail view.

@@ -140,7 +140,7 @@ describe('timeline enhancement', { tags: ['ui'] }, () => {
     const slot = doc.getElementById('timeline-scrubber');
     expect(slot?.textContent).toMatch(/Could not load the timeline data/);
     // The calm note points at the still-complete surfaces; no dead control.
-    expect(slot?.querySelector('a[href="on-this-day.html"]')).not.toBeNull();
+    expect(slot?.querySelector('a[href="on-this-day.html"]')).toBeTruthy();
     expect(slot?.querySelector('input')).toBeNull();
   });
 

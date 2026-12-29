@@ -28,7 +28,7 @@ describe('build-v1-anatomy - the page as served', { tags: ['unit'] }, () => {
     const { document } = new JSDOM(bytes(dir)).window;
     const figures = [...document.querySelectorAll('main .anatomy-figure')];
     expect(figures).toHaveLength(1);
-    expect(figures[0]?.querySelector('svg')).not.toBeNull();
+    expect(figures[0]?.querySelector('svg')).toBeTruthy();
     const names = [...(figures[0]?.querySelectorAll('tbody tr') ?? [])].map((row) => row.textContent ?? '');
     expect(names).toHaveLength(ANATOMY_PARTS.length);
     ANATOMY_PARTS.forEach((part, i) => expect(names[i]).toContain(part.name));

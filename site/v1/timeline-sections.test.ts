@@ -1244,7 +1244,7 @@ describe('v1 timeline - heading outline', { tags: ['ui'] }, () => {
   it('TimelinePage_ReadoutYear_SitsOneLevelBelowTheSectionHeadingItBelongsTo', () => {
     const year = serveStatic(makeData()).querySelector('[data-slot="year"]');
     expect(year?.tagName).toBe('H3');
-    expect(year?.closest('#timeline-scrubber')?.querySelector('h2')).not.toBeNull();
+    expect(year?.closest('#timeline-scrubber')?.querySelector('h2')).toBeTruthy();
   });
 });
 
@@ -1287,7 +1287,7 @@ describe('v1 timeline - what comes first, and what the slider changes', { tags: 
 
   it('TimelinePage_AsServed_HoldsTheYearReadoutAndTheTableOfYearlyTotalsInOneRegionWithNoChart', () => {
     const region = serveStatic(makeData()).querySelector('#timeline-scrubber');
-    expect(region?.querySelector('#tl-readout')).not.toBeNull();
+    expect(region?.querySelector('#tl-readout')).toBeTruthy();
     expect(region?.querySelectorAll('details.hx-data tbody tr')).toHaveLength(3);
     expect(region?.querySelector('.hx-chart')).toBeNull();
   });
@@ -1439,7 +1439,7 @@ describe('v1 timeline - the yearly totals as figures and bars', { tags: ['ui'] }
     expect(text).toContain('Dates in this year come from:');
     expect(text).toContain('earliest surviving date, not “the true original”');
     for (const slot of ['starts', 'reservations', 'assert', 'caveats']) {
-      expect(fold?.querySelector(`[data-slot="${slot}"]`), slot).not.toBeNull();
+      expect(fold?.querySelector(`[data-slot="${slot}"]`), slot).toBeTruthy();
     }
   });
 

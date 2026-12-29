@@ -83,7 +83,7 @@ describe('v1 anatomy page - the table of temporary RSLs is the reference data', 
   it('AnatomyPage_TemporarySuffixTable_HasTheAnchorTheCallsignPageLinksToAndSaysItIsPartial', () => {
     const heading = page().querySelector('#temporary-suffixes');
     expect(heading).not.toBeNull();
-    expect(suffixTable()?.querySelector('caption')).not.toBeNull();
+    expect(suffixTable()?.querySelector('caption')).toBeTruthy();
     expect(norm(suffixTable()?.closest('section')?.textContent)).toContain('It is partial');
     // Where sources disagree on when /NHS first ended, the page says so.
     expect(norm(suffixTable()?.closest('section')?.textContent)).toContain('9 July 2020');
@@ -145,6 +145,6 @@ describe('v1 anatomy page - the table of temporary RSLs is the reference data', 
 
   it('AnatomyPage_TemporaryRslSection_KeepsTheAnchorTheCallsignPageLinksTo', () => {
     expect(page().querySelector('#special')).not.toBeNull();
-    expect(table()?.querySelector('caption')).not.toBeNull();
+    expect(table()?.querySelector('caption')).toBeTruthy();
   });
 });

@@ -39,6 +39,28 @@ const noAssertedJsonParseRules = [
   },
 ];
 
+// `expect(row?.querySelector(...)).not.toBeNull()` passes when `row` itself was
+// never found: the chain gives undefined, which is not null. A test of the
+// claim ledger's link to the glossary passed that way with the whole page read
+// as empty.
+//
+// Only a check against null is banned. `.not.toBe('')` and the like have the
+// same gap, but can sit beside an assertion that the parent was found, and
+// `.toBeUndefined()` on a chain can mean "absent either way" on purpose.
+const missingParentMessage =
+  'This passes when the thing before `?.` is missing, because undefined is not null. Use `.toBeTruthy()`, or a check of the value itself.';
+const missingParentCall = "[callee.object.property.name='not'][callee.object.object.callee.name='expect'][callee.object.object.arguments.0.type='ChainExpression']";
+const noMissingParentRules = [
+  {
+    selector: `CallExpression[callee.property.name='toBeNull']${missingParentCall}`,
+    message: missingParentMessage,
+  },
+  {
+    selector: `CallExpression[callee.property.name='toBe'][arguments.0.raw='null']${missingParentCall}`,
+    message: missingParentMessage,
+  },
+];
+
 // The rules shared between the node-side pipeline (src/) and the browser
 // runtime (site/): both are type-checked (the latter via checkJs + JSDoc,
 // #530) so the same rules apply to both equally.
@@ -51,7 +73,7 @@ const sharedTypeAwareRules = {
   // Shared, not per-tree: applied to src/ alone it left two assertions in a
   // site/ test unreported while lint stayed green (lint-config.test.ts).
   // A JSDoc cast in a .js file is neither selector's node and is not covered.
-  'no-restricted-syntax': ['error', ...noAssertedJsonParseRules],
+  'no-restricted-syntax': ['error', ...noAssertedJsonParseRules, ...noMissingParentRules],
   // Shared for the same reason. Exercised per tree by
   // src/ci/lint/no-unseen-characters.test.ts.
   'local/no-unseen-characters': 'error',

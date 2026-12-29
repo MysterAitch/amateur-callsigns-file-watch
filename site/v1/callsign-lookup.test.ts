@@ -727,7 +727,7 @@ describe('Callsign page: structure and wording', { tags: ['ui'] }, () => {
     expect(scroller).not.toBeNull();
     expect([...(scroller?.children ?? [])].map((c) => c.className)).toEqual(['scale']);
     for (const sel of ['.tracklab', '.dial-ctl', '.dial-legend', '.dial-note']) {
-      expect(dial?.querySelector(sel), sel).not.toBeNull();
+      expect(dial?.querySelector(sel), sel).toBeTruthy();
       expect(scroller?.querySelector(sel), sel).toBeNull();
     }
     expect(dial?.hasAttribute('tabindex')).toBe(false);
