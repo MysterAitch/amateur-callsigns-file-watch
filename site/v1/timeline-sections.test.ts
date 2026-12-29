@@ -1069,6 +1069,8 @@ describe('v1 timeline - the charts as drawn', { tags: ['ui'] }, () => {
     expect(columns).toEqual([
       'minmax(0,max-content) minmax(40px,1fr) max-content',
       'minmax(0,max-content) minmax(64px,1fr) max-content',
+      // A phone zoomed to twice the size has no 64px to spare.
+      'minmax(0,max-content) minmax(24px,1fr) max-content',
     ]);
   });
 
