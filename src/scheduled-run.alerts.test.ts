@@ -647,6 +647,16 @@ describe('what particular alerts say', { tags: ['unit'] }, () => {
     expect(columnLines()).toEqual(['The file gained 1 column: 3 more records differ only in that.']);
   });
 
+  it('NewData_WhenOfcomsDateCouldNotBeRead_SaysSoAndWhatItIsFiledUnder', async () => {
+    const line = 'No date could be read from Ofcom\'s page, so it is filed under the day it was fetched. Look at the page.';
+    await handleSuccess(working(), { ...result(ORDINARY, true), ofcomReportedUpdate: undefined }, { committed: true, pushed: true });
+    holdsToTheStandard(sent[0], 'new-data', 'mirror-one');
+    expect(sent[0].body.split('\n')).toContain(line);
+    sent = [];
+    await handleSuccess(working(), result(ORDINARY, true), { committed: true, pushed: true });
+    expect(sent[0].body).not.toContain(line);
+  });
+
   it('NewData_WhenItsCallsignColumnWasFoundByItsValues_SaysSoAndThatItsShapeIsNew', async () => {
     await handleSuccess(working(), { ...result(ORDINARY, true), callsignColumnIdentifiedBy: 'values' }, { committed: true, pushed: true });
     holdsToTheStandard(sent[0], 'new-data', 'mirror-one');

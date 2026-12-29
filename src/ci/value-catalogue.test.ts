@@ -516,6 +516,21 @@ describe('collectSesWindowAttestation over the real archive', { tags: ['data-val
   }, 600_000);
 });
 
+describe('the callsigns of a raw file, for the fidelity check', { tags: ['unit'] }, () => {
+  it('RawCallsigns_WhenTheColumnIsNotTheFirst_AreStillTheCallsigns', async () => {
+    const { rawCallsigns } = await import('./value-catalogue.ts');
+    expect(rawCallsigns([['Callsign', 'Status'], ['M7TEE', 'Allocated'], ['Ofcom']], 'raw.csv')).toEqual(['M7TEE', 'Ofcom']);
+    expect(rawCallsigns([['Status', ' callsign '], ['Allocated', 'M7TEE'], ['Allocated']], 'raw.csv')).toEqual(['M7TEE', '']);
+  });
+
+  it('RawCallsigns_WhenNoColumnOrTwoAreTitledCallsign_AreRefusedByName', async () => {
+    const { rawCallsigns } = await import('./value-catalogue.ts');
+    expect(() => rawCallsigns([['Status'], ['Allocated']], 'archive/x/raw.csv')).toThrow(/archive\/x\/raw\.csv.*0 columns/);
+    expect(() => rawCallsigns([['Callsign', 'Callsign'], ['M7TEE', 'M7TEE']], 'raw.csv')).toThrow(/2 columns/);
+    expect(() => rawCallsigns([], 'raw.csv')).toThrow(/0 columns/);
+  });
+});
+
 describe('buildNormalisationFidelity over the real archive', { tags: ['data-validity'] }, () => {
   it('RealArchive_2022Export_DropsFiveFurnitureLinesOthersFaithful', async () => {
     const { buildNormalisationFidelity } = await import('./value-catalogue.ts');

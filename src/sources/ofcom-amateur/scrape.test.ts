@@ -11,6 +11,7 @@ import {
   verifyAmateurCsv,
   downloadFile,
   findCsvLink,
+  reportedUpdateDate,
 } from './scrape.ts';
 import type { ScrapeOptions } from '../../shared/utils.ts';
 
@@ -228,6 +229,43 @@ describe('findCsvLink selector scoping', { tags: ['unit'] }, () => {
 
     expect(document.getElementById('last-element')?.textContent).toBe('end');
     expect(findCsvLink(document).href).toContain('amateur-callsign-list.csv?v=123');
+  });
+});
+
+// The date Ofcom gives beside the download becomes the archive entry's name and
+// the date its page shows, so a wrong one is a false statement about Ofcom.
+describe('the date Ofcom gives for the file', { tags: ['unit'] }, () => {
+  const LINK = '<a href="/amateur/amateur-callsign-list.csv?v=1">Amateur radio call signs</a> (CSV, 12.6 MB)';
+  const dateIn = (table: string): string | undefined => {
+    const link = new JSDOM(`<table>${table}</table>`).window.document.querySelector('a');
+    if (link === null) throw new Error('the sample has no link');
+    return reportedUpdateDate(link);
+  };
+
+  it('ReportedDate_WhenTheTableIsAsOfcomPublishesIt_IsTheLastUpdatedCell', () => {
+    // The shape of the page as captured on 22 December 2026.
+    expect(dateIn(`<tr><th>Data</th><th>Last updated</th></tr><tr><td>${LINK}</td><td> 22 September 2026 </td></tr>`)).toBe('22 September 2026');
+  });
+
+  it('ReportedDate_WhenTheColumnsAreInAnotherOrder_IsStillTheLastUpdatedCell', () => {
+    expect(dateIn(`<tr><th>Last updated</th><th>Next update</th><th>Data</th></tr><tr><td>22 September 2026</td><td>1 March 2027</td><td>${LINK}</td></tr>`)).toBe('22 September 2026');
+    expect(dateIn(`<tr><th>Data</th><th>Next update</th><th>Last updated</th></tr><tr><td>${LINK}</td><td>1 March 2027</td><td>22 September 2026</td></tr>`)).toBe('22 September 2026');
+  });
+
+  it.each([
+    ['the table has no header', `<tr><td>${LINK}</td><td>22 September 2026</td></tr>`],
+    ['no column is titled as the date', `<tr><th>Data</th><th>Next update</th></tr><tr><td>${LINK}</td><td>1 March 2027</td></tr>`],
+    ['two columns are', `<tr><th>Data</th><th>Last updated</th><th>Last updated</th></tr><tr><td>${LINK}</td><td>1 March 2026</td><td>22 September 2026</td></tr>`],
+    ['the cell holds no date', `<tr><th>Data</th><th>Last updated</th></tr><tr><td>${LINK}</td><td>Monthly</td></tr>`],
+    ['the cell is empty', `<tr><th>Data</th><th>Last updated</th></tr><tr><td>${LINK}</td><td></td></tr>`],
+    ['the row is a cell short', `<tr><th>Data</th><th>Last updated</th></tr><tr><td>${LINK}</td></tr>`],
+  ])('ReportedDate_When %s_IsNotGiven', (_when, table) => {
+    expect(dateIn(table)).toBeUndefined();
+  });
+
+  it('ReportedDate_WhenTheLinkIsNotInATable_IsNotGiven', () => {
+    const link = new JSDOM(`<p>${LINK} 22 September 2026</p>`).window.document.querySelector('a');
+    expect(link === null ? 'no link' : reportedUpdateDate(link)).toBeUndefined();
   });
 });
 

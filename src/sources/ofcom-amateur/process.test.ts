@@ -78,6 +78,20 @@ describe('intake of a publication whose columns differ from the previous one', {
     expect(validateArchiveEntry('2026-09-22')).toEqual([]);
   });
 
+  it('Intake_WhenOfcomsDateCouldNotBeRead_NamesTheEntryForTodayAndClaimsNoDateFromOfcom', async () => {
+    fs.writeFileSync(FILES.downloadMetadataFile, JSON.stringify({ url: 'https://example.com/amateur-callsign-list.csv?v=1', linkText: 'Amateur radio call signs' }));
+    stage([...PREVIOUS_CSV.trimEnd().split('\r\n'), 'G0EEE,Full,Allocated']);
+    vi.useFakeTimers({ now: new Date('2027-01-15T12:00:00Z'), toFake: ['Date'] });
+    const result = await runProcess().finally(() => { vi.useRealTimers(); });
+    expect(result.archiveKey).toBe('2027-01-15');
+    expect(result.ofcomReportedUpdate).toBeUndefined();
+    const meta = await loadJsonFile<ArchiveMeta>(path.join('archive', '2027-01-15', 'meta.json'));
+    expect(meta?.linkText).toBe('Amateur radio call signs');
+    expect(meta).not.toHaveProperty('ofcomReportedUpdate');
+    expect(meta).not.toHaveProperty('ofcomReportedUpdateIso');
+    expect(validateArchiveEntry('2027-01-15')).toEqual([]);
+  });
+
   it('Intake_WhenThePublicationReordersItsColumns_StoresEveryRecordAsUnchanged', async () => {
     // Known answer: the same four records, so nothing added and nothing
     // removed - where matching on the first column would take the licence

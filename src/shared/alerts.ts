@@ -807,6 +807,9 @@ export function newDataAlert(context: AlertContext, data: NewData, conflicts: bo
 function newDataLines(data: NewData): string[] {
   const count = (n: number): string => n.toLocaleString('en-GB');
   const lines = [`Ofcom published new callsign data${data.ofcomDate === undefined ? '' : `, which it dates ${quoted(data.ofcomDate, 40)}`}: ${count(data.records)} records.`];
+  if (data.ofcomDate === undefined) {
+    lines.push('No date could be read from Ofcom\'s page, so it is filed under the day it was fetched. Look at the page.');
+  }
   if (data.callsignColumnFoundByValues === true) {
     lines.push('No column title was recognised: the callsign column was found by its values. Look that the figures are sensible.');
   }
