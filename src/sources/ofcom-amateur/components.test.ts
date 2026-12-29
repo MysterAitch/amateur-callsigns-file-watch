@@ -39,8 +39,8 @@ describe('parseCallsign', { tags: ['unit'] }, () => {
   });
 
   it('Parse_WhenBareIntermediateWithoutRsl_NotFlaggedBecauseCoresAreTheNorm', () => {
-    // Bare 20/21 values are RSL-less core callsigns - the register stores
-    // cores by design, so absence of an RSL is the norm, never a flag.
+    // Bare 20/21 values have no RSL, as nearly every value in the register
+    // does not, so its absence is the norm, never a flag.
     const r = parsed('20DLQ', 'Amateur Intermediate Radio Licence');
     expect(r).toMatchObject({ parseStatus: 'parsed', prefixSeries: '20', rsl: '', suffix: 'DLQ', placeholderForm: '2#0DLQ', impliedClass: 'Intermediate', flags: [] });
   });
