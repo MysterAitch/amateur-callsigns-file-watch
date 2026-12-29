@@ -19,7 +19,7 @@ import { explain } from './explain.ts';
 import { checkNoInflationClaims } from '../ci/trust-rating.ts';
 import { FOI_ENTRY_CONVERSIONS } from '../shared/foi-normalise.ts';
 import { loadReferenceData } from '../sources/ofcom-amateur/components.ts';
-import { DATE_COLUMN_CANONICAL_BY_RAW_HEADER } from '../sources/ofcom-amateur/normalise.ts';
+import { DATE_OUTPUT_BY_RAW_HEADER } from '../sources/ofcom-amateur/normalise.ts';
 import { assertNonEmpty } from '../testing/non-vacuity.ts';
 
 // Test names follow the project's Subject_Scenario_Outcome convention.
@@ -120,13 +120,13 @@ describe('the authored event-kind classification is total over the authored date
   it('EveryOpenDataVariantDateColumn_AcrossTheVariantRegistry_ClassifiesOrIsADocumentedExclusion', () => {
     // Issue #856: the FOI conversions have the sweep above; the open-data lane
     // previously leaned on the load-time throw alone. Sweeping the open-data
-    // variant registry's date columns (DATE_COLUMN_CANONICAL_BY_RAW_HEADER,
-    // derived from VARIANTS so a new variant keeps it in sync) makes an
+    // variant registry's date columns (DATE_OUTPUT_BY_RAW_HEADER, derived from
+    // VARIANTS and its declarations so a new variant keeps it in sync) makes an
     // unclassified new open-data date column fail in TESTS, not first at build.
-    const canonicals = new Set(DATE_COLUMN_CANONICAL_BY_RAW_HEADER.values());
-    expect(canonicals.size).toBeGreaterThan(0);
-    for (const canonical of canonicals) {
-      expect(() => eventKindForDateOutput(canonical)).not.toThrow();
+    const outputs = new Set(DATE_OUTPUT_BY_RAW_HEADER.values());
+    expect(outputs.size).toBeGreaterThan(0);
+    for (const output of outputs) {
+      expect(() => eventKindForDateOutput(output)).not.toThrow();
     }
   });
 

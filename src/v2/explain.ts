@@ -43,7 +43,7 @@ import {
 } from '../sources/ofcom-amateur/components.ts';
 import { callsignPattern } from '../shared/stats.ts';
 import { FOI_ENTRY_CONVERSIONS } from '../shared/foi-normalise.ts';
-import { DATE_COLUMN_CANONICAL_BY_RAW_HEADER } from '../sources/ofcom-amateur/normalise.ts';
+import { DATE_OUTPUT_BY_RAW_HEADER } from '../sources/ofcom-amateur/normalise.ts';
 import {
   claimConfidence,
   LISTED_PREDICATE,
@@ -538,6 +538,7 @@ const LICENCE_SCOPED_CAVEATS: ReadonlyMap<string, string> = new Map([
   ['licence-created', 'this is the LICENCE record\'s stated creation date (the source system\'s licence object), not the register record\'s origin — a licence is created when granted or reissued, so this date tracks the licence\'s lifecycle'],
   ['licence-last-modified', 'this is the LICENCE record\'s stated last-modified date — licence-object bookkeeping, absent wherever no licence exists (the reserved/available pool), with the same mass-update caveats as the other bookkeeping kinds'],
   ['licence-original-start', 'this is the CURRENT licence\'s stated original start date — related to, but not the same fact as, the earliest licence-version start surviving in a vintage; dates before 1977 are attested-unreliable (issue #565)'],
+  ['licence-version-issued', 'this is the issued date the 2026 lists give for the licence version. Ofcom has not said what this date is, and most are in 2024 whatever the original start, so it is not evidence of when the callsign was issued (H15)'],
 ]);
 
 // The raw source headers each authored event kind can be read under, LIFTED
@@ -572,8 +573,8 @@ function eventDateHeadersByKind(): ReadonlyMap<string, ReadonlySet<string>> {
       }
     }
   }
-  for (const [header, canonical] of DATE_COLUMN_CANONICAL_BY_RAW_HEADER) {
-    add(eventKindForDateOutput(canonical), header);
+  for (const [header, output] of DATE_OUTPUT_BY_RAW_HEADER) {
+    add(eventKindForDateOutput(output), header);
   }
   cachedEventDateHeadersByKind = map;
   return map;

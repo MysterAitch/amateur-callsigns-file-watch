@@ -174,6 +174,7 @@ const EVENT_KIND_BY_DATE_OUTPUT: ReadonlyMap<string, string | null> = new Map([
   ['original_start_date', 'licence-version-original-start'],
   ['licence_version_original_start_date', 'licence-version-original-start'],
   ['licence_issued_date', 'licence-issued'],
+  ['licence_version_issued_date', 'licence-version-issued'],
   ['licence_cancel_date', 'licence-cancelled'],
   ['reserved_to_date', 'reserved-until'],
   ['event_date', null],

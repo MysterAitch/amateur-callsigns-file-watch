@@ -318,10 +318,15 @@ export interface IgnoredRawLine {
 //    fixed shape to check, but the human-authored `note` puts the decision
 //    to drop it on the record rather than leaving it merely implied by its
 //    absence from the output.
+//  - 'event-date' declares a column of dates that has no output column but is
+//    carried as a dated event under `output`, the name that decides its event
+//    kind. Not checked here: the reader of the dates parses every cell and
+//    fails on one it cannot read.
 export type IgnoredColumnVerification =
   | { kind: 'empty' }
   | { kind: 'constant'; value: string }
-  | { kind: 'content-bearing'; note: string };
+  | { kind: 'content-bearing'; note: string }
+  | { kind: 'event-date'; output: string; note: string };
 
 export interface IgnoredColumnSpec {
   // Exact raw header name (matched like every other column, by NAME).
@@ -337,7 +342,7 @@ export interface IgnoredColumnSpec {
 // or variant being checked, for the error message only.
 export function verifyIgnoredColumn(spec: IgnoredColumnSpec, records: readonly Record<string, string>[], sourceLabel: string): void {
   const { column, verification } = spec;
-  if (verification.kind === 'content-bearing') return;
+  if (verification.kind === 'content-bearing' || verification.kind === 'event-date') return;
   for (let i = 0; i < records.length; i++) {
     const value = records[i][column] ?? '';
     if (verification.kind === 'empty') {
