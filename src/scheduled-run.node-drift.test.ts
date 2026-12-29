@@ -95,7 +95,101 @@ describe('Node drift on a scheduled tick', { tags: ['unit'] }, () => {
     vi.setSystemTime(start + 24 * 3_600_000);
     await tick(state, '26.13.1');
     expect(sent).toHaveLength(2);
-    expect(sent[1].body).toContain('First seen Sun 29 Nov 12:00 GMT.');
+    expect(sent[1].body).toContain('Wrong since at least Sun 29 Nov 12:00 GMT.');
+  });
+
+  it('NodeDrift_WhenItLastsMoreThanADay_IsSentAtDefaultAndSaysToLook', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    pinNodeAt('26.14.0');
+    const state: NotifyState = { consecutiveFailures: 0 };
+    const start = new Date('2026-11-29T12:00:00Z').getTime();
+    for (const day of [0, 1, 2, 5]) {
+      vi.setSystemTime(start + day * 24 * 3_600_000);
+      await tick(state, '26.13.1');
+    }
+    // 2 is ntfy's LOW, and 3 its DEFAULT, where it stays: the mirror still runs.
+    expect(sent.map(({ priority }) => priority)).toEqual(['2', '3', '3', '3']);
+    expect(sent[0].body).toContain('Nothing to do today');
+    for (const { body } of sent.slice(1)) {
+      expect(body).not.toContain('Nothing to do today');
+      expect(body).toContain('Look within two days');
+      expect(body).not.toMatch(/runuser|sudo|bash|npm |apt/);
+    }
+    expect(sent[1].body).toContain('for 1 day,');
+    expect(sent[3].body).toContain('for 5 days,');
+  });
+
+  // In December 2026 the pin moved while the host was still behind it. Each move
+  // looked like a new fault, so a host always one version behind never got past
+  // the first day.
+  it('NodeDrift_WhenThePinMovesAgainBeforeTheHostCatchesUp_KeepsCountingFromTheStart', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const state: NotifyState = { consecutiveFailures: 0 };
+    const start = new Date('2026-11-29T12:00:00Z').getTime();
+    vi.setSystemTime(start);
+    pinNodeAt('26.14.0');
+    await tick(state, '26.13.1');
+    vi.setSystemTime(start + 30 * 3_600_000);
+    pinNodeAt('26.14.1');
+    await tick(state, '26.13.1');
+    vi.setSystemTime(start + 50 * 3_600_000);
+    pinNodeAt('26.15.0');
+    // The host moved too, and is still not on the version merged.
+    await tick(state, '26.14.0');
+
+    expect(sent.map(({ priority }) => priority)).toEqual(['2', '3', '3']);
+    for (const { body } of sent) expect(body).toContain('Wrong since at least Sun 29 Nov 12:00 GMT.');
+  });
+
+  it('NodeDrift_WhenTheHostCaughtUpInBetween_CountsAfresh', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const state: NotifyState = { consecutiveFailures: 0 };
+    const start = new Date('2026-11-29T12:00:00Z').getTime();
+    vi.setSystemTime(start);
+    pinNodeAt('26.14.0');
+    await tick(state, '26.13.1');
+    vi.setSystemTime(start + 30 * 3_600_000);
+    await tick(state, '26.14.0');
+    vi.setSystemTime(start + 60 * 3_600_000);
+    pinNodeAt('26.14.1');
+    await tick(state, '26.14.0');
+
+    expect(sent.map(({ priority }) => priority)).toEqual(['2', '2']);
+    expect(sent[1].body).toContain('Wrong since at least Wed 2 Dec 00:00 GMT.');
+  });
+
+  // A time still to come is what a clock set wrong for a while leaves behind.
+  it.each([['is not a time', 'not a time'], ['is still to come', '2999-01-01T00:00:00Z']])(
+    'NodeDrift_WhenTheTimeItBegan %s_IsTakenAsLongStanding', async (_, began) => {
+      pinNodeAt('26.14.0');
+      const state: NotifyState = { consecutiveFailures: 0, lastNodeDriftFirstSeenAt: began };
+      await tick(state, '26.13.1');
+      expect(sent.map(({ priority }) => priority)).toEqual(['3']);
+      expect(sent[0].body).not.toContain('Wrong since');
+      expect(sent[0].body).toContain('Look within two days');
+    });
+
+  it('NodeDrift_WhenReportedBeforeItsStartWasKept_StaysLongStandingAsThePinMoves', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const start = new Date('2026-11-29T12:00:00Z').getTime();
+    vi.setSystemTime(start);
+    pinNodeAt('26.14.0');
+    const state: NotifyState = { consecutiveFailures: 0 };
+    await tick(state, '26.13.1');
+    delete state.lastNodeDriftFirstSeenAt;
+    vi.setSystemTime(start + 30 * 3_600_000);
+    pinNodeAt('26.14.1');
+    await tick(state, '26.13.1');
+    expect(sent.map(({ priority }) => priority)).toEqual(['2', '3']);
+  });
+
+  it('NodeDrift_WhenOnlyItsStartWasLeftInTheStateAndNodeIsRight_ForgetsIt', async () => {
+    pinNodeAt('26.14.0');
+    const state: NotifyState = { consecutiveFailures: 0, lastNodeDriftFirstSeenAt: '2026-10-01T00:00:00Z' };
+    await tick(state, '26.14.0');
+    pinNodeAt('26.14.1');
+    await tick(state, '26.14.0');
+    expect(sent.map(({ priority }) => priority)).toEqual(['2']);
   });
 
   it('NodeDrift_WhenASecondUpdateArrivesWithinTheDay_IsReportedAtOnce', async () => {

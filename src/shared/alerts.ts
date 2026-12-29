@@ -644,19 +644,35 @@ export function packageInstallFailedAlert(context: AlertContext, problem: Packag
   });
 }
 
+// `stored` is when the Node running was first found not to be the one merged,
+// whichever version that was then. Null where it cannot be read, which is taken
+// as long ago: a fault that goes on must not be reported as one just begun. So
+// is a time still to come, which a clock once set wrong leaves behind.
+//
+// It stops at DEFAULT, and does not go on to HIGH, because the mirror still runs.
+// Where it holds packages back, packagesWaitingAlert says so.
 export function nodeAlert(
   context: AlertContext,
   node: NodeDifference,
-  seen: Date | null,
+  stored: Date | null,
 ): Alert {
+  const since = stored !== null && stored <= context.now ? stored : null;
+  const days = since === null ? null : Math.floor((context.now.getTime() - since.getTime()) / 86_400_000);
+  const justBegun = days !== null && days < 1;
   return write('node', context, {
+    priority: justBegun ? 'low' : 'default',
     happened: [`The mirror is running Node ${node.running}, ${node.direction} than the ${node.pin} merged on GitHub.`],
     effect: `The mirror still runs, on Node ${node.running}. Whether this is a security matter is not known here.`,
-    action: [
-      `Nothing to do today: the host's configuration management installs ${node.pin} when it next runs.`,
-      'If this comes back tomorrow, find out why it has not.',
-    ],
-    since: firstSeen(seen),
+    action: justBegun
+      ? [
+        `Nothing to do today: the host's configuration management installs ${node.pin} when it next runs.`,
+        'If this comes back tomorrow, find out why it has not.',
+      ]
+      : [
+        `The host has not been seen on the version merged for ${days === null ? 'some time' : plural(days, 'day')}, though that version may have changed since.`,
+        'Look within two days at why its configuration management has not caught up.',
+      ],
+    ...(since === null ? {} : { since: `Wrong since at least ${alertTime(since)}.` }),
   });
 }
 
