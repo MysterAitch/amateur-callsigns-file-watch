@@ -12,6 +12,7 @@ import {
 import { foldEventTimeProjection, type EventTimeProjection } from './event-time-projection.ts';
 import { deriveStateAtT, CAVEAT_GLOSSES, RULE_GLOSSES, EMPTY_STATE_CONTEXT } from './state-at-t.ts';
 import { EVENT_DATE_KINDS } from '../v2/claim.ts';
+import { V1_COPY } from './render/v1-copy.ts';
 import type { ResolvedLedgerSource } from '../v2/collectors/types.ts';
 import type { SourceObservationSet } from '../v2/claim.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
@@ -252,6 +253,11 @@ describe('callsign event shards (issue #726)', { tags: ['unit'] }, () => {
     expect([...KIND_LABELS.keys()].sort()).toEqual([...EVENT_DATE_KINDS].sort());
     for (const caveat of CAVEAT_GLOSSES.keys()) expect(caveatLabelOf(caveat).length).toBeGreaterThan(0);
     expect([...CAVEAT_LABELS.keys()].sort()).toEqual([...CAVEAT_GLOSSES.keys()].sort());
+  });
+
+  it('CallsignPageDateNames_ForEveryKindOfDate_HaveAPlainName', () => {
+    // A kind with none would show the data's own label on the page.
+    expect(Object.keys(V1_COPY.callsign.dates.kinds).sort()).toEqual([...EVENT_DATE_KINDS].sort());
   });
 
   it('EventShards_BookkeepingNeverFeedsALicensingKindLabel', () => {
