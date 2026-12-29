@@ -4,12 +4,19 @@
 the test suite fails when this file is stale, so any PR changing archive content
 must include the regenerated table (changelog discipline, enforced).
 
-This documents **what exists**. Whether each derivation still *verifies* is the
+This lists the **files committed to this repository**. What the published site
+was built from, including the files the build makes, is on the
+[data status page](https://mysteraitch.github.io/amateur-callsigns-file-watch/v0/data-status.html).
+Whether each derivation still *verifies* is the
 [normalisation coverage dashboard](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues/360)
 (daily sweeps); intake that has not reached the archive yet is tracked in
 [`source-register.md`](source-register.md).
 
 ## Open-data lane (11 entries)
+
+The raw file is `raw.csv` unless named. **at build** means the file is not
+committed: for lists published after 23 June 2026 the build makes it from the raw
+file ([ADR 0021](https://github.com/MysterAitch/amateur-callsigns-file-watch/blob/main/docs/adr/0021-frozen-derived-baseline.md)).
 
 | entry | raw | meta | normalised | components |
 |---|---|---|---|---|
@@ -20,10 +27,10 @@ This documents **what exists**. Whether each derivation still *verifies* is the
 | 2025-06-04 | ✔ | ✔ | ✔ | ✔ |
 | 2025-06-08 | ✔ | ✔ | ✔ | ✔ |
 | 2025-11-11 | ✔ | ✔ | ✔ | ✔ |
-| 2026-01-14 | — | ✔ | ✔ | ✔ |
+| 2026-01-14 | ✔ (raw.xlsx) | ✔ | ✔ | ✔ |
 | 2026-06-23 | ✔ | ✔ | ✔ | ✔ |
-| 2026-09-22 | ✔ | ✔ | — | — |
-| 2026-12-24 | ✔ | ✔ | — | — |
+| 2026-09-22 | ✔ | ✔ | at build | at build |
+| 2026-12-24 | ✔ | ✔ | at build | at build |
 
 ## FOI lane (53 entries)
 

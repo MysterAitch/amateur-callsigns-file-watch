@@ -36,7 +36,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { listArchiveKeys } from '../shared/archive.ts';
+import { listArchiveKeys, parseSourceFileName } from '../shared/archive.ts';
 import { derivedEntryFileExists } from '../shared/derived-entries.ts';
 import { observeEntryHeader } from '../sources/ofcom-amateur/detect-variant.ts';
 import { type ArchiveMeta } from '../shared/utils.ts';
@@ -158,7 +158,7 @@ function foiAuthority(meta: FoiEntryMeta): SourceAuthority {
 }
 
 // The newest open-data publication is a full register snapshot; each carries
-// raw.csv, and (once processed) normalised.csv, stats.json and components.csv.
+// raw.csv or raw.xlsx, and (once processed) normalised.csv, stats.json, and components.csv.
 export function buildOpenDataRows(): DatasetRow[] {
   return listArchiveKeys().map((key) => {
     const dir = path.join(DIRS.archive, key);
@@ -173,11 +173,15 @@ export function buildOpenDataRows(): DatasetRow[] {
         linkText?: string;
       }
       : {};
-    const hasRaw = fileExists(dir, 'raw.csv');
+    // The file the build parses: raw.csv, or the sheet taken out of a workbook.
+    const files = meta.files ?? {};
+    const parsed = parseSourceFileName({ files });
+    const takenFrom = files[parsed]?.extractOf;
+    const hasRaw = fileExists(dir, parsed);
     // Derived-file presence is asked of the mode-resolved home (committed
     // archive, or the ledger projection when BUILDER_PROJECTION_DIR is set) -
-    // the grid reports on what the consuming build actually reads. raw.csv
-    // and meta.json stay archive reads: curated inputs, not derivations.
+    // the grid reports on what the consuming build actually reads. The raw
+    // file and meta.json stay archive reads: curated inputs, not derivations.
     const hasNormalised = derivedEntryFileExists(key, 'normalised.csv');
     const hasStats = derivedEntryFileExists(key, 'stats.json');
     const hasComponents = derivedEntryFileExists(key, 'components.csv');
@@ -192,8 +196,8 @@ export function buildOpenDataRows(): DatasetRow[] {
 
     const stages: Record<StageKey, StageCell> = {
       read: hasRaw
-        ? { state: 'done', detail: 'raw.csv is machine-readable CSV, already extracted from the source' }
-        : { state: 'none', detail: 'no raw.csv held' },
+        ? { state: 'done', detail: `${parsed} is machine-readable CSV, ${takenFrom === undefined ? 'as published' : `taken from ${takenFrom}`}` }
+        : { state: 'none', detail: 'no machine-readable file held' },
       understood: declaredVariant !== undefined
         ? { state: 'done', detail: `columns mapped (header variant ${declaredVariant})` }
         : detectedVariant !== undefined
