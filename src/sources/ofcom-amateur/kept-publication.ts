@@ -1,15 +1,14 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { calculateFileHash, serialiseJson } from '../../shared/utils.ts';
-import type { CallsignColumnUndetermined } from './callsign-column.ts';
 
 // A publication that was downloaded and refused: kept, and not processed.
 //
 // The staged download is the only copy of a refused publication, and the next
-// download overwrites it. So a publication whose callsign column cannot be
-// determined is copied, byte for byte and with its hash, to a directory the
-// run then sends to GitHub on a branch of its own (scheduled-run.ts). Nothing
-// reads either place back: a kept publication waits for a person, and for
+// download overwrites it. So a publication the rules do not fit (KeptReason)
+// is copied, byte for byte and with its hash, to a directory the run then
+// sends to GitHub on a branch of its own (scheduled-run.ts). Nothing reads
+// either place back: a kept publication waits for a person, and for
 // processing rules that fit it.
 
 // On the fetch host. Ignored by git, so that the copy is neither an
@@ -26,20 +25,24 @@ export const KEPT_BRANCH_DIR = 'kept-publications';
 export const KEPT_RAW_NAME = 'raw.csv';
 export const KEPT_RECORD_NAME = 'refusal.json';
 
+// 'none': no callsign column could be determined. 'several': more than one
+// could. 'unreadable': its bytes are not text the mirror can read
+// (SourceTextUnreadable), so nothing in it was looked at.
+export type KeptReason = 'none' | 'several' | 'unreadable';
+
 // What refusal.json holds beside the bytes.
 export interface KeptPublicationRecord {
   schemaVersion: 1;
   sha256: string;
   sizeBytes: number;
-  // 'none': no callsign column could be determined. 'several': more than one
-  // could.
-  reason: 'none' | 'several';
-  // In counts, with none of the publisher's text (CallsignColumnUndetermined).
+  reason: KeptReason;
+  // In counts and positions, with none of the publisher's text.
   detail: string;
   keptAt: string;
-  recordCount: number;
+  // This and the header are absent where the file could not be read.
+  recordCount?: number;
   // The header as published, for whoever writes the rules for it.
-  columnNames: string[];
+  columnNames?: string[];
   sourceUrl?: string;
   sourceVersionParam?: string;
   ofcomReportedUpdate?: string;
@@ -73,7 +76,7 @@ export class PublicationKept extends Error {
 // false.
 export function keepRefusedPublication(
   stagedPath: string,
-  refusal: CallsignColumnUndetermined,
+  refusal: { reason: KeptReason; message: string },
   facts: Pick<KeptPublicationRecord, 'recordCount' | 'columnNames' | 'sourceUrl' | 'sourceVersionParam' | 'ofcomReportedUpdate'>,
 ): never {
   const sha256 = calculateFileHash(stagedPath);

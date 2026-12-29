@@ -38,13 +38,13 @@ All signals are equally weighted (×1). A record’s index is the sum of the fou
 | 14 | `M/1234` | 43.48 | callsign shape 16.28; flag combination 14.70; status / product 10.93 |
 | 15 | `M/1CNB` | 42.48 | callsign shape 15.28; flag combination 14.70; status / product 10.93 |
 | 16 | `2e1GTD` | 41.85 | callsign shape 17.28; flag combination 17.28; status / product 5.71 |
-| 17 | `2E1HON{U+FFFD}` | 38.86 | callsign shape 17.28; flag combination 17.28; status / product 3.67 |
-| 18 | `G0TQK{U+FFFD}` | 38.64 | callsign shape 16.28; flag combination 16.28; status / product 4.51 |
-| 19 | `Clark` | 38.24 | callsign shape 15.70; flag combination 14.28; date behaviour 6.09 |
+| 17 | `2E1HON{U+00A0}` | 38.86 | callsign shape 17.28; flag combination 17.28; status / product 3.67 |
+| 18 | `Clark` | 38.24 | callsign shape 15.70; flag combination 14.28; date behaviour 6.09 |
+| 19 | `G0TQK{U+00A0}` | 38.06 | callsign shape 16.28; flag combination 15.70; status / product 4.51 |
 | 20 | `Kemble` | 37.40 | callsign shape 16.28; flag combination 14.28; status / product 5.26 |
 | 21 | `Baker` | 36.81 | callsign shape 15.70; flag combination 14.28; status / product 5.26 |
-| 22 | `G6 FMU` | 36.75 | callsign shape 17.28; flag combination 17.28; status / product 1.55 |
-| 23 | `G7IWE{U+FFFD}` | 34.75 | callsign shape 16.28; flag combination 16.28; status / product 1.55 |
+| 22 | `G6 FMU` | 35.16 | callsign shape 17.28; flag combination 15.70; status / product 1.55 |
+| 23 | `G7IWE{U+00A0}` | 34.16 | callsign shape 16.28; flag combination 15.70; status / product 1.55 |
 | 24 | `2#0MVL` | 33.84 | callsign shape 17.28; status / product 14.96; date behaviour 1.57 |
 | 25 | `2E0ADR` | 33.83 | callsign shape 13.58; flag combination 12.96; status / product 5.71 |
 
@@ -212,27 +212,17 @@ Each record’s signals are listed strongest-first. “Records sharing it” is 
 | date behaviour | `no-version-dates` | 53,764 of 159,654 | 33.7% | 1.57 |
 | **total** | | | | **41.85** |
 
-### 17. `2E1HON{U+FFFD}` — 38.86 bits
+### 17. `2E1HON{U+00A0}` — 38.86 bits
 
 | signal | this record’s value | records sharing it | share | bits |
 |---|---|---|---:|---:|
-| callsign shape | `NANAAA{U+FFFD}` | 1 of 159,654 | 0.000626% | 17.28 |
-| flag combination | `encoding-failure;forbidden-suffix;forbidden-suffix-issued-after-first-known-list;rsl-in-register` | 1 of 159,654 | 0.000626% | 17.28 |
+| callsign shape | `NANAAA{U+00A0}` | 1 of 159,654 | 0.000626% | 17.28 |
+| flag combination | `forbidden-suffix;forbidden-suffix-issued-after-first-known-list;rsl-in-register;whitespace` | 1 of 159,654 | 0.000626% | 17.28 |
 | status / product | `Allocated / Amateur Intermediate Radio Licence` | 12,563 of 159,654 | 7.87% | 3.67 |
 | date behaviour | `modified-after-start` | 103,543 of 159,654 | 64.9% | 0.62 |
 | **total** | | | | **38.86** |
 
-### 18. `G0TQK{U+FFFD}` — 38.64 bits
-
-| signal | this record’s value | records sharing it | share | bits |
-|---|---|---|---:|---:|
-| callsign shape | `ANAAA{U+FFFD}` | 2 of 159,654 | 0.00125% | 16.28 |
-| flag combination | `encoding-failure;stripped-collision` | 2 of 159,654 | 0.00125% | 16.28 |
-| status / product | `Reserved / Amateur Full Radio Licence` | 7,029 of 159,654 | 4.40% | 4.51 |
-| date behaviour | `no-version-dates` | 53,764 of 159,654 | 33.7% | 1.57 |
-| **total** | | | | **38.64** |
-
-### 19. `Clark` — 38.24 bits
+### 18. `Clark` — 38.24 bits
 
 | signal | this record’s value | records sharing it | share | bits |
 |---|---|---|---:|---:|
@@ -241,6 +231,16 @@ Each record’s signals are listed strongest-first. “Records sharing it” is 
 | date behaviour | `unmodified-since-start` | 2,346 of 159,654 | 1.47% | 6.09 |
 | status / product | `Allocated / Amateur Foundation Radio Licence` | 35,576 of 159,654 | 22.3% | 2.17 |
 | **total** | | | | **38.24** |
+
+### 19. `G0TQK{U+00A0}` — 38.06 bits
+
+| signal | this record’s value | records sharing it | share | bits |
+|---|---|---|---:|---:|
+| callsign shape | `ANAAA{U+00A0}` | 2 of 159,654 | 0.00125% | 16.28 |
+| flag combination | `stripped-collision;whitespace` | 3 of 159,654 | 0.00188% | 15.70 |
+| status / product | `Reserved / Amateur Full Radio Licence` | 7,029 of 159,654 | 4.40% | 4.51 |
+| date behaviour | `no-version-dates` | 53,764 of 159,654 | 33.7% | 1.57 |
+| **total** | | | | **38.06** |
 
 ### 20. `Kemble` — 37.40 bits
 
@@ -262,25 +262,25 @@ Each record’s signals are listed strongest-first. “Records sharing it” is 
 | date behaviour | `no-version-dates` | 53,764 of 159,654 | 33.7% | 1.57 |
 | **total** | | | | **36.81** |
 
-### 22. `G6 FMU` — 36.75 bits
+### 22. `G6 FMU` — 35.16 bits
 
 | signal | this record’s value | records sharing it | share | bits |
 |---|---|---|---:|---:|
 | callsign shape | `AN{U+0020}AAA` | 1 of 159,654 | 0.000626% | 17.28 |
-| flag combination | `stripped-collision;whitespace` | 1 of 159,654 | 0.000626% | 17.28 |
+| flag combination | `stripped-collision;whitespace` | 3 of 159,654 | 0.00188% | 15.70 |
 | status / product | `Allocated / Amateur Full Radio Licence` | 54,387 of 159,654 | 34.1% | 1.55 |
 | date behaviour | `modified-after-start` | 103,543 of 159,654 | 64.9% | 0.62 |
-| **total** | | | | **36.75** |
+| **total** | | | | **35.16** |
 
-### 23. `G7IWE{U+FFFD}` — 34.75 bits
+### 23. `G7IWE{U+00A0}` — 34.16 bits
 
 | signal | this record’s value | records sharing it | share | bits |
 |---|---|---|---:|---:|
-| callsign shape | `ANAAA{U+FFFD}` | 2 of 159,654 | 0.00125% | 16.28 |
-| flag combination | `encoding-failure;stripped-collision` | 2 of 159,654 | 0.00125% | 16.28 |
+| callsign shape | `ANAAA{U+00A0}` | 2 of 159,654 | 0.00125% | 16.28 |
+| flag combination | `stripped-collision;whitespace` | 3 of 159,654 | 0.00188% | 15.70 |
 | status / product | `Allocated / Amateur Full Radio Licence` | 54,387 of 159,654 | 34.1% | 1.55 |
 | date behaviour | `modified-after-start` | 103,543 of 159,654 | 64.9% | 0.62 |
-| **total** | | | | **34.75** |
+| **total** | | | | **34.16** |
 
 ### 24. `2#0MVL` — 33.84 bits
 

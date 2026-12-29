@@ -322,7 +322,7 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
   it('Lookup_OneEntryOfEachKindOfWriting_CarriesExactlyItsOwnFlags', () => {
     const written = Object.fromEntries(['G0TQK', 'G6FMU', 'G0JRK', 'M/PT2FM', 'REF'].map((key) => [key, findRecord(key)?.w]));
     expect(written).toEqual({
-      G0TQK: ['encoding-failure', 'whitespace'],
+      G0TQK: ['whitespace'],
       G6FMU: ['whitespace'],
       G0JRK: ['lowercase'],
       'M/PT2FM': ['hash-in-register'],

@@ -105,7 +105,7 @@ const result = (texts: Texts, wasNewArchiveEntry: boolean): Parameters<typeof ha
 });
 
 // A publication intake refused, as intake reports it.
-const keptPublication = (reason: 'none' | 'several', detail = 'The callsign column could not be determined.'): PublicationKept =>
+const keptPublication = (reason: 'none' | 'several' | 'unreadable', detail = 'The callsign column could not be determined.'): PublicationKept =>
   new PublicationKept({
     schemaVersion: 1,
     sha256: 'ab'.repeat(32),
@@ -682,6 +682,13 @@ describe('what particular alerts say', { tags: ['unit'] }, () => {
     await handleKeptPublication(working(), keptPublication('several'), () => true);
     holdsToTheStandard(sent[0], 'publication-kept', 'mirror-one');
     expect(sent[0].body.split('\n')[1]).toBe('More than one of its columns could be the callsign column, and nothing says which.');
+  });
+
+  it('KeptPublication_WhenItHoldsAByteNobodyHasReviewed_SaysThatItCouldNotBeRead', async () => {
+    await handleKeptPublication(working(), keptPublication('unreadable'), () => true);
+    holdsToTheStandard(sent[0], 'publication-kept', 'mirror-one');
+    expect(sent[0].priority).toBe('4');
+    expect(sent[0].body.split('\n')[1]).toBe('It holds a character the mirror cannot read, and nothing says which character it is.');
   });
 
   it('KeptPublication_WhenItCouldNotBeSentToGitHub_SaysItIsOnTheHostOnly', async () => {

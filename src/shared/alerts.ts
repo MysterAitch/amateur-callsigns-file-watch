@@ -848,15 +848,18 @@ export function changedSilentlyAlert(context: AlertContext, version: string | un
 // are the publisher's text; those are in the log and beside the kept file.
 export function publicationKeptAlert(
   context: AlertContext,
-  kept: { reason: 'none' | 'several'; sent: boolean; keptAt: Date | null; repeating: boolean },
+  kept: { reason: 'none' | 'several' | 'unreadable'; sent: boolean; keptAt: Date | null; repeating: boolean },
 ): Alert {
+  const why = {
+    none: 'No callsign column could be determined in it.',
+    several: 'More than one of its columns could be the callsign column, and nothing says which.',
+    unreadable: 'It holds a character the mirror cannot read, and nothing says which character it is.',
+  };
   return write('publication-kept', context, {
     priority: kept.repeating ? 'default' : 'high',
     happened: [
       'Ofcom published a file that was kept and not processed.',
-      kept.reason === 'several'
-        ? 'More than one of its columns could be the callsign column, and nothing says which.'
-        : 'No callsign column could be determined in it.',
+      why[kept.reason],
       kept.sent
         ? 'The file is whole on GitHub, on a branch of its own, and on the host.'
         : 'The file is whole on the host only: sending it to GitHub failed, and is tried again.',

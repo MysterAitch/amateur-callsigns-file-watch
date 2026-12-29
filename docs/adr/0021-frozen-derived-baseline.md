@@ -162,3 +162,47 @@ column of the canonical shape, so this one was stored and went no further (#1089
 - **What would reverse it.** Ofcom saying what the date means, if that makes it a
   fact the canonical shape should have; or a second such column, since a side
   route used twice is a sign the shape is wrong.
+
+## Addendum (2026-12-29): four frozen entries were derived again, once, because we had misread them
+
+Decision 4 says the frozen files are never regenerated. Four of them have been.
+This is a single exception for a fault of ours, and not a precedent.
+
+**What was wrong.** Ofcom writes a no-break space after three callsigns: `G0TQK`,
+`G7IWE`, and `2E1HON`. Some files store it as UTF-8 and others as the single byte
+`A0`. We read every open-data file as UTF-8, where a lone `A0` is not valid, so
+the space became U+FFFD, "a character we could not read". The site then
+described our own misreading as something Ofcom had published. Both derivations
+read the file the same wrong way, so the parity gate saw them agree.
+
+- **What changed.** The entries of 2022-05-30, 2023-02-20, 2025-04-08, and
+  2025-06-04. In `normalised.csv` and `components.csv` it is one line for each of
+  the callsigns the entry holds in that form: three, three, three, and two. The
+  flag on those lines is now `whitespace` and not `encoding-failure`, the counts
+  and examples in `stats.json` follow, and `meta.json` records the new sizes and
+  hashes. No row moved, no raw file was touched, and the other five entries were
+  read rightly and are as they were.
+- **How.** With the converter that made the files, and not with the ledger, so
+  that they are still a second derivation for the ledger's to be compared with
+  (`src/sources/ofcom-amateur/rederive-misread-entries.ts`). It refuses an entry
+  whose files are not exactly what the old reading gives, so nothing but the
+  encoding could change.
+- **What stops it happening again.** `src/shared/source-text.ts` reads a file as
+  UTF-8, or as one-byte characters that somebody has reviewed, and refuses any
+  other. `src/ci/source-encoding.test.ts` checks that every held file is read
+  without losing a byte, which the parity gate and the reconstruction oracle
+  cannot see.
+- **Rejected: correct the code and leave the four files.** The parity gate would
+  then fail, or would need a list of differences it accepts, and the committed
+  files would go on saying something untrue about what Ofcom published.
+- **Rejected: copy the four from the ledger's own output.** It gives the same
+  bytes and proves nothing: the comparison would be of the ledger with itself.
+- **Rejected: read whatever is not UTF-8 as `latin1`.** That accepts any byte, so
+  the next unknown one would pass as text and nobody would be told.
+- **What would reverse it.** Evidence that the byte `A0` in these files is not a
+  no-break space. The evidence that it is one: Ofcom's list of 24 November 2023
+  is held in two copies, and where one has `A0` the other has the UTF-8 no-break
+  space, with no other difference.
+- **What does not follow from it.** A better rule, a new flag, or a new column is
+  not a reason to derive a frozen entry again. Another misreading of the bytes
+  would need its own decision, recorded here.

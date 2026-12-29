@@ -25,18 +25,6 @@ import { assertNonEmpty } from '../testing/non-vacuity.ts';
 // Both see the ledger's loaders and the disclosure conversions, and nothing
 // else. Any other code that reads a published file needs its own test.
 
-// Files still read with the wrong encoding, by exact name. The comparison is
-// exact in both directions: a new one fails, and so does fixing one without
-// taking it off this list.
-const KNOWN_MISREAD: readonly string[] = [
-  'opendata/2022-05-30/raw.csv',
-  'opendata/2023-02-20/raw.csv',
-  'opendata/2025-04-08/raw.csv',
-  'opendata/2025-06-04/raw.csv',
-  'opendata/2026-09-22/raw.csv',
-  'opendata/2026-12-24/raw.csv',
-];
-
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
 const archiveDir = path.join(REPO_ROOT, DIRS.archive);
 const REPLACEMENT_CHARACTER = '\uFFFD';
@@ -58,13 +46,13 @@ export function isMisread(bytes: Buffer, source: Pick<SourceObservationSet, 'enc
 }
 
 describe('the encoding every held file is read with', { tags: ['data-validity'] }, () => {
-  it('HeldFiles_WhenLoadedForTheLedger_LoseNoByteExceptTheKnownOnes', { timeout: 300_000 }, () => {
+  it('HeldFiles_WhenLoadedForTheLedger_LoseNoByte', { timeout: 300_000 }, () => {
     const notUtf8 = collectLedgerSources({ archiveDir, foiDir: defaultFoiDir() })
       .filter(source => !isUtf8(bytesOf(source.sourceFile)));
     const misread = assertNonEmpty(notUtf8, 'held files that are not valid UTF-8')
       .filter(source => isMisread(bytesOf(source.sourceFile), source.load()))
       .map(source => source.sourceFile);
-    expect(misread.sort()).toEqual([...KNOWN_MISREAD].sort());
+    expect(misread).toEqual([]);
   });
 
   it('DisclosedFiles_WhenAConversionDeclaresTheirEncoding_HoldBytesThatAgree', () => {

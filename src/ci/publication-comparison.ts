@@ -3,6 +3,7 @@ import * as path from 'path';
 import { parse } from 'csv-parse/sync';
 import { buildDiffSummary } from '../shared/archive.ts';
 import { isPlainObject } from '../shared/json-shape.ts';
+import { readSourceText } from '../shared/source-text.ts';
 import { resolveCallsignColumn } from '../sources/ofcom-amateur/callsign-column.ts';
 
 // Which comparison with the previous publication a publication's page shows.
@@ -73,7 +74,7 @@ function rawRecords(archiveDir: string, key: string): Record<string, string>[] {
   if (!fs.existsSync(rawPath)) {
     throw new Error(`The comparison for ${key} has to be recomputed, and ${rawPath} is missing.`);
   }
-  return parse(fs.readFileSync(rawPath, 'utf8'), { columns: true, skip_empty_lines: true }) as Record<string, string>[];
+  return parse(readSourceText(rawPath), { columns: true, skip_empty_lines: true }) as Record<string, string>[];
 }
 
 // Undefined where there is no comparison to show: no summary, or one that only

@@ -13,6 +13,7 @@ import {
 } from './utils.ts';
 import { DIRS } from './constants.ts';
 import { scopeArchiveKeys } from './derived-entries.ts';
+import { readSourceText } from './source-text.ts';
 
 const ARCHIVE_DIR = DIRS.archive;
 
@@ -60,7 +61,7 @@ export interface CsvShape {
 // dataset into memory more than once. Used both by live processing and by the
 // historical migration script.
 export function inspectCsvShape(filePath: string): CsvShape {
-  const csvContent = fsSync.readFileSync(filePath, 'utf8');
+  const csvContent = readSourceText(filePath);
   const parsed = parse(csvContent, {
     columns: true,
     skip_empty_lines: true,
@@ -354,7 +355,7 @@ export function readPreviousArchiveRecords(excludingKey: string): { records: Csv
   const previousKey = keys[keys.length - 1];
   const rawPath = path.join(ARCHIVE_DIR, previousKey, 'raw.csv');
   if (!fsSync.existsSync(rawPath)) return null;
-  const content = fsSync.readFileSync(rawPath, 'utf8');
+  const content = readSourceText(rawPath);
   const records = parse(content, {
     columns: true,
     skip_empty_lines: true,

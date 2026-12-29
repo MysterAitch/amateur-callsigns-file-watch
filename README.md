@@ -523,11 +523,15 @@ journalctl -u amateur-callsigns-mirror.service --since today
 - **No link found, more than one, or missing columns:** Ofcom changed the page or the file, and the code needs changing to match. [Open an issue](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues).
 - **A record count regression:** the file has less than half the records of the one before, and was refused. Compare the two by hand.
 
-A file whose callsign column cannot be determined is not a failing run, and is not tried again: it is [kept and not processed](#a-publication-was-kept-and-not-processed), and has an alert of its own.
+A file that holds a character the mirror cannot read, or whose callsign column cannot be determined, is not a failing run, and is not tried again: it is [kept and not processed](#a-publication-was-kept-and-not-processed), and has an alert of its own.
 
 #### A publication was kept and not processed
 
-Ofcom published a file, and the mirror could not determine which of its columns holds the callsigns: none could be, or more than one could. That includes a file whose callsign column has the title it always had, where another column now holds callsigns too (a "previous callsign" column, say, filled for even one record), or where the titled column no longer holds callsigns. Records are sorted, matched, and counted on that column, so the mirror does not guess. Nothing was archived and the site is unchanged. **New processing rules are needed for that file**; until the code has them, nothing processes it.
+Ofcom published a file, and the mirror could not determine which of its columns holds the callsigns: none could be, or more than one could. That includes a file whose callsign column has the title it always had, where another column now holds callsigns too (a "previous callsign" column, say, filled for even one record), or where the titled column no longer holds callsigns. Records are sorted, matched, and counted on that column, so the mirror does not guess.
+
+Or the file holds a byte that is not part of any UTF-8 character, and that nobody has looked at and said which character it is. Read anyway, the character would be lost from everything made from the file. The alert says which of these it was.
+
+Nothing was archived and the site is unchanged. **New processing rules are needed for that file**; until the code has them, nothing processes it.
 
 Where the file is, whole and with its sha256 beside it in `refusal.json`:
 
@@ -537,8 +541,8 @@ Where the file is, whole and with its sha256 beside it in `refusal.json`:
 What to do:
 
 1. First: [which machine, how to log in, and the status command](#8-check-the-host-and-install-updates). The log says what was found, in counts: `journalctl -u amateur-callsigns-mirror.service --since today`, as root.
-2. Open the kept `raw.csv` and look at its header and a few rows. `refusal.json` lists the header as published. Either a column was renamed, or a second column now holds callsigns.
-3. Change the rules to fit it, in an ordinary clone and by pull request: the column titles the mirror knows are in `src/sources/ofcom-amateur/normalise.ts`, and how a column is determined is in `src/sources/ofcom-amateur/callsign-column.ts`.
+2. Open the kept `raw.csv` and look at its header and a few rows. `refusal.json` lists the header as published. Either a column was renamed, or a second column now holds callsigns. For a character that could not be read, `refusal.json` gives the byte, its line, and its place in the line instead, and no header.
+3. Change the rules to fit it, in an ordinary clone and by pull request: the column titles the mirror knows are in `src/sources/ofcom-amateur/normalise.ts`, how a column is determined is in `src/sources/ofcom-amateur/callsign-column.ts`, and the bytes that have been reviewed are in `src/shared/source-text.ts`.
 4. Nothing more is needed on the host. Once the change is merged the host receives it on its next tick, and at its next window downloads the file once more and judges it by the new rules. If they fit, it is archived as any publication is. If they do not, it stays kept and nothing more is said.
 5. Close the kept file's pull request and delete its branch once the publication is on `main`. The host's copy can be deleted then too.
 

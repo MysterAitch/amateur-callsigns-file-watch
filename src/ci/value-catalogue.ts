@@ -22,6 +22,7 @@ import { derivedEntryFile, derivedEntryFileExists, isDerivedEntryFile } from '..
 import { buildFoiObservations } from '../shared/foi-observations.ts';
 import { parseCallsign, cleanedCallsign, loadReferenceData, normaliseLicenceCategory, type ReferenceData } from '../sources/ofcom-amateur/components.ts';
 import { mdCode } from '../shared/markdown.ts';
+import { readSourceText } from '../shared/source-text.ts';
 import { escapeHtml } from './render/html.ts';
 import { buildValueCatalogueFold, type FoldedFields } from './value-catalogue-fold.ts';
 import { availablePoolEntries } from '../v2/collectors/available-pool.ts';
@@ -669,7 +670,7 @@ export function buildNormalisationFidelity(): EntryFidelity[] {
     // side is a derived file and resolves through the archive/projection switch.
     if (!fs.existsSync(rawPath) || !derivedEntryFileExists(key, 'normalised.csv')) continue;
     const normPath = derivedEntryFile(key, 'normalised.csv');
-    const rawRows = (parse(fs.readFileSync(rawPath, 'utf8'), { bom: true, skip_empty_lines: true, relax_column_count: true }) as string[][])
+    const rawRows = (parse(readSourceText(rawPath), { bom: true, skip_empty_lines: true, relax_column_count: true }) as string[][])
       .slice(1).map(r => r[0] ?? '');
     const normRows = (parse(fs.readFileSync(normPath, 'utf8'), { columns: true, bom: true, skip_empty_lines: true }) as Record<string, string>[])
       .map(r => r['callsign'] ?? '');

@@ -62,6 +62,17 @@ describe('the comparison a publication page shows', { tags: ['unit'] }, () => {
     });
   });
 
+  it('Comparison_WhenAColumnIsAddedAndANoBreakSpaceIsNowStoredAsOneByte_CountsTheRecordAsOnlyGainingTheColumn', () => {
+    // Known answer: G0DDD keeps its space and only gains the column.
+    const nbsp = String.fromCharCode(0xa0);
+    const before = PREVIOUS_CSV.replace('G0DDD', `G0DDD${nbsp}`);
+    const after = WITH_A_COLUMN_ADDED.replace('G0EEE', `G0DDD${nbsp}`);
+    entry(PREVIOUS, before, headerOf(before));
+    entry(CURRENT, after, headerOf(after));
+    fs.writeFileSync(path.join(archive, CURRENT, 'raw.csv'), Buffer.from(after, 'latin1'));
+    expect(comparisonToShow(archive, CURRENT, STORED_BEFORE)?.diff).toMatchObject({ columnSetChangedOnly: 3, fieldChanged: 1, added: 0, removed: 0 });
+  });
+
   it('Comparison_WhenTheStoredSummaryPredatesTheColumnCountsAndTheHeaderIsThePreviousOnes_IsShownAsStoredWithoutReadingARawFile', () => {
     // With the same columns on both sides the earlier count is right, and the
     // build does not pay for two raw files: neither exists here to be read.

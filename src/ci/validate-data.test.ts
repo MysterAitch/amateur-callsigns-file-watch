@@ -146,6 +146,13 @@ describe('validateArchiveEntry', { tags: ['unit'] }, () => {
     expect(problems.some(p => p.problem.includes('line accounting failed'))).toBe(true);
   });
 
+  it('ArchiveEntry_WhenItsLinesCannotBeCountedForAnUnreviewedByte_FailsNamingTheByte', () => {
+    writeAccountedEntry(tmpRoot, '2026-06-23');
+    fs.appendFileSync(path.join(tmpRoot, DIRS.archive, '2026-06-23', 'raw.csv'), Buffer.from([0x92]));
+    const problems = validateArchiveEntry('2026-06-23');
+    expect(problems.some(p => p.problem.includes('byte 0x92 at line 5'))).toBe(true);
+  });
+
   it('ArchiveEntry_WhenHeaderLineDrifts_Fails', () => {
     writeAccountedEntry(tmpRoot, '2026-06-23', {
       headerLines: [{ line: 1, content: 'Value,Status,Type,ExtraColumn' }],
@@ -392,6 +399,13 @@ describe('deepValidateEntryCsv', { tags: ['unit'] }, () => {
     writeEntry(tmpRoot, '2026-06-23', broken);
     const problems = deepValidateEntryCsv('2026-06-23');
     expect(problems.some(p => p.problem.includes('parse'))).toBe(true);
+  });
+
+  it('DeepValidation_WhenTheListHoldsAnUnreviewedByte_FailsNamingTheByteAndWhereItIs', () => {
+    writeEntry(tmpRoot, '2026-06-23', CSV);
+    fs.appendFileSync(path.join(tmpRoot, DIRS.archive, '2026-06-23', 'raw.csv'), Buffer.from([0x92]));
+    const problems = deepValidateEntryCsv('2026-06-23');
+    expect(problems.map(p => p.problem)).toEqual([expect.stringContaining('byte 0x92 at line 4, byte 1 of the line')]);
   });
 
   it('DeepValidation_WhenRecordCountDisagreesWithMeta_Fails', () => {

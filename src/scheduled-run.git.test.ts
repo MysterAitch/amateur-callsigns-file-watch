@@ -1332,6 +1332,16 @@ describe('a publication kept and not processed', { tags: ['unit'] }, () => {
     expect(sent).toHaveLength(1);
   });
 
+  it('KeptPublication_WhenTheReviewedBytesChangeOnTheHost_IsDownloadedAndJudgedAfresh', async () => {
+    // The bytes the mirror can read are listed outside the source's own folder.
+    // Watching that folder alone would leave a file kept for its bytes waiting
+    // for ever after somebody had reviewed them.
+    await tick('2026-12-24T10:00:00Z');
+    changeOnOriginMain('src/shared/source-text.ts');
+    await tick('2026-12-24T14:00:00Z');
+    expect(downloads).toBe(2);
+  });
+
   it('KeptPublication_WhenALaterPublicationIsProcessed_IsNoLongerOutstandingAndStaysOutOfItsCommit', async () => {
     await tick('2026-12-24T10:00:00Z');
     ofcom = { version: '8', content: PROCESSABLE };

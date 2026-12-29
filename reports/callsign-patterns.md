@@ -59,7 +59,7 @@ curated descriptor is surfaced as unknown, never bucketed silently.
 | `A/AAANAAA` | visitor / temporary-reciprocal format - single-letter UK country prefix + / + home callsign | — | 1 | — | — | 1 | — | 1 | — | 1 | — | — |
 | `A/NANAA` | visitor / temporary-reciprocal format - single-letter UK country prefix + / + home callsign | — | 1 | 1 | — | — | — | — | — | — | — | — |
 
-### Unknown / unexpected patterns (25)
+### Unknown / unexpected patterns (23)
 
 | pattern | 2026-12-24 | 2026-09-22 | 2026-06-23 | 2026-01-14 | 2025-11-11 | 2025-06-08 | 2025-06-04 | 2025-05-27 | 2025-04-08 | 2023-02-20 | 2022-05-30 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -67,7 +67,7 @@ curated descriptor is surfaced as unknown, never bucketed silently.
 | `NNAA` | 5 | 5 | 5 | 4 | 4 | — | 4 | — | 5 | 5 | 5 |
 | `AAAA` | 3 | 3 | 3 | 3 | 3 | — | — | — | 3 | 3 | 3 |
 | `Aaaaa` | 3 | — | — | — | — | — | — | — | — | — | — |
-| `ANAAA{U+FFFD}` | 2 | 2 | — | — | — | — | 1 | — | 2 | 2 | 2 |
+| `ANAAA{U+00A0}` | 2 | 2 | 2 | 2 | 2 | — | 1 | — | 2 | 2 | 2 |
 | `Aaaaaa` | 2 | — | — | — | — | — | — | — | — | — | — |
 | `.` | 1 | 1 | — | — | — | — | — | — | — | — | — |
 | `AAAAAAAAAAA` | 1 | 1 | 1 | 1 | — | — | — | — | 1 | — | — |
@@ -79,13 +79,11 @@ curated descriptor is surfaced as unknown, never bucketed silently.
 | `Aaaaaaaaa` | 1 | — | — | — | — | — | — | — | — | — | — |
 | `N#NAAA` | 1 | 1 | — | 1 | 1 | — | — | — | — | — | — |
 | `NAAAA` | 1 | 1 | 1 | 1 | 1 | — | 1 | — | 1 | 1 | 1 |
-| `NANAAA{U+FFFD}` | 1 | 1 | — | — | — | — | 1 | — | 1 | 1 | 1 |
+| `NANAAA{U+00A0}` | 1 | 1 | 1 | 1 | 1 | — | 1 | — | 1 | 1 | 1 |
 | `NaNAAA` | 1 | 1 | 1 | — | — | — | 1 | — | 1 | 1 | 1 |
 | `aNaaa` | 1 | 1 | 1 | 1 | 1 | — | 1 | — | 1 | 1 | 1 |
 | _(empty)_ | — | — | — | — | — | — | — | — | — | 2 | 4 |
 | `,,` | — | — | — | — | — | — | 1 | — | — | 1 | 1 |
-| `ANAAA{U+00A0}` | — | — | 2 | 2 | 2 | — | — | — | — | — | — |
-| `NANAAA{U+00A0}` | — | — | 1 | 1 | 1 | — | — | — | — | — | — |
 | `NN-Aaa` | — | — | — | — | 15 | — | — | — | 16 | 15 | 15 |
 | `NNNNNNNN` | — | — | — | — | — | — | 1 | — | 1 | — | — |
 
@@ -114,7 +112,7 @@ curated descriptor is surfaced as unknown, never bucketed silently.
 | `Aaaaa` | 3 | — | — | — | — | — | — | — | — | — | — |
 | `A/#AANAAA` | 2 | 2 | 2 | — | — | — | 2 | — | 2 | 2 | 2 |
 | `A/NNNN` | 2 | 2 | 2 | 1 | 1 | — | 2 | — | 2 | 2 | 2 |
-| `ANAAA{U+FFFD}` | 2 | 2 | — | — | — | — | 1 | — | 2 | 2 | 2 |
+| `ANAAA{U+00A0}` | 2 | 2 | 2 | 2 | 2 | — | 1 | — | 2 | 2 | 2 |
 | `Aaaaaa` | 2 | — | — | — | — | — | — | — | — | — | — |
 | `.` | 1 | 1 | — | — | — | — | — | — | — | — | — |
 | `A/#AANAA` | 1 | 1 | 1 | 1 | 1 | — | 1 | — | 1 | 1 | 1 |
@@ -135,7 +133,7 @@ curated descriptor is surfaced as unknown, never bucketed silently.
 | `Aaaaaaaaa` | 1 | — | — | — | — | — | — | — | — | — | — |
 | `N#NAAA` | 1 | 1 | — | 1 | 1 | — | — | — | — | — | — |
 | `NAAAA` | 1 | 1 | 1 | 1 | 1 | — | 1 | — | 1 | 1 | 1 |
-| `NANAAA{U+FFFD}` | 1 | 1 | — | — | — | — | 1 | — | 1 | 1 | 1 |
+| `NANAAA{U+00A0}` | 1 | 1 | 1 | 1 | 1 | — | 1 | — | 1 | 1 | 1 |
 | `NaNAAA` | 1 | 1 | 1 | — | — | — | 1 | — | 1 | 1 | 1 |
 | `aNaaa` | 1 | 1 | 1 | 1 | 1 | — | 1 | — | 1 | 1 | 1 |
 | _(empty)_ | — | — | — | — | — | — | — | — | — | 2 | 4 |
@@ -145,8 +143,6 @@ curated descriptor is surfaced as unknown, never bucketed silently.
 | `A/AAANAAA` | — | 1 | — | — | 1 | — | 1 | — | 1 | — | — |
 | `A/NANAA` | — | 1 | 1 | — | — | — | — | — | — | — | — |
 | `AANNN` | — | — | — | — | 1 | — | 1 | — | 1 | — | — |
-| `ANAAA{U+00A0}` | — | — | 2 | 2 | 2 | — | — | — | — | — | — |
-| `NANAAA{U+00A0}` | — | — | 1 | 1 | 1 | — | — | — | — | — | — |
 | `NN-Aaa` | — | — | — | — | 15 | — | — | — | 16 | 15 | 15 |
 | `NNNNNNNN` | — | — | — | — | — | — | 1 | — | 1 | — | — |
 
@@ -177,7 +173,7 @@ curated descriptor is surfaced as unknown, never bucketed silently.
 | `Aaaaa` | 3 | — | — | — | — | — | — | — | — | — | — |
 | `A/#AANAAA` | 2 | 2 | 2 | — | — | — | 2 | — | 2 | 2 | 2 |
 | `A/NNNN` | 2 | 2 | 2 | 1 | 1 | — | 2 | — | 2 | 2 | 2 |
-| `ANAAA{U+FFFD}` | 2 | 2 | — | — | — | — | 1 | — | 2 | 2 | 2 |
+| `ANAAA{nbsp}` | 2 | 2 | 2 | 2 | 2 | — | 1 | — | 2 | 2 | 2 |
 | `Aaaaaa` | 2 | — | — | — | — | — | — | — | — | — | — |
 | `.` | 1 | 1 | — | — | — | — | — | — | — | — | — |
 | `A/#AANAA` | 1 | 1 | 1 | 1 | 1 | — | 1 | — | 1 | 1 | 1 |
@@ -198,7 +194,7 @@ curated descriptor is surfaced as unknown, never bucketed silently.
 | `Aaaaaaaaa` | 1 | — | — | — | — | — | — | — | — | — | — |
 | `N#NAAA` | 1 | 1 | — | 1 | 1 | — | — | — | — | — | — |
 | `NAAAA` | 1 | 1 | 1 | 1 | 1 | — | 1 | — | 1 | 1 | 1 |
-| `NANAAA{U+FFFD}` | 1 | 1 | — | — | — | — | 1 | — | 1 | 1 | 1 |
+| `NANAAA{nbsp}` | 1 | 1 | 1 | 1 | 1 | — | 1 | — | 1 | 1 | 1 |
 | `NaNAAA` | 1 | 1 | 1 | — | — | — | 1 | — | 1 | 1 | 1 |
 | `aNaaa` | 1 | 1 | 1 | 1 | 1 | — | 1 | — | 1 | 1 | 1 |
 | _(empty)_ | — | — | — | — | — | — | — | — | — | 2 | 4 |
@@ -208,8 +204,6 @@ curated descriptor is surfaced as unknown, never bucketed silently.
 | `A/AAANAAA` | — | 1 | — | — | 1 | — | 1 | — | 1 | — | — |
 | `A/NANAA` | — | 1 | 1 | — | — | — | — | — | — | — | — |
 | `AANNN` | — | — | — | — | 1 | — | 1 | — | 1 | — | — |
-| `ANAAA{nbsp}` | — | — | 2 | 2 | 2 | — | — | — | — | — | — |
-| `NANAAA{nbsp}` | — | — | 1 | 1 | 1 | — | — | — | — | — | — |
 | `NN-Aaa` | — | — | — | — | 15 | — | — | — | 16 | 15 | 15 |
 | `NNNNNNNN` | — | — | — | — | — | — | 1 | — | 1 | — | — |
 
@@ -289,4 +283,3 @@ curated descriptor is surfaced as unknown, never bucketed silently.
 | `{` | U+007B | (unnamed) |
 | `}` | U+007D | (unnamed) |
 | `{U+00A0}` | U+00A0 | no-break space |
-| `{U+FFFD}` | U+FFFD | replacement character (encoding failure) |
