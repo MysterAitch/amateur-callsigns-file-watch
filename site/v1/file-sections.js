@@ -86,10 +86,11 @@ export function renderStatic(model) {
   const page = el('div', { class: 'file-page' });
 
   page.appendChild(pageHead([
-    link('files.html', files.title),
+    { label: V1_COPY.journeys.home, href: 'index.html' },
+    { label: files.title, href: 'files.html' },
     model.kind === 'published'
-      ? link('files.html#published', files.publishedLabel)
-      : link('files.html#on-request', files.onRequestLabel),
+      ? { label: files.publishedLabel, href: 'files.html#published' }
+      : { label: files.onRequestLabel, href: 'files.html#on-request' },
   ], model.heading));
 
   page.appendChild(el('p', { class: 'file-summary' }, summaryLine(model)));

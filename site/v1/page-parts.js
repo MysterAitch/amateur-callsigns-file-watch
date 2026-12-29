@@ -38,15 +38,32 @@ export const inFigures = (n) => n.toLocaleString('en-GB');
 export const link = (href, label, cls, name) => el('a', { class: cls || null, href, 'aria-label': name }, label);
 
 /**
- * The top of a page that sits under another: the way back, and the title.
- * @param {(string | HTMLElement)[]} trail
+ * One step of the way down to a page: a page above it, or, with no address,
+ * where the reader is.
+ * @typedef {{ label: string, href?: string }} Crumb
+ */
+
+/**
+ * The way down to a page from the front page, as a trail of links.
+ * @param {Crumb[]} trail
+ * @returns {HTMLElement}
+ */
+export function renderBreadcrumb(trail) {
+  return el('nav', { class: 'crumbs', 'aria-label': 'Breadcrumb' },
+    ...trail.flatMap((step, i) => {
+      const shown = step.href === undefined ? el('b', null, step.label) : link(step.href, step.label);
+      return i === 0 ? [shown] : [el('span', { class: 'arw' }, '→'), shown];
+    }));
+}
+
+/**
+ * The top of a page that sits under another: the way down to it, and the title.
+ * @param {Crumb[]} trail
  * @param {string} title
  * @returns {HTMLElement}
  */
 export function pageHead(trail, title) {
-  return el('header', { class: 'head' },
-    el('p', { class: 'crumbs' }, ...trail.flatMap((step, i) => (i === 0 ? [step] : [' / ', step]))),
-    el('h1', null, title));
+  return el('header', { class: 'head' }, renderBreadcrumb(trail), el('h1', null, title));
 }
 
 /**

@@ -19,7 +19,8 @@
 // and the findings) — so the instant answer is never blocked on the lazier
 // event fetch.
 
-import { renderBreadcrumb, mountInto, SHARED_MODULE_BASE } from './shell.js';
+import { mountInto, SHARED_MODULE_BASE } from './shell.js';
+import { renderBreadcrumb } from './page-parts.js';
 import { V1_COPY } from './copy.js';
 import { buildCallsignModel, renderCallsignSections, typedPiecesOf, visitorHomeCallsign, describeLookupInput, callsignPageTitle, boundedQuery, lookupShape, lookupLabel, syncScrollerFocus, holdStateInView } from './callsign-sections.js';
 import { wireTermPopovers } from './glossary.js';

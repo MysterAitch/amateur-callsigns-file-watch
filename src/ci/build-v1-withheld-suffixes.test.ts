@@ -67,6 +67,12 @@ describe('build-v1-withheld-suffixes - the page and its file', { tags: ['unit'] 
     ].join('\n'));
   });
 
+  it('WithheldSuffixesPage_WhenBuilt_HasTheTrailFromTheFrontPageThroughFiles', () => {
+    const dir = scaffold();
+    buildV1WithheldSuffixes(dir, made());
+    expect(norm(served(dir).querySelector('main nav[aria-label="Breadcrumb"]')?.textContent)).toBe('Home→Files→Withheld suffixes');
+  });
+
   it('WithheldSuffixesFiles_ForEachList_HoldEachOfItsSuffixesOnceWithWhatThatListSays', () => {
     const dir = scaffold();
     buildV1WithheldSuffixes(dir, made());

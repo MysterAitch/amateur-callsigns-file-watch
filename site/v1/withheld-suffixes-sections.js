@@ -89,7 +89,11 @@ function byFirstLetter(suffixes) {
 export function renderStatic(model) {
   const copy = V1_COPY.withheldPage;
   const page = el('div', { class: 'file-page' });
-  page.appendChild(pageHead([link('files.html', V1_COPY.filesPage.title), copy.title], copy.title));
+  page.appendChild(pageHead([
+    { label: V1_COPY.journeys.home, href: 'index.html' },
+    { label: V1_COPY.filesPage.title, href: 'files.html' },
+    { label: copy.title },
+  ], copy.title));
 
   const body = el('div', { class: 'files-page' });
   const main = el('div', { class: 'files-lists' });

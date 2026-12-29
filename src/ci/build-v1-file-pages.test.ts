@@ -193,7 +193,7 @@ describe('build-v1-file-pages - the pages as served', { tags: ['unit'] }, () => 
     const doc = page(site, 'file-open-data-2027-03-16.html');
     expect(norm(doc.querySelector('title')?.textContent)).toBe('2027-03-16 · Files · UK amateur radio callsigns');
     expect([...doc.querySelectorAll('h1')].map(h => norm(h.textContent))).toEqual(['2027-03-16']);
-    expect(links(doc, 'main .crumbs a')).toEqual([['Files', 'files.html'], ['Ofcom’s published lists', 'files.html#published']]);
+    expect(links(doc, 'main nav.crumbs a')).toEqual([['Home', 'index.html'], ['Files', 'files.html'], ['Ofcom’s published lists', 'files.html#published']]);
     expect(norm(doc.querySelector('.file-summary')?.textContent)).toBe('4,323 callsigns. The latest.');
     expect(links(doc, '.file-get a')).toEqual([['Get the file (CSV, 2.0 MB)', `${RAW}/2027-03-16/raw.csv`]]);
     expect(links(doc, '.file-step a')).toEqual([['Previous: 2027-01-10', 'file-open-data-2027-01-10.html']]);
@@ -216,7 +216,7 @@ describe('build-v1-file-pages - the pages as served', { tags: ['unit'] }, () => 
     buildV1FilePages(site, archiveDir);
     const doc = page(site, 'file-foi-r-one.html');
     expect([...doc.querySelectorAll('h1')].map(h => norm(h.textContent))).toEqual(['Available callsigns']);
-    expect(links(doc, 'main .crumbs a')).toEqual([['Files', 'files.html'], ['Released on request (Freedom of Information)', 'files.html#on-request']]);
+    expect(links(doc, 'main nav.crumbs a')).toEqual([['Home', 'index.html'], ['Files', 'files.html'], ['Released on request (Freedom of Information)', 'files.html#on-request']]);
     expect(norm(doc.querySelector('.file-summary')?.textContent)).toBe('Released by Ofcom on request, dated 2011-09-06. 2 files are listed from it.');
     expect(links(doc, '.file-get a')).toEqual([['Get the file (XLSX, 3.3 MB)', `${RAW}/foi/r-one/Two%20Sheets%20(final).xlsx`]]);
   });
