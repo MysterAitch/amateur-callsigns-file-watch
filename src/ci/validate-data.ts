@@ -43,6 +43,7 @@ import { mappingForVariant, openDataDateProblems, physicalLines, rawColumnForCan
 import { observeEntryHeader } from '../sources/ofcom-amateur/detect-variant.ts';
 import { listArchiveKeys, parseSourceFileName } from '../shared/archive.ts';
 import { derivedEntryFile, derivedEntryFileExists } from '../shared/derived-entries.ts';
+import { readSourceText } from '../shared/source-text.ts';
 import { validateFoiLaneAt } from './validate-foi.ts';
 import { validatePublishersAt } from './validate-publishers.ts';
 import { isPlainObject, describeShape, arrayOrProblem, parseJsonObject, type ValidationProblem } from '../shared/json-shape.ts';
@@ -271,7 +272,12 @@ function validateIgnoredLines(dir: string, meta: ArchiveMeta): ValidationProblem
   if (normalisedDecl === undefined && ignored.length === 0) return problems;
   if (!fs.existsSync(rawPath)) return problems; // already reported above
 
-  const lines = physicalLines(fs.readFileSync(rawPath, 'utf8'));
+  let lines: string[];
+  try {
+    lines = physicalLines(readSourceText(rawPath));
+  } catch (err) {
+    return [{ path: rawPath, problem: `its lines cannot be counted: ${errorMessage(err)}` }];
+  }
   for (const header of meta.headerLines ?? []) {
     if (lines[header.line - 1] !== header.content) {
       problems.push({ path: metaPath, problem: `headerLines: line ${header.line} content mismatch - meta declares ${JSON.stringify(header.content)}, ${parseSource} has ${JSON.stringify(lines[header.line - 1])}` });
@@ -386,7 +392,7 @@ export function deepValidateEntryCsv(key: string): ValidationProblem[] {
 
   let records: Record<string, string>[];
   try {
-    records = parse(fs.readFileSync(rawPath, 'utf8'), { columns: true, skip_empty_lines: true, bom: true }) as Record<string, string>[];
+    records = parse(readSourceText(rawPath), { columns: true, skip_empty_lines: true, bom: true }) as Record<string, string>[];
   } catch (err) {
     problems.push({ path: rawPath, problem: `${parseSource} failed to parse as CSV: ${errorMessage(err)}` });
     return problems;

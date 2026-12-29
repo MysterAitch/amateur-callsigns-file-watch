@@ -18,6 +18,7 @@ import * as path from 'path';
 import { parse } from 'csv-parse/sync';
 import { parseSourceFileName } from '../../shared/archive.ts';
 import type { ArchiveMeta } from '../../shared/utils.ts';
+import { readSourceText, SourceTextUnreadable } from '../../shared/source-text.ts';
 import { detectHeaderVariant } from './normalise.ts';
 
 export interface ObservedHeader {
@@ -37,12 +38,15 @@ export function observeEntryHeader(entryDir: string, meta: { files?: ArchiveMeta
   try {
     const parseSource = path.join(entryDir, parseSourceFileName({ files: meta.files ?? {} }));
     if (!fs.existsSync(parseSource)) return { headers: undefined, variant: undefined };
-    const firstLine = fs.readFileSync(parseSource, 'utf8').split(/\r?\n/, 1)[0] ?? '';
+    const firstLine = readSourceText(parseSource).split(/\r?\n/, 1)[0] ?? '';
     const rows = parse(firstLine, { bom: true }) as string[][];
     const headers = rows[0];
     if (headers === undefined) return { headers: undefined, variant: undefined };
     return { headers, variant: detectHeaderVariant(headers) };
-  } catch {
+  } catch (err) {
+    // Bytes nobody has reviewed are a fault to be told, not a header to be
+    // called absent.
+    if (err instanceof SourceTextUnreadable) throw err;
     // An unreadable or unparseable header row is honestly "nothing observed" -
     // the same state as a missing parse source.
     return { headers: undefined, variant: undefined };

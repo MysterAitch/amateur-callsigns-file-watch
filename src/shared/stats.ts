@@ -44,9 +44,8 @@ export interface CallsignQuality {
   // callsign such as 20APR interpreted as a date somewhere in the publisher's
   // export pipeline. The forms are those of EXCEL_DATE_RE.
   excelDateShaped: DetectorResult;
-  // U+FFFD (replacement character) present: a byte that is not UTF-8 where the
-  // text was read as UTF-8. Every one held is our own reading of a no-break
-  // space in a file of one-byte characters; no raw file has U+FFFD itself.
+  // U+FFFD (replacement character) present in the file as published. A byte we
+  // cannot read does not become one: the file is refused (source-text.ts).
   encodingFailure: DetectorResult;
   // Any whitespace/unprintable/invisible character (including space).
   whitespaceBearing: DetectorResult;

@@ -19468,7 +19468,7 @@ Callsign,Product__c,Status,Type__c,Licence_Version.LastModifiedDate,Licence_Vers
 2E1EXP,Amateur Intermediate Radio Licence,Reserved,Call Sign - Amateur,,,
 2e1GTD,Amateur Intermediate Radio Licence,Reserved,Call Sign - Amateur,,,
 2E1GYP,Amateur Intermediate Radio Licence,Allocated,Call Sign - Amateur,23/12/2025,02/04/2024,08/01/2018
-2E1HON�,Amateur Intermediate Radio Licence,Allocated,Call Sign - Amateur,11/10/2025,09/04/2024,14/05/2018
+2E1HON ,Amateur Intermediate Radio Licence,Allocated,Call Sign - Amateur,11/10/2025,09/04/2024,14/05/2018
 2IFJG,Amateur Intermediate Radio Licence,Allocated,Call Sign - Amateur,28/11/2026,17/03/2024,21/01/2016
 2M1DVS,Amateur Intermediate Radio Licence,Reserved,Call Sign - Amateur,,,
 Baker,Amateur Foundation Radio Licence,Reserved,Call Sign - Amateur,,,
@@ -30912,7 +30912,7 @@ G0TQH,,Reserved,Call Sign - Amateur,,,
 G0TQI,,Reserved,Call Sign - Amateur,,,
 G0TQJ,Amateur Full Radio Licence,Allocated,Call Sign - Amateur,11/10/2025,11/05/2024,25/04/1993
 G0TQK,,Reserved,Call Sign - Amateur,,,
-G0TQK�,Amateur Full Radio Licence,Reserved,Call Sign - Amateur,,,
+G0TQK ,Amateur Full Radio Licence,Reserved,Call Sign - Amateur,,,
 G0TQL,,Reserved,Call Sign - Amateur,,,
 G0TQM,Amateur Full Radio Licence,Allocated,Call Sign - Amateur,20/02/2026,20/02/2026,29/04/1993
 G0TQN,Amateur Full Radio Licence,Allocated,Call Sign - Amateur,01/12/2025,24/08/2024,29/04/1993
@@ -78303,7 +78303,7 @@ G7IWA,Amateur Full Radio Licence,Allocated,Call Sign - Amateur,11/10/2025,23/08/
 G7IWB,,Reserved,Call Sign - Amateur,,,
 G7IWD,,Reserved,Call Sign - Amateur,,,
 G7IWE,Amateur Full Radio Licence,Reserved,Call Sign - Amateur,,,
-G7IWE�,Amateur Full Radio Licence,Allocated,Call Sign - Amateur,10/12/2026,05/04/2024,22/02/2018
+G7IWE ,Amateur Full Radio Licence,Allocated,Call Sign - Amateur,10/12/2026,05/04/2024,22/02/2018
 G7IWF,Amateur Full Radio Licence,Reserved,Call Sign - Amateur,,,
 G7IWG,Amateur Full Radio Licence,Allocated,Call Sign - Amateur,30/11/2026,23/08/2024,30/11/1990
 G7IWH,,Reserved,Call Sign - Amateur,,,

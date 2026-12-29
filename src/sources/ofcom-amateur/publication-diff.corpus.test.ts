@@ -4,6 +4,7 @@ import * as path from 'path';
 import { parse } from 'csv-parse/sync';
 import { comparisonToShow } from '../../ci/publication-comparison.ts';
 import { buildDiffSummary, listArchiveKeys } from '../../shared/archive.ts';
+import { readSourceText } from '../../shared/source-text.ts';
 import { loadJsonFile, type ArchiveMeta } from '../../shared/utils.ts';
 import { assertNonEmpty } from '../../testing/non-vacuity.ts';
 import { CallsignColumnUndetermined, holdsSomethingLikeACallsign, resolveCallsignColumn } from './callsign-column.ts';
@@ -16,7 +17,10 @@ import { callsignColumnFor, callsignColumnsByTitle } from './normalise.ts';
 //
 // The figures were measured on 2026-12-24 by a separate count that shares no
 // code with buildDiffSummary (group each file by its callsign column, compare
-// the columns both files have), before they were asserted here.
+// the columns both files have), before they were asserted here. Both counts read
+// September's no-break spaces in the wrong encoding, and so took three callsigns
+// that June also has for new ones. On 2026-12-29 those three moved from added and
+// removed to records that only gained the column.
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 
@@ -24,7 +28,7 @@ type Row = Record<string, string>;
 
 // Parsed as intake parses it, byte-order mark kept.
 function rawRecords(key: string): Row[] {
-  const content = fs.readFileSync(path.join(REPO_ROOT, 'archive', key, 'raw.csv'), 'utf8');
+  const content = readSourceText(path.join(REPO_ROOT, 'archive', key, 'raw.csv'));
   return parse(content, { columns: true, skip_empty_lines: true }) as Row[];
 }
 
@@ -51,10 +55,10 @@ describe('publication comparison - archived publications', { tags: ['data-validi
       currentRecordCount: 163_342,
       previousRecordCount: 158_318,
       unchanged: 0,
-      columnSetChangedOnly: 151_795,
+      columnSetChangedOnly: 151_798,
       fieldChanged: 6_259,
-      added: 5_288,
-      removed: 264,
+      added: 5_285,
+      removed: 261,
       columnsAdded: ['Licence_Version.Licence_Issued_Date__c'],
       columnsRemoved: [],
     });
@@ -101,7 +105,7 @@ describe('publication comparison - archived publications', { tags: ['data-validi
     expect(comparisonToShow(path.join(REPO_ROOT, 'archive'), '2026-09-22', stored)).toEqual({
       diff: {
         previousArchiveKey: '2026-06-23', previousRecordCount: 158_318,
-        unchanged: 0, columnSetChangedOnly: 151_795, fieldChanged: 6_259, added: 5_288, removed: 264,
+        unchanged: 0, columnSetChangedOnly: 151_798, fieldChanged: 6_259, added: 5_285, removed: 261,
         columnsAdded: ['Licence_Version.Licence_Issued_Date__c'], columnsRemoved: [],
       },
       recomputed: true,

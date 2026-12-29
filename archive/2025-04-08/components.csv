@@ -19916,7 +19916,7 @@ callsign,cleaned,parse_status,prefix_series,rsl,suffix,placeholder_form,home_cal
 2E1EGK,2E1EGK,parsed,21,E,EGK,2#1EGK,,Intermediate,rsl-in-register
 2E1EXP,2E1EXP,parsed,21,E,EXP,2#1EXP,,Intermediate,rsl-in-register
 2E1GYP,2E1GYP,parsed,21,E,GYP,2#1GYP,,Intermediate,rsl-in-register
-2E1HON�,2E1HON,parsed,21,E,HON,2#1HON,,Intermediate,encoding-failure;forbidden-suffix;rsl-in-register
+2E1HON ,2E1HON,parsed,21,E,HON,2#1HON,,Intermediate,forbidden-suffix;rsl-in-register;whitespace
 2IFJG,2IFJG,unparseable,,,,,,,
 2M1DVS,2M1DVS,parsed,21,M,DVS,2#1DVS,,Intermediate,rsl-in-register
 2e1GTD,2E1GTD,parsed,21,E,GTD,2#1GTD,,Intermediate,lowercase;rsl-in-register
@@ -31692,7 +31692,7 @@ G0TQH,G0TQH,parsed,G0,,TQH,G#0TQH,,Full,
 G0TQI,G0TQI,parsed,G0,,TQI,G#0TQI,,Full,
 G0TQJ,G0TQJ,parsed,G0,,TQJ,G#0TQJ,,Full,
 G0TQK,G0TQK,parsed,G0,,TQK,G#0TQK,,Full,
-G0TQK�,G0TQK,parsed,G0,,TQK,G#0TQK,,Full,encoding-failure;stripped-collision
+G0TQK ,G0TQK,parsed,G0,,TQK,G#0TQK,,Full,stripped-collision;whitespace
 G0TQL,G0TQL,parsed,G0,,TQL,G#0TQL,,Full,
 G0TQM,G0TQM,parsed,G0,,TQM,G#0TQM,,Full,
 G0TQN,G0TQN,parsed,G0,,TQN,G#0TQN,,Full,
@@ -80091,7 +80091,7 @@ G7IWA,G7IWA,parsed,G7,,IWA,G#7IWA,,Full,
 G7IWB,G7IWB,parsed,G7,,IWB,G#7IWB,,Full,
 G7IWD,G7IWD,parsed,G7,,IWD,G#7IWD,,Full,
 G7IWE,G7IWE,parsed,G7,,IWE,G#7IWE,,Full,
-G7IWE�,G7IWE,parsed,G7,,IWE,G#7IWE,,Full,encoding-failure;stripped-collision
+G7IWE ,G7IWE,parsed,G7,,IWE,G#7IWE,,Full,stripped-collision;whitespace
 G7IWF,G7IWF,parsed,G7,,IWF,G#7IWF,,Full,
 G7IWG,G7IWG,parsed,G7,,IWG,G#7IWG,,Full,
 G7IWH,G7IWH,parsed,G7,,IWH,G#7IWH,,Full,

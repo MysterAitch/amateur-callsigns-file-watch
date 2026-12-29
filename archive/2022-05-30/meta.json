@@ -22,8 +22,8 @@
       "recordCount": 151157
     },
     "normalised.csv": {
-      "bytes": 6145670,
-      "sha256": "3e7ab17c8e242a1e889b30a9ad6b47bb86232b2183b50cff2d0a799d4f4860b9",
+      "bytes": 6145667,
+      "sha256": "4c93a10cd3b47529a7e3b663a18c6cd80d575781c0997261590bfc04004717ab",
       "format": "csv",
       "columnCount": 8,
       "columnNames": [
@@ -40,13 +40,13 @@
       "sortedBy": "callsign"
     },
     "stats.json": {
-      "bytes": 2975,
-      "sha256": "fc7e7ceee55ff0310f7ce98a5711561aa05796a355ad88aad6b48de92e3b990e",
+      "bytes": 2942,
+      "sha256": "966ef78374cbbe175512bc112103872903df25dfee5dca3abf3f4fb4bab18118",
       "format": "json"
     },
     "components.csv": {
-      "bytes": 6632265,
-      "sha256": "3a141b1655c7dbc72c610df56c77d99d5fabcd705329ce1d4b45279ba96b8d71",
+      "bytes": 6632244,
+      "sha256": "53d820991348eab25d625cda17ec6a9716ea1bbf168b5aad5b2815ffbfff7806",
       "format": "csv",
       "columnCount": 10,
       "columnNames": [

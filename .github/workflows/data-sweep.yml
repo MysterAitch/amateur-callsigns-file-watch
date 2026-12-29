@@ -309,7 +309,7 @@ jobs:
                 "" \
                 "## Why it was kept" \
                 "" \
-                "The mirror could not determine which column holds the callsigns, and does not guess. In its own words:" \
+                "The mirror could not read the file, or could not determine which column holds the callsigns, and does not guess. In its own words:" \
                 "" \
                 "$why_kept" \
                 "" \

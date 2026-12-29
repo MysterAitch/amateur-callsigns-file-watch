@@ -106,6 +106,7 @@ import {
   keptName,
   PublicationKept,
   type KeptPublicationRecord,
+  type KeptReason,
 } from './sources/ofcom-amateur/kept-publication.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
@@ -184,7 +185,7 @@ export interface NotifyState {
   // same bytes refused again are recognised by their hash.
   keptPublication?: {
     sha256: string;
-    reason: 'none' | 'several';
+    reason: KeptReason;
     keptAt: string;
     // Where the host's copy is, relative to the checkout.
     directory: string;
@@ -1480,19 +1481,20 @@ export async function handleSilentChange(state: NotifyState, version: string | u
 //
 // A publication kept and not processed
 //
-// Intake refuses a publication whose callsign column cannot be determined, and
-// keeps its bytes on the host (kept-publication.ts). What follows here is the
-// run's part: the bytes go to GitHub, a person is told once, and the window is
-// done. As first built the refusal was a failure of the run, so the window was
-// never marked as run and every tick of every window downloaded the 13 MB file
-// and failed again: seven times a window, 28 a day, climbing the failure
-// alerts, with the only copy of the refused bytes in a staging file that the
-// next download overwrites.
+// Intake refuses a publication its rules do not fit, and keeps its bytes on the
+// host (kept-publication.ts). What follows here is the run's part: the bytes go
+// to GitHub, a person is told once, and the window is done. As first built the
+// refusal was a failure of the run, so the window was never marked as run and
+// every tick of every window downloaded the 13 MB file and failed again: seven
+// times a window, 28 a day, climbing the failure alerts, with the only copy of
+// the refused bytes in a staging file that the next download overwrites.
 //
 
 // Where the rules that decide whether a publication can be processed live. A
-// kept publication is judged again when this differs from what judged it.
-const PROCESSING_RULES_PATH = 'src/sources/ofcom-amateur';
+// kept publication is judged again when any of this differs from what judged it.
+// The second is the list of bytes that can be read, which is shared with the
+// disclosed files and so is not in the source's own folder.
+const PROCESSING_RULES_PATHS = ['src/sources/ofcom-amateur', 'src/shared/source-text.ts'];
 const KEPT_REMINDER_HOURS = 24;
 // For each exchange with GitHub when a kept publication is sent: asking
 // whether the branch exists, and the push of two files (one of some 13 MB).
@@ -1594,7 +1596,7 @@ function headCommit(): string | null {
 function processingRulesChangedSince(commit: string | null): boolean {
   if (commit === null) return false;
   try {
-    execFileSync('git', ['--no-optional-locks', 'diff', '--quiet', commit, 'HEAD', '--', PROCESSING_RULES_PATH], { stdio: 'ignore', timeout: GIT_READ_TIMEOUT_MS });
+    execFileSync('git', ['--no-optional-locks', 'diff', '--quiet', commit, 'HEAD', '--', ...PROCESSING_RULES_PATHS], { stdio: 'ignore', timeout: GIT_READ_TIMEOUT_MS });
     return false;
   } catch (err) {
     return err !== null && typeof err === 'object' && 'status' in err && err.status === 1;

@@ -16,6 +16,7 @@ import { parseRawRegister, rawColumnForCanonical, interpretOpenDataColumns, DATE
 import type { LedgerCollector, ResolvedLedgerSource } from './types.ts';
 import { jsonlStem } from './util.ts';
 import { parseJsonObject } from '../../shared/json-shape.ts';
+import { decodeSource } from '../../shared/source-text.ts';
 
 // The open-data source key - the ONE converter registered for the open-data
 // lane (ofcom-amateur/normalise.ts). An archive entry declaring another source
@@ -56,8 +57,9 @@ export function loadOpenDataRegisterSource(archiveDir: string, key: string, meta
   // ledger's observations key off
   // exactly the rows the committed normalisation was derived from.
   const parseSource = parseSourceFileName(meta);
-  const rawContent = fs.readFileSync(path.join(archiveDir, key, parseSource), 'utf8');
-  const parsed = parseRawRegister(rawContent, meta.ignoredLines ?? [], meta.converter?.variant);
+  const parseSourcePath = path.join(archiveDir, key, parseSource);
+  const source = decodeSource(fs.readFileSync(parseSourcePath), parseSourcePath);
+  const parsed = parseRawRegister(source.text, meta.ignoredLines ?? [], meta.converter?.variant);
   const callsignColumn = rawColumnForCanonical(parsed.mapping, 'callsign');
   if (callsignColumn === undefined) {
     throw new Error(`archive/${key}: variant "${parsed.variant}" maps no raw header to callsign`);
@@ -120,9 +122,9 @@ export function loadOpenDataRegisterSource(archiveDir: string, key: string, meta
     // reconstruction can reinstate the footer positionally.
     ignoredLines: parsed.ignoredLines,
     headerLine: parsed.headerLines[0]?.line,
-    // parseRawRegister reads the raw bytes as utf-8 (with BOM strip), so a
-    // fidelity oracle re-reads the original identically (issue #434, G6).
-    encoding: 'utf8',
+    // What the bytes were found to be, so a fidelity oracle re-reads the
+    // original identically (issue #434, G6).
+    encoding: source.encoding,
     // The authored per-column interpretation (issue #435), lifted from the
     // variant's raw->canonical mapping + the fixed open-data date ordering, so an
     // @interpretation/<index> claim can be attested beside each @column header.

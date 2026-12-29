@@ -29,6 +29,7 @@ import {
   readPreviousArchiveRecords,
   listArchiveKeys,
 } from '../../shared/archive.ts';
+import { decodeSourceText, SourceTextUnreadable } from '../../shared/source-text.ts';
 import { CallsignColumnUndetermined, resolveCallsignColumn, type CallsignColumn } from './callsign-column.ts';
 import { keepRefusedPublication } from './kept-publication.ts';
 
@@ -84,7 +85,23 @@ async function processStagedCsv(downloadMetadata: CsvDownloadMetadata | null): P
   // pointers are regenerated on every run (they are not archived per publication),
   // and require the parsed records regardless of whether a new archive entry is
   // being created.
-  const rawContent = await fs.readFile(FILES.originalRawCsvFile, 'utf8');
+  const publicationFacts = {
+    sourceUrl: downloadMetadata?.url,
+    sourceVersionParam: extractVersionParam(downloadMetadata?.url),
+    ofcomReportedUpdate: downloadMetadata?.ofcomReportedLastUpdate,
+  };
+  // A publication that cannot be read is kept as one whose callsign column
+  // cannot be determined is (below). Only this reading is caught: an archived
+  // publication that cannot be read is a fault here, and fails the run.
+  const rawBytes = await fs.readFile(FILES.originalRawCsvFile);
+  let rawContent: string;
+  try {
+    rawContent = decodeSourceText(rawBytes, FILES.originalRawCsvFile);
+  } catch (err) {
+    if (!(err instanceof SourceTextUnreadable)) throw err;
+    logger.warn(`${err.message}. The publication is kept and not processed.`);
+    keepRefusedPublication(FILES.originalRawCsvFile, { reason: 'unreadable', message: `${err.message}.` }, publicationFacts);
+  }
   const records = parse(rawContent, {
     columns: true,
     skip_empty_lines: true,
@@ -117,9 +134,7 @@ async function processStagedCsv(downloadMetadata: CsvDownloadMetadata | null): P
     keepRefusedPublication(FILES.originalRawCsvFile, err, {
       recordCount: records.length,
       columnNames: publishedHeader,
-      sourceUrl: downloadMetadata?.url,
-      sourceVersionParam: extractVersionParam(downloadMetadata?.url),
-      ofcomReportedUpdate: downloadMetadata?.ofcomReportedLastUpdate,
+      ...publicationFacts,
     });
   }
   if (callsignColumn.identifiedBy === 'values') {

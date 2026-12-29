@@ -1,7 +1,6 @@
 {
   "callsignFlags": {
     "class-product-mismatch": 3,
-    "encoding-failure": 3,
     "excel-date-shape": 15,
     "forbidden-suffix": 3156,
     "hash-in-register": 3,
@@ -10,7 +9,7 @@
     "rsl-in-register": 22,
     "stripped-collision": 4,
     "unknown-prefix-series": 1,
-    "whitespace": 1
+    "whitespace": 4
   },
   "callsignPatterns": {
     "": 2,
@@ -36,12 +35,12 @@
     "AANAAA": 7,
     "ANAA": 472,
     "ANAAA": 132379,
-    "ANAAA{U+FFFD}": 2,
+    "ANAAA{U+00A0}": 2,
     "ANAAN": 1,
     "AN{U+0020}AAA": 1,
     "NAAAA": 1,
     "NANAAA": 13,
-    "NANAAA{U+FFFD}": 1,
+    "NANAAA{U+00A0}": 1,
     "NN-Aaa": 15,
     "NNAA": 5,
     "NNAAA": 19100,
@@ -56,12 +55,8 @@
       ]
     },
     "encodingFailure": {
-      "count": 3,
-      "examples": [
-        "2E1HON{U+FFFD}",
-        "G0TQK{U+FFFD}",
-        "G7IWE{U+FFFD}"
-      ]
+      "count": 0,
+      "examples": []
     },
     "excelDateShaped": {
       "count": 15,
@@ -86,16 +81,19 @@
     "postNormalisationDuplicates": {
       "count": 4,
       "examples": [
-        "G0TQK{U+FFFD}",
+        "G0TQK{U+00A0}",
         "G6{U+0020}FMU",
-        "G7IWE{U+FFFD}",
+        "G7IWE{U+00A0}",
         "M/EI-8-DJ"
       ]
     },
     "whitespaceBearing": {
-      "count": 1,
+      "count": 4,
       "examples": [
-        "G6{U+0020}FMU"
+        "2E1HON{U+00A0}",
+        "G0TQK{U+00A0}",
+        "G6{U+0020}FMU",
+        "G7IWE{U+00A0}"
       ]
     }
   },

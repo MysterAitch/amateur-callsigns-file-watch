@@ -4,7 +4,8 @@ import * as os from 'os';
 import * as path from 'path';
 import { createHash } from 'crypto';
 import { validateArchiveEntry } from '../../ci/validate-data.ts';
-import { KEPT_LOCAL_DIR, PublicationKept, type KeptPublicationRecord } from './kept-publication.ts';
+import { KEPT_LOCAL_DIR, PublicationKept, type KeptPublicationRecord, type KeptReason } from './kept-publication.ts';
+import { SourceTextUnreadable } from '../../shared/source-text.ts';
 import { runProcess } from './process.ts';
 import { FILES } from './constants.ts';
 import { loadJsonFile, type ArchiveMeta } from '../../shared/utils.ts';
@@ -14,6 +15,7 @@ import { loadJsonFile, type ArchiveMeta } from '../../shared/utils.ts';
 // columns are not the previous one's. Each staged file carries its known answer
 // beside it.
 
+const NBSP = String.fromCharCode(0xa0);
 const PREVIOUS_KEY = '2026-06-23';
 const PREVIOUS_CSV = [
   'Callsign,Product__c,Status',
@@ -124,7 +126,7 @@ describe('intake of a publication whose columns differ from the previous one', {
 
   // What a refusal must leave: the archive and every pointer as they were, and
   // the refused bytes whole in the kept directory with their hash.
-  async function expectKeptAndNothingArchived(archiveBefore: string[], reason: 'none' | 'several'): Promise<void> {
+  async function expectKeptAndNothingArchived(archiveBefore: string[], reason: KeptReason): Promise<void> {
     const staged = fs.readFileSync(FILES.originalRawCsvFile);
     const sha256 = createHash('sha256').update(staged).digest('hex');
     const outcome = await runProcess().then(() => null, (err: unknown) => err);
@@ -268,5 +270,49 @@ describe('intake of a publication whose columns differ from the previous one', {
     await expectKeptAndNothingArchived([PREVIOUS_KEY], 'none');
     await expectKeptAndNothingArchived([PREVIOUS_KEY], 'none');
     expect(fs.readdirSync(KEPT_LOCAL_DIR)).toHaveLength(1);
+  });
+
+  // The publisher has written a no-break space after some callsigns both ways:
+  // as one byte in some files, and as UTF-8 in others.
+  const WITH_A_SPACE = ['Callsign,Product__c,Status', `G0AAA${NBSP},Full,Allocated`, 'G0BBB,Full,Allocated', 'G0CCC,Full,Allocated', 'G0DDD,Full,Allocated', ''].join('\r\n');
+
+  it('Intake_WhenTheNoBreakSpaceIsStoredAsOneByte_ArchivesTheBytesAndShowsTheSpace', async () => {
+    const published = Buffer.from(WITH_A_SPACE, 'latin1');
+    fs.writeFileSync(FILES.originalRawCsvFile, published);
+    await runProcess();
+    expect(fs.readFileSync(path.join('archive', '2026-09-22', 'raw.csv')).equals(published)).toBe(true);
+    expect(fs.readFileSync(FILES.latestRawCsv).equals(published)).toBe(true);
+    for (const pointer of [FILES.latestRawSortedCsv, FILES.latestJson, FILES.latestRawSortedJson]) {
+      expect(fs.readFileSync(pointer, 'utf8'), pointer).toContain(`G0AAA${NBSP}`);
+    }
+  });
+
+  it('Intake_WhenOnlyTheEncodingChangedSinceThePreviousPublication_StoresEveryRecordAsUnchanged', async () => {
+    fs.writeFileSync(path.join('archive', PREVIOUS_KEY, 'raw.csv'), Buffer.from(WITH_A_SPACE, 'latin1'));
+    fs.writeFileSync(FILES.originalRawCsvFile, Buffer.from(WITH_A_SPACE, 'utf8'));
+    await runProcess();
+    expect(await storedSummary('2026-09-22')).toMatchObject(SAME_FOUR);
+  });
+
+  it('Intake_WhenThePublicationHoldsAnUnreviewedByte_KeepsTheBytesAndArchivesNothing', async () => {
+    const [before, after] = WITH_A_SPACE.split(NBSP);
+    fs.writeFileSync(FILES.originalRawCsvFile, Buffer.concat([Buffer.from(before), Buffer.from([0x92]), Buffer.from(after)]));
+    await expectKeptAndNothingArchived([PREVIOUS_KEY], 'unreadable');
+    const [directory] = fs.readdirSync(KEPT_LOCAL_DIR);
+    const record = await loadJsonFile<KeptPublicationRecord>(path.join(KEPT_LOCAL_DIR, directory, 'refusal.json'));
+    expect(record?.detail).toContain('byte 0x92 at line 2, byte 6 of the line');
+    expect(record?.detail).not.toContain('G0AAA');
+    // What could not be read is not described.
+    expect(record).not.toHaveProperty('recordCount');
+    expect(record).not.toHaveProperty('columnNames');
+    expect(record?.sourceVersionParam).toBe('1');
+  });
+
+  it('Intake_WhenItIsTheArchivedPublicationThatCannotBeRead_FailsAndKeepsNothing', async () => {
+    // The fault is in the archive, not in what Ofcom published today.
+    fs.appendFileSync(path.join('archive', PREVIOUS_KEY, 'raw.csv'), Buffer.from([0x92]));
+    stage(PREVIOUS_CSV.trimEnd().split('\r\n'));
+    await expect(runProcess()).rejects.toThrow(SourceTextUnreadable);
+    expect(fs.existsSync(KEPT_LOCAL_DIR)).toBe(false);
   });
 });

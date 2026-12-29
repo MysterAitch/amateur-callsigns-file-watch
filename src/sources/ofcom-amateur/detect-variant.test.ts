@@ -42,6 +42,27 @@ describe('observeEntryHeader', { tags: ['unit'] }, () => {
     }
   });
 
+  it('ObserveEntryHeader_WhenAColumnNameHoldsANoBreakSpaceStoredAsOneByte_ReportsTheNameAsPublished', () => {
+    const name = `Call${String.fromCharCode(0xa0)}sign`;
+    const dir = stageEntry('one-byte', 'replaced below');
+    try {
+      fs.writeFileSync(path.join(dir, 'raw.csv'), Buffer.from(`${name},Status\r\nM7TEE,Allocated\r\n`, 'latin1'));
+      expect(observeEntryHeader(dir, {}).headers).toEqual([name, 'Status']);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('ObserveEntryHeader_WhenTheFileHoldsAnUnreviewedByte_FailsAndDoesNotReportAMissingHeader', () => {
+    const dir = stageEntry('unreviewed-byte', 'replaced below');
+    try {
+      fs.writeFileSync(path.join(dir, 'raw.csv'), Buffer.concat([Buffer.from('Value,Status\r\nM7TEE'), Buffer.from([0x92]), Buffer.from(',Allocated\r\n')]));
+      expect(() => observeEntryHeader(dir, {})).toThrow(/byte 0x92 at line 2, byte 6 of the line/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('ObserveEntryHeader_UnknownHeaderShape_ReturnsHeadersButNoVariant', () => {
     const dir = stageEntry('unknown', 'Mystery__c,Columns__c');
     try {
