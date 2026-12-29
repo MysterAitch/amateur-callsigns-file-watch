@@ -620,6 +620,44 @@ describe.skipIf(!RUNS_HERE)('data sweep step, executed', { tags: ['unit'] }, () 
     expect(calls()).toEqual(['pr list', 'pr create', ...FINISHING_CALLS]);
   });
 
+  // The fetch host pushing between the sweep reading a branch and deleting it:
+  // a `git` that lets the host's push land first, then does what was asked.
+  function hostPushesAsTheSweepStartsToDelete(branch: string, commit: string): void {
+    const real = execFileSync('bash', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+    fs.writeFileSync(path.join(gh.binDir, 'git'), [
+      '#!/usr/bin/env bash',
+      `if [ "$1" = push ]; then "${real}" -C "${host}" push --quiet origin "${commit}:refs/heads/${branch}"; fi`,
+      `exec "${real}" "$@"`,
+      '',
+    ].join('\n'), { mode: 0o755 });
+  }
+
+  it('DataBranch_WhenFullyMergedIntoMain_IsDeleted', () => {
+    git(host, 'push', 'origin', 'HEAD:refs/heads/data/2026-01-01');
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(0);
+    expect(git(host, 'ls-remote', '--heads', 'origin', 'data/2026-01-01')).toBe('');
+    expect(calls()).toEqual([]);
+  });
+
+  // Known answer: the branch is fully merged when it is read, and holds a new
+  // publication by the time it would be deleted. Deleting it would lose that.
+  it('DataBranch_WhenAPublicationLandsOnItJustBeforeItIsDeleted_IsKeptForTheNextSweep', () => {
+    git(host, 'push', 'origin', 'HEAD:refs/heads/data/2026-01-01');
+    fs.writeFileSync(path.join(host, 'archive', '2026-01-01', 'raw.csv'), 'a later publication\n');
+    git(host, 'commit', '-a', '-m', 'Update amateur callsigns CSV (2026-01-01)');
+    const late = git(host, 'rev-parse', 'HEAD');
+    hostPushesAsTheSweepStartsToDelete('data/2026-01-01', late);
+
+    const run = runSweep();
+
+    expect(run.status, run.output).toBe(0);
+    expect(git(host, 'ls-remote', '--heads', 'origin', 'data/2026-01-01')).toContain(late);
+    expect(run.output).toContain('::warning::data/2026-01-01 was not deleted');
+  });
+
   // Known answer: the branch takes a source file off main by moving it under
   // archive/. Read as a rename, only the archive path is listed; the deletion
   // of the source file is the half that matters.
