@@ -1,3 +1,4 @@
+import * as fs from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { CAVEAT_GLOSSES, RULE_GLOSSES } from './state-at-t.ts';
 import { CAVEAT_LABELS, KIND_LABELS } from './build-callsign-event-shards.ts';
@@ -85,6 +86,34 @@ describe('reader-facing copy carries no internal reference', { tags: ['unit'] },
     ]) {
       expect(internalReferencesIn(ordinary), `over-flagged: ${ordinary}`).toEqual([]);
     }
+  });
+});
+
+// An explanation a reader needs belongs on the site (issue #1043). A link to a
+// data file, to code, or to the project's own licence is a link to the thing
+// itself; a link to a markdown document sends them to read notes on GitHub.
+const DOCUMENT_ON_GITHUB = /https?:\/\/(?:www\.)?(?:github\.com|raw\.githubusercontent\.com)\/[^\s"'`<>)]*\.md\b/gi;
+
+describe('no page sends a reader to a document on GitHub', { tags: ['unit'] }, () => {
+  it('V1Pages_AndWhatWritesThem_LinkToNoMarkdownDocumentInARepository', () => {
+    const pages = fs.readdirSync('site/v1').filter((f) => /\.(?:html|js)$/.test(f)).map((f) => `site/v1/${f}`);
+    const builders = fs.readdirSync('src/ci').filter((f) => f.startsWith('build-v1-') && !f.endsWith('.test.ts')).map((f) => `src/ci/${f}`);
+    assertNonEmpty(pages, 'v1 pages and scripts');
+    assertNonEmpty(builders, 'v1 page builders');
+    const found = [...pages, ...builders].flatMap((file) =>
+      [...fs.readFileSync(file, 'utf8').matchAll(DOCUMENT_ON_GITHUB)].map(([address]) => `${file}: ${address}`));
+    expect(found).toEqual([]);
+  });
+
+  it.each([
+    ['ADocumentPage', 'https://github.com/a/b/blob/main/reports/data-quality.md', 1],
+    ['ADocumentAtAPlaceInIt', 'https://github.com/a/b/blob/main/reference-data/flags.md#carried', 1],
+    ['ADocumentAsRawText', 'https://raw.githubusercontent.com/a/b/main/docs/notes.md', 1],
+    ['ADataFile', 'https://github.com/a/b/raw/main/archive/2026-12-24/raw.csv', 0],
+    ['Code', 'https://github.com/a/b/blob/main/src/ci/build-sqlite.ts', 0],
+    ['TheLicence', 'https://github.com/a/b/blob/main/LICENSE', 0],
+  ])('LinkCheck_Given%s_FindsItOnlyIfItIsADocument', (_what, address, times) => {
+    expect([...`<a href="${address}">x</a>`.matchAll(DOCUMENT_ON_GITHUB)]).toHaveLength(times);
   });
 });
 
