@@ -1,9 +1,9 @@
 // @ts-check
-// v1 SITE SHELL (issue #921): the three chrome renderers shared by every v1
+// v1 SITE SHELL (issue #921): the two chrome renderers shared by every v1
 // page — the header (the site's name and the other pages in one row, then the
-// dated-fact chip), the breadcrumb, and the footer. The deploy writes the header
-// and footer into every page (src/ci/build-v1-shell.ts), and no script draws
-// them in the browser. Dependency-free of any third party;
+// dated-fact chip) and the footer. The deploy writes both into every page
+// (src/ci/build-v1-shell.ts), and no script draws them in the browser. The
+// breadcrumb is in page-parts.js. Dependency-free of any third party;
 // all wording comes from the copy registry (site/v1/copy.js), and the DOM is
 // built with the same el() idiom as the shared page modules.
 //
@@ -126,30 +126,6 @@ export function renderSiteBar(currentJourney, facts = RECORD_FACTS) {
 
   bar.appendChild(wrap);
   return bar;
-}
-
-// ---------------------------------------------------------------------------
-// renderBreadcrumb — the depth trail.
-
-/**
- * @param {{ label: string, href?: string }[]} crumbs  last entry is the current page
- * @returns {HTMLElement}
- */
-export function renderBreadcrumb(crumbs) {
-  const nav = el('nav', { class: 'crumbs' });
-  nav.setAttribute('aria-label', 'Breadcrumb');
-  crumbs.forEach((crumb, i) => {
-    if (i > 0) nav.appendChild(el('span', { class: 'arw' }, '→'));
-    const last = i === crumbs.length - 1;
-    if (crumb.href !== undefined && !last) {
-      const a = el('a', null, crumb.label);
-      a.setAttribute('href', neutraliseDisallowedScheme(crumb.href));
-      nav.appendChild(a);
-    } else {
-      nav.appendChild(el('b', null, crumb.label));
-    }
-  });
-  return nav;
 }
 
 // ---------------------------------------------------------------------------

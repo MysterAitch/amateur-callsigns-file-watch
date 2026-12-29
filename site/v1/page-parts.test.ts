@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { fill, inFigures, link, pageHead, sideSection, withoutHyphens } from './page-parts.js';
+import { fill, inFigures, link, pageHead, renderBreadcrumb, sideSection, withoutHyphens } from './page-parts.js';
 import { LINK_TARGET_CORPUS } from '../../src/testing/link-target-corpus.ts';
 import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
 import { expectPinnedMarkup } from '../../src/testing/pinned-markup.ts';
@@ -98,8 +98,37 @@ describe('v1 page parts - links and headings', { tags: ['ui'] }, () => {
   });
 
   it('PageHead_GivenAPageUnderFiles_ShowsTheWayBackAndTheTitle', () => {
-    const head = pageHead([link('files.html', 'Files'), 'Withheld suffixes'], 'Withheld suffixes');
-    expect(head.outerHTML).toBe('<header class="head"><p class="crumbs"><a href="files.html">Files</a> / Withheld suffixes</p><h1>Withheld suffixes</h1></header>');
+    const head = pageHead([{ label: 'Files', href: 'files.html' }, { label: 'Withheld suffixes' }], 'Withheld suffixes');
+    expect(head.outerHTML).toBe('<header class="head"><nav class="crumbs" aria-label="Breadcrumb"><a href="files.html">Files</a><span class="arw">→</span><b>Withheld suffixes</b></nav><h1>Withheld suffixes</h1></header>');
+  });
+
+  it('Breadcrumb_GivenATrail_LinksEachStepWithAnAddressAndShowsWhereYouAreAsText', () => {
+    const nav = renderBreadcrumb([{ label: 'home', href: 'index.html' }, { label: 'lookup', href: 'callsign.html' }, { label: 'M7ABC' }]);
+    expect([...nav.querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual(['index.html', 'callsign.html']);
+    expect(nav.querySelector('b')?.textContent).toBe('M7ABC');
+    expectPinnedMarkup('shell-breadcrumb', nav.outerHTML);
+  });
+
+  it('Breadcrumb_WhoseLastStepIsAPageAbove_StillLinksIt', () => {
+    // A release's page is not named in its own trail: its heading, just below,
+    // can be a sentence long. The last step is the group it is listed in.
+    const nav = renderBreadcrumb([{ label: 'Files', href: 'files.html' }, { label: 'On request', href: 'files.html#on-request' }]);
+    expect([...nav.querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual(['files.html', 'files.html#on-request']);
+  });
+
+  it('Breadcrumb_WhoseCrumbHasNoDestination_ShowsItAsTextRatherThanADeadLink', () => {
+    const nav = renderBreadcrumb([{ label: 'somewhere' }, { label: 'here' }]);
+    expect(nav.querySelector('a')).toBeNull();
+    expect(nav.outerHTML).toBe('<nav class="crumbs" aria-label="Breadcrumb"><b>somewhere</b><span class="arw">→</span><b>here</b></nav>');
+  });
+
+  it('Breadcrumb_GivenNoCrumbs_IsAnEmptyTrail', () => {
+    expect(renderBreadcrumb([]).outerHTML).toBe('<nav class="crumbs" aria-label="Breadcrumb"></nav>');
+  });
+
+  it('Breadcrumb_WhoseDestinationWouldRunScript_IsNeutralisedToAnInertFragment', () => {
+    const nav = renderBreadcrumb([{ label: 'x', href: 'javascript:alert(1)' }, { label: 'here' }]);
+    expect(nav.querySelector('a')?.getAttribute('href')).toBe('#');
   });
 
   it('SideSection_GivenWordsAndALink_IsAHeadingAndOneParagraph', () => {

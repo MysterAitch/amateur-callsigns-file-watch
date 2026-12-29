@@ -100,7 +100,6 @@ describe('v1 modules - where a link target is assigned', { tags: ['unit'] }, () 
       "home-sections.js: action - fixed text 'callsign.html'",
       "shell.js: action - fixed text 'callsign.html'",
       'shell.js: href - through the guard',
-      'shell.js: href - through the guard',
     ]);
   });
 
