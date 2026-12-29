@@ -148,6 +148,66 @@ describe('v1 el() foundation — fail-loud guards', { tags: ['ui'] }, () => {
   });
 });
 
+// A page built in the browser is never serialised, so what construction lets in
+// is what a reader gets (issue #1204).
+describe('v1 el() foundation — a child built elsewhere is held to the same rules', { tags: ['ui'] }, () => {
+  /** An ordinary element that el() did not build, holding one given node. */
+  function madeElsewhere(held: Node): HTMLElement {
+    const outer = document.createElement('div');
+    outer.appendChild(document.createElement('span')).appendChild(held);
+    return outer;
+  }
+
+  it('El_ChildBuiltElsewhereFromARefusedCategory_ThrowsAtAnyDepth', () => {
+    for (const tag of ['script', 'style', 'base', 'object', 'template']) {
+      const refused = document.createElement(tag);
+      expect(() => el('div', null, refused), tag).toThrow(new RegExp(`<${tag}>`));
+      expect(() => el('div', null, madeElsewhere(document.createElement(tag))), `${tag}, two deep`).toThrow(new RegExp(`<${tag}>`));
+    }
+  });
+
+  it('El_ChildBuiltElsewhereCarryingAHandlerOrAScriptAddress_Throws', () => {
+    const image = document.createElement('img');
+    image.setAttribute(HANDLER_ATTRIBUTE_NAME, HANDLER_ATTRIBUTE_VALUE);
+    expect(() => el('div', null, madeElsewhere(image))).toThrow(/event-handler/);
+    const link = document.createElement('a');
+    link.setAttribute('href', SCRIPT_SCHEME_URL);
+    expect(() => el('div', null, madeElsewhere(link))).toThrow(/scheme/);
+  });
+
+  it('El_CommentOrFragmentAsAChild_ThrowsBecauseAChildIsTextOrAnElement', () => {
+    const fragment = document.createDocumentFragment();
+    fragment.appendChild(document.createElement('script'));
+    for (const child of [document.createComment(COMMENT_TERMINATOR_BREAKOUT), fragment]) {
+      expect(() => el('div', null, child as unknown as Element), child.nodeName).toThrow(/text or an element/);
+    }
+    expect(() => el('div', null, madeElsewhere(document.createComment('x')))).toThrow(/comment/);
+  });
+
+  it('El_RefusedChild_LeavesNothingHalfBuilt', () => {
+    const before = document.createElement('b');
+    expect(() => el('div', null, before, document.createElement('script'))).toThrow('<script>');
+    expect(before.parentNode).toBeNull();
+  });
+
+  it('El_OrdinaryChildBuiltElsewhere_IsStillTaken', () => {
+    const plain = madeElsewhere(document.createTextNode('a figure'));
+    expect(el('div', null, plain, document.createTextNode('!')).textContent).toBe('a figure!');
+  });
+
+  it('El_ElementInsideATextOnlyElement_ThrowsAndIsRefusedWhenSerialisedToo', () => {
+    // A parser reads everything inside these as text, so the element would come
+    // back to the reader as its own markup.
+    for (const tag of ['textarea', 'title']) {
+      expect(() => el(tag, null, el('b', null, 'x')), tag).toThrow(/holds text only/);
+      const host = el('div', null, el(tag, null, 'plain text'));
+      expect(serialise(host), tag).toBe(`<div><${tag}>plain text</${tag}></div>`);
+      host.firstElementChild?.appendChild(document.createElement('b'));
+      expect(() => serialise(host), tag).toThrow(/holds text only/);
+    }
+  });
+});
+
 describe('v1 el() foundation — URL-valued attributes route through the scheme allowlist', { tags: ['ui'] }, () => {
   it('El_HrefWithJavascriptScheme_NeutralisedToTheInertHash', () => {
     expect(el('a', { href: 'javascript:alert(1)' }, 'x').getAttribute('href')).toBe('#');

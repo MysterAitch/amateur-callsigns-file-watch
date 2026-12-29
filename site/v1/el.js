@@ -154,6 +154,9 @@ function refusedCategoryOf(tag) {
 // The HTML void elements: no children, and serialised with no closing tag.
 const VOID_ELEMENTS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
 
+// Elements whose content a parser reads as text, never as elements.
+const TEXT_ONLY_ELEMENTS = new Set(['textarea', 'title']);
+
 // Elements whose START TAG implicitly ENDS an open <p> (the HTML parser's
 // "close a p element in button scope" rule). A DOM tree can hold any of them
 // inside a <p>, and in the browser that tree renders as built — but the moment
@@ -260,9 +263,9 @@ const EVENT_HANDLER_NAME = /^on/i;
 //
 // As with el(), there are two layers of different depth. svgEl() checks what it
 // is GIVEN: its tag, its attributes, and each direct child's kind and place. It
-// does not look inside a prebuilt child. serialise() checks the whole tree as
-// it STANDS, from the same rules, and is the only layer that does - so a tree
-// mounted in a page and never serialised has had the shallow check alone.
+// does not look inside a prebuilt child. The whole drawing is walked, from the
+// same rules, when el() takes it as a child, and again by serialise(), which
+// reads the tree as it STANDS by then.
 
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
@@ -425,6 +428,8 @@ export function svgEl(tag, attrs = null, ...children) {
     if (refusal !== null) throw new Error(`svgEl(): refusing ${refusal}`);
   }
   for (const child of flat) node.append(child);
+  // Only a whole drawing enters HTML, and svgEl() does not look inside a
+  // prebuilt child, so a drawing is not added to BUILT_HERE: el() walks it.
   return node;
 }
 
@@ -575,14 +580,41 @@ export function el(tag, attrs = null, ...children) {
     throw new Error(`el(): void element <${tag}> cannot take children`);
   }
   for (const child of flat) {
-    if (typeof child !== 'string' && child.nodeType === ELEMENT_NODE) {
-      const refusal = paragraphNestingRefusal(tag, child.nodeName.toLowerCase())
-        ?? foreignChildRefusal(/** @type {Element} */ (child));
-      if (refusal !== null) throw new Error(`el(): refusing ${refusal}`);
+    if (typeof child === 'string') continue;
+    if (!PERMITTED_NODE_TYPES.has(child.nodeType)) {
+      throw new Error(`el(): refusing ${child.nodeName} inside <${tag}> — a child is text or an element, so a comment or a fragment is never taken`);
     }
+    const refusal = htmlChildRefusal(node, child);
+    if (refusal !== null) throw new Error(`el(): refusing ${refusal}`);
+    if (child.nodeType === ELEMENT_NODE) assertBuiltHereOrGuarded(tag, /** @type {Element} */ (child));
   }
   for (const child of flat) node.append(child);
+  BUILT_HERE.add(node);
   return node;
+}
+
+// The elements el() has returned. Their parts were checked as they were built,
+// so only a child missing from here is walked, and a page is not walked again
+// at every level it is nested.
+/** @type {WeakSet<Node>} */
+const BUILT_HERE = new WeakSet();
+
+/**
+ * Hold a child built elsewhere to the whole-tree rules serialise() applies. A
+ * page built in the browser is never serialised, so this is the only check such
+ * a child meets (issue #1204). It does not see what is appended to an el()
+ * element after it was built; serialise() does.
+ * @param {string} tag  the parent, for the message
+ * @param {Element} child
+ * @returns {void}
+ */
+function assertBuiltHereOrGuarded(tag, child) {
+  if (BUILT_HERE.has(child)) return;
+  try {
+    assertSerialisableTree(child);
+  } catch (error) {
+    throw new Error(`el(): refusing a child of <${tag}> that was built elsewhere — ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+  }
 }
 
 /**
@@ -592,14 +624,13 @@ export function el(tag, attrs = null, ...children) {
  * hand-rolled escaper (ADR 0022 rejected that as the highest-risk code to get
  * subtly wrong).
  *
- * The only layer that inspects what a tree HOLDS. el() checks the tag it is
- * asked to build, but takes any prebuilt DOM node as a child without looking
- * inside it - an element made elsewhere, a comment, a fragment carrying
- * either - and appendChild reaches a tree without passing through el() at all.
- * So a tree returned by el() can carry both hazards below, and nothing but
- * this walk refuses them: the whole tree is asserted to contain ONLY elements
- * and text nodes, and no element from any construction-refused category. A
- * tree that is mounted in a page and never serialised is not checked.
+ * The only layer that inspects a tree as it STANDS. el() walks a child it did
+ * not build itself, but appendChild and setAttribute reach a tree afterwards
+ * without passing through el() at all. So a tree returned by el() can come to
+ * carry both hazards below, and nothing but this walk refuses them then: the
+ * whole tree is asserted to contain ONLY elements and text nodes, and no
+ * element from any construction-refused category. What is added to a tree after
+ * it was built, in a page that is never serialised, is not checked.
  * The two hazards:
  *   - a comment / processing-instruction / CDATA node, whose data the serialiser
  *     emits between its delimiters with NO markup escaping — a comment crafted to
@@ -734,7 +765,11 @@ function assertHtmlElementGuarded(element) {
  */
 function htmlChildRefusal(parent, child) {
   if (child.nodeType === TEXT_NODE) return null;
-  return paragraphNestingRefusal(parent.nodeName.toLowerCase(), child.nodeName.toLowerCase())
+  const parentTag = parent.nodeName.toLowerCase();
+  if (TEXT_ONLY_ELEMENTS.has(parentTag)) {
+    return `<${child.nodeName.toLowerCase()}> inside <${parentTag}>, which holds text only — a parser would read the element back as text`;
+  }
+  return paragraphNestingRefusal(parentTag, child.nodeName.toLowerCase())
     ?? foreignChildRefusal(/** @type {Element} */ (child));
 }
 
