@@ -16,6 +16,7 @@
  */
 
 import { chromium, type ConsoleMessage } from '@playwright/test';
+import { consoleMessageText } from './console-message.ts';
 
 // Pages worth loading in a browser: the hand-authored and generated pages that
 // carry scripts. The data pages (ledger, explore, playground) exercise the
@@ -88,7 +89,7 @@ async function main(): Promise<void> {
       };
       page.on('console', (msg: ConsoleMessage) => {
         const type = msg.type();
-        if (type === 'error' || type === 'warning') record(`console.${type}`, msg.text());
+        if (type === 'error' || type === 'warning') record(`console.${type}`, consoleMessageText(msg.text(), msg.location().url));
       });
       page.on('pageerror', err => record('pageerror', err.message));
       // We watch the browser CONSOLE (console.error/warning + uncaught pageerror),

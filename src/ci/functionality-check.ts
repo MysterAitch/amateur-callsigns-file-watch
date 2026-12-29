@@ -25,6 +25,7 @@
  */
 
 import { chromium, expect, type ConsoleMessage, type Page } from '@playwright/test';
+import { consoleMessageText } from './console-message.ts';
 import { DatabaseReads, isDatabaseFile, READ_SENT_AGAIN, refusedRead } from './database-reads.ts';
 import { primeLedgerCdn } from './ledger-warmup.ts';
 
@@ -263,7 +264,7 @@ async function run(browser: Awaited<ReturnType<typeof chromium.launch>>, check: 
     // so the status is logged below, and the check fails only if the page then
     // does not work. A file that is missing (404) still fails it here.
     else if (isDatabaseFile(msg.location().url) && /^Failed to load resource: .* status of 5\d\d/.test(msg.text())) return;
-    else if ((type === 'error' || type === 'warning') && !allowed(msg.text())) consoleIssues.push(`console.${type}: ${msg.text()}`);
+    else if ((type === 'error' || type === 'warning') && !allowed(msg.text())) consoleIssues.push(`console.${type}: ${consoleMessageText(msg.text(), msg.location().url)}`);
   });
   page.on('pageerror', err => { if (!allowed(err.message)) consoleIssues.push(`pageerror: ${err.message}`); });
   // The page's own requests and its database worker's both arrive here.
