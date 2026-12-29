@@ -57,7 +57,7 @@ describe('raw-data page - what it offers is what is here', { tags: ['ui'] }, () 
     // row of its own, found by its heading: matching the page text alone let
     // "gzipped" stand in for a missing zips row.
     const headings = [...servedDocument().querySelectorAll('.dl .row h3')].map((h) => norm(h.textContent).toLowerCase());
-    for (const promised of [['combined sqlite'], ['per-publication sqlite', 'zips'], ['claim ledger']]) {
+    for (const promised of [['combined sqlite'], ['sqlite', 'zip', 'each release'], ['claim ledger']]) {
       expect(headings.some((h) => promised.every((p) => h.includes(p))), promised.join(' + ')).toBe(true);
     }
   });
@@ -104,6 +104,24 @@ describe('raw-data page - what it offers is what is here', { tags: ['ui'] }, () 
     expect(text).not.toMatch(/ledger data and its builder are open in the repository/);
     // The repository is itself off this site.
     expect(text).not.toMatch(/rather than anywhere off this site/);
+  });
+
+  it('RawDataPage_ForAReaderNewToTheProject_UsesNoneOfItsWorkingTerms', () => {
+    // These are words the code and its documents use for how the files are
+    // processed. None is explained on the site, so a reader deciding what to
+    // download could not tell what a row offered. "Claim ledger" is allowed: it
+    // names a download, and the glossary explains it.
+    const text = norm(servedDocument().querySelector('main')?.textContent);
+    expect(text.length).toBeGreaterThan(0);
+    const workingTerms = /\b(?:fold(?:s|ed|ing)?|tiers?|mirrors?|projections?|normalised|observations?|union|raw-keyed|deterministic|verbatim|provenance|vocabular(?:y|ies)|interpretable|datasets?|per-entry|per-publication)\b/gi;
+    expect(text.match(workingTerms) ?? []).toEqual([]);
+  });
+
+  it('RawDataPage_TheClaimLedger_IsLinkedToWhatTheGlossarySaysOfIt', () => {
+    const row = [...servedDocument().querySelectorAll('.dl .row')].find((r) => /claim ledger/i.test(norm(r.querySelector('h3')?.textContent)));
+    expect(row?.querySelector('p a[href="glossary.html#def-claim-ledger"]')).not.toBeNull();
+    // One record for each value in a row, not one for each byte of a file.
+    expect(norm(row?.textContent)).not.toMatch(/per raw byte|per byte/i);
   });
 
   it('RawDataPage_Outline_DoesNotSkipALevelBelowThePageTitle', () => {
