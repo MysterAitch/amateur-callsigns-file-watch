@@ -17,6 +17,7 @@
 import { V1_COPY } from './copy.js';
 import { glossaryAnchorId } from './glossary.js';
 import { el } from './el.js';
+import { link } from './page-parts.js';
 
 /** @typedef {keyof typeof V1_COPY.glossary} GlossaryKey */
 
@@ -32,6 +33,8 @@ import { el } from './el.js';
 // placed in a group here, or the invariant fails loudly rather than dropping it.
 /** @type {GlossaryGroup[]} */
 export const GLOSSARY_GROUPS = [
+  // First, because every callsign page opens with one of these words.
+  { id: 'what-each-status-means', label: V1_COPY.glossaryPage.statusLabel, keys: ['statusAllocated', 'statusReserved', 'statusAvailable', 'statusForbidden', 'statusOther'] },
   { id: 'reading-the-record', label: V1_COPY.glossaryPage.readingLabel, keys: ['eventTime', 'assertionTime', 'sighting', 'disputed', 'flag', 'policyInvariant'] },
   { id: 'what-the-record-holds', label: V1_COPY.glossaryPage.holdingsLabel, keys: ['publication', 'vintage', 'bookkeeping', 'series', 'carriedOrigin'] },
   // The named readings a dated figure's caveats invoke. They sit in their own
@@ -87,6 +90,12 @@ function mountGroup(host, group) {
     dt.setAttribute('id', glossaryAnchorId(key));
     dl.appendChild(dt);
     dl.appendChild(el('dd', null, entry.def));
+    if ('more' in entry) dl.appendChild(el('dd', null, entry.more));
+    if ('sources' in entry) {
+      const list = el('ul');
+      for (const source of entry.sources) list.appendChild(el('li', null, link(source.href, source.label)));
+      dl.appendChild(el('dd', { class: 'gloss-sources' }, list));
+    }
   }
   surface.appendChild(dl);
   host.appendChild(surface);

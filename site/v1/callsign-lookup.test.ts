@@ -431,6 +431,37 @@ describe('Callsign page: a status against the newest Ofcom register list we hold
     for (const label of ['status', 'product', 'series']) expect([...(head?.querySelectorAll('.k') ?? [])].map(k => k.textContent)).not.toContain(label);
   });
 
+  // The status is the first thing the page says, in Ofcom's word for it.
+  const calling = (status: string): ShardManifest => ({ ...ARCHIVE, legend: { ...ARCHIVE.legend, statuses: { O: status } } });
+  const meanings = (root: HTMLElement) => [...root.querySelectorAll('[data-section="fast-answer"] .status-currency details.term:not(.cue)')]
+    .map((term) => [term.querySelector('summary')?.textContent, term.querySelector('.pop-more')?.getAttribute('href')]);
+  it.each([
+    ['Allocated', 'def-status-allocated'],
+    ['Reserved', 'def-status-reserved'],
+    ['Available', 'def-status-available'],
+    ['Forbidden', 'def-status-forbidden'],
+    ['Quarantine', 'def-status-other'],
+  ])('FastAnswer_WithTheStatus%s_OffersWhatItMeansUnderIt', (status, anchor) => {
+    expect(meanings(render(CURRENT, calling(status), 'G3UO'))).toEqual([[`What “${status}” means`, `glossary.html#${anchor}`]]);
+  });
+
+  it('FastAnswer_WhereOneFileGivesTwoStatuses_OffersWhatEachMeans', () => {
+    expect(meanings(render({ h: '.!.', l: { d: 1, s: ['O', 'R'] } }, ARCHIVE, 'G3UO'))).toEqual([
+      ['What “Allocated” means', 'glossary.html#def-status-allocated'],
+      ['What “Reserved” means', 'glossary.html#def-status-reserved'],
+    ]);
+  });
+
+  it('FastAnswer_WithNoStatusOrOneNobodyHasDescribed_OffersNoMeaning', () => {
+    const none = render({ h: '.-.', l: { d: 1 } }, ARCHIVE, 'G1RRV');
+    const unknown = render(CURRENT, calling('Paused'), 'G3UO');
+    expect(unknown.querySelector('.cs-answer')?.textContent).toContain('Paused');
+    for (const root of [none, unknown]) {
+      expect(root.querySelector('.status-currency')).not.toBeNull();
+      expect(meanings(root)).toEqual([]);
+    }
+  });
+
   it('FastAnswer_StatusOnlyFromAnOldRegister_DoesNotPresentTheAnswerAsCurrent', () => {
     // An old status must not look like today's: the line is marked, and the
     // sentence under it says which register it came from.

@@ -129,6 +129,37 @@ describe('v1 glossary page sections', { tags: ['ui'] }, () => {
   });
 });
 
+describe('v1 glossary - the sources of a definition', { tags: ['ui'] }, () => {
+  // What the served page has under a term, up to the next one.
+  const under = (key: GlossaryKey): Element[] => {
+    const found: Element[] = [];
+    let next = servedPage().querySelector(`#${glossaryAnchorId(key)}`)?.nextElementSibling ?? null;
+    for (; next?.tagName === 'DD'; next = next.nextElementSibling) found.push(next);
+    return found;
+  };
+  const sourcesOf = (key: GlossaryKey) => under(key).filter((dd) => dd.matches('.gloss-sources'))
+    .flatMap((dd) => [...dd.querySelectorAll('li a')].map((a) => [a.textContent, a.getAttribute('href')]));
+
+  it('GlossaryPage_ADefinitionWithMoreToSay_SaysItThereAndNotInThePopover', () => {
+    const { def, more } = V1_COPY.glossary.statusReserved;
+    expect(under('statusReserved').slice(0, 2).map((dd) => dd.textContent)).toEqual([def, more]);
+    expect(inlineTerm('statusReserved').textContent).toContain(def);
+    expect(inlineTerm('statusReserved').textContent).not.toContain(more);
+  });
+
+  it('GlossaryPage_ADefinitionThatRestsOnASource_LinksToItUnderTheDefinition', () => {
+    expect(sourcesOf('statusReserved')).toEqual([
+      ['Ofcom’s reply of 6 September 2019', 'https://www.whatdotheyknow.com/request/issued_and_available_uk_amateur'],
+      ['Ofcom’s reply of 5 December 2023', 'https://www.whatdotheyknow.com/request/callsign_allocation_data'],
+      ['Ofcom’s amateur radio guidance, 14 October 2025, sections 5.4.2 and 5.6', 'https://www.ofcom.org.uk/siteassets/resources/documents/manage-your-licence/amateur/amateur_radio_licence_guidance_for_licensees.pdf'],
+    ]);
+  });
+
+  it('GlossaryPage_ADefinitionThatOnlySaysWhatAWordMeansHere_HasNoSources', () => {
+    expect(sourcesOf('sighting')).toEqual([]);
+  });
+});
+
 describe('v1 glossary popover link-outs resolve (issue #930)', { tags: ['ui'] }, () => {
   it('GlossaryAnchorId_ForACamelCaseKey_IsAStableKebabAnchor', () => {
     expect(glossaryAnchorId('eventTime')).toBe('def-event-time');
