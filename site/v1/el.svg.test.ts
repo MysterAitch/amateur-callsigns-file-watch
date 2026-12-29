@@ -307,13 +307,14 @@ describe('v1 el() foundation - a drawing reached without the builder', { tags: [
     expect(() => serialise(document.createElementNS(SVG_NS, 'rect'))).toThrow(/outside a drawing/);
   });
 
-  it('SvgEl_GivenAPrebuiltChildWithRefusedContents_AcceptsItAndLeavesTheRefusalToSerialise', () => {
-    // The shallow layer, stated: construction looks at the child it is handed,
-    // not inside it. Only serialise() walks the tree.
+  it('SvgEl_GivenAPrebuiltChildWithRefusedContents_IsRefusedWhenTheDrawingEntersThePage', () => {
+    // svgEl() looks at the child it is handed, not inside it. el() walks the
+    // whole drawing, and so does serialise() where one is written out alone.
     const handMade = document.createElementNS(SVG_NS, 'g');
     handMade.setAttribute('onload', 'x');
     const svg = svgEl('svg', null, handMade);
-    expect(() => serialise(el('div', null, svg))).toThrow(/^serialise\(\)/);
+    expect(() => el('div', null, svg)).toThrow(/^el\(\): .*"onload"/);
+    expect(() => serialise(svg)).toThrow(/^serialise\(\)/);
   });
 
   it('Serialise_DrawingAttributeValueChangedAfterConstruction_Refused', () => {
