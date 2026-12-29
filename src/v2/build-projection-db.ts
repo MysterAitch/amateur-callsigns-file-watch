@@ -63,6 +63,7 @@ import { buildLedger, type EntrySelector } from './build-ledger.ts';
 import { readClaimsJsonlSync } from './serialise.ts';
 import { type Claim } from './claim.ts';
 import { projectNormalised } from './project-normalised.ts';
+import { indexRegisterHistory } from './register-history-indexes.ts';
 import { collectOpenDataRegisterSources } from './collectors/open-data-register.ts';
 import {
   CANONICAL_COLUMNS,
@@ -88,6 +89,7 @@ import { applyBuildPragmas } from '../shared/sqlite-build.ts';
 import { type ArchiveMeta } from '../shared/utils.ts';
 import { DIRS } from '../shared/constants.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
+import { fillIssuedDates, issuedDatesIn, type IssuedDate } from './licence-version-issued-dates.ts';
 
 // Reference data is repo-anchored, same convention as the component parser and
 // the legacy build.
@@ -161,6 +163,8 @@ export interface ProjectedPublication {
   vintage: string;
   rows: string[][];
   components: ComponentRow[];
+  // Not parallel to the rows: a list from before September 2026 gives none.
+  issuedDates: IssuedDate[];
 }
 
 // Fold one open-data register source's claims back into its canonical rows and
@@ -262,7 +266,7 @@ export function projectPublicationFromClaims(claims: readonly Claim[], ref: Refe
   const originalStartDateIndex = CANONICAL_COLUMNS.indexOf('licence_version_original_start_date');
   const components = componentsFlagsForRows(rows.map(r => parseCallsign(r[callsignIndex], r[productIndex], ref, r[originalStartDateIndex])));
 
-  return { key, sourceFile, vintage: first.provenance.vintage, rows, components };
+  return { key, sourceFile, vintage: first.provenance.vintage, rows, components, issuedDates: issuedDatesIn(claims) };
 }
 
 // Whether a claim set belongs to the open-data register family, judged from its
@@ -599,11 +603,9 @@ export function buildHistoryDb(
     historyRows += publication.rows.length;
   }
   db.exec('COMMIT');
-  db.exec('CREATE INDEX idx_register_history_callsign ON register_history("callsign")');
-  db.exec('CREATE INDEX idx_register_history_cleaned ON register_history("cleaned")');
-  // Scoped-browser lookups filter one publication at a time (WHERE dataset = ?).
-  db.exec('CREATE INDEX idx_register_history_dataset ON register_history("dataset")');
+  indexRegisterHistory(db);
   counts['register_history'] = historyRows;
+  counts['licence_version_issued_dates'] = fillIssuedDates(db, publications);
 
   // The withheld-suffix list rides along so cohort queries run in one database.
   const forbidden = readReferenceCsv('forbidden-suffixes.csv');

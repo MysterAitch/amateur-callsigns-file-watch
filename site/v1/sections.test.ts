@@ -2098,6 +2098,26 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(hrefs()).toEqual([carried, carried]);
   });
 
+  it('Dates_WhenRecordKeepingDatesAreShown_NamesEachAsADateOfTheRecordNotOfTheLicence', () => {
+    const label = 'the label the data gives';
+    const root = mountDates(keptModel([{ day: '1977-07-09', label: 'licence issued' }], [
+      { day: '2016-08-02', label, kindId: 'record-created' },
+      { day: '2016-08-12', label, kindId: 'record-last-modified' },
+      { day: '2017-01-02', label, kindId: 'licence-created' },
+      { day: '2018-02-12', label, kindId: 'licence-last-modified' },
+      { day: '2025-07-29', label, kindId: 'licence-version-last-modified' },
+    ]));
+    setKept(root, true);
+    expect(whats(root)).toEqual([
+      'Licence issued',
+      'Register record created',
+      'Register record last changed',
+      'Licence record created',
+      'Licence record last changed',
+      'Licence version record last changed',
+    ]);
+  });
+
   it('Dates_WhenALicensingDateAndRecordKeepingDatesAreHeld_KeepsRecordKeepingOffTheLineUntilAskedFor', () => {
     const root = mountDates(keptModel([{ day: '2018-10-18', label: 'licence issued' }], [{ day: '2019-01-01', label: 'record created' }, { day: '2017-03-04', label: 'record last modified' }]));
     expect(root.querySelectorAll('.dates-line')).toHaveLength(1);
