@@ -103,4 +103,25 @@ describe('v1 enhance walk — the walk', { tags: ['ui'] }, () => {
     enhanceWithin(root);
     expect(island?.textContent).toContain('served figure');
   });
+
+  it('PagePart_WhenItsControlsFailToStart_SaysSoAboveTheContentItStillShows', () => {
+    // A reader saw charts that answered nothing, and only the console said why
+    // (issue #1236).
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    registerComponent('no-controls', { enhance: () => { throw new Error('a script from an older build'); } });
+    const root = host('no-controls');
+    const island = root.firstElementChild;
+    island?.appendChild(document.createTextNode('served figure'));
+    enhanceWithin(root);
+    enhanceWithin(root);
+    expect(island?.firstElementChild?.textContent).toBe('The controls for this part of the page did not start. Reloading the page may bring them back.');
+    expect(root.querySelectorAll('.note')).toHaveLength(1);
+  });
+
+  it('PagePart_WhenItsControlsStart_SaysNothingAboutThem', () => {
+    registerComponent('controls', { enhance: () => {} });
+    const root = host('controls', 'nobody-registered-this');
+    enhanceWithin(root);
+    expect(root.textContent).toBe('');
+  });
 });
