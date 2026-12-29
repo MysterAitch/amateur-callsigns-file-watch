@@ -145,10 +145,12 @@ describe('v1 timeline — histogram + surface render', { tags: ['unit'] }, () =>
     expect(text).toContain('Neither has a place in the figures by series');
   });
 
-  it('Explainer_Always_CarriesTheFullWorkingSubstanceWithoutLinkingOffSurface', () => {
+  it('Explainer_Always_CarriesTheFullWorkingSubstanceAndLinksOffTheSiteOnlyToOfcomsLetter', () => {
     const explainer = serveStatic(makeData()).querySelector('#reading-this-timeline');
     expect(norm(explainer?.textContent)).toContain('the project’s reports');
-    expect([...(explainer?.querySelectorAll('a') ?? [])].every((a) => !(a.getAttribute('href') ?? '').startsWith('http'))).toBe(true);
+    const away = [...(explainer?.querySelectorAll('a[href^="http"]') ?? [])];
+    expect(away.map((a) => a.textContent)).toEqual(['letter of 22 December 2017']);
+    expect(away[0]?.getAttribute('href')).toMatch(/foi-re-issue-amateur-radio-call-signs\.pdf$/);
   });
 
   it('Surface_WhenTheCorpusCarriesNoLicensingEvidence_StatesNonObservationNotEmptiness', () => {

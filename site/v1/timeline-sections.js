@@ -32,10 +32,10 @@
 // a host and re-rendering it, so focus, listeners and assistive-technology
 // context survive a scrub.
 
-import { V1_COPY } from './copy.js';
+import { OFCOM_LETTERS, V1_COPY } from './copy.js';
 import { el, svgEl } from './el.js';
 import { caveatLinks, explainer, wireFoldLinks } from './history-common.js';
-import { fill, link } from './page-parts.js';
+import { fill, link, withLink } from './page-parts.js';
 import { inlineTerm, wireTermPopovers } from './glossary.js';
 import { bracketedDate } from './publication-name.js';
 
@@ -1727,7 +1727,7 @@ export function renderStatic(data) {
   // and last, with every caveat still in it and still linked from the figures.
   surface.appendChild(el('p', { class: 'lede' }, copy.lede));
   const reading = explainer(EXPLAINER_ID, copy.explainerLabel, copy.explainerLead, data.caveats,
-    [copy.histogramsNote, copy.enhanceNote, copy.explainerCarriedHistory, copy.explainerIssuedDate, copy.explainerUnparsedSeries, copy.explainerFurtherWorking]);
+    [copy.histogramsNote, copy.enhanceNote, withLink(copy.explainerCarriedHistory, OFCOM_LETTERS.reissued.named, OFCOM_LETTERS.reissued.href), copy.explainerIssuedDate,copy.explainerUnparsedSeries, copy.explainerFurtherWorking]);
 
   if (data.kinds.length === 0 || data.buckets.length === 0) {
     surface.appendChild(el('p', { class: 'note' }, copy.empty));

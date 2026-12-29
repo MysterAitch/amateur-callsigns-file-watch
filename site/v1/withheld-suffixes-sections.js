@@ -4,12 +4,12 @@
 // of them all. Rendered once, at deploy, by src/ci/build-v1-withheld-suffixes.ts,
 // which also writes the CSV files; nothing here runs in the browser.
 
-import { V1_COPY } from './copy.js';
+import { OFCOM_LETTERS, V1_COPY } from './copy.js';
 import { dayInWords } from './day-in-words.js';
 import { el } from './el.js';
 import { sizeInWords } from './file-sections.js';
 import { table } from './files-sections.js';
-import { fill, inFigures, link, pageHead, sideSection } from './page-parts.js';
+import { fill, inFigures, link, pageHead, sideSection, withLink } from './page-parts.js';
 
 /**
  * @typedef {object} WithheldList
@@ -131,7 +131,7 @@ export function renderStatic(model) {
 
   const side = el('aside', { class: 'files-side' });
   side.appendChild(sideSection(copy.aboutLabel, copy.about));
-  side.appendChild(sideSection(copy.sourceLabel, copy.source));
+  side.appendChild(sideSection(copy.sourceLabel, ...withLink(copy.source, OFCOM_LETTERS.withheld.named, OFCOM_LETTERS.withheld.href)));
   side.appendChild(sideSection(copy.datesLabel, copy.dates));
   body.appendChild(side);
   page.appendChild(body);

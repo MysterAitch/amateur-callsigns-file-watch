@@ -14,6 +14,20 @@
 export const EVENT_TIME_GLOSS = 'Event time — when things happened, as the record states it.';
 export const ASSERTION_TIME_GLOSS = 'Assertion time — when each publication said so.';
 
+// Ofcom's letters that the wording rests on. `named` is how a sentence that
+// cites one names it, and is the part of the sentence that becomes the link.
+export const OFCOM_LETTERS = {
+  reissued: {
+    named: 'letter of 22 December 2017',
+    href: 'https://webarchive.nationalarchives.gov.uk/ukgwa/20200410122042id_/https://www.ofcom.org.uk/__data/assets/pdf_file/0019/109027/foi-re-issue-amateur-radio-call-signs.pdf',
+  },
+  // A ZIP: the letter was published only inside it, beside the list.
+  withheld: {
+    named: 'letter of 29 September 2016',
+    href: 'https://webarchive.nationalarchives.gov.uk/ukgwa/20200410122042id_/https://www.ofcom.org.uk/__data/assets/file/0019/91324/337399-FOI-All-Call-Signs.zip',
+  },
+};
+
 export const V1_COPY = {
   brand: {
     // The site's name as the header shows it, linked to the front page.
@@ -149,7 +163,7 @@ export const V1_COPY = {
     aboutLabel: 'What these are',
     about: 'The letters at the end of a callsign are its suffix. Ofcom’s files call these ones “forbidden”. Some callsigns in the Ofcom files do end in one of them. A suffix that is not listed here is not necessarily available.',
     sourceLabel: 'Where these come from',
-    source: 'Ofcom released each list under freedom of information. The two of 2019 come from one response. A letter of 29 September 2016 came with the earliest. It says Ofcom has no formal policy, but by convention does not issue callsigns that might spell offensive words or lead to bullying on the air, and that the list changes over time.',
+    source: 'Ofcom released each list under freedom of information. The two of 2019 come from one response. A letter of 29 September 2016 (ZIP, 2 MB) came with the earliest. It says Ofcom has no formal policy, but by convention does not issue callsigns that might spell offensive words or lead to bullying on the air, and that the list changes over time.',
     datesLabel: 'Reading the files',
     dates: 'Each list’s CSV has every suffix once. The one file of every suffix says which lists each is in, and the earliest date we have for it. For most, that is when Ofcom’s entry for it was last changed, as the list of December 2024 gives it. For the others, it is the date of the earliest list they are in. Neither tells us when Ofcom first withheld it.',
   },
@@ -871,7 +885,7 @@ export const V1_COPY = {
       term: 'Carried origin',
       def: 'A licence start date earlier than the callsign’s own series. The licence history may have been carried over from an earlier callsign. Where we hold the month the series opened, the callsign’s page says so above its dates.',
       more: 'We hold one explanation from Ofcom of the original start date. It is about a list of callsigns re-issued since 2010, and says that the date is the start date of the licence under which each was re-issued.',
-      sources: [{ label: 'Ofcom’s letter of 22 December 2017 on re-issued callsigns', href: 'https://webarchive.nationalarchives.gov.uk/ukgwa/20200410122042id_/https://www.ofcom.org.uk/__data/assets/pdf_file/0019/109027/foi-re-issue-amateur-radio-call-signs.pdf' }],
+      sources: [{ label: 'Ofcom’s letter of 22 December 2017 on re-issued callsigns', href: OFCOM_LETTERS.reissued.href }],
     },
     // What Ofcom's lists say of a callsign (issue #930). Ofcom has explained two
     // of its words, and its guidance says when a call sign can be applied for, but

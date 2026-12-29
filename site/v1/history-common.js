@@ -139,12 +139,13 @@ export function caveatTermCue(caveatId) {
  * that definition as a cue (see caveatTermCue). `backgroundBullets` carries
  * always-applicable background text that no caveat id covers (e.g. the
  * carried-licence-history sourcing, the unparsed-series note) — copy-registry
- * strings, appended after the caveats in their own plain `<li>`s.
+ * strings, appended after the caveats in their own plain `<li>`s. One that
+ * names its source comes in parts, with the link among them (withLink).
  * @param {string} explainerId
  * @param {string} labelText
  * @param {string} leadText
  * @param {HistoryCaveat[]} caveats
- * @param {string[]} [backgroundBullets]
+ * @param {Array<string | Array<string | HTMLElement>>} [backgroundBullets]
  * @returns {HTMLElement}
  */
 export function explainer(explainerId, labelText, leadText, caveats, backgroundBullets = []) {
@@ -166,7 +167,7 @@ export function explainer(explainerId, labelText, leadText, caveats, backgroundB
     }
     ul.appendChild(li);
   }
-  for (const text of backgroundBullets) ul.appendChild(el('li', null, text));
+  for (const bullet of backgroundBullets) ul.appendChild(el('li', null, ...(typeof bullet === 'string' ? [bullet] : bullet)));
   body.appendChild(ul);
   details.appendChild(body);
   return details;

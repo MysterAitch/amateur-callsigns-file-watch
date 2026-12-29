@@ -2209,7 +2209,9 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     // One day with three things under it says they fall together; no sentence
     // repeats it. What the field means stays one click away.
     expect(root.textContent).not.toContain('coincide');
-    expect(root.querySelector('.origin-note')).not.toBeNull();
+    const letter = root.querySelector('.origin-note a');
+    expect(letter?.textContent).toBe('letter of 22 December 2017');
+    expect(letter?.getAttribute('href')).toMatch(/foi-re-issue-amateur-radio-call-signs\.pdf$/);
     expect(root.textContent ?? '').not.toContain('this is one event');
     expect(root.textContent ?? '').not.toContain('= issuance');
     expect(root.querySelectorAll('.dates-line .dates-event .evt-assert')).toHaveLength(3);
