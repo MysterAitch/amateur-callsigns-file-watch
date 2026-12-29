@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import * as fs from 'node:fs';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { enhanceTermLinks, markScrollingTables } from './anatomy-page.js';
 import { glossaryAnchorId } from './glossary.js';
@@ -200,7 +201,24 @@ describe('v1 anatomy page — structure-reference completeness (issue #959)', { 
     expect(ANATOMY_HTML).toContain('GX3DEF');
     expect(ANATOMY_HTML).toContain('Full (Club)');
     expect(ANATOMY_HTML).toContain('Policy on temporary call signs and call sign enhancement');
-    expect(ANATOMY_HTML).toContain('§3.6');
+  });
+
+  it.each(['site/v1/anatomy.html', 'site/callsign-structure.html'])('ClubCallsign_On_%s_MayCarryAnRslAndNeedNot', (page) => {
+    // The licence terms of 21 February 2024 (OFW611, cl. 22 to 24) made it
+    // optional for all but an Intermediate callsign beginning with 2, and opened
+    // E to every licence. The 2018 policy these pages used to follow said a club
+    // had to carry one, and could not use E.
+    const text = norm(new DOMParser().parseFromString(fs.readFileSync(page, 'utf8'), 'text/html').querySelector('main')?.textContent);
+    expect(text).not.toMatch(/must itself carry an RSL|but not E for England/);
+    expect(text).toMatch(/A club may use one of the letters for all licences, or one from a set reserved for club stations/);
+    expect(text).toMatch(/Before then a club had to use one, and could not use E/);
+  });
+
+  it('AnatomyPage_WhereItCitesAnOfcomDocument_LinksToIt', () => {
+    const cites = [...parse().querySelectorAll('.src')].filter((s) =>
+      /OFW611|Ofcom,? (?:Amateur radio |Licensing )?guidance|Policy on temporary|Statement: Updating/.test(norm(s.textContent)));
+    expect(cites.length).toBeGreaterThan(10);
+    expect(cites.filter((s) => s.querySelector('a[href^="https://"]') === null).map((s) => norm(s.textContent))).toEqual([]);
   });
 
   it('AnatomyPage_TemporaryRsl_DocumentsMechanismAndKnownGrantsWithSources', () => {
@@ -297,7 +315,8 @@ describe('v1 anatomy page — special contest callsign detail (RSGB sources, #95
     // examples, distinct from the Ofcom-guidance G8Z/M7R shape examples above.
     expect(ANATOMY_HTML).toContain('GM8C');
     expect(ANATOMY_HTML).toContain('MW7D');
-    expect(ANATOMY_HTML).toContain('Ofcom guidance, as published on the RSGB Special Contest Call Sign application page');
+    const cite = [...parse().querySelectorAll('.src')].find((s) => norm(s.textContent).includes('Ofcom guidance, as published on the RSGB’s page for applying'));
+    expect(cite?.querySelector('a')?.getAttribute('href')).toContain('application-for-a-special-contest-call-sign');
   });
 
   it('AnatomyPage_SpecialContestCallsign_StatesIssuanceHistoryAndLifecycleFromTheContestCommittee', () => {
