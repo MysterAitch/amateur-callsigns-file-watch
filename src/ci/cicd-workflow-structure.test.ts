@@ -191,6 +191,19 @@ describe('cicd.yaml structure', { tags: ['unit'] }, () => {
     }
   });
 
+  it('BrowserChecks_InstallOnlyTheBrowser_AndGiveUpOnASlowDownload', () => {
+    // Why is stated at the console-check job in the workflow.
+    const wf = workflow();
+    const installs = [...wf.matchAll(/\n {6}- run: npx playwright install[^\n]*/g)];
+    expect(installs, 'expected one browser install in each of the two browser checks').toHaveLength(2);
+    expect(wf.match(/playwright install/g), 'a browser install is written in a form this test does not read').toHaveLength(2);
+    for (const job of ['console-check', 'functionality-check']) {
+      const step = /\n {6}- run: (npx playwright install[^\n]*)\n(?: {8}[^\n]*\n)*/.exec(jobBlock(wf, job));
+      expect(step?.[1], `${job} asks for more than the browser`).toBe('npx playwright install chromium');
+      expect(step?.[0], `${job} has no time limit on its browser download`).toMatch(/\n {8}timeout-minutes: \d+\n/);
+    }
+  });
+
   it('BuildSiteDatabases_RunsOnAllTriggers_ForPreMergeCoverage', () => {
     // The database build must NOT be gated to main: running it on PRs is what
     // gives the deploy build pre-merge coverage (ADR 0019). Only its Pages

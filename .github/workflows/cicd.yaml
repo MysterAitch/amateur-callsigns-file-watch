@@ -1304,6 +1304,13 @@ jobs:
   # a browser; post-deploy, no repo writes. Chromium is installed explicitly:
   # ignore-scripts=true (ADR 0002) stops Playwright's postinstall auto-downloading
   # it, so the fetch is a deliberate, visible step.
+  #
+  # The browser alone, without --with-deps: the runner already has every library
+  # it needs, and the rest was nine font packages and three upgrades. On
+  # 29 December 2026 the package mirror sent those at about 25 kB a second, and the
+  # step was still going after 14 minutes. If a later runner image lacks a library,
+  # the browser fails to start and the check goes red. The time limit is for the
+  # browser's own download, which takes seconds.
   console-check:
     if: github.ref == 'refs/heads/main'
     needs: deploy
@@ -1317,7 +1324,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install chromium
+        timeout-minutes: 5
       - run: node src/ci/console-check.ts "$PAGES_URL"
         env:
           # The site serves under /v0/ (issue #921); the root URLs are redirect
@@ -1345,7 +1353,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install chromium
+        timeout-minutes: 5
       - run: node src/ci/functionality-check.ts "$PAGES_URL"
         env:
           # The site serves under /v0/ (issue #921); the root URLs are redirect
