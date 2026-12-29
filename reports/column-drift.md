@@ -208,7 +208,7 @@ Up to 8 most frequent values per column per vintage, with their
 share of populated values. For a low-cardinality column this is the whole
 distribution; for a date or callsign column it is the concentration
 profile — a single day holding a majority is the mass-update fingerprint
-(issue #801). Values carrying invisibles/contaminants are exploded to
+([what that is](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-mass-update-episode)). Values carrying invisibles/contaminants are exploded to
 `{U+XXXX}` markers.
 
 ### `callsign`

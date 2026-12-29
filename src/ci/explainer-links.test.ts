@@ -8,12 +8,14 @@ import { assertNonEmpty } from '../testing/non-vacuity.ts';
 // A reader of a committed report must be able to reach an explanation of the
 // concept a claim leans on. Eight reports pointed at tracker issues instead:
 // flags never verdicts (467), earliest surviving starts (800), pre-1977 starts
-// (565), the claim ledger (361), and clock conventions (858). The reports carry
-// other tracker numbers, some of which also stand for a concept; they are not
-// walked here. Test names follow Subject_Scenario_Outcome.
+// (565), the claim ledger (361), and clock conventions (858); and, after those,
+// what is derived or inferred (723), mass updates (801), and start dates carried
+// over from an earlier licence (915, 918). The numbers the reports still carry
+// say where something is recorded or followed up, and are not walked here.
+// Test names follow Subject_Scenario_Outcome.
 
 const SITE = 'https://mysteraitch.github.io/amateur-callsigns-file-watch/';
-const CONCEPT_ISSUE = /(?:#|\bissues?[ /])(?:467|800|565|361|858)\b/i;
+const CONCEPT_ISSUE = /(?:#|\bissues?[ /])(?:467|800|565|361|858|723|801|915|918)\b/i;
 
 const reports = () => assertNonEmpty(
   fs.readdirSync('reports').filter((f) => f.endsWith('.md')).sort()
@@ -51,7 +53,7 @@ describe('reports explain the concepts they lean on', { tags: ['unit'] }, () => 
 
   it('ReportGenerators_TextTheyPrint_CitesNoConceptIssueNumber', () => {
     // The reports are regenerated from these, so a number left here returns.
-    const generators = ['column-drift', 'event-time-coherency', 'policy-invariants', 'reprocessing-stratification', 'sequence-analytics', 'state-at-t', 'survival-cohort', 'timezone-rendering'];
+    const generators = ['column-drift', 'event-time-coherency', 'policy-invariants', 'reprocessing-stratification', 'sequence-analytics', 'state-at-t', 'survival-cohort', 'timezone-rendering', 'value-catalogue'];
     const offenders = generators.flatMap((name) => fs.readFileSync(`src/ci/${name}.ts`, 'utf8').split('\n')
       .filter((line) => !/^\s*(?:\/\/|\/?\*)/.test(line) && CONCEPT_ISSUE.test(line.replace(/\s\/\/.*$/, '')))
       .map((line) => `${name}: ${line.trim().slice(0, 120)}`));

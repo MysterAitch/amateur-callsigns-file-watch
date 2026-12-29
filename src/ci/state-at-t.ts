@@ -948,7 +948,7 @@ export function renderStateAnswer(answer: StateAtT): string[] {
       '',
     );
   }
-  lines.push('Findings (every finding is **[inferred]** — issue #723):', '');
+  lines.push(`Findings (every finding is **${explained('inferred', 'inferred')}**):`, '');
   for (const finding of answer.findings) {
     lines.push(
       `- **${finding.rule}** — ${finding.statement}.`
@@ -978,7 +978,7 @@ export function renderStateAtTReport(report: StateAtTReport): string {
     'The state-at-t inference engine (issue #725, S3): given the event-time',
     'claims (S1) and the coherency picture over them (S2), what can the mirror',
     'honestly say about a callsign at an arbitrary date t? Every answer is',
-    '**inferred** in the issue #723 trichotomy — the ACTUAL state is Ofcom’s',
+    `**${explained('inferred', 'inferred')}**, one of three things kept apart here: the ACTUAL state is Ofcom’s`,
     'own, in principle unknowable from outside; the DECLARED evidence is each',
     'vintage’s dated cells (the S1 claims, each wearing its asserting source',
     'and vintage); an INFERRED answer is a derivation of ours, always naming',

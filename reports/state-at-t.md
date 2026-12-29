@@ -3,7 +3,7 @@
 The state-at-t inference engine (issue #725, S3): given the event-time
 claims (S1) and the coherency picture over them (S2), what can the mirror
 honestly say about a callsign at an arbitrary date t? Every answer is
-**inferred** in the issue #723 trichotomy — the ACTUAL state is Ofcom’s
+**[inferred](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-inferred)**, one of three things kept apart here: the ACTUAL state is Ofcom’s
 own, in principle unknowable from outside; the DECLARED evidence is each
 vintage’s dated cells (the S1 claims, each wearing its asserting source
 and vintage); an INFERRED answer is a derivation of ours, always naming
@@ -142,7 +142,7 @@ Vintages consulted: 2019-08-12, 2019-09-12, 2021-01-29, 2021-04-21, 2023-01-25, 
 
 Bounding assertions: latest on or before t: `licence-original-start` 1952-10-10, `licence-version-original-start` 1952-10-10; earliest after t: `licence-issued` 2015-02-07, `licence-original-start` 2015-02-07, `licence-version-original-start` 2015-02-07.
 
-Findings (every finding is **[inferred]** — issue #723):
+Findings (every finding is **[inferred](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-inferred)**):
 
 - **licence-start-on-or-before-t** — a licence(-version) start dated 1952-10-10 is asserted on or before 1960-06-01. Asserting vintages: 2024-10, 2025-11-11, 2026-01-14. Caveats: earliest-surviving, pre-1977, vintages-disagree, month-precision-vintage.
 - **consistent-with-licence-in-force-at-t** — start evidence dated 1952-10-10 with no cancellation evidence dated in [1952-10-10, 1960-06-01] among the consulted claims — consistent with a licence being in force at 1960-06-01, never proof. Asserting vintages: 2024-10, 2025-11-11, 2026-01-14. Caveats: earliest-surviving, pre-1977, cancellation-sparsity, availability-trap, month-precision-vintage.
@@ -185,7 +185,7 @@ Vintages consulted: 2019-08-12, 2019-09-12, 2021-01-29, 2021-04-21. Excluded by 
 
 Bounding assertions: none on or before t; earliest after t: `licence-issued` 2015-02-07, `licence-version-original-start` 2015-02-07.
 
-Findings (every finding is **[inferred]** — issue #723):
+Findings (every finding is **[inferred](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-inferred)**):
 
 - **no-licensing-evidence-on-or-before-t** — no licensing-evidence claim (start, cancellation, reservation bound) is dated on or before 1960-06-01 — the subject’s earliest dated evidence is 2015-02-07, after 1960-06-01; the state at 1960-06-01 cannot be inferred, and this never reads as "did not exist" or "was available". Asserting vintages: 2019-08-12, 2019-09-12, 2021-01-29, 2021-04-21. Caveats: availability-trap.
 
@@ -211,7 +211,7 @@ Vintages consulted: 2019-08-12, 2019-09-12, 2021-01-29, 2021-04-21, 2023-01-25, 
 
 Bounding assertions: latest on or before t: `licence-issued` 1977-07-09, `licence-original-start` 1977-07-09, `licence-version-original-start` 1977-07-09; earliest after t: `record-created` 2016-07-23.
 
-Findings (every finding is **[inferred]** — issue #723):
+Findings (every finding is **[inferred](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-inferred)**):
 
 - **licence-start-on-or-before-t** — a licence(-version) start dated 1977-07-09 is asserted on or before 2000-01-01. Asserting vintages: 2019-08-12, 2019-09-12, 2021-01-29, 2021-04-21, 2024-10, 2025-09-11, 2025-11-11, 2026-01-14. Caveats: earliest-surviving, vintages-disagree, month-precision-vintage.
 - **consistent-with-licence-in-force-at-t** — start evidence dated 1977-07-09 with no cancellation evidence dated in [1977-07-09, 2000-01-01] among the consulted claims — consistent with a licence being in force at 2000-01-01, never proof. Asserting vintages: 2019-08-12, 2019-09-12, 2021-01-29, 2021-04-21, 2024-10, 2025-09-11, 2025-11-11, 2026-01-14. Caveats: earliest-surviving, cancellation-sparsity, availability-trap, month-precision-vintage.
@@ -253,7 +253,7 @@ Vintages consulted: 2024-09.
 
 Bounding assertions: latest on or before t: `record-created` 2016-07-23; earliest after t: `reserved-until` 2026-08-09.
 
-Findings (every finding is **[inferred]** — issue #723):
+Findings (every finding is **[inferred](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-inferred)**):
 
 - **reservation-window-consistent-with-covering-t** — a reservation window with stated end 2026-08-09 (on or after 2025-06-01) was asserted by a vintage collected on or before 2025-06-01 — consistent with a reservation covering 2025-06-01. Asserting vintages: 2024-09. Caveats: reserved-cohort-ambiguity, month-precision-vintage.
 - **record-in-system-on-or-before-t** — record bookkeeping stamps dated on or before 2025-06-01 (earliest 2016-07-23) — the record existed in the publisher’s system by 2025-06-01; a statement about the system, never a licensing event. Asserting vintages: 2024-09. Caveats: mass-episode-window, month-precision-vintage.
@@ -278,6 +278,6 @@ Vintages consulted: (none).
 
 **Outside coverage — cannot infer.**
 
-Findings (every finding is **[inferred]** — issue #723):
+Findings (every finding is **[inferred](https://mysteraitch.github.io/amateur-callsigns-file-watch/glossary.html#def-inferred)**):
 
 - **no-evidence-for-subject** — no event-time claim for this subject exists in the consulted corpus — the state at 2020-01-01 cannot be inferred; this is non-observation, never "did not exist" or "was available". Caveats: availability-trap.

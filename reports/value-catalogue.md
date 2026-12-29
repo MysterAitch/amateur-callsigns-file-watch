@@ -220,7 +220,7 @@ today.
 ## Cross-checks and curiosities
 
 Artefacts of the corpus itself, not facts about the callsign world today -
-kept for corroboration (issue #723) and the contradiction-gap check (issue
+kept for corroboration and the contradiction-gap check (issue
 #724), never as a read of current availability or forbiddenness.
 
 ### Membership-derived rows demoted from `status`

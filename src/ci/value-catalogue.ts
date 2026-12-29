@@ -384,7 +384,7 @@ function membershipCuriositiesSection(status: FieldCatalogue | undefined, vintag
   lines.push('## Cross-checks and curiosities');
   lines.push('');
   lines.push('Artefacts of the corpus itself, not facts about the callsign world today -');
-  lines.push('kept for corroboration (issue #723) and the contradiction-gap check (issue');
+  lines.push('kept for corroboration and the contradiction-gap check (issue');
   lines.push('#724), never as a read of current availability or forbiddenness.');
   lines.push('');
   lines.push('### Membership-derived rows demoted from `status`');
