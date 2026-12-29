@@ -351,11 +351,16 @@ petite-vue / Alpine), never a full SPA framework.
   that day was the timeline, at 2,743. A list of every file fits. A table of one full series (up
   to 17,576 callsigns) or of a whole list (159,654 in December 2026) does not.
   No real phone was measured, and nothing enforces the figure.
-- **Parked, non-blocking:** the Content-Security-Policy mechanics on GitHub
-  Pages (no response headers; `<meta http-equiv>` cannot nonce; inline styles
-  and the no-JS class-flip script need hashing or refactoring — tracked as
-  #1033). It does not block the first build steps, but someone must notice its
-  trigger: whenever a strict policy is next wanted.
+- **Each page at the site's root carries a Content-Security-Policy for scripts**
+  (#1033, added 2026-12-29): only scripts from the site's own address, no
+  plug-ins, and no base address on another site. GitHub Pages sends no headers
+  of our choosing, so the rule is a `<meta>` element, which
+  `src/ci/build-v1-shell.ts` writes. It needed no hashes, because no page here
+  has a script written into it any more. That step refuses one that does.
+  **Left out:** styles, because a chart's bars carry theirs in the element and a
+  limit could strip the look from a saved copy; being shown inside another
+  site's frame, which a `<meta>` rule cannot control; and the older pages under
+  `/v0/`, which have scripts written into them.
 
 ## Alternatives considered and rejected
 

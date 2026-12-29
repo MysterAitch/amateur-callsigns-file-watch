@@ -19,8 +19,11 @@
  * deployed copy of that file is rewritten too, so the site does not serve two
  * different counts.
  *
+ * It also gives each page its rule for scripts (see SCRIPT_RULE, issue #1033).
+ *
  * WHAT IT REFUSES. Every page at the root must have one place for a header and
- * one for a footer: a page without them ships with no way off it.
+ * one for a footer: a page without them ships with no way off it. A page with a
+ * script its own rule would stop is refused too.
  *
  * It runs after the pages of the releases are written, and outside the
  * golden-master closure. Running it twice gives the same bytes.
@@ -128,9 +131,37 @@ function writeRegion(page: string, name: string, start: string, end: string, ren
   return stampMarkedRegion(page, start, end, html).html;
 }
 
-/** The page with its header and footer written in: what a reader is served. */
-export function shellPage(page: string, facts: RecordFacts, where: string): string {
+// What a page may run: scripts served beside it, and nothing written into the
+// page itself. Every value shown is already put in as text; this is the second
+// line, for the day one is not. The host sends no headers of our choosing, so
+// the page carries the rule. It covers scripts only: styles are written into
+// elements for a chart's bars, and limiting where styles load from could strip
+// the look from a copy somebody has saved.
+const SCRIPT_RULE = `<meta http-equiv="Content-Security-Policy" content="script-src 'self'; object-src 'none'; base-uri 'self'">`;
+const CHARSET = '<meta charset="utf-8">';
+
+// The page with the rule at its head, once. A page that needs what the rule
+// forbids is refused: the browser would skip the script and tell no reader.
+function withScriptRule(page: string, what: string): string {
+  const { document } = new JSDOM(page).window;
+  for (const script of document.querySelectorAll('script')) {
+    const src = script.getAttribute('src');
+    if (src === null) throw new Error(`${what}: a script is written in the page, and the page's own rule would stop it running`);
+    if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(src)) throw new Error(`${what}: the script ${src} is from another site, and the page's own rule would stop it running`);
+  }
+  for (const element of document.querySelectorAll('*')) {
+    const handler = element.getAttributeNames().find(name => name.startsWith('on'));
+    if (handler !== undefined) throw new Error(`${what}: a ${element.localName} has ${handler}, and the page's own rule would stop it running`);
+  }
+  const parts = page.replace(`\n${SCRIPT_RULE}`, '').split(CHARSET);
+  if (parts.length !== 2) throw new Error(`${what}: expected ${CHARSET} once, found it ${parts.length - 1} times`);
+  return parts.join(`${CHARSET}\n${SCRIPT_RULE}`);
+}
+
+/** The page with its header, footer, and script rule written in: what a reader is served. */
+export function shellPage(served: string, facts: RecordFacts, where: string): string {
   const what = `build-v1-shell: ${where}`;
+  const page = withScriptRule(served, what);
   const [marker, ...more] = [...page.matchAll(HEADER_START)];
   if (marker === undefined || more.length > 0) {
     throw new Error(`${what}: expected one place for the header (<!-- v1-header: ... -->), found ${marker === undefined ? 0 : more.length + 1}`);

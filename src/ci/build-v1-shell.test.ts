@@ -11,7 +11,10 @@ import { V1_COPY } from '../../site/v1/copy.js';
 // from the defaults committed in record-facts.js. Test names follow
 // Subject_Scenario_Outcome.
 
-const PAGE = (place: string): string => `<!DOCTYPE html><html><body>
+const PAGE = (place: string): string => `<!DOCTYPE html><html><head>
+<meta charset="utf-8">
+<script type="module" src="a-page.js"></script>
+</head><body>
 <div id="sitebar">
 <!-- v1-header: ${place} -->
 <!-- /v1-header -->
@@ -114,6 +117,42 @@ describe('the header and footer of one page', { tags: ['unit'] }, () => {
     ['NoFooterPlace', PAGE('files').replace('<!-- v1-footer -->', ''), /footer/],
     ['FooterNeverClosed', PAGE('files').replace('<!-- /v1-footer -->', ''), /footer/],
   ])('Page_With%s_IsRefusedRatherThanServedWithoutItsNavigation', (_what, page, why) => {
+    expect(() => shellPage(page, FACTS, 'the page about it')).toThrow(why);
+    expect(() => shellPage(page, FACTS, 'the page about it')).toThrow(/the page about it/);
+  });
+});
+
+describe('the scripts a page may run', { tags: ['unit'] }, () => {
+  const policies = (html: string): (string | null)[] =>
+    [...read(html).querySelectorAll('meta[http-equiv="Content-Security-Policy"]')].map(meta => meta.getAttribute('content'));
+
+  it('Page_AsServed_AllowsOnlyScriptsFromItsOwnSite_AndSaysSoBeforeAnyScript', () => {
+    // A browser applies the rule only to what comes after it in the page.
+    const served = shellPage(PAGE('files'), FACTS, 'a page');
+    expect(policies(served)).toEqual(["script-src 'self'; object-src 'none'; base-uri 'self'"]);
+    const head = [...read(served).head.children].map(node => node.tagName);
+    expect(head).toEqual(['META', 'META', 'SCRIPT']);
+  });
+
+  it('Page_WrittenTwice_HasTheRuleOnce', () => {
+    expect(policies(shellPage(shellPage(PAGE('files'), FACTS, 'a page'), FACTS, 'a page'))).toHaveLength(1);
+  });
+
+  it('NotFoundPage_WhichSetsItsOwnBaseAddress_IsAllowedTo', () => {
+    // It is served at any address, however deep, and finds its stylesheets and
+    // links by a base address. A rule that refused every base would break it.
+    const page = fs.readFileSync('site/v1/404.html', 'utf8');
+    expect(read(page).querySelector('base')).not.toBeNull();
+    expect(policies(shellPage(page, FACTS, '404.html'))[0]).toContain("base-uri 'self'");
+  });
+
+  // The browser would not run these, and would say so only in its console.
+  it.each([
+    ['AScriptWrittenInIt', PAGE('files').replace('</main>', '<script>document.title = "x";</script></main>'), /script/],
+    ['AnEventHandlerAttribute', PAGE('files').replace('<main', '<main onclick="go()"'), /onclick/],
+    ['AScriptFromAnotherSite', PAGE('files').replace('src="a-page.js"', 'src="https://elsewhere.example/a.js"'), /elsewhere\.example/],
+    ['NoPlaceForTheRule', PAGE('files').replace('<meta charset="utf-8">', ''), /charset/],
+  ])('Page_With%s_IsRefused', (_what, page, why) => {
     expect(() => shellPage(page, FACTS, 'the page about it')).toThrow(why);
     expect(() => shellPage(page, FACTS, 'the page about it')).toThrow(/the page about it/);
   });
