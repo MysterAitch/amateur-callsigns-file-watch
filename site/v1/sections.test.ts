@@ -2182,6 +2182,21 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(issuedNote(root)).toBeNull();
   });
 
+  // M8 opened in October 2025. Known answers: an issued date in April 2024 is
+  // before it; one in October 2025 is not, whatever the start date is.
+  it('Dates_WhenAnIssuedDateIsBeforeTheSeriesOpened_SaysSoWhereTheIssuedDateIsExplained', () => {
+    const noteFor = (day: string, seriesIntro: string | null = '2025-10'): string | null => {
+      const model = keptModel([{ day: '2019-07-09', label: 'licence start' }], [{ ...ISSUED, day }]);
+      const root = mountDates({ ...model, series: 'M8', seriesIntro });
+      setKept(root, true);
+      return issuedNote(root);
+    };
+    const plain = V1_COPY.callsign.dates.issuedNote;
+    expect(noteFor('2024-04-08')).toBe(`${plain} An issued date here is from before this callsign’s series: our table of prefixes has M8 opening in October 2025.`);
+    expect(noteFor('2025-10-01')).toBe(plain);
+    expect(noteFor('2024-04-08', null)).toBe(plain);
+  });
+
   it('Dates_WhenAnIssuedDateIsTheOnlyOtherDate_SaysNothingOfRecordKeepingInTheControl', () => {
     const root = mountDates(keptModel([{ day: '1977-07-09', label: 'licence issued' }], [ISSUED]));
     expect(root.querySelector('.dates-kept-toggle')?.textContent).toBe('Also show the issued date Ofcom’s lists have given since September 2026 (1 date)');

@@ -2680,6 +2680,12 @@ function mountEventTimeline(host, model) {
   const hasIssued = model.dial.bookkeeping.some((bk) => bk.kindId === LICENCE_VERSION_ISSUED);
   const onlyIssued = hasIssued && model.dial.bookkeeping.every((bk) => bk.kindId === LICENCE_VERSION_ISSUED);
   const issuedNote = hasIssued ? el('p', { class: 'note dates-issued-note' }, c.issuedNote) : null;
+  // Said beside the date, not in the box above: the date is off the line until
+  // asked for, and the box would speak of one the reader cannot see.
+  if (issuedNote !== null && series !== null && seriesIntro !== null
+    && model.dial.bookkeeping.some((bk) => bk.kindId === LICENCE_VERSION_ISSUED && bk.day.slice(0, 7) < seriesIntro)) {
+    issuedNote.append(' ', fillTemplate(c.issuedBeforeSeries, { series, month: formatSeriesIntroMonth(seriesIntro) }));
+  }
   /** @param {boolean} withKept @returns {HTMLElement | null} */
   const lineWith = (withKept) => {
     const onLine = [...events.map(eventEntry), ...(withKept ? kept : []), ...contest, ...fileDates].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));

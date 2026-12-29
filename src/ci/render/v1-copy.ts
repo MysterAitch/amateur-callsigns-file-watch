@@ -295,6 +295,7 @@ export const V1_COPY = {
       issuedShowOne: 'Also show the issued date Ofcom’s lists have given since September 2026 ({count} date)',
       issuedShowMany: 'Also show the issued date Ofcom’s lists have given since September 2026 ({count} dates)',
       issuedNote: 'Ofcom has not said what the issued date for the licence version is. Most are in 2024, including for callsigns with much older start dates, so do not read it as the day the callsign was issued.',
+      issuedBeforeSeries: 'An issued date here is from before this callsign’s series: our table of prefixes has {series} opening in {month}.',
       noneLicensing: 'The Ofcom files give no licence start, cancellation, or reservation date for this callsign.',
     },
     // The answer for a contest callsign the published table lists.
@@ -794,6 +795,7 @@ export const V1_COPY = {
       explainerLabel: 'How to read this page',
       explainerLead: 'Every figure is worked out from the dates in the Ofcom files we hold, and the figures for a chosen year name the files that its dates come from. The date of a file is kept apart from the dates in it. What to bear in mind:',
       explainerCarriedHistory: 'Carried licence history – an original start date is not always the day the callsign was issued. A letter of 22 December 2017 from Ofcom says of one list of re-issued callsigns that it is the start date of the licence each was re-issued under. We hold an opening month for three series – M7 from October 2018, M8 and M9 from October 2025 – and each has some callsigns with a date before it. Other series may have them too. The counts of callsigns with a licence start include them.',
+      explainerIssuedDate: 'Left out – Ofcom’s lists from September 2026 also give an issued date for each licence version. Ofcom has not said what this date is, so nothing here counts it. A callsign’s own page can show it.',
       explainerUnparsedSeries: 'A visitor’s M/… form has no series that we can read from it. Special event callsigns (GB…) have no licence start or cancellation date in these files. Neither has a place in the figures by series, but each still has its own page. A few entries that we cannot read as a callsign are left out too.',
       explainerFurtherWorking: 'The full working is in the project’s reports, not on this page: how a start is read from the dates, and where the files give different ones.',
       empty: 'No entries. The Ofcom files we hold give no dated licensing events to place on a timeline – a statement about these holdings, not about history.',
