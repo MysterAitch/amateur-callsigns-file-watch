@@ -141,9 +141,9 @@ export interface NotifyState {
 
   // Drift notifications: fingerprints identify a specific drift state so we
   // re-notify when it changes (new commits touched the units) but not for the
-  // same state within 24h. FirstSeenAt is when that state was first met, and is
-  // absent where an earlier version recorded the rest. All clear when drift
-  // resolves.
+  // same state within 24h. FirstSeenAt is when that state was first met (for Node,
+  // when any was: see DRIFT_KINDS), and is absent where an earlier version
+  // recorded the rest. All clear when drift resolves.
   lastSystemdDriftNotifiedAt?: string;
   lastSystemdDriftFingerprint?: string;
   lastSystemdDriftFirstSeenAt?: string;
@@ -1013,30 +1013,38 @@ export function shouldNotifyDrift(
 }
 
 // Where each kind of drift keeps its state, and the alert it sends.
+//
+// seenKept: whether the time it was first seen stands while the drift changes,
+// and goes only when the drift does. It does for Node: a host behind a pin that
+// keeps moving has one fault that lasts, not a new one with each version.
 const DRIFT_KINDS = {
   'systemd': {
     fpField: 'lastSystemdDriftFingerprint',
     tsField: 'lastSystemdDriftNotifiedAt',
     seenField: 'lastSystemdDriftFirstSeenAt',
     alert: 'service-files',
+    seenKept: false,
   },
   'working-tree': {
     fpField: 'lastWorkingTreeDriftFingerprint',
     tsField: 'lastWorkingTreeDriftNotifiedAt',
     seenField: 'lastWorkingTreeDriftFirstSeenAt',
     alert: 'local-changes',
+    seenKept: false,
   },
   'dependencies': {
     fpField: 'lastDependencyDriftFingerprint',
     tsField: 'lastDependencyDriftNotifiedAt',
     seenField: 'lastDependencyDriftFirstSeenAt',
     alert: 'packages',
+    seenKept: false,
   },
   'node': {
     fpField: 'lastNodeDriftFingerprint',
     tsField: 'lastNodeDriftNotifiedAt',
     seenField: 'lastNodeDriftFirstSeenAt',
     alert: 'node',
+    seenKept: true,
   },
 } as const;
 
@@ -1047,7 +1055,7 @@ export async function handleDrift(
   drift: DriftResult | null,
   kind: keyof typeof DRIFT_KINDS,
 ): Promise<void> {
-  const { fpField, tsField, seenField, alert } = DRIFT_KINDS[kind];
+  const { fpField, tsField, seenField, alert, seenKept } = DRIFT_KINDS[kind];
 
   if (!drift) return;   // check doesn't apply on this host
 
@@ -1073,7 +1081,8 @@ export async function handleDrift(
     return;
   }
 
-  if (state[fpField] !== drift.fingerprint) state[seenField] = new Date().toISOString();
+  const standing = seenKept && state[seenField] !== undefined;
+  if (state[fpField] !== drift.fingerprint && !standing) state[seenField] = new Date().toISOString();
   const seen = storedTime(state[seenField]);
   await ntfy(drift.alertKind ?? alert, (context) => drift.alert(context, seen));
   state[fpField] = drift.fingerprint;
