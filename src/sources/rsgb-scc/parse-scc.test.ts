@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { sortAsOnAHostSetTo } from '../../testing/host-language.ts';
 import {
   classifyStatus,
   parseUpdatedBanner,
@@ -108,6 +109,23 @@ describe('parseSccTable', { tags: ['unit'] }, () => {
     // Sorted by SCC code, blank base callsigns preserved as empty.
     expect(parsed.rows.map((r) => r.scc_code)).toEqual(['G0A', 'G0B', 'G0D', 'G0E']);
     expect(parsed.rows.find((r) => r.scc_code === 'G0E')).toMatchObject({ base_callsign: '', status: 'Available' });
+  });
+
+  it('TableAndItsCounts_WhenTheHostIsSetToAnotherLanguage_AreInTheOrderEveryOtherHostGives', () => {
+    // Danish puts AA after Z, and a capital before its small letter.
+    sortAsOnAHostSetTo('da');
+    try {
+      const parsed = parseSccTable(buildFixture(`
+        <tr><td>GZ7A</td><td><br /></td><td>Withdrawn</td></tr>
+        <tr><td>GAA7</td><td><br /></td><td>withdrawn</td></tr>
+        <tr><td>GB7A</td><td><br /></td><td>Available</td></tr>
+      `));
+      expect(parsed.rows.map((r) => r.scc_code)).toEqual(['GAA7', 'GB7A', 'GZ7A']);
+      const meta = toMeta(parsed, { fetchedAt: '2026-07-17T00:00:00.000Z' });
+      expect(Object.keys(meta.statusCounts)).toEqual(['Available', 'withdrawn', 'Withdrawn']);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it('StatusAnomalies_WhenParsed_AreCarriedVerbatimAndFlaggedNotCorrected', () => {

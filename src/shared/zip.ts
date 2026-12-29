@@ -38,7 +38,9 @@ function uint32(value: number): Buffer {
 }
 
 export function buildZip(entries: ZipEntry[]): Buffer {
-  const sorted = [...entries].sort((a, b) => a.name.localeCompare(b.name));
+  // English, on any host. Code point order would do as well, and would change the
+  // bytes of the zips whose names mix capitals and small letters.
+  const sorted = [...entries].sort((a, b) => a.name.localeCompare(b.name, 'en'));
   const localParts: Buffer[] = [];
   const centralParts: Buffer[] = [];
   let offset = 0;

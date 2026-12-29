@@ -6,6 +6,7 @@ import { createHash } from 'crypto';
 import { validateArchiveEntry } from '../../ci/validate-data.ts';
 import { KEPT_LOCAL_DIR, PublicationKept, type KeptPublicationRecord, type KeptReason } from './kept-publication.ts';
 import { SourceTextUnreadable } from '../../shared/source-text.ts';
+import { sortAsOnAHostSetTo } from '../../testing/host-language.ts';
 import { runProcess } from './process.ts';
 import { FILES } from './constants.ts';
 import { loadJsonFile, type ArchiveMeta } from '../../shared/utils.ts';
@@ -76,6 +77,40 @@ describe('intake of a publication whose columns differ from the previous one', {
     // The entry as intake wrote it, column fields and all, is one the
     // repository's own data check accepts.
     expect(validateArchiveEntry('2026-09-22')).toEqual([]);
+  });
+
+  it('Intake_WhenTheHostIsSetToAnotherLanguage_SortsTheListAsEveryOtherHostDoes', async () => {
+    sortAsOnAHostSetTo('da');
+    expect('m0aab'.localeCompare('m0zzz'), 'the stand-in for a Danish host does not sort as one').toBeGreaterThan(0);
+    stage([
+      'Callsign,Product__c,Status',
+      'M0ZZZ,Full,Allocated',
+      'M0ABC,Full,Allocated',
+      'M0AAB,Full,Allocated',
+      '2E0AAA,Intermediate,Allocated',
+    ]);
+    await runProcess();
+    const sorted = fs.readFileSync(FILES.latestRawSortedCsv, 'utf8').trim().split(/\r?\n/).slice(1);
+    expect(sorted.map((line) => line.split(',', 1)[0])).toEqual(['2E0AAA', 'M0AAB', 'M0ABC', 'M0ZZZ']);
+  });
+
+  it('Intake_WhenACallsignIsListedTwice_KeepsItsRowsInTheOrderTheyWerePublished', async () => {
+    // The rows of M0ABC are in neither order of product or status.
+    stage([
+      'Callsign,Product__c,Status',
+      'M0ABD,Full,Allocated',
+      'M0ABC,Full,Reserved',
+      'm0abc,Club,Surrendered',
+      'M0ABC,Intermediate,Allocated',
+    ]);
+    await runProcess();
+    const sorted = fs.readFileSync(FILES.latestRawSortedCsv, 'utf8').trim().split(/\r?\n/).slice(1);
+    expect(sorted).toEqual([
+      'M0ABC,Full,Reserved',
+      'm0abc,Club,Surrendered',
+      'M0ABC,Intermediate,Allocated',
+      'M0ABD,Full,Allocated',
+    ]);
   });
 
   it('Intake_WhenOfcomsDateCouldNotBeRead_NamesTheEntryForTodayAndClaimsNoDateFromOfcom', async () => {

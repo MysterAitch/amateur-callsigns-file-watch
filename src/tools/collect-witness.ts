@@ -51,6 +51,7 @@ import {
 } from '../shared/witness-agreement.ts';
 import type { FoiWitness, FoiFileDeclaration } from '../shared/foi-archive.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
+import { codepointCompare } from '../shared/normalise.ts';
 
 // ---------------------------------------------------------------------------
 // Courtesy posture
@@ -422,7 +423,7 @@ export function buildHoldingsIndexEntry(params: {
 export function upsertHoldingsIndexEntry(index: HoldingsIndex, entry: HoldingsIndexEntry): HoldingsIndex {
   const entries = index.entries.filter(e => e.sha256 !== entry.sha256);
   entries.push(entry);
-  entries.sort((a, b) => a.sha256.localeCompare(b.sha256));
+  entries.sort((a, b) => codepointCompare(a.sha256, b.sha256));
   return { ...index, entries };
 }
 

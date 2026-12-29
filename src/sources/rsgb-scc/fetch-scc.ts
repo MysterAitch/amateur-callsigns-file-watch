@@ -21,6 +21,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { codepointCompare } from '../../shared/normalise.ts';
 import {
   SCC_SOURCE_URL,
   SCC_CSV_HEADER,
@@ -268,9 +269,9 @@ export function diffSccTables(oldRows: SccRow[], newRows: SccRow[]): SccDiff {
       changed.push(`${code}: base callsign "${oldRow.base_callsign}" -> "${newRow.base_callsign}"`);
     }
   }
-  added.sort((a, b) => a.localeCompare(b));
-  removed.sort((a, b) => a.localeCompare(b));
-  changed.sort((a, b) => a.localeCompare(b));
+  added.sort(codepointCompare);
+  removed.sort(codepointCompare);
+  changed.sort(codepointCompare);
   return { added, removed, changed };
 }
 
@@ -506,7 +507,7 @@ export function summariseIntake(result: IntakeResult): string {
   }
   const { parsed, diff, changed } = result;
   const statusLine = Object.entries(parsed.statusCounts)
-    .sort(([a], [b]) => a.localeCompare(b))
+    .sort(([a], [b]) => a.localeCompare(b, 'en'))
     .map(([status, count]) => `${status}=${count}`)
     .join(', ');
   const flagged = parsed.rows.filter((r) => r.notes !== '');

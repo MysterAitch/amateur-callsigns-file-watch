@@ -27,6 +27,7 @@
 
 import { JSDOM } from 'jsdom';
 import { stringify } from 'csv-stringify/sync';
+import { codepointCompare } from '../../shared/normalise.ts';
 
 // The live source. The page has carried this URL since 2013.
 export const SCC_SOURCE_URL = 'https://www.rsgbcc.org/hf/information/scc.shtml';
@@ -262,7 +263,7 @@ export function parseSccTable(html: string): ParsedSccTable {
 
   // Canonical at rest: sort by SCC code so the committed table has a stable order
   // robust to the page reordering its own rows (git-diff readability).
-  rows.sort((a, b) => a.scc_code.localeCompare(b.scc_code));
+  rows.sort((a, b) => codepointCompare(a.scc_code, b.scc_code));
 
   return { updated, rows, statusCounts, problems };
 }
@@ -375,8 +376,10 @@ export function toMeta(parsed: ParsedSccTable, opts: { fetchedAt: string; header
 }
 
 // Counts with keys in a stable order, so the serialised metadata is deterministic.
+// English, and not code point order, which would only swap `withdrawn` and
+// `Withdrawn` in the committed file.
 function sortedCounts(counts: Record<string, number>): Record<string, number> {
-  return Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)));
+  return Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b, 'en')));
 }
 
 // The metadata serialised exactly as it is committed (2-space JSON, trailing LF).

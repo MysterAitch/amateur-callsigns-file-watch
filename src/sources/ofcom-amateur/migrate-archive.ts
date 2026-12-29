@@ -95,7 +95,7 @@ function listHistoricalCommits(headSha: string): HistoricalCommit[] {
 
   // Sort oldest-first by author date, so diff-summary chains build chronologically.
   return Array.from(commitsBySha.values()).sort((a, b) =>
-    a.authorDateIso.localeCompare(b.authorDateIso)
+    a.authorDateIso.localeCompare(b.authorDateIso, 'en')
   );
 }
 

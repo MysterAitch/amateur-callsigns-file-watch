@@ -57,7 +57,7 @@ describe('committed SCC table', { tags: ['data-validity'] }, () => {
   it('SccCodes_WhenChecked_AreUniqueAndSorted', () => {
     const codes = rows.map((r) => r.scc_code);
     expect(new Set(codes).size).toBe(codes.length);
-    expect([...codes]).toEqual([...codes].sort((a, b) => a.localeCompare(b)));
+    expect([...codes]).toEqual([...codes].sort());
   });
 
   it('NotesFlags_WhenChecked_DrawFromTheClosedVocabulary', () => {

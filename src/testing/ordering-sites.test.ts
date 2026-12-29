@@ -83,7 +83,10 @@ const REVIEWED_POSITIONAL_READS: Record<string, { reads: string[]; because: stri
 };
 
 // How many comparisons in each file sort by the host's own collation. A count,
-// because the sites are alike and none has been individually reviewed.
+// because the sites are alike and none has been individually reviewed. All are in
+// src/ci and go into the site or reports/, and CI makes both again on a host of
+// its own. A file that is committed and that nothing makes again must not be
+// written through one: archive/, and what src/ci writes into reference-data/.
 const HOST_COLLATED_COMPARISONS: Record<string, number> = {
   'src/ci/build-class-pages.ts': 2,
   'src/ci/build-data-status.ts': 3,
@@ -102,7 +105,6 @@ const HOST_COLLATED_COMPARISONS: Record<string, number> = {
   'src/ci/event-time-projection.ts': 12,
   'src/ci/forbidden-suffix-callsigns.ts': 5,
   'src/ci/forbidden-suffix-history.ts': 7,
-  'src/ci/forbidden-suffix-rationale.ts': 1,
   'src/ci/perf-matrix-report.ts': 1,
   'src/ci/policy-invariants.ts': 8,
   'src/ci/reprocessing-stratification.ts': 5,
@@ -111,13 +113,6 @@ const HOST_COLLATED_COMPARISONS: Record<string, number> = {
   'src/ci/timezone-rendering.ts': 8,
   'src/ci/value-catalogue-fold.ts': 5,
   'src/ci/value-catalogue.ts': 4,
-  'src/scheduled-run.ts': 1,
-  'src/shared/zip.ts': 1,
-  'src/sources/ofcom-amateur/migrate-archive.ts': 1,
-  'src/sources/ofcom-amateur/process.ts': 1,
-  'src/sources/rsgb-scc/fetch-scc.ts': 4,
-  'src/sources/rsgb-scc/parse-scc.ts': 2,
-  'src/tools/collect-witness.ts': 1,
 };
 
 // The numbers of the sample's lines that end in the given marker comment.

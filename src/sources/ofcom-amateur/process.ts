@@ -29,6 +29,7 @@ import {
   readPreviousArchiveRecords,
   listArchiveKeys,
 } from '../../shared/archive.ts';
+import { codepointCompare } from '../../shared/normalise.ts';
 import { decodeSourceText, SourceTextUnreadable } from '../../shared/source-text.ts';
 import { CallsignColumnUndetermined, resolveCallsignColumn, type CallsignColumn } from './callsign-column.ts';
 import { keepRefusedPublication } from './kept-publication.ts';
@@ -70,8 +71,9 @@ async function processStagedCsv(downloadMetadata: CsvDownloadMetadata | null): P
   logger.info(`Raw CSV size: ${formatFileSize(fsSync.statSync(FILES.originalRawCsvFile).size)}, sha256: ${rawSha}`);
 
   // Parse + sort. The sort is deterministic per current sort policy (on the
-  // callsign column; case-insensitive locale compare) so the sorted CSV is a
-  // well-defined derivative.
+  // callsign column; case-insensitive, by code point) so the sorted CSV is a
+  // well-defined derivative. Sorted by the host's own language instead, a Danish
+  // host would put 158,515 of the 159,654 rows of December 2026 somewhere else.
   //
   // Sort primarily for git-diff readability. Ofcom's publication row order is not
   // stable between publications, so a git diff of raw-vs-raw is unreadable noise
@@ -142,7 +144,7 @@ async function processStagedCsv(downloadMetadata: CsvDownloadMetadata | null): P
   }
   const sortColumn = callsignColumn.column;
   const sortedRecords = [...records].sort((a, b) =>
-    String(a[sortColumn] ?? '').toLowerCase().localeCompare(String(b[sortColumn] ?? '').toLowerCase())
+    codepointCompare(String(a[sortColumn] ?? '').toLowerCase(), String(b[sortColumn] ?? '').toLowerCase())
   );
   const sortedContent = renderSortedCsv(sortedRecords);
 

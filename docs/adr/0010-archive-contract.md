@@ -195,12 +195,14 @@ which is why it is described below as a snapshot rather than a view.
   position, so an upstream column reorder cannot silently change what the file
   is sorted by; a raw file in which the callsign column cannot be determined is
   not sorted or compared: it is kept and not processed (decision 5, update of
-  2026-12-24). Two properties of the comparison are unpinned and worth
-  knowing before anyone relies on cross-platform byte equality: it is a
-  default-locale `localeCompare`, so a host with different collation could order
-  equal-looking keys differently, and ties fall back to the publisher's own row
-  order through the sort's stability. Neither can break an invariant today
-  because nothing declares this file's sha256 — but neither is asserted either.
+  2026-12-24). *Update, 2026-12-29:* the two properties this record named as
+  unpinned are now both tested. The comparison was a default-locale
+  `localeCompare`, so the order came from the host's own language. On the list of
+  December 2026 a Danish host would have put 158,515 of 159,654 rows somewhere
+  else, which is the total churn described above. It is now by code point, on any
+  host, and that gives the order already committed. Ties still fall back to the
+  publisher's own row order, through the sort's stability. Nothing declares this
+  file's sha256, so no invariant rested on either.
 - **The sorted derivative will periodically be proposed for deletion as
   redundant, and that is the wrong call.** It is redundant to every machine
   consumer and load-bearing for every human one, which is why the reasoning

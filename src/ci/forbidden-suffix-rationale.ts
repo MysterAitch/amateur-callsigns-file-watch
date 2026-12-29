@@ -75,6 +75,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { codepointCompare } from '../shared/normalise.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
 const FORBIDDEN_SUFFIXES_CSV = path.join(REPO_ROOT, 'reference-data', 'forbidden-suffixes.csv');
@@ -158,7 +159,7 @@ export function buildForbiddenSuffixRationale(csvPath: string = FORBIDDEN_SUFFIX
     const c = categoriseSuffix(suffix);
     if (c !== undefined) rows.push({ suffix, ...c });
   }
-  return rows.sort((a, b) => a.suffix.localeCompare(b.suffix));
+  return rows.sort((a, b) => codepointCompare(a.suffix, b.suffix));
 }
 
 // The rationale CSV's exact header — the layout both toCsv writes and
