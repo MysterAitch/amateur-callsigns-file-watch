@@ -1,0 +1,134 @@
+#!/usr/bin/env node
+
+/**
+ * The page of the callsign series: each one under its level of licence, with how
+ * many of its callsigns the newest whole list shows as allocated and as reserved.
+ *
+ * The level, the opening month, and whether a series is still issued come from
+ * our table of prefixes (reference-data/prefix-formats.csv), whose source is
+ * Ofcom's guidance. The counts come from the list itself, read from the archive.
+ *
+ * WHAT IT REFUSES. A list with no callsign in it; a status or a level nobody has
+ * described, which would otherwise go uncounted and unsaid; and a site without
+ * the list's own page, which this one links to.
+ *
+ * Usage: node src/ci/build-v1-series.ts <site-root>
+ *   reads    <site-root>/callsign/data/datasets.json, and the archive
+ *   rewrites the marked region of <site-root>/callsign-series.html
+ */
+
+import * as fs from 'fs';
+import * as path from 'path';
+import { parse } from 'csv-parse/sync';
+import { JSDOM } from 'jsdom';
+import { serialise, setBuildDocument } from '../../site/v1/el.js';
+import { filePageName } from '../../site/v1/file-page-name.js';
+import { renderStatic } from '../../site/v1/series-sections.js';
+import { parseSourceFileName } from '../shared/archive.ts';
+import { parseJsonObject } from '../shared/json-shape.ts';
+import { readSourceText } from '../shared/source-text.ts';
+import type { ArchiveMeta } from '../shared/utils.ts';
+import { loadReferenceData, parseCallsign } from '../sources/ofcom-amateur/components.ts';
+import { observeEntryHeader } from '../sources/ofcom-amateur/detect-variant.ts';
+import { mappingForVariant, rawColumnForCanonical } from '../sources/ofcom-amateur/normalise.ts';
+import { newestWholeRegister } from './build-home-holdings.ts';
+import { readDatasets } from './build-v1-files.ts';
+import { assertBalancedRegions, assertReparsesIdentically, stampMarkedRegion } from './static-region.ts';
+
+setBuildDocument(new JSDOM('').window.document);
+
+export const SERIES_REGION_START = '<!-- v1-callsign-series-static -->';
+export const SERIES_REGION_END = '<!-- /v1-callsign-series-static -->';
+
+const PAGE = 'callsign-series.html';
+const LEVELS = ['Foundation', 'Intermediate', 'Full'] as const;
+
+export interface SeriesList {
+  entry: string;
+  date: string;
+  /** What the list is known to leave out, in words, or null. */
+  leavesOut: string | null;
+  rows: { callsign: string; status: string }[];
+}
+
+type Model = Parameters<typeof renderStatic>[0];
+type Series = Model['levels'][number]['series'][number];
+
+/** Every row of one of Ofcom's published lists, as the file has it. */
+export function readOpenDataRows(entry: string): SeriesList['rows'] {
+  const dir = path.join('archive', entry);
+  const metaPath = path.join(dir, 'meta.json');
+  const meta = parseJsonObject(fs.readFileSync(metaPath, 'utf8'), metaPath) as ArchiveMeta;
+  const { variant } = observeEntryHeader(dir, { files: meta.files });
+  const mapping = variant === undefined ? undefined : mappingForVariant(variant);
+  const callsign = mapping === undefined ? undefined : rawColumnForCanonical(mapping, 'callsign');
+  const status = mapping === undefined ? undefined : rawColumnForCanonical(mapping, 'status');
+  if (callsign === undefined || status === undefined) throw new Error(`build-v1-series: ${entry} has no callsign or status column that we can name`);
+  const records = parse(readSourceText(path.join(dir, parseSourceFileName(meta))), { columns: true, skip_empty_lines: true, bom: true }) as Record<string, string>[];
+  return records.map((r) => ({ callsign: r[callsign], status: r[status].trim() }));
+}
+
+function newestList(siteRoot: string): SeriesList {
+  const datasets = readDatasets(siteRoot);
+  const newest = newestWholeRegister(datasets);
+  const found = datasets.find((d) => d === newest);
+  if (found === undefined || found.vintage === null) throw new Error('build-v1-series: the dataset list names no whole list of callsigns');
+  if (found.lane !== 'open-data') throw new Error(`build-v1-series: the newest whole list is ${found.entry}, released on request - this page reads only the lists Ofcom publishes`);
+  const omits = (found.coverageNote ?? '') === '' ? null : found.leavesOut?.what ?? 'some callsigns';
+  return { entry: found.entry, date: found.vintage, leavesOut: omits, rows: readOpenDataRows(found.entry) };
+}
+
+function modelOf(list: SeriesList, page: string): Model {
+  const ref = loadReferenceData();
+  const counts = new Map<string, { allocated: number; reserved: number }>([...ref.prefixSeries.keys()].map((key) => [key, { allocated: 0, reserved: 0 }]));
+  const uncounted = { otherStatus: 0, visitors: 0, unread: 0 };
+  for (const { callsign, status } of list.rows) {
+    if (!['Allocated', 'Reserved', 'Available', ''].includes(status)) throw new Error(`build-v1-series: ${list.entry} gives ${callsign} the status "${status}", which this page has no word for`);
+    const parts = parseCallsign(callsign, '', ref);
+    if (parts.parseStatus === 'visitor') uncounted.visitors += 1;
+    else if (parts.parseStatus !== 'parsed' || parts.prefixSeries === '') uncounted.unread += 1;
+    else {
+      const count = counts.get(parts.prefixSeries) ?? { allocated: 0, reserved: 0 };
+      counts.set(parts.prefixSeries, count);
+      if (status === 'Allocated') count.allocated += 1;
+      else if (status === 'Reserved') count.reserved += 1;
+      else uncounted.otherStatus += 1;
+    }
+  }
+
+  const series = [...counts].map(([key, count]): { level: string | null; of: Series } => {
+    const info = ref.prefixSeries.get(key);
+    if (info !== undefined && !LEVELS.some((level) => level === info.stationLevel)) throw new Error(`build-v1-series: our table of prefixes gives ${key} the level "${info.stationLevel}", which this page has no place for`);
+    return { level: info?.stationLevel ?? null, of: { key, opened: info?.introduced ?? '', former: info?.issuingStatus === 'formerly-issued', ...count } };
+  }).sort(({ of: a }, { of: b }) => Number(a.former) - Number(b.former) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+
+  const levels = [...LEVELS, null]
+    .map((level) => ({ level, series: series.filter((s) => s.level === level).map((s) => s.of) }))
+    .filter((group) => group.series.length > 0);
+  return { list: { date: list.date, page, leavesOut: list.leavesOut }, levels, uncounted };
+}
+
+export function buildV1Series(siteRoot: string, list: SeriesList = newestList(siteRoot)): { series: number } {
+  if (list.rows.length === 0) throw new Error(`build-v1-series: ${list.entry} has no callsign in it`);
+  const target = path.join(siteRoot, PAGE);
+  if (!fs.existsSync(target)) throw new Error(`build-v1-series: ${target} not found - the v1 pages must be deployed before this one is stamped`);
+  const page = fs.readFileSync(target, 'utf8');
+  assertBalancedRegions(page, new Map([['callsign-series', SERIES_REGION_START]]), SERIES_REGION_END, `build-v1-series: ${target}`);
+  const release = filePageName('open-data', list.entry);
+  if (!fs.existsSync(path.join(siteRoot, release))) throw new Error(`build-v1-series: ${release} is not in ${siteRoot} - the page of the list must be written before this one`);
+
+  const model = modelOf(list, release);
+  const rendered = renderStatic(model);
+  const html = serialise(rendered);
+  assertReparsesIdentically(rendered, html, 'build-v1-series: the tables of series');
+  const stamped = stampMarkedRegion(page, SERIES_REGION_START, SERIES_REGION_END, html);
+  if (stamped.replaced !== 1) throw new Error(`build-v1-series: expected exactly one region in ${target}, rewrote ${stamped.replaced}`);
+  fs.writeFileSync(target, stamped.html);
+  return { series: model.levels.reduce((n, level) => n + level.series.length, 0) };
+}
+
+if (import.meta.main) {
+  const siteRoot = process.argv.slice(2).filter(a => a.trim().length > 0)[0] ?? '_site';
+  const { series } = buildV1Series(siteRoot);
+  console.log(`stamped the callsign series page: ${series} series`);
+}

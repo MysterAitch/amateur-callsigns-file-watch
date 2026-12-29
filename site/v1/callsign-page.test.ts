@@ -1391,6 +1391,26 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     expect(anatomy()?.textContent).toContain('Our table of prefixes lists 20 as an Intermediate series, formerly issued. That is about the series, not about 2W0ZZ.');
   });
 
+  const seriesLinks = (): string[] => [...anatomy()?.querySelectorAll('a[href^="callsign-series"]') ?? []].map((a) => `${a.textContent ?? ''} -> ${a.getAttribute('href') ?? ''}`);
+
+  it('CallsignPage_ForACallsignInASeriesOurTableLists_LinksToThatSeriesWhetherOrNotThereIsARecord', async () => {
+    for (const query of ['?c=M7TEE', '?c=M7ZZZ']) {
+      await openPage(query);
+      expect(seriesLinks(), query).toEqual(['The M7 series, and how many callsigns are in it -> callsign-series.html#series-M7']);
+    }
+    // The page of series writes this one 2#0, and so does the link.
+    await openPage('?c=2W0ZZ');
+    expect(seriesLinks()).toEqual(['The 2#0 series, and how many callsigns are in it -> callsign-series.html#series-20']);
+  });
+
+  it('CallsignPage_ForACallsignInNoSeriesWeList_OffersNoLinkToOne', async () => {
+    // A series our table does not have, a special event callsign, and a visitor's.
+    for (const query of ['?c=G9ZZ', '?c=GB1ABC', '?c=M/K1ABC']) {
+      await openPage(query);
+      expect(seriesLinks(), query).toEqual([]);
+    }
+  });
+
   it('CallsignPage_WhenTheDataCarriesNoSeriesOrSuffixTables_NotesNothingFromThemAndSaysNothingOfTheSeries', async () => {
     const manifest = DATA['callsign/data/datasets.json'] as Record<string, unknown>;
     const kept = { prefixSeries: manifest.prefixSeries, withheldSuffixes: manifest.withheldSuffixes };

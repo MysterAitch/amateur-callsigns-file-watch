@@ -1,0 +1,87 @@
+// @ts-check
+// v1 CALLSIGN SERIES PAGE: every series of callsigns, under the level of licence
+// it is for, with how many of its callsigns the newest whole list shows as
+// allocated and as reserved. Rendered once, at deploy, by
+// src/ci/build-v1-series.ts; nothing here runs in the browser.
+
+import { OFCOM_GUIDANCE, V1_COPY } from './copy.js';
+import { dayInWords, formatSeriesIntroMonth } from './day-in-words.js';
+import { el } from './el.js';
+import { table } from './files-sections.js';
+import { fill, inFigures, link, pageHead, seriesAnchor, seriesName, sideSection, withLink } from './page-parts.js';
+
+/**
+ * @typedef {object} Series
+ * @property {string} key       as our table of prefixes has it (M7, 20)
+ * @property {string} opened    the month it opened (yyyy-mm), or empty where not known
+ * @property {boolean} former   listed as formerly issued
+ * @property {number} allocated
+ * @property {number} reserved
+ */
+/**
+ * @typedef {object} SeriesModel
+ * @property {{ date: string, page: string, leavesOut: string | null }} list
+ * @property {{ level: 'Foundation' | 'Intermediate' | 'Full' | null, series: Series[] }[]} levels  null for series our table does not have
+ * @property {{ otherStatus: number, visitors: number, unread: number }} uncounted  the list's other entries
+ */
+
+/** @param {Series} s @returns {(string | HTMLElement)[]} */
+function row(s) {
+  const copy = V1_COPY.seriesPage;
+  const name = el('span', null, seriesName(s.key));
+  name.id = seriesAnchor(s.key);
+  const note = s.former ? copy.former : s.opened === '' ? null : fill(copy.opened, { month: formatSeriesIntroMonth(s.opened) });
+  return [
+    note === null ? name : el('span', null, name, ' ', el('span', { class: 'whose-day' }, note)),
+    inFigures(s.allocated),
+    inFigures(s.reserved),
+  ];
+}
+
+/** @param {SeriesModel['uncounted']} uncounted @returns {string} */
+function uncountedLine({ otherStatus, visitors, unread }) {
+  const copy = V1_COPY.seriesPage.uncounted;
+  /** @type {[number, { one: string, many: string }][]} */
+  const kinds = [[otherStatus, copy.otherStatus], [visitors, copy.visitors], [unread, copy.unread]];
+  const said = kinds.filter(([n]) => n > 0).map(([n, words]) => fill(n === 1 ? words.one : words.many, { count: inFigures(n) }));
+  if (said.length === 0) return '';
+  const last = said[said.length - 1];
+  const listed = said.length === 1 ? last : `${said.slice(0, -1).join(', ')}${said.length > 2 ? ',' : ''} and ${last}`;
+  return ` ${fill(copy.lead, { listed })}`;
+}
+
+/**
+ * The page's content below the site header.
+ * @param {SeriesModel} model
+ * @returns {HTMLElement}
+ */
+export function renderStatic(model) {
+  const copy = V1_COPY.seriesPage;
+  const page = el('div', { class: 'file-page' });
+  page.appendChild(pageHead([
+    { label: V1_COPY.journeys.home, href: 'index.html' },
+    { label: V1_COPY.journeys.anatomy, href: 'anatomy.html' },
+    { label: copy.title },
+  ], copy.title));
+
+  const body = el('div', { class: 'files-page' });
+  const lists = el('div', { class: 'files-lists' });
+  const named = fill(copy.listNamed, { date: dayInWords(model.list.date) });
+  const count = model.levels.reduce((n, level) => n + level.series.length, 0);
+  lists.appendChild(el('p', { class: 'files-count' }, ...withLink(fill(copy.count, { count: String(count), list: named }), named, model.list.page)));
+  for (const { level, series } of model.levels) {
+    lists.appendChild(el('section', { class: 'files-list series-list' },
+      el('h2', null, level ?? copy.unlisted),
+      table([copy.series, copy.allocated, copy.reserved], series.map(row))));
+  }
+  body.appendChild(lists);
+
+  const side = el('aside', { class: 'files-side' });
+  side.appendChild(sideSection(copy.whatLabel, copy.whatLead, link(OFCOM_GUIDANCE, copy.whatLink), copy.whatRest));
+  side.appendChild(sideSection(copy.readingLabel,
+    `${copy.reading}${model.list.leavesOut === null ? '' : ` ${fill(copy.leavesOut, { what: model.list.leavesOut })}`}${uncountedLine(model.uncounted)}`));
+  side.appendChild(sideSection(copy.openedLabel, ...withLink(copy.openedNote, copy.openedLink, 'glossary.html#def-carried-origin')));
+  body.appendChild(side);
+  page.appendChild(body);
+  return page;
+}

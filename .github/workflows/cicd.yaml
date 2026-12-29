@@ -1159,6 +1159,11 @@ jobs:
       # release pages written above, so it follows them.
       - name: Write the withheld suffixes and their page
         run: node src/ci/build-v1-withheld-suffixes.ts _site
+      # Callsign series page: count each series in the newest whole list, and
+      # write the tables into the served callsign-series.html. Links to that
+      # list's own page, written above, so it follows it.
+      - name: Write the page of callsign series
+        run: node src/ci/build-v1-series.ts _site
       # Glossary page: write every definition into the served glossary.html,
       # from the words the pop-ups on other pages open.
       - name: Stamp the glossary page
