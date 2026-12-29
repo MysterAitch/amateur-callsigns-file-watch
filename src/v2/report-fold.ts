@@ -175,8 +175,24 @@ export function foldQuery<Row>(sql: string): Row[] {
 // CI before anyone reads it, and until 24 December 2026 this module's list
 // builder wrapped each name in quotes without doubling the ones inside it, so
 // a name could end its own literal and continue as SQL.
+//
+// A path holding a wildcard is refused. DuckDB takes every path it reads as a
+// pattern, so normalised--sheet-[1].csv would quietly read
+// normalised--sheet-1.csv beside it. The archive's own names never hold one
+// (slugifyBasename keeps letters, digits, and hyphens), so a name that does was
+// not made here, and the fold stops and says which.
 export function sqlPathLiteral(file: string): string {
-  return sqlStringLiteral(file.replace(/\\/g, '/'));
+  const slashed = file.replace(/\\/g, '/');
+  if (/[*?[]/.test(slashed)) {
+    throw new Error(`"${slashed}" holds a wildcard (*, ?, or [), so DuckDB would read it as a pattern and could answer from another file`);
+  }
+  return sqlStringLiteral(slashed);
+}
+
+// Every file in one directory with one extension, as ONE DuckDB string literal:
+// the pattern is ours, and the directory is held to sqlPathLiteral's rule.
+function sqlFilesIn(dir: string, extension: string): string {
+  return `${sqlPathLiteral(path.join(dir, '/')).slice(0, -1)}*${extension}'`;
 }
 
 // Any text read from the archive (a metadata field, say) as ONE DuckDB string
@@ -230,7 +246,7 @@ function bareClaimsRelation(source: ClaimsSource): string {
   if (source.kind === 'parquet') {
     return `read_parquet(${sqlPathLiteral(source.path)})`;
   }
-  return `read_json(${sqlPathLiteral(path.join(source.dir, '*.jsonl'))}, format='newline_delimited', columns=${LEDGER_COLUMNS})`;
+  return `read_json(${sqlFilesIn(source.dir, '.jsonl')}, format='newline_delimited', columns=${LEDGER_COLUMNS})`;
 }
 
 // The claim-side half of the archive scope (scopeArchiveKeys,

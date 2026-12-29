@@ -592,8 +592,10 @@ jobs:
             # request's own tip would leave no entries to parse deeply.
             keys="$(git diff --name-only "refs/remotes/origin/$GITHUB_BASE_REF"...HEAD -- 'archive/' | cut -d/ -f2 | sort -u)"
           fi
-          # shellcheck disable=SC2086 # archive keys are date-shaped, never contain spaces
-          node src/ci/validate-data.ts $keys
+          # One argument to a line, whatever the line holds. With nothing
+          # touched that is one empty argument, which the validator leaves out.
+          mapfile -t entries <<< "$keys"
+          node src/ci/validate-data.ts "${entries[@]}"
 
   # Golden-master freshness (issue #243). The value catalogue and standing
   # reports under reports/ are committed golden masters, regenerated and
