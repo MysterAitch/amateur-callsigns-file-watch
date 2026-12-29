@@ -369,6 +369,7 @@ export const V1_COPY = {
       issuedShowOne: 'Also show the issued date Ofcom’s lists have given since September 2026 ({count} date)',
       issuedShowMany: 'Also show the issued date Ofcom’s lists have given since September 2026 ({count} dates)',
       issuedNote: 'Ofcom has not said what the issued date for the licence version is. Most are in 2024, including for callsigns with much older start dates, so do not read it as the day the callsign was issued.',
+      issuedBeforeSeries: 'An issued date here is from before this callsign’s series: our table of prefixes has {series} opening in {month}.',
       noneLicensing: 'The Ofcom files give no licence start, cancellation, or reservation date for this callsign.',
     },
     // The answer for a contest callsign the published table lists. It leads,
