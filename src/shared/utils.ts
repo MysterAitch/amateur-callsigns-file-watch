@@ -293,6 +293,17 @@ export interface QualityObservation {
   // declared-partial). Absent/false = a quality note that does not affect
   // how absence should be read.
   coverageAffecting?: boolean;
+  // What is left out, for a reader. The statement is for whoever keeps the
+  // archive, and is too long for a page's note.
+  leavesOut?: LeavesOut;
+}
+
+export interface LeavesOut {
+  // Completes "leaves out ...", with no full stop.
+  what: string;
+  // The letter that every callsign left out has in it, where one letter is what
+  // they share: a callsign's own page can then say why it is missing.
+  letter?: string;
 }
 
 export interface IgnoredRawLine {

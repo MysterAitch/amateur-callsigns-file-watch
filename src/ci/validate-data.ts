@@ -241,6 +241,24 @@ export function validateArchiveEntry(key: string): ValidationProblem[] {
     if (observation.coverageAffecting !== undefined && typeof observation.coverageAffecting !== 'boolean') {
       problems.push({ path: metaPath, problem: `${at}.coverageAffecting must be a boolean when present` });
     }
+    if (observation.leavesOut === undefined) continue;
+    if (!isPlainObject(observation.leavesOut)) {
+      problems.push({ path: metaPath, problem: `${at}.leavesOut must be an object, got ${describeShape(observation.leavesOut)}` });
+      continue;
+    }
+    const leavesOut: { what?: unknown; letter?: unknown } = observation.leavesOut;
+    if (typeof leavesOut.what !== 'string' || !/^\S(.*[^\s.])?$/.test(leavesOut.what)) {
+      problems.push({ path: metaPath, problem: `${at}.leavesOut.what must be a phrase that completes "leaves out ...", with no full stop` });
+    }
+    if (leavesOut.letter !== undefined && (typeof leavesOut.letter !== 'string' || !/^[A-Z]$/.test(leavesOut.letter))) {
+      problems.push({ path: metaPath, problem: `${at}.leavesOut.letter must be one capital letter when present` });
+    }
+    if (observation.coverageAffecting !== true) {
+      problems.push({ path: metaPath, problem: `${at}.leavesOut needs coverageAffecting to be true, or no page shows it` });
+    }
+  }
+  if (qualityObservations.filter(o => isPlainObject(o) && o.leavesOut !== undefined).length > 1) {
+    problems.push({ path: metaPath, problem: 'qualityObservations may say what is left out (leavesOut) once: the pages show one phrase for a list' });
   }
 
   return problems;

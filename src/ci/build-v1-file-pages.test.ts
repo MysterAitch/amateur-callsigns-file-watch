@@ -121,7 +121,7 @@ describe('build-v1-file-pages - what a page says of its release', { tags: ['unit
   it('FilePageModel_ForAListPublishedAsAWorkbook_OffersTheWorkbookNotTheCsvsMadeFromIt', () => {
     const model = models().get('file-open-data-2027-01-10.html');
     expect(model?.originals).toEqual([{ name: 'raw.xlsx', format: 'XLSX', bytes: 500, href: `${RAW}/2027-01-10/raw.xlsx` }]);
-    expect(model?.note).toBe('partial');
+    expect(model?.note).toBe('Incomplete: published as a partial list.');
     expect(model?.previous).toEqual({ page: 'file-open-data-2026-11-02.html', label: '2026-11-02' });
     expect(model?.next).toEqual({ page: 'file-open-data-2027-03-16.html', label: '2027-03-16' });
   });

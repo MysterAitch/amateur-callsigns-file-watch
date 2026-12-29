@@ -41,6 +41,7 @@ import { renderEventStrip } from './callsign-events.js';
  * @property {boolean | null} intendedComplete
  * @property {string} scopeNotes
  * @property {string} coverageNote
+ * @property {{ what: string, letter?: string }} [leavesOut]  what a list is recorded as leaving out, in a reader's words, and the letter every callsign left out has, where one letter is what they share
  */
 
 /**

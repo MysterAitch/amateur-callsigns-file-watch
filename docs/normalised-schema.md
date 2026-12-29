@@ -258,6 +258,10 @@ evidence.** The published `combined.sqlite`'s `history_datasets` table carries
 this so the register-history timeline demotes such publications
 automatically, and entry pages surface the observation under their heading.
 
+The statement is written for whoever keeps the archive. `leavesOut` says the same
+to a reader: `what` completes "leaves out ...", and `letter`, where every callsign
+left out has one letter in it, lets a callsign's own page say why it is missing.
+
 ## Evolving the schema
 
 A new version = a converter change (with tests and fixtures) merged like any

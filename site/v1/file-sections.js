@@ -31,7 +31,7 @@ import { neutraliseDisallowedScheme } from './safe-url.js';
  * @property {string | null} date
  * @property {number | null} records   every record in a published list; null for a release on request
  * @property {boolean} latest          the newest whole list held
- * @property {'partial' | 'omits' | null} note
+ * @property {string | null} note      how the list is known to be incomplete, in words
  * @property {number} files            files listed on this site from the release
  * @property {OriginalFile[]} originals
  * @property {Neighbour | null} previous   the release before this one, of the same kind
@@ -73,12 +73,10 @@ function anchor(href, label) {
 /** @param {FilePageModel} model */
 function summaryLine(model) {
   const copy = V1_COPY.filePage;
-  const files = V1_COPY.filesPage;
   if (model.kind === 'published') {
     let line = fill(copy.callsigns, { count: number(model.records ?? 0) });
     if (model.latest) line += ` ${copy.latest}`;
-    if (model.note === 'partial') line += ` ${files.notePartial}`;
-    if (model.note === 'omits') line += ` ${files.noteOmits}`;
+    if (model.note !== null) line += ` ${model.note}`;
     return line;
   }
   const dated = model.date === null ? copy.releasedUndated : fill(copy.released, { date: model.date });

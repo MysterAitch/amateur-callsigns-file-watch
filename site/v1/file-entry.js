@@ -47,7 +47,7 @@ export function markInWords(marker, statuses) {
  * @typedef {object} FileEntry
  * @property {string} title
  * @property {string} marker                    the file's mark for the callsign
- * @property {'partial' | 'omits' | null} note  how the file is known to be incomplete, where it is
+ * @property {string | null} note               how the file is known to be incomplete, where it is
  * @property {string} [inferred]                the date the file gives in the callsign's place, where it does
  */
 
@@ -60,7 +60,7 @@ export function markInWords(marker, statuses) {
  * the page is of no release in the list. A callsign in no file at all has no
  * history, and every file's mark is then "not listed".
  * @param {string} pageName  the page's own file name
- * @param {ReadonlyArray<{ lane?: unknown, entry?: unknown, file?: unknown, title?: unknown, intendedComplete?: unknown, coverageNote?: unknown }>} datasets  the list of files held
+ * @param {ReadonlyArray<{ lane?: unknown, entry?: unknown, file?: unknown, title?: unknown, intendedComplete?: unknown, coverageNote?: unknown, leavesOut?: unknown }>} datasets  the list of files held
  * @param {string | null} history  the callsign's history; null when it is in no file
  * @param {ReadonlyArray<readonly [number, string]>} [inferred]  the files that give a date in the callsign's place, by position, and that date
  * @returns {FileEntry[] | null}
@@ -111,7 +111,7 @@ function says(entry, statuses) {
   // Not being listed in a file known to be incomplete says little, so the
   // reader is told. A file that does list the callsign is not faulted for it.
   if (entry.marker !== '.' || entry.note === null) return said;
-  return `${said} ${entry.note === 'partial' ? V1_COPY.filesPage.notePartial : V1_COPY.filesPage.noteOmits}`;
+  return `${said} ${entry.note}`;
 }
 
 /**

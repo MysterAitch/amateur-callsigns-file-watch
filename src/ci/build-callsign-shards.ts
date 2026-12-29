@@ -107,6 +107,7 @@ import { parseCsvCached } from '../shared/parse-cache.ts';
 import { cleanedCallsign, parseCallsign, loadReferenceData, type ReferenceData } from '../sources/ofcom-amateur/components.ts';
 import { inferredFrom, spreadsheetCellReader } from '../sources/ofcom-amateur/spreadsheet-cells.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
+import type { LeavesOut } from '../shared/utils.ts';
 import { parseHistoryCsv, parseHistoryMeta, statusMeaning, type HistoryRow, type SccHistory } from '../sources/rsgb-scc/history.ts';
 
 // A two-character bucket larger than this is subdivided by third character so
@@ -167,6 +168,8 @@ export interface ShardDataset {
   // claims to hold - absence there is NOT evidence even though intent said
   // complete.
   coverageNote: string;
+  // The same in a reader's words, where the observation gives them.
+  leavesOut?: LeavesOut;
 }
 
 interface DatasetSource {
@@ -176,7 +179,7 @@ interface DatasetSource {
 
 interface OpenDataMeta {
   intendedCoverage?: { complete: boolean; scopeNotes?: string };
-  qualityObservations?: { statement: string; coverageAffecting?: boolean }[];
+  qualityObservations?: { statement: string; coverageAffecting?: boolean; leavesOut?: LeavesOut }[];
 }
 
 // Latest register-snapshot observation for one entity (arrays: one snapshot
@@ -249,8 +252,9 @@ function openDataSources(archiveDir: string): DatasetSource[] {
     const meta: OpenDataMeta = fs.existsSync(metaPath)
       ? parseJsonObject(fs.readFileSync(metaPath, 'utf8'), metaPath) as OpenDataMeta
       : {};
-    const coverageNote = (meta.qualityObservations ?? [])
-      .filter(o => o.coverageAffecting === true).map(o => o.statement).join(' ');
+    const omissions = (meta.qualityObservations ?? []).filter(o => o.coverageAffecting === true);
+    const coverageNote = omissions.map(o => o.statement).join(' ');
+    const leavesOut = omissions.find(o => o.leavesOut !== undefined)?.leavesOut;
     const dataset: ShardDataset = {
       key: `open-data--${key}`,
       lane: 'open-data',
@@ -265,6 +269,7 @@ function openDataSources(archiveDir: string): DatasetSource[] {
       intendedComplete: meta.intendedCoverage === undefined ? null : meta.intendedCoverage.complete,
       scopeNotes: meta.intendedCoverage?.scopeNotes ?? '',
       coverageNote,
+      ...(leavesOut === undefined ? {} : { leavesOut }),
     };
     return {
       dataset,

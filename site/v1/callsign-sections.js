@@ -727,6 +727,7 @@ function damagedEntry(key, record) {
  * @property {string | null} newest    vintage of the newest register list held
  * @property {boolean} inNewest        listed in the newest register list
  * @property {boolean} statusFromNewest  the latest status row is the newest register list's own
+ * @property {string} [newestLeavesOut]  what the newest register list is recorded as leaving out, where that can be why it does not list this callsign
  */
 
 /** @typedef {{ vintage: string, records: number }} NewestRegister */
@@ -932,7 +933,8 @@ export function buildCallsignModel(deps) {
   }
 
   const latest = deps.latestSummary(record, manifest);
-  const currency = statusCurrency(record, registerIndices, deps.newestRegister ?? null, latest === null ? null : latest.dataset);
+  const leftOut = leftOutOf(manifest, registerIndices, key);
+  const currency = { ...statusCurrency(record, registerIndices, deps.newestRegister ?? null, latest === null ? null : latest.dataset), ...(leftOut === null ? {} : { newestLeavesOut: leftOut }) };
   const seen = deps.seenSummary(record, manifest);
   // Two things noted are said where the page already speaks of their
   // subject: a licence that differs from its series' class, beside the
@@ -1172,6 +1174,18 @@ function newestRegisterIndices(manifest, newest) {
     if (kind === 'register-snapshot' && d.vintage === newest.vintage && d.rows + d.unkeyable === newest.records) out.push(i);
   });
   return out;
+}
+
+// What the newest register is recorded as leaving out, where the callsign has the
+// letter that everything left out shares. A gap not tied to a letter is no reason
+// this page can give for one callsign.
+/** @param {ShardManifest} manifest @param {number[]} registerIndices  from newestRegisterIndices @param {string} callsign @returns {string | null} */
+function leftOutOf(manifest, registerIndices, callsign) {
+  for (const i of registerIndices) {
+    const leavesOut = manifest.datasets[i].leavesOut;
+    if (leavesOut?.letter !== undefined && callsign.includes(leavesOut.letter)) return leavesOut.what;
+  }
+  return null;
 }
 
 // Where a record's latest status row came from, against the newest register.
@@ -1910,7 +1924,8 @@ function answerCaveatLines(model) {
   }
   if (cur.known && !cur.inNewest && cur.newest !== null) {
     const hasStatus = model.latest !== null && model.latest.statuses.length > 0;
-    lines.push([fillTemplate(c.currency.notInNewest, { newest: dayInWords(cur.newest) }), ...(hasStatus ? [c.currency.statusElsewhere] : []), c.currency.absence].join(' '));
+    const leftOut = cur.newestLeavesOut ?? null;
+    lines.push([fillTemplate(c.currency.notInNewest, { newest: dayInWords(cur.newest) }), ...(leftOut === null ? [] : [fillTemplate(c.currency.newestLeavesOut, { what: leftOut })]), ...(hasStatus ? [c.currency.statusElsewhere] : []), c.currency.absence].join(' '));
   }
   return [...lines, ...(model.answerCaveats ?? [])];
 }

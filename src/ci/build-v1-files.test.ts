@@ -28,7 +28,7 @@ const SIX_FILES: FilesDataset[] = [
   { ...base, lane: 'foi', entry: 'r-one', vintage: '2011-09-06', title: 'Available callsigns', classes: ['available-pool'], rows: 100 },
   { ...base, lane: 'foi', entry: 'r-one', vintage: '2011-09-06', title: 'Available callsigns', classes: ['available-pool'], rows: 120 },
   { ...base, lane: 'foi', entry: 'r-two', vintage: '2019-05', title: 'Register', rows: 5000 },
-  { ...base, lane: 'open-data', entry: '2026-11-02', vintage: '2026-11-02', title: 'Ofcom open data, 2026-11-02', rows: 4000, coverageNote: 'omits a block' },
+  { ...base, lane: 'open-data', entry: '2026-11-02', vintage: '2026-11-02', title: 'Ofcom open data, 2026-11-02', rows: 4000, coverageNote: 'omits a block', leavesOut: { what: 'a block' } },
   { ...base, lane: 'open-data', entry: '2027-01-10', vintage: '2027-01-10', title: 'Ofcom open data, 2027-01-10', rows: 900, intendedComplete: false },
   { ...base, lane: 'open-data', entry: '2027-03-16', vintage: '2027-03-16', title: 'Ofcom open data, 2027-03-16', rows: 4321, unkeyable: 2 },
 ];
@@ -69,8 +69,8 @@ describe('build-v1-files - what the list says of the files held', { tags: ['unit
   it('FilesModel_PublishedLists_AreNewestFirstWithEveryRecordCountedAndTheNewestWholeOneMarked', () => {
     expect(filesModel(SIX_FILES).published).toEqual([
       { entry: '2027-03-16', date: '2027-03-16', records: 4323, latest: true, note: null },
-      { entry: '2027-01-10', date: '2027-01-10', records: 900, latest: false, note: 'partial' },
-      { entry: '2026-11-02', date: '2026-11-02', records: 4000, latest: false, note: 'omits' },
+      { entry: '2027-01-10', date: '2027-01-10', records: 900, latest: false, note: 'Incomplete: published as a partial list.' },
+      { entry: '2026-11-02', date: '2026-11-02', records: 4000, latest: false, note: 'Incomplete: leaves out a block.' },
     ]);
   });
 
@@ -85,7 +85,7 @@ describe('build-v1-files - what the list says of the files held', { tags: ['unit
     // One note per row: a list published as partial is not then also faulted
     // for what a partial list leaves out.
     const both = SIX_FILES.map(d => (d.vintage === '2027-01-10' ? { ...d, coverageNote: 'also omits' } : d));
-    expect(filesModel(both).published[1].note).toBe('partial');
+    expect(filesModel(both).published[1].note).toBe('Incomplete: published as a partial list.');
   });
 
   it('FilesModel_WhenAFileHasNoDate_ListsItLastAndCountsItApart', () => {
@@ -123,7 +123,7 @@ describe('build-v1-files - the page as served', { tags: ['unit'] }, () => {
     expect(rowsOf(doc, 'published')).toEqual([
       ['2027-03-16 (latest)', '4,323', ''],
       ['2027-01-10', '900', 'Incomplete: published as a partial list.'],
-      ['2026-11-02', '4,000', 'Incomplete: leaves out records it should hold.'],
+      ['2026-11-02', '4,000', 'Incomplete: leaves out a block.'],
     ]);
     expect(rowsOf(doc, 'on-request')).toEqual([
       ['FOI / 2019-05', 'Register', '1'],
