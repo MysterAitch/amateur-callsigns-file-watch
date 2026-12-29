@@ -1454,6 +1454,55 @@ describe('v1 timeline - the yearly totals as figures and bars', { tags: ['ui'] }
     expect(texts(surface, '[data-slot="figures"] .tl-stat-n')).toEqual(['2', '0']);
   });
 
+  // The made-up totals run from 2018 to 2020, and the page opens on 2020.
+  const stepButtons = (surface: HTMLElement): { previous: HTMLButtonElement; next: HTMLButtonElement } => {
+    const [previous, next] = surface.querySelectorAll<HTMLButtonElement>('.tl-steps button');
+    if (previous === undefined || next === undefined) throw new Error('the slider has no pair of step buttons');
+    return { previous, next };
+  };
+  const yearShown = (surface: HTMLElement): string => norm(surface.querySelector('.tl-year')?.textContent);
+
+  it('StepButtons_WhenPressed_MoveTheYearByExactlyOne', () => {
+    const surface = serveEnhanced(makeData());
+    const { previous, next } = stepButtons(surface);
+    expect([previous.textContent, next.textContent]).toEqual(['← Previous year', 'Next year →']);
+    previous.click();
+    expect(yearShown(surface)).toBe('As at end of 2019');
+    expect(surface.querySelector<HTMLInputElement>('#tl-range')?.value).toBe('1');
+    previous.click();
+    expect(yearShown(surface)).toBe('As at end of 2018');
+    next.click();
+    expect(yearShown(surface)).toBe('As at end of 2019');
+  });
+
+  it('StepButtons_AtEitherEnd_SaySoAndStayFocusableAndDoNothing', () => {
+    // A button that is truly disabled drops the keyboard's place on the page
+    // at the moment the last year is reached.
+    const surface = serveEnhanced(makeData());
+    const { previous, next } = stepButtons(surface);
+    const saysOff = (): (string | null)[] => [previous, next].map(b => b.getAttribute('aria-disabled'));
+    expect(saysOff()).toEqual(['false', 'true']);
+    next.click();
+    expect(yearShown(surface)).toBe('As at end of 2020');
+    previous.click();
+    expect(saysOff()).toEqual(['false', 'false']);
+    previous.click();
+    expect(saysOff()).toEqual(['true', 'false']);
+    previous.click();
+    expect(yearShown(surface)).toBe('As at end of 2018');
+    expect([previous.disabled, next.disabled]).toEqual([false, false]);
+  });
+
+  it('StepButtons_WhenTheSliderIsDraggedToAnEnd_FollowIt', () => {
+    const surface = serveEnhanced(makeData());
+    const input = surface.querySelector<HTMLInputElement>('#tl-range');
+    if (input === null) throw new Error('the enhanced page has no slider');
+    input.value = '0';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const { previous, next } = stepButtons(surface);
+    expect([previous.getAttribute('aria-disabled'), next.getAttribute('aria-disabled')]).toEqual(['true', 'false']);
+  });
+
   it('TimelineStylesheet_HeadlineFigures_AreSetAtTheLargestSizeOnTheScale', () => {
     const css = fs.readFileSync('site/v1/shell.css', 'utf8').replace(/\/\*[^]*?\*\//g, '');
     expect(css).toMatch(/\.tl-stat-n\{[^}]*font-size:48px/);

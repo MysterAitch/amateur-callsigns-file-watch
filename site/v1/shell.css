@@ -1150,6 +1150,12 @@ main[data-page="glossary"] #sections + .note{margin-top:2rem}
 .tl-scrubber{margin:0 0 24px}
 .tl-scrubber label{display:block;font-weight:600;margin-bottom:.4rem}
 .tl-scrubber input[type=range]{width:100%;accent-color:var(--signal)}
+.tl-steps{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.tl-steps button{min-height:44px;padding:8px 12px;font-family:var(--sans);font-size:14px;cursor:pointer;
+  color:var(--ink);background:var(--panel);border:1px solid var(--ink);border-radius:0}
+.tl-steps button:hover{background:var(--panel-2)}
+.tl-steps button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.tl-steps button[aria-disabled=true]{color:var(--muted);background:none;border-color:var(--line);cursor:default}
 .tl-year{font-variant-numeric:tabular-nums;font-weight:600;margin:0 0 .3rem;font-size:16px}
 /* The readout is read at a glance: headline numbers at the largest size on the
    scale, the running total as bars with the years after the chosen one greyed,

@@ -1100,6 +1100,8 @@ export const V1_COPY = {
       // shows one year at a time, readable in full with no script.
       cumulativeTable: 'Totals for every year, as a table',
       scrubberLabel: 'Choose a year',
+      scrubberPrevious: '← Previous year',
+      scrubberNext: 'Next year →',
       // The single aggregate announcement the scrubber’s status region makes
       // after a scrub settles – never one announcement per value node.
       scrubberAnnouncement: 'As at end of {year}: {starts} callsigns with a licence start on record, {reservations} with a reservation end date still to come.',
