@@ -51,5 +51,13 @@
   "ofcomReportedUpdate": "24 December 2026",
   "ofcomReportedUpdateIso": "2026-12-24",
   "linkText": "Amateur radio call signs",
-  "sourceVersionParam": "431161"
+  "sourceVersionParam": "431161",
+  "qualityObservations": [
+    {
+      "observedAt": "2026-12-29",
+      "statement": "Leaves out every callsign with a Z in it that is not Allocated. All 9,920 callsigns with a Z in this list are Allocated, while the list of 22 September 2026 also has 4,599 that are Reserved. Of the 4,737 callsigns in that list and not in this one, 4,594 were Reserved with a Z.",
+      "evidence": "Counted in raw.csv: rows with a Z anywhere in Callsign, by Status. The other 5 of the 4,599 are Allocated here. The next rarest letter among Reserved callsigns here is Q, in 3,987. The list of 23 June 2026 has the same gap. It is in the file as Ofcom published it, and the reason is not known (issue #1307).",
+      "coverageAffecting": true
+    }
+  ]
 }

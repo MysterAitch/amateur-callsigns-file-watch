@@ -233,3 +233,9 @@ the 2026-01-14 Z-suffix cohort omission (#564 — the letter Z leaving then
 re-entering the callsign column), the blank-product pool shifts, and the
 export-variant/date-format drifts. Flags, never verdicts: each divergence
 carries candidate explanations and adjudicates none.
+
+It does not see a letter leave one status only. `archive/2026-06-23` and
+`archive/2026-12-24` list no `Reserved` callsign with a Z in it, while Z stays in
+the column through the `Allocated` ones, so the detector is silent (#1307). Every
+declared-complete list is checked for that, status by status, in
+`src/acceptance/coverage-semantics.test.ts`.

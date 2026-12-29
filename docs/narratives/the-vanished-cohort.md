@@ -426,6 +426,37 @@ These print 15, the fifteen callsigns, and 14. The same three commands against
 
 ---
 
+## Follow-up: the callsigns with a Z
+
+*Added 29 December 2026, with the 2026-12-24 vintage held. It changes none of
+the counts above, but it bears on two things said there: that
+`archive/2026-06-23/meta.json` carries no note that would explain the drop, and
+that neither reading accounts for the four callsigns that were away for three
+vintages.*
+
+**[observed]** 2026-06-23 lists no callsign with a Z in it unless it is
+`Allocated`. Neither does 2026-12-24. The vintage between them, 2026-09-22,
+lists 4,599 that are `Reserved`. This is now recorded in the `meta.json` of
+both (issue #1307).
+
+**[observed]** The four that were away for three vintages, `G1ZJL`, `G1ZRU`,
+`G3ZQE`, and `G4ISZ`, are the only four of the sixteen with a Z in them. In
+2026-12-24 three of them are absent again, and the fourth, `G1ZJL`, is listed
+as `Allocated`. The ten others that came back in 2026-09-22 are all still
+listed, still with an empty status.
+
+**[derived]** So the four come and go with a wider group. 2025-11-11 lists no
+callsign with a Z whose status is empty or `Available`, though it does list
+4,248 that are `Reserved`; 2026-01-14 lists none with a Z at all; and
+2026-06-23 and 2026-12-24 list only the `Allocated` ones.
+
+**[hypothesis]** That favours the second reading, a category of row left out of
+an export, for those four. It does not explain the ten without a Z, which are
+missing from 2026-06-23 alone, nor `22032024` and `LR388`, which have not come
+back. Why callsigns with a Z are left out is **not established**.
+
+---
+
 ## How the record handles it today
 
 **[observed]** The mirror does not adjudicate this. Each archived vintage is

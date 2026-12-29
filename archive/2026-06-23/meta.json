@@ -91,5 +91,13 @@
       "line": 1,
       "content": "﻿Callsign,Product__c,Status,Type__c,Licence_Version.LastModifiedDate,Licence_Version.Original_start_date__c"
     }
+  ],
+  "qualityObservations": [
+    {
+      "observedAt": "2026-12-29",
+      "statement": "Leaves out every callsign with a Z in it that is not Allocated. All 9,882 callsigns with a Z in this list are Allocated, while the lists of 11 November 2025 and 22 September 2026 also have 4,248 and 4,599 that are Reserved. Compared with either of those, this list seems to have lost or gained thousands of callsigns that it only left out.",
+      "evidence": "Counted in raw.csv: rows with a Z anywhere in Callsign, by Status. Of the 4,575 callsigns listed on 11 November 2025 and not here, 4,236 were Reserved with a Z; of the 5,285 listed on 22 September 2026 and not here, 4,553 are. The next rarest letter among Reserved callsigns here is Q, in 3,926. The gap is in the file as Ofcom published it, and the reason is not known (issues #564 and #1307).",
+      "coverageAffecting": true
+    }
   ]
 }

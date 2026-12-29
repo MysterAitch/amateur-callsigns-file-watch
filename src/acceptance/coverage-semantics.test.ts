@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
+import { parse } from 'csv-parse/sync';
+import { rawCallsigns } from '../ci/value-catalogue.ts';
+import { listArchiveKeys, parseSourceFileName } from '../shared/archive.ts';
+import { readSourceText } from '../shared/source-text.ts';
 import type { ArchiveMeta } from '../shared/utils.ts';
 import { listFoiEntryKeys, readFoiEntryMeta, defaultFoiDir, FOI_DATASET_RECOVERY } from '../shared/foi-archive.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
@@ -38,6 +42,39 @@ describe('the 2025-06-04 coverage-affecting defect (acceptance criteria D1 / D3)
     expect(coverageAffecting[0].statement.toLowerCase()).toContain('blank product');
     expect(coverageAffecting[0].evidence.length).toBeGreaterThan(0);
   });
+});
+
+describe('published lists that leave out every callsign with some letter', { tags: ['data-validity'] }, () => {
+  // Each Reserved and Allocated callsign's letters, over a whole list, take in the
+  // alphabet many times over: the rarest letter has hundreds. A letter with none
+  // is a cohort left out. The list of 23 June 2026 lost its Reserved callsigns
+  // with a Z this way. It was noted beside January's gap (issue #564) and never
+  // recorded on June's own entry, and December's list then did the same (#1307).
+  const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+
+  function lettersMissing(key: string, meta: ArchiveMeta): string[] {
+    const source = path.join(REPO_ROOT, 'archive', key, parseSourceFileName(meta));
+    const rows = parse(readSourceText(source), { bom: true, skip_empty_lines: true, relax_column_count: true }) as string[][];
+    const statusAt = rows[0].findIndex(title => title.trim().toLowerCase().startsWith('status'));
+    expect(statusAt, `${key} has a status column`).toBeGreaterThanOrEqual(0);
+    const callsigns = rawCallsigns(rows, source);
+    return ['Allocated', 'Reserved'].flatMap(status => {
+      const held = new Set(callsigns.filter((_, i) => rows[i + 1][statusAt] === status).join('').toUpperCase());
+      return LETTERS.filter(letter => !held.has(letter)).map(letter => `${status} with ${letter}`);
+    });
+  }
+
+  it('PublishedList_WhenNoCallsignOfAStatusHasSomeLetter_IsRecordedAsLeavingThemOut', () => {
+    const lists = listArchiveKeys().map(key => ({ key, meta: readRegisterMeta(key) })).filter(({ meta }) => meta.intendedCoverage?.complete === true);
+    const missing = lists.map(({ key, meta }) => ({ key, letters: lettersMissing(key, meta), recorded: (meta.qualityObservations ?? []).some(o => o.coverageAffecting === true) }));
+    // Known answers, so that a check which finds nothing cannot pass.
+    expect(missing.filter(m => m.key <= '2026-12-24' && m.letters.length > 0).map(m => [m.key, m.letters])).toEqual([
+      ['2026-01-14', ['Allocated with Z', 'Reserved with Z']],
+      ['2026-06-23', ['Reserved with Z']],
+      ['2026-12-24', ['Reserved with Z']],
+    ]);
+    expect(missing.filter(m => m.letters.length > 0 && !m.recorded).map(m => `archive/${m.key} lists no callsign that is ${m.letters.join(', or ')}: add a qualityObservation to its meta.json saying what it leaves out, with coverageAffecting true`)).toEqual([]);
+  }, 120_000);
 });
 
 describe('declared-partial register publications (acceptance criteria D1 / D2)', { tags: ['data-validity'] }, () => {
