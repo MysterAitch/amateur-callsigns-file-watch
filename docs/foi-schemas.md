@@ -447,7 +447,7 @@ Date plausibility bound: 2023-08-18.
 
 ### `ofcom-2023-11-24-register`
 
-**`call-sign-list-241123.csv`** (csv, utf8)
+**`call-sign-list-241123.csv`** (csv, latin1)
 
 | output column | source | kind |
 |---|---|---|
@@ -466,7 +466,7 @@ Date plausibility bound: 2023-11-24.
 
 ### `ofcom-2023-12-07-register`
 
-**`call-sign-list-for-open-data-07-12-23.csv`** (csv, utf8)
+**`call-sign-list-for-open-data-07-12-23.csv`** (csv, latin1)
 
 | output column | source | kind |
 |---|---|---|
@@ -520,7 +520,7 @@ Row order: **sorted-by-first-column** — source rows arrive grouped but carry n
 
 ### `ofcom-2024-07-register`
 
-**`call-signs.csv`** (csv, utf8)
+**`call-signs.csv`** (csv, latin1)
 
 | output column | source | kind |
 |---|---|---|
@@ -588,7 +588,7 @@ Date plausibility bound: 2024-12-31.
 
 ### `ofcom-2025-03-13-register`
 
-**`call-signs-13mar2025.csv`** (csv, utf8)
+**`call-signs-13mar2025.csv`** (csv, latin1)
 
 | output column | source | kind |
 |---|---|---|

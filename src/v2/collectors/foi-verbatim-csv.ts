@@ -35,13 +35,13 @@
  * corpus-wide in build-ledger.test.ts.
  */
 
-import * as fs from 'fs';
 import * as path from 'path';
 import { parse } from 'csv-parse/sync';
 import { renderCell } from '../../shared/normalise.ts';
 import { type SourceObservationSet } from '../claim.ts';
 import { listFoiEntryKeys, readFoiEntryMeta, defaultFoiDir, type FoiEntryMeta } from '../../shared/foi-archive.ts';
 import { FOI_ENTRY_CONVERSIONS, type FoiSourceConversion } from '../../shared/foi-normalise.ts';
+import { readSourceText } from '../../shared/source-text.ts';
 import type { LedgerCollector, ResolvedLedgerSource } from './types.ts';
 import { jsonlStem, AVAILABLE_POOL_CLASS } from './util.ts';
 
@@ -124,7 +124,7 @@ function resolveSubjectColumn(conversion: FoiSourceConversion, columns: string[]
 // converter's explicit-header path does.
 export function loadFoiVerbatimCsvSource(foiDir: string, entry: string, meta: FoiEntryMeta, conversion: FoiSourceConversion): SourceObservationSet {
   const filePath = path.join(foiDir, entry, conversion.sourceFile);
-  const text = fs.readFileSync(filePath).toString(conversion.encoding);
+  const text = readSourceText(filePath, conversion.encoding);
   // columns:false + info:true yields each physical record beside its 1-based
   // end-of-record source line; skip_empty_lines still counts the skipped lines
   // in that tally, so info.lines is the TRUE source line. relax_column_count lets

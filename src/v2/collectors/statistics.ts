@@ -36,11 +36,11 @@
  * claim.
  */
 
-import * as fs from 'fs';
 import * as path from 'path';
 import { type SourceObservationSet } from '../claim.ts';
 import { listFoiEntryKeys, readFoiEntryMeta, defaultFoiDir, type FoiEntryMeta } from '../../shared/foi-archive.ts';
 import { FOI_ENTRY_CONVERSIONS, parseMarkdownTable, type FoiSourceConversion } from '../../shared/foi-normalise.ts';
+import { readSourceText } from '../../shared/source-text.ts';
 import type { LedgerCollector, ResolvedLedgerSource } from './types.ts';
 import { jsonlStem } from './util.ts';
 
@@ -109,7 +109,7 @@ export function statisticsSourcesFor(meta: FoiEntryMeta): FoiSourceConversion[] 
 // a silently different vocabulary.
 export function loadStatisticsSource(foiDir: string, entry: string, meta: FoiEntryMeta, conversion: FoiSourceConversion): SourceObservationSet {
   const filePath = path.join(foiDir, entry, conversion.sourceFile);
-  const text = fs.readFileSync(filePath).toString(conversion.encoding);
+  const text = readSourceText(filePath, conversion.encoding);
   const parsed = parseMarkdownTable(text, conversion.sourceFile);
   if (parsed.length === 0) {
     throw new Error(`${filePath}: parsed to zero rows - a statistics source must not be empty`);

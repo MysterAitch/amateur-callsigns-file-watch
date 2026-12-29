@@ -35,6 +35,7 @@ import * as path from 'path';
 import { parse } from 'csv-parse/sync';
 import { parseUkDateTimeDetailed, isWellFormedIsoExtractDate, type ParsedUkDateTime, renderCsv, codepointCompare } from './normalise.ts';
 import { calculateContentHash, errorMessage, verifyIgnoredColumn, type IgnoredColumnSpec } from './utils.ts';
+import { decodeSourceText, type SourceEncoding } from './source-text.ts';
 import { type ColumnInterpretation } from '../v2/claim.ts';
 import { readFoiEntryMeta } from './foi-archive.ts';
 
@@ -102,10 +103,9 @@ export interface FoiSourceConversion {
   // (the PDF). Names the normalised output, so the derivative is keyed to
   // the disclosed document rather than the transcription intermediary.
   dataFile?: string;
-  // Authored decode decision: the wdtk sheets are UTF-8 with BOM; the
-  // Ofcom-published register carries raw 0xA0 bytes (Windows-1252/latin-1
-  // NBSP) that are not valid UTF-8.
-  encoding: 'utf8' | 'latin1';
+  // Authored decode decision, checked against the bytes when they are read. The
+  // same publisher's exports differ: some hold a no-break space as one byte.
+  encoding: SourceEncoding;
   // Rows expected BEFORE the header row (titles, prefix statements, blank
   // spacer rows), matched cell-for-cell - a changed preamble is a changed
   // assertion and must fail, never be skipped blindly. Presence of this
@@ -836,12 +836,12 @@ export const FOI_ENTRY_CONVERSIONS: Record<string, readonly FoiSourceConversion[
   // ofcom-2023-11-24 ('call-sign-list-241123'): vintage 2023-11-24 - the
   // filename's 241123 and the latest last-modified date in the data agree.
   'ofcom-2023-11-24-register': [
-    valueStatusProductRegisterConversion('call-sign-list-241123.csv', '2023-11-24'),
+    valueStatusProductRegisterConversion('call-sign-list-241123.csv', '2023-11-24', { encoding: 'latin1' }),
   ],
   // ofcom-2023-12-07 ('call-sign-list-for-open-data-07-12-23'): vintage
   // 2023-12-07 - again the filename date and the latest last-modified agree.
   'ofcom-2023-12-07-register': [
-    valueStatusProductRegisterConversion('call-sign-list-for-open-data-07-12-23.csv', '2023-12-07'),
+    valueStatusProductRegisterConversion('call-sign-list-for-open-data-07-12-23.csv', '2023-12-07', { encoding: 'latin1' }),
   ],
   // ofcom-2024-01 (FOI 1734722, disclosed January 2024): a fuller register than
   // the December pair (it carries the ~45k reserved-with-blank-product pool and
@@ -967,6 +967,7 @@ export const FOI_ENTRY_CONVERSIONS: Record<string, readonly FoiSourceConversion[
       callsignHeader: 'Call sign',
       lastModifiedHeader: 'Call Sign MMSI: Last Modified Date',
       referenceDateIso: '2024-07-31',
+      encoding: 'latin1',
     }),
   ],
   // ofcom-2024-10-21 (filed under September 2024, but the filename dates the
@@ -993,6 +994,7 @@ export const FOI_ENTRY_CONVERSIONS: Record<string, readonly FoiSourceConversion[
       lastModifiedHeader: 'LastModifiedDate',
       createdDateHeader: 'CreatedDate',
       referenceDateIso: '2025-03-13',
+      encoding: 'latin1',
     }),
   ],
 
@@ -1161,6 +1163,8 @@ interface ValueStatusProductRegisterOptions {
   // 'date' for day-first DD/MM/YYYY CSV sources (default); 'iso-date' for
   // workbook extracts whose dates were typed at source and rendered ISO.
   lastModifiedKind?: 'date' | 'iso-date';
+  // Default 'utf8', which every workbook extract is.
+  encoding?: SourceEncoding;
 }
 
 function valueStatusProductRegisterConversion(sourceFile: string, referenceDateIso: string, options: ValueStatusProductRegisterOptions = {}): FoiSourceConversion {
@@ -1168,7 +1172,7 @@ function valueStatusProductRegisterConversion(sourceFile: string, referenceDateI
   const lastModifiedKind = options.lastModifiedKind ?? 'date';
   return {
     sourceFile,
-    encoding: 'utf8',
+    encoding: options.encoding ?? 'utf8',
     columns: [
       { source: 'Value', output: 'callsign', kind: 'verbatim' },
       { source: 'Status', output: 'status', kind: 'verbatim' },
@@ -1235,6 +1239,8 @@ interface CallsignProductRegisterOptions {
   createdDateHeader?: string;
   // The snapshot vintage, used as the date plausibility ceiling.
   referenceDateIso: string;
+  // Default 'utf8'.
+  encoding?: SourceEncoding;
 }
 
 function callsignProductRegisterConversion(options: CallsignProductRegisterOptions): FoiSourceConversion {
@@ -1254,7 +1260,7 @@ function callsignProductRegisterConversion(options: CallsignProductRegisterOptio
   }
   return {
     sourceFile: options.sourceFile,
-    encoding: 'utf8',
+    encoding: options.encoding ?? 'utf8',
     columns,
     // 'Type' is 'Call Sign - Amateur' on every row - the product/service
     // discriminator recorded in meta.json, not a per-row assertion.
@@ -1609,7 +1615,7 @@ function parseWithPreamble(text: string, conversion: FoiSourceConversion): Recor
 }
 
 export function convertFoiSource(bytes: Buffer, conversion: FoiSourceConversion): FoiConvertResult {
-  const text = bytes.toString(conversion.encoding);
+  const text = decodeSourceText(bytes, conversion.sourceFile, conversion.encoding);
   const records: Record<string, string>[] = conversion.format === 'markdown-table'
     ? parseMarkdownTable(text, conversion.sourceFile)
     : conversion.preamble !== undefined

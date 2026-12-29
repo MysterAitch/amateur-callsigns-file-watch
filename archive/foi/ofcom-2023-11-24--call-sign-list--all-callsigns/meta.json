@@ -62,7 +62,7 @@
       "datasetClasses": [
         "register-snapshot"
       ],
-      "contentsIndicative": "header Value,Status,Product,Type,Call Sign MMSI: Last Modified Date (no BOM, CRLF, UTF-8); 108,922 data rows - 99,529 Allocated, 9,148 Reserved, 235 Available, 10 blank statuses. Product is the licence-product vocabulary verbatim (Amateur Foundation/Intermediate/Full/Club/Temporary Reciprocal Radio Licence), no blanks. Type is 'Call Sign - Amateur' throughout (service discriminator). Last-modified dates day-first DD/MM/YYYY spanning 2016-07-23..2023-11-24 (day-first verified: 63,988 rows carry a day>12). Anomalies preserved verbatim: 13 Excel-mangled callsigns (Intermediate 20xxx suffixes reading as months, served as 20-Apr/20-May/20-Nov/21-Jan etc.); 'G6 FMU' interior space; lower-case 'g0jrk'; six-to-nine-character reciprocal/regional callsigns.",
+      "contentsIndicative": "header Value,Status,Product,Type,Call Sign MMSI: Last Modified Date (no BOM, CRLF, not UTF-8: two non-breaking spaces are lone 0xA0 bytes); 108,922 data rows - 99,529 Allocated, 9,148 Reserved, 235 Available, 10 blank statuses. Product is the licence-product vocabulary verbatim (Amateur Foundation/Intermediate/Full/Club/Temporary Reciprocal Radio Licence), no blanks. Type is 'Call Sign - Amateur' throughout (service discriminator). Last-modified dates day-first DD/MM/YYYY spanning 2016-07-23..2023-11-24 (day-first verified: 63,988 rows carry a day>12). Anomalies preserved verbatim: 13 Excel-mangled callsigns (Intermediate 20xxx suffixes reading as months, served as 20-Apr/20-May/20-Nov/21-Jan etc.); 'G6 FMU' interior space; lower-case 'g0jrk'; six-to-nine-character reciprocal/regional callsigns.",
       "witnesses": [
         {
           "channel": "ofcom-open-data-page",
@@ -79,11 +79,11 @@
       "provenanceAgreement": "the live and UKGWA-mirror copies are byte-identical (same sha256 e438c141...), so the two provenance witnesses agree"
     },
     "normalised--call-sign-list-241123.csv": {
-      "bytes": 6190253,
-      "sha256": "f5991bbe134b510ef77f3b3339a13aa4d941f9c17a016193728ca2b704b6fc8b",
+      "bytes": 6190247,
+      "sha256": "48c19f5c5e8befe24ebc99d16d8314e1eb759f25709ed1c5322f835f2801ebd8",
       "role": "normalised",
       "normalisedFrom": "call-sign-list-241123.csv",
-      "contentsIndicative": "header callsign,status,licence_class,last_modified_date; 108,922 rows sorted by callsign (source order carries no meaning - grouped but neither callsign-sorted nor date-ordered). Status and licence_class (from Product) carried verbatim; last_modified_date ISO-rendered from the day-first source. Type is required-present but not carried (constant discriminator, described above). The 10 blank statuses and the Excel-mangled callsigns are preserved.",
+      "contentsIndicative": "header callsign,status,licence_class,last_modified_date; 108,922 rows sorted by callsign (source order carries no meaning - grouped but neither callsign-sorted nor date-ordered). Status and licence_class (from Product) carried verbatim; last_modified_date ISO-rendered from the day-first source. Type is required-present but not carried (constant discriminator, described above). Two trailing non-breaking spaces were trimmed from callsigns (counted in the converter notes, never silent). The 10 blank statuses and the Excel-mangled callsigns are preserved.",
       "recordCount": 108922
     },
     "wdtk-1045020-call-sign-list-241123.csv": {
