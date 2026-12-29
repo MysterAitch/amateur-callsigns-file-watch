@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { fill, inFigures, link, pageHead, renderBreadcrumb, sideSection, withoutHyphens } from './page-parts.js';
+import { callsignLink, fill, inFigures, link, pageHead, renderBreadcrumb, sideSection, withoutHyphens } from './page-parts.js';
 import { LINK_TARGET_CORPUS } from '../../src/testing/link-target-corpus.ts';
 import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
 import { expectPinnedMarkup } from '../../src/testing/pinned-markup.ts';
@@ -97,6 +97,20 @@ describe('v1 page parts - links and headings', { tags: ['ui'] }, () => {
     }
   });
 
+  it('CallsignLink_GivenACallsign_ShowsItAndLeadsToItsOwnPage', () => {
+    expect(callsignLink('M7TEE').outerHTML).toBe('<a class="cs" href="callsign.html?c=M7TEE">M7TEE</a>');
+  });
+
+  it('CallsignLink_GivenCharactersAnAddressGivesAMeaning_CarriesThemAsPartOfTheCallsign', () => {
+    const typed = 'M/M7TEE&x=<b>#1';
+    const a = callsignLink(typed);
+    expect(a.textContent).toBe(typed);
+    const leads = new URL(a.getAttribute('href') ?? '', 'https://example.org/site/');
+    expect(leads.pathname).toBe('/site/callsign.html');
+    expect([...leads.searchParams]).toEqual([['c', typed]]);
+    expect(leads.hash).toBe('');
+  });
+
   it('PageHead_GivenAPageUnderFiles_ShowsTheWayBackAndTheTitle', () => {
     const head = pageHead([{ label: 'Files', href: 'files.html' }, { label: 'Withheld suffixes' }], 'Withheld suffixes');
     expect(head.outerHTML).toBe('<header class="head"><nav class="crumbs" aria-label="Breadcrumb"><a href="files.html">Files</a><span class="arw">→</span><b>Withheld suffixes</b></nav><h1>Withheld suffixes</h1></header>');
@@ -140,7 +154,10 @@ describe('v1 page parts - links and headings', { tags: ['ui'] }, () => {
 // A second copy is how the four behaviours came about, so one is refused here.
 describe('v1 page parts are written once', { tags: ['unit'] }, () => {
   const V1 = path.join('site', 'v1');
-  const PARTS = ['fill', 'fillTemplate', 'inFigures', 'link', 'anchor', 'pageHead', 'sideSection', 'withoutHyphens'];
+  const PARTS = ['fill', 'fillTemplate', 'inFigures', 'link', 'anchor', 'pageHead', 'sideSection', 'withoutHyphens', 'callsignHref', 'callsignLink'];
+  // Where a callsign leads. On the older pages it was two places, chosen by
+  // which script had drawn the page.
+  const addressesACallsign = /\.html\?(?:c|q|callsign)=/;
   const definesAPart = new RegExp(`^(?:export\\s+)?(?:const\\s+(?:${PARTS.join('|')})\\s*=|function\\s+(?:${PARTS.join('|')})\\s*\\()`, 'm');
   const fillsBlanks = /\.replace\(\/\\\{\(\\w\+\)\\\}\/g/;
 
@@ -149,6 +166,7 @@ describe('v1 page parts are written once', { tags: ['unit'] }, () => {
     const read = (name: string): string => fs.readFileSync(path.join(V1, name), 'utf8');
     expect(modules.filter(name => definesAPart.test(read(name)))).toEqual(['page-parts.js']);
     expect(modules.filter(name => fillsBlanks.test(read(name)))).toEqual(['page-parts.js']);
+    expect(modules.filter(name => addressesACallsign.test(read(name)))).toEqual(['page-parts.js']);
   });
 
   it('TheSearch_GivenEachFormACopyHasTaken_FindsIt', () => {

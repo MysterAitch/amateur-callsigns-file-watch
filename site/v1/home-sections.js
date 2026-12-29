@@ -10,7 +10,7 @@
 import { V1_COPY, EVENT_TIME_GLOSS, ASSERTION_TIME_GLOSS } from './copy.js';
 import { RECORD_FACTS } from './record-facts.js';
 import { el } from './el.js';
-import { fill as fillTemplate, link } from './page-parts.js';
+import { callsignLink, fill as fillTemplate, link } from './page-parts.js';
 
 // The bitemporal glosses are imported so the home module participates in the
 // same verbatim-gloss guarantee the dial does (they are re-exported for any
@@ -1033,7 +1033,7 @@ function mountFromTheRecord(host, model) {
   p.append(first.sentence);
   if (first.callsign !== undefined) {
     p.append(' See ');
-    p.appendChild(link(`callsign.html?c=${encodeURIComponent(first.callsign)}`, first.callsign, 'cs'));
+    p.appendChild(callsignLink(first.callsign));
     p.append('.');
   }
   inner.appendChild(p);

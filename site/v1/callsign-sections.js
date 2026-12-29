@@ -31,7 +31,7 @@ import { el } from './el.js';
 import { carryCallsign, fileRefFinder, fileRefNode, fileRefOf } from './file-ref.js';
 import { markInWords } from './file-entry.js';
 import { inlineTerm, provenanceChip, termCue } from './glossary.js';
-import { fill as fillTemplate, inFigures, link } from './page-parts.js';
+import { callsignHref, callsignLink, fill as fillTemplate, inFigures, link } from './page-parts.js';
 import { citedPublication, publicationName } from './publication-name.js';
 
 // A section's title, a level-two heading beneath the callsign's level-one
@@ -618,7 +618,7 @@ function heldKindNotesFor(key, manifest, callsignParts) {
   if (!/^GB\d/.test(key) && !isContestShape(parts)) return [];
   const [note] = kindNotesFor(key, false, manifest, callsignParts);
   const code = isContestShape(parts) && contestListingFor(parts, manifest) !== null ? `${parts.pre}${parts.sfx}` : key;
-  return [code === key ? note : { ...note, links: [{ label: fillTemplate(V1_COPY.callsign.thisForm.lookUp, { base: code }), href: `callsign.html?c=${encodeURIComponent(code)}` }, ...note.links] }];
+  return [code === key ? note : { ...note, links: [{ label: fillTemplate(V1_COPY.callsign.thisForm.lookUp, { base: code }), href: callsignHref(code) }, ...note.links] }];
 }
 
 /**
@@ -1806,7 +1806,7 @@ function additionBody(addition) {
 // link to its page.
 /** @param {string} sentence @param {string} callsign @returns {(string | Node)[]} */
 function listedAgainst(sentence, callsign) {
-  return fillTemplateNodes(sentence, { callsign: link(`callsign.html?c=${encodeURIComponent(callsign)}`, callsign, 'cs') });
+  return fillTemplateNodes(sentence, { callsign: callsignLink(callsign) });
 }
 
 // The answer for a contest callsign the table lists, in the same order as a
@@ -1835,7 +1835,7 @@ function appendContestAnswer(head, listing, lookedUp) {
 /** @param {string} base @returns {HTMLElement} */
 function wayOnward(base) {
   const p = el('p', { class: 'callout-action' });
-  const a = link(`callsign.html?c=${encodeURIComponent(base)}`, '');
+  const a = link(callsignHref(base), '');
   a.append(...fillTemplateNodes(V1_COPY.callsign.lookup.operatingSuffixTry, { base: el('span', { class: 'cs' }, boundedQuery(base).text) }));
   p.appendChild(a);
   return p;
@@ -1984,7 +1984,7 @@ function mountFastAnswer(host, model) {
     const box = el('div', { class: 'callout cs-caveats' });
     if (damaged !== null) {
       const p = el('p', { class: 'cs-answer-caveat cs-damaged' }, damaged.what);
-      if (damaged.joinedTo !== null) p.append(...fillTemplateNodes(c.damaged.joined, { callsign: link(`callsign.html?c=${encodeURIComponent(damaged.joinedTo)}`, damaged.joinedTo, 'cs') }));
+      if (damaged.joinedTo !== null) p.append(...fillTemplateNodes(c.damaged.joined, { callsign: callsignLink(damaged.joinedTo) }));
       else p.append(c.damaged.unknown, damaged.reason === '' ? '' : ` ${damaged.reason}`);
       box.appendChild(p);
     }
@@ -2579,7 +2579,7 @@ function datesLine(entries, covered = []) {
       if (entry.pill !== undefined) item.append(el('span', { class: 'status-pill' }, entry.pill), ' ');
       const what = el('span', { class: 'what' });
       if (entry.contest === undefined) what.append(entry.what);
-      else what.append(...fillTemplateNodes(entry.what, { code: link(`callsign.html?c=${encodeURIComponent(entry.contest)}`, entry.contest, 'cs') }));
+      else what.append(...fillTemplateNodes(entry.what, { code: callsignLink(entry.contest) }));
       if (entry.against !== undefined) what.append(...listedAgainst(V1_COPY.callsign.contestDates.against, entry.against));
       item.appendChild(what);
       if (entry.saved !== undefined && /^\d{14}$/.test(entry.saved)) {
@@ -2874,7 +2874,7 @@ function mountFileListing(host, model) {
       /** @type {(string | Node)[]} */
       const named = codes.flatMap((code, i) => {
         const before = i === 0 ? '' : i < codes.length - 1 ? ', ' : codes.length === 2 ? ' and ' : ', and ';
-        return [before, link(`callsign.html?c=${encodeURIComponent(code)}`, code, 'cs')];
+        return [before, callsignLink(code)];
       });
       const [lead, close] = c.alsoContestGiven.split('{codes}');
       also.append(lead, ...named, close);
