@@ -10,6 +10,7 @@
 import { V1_COPY, EVENT_TIME_GLOSS, ASSERTION_TIME_GLOSS } from './copy.js';
 import { RECORD_FACTS } from './record-facts.js';
 import { el } from './el.js';
+import { fill as fillTemplate, link } from './page-parts.js';
 
 // The bitemporal glosses are imported so the home module participates in the
 // same verbatim-gloss guarantee the dial does (they are re-exported for any
@@ -20,12 +21,6 @@ export const HOME_BITEMPORAL_GLOSSES = [EVENT_TIME_GLOSS, ASSERTION_TIME_GLOSS];
 // Everything here is built through el(), whose render document is the browser's
 // own or the Node build's jsdom, so the deploy can write the sections into
 // the page, which has no script, from this code (src/ci/build-v1-home-static.ts).
-
-// The target goes to el() with the element, never onto the element afterwards:
-// el() guards the attributes it is handed, and nothing guards a setAttribute
-// on the node it returns.
-/** @param {string} href @param {string} label @param {string | null} [cls] */
-const link = (href, label, cls = null) => el('a', { class: cls || null, href }, label);
 
 // The archive figures, centralised in one place. The dated-fact newest-date and
 // publications-held pair is READ from the single build-injected source of truth
@@ -578,11 +573,6 @@ export function spanDialGeometry(span) {
 
   return { render, showHistory, heldDivisions, needleLeft, count, historyStartYear, heldStartYear, latestYear, pips, maxStack, milestones };
 }
-
-// Fill a wording template's {placeholders} from a values map.
-/** @param {string} tpl @param {Record<string, string | number>} vals */
-const fillTemplate = (tpl, vals) =>
-  tpl.replace(/\{(\w+)\}/g, (/** @type {string} */ _m, /** @type {string} */ key) => String(vals[key] ?? ''));
 
 // ---------------------------------------------------------------------------
 // Section mounts. Each renders into its own host element (the <section> the

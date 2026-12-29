@@ -18,6 +18,7 @@
 import { V1_COPY } from './copy.js';
 import { el } from './el.js';
 import { releasePage } from './file-page-name.js';
+import { withoutHyphens } from './page-parts.js';
 import { neutraliseDisallowedScheme } from './safe-url.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -91,9 +92,6 @@ export function fileRefOf(release) {
     doubt: incompleteNote(release),
   };
 }
-
-/** @param {string} lane @returns {string} */
-const withoutHyphens = (lane) => lane.replace(/-/g, '');
 
 /**
  * Finds the release a file is, as the event data names the file. The event

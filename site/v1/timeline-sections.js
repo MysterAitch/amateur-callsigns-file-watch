@@ -34,7 +34,8 @@
 
 import { V1_COPY } from './copy.js';
 import { el, svgEl } from './el.js';
-import { fill, link, caveatLinks, explainer, wireFoldLinks } from './history-common.js';
+import { caveatLinks, explainer, wireFoldLinks } from './history-common.js';
+import { fill, link } from './page-parts.js';
 import { inlineTerm, wireTermPopovers } from './glossary.js';
 import { bracketedDate } from './publication-name.js';
 

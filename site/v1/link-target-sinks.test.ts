@@ -94,14 +94,9 @@ describe('v1 modules - where a link target is assigned', { tags: ['unit'] }, () 
     // which guards by name there, and in svgEl(), whose names come from a list
     // that holds no link target at all.
     expect(attributeAssignments()).toEqual([
-      'callsign-sections.js: href - through the guard',
       'el.js: an attribute whose name is not written in the source',
       'el.js: an attribute whose name is not written in the source',
-      'file-entry.js: href - through the guard',
       'file-ref.js: href - through the guard',
-      'file-sections.js: href - through the guard',
-      'files-sections.js: href - through the guard',
-      "files-sections.js: href - fixed text 'how-to-get-the-raw-data.html'",
       "home-sections.js: action - fixed text 'callsign.html'",
       "shell.js: action - fixed text 'callsign.html'",
       'shell.js: href - through the guard',

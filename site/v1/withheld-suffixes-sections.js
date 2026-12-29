@@ -9,6 +9,7 @@ import { dayInWords } from './day-in-words.js';
 import { el } from './el.js';
 import { sizeInWords } from './file-sections.js';
 import { table } from './files-sections.js';
+import { fill, inFigures, link, pageHead, sideSection } from './page-parts.js';
 
 /**
  * @typedef {object} WithheldList
@@ -35,20 +36,10 @@ import { table } from './files-sections.js';
 // Q and any two letters after it.
 const EVERY_Q_CODE = 26 * 26;
 
-/** @param {string} template @param {Record<string, string>} values */
-function fill(template, values) {
-  return template.replace(/\{(\w+)\}/g, (/** @type {string} */ whole, /** @type {string} */ key) => values[key] ?? whole);
-}
-
-const number = (/** @type {number} */ n) => n.toLocaleString('en-GB');
-
-/** @param {string} href @param {string} label @param {string} [name] what a screen reader calls it, starting with the label */
-const link = (href, label, name) => el('a', { href, 'aria-label': name }, label);
-
 /** @param {WithheldList} l */
 function changes(l) {
   const copy = V1_COPY.withheldPage;
-  const said = [fill(copy.holds, { count: number(l.count) })];
+  const said = [fill(copy.holds, { count: inFigures(l.count) })];
   if (!l.earliest && l.added.length + l.removed.length === 0) said.push(copy.noChange);
   if (l.added.length > 0) said.push(fill(copy.added, { suffixes: l.added.join(', ') }));
   if (l.removed.length > 0) said.push(fill(copy.removed, { suffixes: l.removed.join(', ') }));
@@ -64,12 +55,12 @@ function row(l) {
   for (const { kind: of, href } of l.originals) {
     if (originals.childElementCount > 0) originals.append(' ');
     const label = copy.originals[of];
-    originals.appendChild(link(href, label, named(label)));
+    originals.appendChild(link(href, label, null, named(label)));
   }
   return [
     el('span', null, l.page === null ? date : link(l.page, date), ' ', el('span', { class: 'whose-day' }, changes(l))),
     originals,
-    link(l.csv, copy.csv, named(copy.csv)),
+    link(l.csv, copy.csv, null, named(copy.csv)),
   ];
 }
 
@@ -90,11 +81,6 @@ function byFirstLetter(suffixes) {
   return [...letters.values()].map(run);
 }
 
-/** @param {string} heading @param {...(string | HTMLElement)} body */
-function sideSection(heading, ...body) {
-  return el('section', null, el('h2', null, heading), el('p', null, ...body));
-}
-
 /**
  * The page's content below the site header.
  * @param {WithheldModel} model
@@ -103,15 +89,13 @@ function sideSection(heading, ...body) {
 export function renderStatic(model) {
   const copy = V1_COPY.withheldPage;
   const page = el('div', { class: 'file-page' });
-  page.appendChild(el('header', { class: 'head' },
-    el('p', { class: 'crumbs' }, link('files.html', V1_COPY.filesPage.title), ' / ', copy.title),
-    el('h1', null, copy.title)));
+  page.appendChild(pageHead([link('files.html', V1_COPY.filesPage.title), copy.title], copy.title));
 
   const body = el('div', { class: 'files-page' });
   const main = el('div', { class: 'files-lists' });
   const { lists } = model;
   main.appendChild(el('p', { class: 'files-count' }, fill(copy.count, {
-    count: number(model.count),
+    count: inFigures(model.count),
     lists: String(lists.length),
     first: dayInWords(lists[lists.length - 1].date),
     last: dayInWords(lists[0].date),
@@ -122,7 +106,7 @@ export function renderStatic(model) {
     table([copy.dated, copy.originalColumn, copy.fileColumn], lists.map(row))));
 
   const kinds = el('section', { class: 'files-list' }, el('h2', null, copy.kindsLabel));
-  const headed = (/** @type {string} */ template, /** @type {string[]} */ suffixes) => fill(template, { count: number(suffixes.length) });
+  const headed = (/** @type {string} */ template, /** @type {string[]} */ suffixes) => fill(template, { count: inFigures(suffixes.length) });
   if (model.qCodes.length > 0) {
     const every = model.qCodes.length === EVERY_Q_CODE;
     kinds.appendChild(kind(headed(copy.qCodes, model.qCodes), el('p', null, every ? `${copy.qRange} ${copy.qWhy}` : copy.qWhy), ...(every ? [] : [run(model.qCodes)])));
