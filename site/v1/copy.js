@@ -799,6 +799,8 @@ export const V1_COPY = {
       // "Another", not "an older": a part list of the same date can be the source.
       statusElsewhere: 'The status above is from another Ofcom file.',
       lastHeld: 'This is the last status recorded for it in an Ofcom register list we hold, not a reading of the register today.',
+      // Opens the glossary's definition of the status in the answer.
+      statusMeans: 'What “{status}” means',
       // Names its own subject: the line before it can be about another file.
       absence: 'Being missing from one list does not show that a callsign is not on Ofcom’s register.',
       newestUnknown: 'We could not check whether that is the newest Ofcom register list we hold.',
@@ -864,6 +866,42 @@ export const V1_COPY = {
     flag: { term: 'Flag, never a verdict', def: 'A note about a value as the source published it – never a correction, and never a verdict about a record or its holder. The value is kept exactly as published. Where a page works from a tidied form of it, a flag is there to say what was found. Where the files disagree about a callsign, its page shows every version and chooses none. A report may flag a whole column or file in the same way, giving possible explanations and choosing none. A value with no flag has not been shown to be right.' },
     series: { term: 'Series', def: 'A block of callsigns opened on a date, such as the M7 series. That date says when the block opened, not when any one callsign in it was licensed.' },
     carriedOrigin: { term: 'Carried origin', def: 'A licence start date earlier than the callsign’s own series. The licence history may have been carried over from an earlier callsign. Where we hold the month the series opened, the callsign’s page says so above its dates.' },
+    // What Ofcom's lists say of a callsign (issue #930). Ofcom has explained two
+    // of its words, and its guidance says when a call sign can be applied for, but
+    // not which status it shows while it cannot; the entries keep those apart. The
+    // counts under Reserved are of named lists, and are recounted from them in
+    // src/ci/reserved-in-every-list.corpus.test.ts. What an entry has under
+    // `more` is on the glossary page alone: a popover is read on a phone.
+    statusAllocated: {
+      term: 'Allocated',
+      def: 'Ofcom said in 2019 that this means the callsign is currently assigned to a station under an amateur radio licence, so nobody else can have it. A list says so of the day it was made, which may not be true today.',
+      sources: [{ label: 'Ofcom’s reply of 6 September 2019', href: 'https://www.whatdotheyknow.com/request/issued_and_available_uk_amateur' }],
+    },
+    statusReserved: {
+      term: 'Reserved',
+      def: 'Ofcom said in 2019 that this means the callsign was used within the past two years, no longer is, and is “cooling down” before anyone can apply for it again. But most of those listed as Reserved in September 2016 are also Reserved in every later list we compared, up to September 2026.',
+      more: 'In 2023 Ofcom said a callsign is marked this way after a licence is surrendered, generally for two years. Its guidance of October 2025 says a call sign cannot be issued again for five years, without saying which status it has meanwhile. Of the 49,622 callsigns that a list dated 20 September 2016 gives as Reserved, 47,190 are also Reserved in each of eight later lists we compared, the last dated 22 September 2026. The lists do not say why.',
+      sources: [
+        { label: 'Ofcom’s reply of 6 September 2019', href: 'https://www.whatdotheyknow.com/request/issued_and_available_uk_amateur' },
+        { label: 'Ofcom’s reply of 5 December 2023', href: 'https://www.whatdotheyknow.com/request/callsign_allocation_data' },
+        { label: 'Ofcom’s amateur radio guidance, 14 October 2025, sections 5.4.2 and 5.6', href: 'https://www.ofcom.org.uk/siteassets/resources/documents/manage-your-licence/amateur/amateur_radio_licence_guidance_for_licensees.pdf' },
+      ],
+    },
+    statusAvailable: {
+      term: 'Available',
+      def: 'We hold no explanation from Ofcom of this word as a status in its lists. Its guidance of October 2025 calls a call sign available if it has the right format for the licence, is not withheld, and is not assigned to anyone now or in the past five years.',
+      more: 'A callsign can be available without being listed: Ofcom said in 2019 that it keeps no full list of them, and that one which is not allocated, reserved, or forbidden, and fits its format rules, is available by default.',
+      sources: [
+        { label: 'Ofcom’s reply of 6 September 2019', href: 'https://www.whatdotheyknow.com/request/issued_and_available_uk_amateur' },
+        { label: 'Ofcom’s amateur radio guidance, 14 October 2025, section 5.4 and its note 5', href: 'https://www.ofcom.org.uk/siteassets/resources/documents/manage-your-licence/amateur/amateur_radio_licence_guidance_for_licensees.pdf' },
+      ],
+    },
+    statusForbidden: {
+      term: 'Forbidden',
+      def: 'We hold no explanation from Ofcom of this word as a status. Two of the files we hold, both from September 2016, use it, each for 5,431 callsigns. Every one of those ends in a suffix on the list of forbidden suffixes that came with one of the two files.',
+      sources: [{ label: 'The suffixes Ofcom withholds, and the files that list them', href: 'withheld-suffixes.html' }],
+    },
+    statusOther: { term: 'Other statuses', def: 'A few files use other words: Live, Surrendered, Terminated, and Quarantine. The first three are in files that list licences rather than callsigns. Quarantine is given to one callsign, in two files from September 2016. We hold no explanation of any of them from Ofcom, so we show each as the file has it.' },
     // How the record reads a date it holds (issue #965): three named readings the
     // caveats beside a dated figure lean on. Each was previously reachable only by
     // opening the project tracker, so each is defined here and linked from the
@@ -904,6 +942,7 @@ export const V1_COPY = {
   // inline popover links out to the matching anchor here. The page's heading,
   // introduction, and foot are written in the page alone.
   glossaryPage: {
+    statusLabel: 'What each status means',
     readingLabel: 'Reading the record',
     holdingsLabel: 'What the record holds',
     datesLabel: 'How the record reads a date',

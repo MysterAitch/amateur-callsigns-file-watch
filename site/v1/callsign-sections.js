@@ -30,7 +30,7 @@ import { dayInWords, formatSeriesIntroMonth } from './day-in-words.js';
 import { el } from './el.js';
 import { carryCallsign, fileRefFinder, fileRefNode, fileRefOf } from './file-ref.js';
 import { markInWords } from './file-entry.js';
-import { provenanceChip, termCue } from './glossary.js';
+import { inlineTerm, provenanceChip, termCue } from './glossary.js';
 import { fill as fillTemplate, inFigures, link } from './page-parts.js';
 import { citedPublication, publicationName } from './publication-name.js';
 
@@ -1851,6 +1851,20 @@ function goodToKnow(body) {
   return aside;
 }
 
+// Ofcom's words for a status, and the glossary entry that explains each. A word
+// not here is shown with no explanation rather than with a guess at one.
+/** @type {ReadonlyMap<string, import('./glossary.js').GlossaryKey>} */
+export const STATUS_TERMS = new Map([
+  ['Allocated', 'statusAllocated'],
+  ['Reserved', 'statusReserved'],
+  ['Available', 'statusAvailable'],
+  ['Forbidden', 'statusForbidden'],
+  ['Live', 'statusOther'],
+  ['Surrendered', 'statusOther'],
+  ['Terminated', 'statusOther'],
+  ['Quarantine', 'statusOther'],
+]);
+
 // Which register list the latest status row came from, and whether the
 // callsign is in the newest register list held (see StatusCurrency). A row
 // with a blank status is described as listed with no status recorded - never
@@ -1873,6 +1887,10 @@ function currencyNote(model) {
     // Not being in it at all is said in the box above: see answerCaveatLines.
     if (cur.inNewest) parts.push([fillTemplate(c.listedInNewest, { newest: dayInWords(cur.newest) })]);
     if (hasStatus) parts.push([c.lastHeld]);
+  }
+  for (const status of model.latest?.statuses ?? []) {
+    const term = STATUS_TERMS.get(status);
+    if (term !== undefined) parts.push([inlineTerm(term, fillTemplate(c.statusMeans, { status }))]);
   }
   if (parts.length === 0) return null;
   const note = el('p', { class: 'note status-currency' });
