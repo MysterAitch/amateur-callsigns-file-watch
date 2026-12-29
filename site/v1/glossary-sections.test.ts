@@ -155,6 +155,33 @@ describe('v1 glossary - the sources of a definition', { tags: ['ui'] }, () => {
     ]);
   });
 
+  it('GlossaryPage_TheEntriesThatStateSomethingAboutTheRegister_LinkToWhereItComesFrom', () => {
+    expect(sourcesOf('carriedOrigin')).toEqual([
+      ['Ofcom’s letter of 22 December 2017 on re-issued callsigns', 'https://webarchive.nationalarchives.gov.uk/ukgwa/20200410122042id_/https://www.ofcom.org.uk/__data/assets/pdf_file/0019/109027/foi-re-issue-amateur-radio-call-signs.pdf'],
+    ]);
+    expect(sourcesOf('pre1977')).toEqual([['The OARC wiki’s page on UK callsigns', 'https://wiki.oarc.uk/uk-callsigns']]);
+  });
+
+  it('GlossaryMassUpdate_TheEpisodesItSpeaksOf_AreThoseTheReportFinds', () => {
+    // The report is regenerated from every list held and compared byte for
+    // byte, so what it finds is current. Each episode is told by one list.
+    const report = fs.readFileSync('reports/event-time-coherency.md', 'utf8');
+    const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const row = (kind: string, list: string) => new RegExp(`\\| \`${kind}\` \\| opendata \\| \`${list}\` .*→ \\S+ \\| ([\\d,]+) \\| ([\\d,]+) \\|`).exec(report)?.slice(1);
+    const { more } = V1_COPY.glossary.massUpdateEpisode;
+
+    const episodes = [...report.matchAll(/^### Episode \d+: (\S+) → (\S+)$/gm)].map(([, from, to]) => [day(String(from)), day(String(to))]);
+    expect(episodes).toEqual([['23 July 2016', '12 August 2016'], ['11 October 2025', '30 October 2025']]);
+    expect(more).toContain('We have found two');
+    expect(more).toContain('from 23 July to 12 August 2016');
+    expect(more).toContain('from 11 to 30 October 2025');
+
+    const [created, ofCreated] = row('record-created', '2025-04-08') ?? [];
+    expect(more).toContain(`In Ofcom’s list of 8 April 2025, ${created} of the ${ofCreated} records with a creation date`);
+    const [changed, ofChanged] = row('licence-version-last-modified', '2025-11-11') ?? [];
+    expect(more).toContain(`In its list of 11 November 2025, ${changed} of the ${ofChanged} records with a date for when the licence version was last changed`);
+  });
+
   it('GlossaryPage_ADefinitionThatOnlySaysWhatAWordMeansHere_HasNoSources', () => {
     expect(sourcesOf('sighting')).toEqual([]);
   });
