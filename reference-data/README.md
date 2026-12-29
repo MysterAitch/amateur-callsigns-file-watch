@@ -642,7 +642,7 @@ provisionally at `Reference` pending it.
 - CSV, UTF-8, LF, header row, minimal quoting — matching the repository's
   derivative conventions so tooling is uniform.
 - `notes` columns carry row-specific facts only; general context lives in
-  this README and (once merged) `docs/reference/callsign-structure/`.
+  this README.
 - Consumers must treat unknown values leniently (e.g. an RSL letter absent
   from `rsl.csv` is "unknown", which is itself a reportable signal — see the
   temporary/special RSLs such as the 2022 `Q`, which are deliberately not

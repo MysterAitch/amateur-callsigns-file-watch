@@ -5,8 +5,8 @@ Parsed records per rendered regional identifier per dataset (newest
 leftmost): letter combinations (`GM`, `MW`, ...), digit-led (`2E`,
 `2W`, ...), bare `20`/`21` intermediates stored without their
 mandatory-in-use RSL, and an aggregate for RSL-less `G`/`M` cores (the
-register stores the RSL-less core by design - see
-`docs/reference/callsign-structure/`). RSL semantics:
+register nearly always leaves the RSL out - see `rsl-in-register` in
+`reference-data/flags.md`). RSL semantics:
 `reference-data/rsl.csv`.
 
 | identifier | 2026-12-24 | 2026-09-22 | 2026-06-23 | 2026-01-14 | 2025-11-11 | 2025-06-08 | 2025-06-04 | 2025-05-27 | 2025-04-08 | 2023-02-20 | 2022-05-30 |

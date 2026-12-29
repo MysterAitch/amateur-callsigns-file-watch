@@ -352,9 +352,9 @@ export function parseCallsign(callsign: string, product: string, ref: ReferenceD
     return row;
   }
 
-  // The register stores RSL-less core callsigns by design, so an explicit
-  // RSL in a register value is the notable case, not its absence (which
-  // the earlier missing-rsl flag marked on ~19.5k bare 2-format rows).
+  // The register nearly always leaves the RSL out, so an explicit RSL in a
+  // register value is the notable case, not its absence (which the earlier
+  // missing-rsl flag marked on ~19.5k bare 2-format rows).
   if (row.rsl !== '') flag('rsl-in-register');
   if (row.rsl !== '' && !ref.rslLetters.has(row.rsl)) flag('unknown-rsl');
 

@@ -169,8 +169,8 @@ export function quote(value) { return `'${String(value).replace(/'/g, "''")}'`; 
 // per-dataset browser (entry-browser.js) ---
 // Normalise ANY rendering of a callsign to its RSL-placeholder form
 // (M7TEE, MW7TEE, ME7TEE, M#7TEE -> M#7TEE; 2E0ABC, 20ABC, 2#0ABC -> 2#0ABC).
-// The register stores the RSL-less core (Ofcom: "the core call sign does not
-// include an RSL"), and the lookup's components.csv stores this same
+// The register nearly always leaves the RSL out (rsl-in-register in
+// reference-data/flags.md), and the lookup's components.csv stores this same
 // placeholder for every parsed row - so one indexed equality query on
 // placeholder_form finds the licence whichever variant is typed. Visitor/
 // reciprocal prefix Mx/ carries the RSL in position 2 (M/, MM/, MW/, ...), so
