@@ -20,16 +20,46 @@ pinArchiveToFrozenBaseline();
 // The renderers are pure functions of already-computed structs, so they need no
 // DuckDB and always run — they lock the committed report's exact formatting.
 describe('cross-dataset invariants — renderers', { tags: ['unit'] }, () => {
-  it('Render_AllSections_ShowDepletionDecompositionAndDateInvariant', () => {
+  const NO_POOLS: CrossDataset = { register: '2026-06-23', allocatedTotal: 0, gap: null, rows: [] };
+  const ONE_POOL: CrossDataset = {
+    register: '2026-06-23', allocatedTotal: 105332, gap: null,
+    rows: [{
+      entry: 'wdtk-174341--available-callsigns-list', vintage: '2013-09-06',
+      available: 26646, nowAllocated: 14966, stillAbsent: 11680,
+      nowReserved: 2662, stillAvailable: 121, absentFromRegister: 8897, absentInTheGap: 0,
+      allocatedWithDate: 14966, issuedBeforeVintage: 25,
+    }],
+  };
+
+  it('AbsentFromRegisterRender_WhenTheListLeavesOutALetter_SaysSoAndCountsTheAbsentInTheGap', () => {
     const md = renderCrossDatasetInvariants({
-      register: '2026-06-23', allocatedTotal: 105332,
-      rows: [{
-        entry: 'wdtk-174341--available-callsigns-list', vintage: '2013-09-06',
-        available: 26646, nowAllocated: 14966, stillAbsent: 11680,
-        nowReserved: 2662, stillAvailable: 121, absentFromRegister: 8897,
-        allocatedWithDate: 14966, issuedBeforeVintage: 25,
-      }],
+      ...ONE_POOL, gap: { leavesOut: { what: 'callsigns with a Z in them, except Allocated ones', letter: 'Z' }, fullList: '2025-11-11' },
+      rows: ONE_POOL.rows.map((row) => ({ ...row, absentInTheGap: 1234 })),
     });
+    expect(md).toContain('The register of `2026-06-23` is recorded as leaving out callsigns with a Z in them, except Allocated ones.');
+    expect(md).toContain('that have a Z and are in `2025-11-11`, the newest list with nothing recorded as left out');
+    expect(md).toContain('| absent from register | of those, in the gap |\n|---|---|---:|---:|---:|---:|---:|');
+    expect(md).toContain('| 11,680 | 2,662 | 121 | 8,897 | 1,234 |');
+  });
+
+  it('AbsentFromRegisterRender_WhenTheGapCannotBeCounted_SaysThereIsOneWithNoColumn', () => {
+    const uncountable = [
+      { leavesOut: { what: 'rows with no licence type' }, fullList: '2025-11-11' },
+      { leavesOut: { what: 'rows with no licence type', letter: 'Z' }, fullList: null },
+    ];
+    for (const gap of uncountable) {
+      const md = renderCrossDatasetInvariants({ ...ONE_POOL, gap });
+      expect(md).toContain('is recorded as leaving out rows with no licence type.\nSome of the absent callsigns may be missing for that reason alone.');
+      expect(md).not.toContain('in the gap');
+    }
+  });
+
+  it('AbsentFromRegisterRender_WhenNothingIsRecordedAsLeftOut_SaysNothingOfIt', () => {
+    expect(renderCrossDatasetInvariants(ONE_POOL)).not.toMatch(/leaving out|in the gap/);
+  });
+
+  it('Render_AllSections_ShowDepletionDecompositionAndDateInvariant', () => {
+    const md = renderCrossDatasetInvariants(ONE_POOL);
     expect(md).toContain('# Cross-dataset invariants');
     expect(md).toContain('## Available-pool depletion');
     // Issue #836: the share column carries a NEUTRAL header - it states only
@@ -46,7 +76,7 @@ describe('cross-dataset invariants — renderers', { tags: ['unit'] }, () => {
 
   it('OverlapRender_SyntheticMatrix_ShowsSectionHeaderAndCellPercentages', () => {
     const md = renderCrossDatasetInvariants(
-      { register: '2026-06-23', allocatedTotal: 0, rows: [] },
+      NO_POOLS,
       {
         pools: [{ entry: 'pool-a', vintage: '2013-09-06', size: 100 }],
         registers: [
@@ -63,7 +93,7 @@ describe('cross-dataset invariants — renderers', { tags: ['unit'] }, () => {
 
   it('OverlapRender_PartialColumn_IsFlaggedAndExplained', () => {
     const md = renderCrossDatasetInvariants(
-      { register: '2026-06-23', allocatedTotal: 0, rows: [] },
+      NO_POOLS,
       {
         pools: [{ entry: 'pool-a', vintage: '2013-09-06', size: 100 }],
         registers: [
@@ -80,7 +110,7 @@ describe('cross-dataset invariants — renderers', { tags: ['unit'] }, () => {
 
   it('ComplementarityRender_BlockedResidual_ExplainsInvariantAndShowsVintageGap', () => {
     const md = renderCrossDatasetInvariants(
-      { register: '2026-06-23', allocatedTotal: 0, rows: [] },
+      NO_POOLS,
       undefined,
       {
         pools: [{ entry: 'pool-a', poolVintage: '2016-01-21', nearestRegisterKey: 'reg-2016-09', nearestRegisterVintage: '2016-09', gapDays: 224 }],
@@ -97,7 +127,7 @@ describe('cross-dataset invariants — renderers', { tags: ['unit'] }, () => {
     // The opposite scenario: once a register shares a pool vintage the residual
     // must announce it is computable rather than restate the block.
     const md = renderCrossDatasetInvariants(
-      { register: '2026-06-23', allocatedTotal: 0, rows: [] },
+      NO_POOLS,
       undefined,
       {
         pools: [{ entry: 'pool-a', poolVintage: '2016-09', nearestRegisterKey: 'reg-2016-09', nearestRegisterVintage: '2016-09', gapDays: 0 }],
@@ -113,7 +143,7 @@ describe('cross-dataset invariants — renderers', { tags: ['unit'] }, () => {
     // A pool whose vintage cannot be parsed to a date yields an unknown gap
     // rather than a fabricated day count.
     const md = renderCrossDatasetInvariants(
-      { register: '2026-06-23', allocatedTotal: 0, rows: [] },
+      NO_POOLS,
       undefined,
       {
         pools: [{ entry: 'pool-x', poolVintage: '—', nearestRegisterKey: 'reg-2016-09', nearestRegisterVintage: '2016-09', gapDays: undefined }],
@@ -174,6 +204,11 @@ describe.skipIf(!duckDbAvailable())('cross-dataset invariants — real-archive f
     expect(s?.nowReserved).toBe(2662);
     expect(s?.stillAvailable).toBe(121);
     expect(s?.absentFromRegister).toBe(8897);
+    // Counted apart from the generator: June 2026 is recorded as leaving out
+    // callsigns with a Z, and 249 of the absent have one and are in the list of
+    // 11 November 2025, the newest of the frozen lists with no such record.
+    expect(d.gap).toMatchObject({ leavesOut: { letter: 'Z' }, fullList: '2025-11-11' });
+    expect(s?.absentInTheGap).toBe(249);
     // The three buckets partition the still-absent remainder, for every row.
     for (const r of d.rows) {
       expect(r.nowReserved + r.stillAvailable + r.absentFromRegister).toBe(r.stillAbsent);

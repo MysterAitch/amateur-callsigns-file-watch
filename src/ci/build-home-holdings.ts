@@ -54,6 +54,7 @@ import { parse } from 'csv-parse/sync';
 import { KIND_LETTER } from './build-publisher-pages.ts';
 import { OPEN_DATA_IMPLICIT_CLASS } from './build-class-pages.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
+import { newestWhole } from '../shared/newest-whole-register.ts';
 import type { LeavesOut } from '../shared/utils.ts';
 
 // The FOI-lane fallback kind, matching build-publisher-pages.primaryClass: a FOI
@@ -281,54 +282,17 @@ export function homeMilestones(prefixRows: readonly PrefixIntroRow[]): HoldingMi
 // ---------------------------------------------------------------------------
 // Assembly.
 
-// A register file counts as WHOLE - a reading of the full register on its date -
-// when its publisher did not declare it partial, and it holds at least this share
-// of the previous whole register's records (or the larger share below, where a
-// verified observation says it omits some). The share sits between the two
-// populations the archive
-// actually holds: partial register files (allocated-only, reserved-only,
-// issued-scope, the duration breakdown, a blank-product omission) hold at most
-// 72% of the whole register before them, while whole registers have never fallen
-// below 91% (2026-01-14, itself a known omission). Taking "the newest register"
-// as simply the newest register-kind file put a 1,074-row truncated file, a
-// reserved-only list, and others in that place at 10 of the 39 points since the
-// first register was held, so a callsign page read nearly every status as
-// out of date the day such a file arrived.
-//
-// What it cannot tell: a whole register that genuinely shrinks by a fifth or
-// more is skipped until a later one is as large; a partial file holding four
-// fifths or more of the register, with no declaration or coverage note, is
-// taken as whole; and a month-only vintage cannot be ordered against a dated
-// one in the same month (the string order puts the month first).
-export const WHOLE_REGISTER_SHARE = 0.8;
-
-// The share for a file observed to omit records. What matters here is how much is
-// gone, not that something is: a list short of 3% still gives the newest status of
-// nearly every callsign, and passing it over would date them all by an older one.
-// The four such lists: 2025-06-04 held 72% of the whole register before it and
-// 2026-01-14 held 91.6%; 2026-06-23 held 99% and 2026-12-24 97.7%.
-const SHARE_WHERE_RECORDS_ARE_OMITTED = 0.95;
-
-const omitsRecords = (d: ManifestDataset): boolean => (d.coverageNote ?? '') !== '';
-
 function isRegisterCandidate(d: ManifestDataset): d is ManifestDataset & { vintage: string } {
   return typeof d.vintage === 'string' && d.vintage !== '' && primaryKind(d) === 'register-snapshot'
     && d.intendedComplete !== false;
 }
 
-// The newest whole register file, or null when no register snapshot is held.
-// Files are walked by date, the larger first within one date, each compared to
-// the whole register before it; the first register held is taken as whole, unless
-// it is observed to omit records, as there is nothing to measure the loss by.
+// The newest whole register file held in either lane, or null when none can be
+// named. The rule is newestWhole's, in src/shared/newest-whole-register.ts.
 export function newestWholeRegister(datasets: readonly ManifestDataset[]): ManifestDataset | null {
-  const candidates = datasets.filter(isRegisterCandidate)
-    .sort((a, b) => (a.vintage < b.vintage ? -1 : a.vintage > b.vintage ? 1 : recordsInFile(b) - recordsInFile(a)));
-  let whole: ManifestDataset | null = null;
-  for (const d of candidates) {
-    const share = omitsRecords(d) ? SHARE_WHERE_RECORDS_ARE_OMITTED : WHOLE_REGISTER_SHARE;
-    if (whole === null ? !omitsRecords(d) : recordsInFile(d) >= share * recordsInFile(whole)) whole = d;
-  }
-  return whole;
+  return newestWhole(datasets.filter(isRegisterCandidate).map((dataset) => ({
+    date: dataset.vintage, records: recordsInFile(dataset), omitsRecords: (dataset.coverageNote ?? '') !== '', dataset,
+  })))?.dataset ?? null;
 }
 
 // The newest whole register, with every record its file holds. On 2026-09-22
