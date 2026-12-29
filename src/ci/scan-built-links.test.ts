@@ -67,7 +67,8 @@ describe('scan of the assembled site for links that lead nowhere', { tags: ['uni
     ['a link to send mail', { 'index.html': link('mailto:someone@site.test') }],
     ['text in a script that looks like a link', { 'index.html': page('<script>const a = \'<a href="gone.html">\';</script>') }],
   ])('BuiltSite_WithALinkTo_%s_IsNotReported', (_what, files: Record<string, string>) => {
-    expect(deadIn(files)).toEqual([]);
+    // Beside a page with one good link, since a site with none is refused.
+    expect(deadIn({ ...files, 'beside.html': link('beside.html') })).toEqual([]);
   });
 
   it.each([
@@ -90,6 +91,12 @@ describe('scan of the assembled site for links that lead nowhere', { tags: ['uni
 
   it('BuiltSite_WithNoPages_IsRefusedAndNotCalledClean', () => {
     expect(() => scanBuiltLinks(site({ 'data.csv': 'x' }), SITE_URL)).toThrow(/no pages/);
+  });
+
+  // Every page of the site has a header with links in it, so finding none means
+  // that they were not read.
+  it('BuiltSite_WithPagesButNoLinkWithinTheSite_IsRefusedAndNotCalledClean', () => {
+    expect(() => scanBuiltLinks(site({ 'index.html': link('https://www.ofcom.org.uk/') }), SITE_URL)).toThrow(/no links/);
   });
 
   describe('run as the build runs it', () => {

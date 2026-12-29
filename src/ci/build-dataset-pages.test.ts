@@ -1209,6 +1209,7 @@ describe('Internal link integrity across the built site (issue #561)', { tags: [
           // frozen baseline only. A link to the dataset page of a HELD later
           // publication is therefore unresolvable HERE by construction, not
           // dead on the deployed site, where the projection supplies the page.
+          // Those links are checked on the finished site (scan-built-links.ts).
           // A link to a publication that is not held at all is still a fault.
           const dataset = /^datasets\/open-data\/(\d{4}-\d{2}-\d{2}(?:--[0-9a-f]+)?)\//.exec(target);
           if (dataset !== null

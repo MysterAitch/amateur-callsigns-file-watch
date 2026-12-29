@@ -105,6 +105,8 @@ export function scanBuiltLinks(siteDir: string, siteUrl: string): BuiltLinkScan 
     }
   }
 
+  if (linksChecked === 0) throw new Error(`scan-built-links: no links within ${siteUrl} found on ${pages.length} pages - refusing to report them as checked`);
+
   for (const [href, from] of linkedFrom) {
     const to = new URL(href);
     if (!to.pathname.startsWith(root.pathname)) {
