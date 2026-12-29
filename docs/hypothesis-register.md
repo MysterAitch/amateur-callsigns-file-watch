@@ -1090,6 +1090,11 @@ original start date, each by exactly one day: `M7WNW`, `M7HGH`, `M0OLV`,
 December, so summer time does not explain them all. Five callsigns have an
 issued date earlier than the created date in the list of 2024.
 
+One row in September has an issued date, 24 August 2026, and neither of the
+other two dates: `M0TXB`, allocated. In June it had both, changed on 11 October
+2025 and started on 21 August 2019. In December it is not listed at all. No other
+row in the two lists has an issued date with either of the others missing.
+
 **What follows for the pages.** A date nobody has explained is shown as Ofcom's
 column gives it, and is used for no conclusion. How it is carried is in the
 addendum of 28 December 2026 to
@@ -1109,3 +1114,5 @@ raw files are the ones to read. Tracked on
 
 - 2026-12-28 — `undeterminable`. Recorded for the first time as an entry of its
   own; the reading was in H8 without these figures.
+- 2026-12-29 — unchanged. Added the one row that has an issued date and neither
+  of the other two.
