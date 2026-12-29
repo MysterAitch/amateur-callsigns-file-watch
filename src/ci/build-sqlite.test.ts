@@ -153,6 +153,42 @@ describe('Per-dataset download database', { tags: ['unit'] }, () => {
     expect(callsignsFrom({ 'raw.csv': Buffer.from(`\uFEFF${register}`, 'utf8') }, 'raw')).toEqual([`G0TQK${NBSP}`, 'M7TEE']);
   });
 
+  // The tables a file gives, as SQLite holds them, and the first row of `raw`.
+  function builtFrom(header: string, row: string): { tables: Record<string, unknown>[]; first: Record<string, unknown> | undefined } {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dataset-tables-test-'));
+    const db = new DatabaseSync(':memory:');
+    try {
+      fs.writeFileSync(path.join(dir, 'raw.csv'), `${header}\r\n${row}\r\n`);
+      fillDatasetTables(db, ['raw.csv'], file => path.join(dir, file));
+      return {
+        tables: db.prepare('SELECT type, name, sql FROM sqlite_master').all().map(found => ({ ...found })),
+        first: { ...db.prepare('SELECT * FROM raw').get() },
+      };
+    } finally {
+      db.close();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it('DatasetDatabase_WhenAColumnNameHoldsADoubleQuote_KeepsTheNameAndItsValue', () => {
+    const { tables, first } = builtFrom('"The ""Value""",Status', 'G0TQK,Reserved');
+    expect(first).toEqual({ 'The "Value"': 'G0TQK', Status: 'Reserved' });
+    expect(tables).toHaveLength(1);
+  });
+
+  it('DatasetDatabase_WhenAColumnNameReadsAsTheEndOfAStatementAndAnother_CreatesOnlyTheOneTable', () => {
+    const name = 'a" TEXT); CREATE TABLE smuggled (b TEXT); --';
+    const { tables, first } = builtFrom(`"${name.replaceAll('"', '""')}"`, 'G0TQK');
+    expect(tables.map(table => table.name)).toEqual(['raw']);
+    expect(first).toEqual({ [name]: 'G0TQK' });
+  });
+
+  it('DatasetDatabase_WhenTheColumnNamesAreOrdinary_IsDefinedAsItAlwaysWas', () => {
+    expect(builtFrom('Value,Call Sign MMSI: Last Modified Date', 'G0TQK,01/02/2020').tables).toEqual([
+      { type: 'table', name: 'raw', sql: 'CREATE TABLE "raw" ("Value" TEXT, "Call Sign MMSI: Last Modified Date" TEXT)' },
+    ]);
+  });
+
   it('DatasetDatabase_WhenAFileHoldsAnUnreviewedByte_RefusesToBuildAndNamesTheFile', () => {
     const damaged = Buffer.concat([Buffer.from('Value,Status\r\nG0TQK', 'latin1'), Buffer.from([0x92]), Buffer.from(',Reserved\r\n', 'latin1')]);
     expect(() => callsignsFrom({ 'raw.csv': damaged }, 'raw')).toThrow(/raw\.csv.*0x92 at line 2/);

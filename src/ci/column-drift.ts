@@ -49,6 +49,7 @@ import { listArchiveKeys } from '../shared/archive.ts';
 import { derivedEntryFile, derivedEntryFileExists } from '../shared/derived-entries.ts';
 import { CANONICAL_COLUMNS } from '../sources/ofcom-amateur/normalise.ts';
 import { time, perfReport } from '../shared/perf.ts';
+import { sqlIdentifier } from '../shared/sql-identifier.ts';
 import { explained } from './explainer-links.ts';
 
 // --- Tunable parameters (issue #862: named, tunable thresholds) -------------
@@ -200,10 +201,6 @@ function sqlPath(file: string): string {
   return path.resolve(process.cwd(), file).replace(/\\/g, '/').replace(/'/g, "''");
 }
 
-function sqlIdent(name: string): string {
-  return `"${name.replace(/"/g, '""')}"`;
-}
-
 // The fold SQL for ONE vintage: read the normalised.csv once into a temp
 // table, melt the canonical columns into (col, value) rows, and aggregate each
 // column's fingerprint — the counts, the length distribution, the char-class
@@ -212,7 +209,7 @@ function sqlIdent(name: string): string {
 // byte-deterministic.
 function vintageFingerprintSql(file: string, depth: number): string {
   const melt = CANONICAL_COLUMNS
-    .map(col => `SELECT '${col}' AS col, ${sqlIdent(col)} AS v FROM src`)
+    .map(col => `SELECT '${col}' AS col, ${sqlIdentifier(col)} AS v FROM src`)
     .join('\n  UNION ALL ');
   const classCols = CHAR_CLASSES
     .map(cls => `count(*) FILTER (WHERE tv <> '' AND regexp_matches(v, '${CHAR_CLASS_REGEX[cls]}')) AS cls_${cls}`)

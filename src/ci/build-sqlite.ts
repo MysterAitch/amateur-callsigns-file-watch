@@ -39,6 +39,7 @@ import { time, timeAsync, perfReport } from '../shared/perf.ts';
 import { gzipFileToFile, gzipBufferToFile, gzipManyFilesToFiles, type GzipJob } from '../shared/gzip.ts';
 import { parseCsvCached } from '../shared/parse-cache.ts';
 import { readSourceText } from '../shared/source-text.ts';
+import { sqlIdentifier } from '../shared/sql-identifier.ts';
 import { applyBuildPragmas } from '../shared/sqlite-build.ts';
 import { cleanedCallsign, parseCallsign, loadReferenceData, normaliseLicenceCategory, componentsFlagsForRows, type ComponentRow } from '../sources/ofcom-amateur/components.ts';
 import { parseJsonObject, isPlainObject } from '../shared/json-shape.ts';
@@ -204,11 +205,11 @@ export function fillDatasetTables(db: DatabaseSync, csvNames: string[], csvPath:
     const records = time('parse:per-dataset-csv', () => parse(readSourceText(csvPath(file)), { columns: true, skip_empty_lines: true, bom: true }) as Record<string, string>[]);
     if (records.length === 0) continue;
     const columns = Object.keys(records[0]);
-    const tableName = file.replace(/\.csv$/, '').replace(/[^a-zA-Z0-9]+/g, '_');
-    db.exec(`CREATE TABLE "${tableName}" (${columns.map(c => `"${c}" TEXT`).join(', ')})`);
+    const table = sqlIdentifier(file.replace(/\.csv$/, '').replace(/[^a-zA-Z0-9]+/g, '_'));
+    db.exec(`CREATE TABLE ${table} (${columns.map(c => `${sqlIdentifier(c)} TEXT`).join(', ')})`);
     time('sqlite:per-dataset-insert', () => {
       db.exec('BEGIN');
-      insertBatched(db, `"${tableName}"`, columns.length, records, record => columns.map(c => record[c] ?? ''));
+      insertBatched(db, table, columns.length, records, record => columns.map(c => record[c] ?? ''));
       db.exec('COMMIT');
     }, records.length);
     tables += 1;
@@ -419,7 +420,7 @@ export async function buildPublishedTiers(dataDir: string, options: { compress?:
   }
 
   const historyColumnList = [...historyColumns];
-  combined.exec(`CREATE TABLE register_history (${historyColumnList.map(c => `"${c}" TEXT`).join(', ')})`);
+  combined.exec(`CREATE TABLE register_history (${historyColumnList.map(c => `${sqlIdentifier(c)} TEXT`).join(', ')})`);
   let historyRows = 0;
   time('sqlite:register-history-insert', () => {
     combined.exec('BEGIN');
