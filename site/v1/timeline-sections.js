@@ -679,6 +679,13 @@ export function buildScrubber(slot, data) {
   input.value = String(opening);
   input.setAttribute('aria-label', copy.scrubberLabel);
   wrap.appendChild(input);
+  // On a phone the slider gives each year about two pixels, too few to stop on
+  // the one next door.
+  const steps = el('div', { class: 'tl-steps' });
+  const previous = el('button', { type: 'button' }, copy.scrubberPrevious);
+  const next = el('button', { type: 'button' }, copy.scrubberNext);
+  steps.append(previous, next);
+  wrap.appendChild(steps);
   readout.parentElement?.insertBefore(wrap, readout);
 
   /** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -730,7 +737,7 @@ export function buildScrubber(slot, data) {
   const moveTo = (idx) => {
     input.value = String(Math.min(Math.max(idx, 0), data.buckets.length - 1));
     show();
-    markRow();
+    markPlace();
   };
   // The slider always shows a year, so a row here is the current one and not
   // a choice that can be let go.
@@ -738,10 +745,23 @@ export function buildScrubber(slot, data) {
     const idx = data.buckets.findIndex((b) => b.year === year);
     if (idx !== -1) moveTo(idx);
   }, 'aria-current');
-  function markRow() {
-    rows.mark(data.buckets[Number(input.value) | 0]?.year ?? null);
+  // The year's row in the table, and whether there is a year either side of it.
+  // An end button is marked off, not disabled: disabling the button in use
+  // loses a keyboard reader's place on the page.
+  function markPlace() {
+    const at = Number(input.value) | 0;
+    rows.mark(data.buckets[at]?.year ?? null);
+    previous.setAttribute('aria-disabled', String(at <= 0));
+    next.setAttribute('aria-disabled', String(at >= data.buckets.length - 1));
   }
-  input.addEventListener('input', () => { show(); markRow(); });
+  /** @param {number} by */
+  const stepBy = (by) => {
+    const to = (Number(input.value) | 0) + by;
+    if (data.buckets[to] !== undefined) moveTo(to);
+  };
+  previous.addEventListener('click', () => stepBy(-1));
+  next.addEventListener('click', () => stepBy(1));
+  input.addEventListener('input', () => { show(); markPlace(); });
   readout.classList.add('tl-live');
   readout.addEventListener('click', (event) => {
     const bars = event.target instanceof Element ? event.target.closest('.tl-trend-bars') : null;
@@ -759,7 +779,7 @@ export function buildScrubber(slot, data) {
     if (requested !== -1) render(openingBucket);
     else input.setAttribute('aria-valuetext', fill(copy.readoutAsAt, { year: openingBucket.year }));
   }
-  markRow();
+  markPlace();
   return { input, readout };
 }
 
