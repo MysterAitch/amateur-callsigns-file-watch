@@ -29,7 +29,7 @@ registerComponent(onThisDay.COMPONENT, onThisDay);
 async function ensureCalendar(root) {
   if (root.querySelector('[data-component]') !== null) return;
   try {
-    const res = await fetch(new URL('on-this-day.json', document.baseURI).toString());
+    const res = await fetch(new URL('on-this-day.json', document.baseURI).toString(), { cache: 'no-cache' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const parsed = /** @type {unknown} */ (JSON.parse(await res.text()));
     const data = onThisDay.parseOnThisDay(parsed);

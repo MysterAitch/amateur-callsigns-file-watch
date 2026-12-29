@@ -16,7 +16,7 @@ const DATA_BASE = `${SHARED_MODULE_BASE}callsign/data/`;
 
 /** @param {string} rel @returns {Promise<unknown>} */
 async function fetchDataJson(rel) {
-  const res = await fetch(new URL(`${DATA_BASE}${rel}`, document.baseURI).toString());
+  const res = await fetch(new URL(`${DATA_BASE}${rel}`, document.baseURI).toString(), { cache: 'no-cache' });
   if (!res.ok) throw new Error(`could not fetch ${rel} (HTTP ${res.status})`);
   const json = /** @type {unknown} */ (await res.json());
   return json;
