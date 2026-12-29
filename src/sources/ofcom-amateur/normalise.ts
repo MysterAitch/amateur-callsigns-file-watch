@@ -105,9 +105,8 @@ const VARIANTS: Record<string, Record<string, CanonicalColumn | null>> = {
   },
   // The live export from 22 September 2026: the v2026-licence-version columns
   // with a licence issued date inserted between the two existing dates.
-  // The issued date is genuine per-row data, null-mapped because the canonical
-  // schema has no column for it (see IGNORED_COLUMN_VERIFICATION).
-  // TODO(#1089): project the issued date.
+  // The issued date is null-mapped because the canonical schema has no column
+  // for it. It is carried as a dated event (see IGNORED_COLUMN_VERIFICATION).
   'v2026-licence-issued-date': {
     'Callsign': 'callsign',
     'Product__c': 'product',
@@ -175,8 +174,11 @@ export function openDataDateFormat(variant?: string): 'DD/MM/YYYY' | 'YYYY-MM-DD
 const IGNORED_COLUMN_VERIFICATION: Record<string, Record<string, IgnoredColumnVerification>> = {
   'v2026-licence-issued-date': {
     'Licence_Version.Licence_Issued_Date__c': {
-      kind: 'content-bearing',
-      note: 'a genuine licence issued date (day-first), populated on 105,321 of 163,342 rows of the 22 September 2026 export - every Allocated row plus six Reserved ones; not projected because the canonical schema has no issued-date column, and adding one changes the normalised output of every earlier entry; carried verbatim in the raw-keyed claim ledger; projection is owed and tracked on issue #1089',
+      kind: 'event-date',
+      // NOT licence_issued_date: that output is the 2019 disclosures' date,
+      // which agrees with the original start and not with this one.
+      output: 'licence_version_issued_date',
+      note: 'an issued date for the licence version (day-first), populated on 105,321 of 163,342 rows of the 22 September 2026 export - every Allocated row plus six Reserved ones; Ofcom has not said what it is (H15); it has no canonical column, because adding one changes the normalised output of every earlier entry (ADR 0021)',
     },
   },
   'v2026-licence-version-padded': {
@@ -268,6 +270,21 @@ export const DATE_COLUMN_CANONICAL_BY_RAW_HEADER: ReadonlyMap<string, CanonicalC
     Object.entries(mapping).filter((entry): entry is [string, CanonicalColumn] =>
       entry[1] !== null && DATE_COLUMNS.has(entry[1]))),
 );
+
+// The raw date headers with no canonical column, each with the output name its
+// declaration above carries it under (issue #1089).
+const UNPROJECTED_DATE_OUTPUTS: ReadonlyMap<string, string> = new Map(
+  Object.values(IGNORED_COLUMN_VERIFICATION).flatMap(columns =>
+    Object.entries(columns).flatMap(([header, spec]): [string, string][] => (spec.kind === 'event-date' ? [[header, spec.output]] : []))),
+);
+
+// Every raw open-data header that holds dates, with the output name that
+// decides its event kind: the canonical column where there is one, and the
+// declared output where there is not.
+export const DATE_OUTPUT_BY_RAW_HEADER: ReadonlyMap<string, string> = new Map<string, string>([
+  ...DATE_COLUMN_CANONICAL_BY_RAW_HEADER,
+  ...UNPROJECTED_DATE_OUTPUTS,
+]);
 
 // Find the callsign column by NAME regardless of position (issue #4): an
 // upstream column reorder must not silently change what sorted derivatives
@@ -442,6 +459,7 @@ export function interpretOpenDataColumns(
     if (options.categoryColumn !== undefined && header === options.categoryColumn) return { type: 'enumerated-category' };
     const canonical = mapping[header];
     if (canonical !== undefined && canonical !== null && DATE_COLUMNS.has(canonical)) return { type: 'date', format: dateFormat };
+    if (canonical === null && UNPROJECTED_DATE_OUTPUTS.has(header)) return { type: 'date', format: dateFormat };
     return { type: 'string' };
   });
 }
@@ -509,9 +527,6 @@ function implausibleDate(parsed: ParsedUkDateTime, referenceDateIso: string): st
   return undefined;
 }
 
-// Raw columns that hold dates and have no canonical column to say so.
-const UNPROJECTED_DATE_HEADERS: ReadonlySet<string> = new Set(['Licence_Version.Licence_Issued_Date__c']);
-
 export interface OpenDataDateProblem {
   column: string;
   // An unreadable cell stops the build; an implausible one is read and shown.
@@ -530,7 +545,7 @@ export function openDataDateProblems(records: readonly Record<string, string>[],
   const callsignColumn = rawColumnForCanonical(mapping, 'callsign');
   const found = new Map<string, OpenDataDateProblem>();
   const columns = Object.entries(mapping)
-    .filter(([header, canonical]) => (canonical === null ? UNPROJECTED_DATE_HEADERS.has(header) : DATE_COLUMNS.has(canonical)))
+    .filter(([header, canonical]) => (canonical === null ? UNPROJECTED_DATE_OUTPUTS.has(header) : DATE_COLUMNS.has(canonical)))
     .map(([header]) => header);
   records.forEach((record, index) => {
     for (const column of columns) {

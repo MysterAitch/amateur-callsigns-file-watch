@@ -12,7 +12,7 @@ import { listArchiveKeys, parseSourceFileName } from '../../shared/archive.ts';
 import { type ArchiveMeta } from '../../shared/utils.ts';
 import { DIRS } from '../../shared/constants.ts';
 import { OFCOM_AMATEUR_SOURCE_KEY } from '../../sources/ofcom-amateur/constants.ts';
-import { parseRawRegister, rawColumnForCanonical, interpretOpenDataColumns } from '../../sources/ofcom-amateur/normalise.ts';
+import { parseRawRegister, rawColumnForCanonical, interpretOpenDataColumns, DATE_OUTPUT_BY_RAW_HEADER } from '../../sources/ofcom-amateur/normalise.ts';
 import type { LedgerCollector, ResolvedLedgerSource } from './types.ts';
 import { jsonlStem } from './util.ts';
 import { parseJsonObject } from '../../shared/json-shape.ts';
@@ -76,17 +76,18 @@ export function loadOpenDataRegisterSource(archiveDir: string, key: string, meta
   const columnInterpretations = interpretOpenDataColumns(parsed.headers, parsed.mapping, { subjectColumn: callsignColumn, categoryColumn: productColumn, variant: parsed.variant });
   // The authored event-date bindings (issue #725 S1): every header whose
   // attested interpretation is a dated format, classified to its authored event
-  // kind by the CANONICAL column name the variant's raw->canonical mapping
-  // assigns it — the same authored binding the interpretation itself was lifted
-  // from, so a binding exists exactly where a dated format is attested. A
-  // variant with no date columns (v2022-minimal, the reduced snapshots) lifts
-  // none; an unclassified canonical fails loud in eventKindForDateOutput.
+  // kind by its output name: the canonical column the variant maps it to, or the
+  // declared output of a date with no canonical column. It is the same authored
+  // binding the interpretation itself was lifted from, so a binding exists
+  // exactly where a dated format is attested. A variant with no date columns
+  // (v2022-minimal, the reduced snapshots) lifts none; an unclassified output
+  // fails loud in eventKindForDateOutput.
   const eventDateColumns: EventDateColumnBinding[] = [];
   parsed.headers.forEach((header, index) => {
     if (columnInterpretations[index].type !== 'date') return;
-    const canonical = parsed.mapping[header];
-    if (canonical === undefined || canonical === null) return;
-    const kind = eventKindForDateOutput(canonical);
+    const output = DATE_OUTPUT_BY_RAW_HEADER.get(header);
+    if (output === undefined) throw new Error(`archive/${key}: column "${header}" is attested as a date but has no output name to classify it by`);
+    const kind = eventKindForDateOutput(output);
     if (kind === null) return;
     eventDateColumns.push({ source: header, kind });
   });

@@ -1,0 +1,54 @@
+/**
+ * What a page asked of the split database files, for the log of a failed check.
+ *
+ * A read that never gets an answer and a slow query look the same from the page:
+ * both are a result region that stays empty. The post-deploy check failed on 13
+ * of 59 runs without recording which it was (issue #1233, December 2026).
+ */
+
+const DATABASE_FILE = /\/([^/?]+\.sqlite(?:\.[a-z]+)?\.\d+)(?:\?|$)/;
+const WAITING_LISTED = 5;
+
+interface Read { name: string; startedAt: number }
+interface EndedRead { name: string; tookMs: number; outcome: string }
+
+const seconds = (ms: number): string => `${(ms / 1_000).toFixed(1)} s`;
+
+export class DatabaseReads {
+  private readonly waiting = new Map<object, Read>();
+  private readonly done: EndedRead[] = [];
+  private lastEndedAt = 0;
+
+  // `key` identifies one request from its start to its end.
+  started(key: object, url: string, range: string | undefined, now: number): void {
+    const file = DATABASE_FILE.exec(url)?.[1];
+    if (file === undefined) return;
+    this.waiting.set(key, { name: `${file} ${range ?? 'whole file'}`, startedAt: now });
+  }
+
+  ended(key: object, outcome: string, now: number): void {
+    const read = this.waiting.get(key);
+    if (read === undefined) return;
+    this.waiting.delete(key);
+    this.done.push({ name: read.name, tookMs: now - read.startedAt, outcome });
+    this.lastEndedAt = now;
+  }
+
+  report(now: number): string[] {
+    if (this.waiting.size === 0 && this.done.length === 0) return ['the page asked for no database file'];
+    const answered = this.done.filter(read => read.outcome === 'answered');
+    const lines = [`${answered.length} database read${answered.length === 1 ? '' : 's'} answered`];
+    if (answered.length > 0) {
+      const slowest = answered.reduce((a, b) => (b.tookMs > a.tookMs ? b : a));
+      lines[0] += `, the slowest in ${seconds(slowest.tookMs)} (${slowest.name})`;
+    }
+    for (const read of this.done) {
+      if (read.outcome !== 'answered') lines.push(`failed after ${seconds(read.tookMs)}: ${read.name} (${read.outcome})`);
+    }
+    const waiting = [...this.waiting.values()].sort((a, b) => a.startedAt - b.startedAt);
+    if (waiting.length === 0) lines.push(`none was waiting for an answer; the last one ended ${seconds(now - this.lastEndedAt)} before`);
+    for (const read of waiting.slice(0, WAITING_LISTED)) lines.push(`no answer after ${seconds(now - read.startedAt)}: ${read.name}`);
+    if (waiting.length > WAITING_LISTED) lines.push(`and ${waiting.length - WAITING_LISTED} more waiting for an answer`);
+    return lines;
+  }
+}

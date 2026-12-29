@@ -1005,11 +1005,12 @@ jobs:
           # the cache re-saves is unchanged. -a preserves the datasets/ subtree
           # and the chunks.
           cp -al .dbstage/. _site/v0/data/
-          # Version stamp: the app appends ?v=<sha> to the database URL so each
-          # deploy is a distinct CDN cache object - two deploys inside the Pages
-          # max-age window otherwise mix range chunks from different database
-          # versions (observed live: "database disk image is malformed"). Written
-          # fresh each deploy, so it is deliberately NOT part of the cached .dbstage.
+          # Version stamp: the app puts it in the database URL, because two deploys
+          # inside the Pages max-age window can otherwise mix range chunks from
+          # different database versions (observed live: "database disk image is
+          # malformed"). It separates them in the browser's cache only, not at the
+          # CDN: see ledgerVersion in site/ledger-query.js. Written fresh each
+          # deploy, so it is deliberately NOT part of the cached .dbstage.
           printf '%s' "$GITHUB_SHA" > _site/v0/data/version.txt
           # Deploy provenance for page footers: the commit's own timestamp and this
           # build's time (the run id/number/url come from the standard GITHUB_* env

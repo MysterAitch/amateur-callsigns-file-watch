@@ -355,12 +355,21 @@ export const V1_COPY = {
         'licence-version-original-start': 'Original start date (licence version)',
         'licence-cancelled': 'Licence cancelled',
         'reserved-until': 'Reserved until',
+        // Named as what the list calls it: Ofcom has not said what it is.
+        'licence-version-issued': 'Issued date for the licence version, as Ofcom’s list gives it',
       },
       startCaveat: 'A start date is the earliest one that survives in the file that gives it. It may not be the original.',
       pre1977: 'A start date before 1977 may be wrong. The register’s start dates from before 1977 are reported to be unreliable; we have not confirmed that with Ofcom. The date is shown as the files give it.',
       beforeSeries: 'A start date here is before this callsign’s series: our table of prefixes has {series} opening in {month}. It may be carried over from an earlier callsign. The Ofcom files do not name one.',
       keptShowOne: 'Show the {count} record-keeping date – when Ofcom’s system created or changed the record, not licensing events',
       keptShowMany: 'Show the {count} record-keeping dates – when Ofcom’s system created or changed the record, not licensing events',
+      // Not "more dates": one of them can be a day already on the line.
+      keptAndIssuedShowOne: 'Also show when Ofcom’s system created or changed the record, and the issued date its lists have given since September 2026 ({count} date)',
+      keptAndIssuedShowMany: 'Also show when Ofcom’s system created or changed the record, and the issued date its lists have given since September 2026 ({count} dates)',
+      issuedShowOne: 'Also show the issued date Ofcom’s lists have given since September 2026 ({count} date)',
+      issuedShowMany: 'Also show the issued date Ofcom’s lists have given since September 2026 ({count} dates)',
+      issuedNote: 'Ofcom has not said what the issued date for the licence version is. Most are in 2024, including for callsigns with much older start dates, so do not read it as the day the callsign was issued.',
+      noneLicensing: 'The Ofcom files give no licence start, cancellation, or reservation date for this callsign.',
     },
     // The answer for a contest callsign the published table lists. It leads,
     // where a miss would say no record is held: that is true of the files

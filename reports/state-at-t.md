@@ -75,6 +75,7 @@ publisher’s system.
 | `licence-created` | system-presence | system presence of the licence RECORD (Salesforce-era stamp), never the grant |
 | `licence-last-modified` | system-presence | system presence of the register record, never a licensing event |
 | `licence-original-start` | licence-start | licence-start evidence; earliest SURVIVING start only, pre-1977 unreliability (the **earliest-surviving** and **pre-1977** caveats above) |
+| `licence-version-issued` | stated-only | shown as the file gives it; the publisher has not said what it means, so no finding rests on it |
 
 ## Coverage honesty
 
@@ -102,6 +103,7 @@ weak, caveated absence.
 | `licence-issued` | licence-start | 2 | 103,901 | 207,806 | 1903-05-03 → 2019-08-10 | 2019-08-12, 2019-09-12 |
 | `licence-last-modified` | system-presence | 1 | 105,518 | 105,518 | 2020-10-15 → 2025-09-11 | 2025-09-11 |
 | `licence-original-start` | licence-start | 2 | 105,849 | 209,236 | 1903-05-03 → 2025-09-11 | 2024-10, 2025-09-11 |
+| `licence-version-issued` | stated-only | 2 | 106,445 | 211,209 | 2015-04-07 → 2026-12-16 | 2026-09-22, 2026-12-24 |
 | `licence-version-last-modified` | system-presence | 5 | 109,987 | 518,411 | 2017-01-27 → 2026-12-16 | 2025-11-11, 2026-01-14, 2026-06-23, 2026-09-22, 2026-12-24 |
 | `licence-version-original-start` | licence-start | 7 | 114,302 | 711,441 | 1903-05-03 → 2026-12-16 | 2021-01-29, 2021-04-21, 2025-11-11, 2026-01-14, 2026-06-23, 2026-09-22, 2026-12-24 |
 | `record-created` | system-presence | 7 | 161,756 | 639,970 | 2016-07-23 → 2025-06-03 | 2020-10-23, 2024-09, 2025-03-13, 2025-04-08, 2025-05-27, 2025-06-04, 2025-06-08 |
@@ -231,6 +233,7 @@ Evidence:
 | `licence-last-modified` | system-presence | 2024-03-15 | after-t | `ofcom-2025-09-11--callsigns--all-callsigns` (2025-09-11) | — |
 | `record-last-modified` | system-presence | 2024-03-15 | after-t | `ofcom-2024-07--call-signs--all-callsigns` (2024-07); `wdtk-1141667--issued-callsigns` (2024-07-22); `ofcom-2024-10-21--callsigns--all-callsigns` (2024-10-21); `ofcom-2025-03-13--callsigns--all-callsigns` (2025-03-13); `2025-04-08` (2025-04-08); `2025-06-04` (2025-06-04) | — |
 | `licence-version-last-modified` | system-presence | 2025-10-11 | after-t | `2025-11-11` (2025-11-11); `2026-01-14` (2026-01-14) | 2025-10-11 → 2025-10-30 |
+| `licence-version-issued` | stated-only | 2026-02-23 | after-t | `2026-09-22` (2026-09-22); `2026-12-24` (2026-12-24) | — |
 | `licence-version-original-start` | licence-start | 2026-02-23 | after-t | `2026-06-23` (2026-06-23); `2026-09-22` (2026-09-22); `2026-12-24` (2026-12-24) | — |
 | `licence-version-last-modified` | system-presence | 2026-04-17 | after-t | `2026-06-23` (2026-06-23) | — |
 | `licence-version-last-modified` | system-presence | 2026-08-02 | after-t | `2026-09-22` (2026-09-22); `2026-12-24` (2026-12-24) | — |

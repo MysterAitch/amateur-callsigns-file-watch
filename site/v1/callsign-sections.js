@@ -79,9 +79,10 @@ const link = (href, label, cls = null) => {
  */
 
 /**
- * @typedef {object} DialBookkeeping
+ * @typedef {object} DialBookkeeping  a date that is not a licensing event: a record-keeping one, or the issued date of a licence version
  * @property {string} day     event-time day (YYYY-MM-DD)
  * @property {string} label
+ * @property {string} [kindId]
  * @property {AssertedBy[]} assertedBy
  */
 
@@ -1011,7 +1012,7 @@ export function buildCallsignModel(deps) {
   if (eventRecord != null && eventMeta != null) {
     const strip = deps.stripModel(eventRecord, eventMeta);
     events = strip.licensing.map((line) => ({ day: line.day, label: line.kindLabel, kindId: line.kindId, state: false, assertedBy: mapAssertedBy(line.assertedBy) }));
-    bookkeeping = strip.bookkeeping.map((line) => ({ day: line.day, label: line.kindLabel, assertedBy: mapAssertedBy(line.assertedBy) }));
+    bookkeeping = [...strip.bookkeeping, ...strip.stated].map((line) => ({ day: line.day, label: line.kindLabel, kindId: line.kindId, assertedBy: mapAssertedBy(line.assertedBy) }));
     findings = strip.findings.map((f) => ({ statement: f.statement, caveats: f.caveats.map((c) => c.label) }));
     disagreements = strip.disagreements.map((d) => ({
       kindLabel: d.kindLabel,
@@ -1021,7 +1022,7 @@ export function buildCallsignModel(deps) {
       camps: d.camps.map((c) => ({ day: c.day, datasets: c.datasets.map((ds) => ({ title: friendlyTitle(ds), href: ds.href, vintage: ds.vintage, ref: refOfEventFile(ds) })) })),
     }));
     hasEvents = events.length > 0;
-    hasBookkeeping = bookkeeping.length > 0;
+    hasBookkeeping = strip.bookkeeping.length > 0;
   }
 
   // Twin-row conflict (issue #633): classified, never adjudicated. Injected so
@@ -2579,6 +2580,9 @@ function datesLine(entries, covered = []) {
   return line;
 }
 
+// The issued date Ofcom's lists have given since September 2026 (issue #1089).
+const LICENCE_VERSION_ISSUED = 'licence-version-issued';
+
 // What a kind of date is called: its plain name where it has one, and the
 // data's own name where it has not.
 /** @param {string | undefined} kindId @param {string} label @returns {string} */
@@ -2669,7 +2673,13 @@ function mountEventTimeline(host, model) {
   // of them than of anything else. Where they are the only dated evidence
   // held they are on it from the start, and the sentence beneath says so.
   /** @type {DatedEntry[]} */
-  const kept = model.dial.bookkeeping.map((bk) => ({ day: bk.day, what: bk.label, assertedBy: bk.assertedBy, kept: true }));
+  const kept = model.dial.bookkeeping.map((bk) => ({ day: bk.day, what: dateName(bk.kindId, bk.label), assertedBy: bk.assertedBy, kept: true }));
+  // The issued date in Ofcom's lists stays off the line with them, though it
+  // is not one of them. Ofcom has not said what it is, so the wording around
+  // the line names it apart, and it is explained wherever it is shown.
+  const hasIssued = model.dial.bookkeeping.some((bk) => bk.kindId === LICENCE_VERSION_ISSUED);
+  const onlyIssued = hasIssued && model.dial.bookkeeping.every((bk) => bk.kindId === LICENCE_VERSION_ISSUED);
+  const issuedNote = hasIssued ? el('p', { class: 'note dates-issued-note' }, c.issuedNote) : null;
   /** @param {boolean} withKept @returns {HTMLElement | null} */
   const lineWith = (withKept) => {
     const onLine = [...events.map(eventEntry), ...(withKept ? kept : []), ...contest, ...fileDates].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
@@ -2682,7 +2692,10 @@ function mountEventTimeline(host, model) {
     // The control counts dates, which is what appears on the line: several
     // record-keeping entries can share one.
     const keptDays = new Set(kept.map((entry) => entry.day)).size;
-    toggle.append(fillTemplate(keptDays === 1 ? c.keptShowOne : c.keptShowMany, { count: String(keptDays) }));
+    const [one, many] = onlyIssued ? [c.issuedShowOne, c.issuedShowMany]
+      : hasIssued ? [c.keptAndIssuedShowOne, c.keptAndIssuedShowMany]
+      : [c.keptShowOne, c.keptShowMany];
+    toggle.append(fillTemplate(keptDays === 1 ? one : many, { count: String(keptDays) }));
     // The breaks depend on what is on the line, so it is drawn again.
     box.addEventListener('change', () => {
       const next = lineWith(box.checked);
@@ -2692,10 +2705,15 @@ function mountEventTimeline(host, model) {
       if (model.found) carryCallsign(next, model.key);
       line.replaceWith(next);
       line = next;
+      if (issuedNote !== null) {
+        if (box.checked) next.after(issuedNote);
+        else issuedNote.remove();
+      }
     });
     surface.appendChild(toggle);
   }
   if (line !== null) surface.appendChild(line);
+  if (issuedNote !== null && !hasEvents) surface.appendChild(issuedNote);
   if (fileDates.length > 0) surface.appendChild(el('p', { class: 'note dates-seen-note' }, c.seenNote));
   if (contest.length > 0) {
     const cc = V1_COPY.callsign.contestDates;
@@ -2705,7 +2723,8 @@ function mountEventTimeline(host, model) {
     const heldList = contest.find((entry) => entry.heldList === true);
     if (heldList !== undefined) surface.appendChild(el('p', { class: 'note' }, fillTemplate(cc.heldOnlyNote, { date: dayInWords(heldList.day) })));
   }
-  if (!hasEvents && hasBookkeeping) surface.appendChild(el('p', { class: 'note muted dates-kept-only' }, V1_COPY.callsign.dial.bookkeepingOnly));
+  if (!hasEvents && hasIssued) surface.appendChild(el('p', { class: 'note muted dates-none-licensing' }, c.noneLicensing));
+  else if (!hasEvents && hasBookkeeping) surface.appendChild(el('p', { class: 'note muted dates-kept-only' }, V1_COPY.callsign.dial.bookkeepingOnly));
 
   // The plain row names leave out a caveat the data's own names carry, so it
   // is said once here, and only where a start date is shown.

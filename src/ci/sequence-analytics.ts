@@ -108,6 +108,9 @@ const ALLOCATION_ROLE: ReadonlyMap<string, AllocationRole> = new Map([
   ['reserved-until', 'non-allocation'],
   ['licence-created', 'non-allocation'],
   ['licence-last-modified', 'non-allocation'],
+  // Most are in 2024 whatever the age of the callsign, so it cannot date an
+  // allocation, whatever else it is.
+  ['licence-version-issued', 'non-allocation'],
 ]);
 
 export function allocationRoleOf(kind: string): AllocationRole {
@@ -127,7 +130,7 @@ function kindsWithRole(role: AllocationRole): string[] {
 export const ROLE_GLOSSES: ReadonlyMap<AllocationRole, string> = new Map([
   ['issued', 'a firm stated licence issue date (the 2019 disclosures’ `Licence Issued Dat` column) — the closest the corpus holds to a true allocation date'],
   ['earliest-surviving-start', `an original-start date that is only ${explained('the earliest start SURVIVING', 'earliestSurviving')} in the asserting vintage, ${explained('pre-1977 attested-unreliable', 'pre1977')} — a ceiling on how early the allocation was, moved by a reissue or a dropped version row`],
-  ['non-allocation', 'bookkeeping (created / last-modified), a cancellation, or a reservation window bound — none dates an allocation, so it feeds no sequence figure'],
+  ['non-allocation', 'bookkeeping (created / last-modified), a cancellation, a reservation window bound, or a licence version’s issued date — none dates an allocation, so it feeds no sequence figure'],
 ]);
 
 // --- Suffix sequence ordinal (pure) -----------------------------------------
