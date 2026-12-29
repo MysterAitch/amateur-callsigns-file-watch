@@ -1463,8 +1463,9 @@ describe('Verbatim dataset files hardlink into the assembly (issue #646)', { tag
     const assembled = path.join(openDataDir(), sampleKey(), 'meta.json');
     // Same bytes whichever path served it.
     expect(fs.readFileSync(assembled).equals(fs.readFileSync(source))).toBe(true);
-    const src = fs.statSync(source);
-    const dst = fs.statSync(assembled);
+    // In full: as plain numbers, two different files can round to one inode.
+    const src = fs.statSync(source, { bigint: true });
+    const dst = fs.statSync(assembled, { bigint: true });
     if (src.dev === dst.dev) {
       // One filesystem: the assembled file is a hardlink to the checkout - the
       // shared inode is the block-level deduplication the fix depends on.
