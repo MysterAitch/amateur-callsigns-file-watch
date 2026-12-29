@@ -978,10 +978,11 @@ export function fidelityOf(claims, resolved) {
 
 // --- browser-only: open the shipped claim-ledger `.png` over sql.js-httpvfs ---
 // Mirrors app.js's opener: the worker resolves relative URLs against vendor/, so
-// the database URL is absolute, and each deploy's ?v=<sha> makes the database a
-// distinct CDN cache object (two deploys inside the Pages max-age window
-// otherwise stitch range chunks from different builds). The version is read from
-// the same uncached data/version.txt the lookup uses.
+// the database URL is absolute. Each deploy's ?cb=<sha> keeps the BROWSER from
+// mixing its own cached ranges of two builds. It does not do that at the CDN:
+// GitHub Pages' edge leaves the query out of its cache key (versions never used
+// before were answered as hits on 28 and 29 December 2026, issue #1233). The
+// version is read from the same uncached data/version.txt the lookup uses.
 async function ledgerVersion() {
   try {
     const res = await fetch(new URL('./data/version.txt', document.baseURI), { cache: 'no-store' });
@@ -991,10 +992,11 @@ async function ledgerVersion() {
 }
 
 // The deploy splits the database into fixed-size chunk files and writes this
-// manifest beside them: the total byte length (so the worker takes it from here
-// and never HEADs the whole object - a HEAD on GitHub Pages negotiates a
-// compressed `Vary: Accept-Encoding` variant that is a persistent ~30s CDN MISS,
-// issue #475), the chunk-file size, and the numeric-suffix width.
+// manifest beside them: the total byte length, the chunk-file size, and the
+// numeric-suffix width. The length is given so that nothing depends on a HEAD of
+// the whole object, which on GitHub Pages negotiates a compressed
+// `Vary: Accept-Encoding` variant that was a persistent ~30s CDN MISS (issue
+// #475). The library still sends one HEAD, to the first chunk file, on each open.
 /** @typedef {{ databaseLengthBytes: number, serverChunkSize: number, suffixLength: number }} ChunkManifest */
 /** @returns {Promise<ChunkManifest>} */
 async function ledgerChunks() {
