@@ -8,16 +8,11 @@
 <meta name="description" content="Look up any UK amateur callsign's recorded history in an unofficial mirror of the published register, each value traced to its archived source.">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="shell.css">
-<script type="module" src="home.js"></script>
 </head>
-<!-- The static markup below is the JavaScript-off baseline: the header (with
-     the dated-fact chip), the journey nav, the lookup (a plain GET form that
-     resolves without JavaScript) and the files held all read with no script.
-     home.js re-mounts the shell and sections from the copy
-     registry as a progressive enhancement. Each v1-home-static region is
-     rewritten at deploy from the holdings manifest by
+<!-- This page has no script. The lookup is a plain GET form. Each
+     v1-home-static region is rewritten at deploy from the holdings manifest by
      src/ci/build-v1-home-static.ts; what is committed there is that stamp's
-     render of the script's own defaults. -->
+     render of the defaults in home-sections.js. -->
 <body>
 
 <a class="skip" href="#main">Skip to content</a>
@@ -42,7 +37,6 @@
 <main id="main" tabindex="-1" data-page="home">
   <div class="wrap">
     <div id="sections">
-      <!-- JS-off baseline -->
       <section data-section="lookup-hero">
         <header class="head hero">
           <h1>Every UK amateur radio callsign Ofcom has published</h1>

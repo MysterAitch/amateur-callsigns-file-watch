@@ -32,8 +32,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{
 /* Skip link: the first stop in tab order on every page, so a keyboard user is
    not made to walk the journey nav each time. Off-screen until focused (on any
    focus, not only :focus-visible, so it is never focused unseen), then shown
-   over the header bar. It sits outside the header's mount host so the script
-   that re-mounts the header cannot remove it. */
+   over the header bar. It sits outside the header, as a child of body. */
 .skip{position:absolute;left:.5rem;top:-10rem;z-index:20;padding:.5rem .8rem;background:var(--panel);
   color:var(--ink);border:1px solid var(--ink);font-size:16px}
 .skip:focus{top:.5rem;outline:2px solid var(--ink);outline-offset:2px}

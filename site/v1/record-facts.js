@@ -8,10 +8,9 @@
 //
 // This is the define-once primitive: the date + count are derived in exactly one
 // place (the holdings manifest) and consumed by the single shared chip component.
-// The static-HTML no-JS baselines mirror it (stamped by the same build step for
-// crawler visibility) and are held to it by the cross-page parity test
-// (site/v1/sections.test.ts), the backstop for the one copy that cannot be
-// de-duplicated without server-rendering the shell.
+// What a reader sees is the chip in each page's own HTML, stamped by the same
+// build step and held to this figure by the cross-page parity test
+// (site/v1/sections.test.ts).
 //
 // The committed value below is the current deploy's figure and serves only as a
 // default for local viewing; the deploy always overwrites it from the manifest.

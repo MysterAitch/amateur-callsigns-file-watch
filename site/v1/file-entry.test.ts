@@ -278,7 +278,6 @@ describe('the callsign a release page was reached from', { tags: ['ui'] }, () =>
     const asServed = served().outerHTML;
     const main = await openPage('/file-open-data-e0.html');
     expect(requested).toEqual([]);
-    // The header and footer are re-mounted; the content is not touched.
     expect(main.querySelector('.file-page')?.outerHTML).toBe(asServed);
   });
 

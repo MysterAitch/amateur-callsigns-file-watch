@@ -6,6 +6,7 @@ import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
 import { V1_COPY } from './copy.js';
 import { renderHomeSections, defaultHomeModel } from './home-sections.js';
 import { renderStatic as renderTimelineStatic } from './timeline-sections.js';
+import { renderSiteBar, renderFooter } from './shell.js';
 
 // The shared shell's structure, held on every page the v1 surface serves at
 // the site root (the deploy copies site/v1/*.html there, so that glob IS the
@@ -41,7 +42,7 @@ function skipLinkFaults(doc: Document): string[] {
     faults.push(`first focusable is ${first === null ? 'nothing' : first.outerHTML.slice(0, 60)}, not a.skip`);
     return faults;
   }
-  if (first.parentElement !== doc.body) faults.push('skip link is not a direct child of body, so a shell re-mount can remove it');
+  if (first.parentElement !== doc.body) faults.push('skip link is not a direct child of body');
   const href = first.getAttribute('href') ?? '';
   if (!href.startsWith('#') || href.length === 1) {
     faults.push(`skip link href ${href} is not an in-page fragment`);
@@ -72,8 +73,8 @@ describe('skipLinkFaults (the checker itself, on constructed pages)', { tags: ['
     expect(skipLinkFaults(parse('<nav><a href="x">X</a></nav><a class="skip" href="#main">Skip</a><main id="main"></main>'))).toHaveLength(1);
   });
 
-  it('SkipLinkFaults_WhenItSitsInsideTheRemountedHeaderHost_ReportsIt', () => {
-    expect(skipLinkFaults(parse('<div id="sitebar"><a class="skip" href="#main">Skip</a></div><main id="main" tabindex="-1"></main>'))).toEqual(['skip link is not a direct child of body, so a shell re-mount can remove it']);
+  it('SkipLinkFaults_WhenItSitsInsideTheHeader_ReportsIt', () => {
+    expect(skipLinkFaults(parse('<div id="sitebar"><a class="skip" href="#main">Skip</a></div><main id="main" tabindex="-1"></main>'))).toEqual(['skip link is not a direct child of body']);
   });
 
   it('SkipLinkFaults_WhenTheTargetIsMissingOrNotMain_ReportsEach', () => {
@@ -83,6 +84,51 @@ describe('skipLinkFaults (the checker itself, on constructed pages)', { tags: ['
 
   it('SkipLinkFaults_WhenThePageHasNoFocusableAtAll_ReportsIt', () => {
     expect(skipLinkFaults(parse('<main id="main"><p>Text</p></main>'))).toEqual(['first focusable is nothing, not a.skip']);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Header and footer
+
+// Each page carries its own copy of the header and footer, and no script draws
+// them again, so a copy that falls behind is what readers see. The header each
+// page should have is the one for the place in the site it is given here; a
+// page added without a line fails.
+const PLACE: Readonly<Record<string, string>> = {
+  '404.html': '',
+  'anatomy.html': 'anatomy',
+  'callsign.html': 'lookup',
+  'contest-callsigns.html': 'files',
+  'file.html': 'files',
+  'files.html': 'files',
+  'glossary.html': 'glossary',
+  'how-to-get-the-raw-data.html': 'raw',
+  'index.html': 'home',
+  'on-this-day.html': 'onThisDay',
+  'timeline.html': 'timeline',
+  'withheld-suffixes.html': 'files',
+};
+
+/** An element's markup without what no reader meets: the white space between
+ *  tags, and a role the element already has. */
+function asMet(element: Element | null): string {
+  if (element === null) return 'missing';
+  const copy = document.importNode(element, true);
+  copy.removeAttribute('role');
+  return copy.outerHTML.replace(/>\s+/g, '>').replace(/\s+</g, '<').replace(/\s+/g, ' ');
+}
+
+describe('v1 shell - the header and footer each page is served with', { tags: ['ui'] }, () => {
+  it.each(PAGES)('Header_On_%s_IsTheSharedOneForItsPlaceInTheSite', (page) => {
+    const place = PLACE[page];
+    if (place === undefined) throw new Error(`${page} has no line in PLACE: say which part of the site it belongs to`);
+    // The not-found page alone does not say how many files are held.
+    const shared = page === '404.html' ? renderSiteBar(place, null) : renderSiteBar(place);
+    expect(asMet(parse(read(page)).querySelector('#sitebar > header'))).toBe(asMet(shared));
+  });
+
+  it.each(PAGES)('Footer_On_%s_IsTheSharedOne', (page) => {
+    expect(asMet(parse(read(page)).querySelector('#sitefooter > footer'))).toBe(asMet(renderFooter()));
   });
 });
 

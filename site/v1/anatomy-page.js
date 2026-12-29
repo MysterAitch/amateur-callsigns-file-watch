@@ -3,14 +3,12 @@
 // fully readable with JavaScript off — the header, nav and footer read as
 // served, the labelled diagram carries its own key table, and every coined term
 // is a plain link to its glossary anchor. This script is progressive
-// enhancement only: it re-mounts the shared chrome from the copy registry so the
-// header and footer stay in step with the rest of the v1 shell, and
+// enhancement only: it
 // upgrades each inline term link into a click-toggled glossary popover using the
 // SAME machinery (inlineTerm / wireTermPopovers) the dial and the other v1
 // surfaces use — so the answer opens inline without leaving the prose, while the
 // no-JS link out to the glossary still works.
 
-import { renderSiteBar, renderFooter, mountInto } from './shell.js';
 import { V1_COPY } from './copy.js';
 import { inlineTerm, wireTermPopovers } from './glossary.js';
 
@@ -72,8 +70,6 @@ export function markScrollingTables(root) {
 }
 
 if (typeof document !== 'undefined' && document.querySelector('main[data-page="anatomy"]') !== null) {
-  mountInto('sitebar', renderSiteBar('anatomy'));
-  mountInto('sitefooter', renderFooter());
   enhanceTermLinks(document);
   wireTermPopovers(document);
   markScrollingTables(document);

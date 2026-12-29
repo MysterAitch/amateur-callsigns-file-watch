@@ -1,6 +1,6 @@
 // @ts-check
-// v1 ON-THIS-DAY PAGE BOOTSTRAP (issues #932, #965): renders the shared chrome,
-// then enhances the event-time calendar the page was SERVED with.
+// v1 ON-THIS-DAY PAGE BOOTSTRAP (issues #932, #965): enhances the event-time
+// calendar the page was SERVED with.
 //
 // The calendar is stamped into the page's static HTML at build time
 // (src/ci/build-v1-history-static.ts), so it is real, readable content with no
@@ -13,7 +13,6 @@
 // build uses, so the two paths cannot produce different content — and on the
 // deployed page it never runs, so the calendar costs no second request.
 
-import { renderSiteBar, renderFooter, mountInto } from './shell.js';
 import { V1_COPY } from './copy.js';
 import * as onThisDay from './on-this-day-sections.js';
 import { calmNote } from './history-common.js';
@@ -42,8 +41,6 @@ async function ensureCalendar(root) {
 }
 
 if (typeof document !== 'undefined' && document.querySelector('main[data-page="on-this-day"]') !== null) {
-  mountInto('sitebar', renderSiteBar('onThisDay'));
-  mountInto('sitefooter', renderFooter());
   // The stamp owns #history-host and nothing else on the page, so the fallback
   // render replaces only what the stamp would have written — the cross-links
   // and framing around it survive either way.
