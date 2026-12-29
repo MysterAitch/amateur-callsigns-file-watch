@@ -569,6 +569,20 @@ describe('Callsign page: a status against the newest Ofcom register list we hold
     expect(section?.textContent).toContain('2#0MVL (no status recorded); 20MVL (Reserved)');
   });
 
+  it('RecordFidelity_WhenRowsDifferOnlyInACharacterThatCannotBeSeen_NamesTheCharacter', () => {
+    // G0TQK in most open-data lists: once plain, once with a no-break space.
+    const spaced = `G0TQK${String.fromCharCode(0xa0)}`;
+    const agree: CallsignRecord = { h: '.!.', l: { d: 1, s: ['R'] }, tw: [{ r: 'G0TQK', s: 'R' }, { r: spaced, s: 'R' }] };
+    const said = (record: CallsignRecord): string =>
+      render(record, ARCHIVE, 'G0TQK').querySelector('section[data-section="record-fidelity"]')?.textContent ?? '';
+    expect(said(agree)).toContain('G0TQK (Reserved); G0TQK[U+00A0] (Reserved). Each row is shown as published, with any unseen character named.');
+
+    const differ: CallsignRecord = { h: '.!.', l: { d: 1, s: ['R', 'O'] }, tw: [{ r: 'G0TQK', s: 'R', m: '2020-01-01' }, { r: spaced, s: 'O', m: '2024-01-01' }] };
+    expect(said(differ)).toContain('G0TQK[U+00A0] (Allocated, modified 1 January 2024)');
+    expect(said(differ)).toContain('G0TQK[U+00A0] was changed most recently');
+    expect(render(differ, ARCHIVE, 'G0TQK').querySelector('.cs-caveats')?.textContent).toContain('“G0TQK[U+00A0]” (Allocated)');
+  });
+
   it('RecordFidelity_RowsThatGiveDifferentStatuses_HaveTheSameHeading', () => {
     const record: CallsignRecord = { h: '.!.', l: { d: 1, s: ['O', 'A'] }, tw: [{ r: 'G6FMU', s: 'A' }, { r: 'G6 FMU', s: 'O' }] };
     const section = render(record, ARCHIVE, 'G6FMU').querySelector('section[data-section="record-fidelity"]');

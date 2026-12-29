@@ -649,18 +649,14 @@ function notedThings(flags, flagNotes, segmentsText) {
 
 /**
  * That the files write this callsign in another way, with each way shown, then
- * what is odd about the writing. A character that cannot be seen, or a space at
- * either end, is named rather than printed: the difference would otherwise look
- * like none. A flag with no wording is shown by its token (see notedThings).
+ * what is odd about the writing. A flag with no wording is shown by its token
+ * (see notedThings).
  * @param {string[] | undefined} forms @param {string[] | undefined} flags @param {string} key @returns {NotedThing[]}
  */
 function writtenDifferently(forms, flags, key) {
   if (forms === undefined || forms.length === 0) return [];
   const c = V1_COPY.callsign.noted;
-  const shown = forms.map((form) => {
-    const readable = [...form].map((ch, i, all) => (ch === ' ' && i > 0 && i < all.length - 1) || characterName(ch) === ch ? ch : `[${codePointName(ch)}]`).join('');
-    return `“${readable}”`;
-  });
+  const shown = forms.map((form) => `“${asWritten(form)}”`);
   // "or", not "and": no one file need have more than one of them.
   const listed = shown.length < 3 ? shown.join(' or ') : `${shown.slice(0, -1).join(', ')}, or ${shown[shown.length - 1]}`;
   /** @type {Record<string, { label: string, text: string }>} */
@@ -775,6 +771,14 @@ function characterName(ch) {
 /** @param {string} ch @returns {string} */
 function codePointName(ch) {
   return `U+${(ch.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`;
+}
+
+// A callsign as a file writes it. A character that cannot be seen is named, and
+// so is a plain space at either end: two ways of writing one callsign would
+// otherwise look the same.
+/** @param {string} form @returns {string} */
+function asWritten(form) {
+  return [...form].map((ch, i, all) => (ch === ' ' && i > 0 && i < all.length - 1) || characterName(ch) === ch ? ch : `[${codePointName(ch)}]`).join('');
 }
 
 // Text made safe to show: control, format, and line or paragraph separator
@@ -1901,7 +1905,7 @@ function answerCaveatLines(model) {
       kind.count += 1;
       kinds.set(id, kind);
     }
-    const rows = [...kinds.values()].map((k) => `“${displayable(k.raw)}” (${k.status}${k.count > 1 ? `, ${fillTemplate(c.twin.rowsAlike, { count: String(k.count) })}` : ''})`);
+    const rows = [...kinds.values()].map((k) => `“${asWritten(k.raw)}” (${k.status}${k.count > 1 ? `, ${fillTemplate(c.twin.rowsAlike, { count: String(k.count) })}` : ''})`);
     lines.push(fillTemplate(c.twin.caveat, { rows: rows.join('; ') }));
   }
   if (cur.known && !cur.inNewest && cur.newest !== null) {
@@ -3020,10 +3024,10 @@ function mountRecordFidelity(host, model) {
     card.appendChild(el('p', { class: 'note' }, V1_COPY.callsign.twin.gloss));
     const detail = el('p', { class: 'note' });
     const file = `In the file ${datedInWords(t.snapshotVintage)}`;
-    const states = t.variants.map((v) => `${v.raw}${v.status !== '' ? ` (${v.status}${v.modified !== '' ? `, modified ${dayInWords(v.modified)}` : ''})` : ''}`);
+    const states = t.variants.map((v) => `${asWritten(v.raw)}${v.status !== '' ? ` (${v.status}${v.modified !== '' ? `, modified ${dayInWords(v.modified)}` : ''})` : ''}`);
     detail.append(`${file}: ${states.join('; ')}. `);
     if (t.recency.kind === 'ordered' && t.recency.newestRaw !== null) {
-      detail.append(`${t.recency.newestRaw} was changed most recently${t.recency.newestModified !== null ? ` (${dayInWords(t.recency.newestModified)})` : ''}. That does not make it the right one.`);
+      detail.append(`${asWritten(t.recency.newestRaw)} was changed most recently${t.recency.newestModified !== null ? ` (${dayInWords(t.recency.newestModified)})` : ''}. That does not make it the right one.`);
     } else if (t.recency.kind === 'tied') {
       detail.append('They were last changed on the same date, so that does not tell them apart.');
     } else if (t.recency.kind === 'partial') {
@@ -3037,7 +3041,7 @@ function mountRecordFidelity(host, model) {
 
   if (model.sameKeyRows != null) {
     const s = model.sameKeyRows;
-    const rows = s.rows.map((r) => `${r.raw} (${r.status !== '' ? r.status : V1_COPY.callsign.noStatusRecorded.replace(/^\(|\)$/g, '')})`);
+    const rows = s.rows.map((r) => `${asWritten(r.raw)} (${r.status !== '' ? r.status : V1_COPY.callsign.noStatusRecorded.replace(/^\(|\)$/g, '')})`);
     const card = el('div', { class: 'fid-note' });
     card.appendChild(el('p', { class: 'note' }, fillTemplate(V1_COPY.callsign.twin.sameKeyRows, { dated: datedInWords(s.vintage), rows: rows.join('; ') })));
     surface.appendChild(card);

@@ -556,7 +556,7 @@ export const V1_COPY = {
       caveat: 'The file this comes from lists the callsign more than once, and the rows give different statuses: {rows}. We do not say which is right.',
       rowNoStatus: 'no status recorded',
       rowsAlike: '{count} rows',
-      sameKeyRows: 'The file {dated} has more than one row for this callsign: {rows}. Each row is shown as published.',
+      sameKeyRows: 'The file {dated} has more than one row for this callsign: {rows}. Each row is shown as published, with any unseen character named.',
     },
     viaRenderingNote: 'This is the record for {key}. You looked up {cleaned}, which is that callsign with a regional letter; the Ofcom files list it without one.',
     viaUnlistedLetterNote: 'This is the record for {key}, which is {cleaned} without its second letter. {meaning}',

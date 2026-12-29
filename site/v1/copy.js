@@ -780,7 +780,7 @@ export const V1_COPY = {
       rowsAlike: '{count} rows',
       // Rows cleaning to one key with no status conflict between them (one
       // blank, or both equal): listed as published, never merged silently.
-      sameKeyRows: 'The file {dated} has more than one row for this callsign: {rows}. Each row is shown as published.',
+      sameKeyRows: 'The file {dated} has more than one row for this callsign: {rows}. Each row is shown as published, with any unseen character named.',
     },
     // The regional-rendering note: a looked-up form resolved to the register's
     // core record. {cleaned} is the typed form; {key} the stored core.
