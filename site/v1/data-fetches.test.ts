@@ -15,7 +15,7 @@ describe('data files read by the pages (issue #1236)', { tags: ['ui'] }, () => {
         .map(line => ({ name, line: line.trim() })));
     // The callsign page has two. A call written over several lines is not
     // understood here and fails, which is the safe way round.
-    expect(calls.length).toBeGreaterThanOrEqual(6);
+    expect(calls.length).toBeGreaterThanOrEqual(5);
     expect(calls.filter(call => !call.line.endsWith(", { cache: 'no-cache' });"))).toEqual([]);
   });
 });

@@ -1138,12 +1138,12 @@ jobs:
       # Runs after the holdings manifest and OUTSIDE the golden-master closure.
       - name: Stamp the dated-fact chip
         run: node src/ci/build-v1-chip.ts _site
-      # Home page no-script baseline: write the files section into the served
-      # index.html from the holdings manifest just built, through the same
-      # mount function the page's script uses.
+      # Home page: write the files section into the served index.html from the
+      # holdings manifest just built. The page has no script, so this is what
+      # every reader sees.
       # When it refuses to stamp: staticHomeModel in that file. Runs outside the
       # golden-master closure, as the chip stamp does.
-      - name: Stamp the home page's no-script baseline
+      - name: Stamp the home page's files section
         run: node src/ci/build-v1-home-static.ts _site
       # Files page: write the list of every file held into the served
       # files.html from the dataset list at the root. What it refuses, and why

@@ -1,21 +1,19 @@
 #!/usr/bin/env node
 
 /**
- * Static no-script baseline for the v1 HOME page (ADR 0022).
+ * The files section of the v1 HOME page (ADR 0022).
  *
- * The home page's files section states figures that change with every
- * publication: how many files are held by each route, over which years, and
- * the newest list's callsign total. The page's script redraws them from the
- * holdings manifest, but the markup a crawler, a web archive or a reader
- * without scripts receives was once written by hand, and after the 22
- * September 2026 publication it went on saying 158,318 callsigns and naming 23
- * June 2026 as the newest publication held.
+ * It states figures that change with every publication: how many files are
+ * held by each route, over which years, and the newest list's callsign total.
+ * They were once written by hand, and after the 22 September 2026 publication
+ * the page as served went on saying 158,318 callsigns and naming 23 June 2026
+ * as the newest publication held.
  *
- * This step writes that section into the served index.html from the same
- * manifest (holdings.json) and the same mount function the script uses
- * (site/v1/home-sections.js), so the baseline cannot say anything the script
- * would not. It runs after build-home-holdings.ts, outside the golden-master
- * closure, as the chip and history stamps do.
+ * This step writes the section into the served index.html from the holdings
+ * manifest (holdings.json), through the mount function in
+ * site/v1/home-sections.js. The page has no script, so what this writes is what
+ * every reader sees. It runs after build-home-holdings.ts, outside the
+ * golden-master closure, as the chip and history stamps do.
  *
  * WHAT IT REFUSES is stated once, at staticHomeModel below, where it is enforced.
  *
@@ -56,20 +54,18 @@ type HomeHoldings = NonNullable<ReturnType<typeof parseHoldings>>;
 export const HOME_REGION_START = (id: string): string => `<!-- v1-home-static: ${id} -->`;
 export const HOME_REGION_END = '<!-- /v1-home-static -->';
 
-// Exactly the sections the script re-mounts when the manifest arrives: a section
-// whose content the manifest changes is a section whose baseline goes stale.
+// A section whose content the manifest changes goes stale if it is not stamped.
 export const STAMPED_HOME_SECTIONS: readonly string[] = MANIFEST_DERIVED_SECTIONS;
 
 /**
- * The model the baseline is stamped from: the script's enhancement of its
- * defaults by the manifest (enhanceHomeModel).
+ * The model the section is stamped from: the defaults in home-sections.js, with
+ * the manifest's figures over them (enhanceHomeModel).
  *
  * THE REFUSAL RULE (the one statement of it; other files point here). Where the
- * manifest cannot supply part of the files section, the script draws the
- * section without that part: no table where the files are not counted by
- * route, no newest-list line where no register is named. That is tolerable for
- * a reader holding an older cached manifest, and not for the baseline the
- * build itself writes - a served page silently missing its table is a lesser
+ * manifest cannot supply part of the files section, the mount function draws
+ * the section without that part: no table where the files are not counted by
+ * route, no newest-list line where no register is named. That is not good
+ * enough here - a served page silently missing its table is a lesser
  * page nobody was told about, and the build that wrote the manifest is the
  * place that can still say why. Each check asks the question the section's own
  * fallback asks, never a stricter or looser one:

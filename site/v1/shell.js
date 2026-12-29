@@ -1,7 +1,9 @@
 // @ts-check
 // v1 SITE SHELL (issue #921): the three chrome renderers shared by every v1
 // page — the header (the site's name and the other pages in one row, then the
-// dated-fact chip), the breadcrumb, and the footer. Dependency-free of any third party;
+// dated-fact chip), the breadcrumb, and the footer. No script draws the header
+// or footer in the browser: they are what each page's own copy is held to
+// (shell-structure.test.ts). Dependency-free of any third party;
 // all wording comes from the copy registry (site/v1/copy.js), and the DOM is
 // built with the same el() idiom as the shared page modules.
 //
@@ -166,9 +168,11 @@ export function renderFooter() {
 }
 
 // ---------------------------------------------------------------------------
-// Mount helper: replace a placeholder element (by id) with a rendered node.
-// Progressive enhancement — the static HTML carries a minimal fallback the
-// script upgrades.
+// Mount helper: replace what an element (by id) holds with a rendered node, as
+// the callsign page's breadcrumb gains the callsign looked up. Not for the
+// header or the footer: the page is served with both, and drawing them again
+// takes away what a reader has already typed there, and the cursor
+// (typed-early.test.ts).
 
 /**
  * @param {string} id

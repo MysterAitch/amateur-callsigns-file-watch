@@ -1,12 +1,9 @@
 // @ts-check
 // v1 DATED-FACT CHIP component (issues #965, #966; ADR 0022): the first
-// component authored on the el() DOM-construction foundation. There is ONE
-// render implementation for both contexts: the browser site bar
-// (site/v1/shell.js) appends renderStatic()'s node directly, and the build
-// stamp (src/ci/build-v1-chip.ts) serialises the SAME node under the jsdom
-// build backend into every root page's static no-JS baseline — so the static
-// chip cannot drift from the browser chip, because there is no second
-// implementation to police (define once, not duplicate-plus-guard).
+// component authored on the el() DOM-construction foundation. The build stamp
+// (src/ci/build-v1-chip.ts) writes renderStatic()'s output into every root
+// page, and the shared header (site/v1/shell.js), which each page's own is
+// held to, is drawn with the same function.
 //
 // The facts stay build-derived: record-facts.js is rewritten at every deploy
 // from the holdings manifest (src/ci/build-v1-chip.ts reads holdings.json,

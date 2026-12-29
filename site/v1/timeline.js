@@ -1,6 +1,6 @@
 // @ts-check
-// v1 TIMELINE PAGE BOOTSTRAP (issues #932, #965): renders the shared chrome,
-// then enhances the event-time timeline the page was SERVED with.
+// v1 TIMELINE PAGE BOOTSTRAP (issues #932, #965): enhances the event-time
+// timeline the page was SERVED with.
 //
 // The histograms, the cumulative table and the readout for the record's own
 // "as at" year are stamped into the page's static HTML at build time
@@ -13,7 +13,6 @@
 // (a source tree served directly). It renders through the same renderStatic the
 // build uses, so the two paths cannot produce different content.
 
-import { renderSiteBar, renderFooter, mountInto } from './shell.js';
 import { V1_COPY } from './copy.js';
 import * as timeline from './timeline-sections.js';
 import { calmNote } from './history-common.js';
@@ -42,8 +41,6 @@ async function ensureTimeline(root) {
 }
 
 if (typeof document !== 'undefined' && document.querySelector('main[data-page="timeline"]') !== null) {
-  mountInto('sitebar', renderSiteBar('timeline'));
-  mountInto('sitefooter', renderFooter());
   // The stamp owns #history-host and nothing else on the page, so the fallback
   // render replaces only what the stamp would have written — the cross-links
   // and framing around it survive either way.

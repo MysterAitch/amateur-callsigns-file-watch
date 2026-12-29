@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -111,18 +111,5 @@ describe('raw-data page - what it offers is what is here', { tags: ['ui'] }, () 
     expect(levels[0]).toBe(1);
     const skips = levels.filter((level, i) => i > 0 && level > levels[i - 1] + 1);
     expect(skips).toEqual([]);
-  });
-});
-
-describe('raw-data page - the shared chrome after the script runs', { tags: ['ui'] }, () => {
-  beforeAll(async () => {
-    const served = servedDocument();
-    document.documentElement.replaceChildren(...[...served.documentElement.childNodes].map((n) => document.importNode(n, true)));
-    await import('./raw-data.js');
-  });
-
-  it('RawDataPage_AfterTheScriptRemountsTheNav_MarksGetTheRawDataAsTheCurrentPage', () => {
-    const current = [...document.querySelectorAll('nav.journeys a[aria-current="page"]')].map((a) => a.textContent);
-    expect(current).toEqual(['Get the raw data']);
   });
 });

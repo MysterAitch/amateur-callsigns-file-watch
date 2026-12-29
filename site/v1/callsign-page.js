@@ -19,7 +19,7 @@
 // and the findings) — so the instant answer is never blocked on the lazier
 // event fetch.
 
-import { renderSiteBar, renderBreadcrumb, renderFooter, mountInto, SHARED_MODULE_BASE } from './shell.js';
+import { renderBreadcrumb, mountInto, SHARED_MODULE_BASE } from './shell.js';
 import { V1_COPY } from './copy.js';
 import { buildCallsignModel, renderCallsignSections, typedPiecesOf, visitorHomeCallsign, describeLookupInput, callsignPageTitle, boundedQuery, lookupShape, lookupLabel, syncScrollerFocus, holdStateInView } from './callsign-sections.js';
 import { wireTermPopovers } from './glossary.js';
@@ -46,10 +46,11 @@ function paramCallsign() {
  * submit reloads the page fresh, so without this the input reverts to its
  * placeholder — and after a not-found (or an invalid form, or a shard-fetch
  * failure) the reader would have to retype the whole callsign just to fix a
- * typo. Setting the value unconditionally at entry, before any resolution runs,
+ * typo. Setting the value at entry, before any resolution runs,
  * means no downstream outcome can discard the input: the typed callsign is
- * always there to edit in place (issue #921). Exported so the rule is testable
- * on its own. The trimmed typed form is kept as-is (the field renders it
+ * always there to edit in place (issue #921). A box that already holds text is
+ * left alone: the reader began the next lookup before this script arrived.
+ * Exported so the rule is testable on its own. The trimmed typed form is kept as-is (the field renders it
  * upper-case via CSS); an empty parameter leaves the placeholder showing.
  * @param {Document} doc
  * @param {string} typed
@@ -58,7 +59,7 @@ export function preserveLookupInput(doc, typed) {
   const input = doc.getElementById('csq');
   if (input === null || !(input instanceof HTMLInputElement)) return;
   const value = typed.trim();
-  if (value !== '') input.value = value;
+  if (value !== '' && input.value === '') input.value = value;
 }
 
 /**
@@ -152,10 +153,6 @@ async function loadSharedModules() {
  * @param {() => Promise<SharedModules>} [loadShared]
  */
 export async function initCallsignPageV1(loadShared = loadSharedModules) {
-  // Chrome first, so the page frames itself even if the data fetch fails. The
-  // dated-fact chip reads the single build-injected source (issues #965/#966),
-  // so this page re-authors no figure.
-  mountInto('sitebar', renderSiteBar('lookup'));
   // The page's own title, as served; a lookup prefixes the callsign to it.
   const baseTitle = document.title;
   const typed = paramCallsign();
@@ -163,8 +160,6 @@ export async function initCallsignPageV1(loadShared = loadSharedModules) {
   // outcome below (found, not-found, invalid or fetch failure) can leave the
   // reader with an emptied field (issue #921).
   preserveLookupInput(document, typed);
-  mountInto('breadcrumb', renderBreadcrumb(lookupBreadcrumb(null)));
-  mountInto('sitefooter', renderFooter());
 
   const root = document.getElementById('sections');
   const status = document.getElementById('lookup-status');

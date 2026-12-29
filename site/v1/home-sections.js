@@ -35,10 +35,9 @@ const link = (href, label, cls = null) => el('a', { class: cls || null, href }, 
 // build time. The remaining figures (the 1903 history horizon, the latest-
 // register callsign total, the ISO/month rendering of the newest date) are
 // hand-authored CONSTANTS. The page itself states only the count and the two
-// held-run years from here, and only until a manifest arrives: the deploy
+// held-run years from here, and only as committed: the deploy
 // replaces them in the served page (see staticHomeModel in
-// src/ci/build-v1-home-static.ts for when it refuses instead), and the script
-// does not draw over the served page (renderHomeOverBaseline). The rest feed
+// src/ci/build-v1-home-static.ts for when it refuses instead). The rest feed
 // the registered sections that are on no page (see HOME_SECTION_REGISTRY).
 // Citations:
 //  - 1903: the earliest dated allocation the record holds
@@ -108,7 +107,7 @@ const GROUNDED_ARCHIVE = {
  * @property {number} count          dated files held, the figure the header chip also states
  * @property {number} firstYear
  * @property {number} lastYear
- * @property {HoldingLane[] | null} lanes   the files by route; null where that is not known (the script's defaults, or a manifest built before routes were counted)
+ * @property {HoldingLane[] | null} lanes   the files by route; null where that is not known (the defaults, or a manifest built before routes were counted)
  * @property {{ date: string, records: number } | null} newest   the newest whole register's date, as the page words it, and its callsign count; null where the manifest names none
  */
 /**
@@ -214,9 +213,9 @@ export function defaultHomeModel() {
   };
 }
 
-// The build-derived holdings manifest (src/ci/build-home-holdings.ts), as fetched
-// at runtime. Root-served (`holdings.json`) so the v1 surface stays self-
-// contained.
+// The build-derived holdings manifest (src/ci/build-home-holdings.ts), which
+// the deploy reads to write the files section. Root-served (`holdings.json`),
+// as the callsign page reads it too.
 /**
  * @typedef {object} HomeHoldings
  * @property {number} count
@@ -1114,50 +1113,9 @@ export function renderHomeSections(root, model, order = HOME_SECTION_ORDER, regi
   }
 }
 
-// The sections whose content the holdings manifest changes. A section missing
-// from this list keeps showing the hand-authored default after the manifest has
-// loaded: on 2026-09-22 only "at a glance" was re-mounted, and the page went on
-// naming the previous publication two sections further down.
+// The sections whose content the holdings manifest changes, which the deploy
+// writes (src/ci/build-v1-home-static.ts). A section missing from this list is
+// served with the hand-authored default: after the publication of 2026-09-22
+// only "at a glance" was redrawn, and the page went on naming the previous
+// publication two sections further down.
 export const MANIFEST_DERIVED_SECTIONS = ['files'];
-
-/**
- * Render the home sections over the served page, keeping any manifest-derived
- * section the page already carries. The deploy stamps those from the newest
- * manifest (src/ci/build-v1-home-static.ts), so they are at least as current as
- * this module's defaults: replacing them would show the defaults while the
- * manifest loads, and leave them standing for good if it never arrives.
- * @param {HTMLElement} root
- * @param {HomeModel} model
- */
-export function renderHomeOverBaseline(root, model) {
-  /** @type {Map<string, Element>} */
-  const served = new Map();
-  for (const id of MANIFEST_DERIVED_SECTIONS) {
-    const section = root.querySelector(`section[data-section="${id}"]`);
-    if (section !== null) served.set(id, section);
-  }
-  root.textContent = '';
-  renderHomeSections(root, model);
-  for (const [id, section] of served) {
-    root.querySelector(`section[data-section="${id}"]`)?.replaceWith(section);
-  }
-}
-
-/**
- * Re-mount the manifest-derived sections of an already-rendered home page from
- * a manifest-enhanced model. A section not present in `root` is skipped.
- * @param {HTMLElement} root
- * @param {HomeModel} model
- */
-export function remountManifestSections(root, model) {
-  for (const id of MANIFEST_DERIVED_SECTIONS) {
-    const section = root.querySelector(`section[data-section="${id}"]`);
-    if (section === null) continue;
-    // A manifest that does not count the files by route was built before the
-    // page that carries a table of them (a copy cached from the deploy
-    // before), so it knows less than what is on the page: the page stands.
-    if (id === 'files' && model.files.lanes === null && section.querySelector('table') !== null) continue;
-    section.textContent = '';
-    HOME_SECTION_REGISTRY[id].mount(/** @type {HTMLElement} */ (section), model);
-  }
-}

@@ -12,12 +12,10 @@ import {
   spanDialGeometry,
   enhanceHomeModel,
   parseHoldings,
-  remountManifestSections,
   MANIFEST_DERIVED_SECTIONS,
   fractionalYearOf,
   milestoneRotationStart,
   humaniseIsoDate,
-  renderHomeOverBaseline,
 } from './home-sections.js';
 import {
   CALLSIGN_SECTION_ORDER,
@@ -88,8 +86,7 @@ beforeEach(() => {
   document.body.innerHTML = '';
 });
 
-// A build-derived holdings manifest in the shape home.js fetches from
-// holdings.json: mixed kinds, a month-only vintage, the newest register snapshot
+// A build-derived holdings manifest, in the shape of holdings.json: mixed kinds, a month-only vintage, the newest register snapshot
 // flagged latest, and three cited milestones (one a loosely-dated range). Used
 // to exercise the enhanced (marks-drawn) render.
 type HomeHoldings = import('./home-sections.js').HomeHoldings;
@@ -382,7 +379,7 @@ describe('v1 home sections', { tags: ['ui'] }, () => {
 });
 
 // The committed index.html is hand-written outside its stamp markers, so the
-// lookup a reader without scripts receives is a second copy of what the script
+// lookup every reader receives is a second copy of what home-sections.js
 // builds. This reads both down to what a reader meets - the words in order,
 // and each form control and link with the attributes that make it work - so an
 // edit to one without the other shows here.
@@ -517,108 +514,6 @@ describe('v1 home - the lookup beside the files', { tags: ['ui'] }, () => {
   ])('HoldingsManifest_WhoseRoutesCarry_%s_IsRefusedWhole', (_what, lanes) => {
     expect(parseHoldings(withLanes(lanes))).toBeNull();
   });
-
-  it('Files_AfterTheManifestArrives_AreRedrawnFromIt', () => {
-    const root = document.createElement('div');
-    renderHomeSections(root, defaultHomeModel());
-    const holdings = parseHoldings(withLanes());
-    if (holdings === null) throw new Error('the fixture manifest did not parse');
-    remountManifestSections(root, enhanceHomeModel(defaultHomeModel(), holdings));
-    expect(MANIFEST_DERIVED_SECTIONS).toEqual(['files']);
-    expect(rowsOf(root.querySelector('section[data-section="files"]') as HTMLElement)).toHaveLength(2);
-  });
-});
-
-// The deploy stamps the manifest-derived sections into the served page from the
-// newest manifest. The script must not replace them with its hand-written
-// defaults while the manifest is loading, nor leave those defaults standing if
-// the manifest never arrives.
-describe('v1 home script over the stamped baseline', { tags: ['ui'] }, () => {
-  // A stamped page as served: an invented 2027 archive of seven files, five of
-  // Ofcom's published lists (2019 to 2027) and two released on request (2011 to
-  // 2015), whose newest list holds 4,323 callsigns. None of these figures is
-  // in the script's defaults.
-  function stampedHoldings(): HomeHoldings {
-    return {
-      ...holdingsFixture(),
-      count: 7,
-      heldStartYear: 2011,
-      latestYear: 2027,
-      latestDateIso: '2027-03-16',
-      latestRegister: { vintage: '2027-03-16', records: 4323 },
-      lanes: [
-        { lane: 'open-data', count: 5, firstYear: 2019, lastYear: 2027 },
-        { lane: 'foi', count: 2, firstYear: 2011, lastYear: 2015 },
-      ],
-      publications: [{ vintage: '2027-03-16', kind: 'register-snapshot', letter: 'R', title: 'Ofcom open data, 2027-03-16', rows: 4323, latest: true }],
-    };
-  }
-  function stampedRoot(): HTMLElement {
-    const root = document.createElement('div');
-    renderHomeSections(root, enhanceHomeModel(defaultHomeModel(), stampedHoldings()));
-    return root;
-  }
-  const filesText = (root: ParentNode): string =>
-    (root.querySelector('section[data-section="files"]')?.textContent ?? '').replace(/\s+/g, ' ').trim();
-  const sectionIds = (root: ParentNode): (string | null)[] =>
-    [...root.querySelectorAll('section[data-section]')].map(s => s.getAttribute('data-section'));
-
-  it('HomeScript_BeforeTheManifestArrives_KeepsTheStampedFiguresRatherThanItsDefaults', () => {
-    const root = stampedRoot();
-    renderHomeOverBaseline(root, defaultHomeModel());
-    expect(filesText(root)).toContain('Newest list: 16 March 2027, with 4,323 callsigns.');
-    expect(filesText(root)).toContain('See all 7 files');
-    expect(root.querySelectorAll('section[data-section="files"] tbody tr')).toHaveLength(2);
-    expect(filesText(root)).not.toContain(`${defaultHomeModel().facts.count} files`);
-    expect(sectionIds(root)).toEqual([...HOME_SECTION_ORDER]);
-  });
-
-  it('HomeScript_WhenAnOlderManifestArrivesThatDoesNotCountFilesByRoute_LeavesTheServedTableStanding', () => {
-    // A copy of the manifest cached from the deploy before the page gained its
-    // table: it parses, and knows less than the page already says. Its own
-    // figures (three files, 99 callsigns) must not replace the served ones.
-    const root = stampedRoot();
-    renderHomeOverBaseline(root, defaultHomeModel());
-    const before = root.innerHTML;
-    const older = parseHoldings({ ...holdingsFixture(), count: 3, latestRegister: { vintage: '2026-06-23', records: 99 } });
-    if (older === null) throw new Error('the older manifest did not parse');
-    expect(older.lanes).toBeNull();
-    remountManifestSections(root, enhanceHomeModel(defaultHomeModel(), older));
-    expect(root.innerHTML).toBe(before);
-    expect(root.querySelectorAll('section[data-section="files"] tbody tr')).toHaveLength(2);
-  });
-
-  it('HomeScript_WhenAnOlderManifestArrivesOverAPageWithNoTable_RedrawsFromIt', () => {
-    // The other side of the rule above: with no table on the page there is
-    // nothing the older manifest knows less than, so its figures are used.
-    const root = document.createElement('div');
-    renderHomeOverBaseline(root, defaultHomeModel());
-    const older = parseHoldings({ ...holdingsFixture(), count: 3 });
-    if (older === null) throw new Error('the older manifest did not parse');
-    remountManifestSections(root, enhanceHomeModel(defaultHomeModel(), older));
-    expect(filesText(root)).toContain('3 Ofcom files, 2013 to 2026.');
-  });
-
-  it('HomeScript_OverAPageWithNoStampedSections_RendersItsDefaults', () => {
-    const root = document.createElement('div');
-    renderHomeOverBaseline(root, defaultHomeModel());
-    expect(filesText(root)).toContain(`${defaultHomeModel().facts.count} Ofcom files, 2013 to 2026.`);
-    expect(sectionIds(root)).toEqual([...HOME_SECTION_ORDER]);
-  });
-
-  it('HomeScript_WhenANewerManifestThenArrives_RedrawsTheKeptSectionFromIt', () => {
-    const root = stampedRoot();
-    renderHomeOverBaseline(root, defaultHomeModel());
-    const newer = { ...stampedHoldings(), count: 8, latestRegister: { vintage: '2027-09-19', records: 5000 } };
-    newer.lanes = [{ lane: 'open-data', count: 6, firstYear: 2019, lastYear: 2027 }, { lane: 'foi', count: 2, firstYear: 2011, lastYear: 2015 }];
-    newer.publications = [{ vintage: '2027-09-19', kind: 'register-snapshot', letter: 'R', title: 'Ofcom open data, 2027-09-19', rows: 5000, latest: true }];
-    remountManifestSections(root, enhanceHomeModel(defaultHomeModel(), newer));
-    expect(filesText(root)).toContain('Newest list: 19 September 2027, with 5,000 callsigns.');
-    expect(filesText(root)).toContain('See all 8 files');
-    expect(filesText(root)).not.toContain('4,323');
-    expect(root.querySelectorAll('section[data-section="files"]')).toHaveLength(1);
-    expect(sectionIds(root)).toEqual([...HOME_SECTION_ORDER]);
-  });
 });
 
 // Two home facts are hand-written and no manifest carries them: the 1903
@@ -687,8 +582,8 @@ describe('v1 home M2 fact against the archived registers', { tags: ['data-validi
   });
 });
 
-// The home page's script builds every section in the browser, and the build
-// stamps only one of them, so the lookup it emits appears in no build output.
+// The build stamps only one of the home sections, so the lookup that
+// home-sections.js emits appears in no build output.
 describe('v1 home - the markup of the whole page', { tags: ['ui'] }, () => {
   it('HomePage_BeforeTheManifestArrives_IsByteForByteItsPinnedMarkup', () => {
     const root = document.createElement('div');
@@ -1059,30 +954,25 @@ describe('v1 home holdings manifest validation (untrusted input)', { tags: ['uni
     expect(enhanced.fromTheRecord).toEqual(base.fromTheRecord);
   });
 
-  it('HomePage_WhenTheManifestArrives_RedrawsEverySectionThatNamedTheOldPublication', () => {
+  it('HomePage_FromAManifest_LeavesNoDefaultFigureInASectionTheManifestChanges', () => {
     // The page's defaults state a file count and no callsign total; the
     // manifest here holds four files and a register of 4,323, flagged on the
     // publication of the same date.
-    const root = document.createElement('div');
-    renderHomeSections(root, defaultHomeModel());
-    const sectionText = (id: string): string => root.querySelector(`section[data-section="${id}"]`)?.textContent ?? '';
+    const filesFrom = (model: ReturnType<typeof defaultHomeModel>): string => {
+      const root = document.createElement('div');
+      renderHomeSections(root, model);
+      return root.querySelector('section[data-section="files"]')?.textContent ?? '';
+    };
     const defaultCount = defaultHomeModel().facts.count;
-    expect(sectionText('files')).toContain(`all ${defaultCount} files`);
+    expect(filesFrom(defaultHomeModel())).toContain(`all ${defaultCount} files`);
 
-    const fixture = holdingsFixture();
-    remountManifestSections(root, enhanceHomeModel(defaultHomeModel(), {
-      ...fixture,
-      latestRegister: { vintage: '2026-06-23', records: 4323 },
-    }));
-
-    expect(sectionText('files')).toContain('all 4 files');
-    expect(sectionText('files')).toContain('with 4,323 callsigns');
-    expect(sectionText('files')).not.toContain(`all ${defaultCount} files`);
-    // Still one section per id, in the original order.
-    expect([...root.querySelectorAll('section[data-section]')].map(s => s.getAttribute('data-section'))).toEqual([...HOME_SECTION_ORDER]);
+    const files = filesFrom(enhanceHomeModel(defaultHomeModel(), { ...holdingsFixture(), latestRegister: { vintage: '2026-06-23', records: 4323 } }));
+    expect(files).toContain('all 4 files');
+    expect(files).toContain('with 4,323 callsigns');
+    expect(files).not.toContain(`all ${defaultCount} files`);
   });
 
-  it('ManifestDerivedSections_AreAllRegistered_SoARemountCannotSkipOneSilently', () => {
+  it('ManifestDerivedSections_AreAllRegistered_SoTheDeployCannotSkipOneSilently', () => {
     for (const id of MANIFEST_DERIVED_SECTIONS) expect(HOME_SECTION_REGISTRY[id], id).toBeDefined();
     expect(MANIFEST_DERIVED_SECTIONS.length).toBeGreaterThan(0);
   });
@@ -3395,6 +3285,13 @@ describe('v1 lookup input retention (issue #921)', { tags: ['ui'] }, () => {
     const input = lookupBox();
     preserveLookupInput(document, '   ');
     expect(input.value).toBe('');
+  });
+
+  it('LookupInput_WhenTheNextCallsignIsAlreadyBeingTyped_IsNotOverwrittenByTheOneInTheAddress', () => {
+    const input = lookupBox();
+    input.value = 'M7TE';
+    preserveLookupInput(document, 'G4ABC');
+    expect(input.value).toBe('M7TE');
   });
 });
 

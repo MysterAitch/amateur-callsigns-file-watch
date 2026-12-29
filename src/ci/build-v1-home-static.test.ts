@@ -16,13 +16,10 @@ import {
   defaultHomeModel,
   enhanceHomeModel,
   parseHoldings,
-  renderHomeSections,
-  remountManifestSections,
 } from '../../site/v1/home-sections.js';
-import { renderDocument } from '../../site/v1/el.js';
 
-// The home page's no-script baseline, stamped at deploy from the holdings
-// manifest the page's script reads. Before this step existed the baseline was
+// The home page's files section, stamped at deploy from the holdings manifest.
+// The page has no script. Before this step existed the section was
 // hand-written: after the 22 September 2026 publication the page served with no
 // script went on saying 158,318 callsigns and naming 23 June 2026 as the newest
 // publication, two months after both had stopped being true.
@@ -76,7 +73,7 @@ const MAY_2027_NOT_A_REGISTER: Dataset[] = [
   { lane: 'foi', vintage: '2027-05-02', title: 'available pool', classes: ['available-pool'], rows: 30 },
 ];
 
-// The figures the committed page and the page's script defaults carry. None of
+// The figures the committed page and the defaults carry. None of
 // them may survive a stamp from a manifest that says otherwise.
 const HAND_WRITTEN_DEFAULTS = ['158,318', '2026-06-23', '23 June 2026', '65 files', 'all 65', '2013'];
 
@@ -160,31 +157,6 @@ describe('build-v1-home-static - the home page served with no script', { tags: [
       const text = norm(section?.textContent);
       for (const stale of HAND_WRITTEN_DEFAULTS) expect(text, `${id} still says ${stale}`).not.toContain(stale);
     }
-  });
-
-  it.each([
-    ['a register newest', MARCH_2027],
-    ['a month-only publication newest', APRIL_2027_MONTH_ONLY],
-    ['a non-register publication newest', MAY_2027_NOT_A_REGISTER],
-  ])('HomePage_WhenServedWithNoScript_WithS_MatchesWhatTheScriptDrawsFromTheSameManifest', (_scenario, datasets) => {
-    // The script's path: parse the very manifest bytes the stamp read, enhance
-    // the default model, re-mount the manifest-derived sections.
-    const manifest = holdingsJson(datasets);
-    const dir = scaffold(manifest);
-    buildV1HomeStatic(dir);
-    const holdings = parseHoldings(JSON.parse(manifest));
-    if (holdings === null) throw new Error('fixture manifest does not parse');
-    const scripted = renderDocument().createElement('div');
-    renderHomeSections(scripted, defaultHomeModel());
-    remountManifestSections(scripted, enhanceHomeModel(defaultHomeModel(), holdings));
-
-    const doc = served(dir);
-    expect(fileRows(doc).length).toBe(2);
-    expect(doc.querySelector(FILES)?.outerHTML).toBe(scripted.querySelector(FILES)?.outerHTML);
-    // Scoped to the files section: the lede above it says "since 2013" in
-    // fixed wording, which no manifest changes.
-    const scriptedFiles = norm(scripted.querySelector(FILES)?.textContent);
-    for (const stale of HAND_WRITTEN_DEFAULTS) expect(scriptedFiles, `the script still says ${stale}`).not.toContain(stale);
   });
 
   it('HomePage_WhenStamped_IsTheLookupAndTheFilesAndKeepsItsForm', () => {

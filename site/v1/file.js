@@ -1,5 +1,5 @@
 // @ts-check
-// v1 RELEASE PAGE BOOTSTRAP: re-mounts the shared header and footer. The
+// v1 RELEASE PAGE BOOTSTRAP. The
 // page's content is written into it at deploy (see file-sections.js) and is
 // not touched here, with one addition: a page reached from a callsign's page
 // carries that callsign in its address, and says what the release records
@@ -7,7 +7,7 @@
 // carry the callsign on. With no callsign in the address nothing is
 // fetched and the content stays exactly as served.
 
-import { renderSiteBar, renderFooter, mountInto, SHARED_MODULE_BASE } from './shell.js';
+import { SHARED_MODULE_BASE } from './shell.js';
 import { ENTRY_CALLSIGN_MAX, entriesFor, renderEntry } from './file-entry.js';
 import { carryCallsign } from './file-ref.js';
 
@@ -86,9 +86,6 @@ async function entrySection(callsign, pageName, shared) {
  * @param {() => Promise<SharedModules>} [loadShared]
  */
 export async function initFilePage(loadShared = loadSharedModules) {
-  mountInto('sitebar', renderSiteBar('files'));
-  mountInto('sitefooter', renderFooter());
-
   const typed = new URLSearchParams(window.location.search).get('c');
   const summary = document.querySelector('.file-page .file-summary');
   // Nothing a callsign could be made of: nothing is loaded for it.
