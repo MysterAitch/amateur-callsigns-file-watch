@@ -265,7 +265,12 @@ function validateIgnoredLines(dir: string, meta: ArchiveMeta): ValidationProblem
   // one exists, else raw.csv - because that is the text the normaliser reads
   // and whose every physical line the invariant accounts for. The verbatim
   // raw file's integrity is separately pinned by its sha256 declaration.
-  const parseSource = parseSourceFileName(meta);
+  let parseSource: string;
+  try {
+    parseSource = parseSourceFileName(meta);
+  } catch {
+    return problems; // several extracts: already reported above
+  }
   const rawPath = path.join(dir, parseSource);
   const normalisedDecl = meta.files['normalised.csv'];
   const ignored = meta.ignoredLines ?? [];
@@ -383,9 +388,13 @@ export function deepValidateEntryCsv(key: string): ValidationProblem[] {
   let meta: DeepValidationMeta | undefined;
   try {
     meta = parseJsonObject(fs.readFileSync(metaPath, 'utf8'), metaPath) as DeepValidationMeta;
-    parseSource = parseSourceFileName(meta);
   } catch {
     // Structural validation reports unreadable/malformed meta; parse raw.csv below.
+  }
+  try {
+    if (meta !== undefined) parseSource = parseSourceFileName(meta);
+  } catch (err) {
+    return [{ path: metaPath, problem: errorMessage(err) }];
   }
   const rawPath = path.join(entryDir(key), parseSource);
   if (!fs.existsSync(rawPath)) return [{ path: rawPath, problem: `${parseSource} is missing` }];

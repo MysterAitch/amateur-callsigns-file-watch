@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { JSDOM } from 'jsdom';
 import { buildInterdatasetStats, columnEmptiness, sourceHasProductColumn } from './build-interdataset-stats.ts';
 import { listArchiveKeys } from '../shared/archive.ts';
 import { BUILDER_PROJECTION_DIR_ENV } from '../shared/derived-entries.ts';
@@ -54,6 +55,20 @@ describe('Inter-dataset statistics — blank-product join (the lead statistic)',
     const page = read();
     expect(page).toContain('<td class="n">146,417</td><td class="n">39,987</td>');
     expect(page).not.toContain('<td class="n">146,417</td><td class="n"><span class="gap">(no product column)</span></td>');
+  });
+
+  it('Page_ForEveryPublication_NeverSaysNoProductColumnBesideAFlagThatNeedsOne', () => {
+    // Both statements were once on this page for one publication (issue #895).
+    const { document } = new JSDOM(read()).window;
+    const without = [...document.querySelectorAll('tr')]
+      .filter(row => row.textContent.includes('(no product column)'))
+      .map(row => row.querySelector('code')?.textContent ?? '');
+    expect(without).toContain('2022-05-30');
+    const flagRow = [...document.querySelectorAll('tr')].find(row => row.querySelector('td code')?.textContent === 'class-product-mismatch');
+    const headings = [...flagRow?.closest('table')?.querySelectorAll('th') ?? []].map(th => th.textContent.trim().slice(0, 10));
+    const counted = [...flagRow?.children ?? []].flatMap((cell, i) => (/[1-9]/.test(cell.textContent) ? [headings[i] ?? ''] : []));
+    expect(counted).toContain('2026-01-14');
+    expect(counted.filter(key => without.includes(key))).toEqual([]);
   });
 
   it('BlankProductTable_GenuinelyNoProductColumnPublication_StillReadsNoColumn', () => {
