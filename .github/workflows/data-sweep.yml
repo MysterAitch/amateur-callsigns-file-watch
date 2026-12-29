@@ -79,6 +79,7 @@ jobs:
             (
             set -e
             branch="${ref#refs/remotes/origin/}"
+            tip="$(git rev-parse "$ref")"
 
             # Fully merged (or empty) branches are leftovers - clean them up.
             # An unreadable answer is not "nothing ahead": only a rev-list
@@ -89,7 +90,12 @@ jobs:
             fi
             if [ -z "$ahead" ]; then
               echo "::notice::$branch is fully merged into main; deleting."
-              git push origin --delete "refs/heads/$branch" || true
+              # Only while it is still at the commit just judged. The fetch
+              # host can push a new publication to it at any moment, and a
+              # delete by name alone would take that with it.
+              if ! git push --force-with-lease="refs/heads/$branch:$tip" origin --delete "refs/heads/$branch"; then
+                echo "::warning::$branch was not deleted: it has moved, has already gone, or the delete was refused. The next sweep judges it again."
+              fi
               exit 0
             fi
 
@@ -108,7 +114,6 @@ jobs:
             # name also returns a pull request from a fork whose branch has
             # the same name, and acting on that one would put auto-merge on
             # content this sweep never judged.
-            tip="$(git rev-parse "$ref")"
             own_pr='map(select((.isCrossRepository | not) and .headRefOid == "'"$tip"'")) | .[0] // empty'
             existing="$(gh pr list --head "$branch" --state open \
               --json url,isCrossRepository,headRefOid,autoMergeRequest,assignees,comments,isDraft \
