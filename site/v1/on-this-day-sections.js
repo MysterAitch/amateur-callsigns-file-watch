@@ -22,7 +22,7 @@
 import { V1_COPY } from './copy.js';
 import { el } from './el.js';
 import { assertedByFold, caveatLinks, explainer, wireFoldLinks } from './history-common.js';
-import { fill, link } from './page-parts.js';
+import { callsignLink, fill, link } from './page-parts.js';
 import { wireTermPopovers } from './glossary.js';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
@@ -131,7 +131,7 @@ function entryLine(entry, data, legend) {
   const appendCallsigns = (into, callsigns) => {
     callsigns.forEach((cs, i) => {
       if (i > 0) into.append(' ');
-      into.appendChild(link(`callsign.html?c=${encodeURIComponent(cs)}`, cs, 'cs'));
+      into.appendChild(callsignLink(cs));
     });
   };
   // A <div>, not a paragraph: it can hold the fold below, which a paragraph

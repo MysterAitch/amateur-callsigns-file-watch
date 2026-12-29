@@ -37,6 +37,17 @@ export const inFigures = (n) => n.toLocaleString('en-GB');
  */
 export const link = (href, label, cls, name) => el('a', { class: cls || null, href, 'aria-label': name }, label);
 
+/** @param {string} callsign @returns {string} the address of what the site says about it */
+export const callsignHref = (callsign) => `callsign.html?c=${encodeURIComponent(callsign)}`;
+
+/**
+ * A callsign the record holds something about, as a link to its page. One made
+ * up or quoted to explain something stays as plain text.
+ * @param {string} callsign
+ * @returns {HTMLElement}
+ */
+export const callsignLink = (callsign) => link(callsignHref(callsign), callsign, 'cs');
+
 /**
  * One step of the way down to a page: a page above it, or, with no address,
  * where the reader is.

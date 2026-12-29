@@ -11,7 +11,7 @@ import { el } from './el.js';
 import { V1_COPY } from './copy.js';
 import { releasePage } from './file-page-name.js';
 import { incompleteNote } from './file-ref.js';
-import { fill } from './page-parts.js';
+import { callsignHref, fill } from './page-parts.js';
 
 // The longest cleaned callsign looked up from a page's address. Longer than
 // any callsign held, so nothing real is refused, and short enough that a
@@ -133,7 +133,7 @@ export function renderEntry(callsign, entries, statuses) {
   section.appendChild(el('p', { class: 'note file-entry-reading' }, copy.entryReading));
   const back = el('p', { class: 'file-entry-back' });
   const [before, after] = copy.entryBack.split('{callsign}');
-  back.appendChild(el('a', { href: `callsign.html?c=${encodeURIComponent(callsign)}` }, before, el('span', { class: 'cs' }, callsign), after));
+  back.appendChild(el('a', { href: callsignHref(callsign) }, before, el('span', { class: 'cs' }, callsign), after));
   section.appendChild(back);
   return section;
 }
