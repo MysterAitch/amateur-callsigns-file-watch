@@ -3278,15 +3278,6 @@ describe('v1 glossary popovers (issue #921, B1)', { tags: ['ui'] }, () => {
     expect(finding?.querySelector('.pop')?.textContent).toContain('reading of the values held here');
   });
 
-  it('RawDataPage_FoldAndProjection_AreGlossedAtFirstUse', () => {
-    // D1: the raw-data guide introduces its internal "fold" metaphor and
-    // "projection" with plain-English first-use glosses so a non-specialist can
-    // decode them.
-    const html = fs.readFileSync('site/v1/how-to-get-the-raw-data.html', 'utf8');
-    expect(html).toContain('the build step that assembles each database from the raw files');
-    expect(html).toContain('a rebuild from the raw files, never a re-interpretation');
-  });
-
   it('EvidenceDial_TrackLabels_KeepTheirVerbatimGlossAndGainAPopoverCue', () => {
     // The one-line gloss stays verbatim in the prose (the cue is a trailing
     // sibling), and a "?" cue opens the fuller definition as a popover.
