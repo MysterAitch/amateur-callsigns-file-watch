@@ -9,6 +9,11 @@
 const DATABASE_FILE = /\/([^/?]+\.sqlite(?:\.[a-z]+)?\.\d+)(?:\?|$)/;
 const WAITING_LISTED = 5;
 
+// The warning site/database-worker.js gives when it sends a read again. A check
+// prints it and does not fail for it: whether the page then worked is what the
+// rest of the check asks.
+export const READ_SENT_AGAIN = /^No answer to [A-Z]+ \S+ \([^)]*\)\. Asking again, attempt \d of \d\.$/;
+
 interface Read { name: string; startedAt: number }
 interface EndedRead { name: string; tookMs: number; outcome: string }
 
@@ -20,10 +25,11 @@ export class DatabaseReads {
   private lastEndedAt = 0;
 
   // `key` identifies one request from its start to its end.
-  started(key: object, url: string, range: string | undefined, now: number): void {
+  started(key: object, url: string, range: string | undefined, now: number, method = 'GET'): void {
     const file = DATABASE_FILE.exec(url)?.[1];
     if (file === undefined) return;
-    this.waiting.set(key, { name: `${file} ${range ?? 'whole file'}`, startedAt: now });
+    const what = method === 'GET' ? range ?? 'whole file' : `${method} only`;
+    this.waiting.set(key, { name: `${file} ${what}`, startedAt: now });
   }
 
   ended(key: object, outcome: string, now: number): void {
