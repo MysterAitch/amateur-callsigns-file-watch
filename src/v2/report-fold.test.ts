@@ -191,6 +191,26 @@ describe.skipIf(!duckDbAvailable())('report-fold — DuckDB query runner', { tag
     expect(rows).toEqual([{ ck: '2E1HON', n: 1 }, { ck: 'G6FMU', n: 1 }]);
   });
 
+  // Why sqlPathLiteral refuses a wildcard. The file asked for holds two
+  // callsigns and the one beside it holds one, so an answer of 1 came from the
+  // wrong file. If this ever answers 2, the refusal is no longer needed.
+  it('DuckDb_WhenANameIsAlsoAPattern_AnswersFromTheFileBesideIt', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fold-pattern-name-'));
+    try {
+      const asked = path.join(dir, 'sheet-[1].csv');
+      fs.writeFileSync(asked, 'callsign\nG1AAA\nG1AAB\n');
+      fs.writeFileSync(path.join(dir, 'sheet-1.csv'), 'callsign\nG9ZZZ\n');
+
+      const rows = foldQuery<{ n: number }>(
+        `SELECT count(*) AS n FROM read_csv(${sqlStringLiteral(asked.replace(/\\/g, '/'))}, header=true, all_varchar=true)`,
+      );
+
+      expect(rows).toEqual([{ n: 1 }]);
+    } finally {
+      fs.rmSync(dir, { recursive: true });
+    }
+  });
+
   // The file name is written to end the string literal early and carry a
   // query of its own. Known answer: the named file holds two callsigns, so
   // the count is 2 and there is one row. Were the name read as SQL, the list
