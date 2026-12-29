@@ -14,7 +14,11 @@ import { buildZip } from './zip.ts';
 
 function extractWith(systemTool: boolean, zipPath: string, destDir: string): void {
   if (systemTool && process.platform === 'win32') {
-    execFileSync('powershell.exe', ['-NoProfile', '-Command', `Expand-Archive -Path "${zipPath}" -DestinationPath "${destDir}"`]);
+    // Started from PowerShell 7, this inherits a module path on which that
+    // version's Expand-Archive comes first. It cannot run here, and the command
+    // still reports success, with nothing extracted.
+    const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toLowerCase() !== 'psmodulepath'));
+    execFileSync('powershell.exe', ['-NoProfile', '-Command', `Expand-Archive -Path "${zipPath}" -DestinationPath "${destDir}"`], { env });
   } else {
     execFileSync('unzip', ['-q', zipPath, '-d', destDir]);
   }
