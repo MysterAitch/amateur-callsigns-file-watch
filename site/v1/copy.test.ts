@@ -8,10 +8,8 @@ import {
   collectCopyStrings,
 } from './copy.js';
 
-// The JS half of the binding claims-bar wording gate (issue #921). The owner's
-// wording rules are machine-checked on both the browser and the build side; the
-// TS half lives in src/ci/render/v1-sections.test.ts and a mirror test there
-// holds the two registries' strings identical. Test names follow
+// The binding claims-bar wording gate (issue #921), over the one registry that
+// the browser and the build both import. Test names follow
 // Subject_Scenario_Outcome.
 
 const BANNED_PHRASES = [
@@ -22,7 +20,7 @@ const BANNED_PHRASES = [
   'confirmed-as-fact',
 ];
 
-describe('v1 copy — claims bar (JS)', { tags: ['unit'] }, () => {
+describe('v1 copy — claims bar', { tags: ['unit'] }, () => {
   it('BitemporalGlosses_WhereverTheyRender_AppearVerbatim', () => {
     expect(V1_COPY_STRINGS).toContain(EVENT_TIME_GLOSS);
     expect(V1_COPY_STRINGS).toContain(ASSERTION_TIME_GLOSS);

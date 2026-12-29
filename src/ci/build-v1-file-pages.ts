@@ -44,7 +44,7 @@ import { JSDOM } from 'jsdom';
 import { parseJsonObject } from '../shared/json-shape.ts';
 import { serialise, setBuildDocument } from '../../site/v1/el.js';
 import { filePageName, pageTitle, renderStatic } from '../../site/v1/file-sections.js';
-import { V1_COPY } from './render/v1-copy.ts';
+import { V1_COPY } from '../../site/v1/copy.js';
 import { filesModel, readDatasets, type FilesDataset } from './build-v1-files.ts';
 import { assertBalancedRegions, assertReparsesIdentically, stampMarkedRegion } from './static-region.ts';
 

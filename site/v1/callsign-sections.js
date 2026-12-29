@@ -1,7 +1,7 @@
 // @ts-check
 // v1 CALLSIGN SECTION REGISTRY (issue #921): the per-callsign page as a config
-// array of section ids resolved against a registry of { id, mount(host, model) }
-// — the browser twin of src/ci/render/v1-sections.ts. renderCallsignSections
+// array of section ids resolved against a registry of
+// { id, mount(host, model) }. renderCallsignSections
 // appends one <section data-section="id"> per entry in CALLSIGN_SECTION_ORDER
 // and mounts each section's live DOM, throwing on any id with no registered
 // mount.

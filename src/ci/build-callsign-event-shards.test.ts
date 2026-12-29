@@ -12,7 +12,7 @@ import {
 import { foldEventTimeProjection, type EventTimeProjection } from './event-time-projection.ts';
 import { deriveStateAtT, CAVEAT_GLOSSES, RULE_GLOSSES, EMPTY_STATE_CONTEXT } from './state-at-t.ts';
 import { EVENT_DATE_KINDS } from '../v2/claim.ts';
-import { V1_COPY } from './render/v1-copy.ts';
+import { V1_COPY } from '../../site/v1/copy.js';
 import type { ResolvedLedgerSource } from '../v2/collectors/types.ts';
 import type { SourceObservationSet } from '../v2/claim.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';

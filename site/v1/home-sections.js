@@ -1,7 +1,7 @@
 // @ts-check
 // v1 HOME SECTION REGISTRY (issue #921): the home page as a config array of
-// section ids resolved against a registry of { id, mount(host, model) } — the
-// browser twin of src/ci/render/v1-sections.ts. renderHomeSections appends one
+// section ids resolved against a registry of
+// { id, mount(host, model) }. renderHomeSections appends one
 // <section data-section="id"> per entry in HOME_SECTION_ORDER and mounts each
 // section's live DOM into it, throwing on any id with no registered mount. The
 // section bodies are static (the home page needs no per-request data); the few
