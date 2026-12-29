@@ -121,7 +121,7 @@ describe('Surprise-card wording — evidence-window honesty (issue #907)', { tag
 
 describe('Holdings-map readout (issue #712)', { tags: ['unit'] }, () => {
   it('ReadoutText_ADatasetCell_ReadsKindTitleVintageAndRowCount', () => {
-    expect(readoutText({ kindLabel: 'Register snapshot', title: 'Publication of 23 June 2026', vintage: '23 June 2026', rows: '158,318' }))
+    expect(readoutText({ kindLabel: 'Register snapshot', title: 'Publication of 23 June 2026', vintage: '23 June 2026', rows: '158,318 rows' }))
       .toBe('Register snapshot · Publication of 23 June 2026 · 23 June 2026 · 158,318 rows');
   });
   it('ReadoutText_ADatasetWithNoTabularData_OmitsTheRowCount', () => {
@@ -162,7 +162,7 @@ describe('Popover summary content (issue #741)', { tags: ['unit'] }, () => {
 
   it('PopoverLines_ADeclaredCompleteDatasetWithNoFlags_ListsTheReadoutThenCoverageOnly', () => {
     expect(popoverLines({
-      kindLabel: 'Register snapshot', title: 'Publication of 23 June 2026', vintage: '23 June 2026', rows: '158,318',
+      kindLabel: 'Register snapshot', title: 'Publication of 23 June 2026', vintage: '23 June 2026', rows: '158,318 rows',
       coverage: 'complete', qualityCount: '0', coverageAffecting: 'false',
     })).toEqual([
       'Register snapshot · Publication of 23 June 2026 · 23 June 2026 · 158,318 rows',
@@ -171,7 +171,7 @@ describe('Popover summary content (issue #741)', { tags: ['unit'] }, () => {
   });
   it('PopoverLines_ADeclaredPartialDatasetWithCoverageAffectingFlags_AddsTheFlagLine', () => {
     expect(popoverLines({
-      kindLabel: 'Register snapshot', title: 'Publication of 14 January 2025', vintage: '14 January 2025', rows: '150,000',
+      kindLabel: 'Register snapshot', title: 'Publication of 14 January 2025', vintage: '14 January 2025', rows: '150,000 rows',
       coverage: 'partial', qualityCount: '2', coverageAffecting: 'true',
     })).toEqual([
       'Register snapshot · Publication of 14 January 2025 · 14 January 2025 · 150,000 rows',
@@ -190,11 +190,11 @@ function holdingsMapHost(): { grid: HTMLElement; cellA: HTMLElement; cellB: HTML
     <ol id="hold-grid">
       <li><a class="hold-cell" href="#dataset-a"
         data-key="2026-06-23" data-kind="register-snapshot" data-kind-label="Register snapshot"
-        data-title="Publication of 23 June 2026" data-vintage="23 June 2026" data-rows="158,318"
+        data-title="Publication of 23 June 2026" data-vintage="23 June 2026" data-rows="158,318 rows"
         data-coverage="complete" data-quality="0" data-coverage-affecting="false"><span aria-hidden="true">R</span></a></li>
       <li><a class="hold-cell" href="#dataset-b"
         data-key="2025-01-14" data-kind="register-snapshot" data-kind-label="Register snapshot"
-        data-title="Publication of 14 January 2025" data-vintage="14 January 2025" data-rows="150,000"
+        data-title="Publication of 14 January 2025" data-vintage="14 January 2025" data-rows="150,000 rows"
         data-coverage="partial" data-quality="2" data-coverage-affecting="true"><span aria-hidden="true">R</span></a></li>
     </ol>
     <button id="elsewhere">elsewhere on the page</button>`;

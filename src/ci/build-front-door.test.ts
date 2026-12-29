@@ -76,11 +76,22 @@ describe('Home holdings map (issue #712)', { tags: ['unit'] }, () => {
     expect(tag).toContain('data-kind-label="Register snapshot"');
     expect(tag).toContain('data-title="Publication of 23 June 2026"');
     expect(tag).toContain('data-vintage="23 June 2026"');
-    expect(tag).toContain('data-rows="158,318"');
+    expect(tag).toContain('data-rows="158,318 rows"');
     // A dataset with no tabular data reports an empty row count, never a
     // hollow "0 rows".
     const notHeld = /<a class="hold-cell[^"]*"[^>]*href="datasets\/foi\/wdtk-2-notheld[^>]*>/.exec(html)?.[0] ?? '';
     expect(notHeld).toContain('data-rows=""');
+  });
+
+  it('HoldingsMap_WhereADatasetHasSeveralTables_SaysTheRowCountIsTheLargestOfThem', () => {
+    const several = holding({
+      key: 'wdtk-3-available', lane: 'foi', title: 'Available call signs', datasetClasses: ['available-pool'],
+      vintage: '2013-09-06', recordCount: 9683, tableCount: 3,
+    });
+    const cellFor = (h: Holding): string => /<a class="hold-cell[^>]*>/.exec(renderHoldingsMap([h]))?.[0] ?? '';
+    expect(cellFor(several)).toContain('data-rows="9,683 rows in the largest of its 3 tables"');
+    expect(cellFor(several)).toMatch(/aria-label="[^"]* — 9,683 rows in the largest of its 3 tables"/);
+    expect(cellFor({ ...several, tableCount: 1 })).toContain('data-rows="9,683 rows"');
   });
 
   it('HoldingsMap_EachCell_CarriesDeclaredCoverageAndQualityFlagsForThePopover', () => {

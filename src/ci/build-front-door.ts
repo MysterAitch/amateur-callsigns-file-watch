@@ -147,10 +147,15 @@ function coverageState(h: Holding): 'complete' | 'partial' | 'none' {
 function mapCell(h: Holding, latestKey: string | undefined): string {
   const cls = primaryClass(h);
   const kindLabel = humaniseClassKey(cls);
-  const rows = h.recordCount === undefined || h.recordCount === 0 ? '' : h.recordCount.toLocaleString('en-GB');
+  // Said in full here, so the cell's label and the readout cannot differ. A
+  // dataset of several tables counts its largest, never their sum: a callsign
+  // can be in more than one (collectHoldings in build-publisher-pages.ts).
+  const tables = h.tableCount ?? 1;
+  const rows = h.recordCount === undefined || h.recordCount === 0 ? ''
+    : `${h.recordCount.toLocaleString('en-GB')} rows${tables > 1 ? ` in the largest of its ${tables} tables` : ''}`;
   const vlabel = vintageLabel(h);
   const ariaParts = [`${kindLabel}: ${h.title}`, vlabel];
-  if (rows !== '') ariaParts.push(`${rows} rows`);
+  if (rows !== '') ariaParts.push(rows);
   const dataAttrs = [
     `data-key="${escapeHtml(h.key)}"`,
     `data-kind="${escapeHtml(cls)}"`,
