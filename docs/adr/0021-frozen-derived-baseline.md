@@ -80,7 +80,8 @@ them — but what their standing IS once nothing regenerates them.
 - A new publication reaches every surface — interactive, reports, download
   tiers, status grids — with **zero derivation latency**: no daily sweep PR
   between landing and visibility, and the auto-merge lane never waits on a
-  derivation.
+  derivation. *(Not so for the committed reports: see the second addendum of
+  2026-12-29.)*
 - The archive's byte-growth per publication drops to the raw file + meta
   (~19 MB of derived files per entry no longer accrue).
 - Consumers must never assume a committed derived file exists for an
@@ -206,3 +207,29 @@ read the file the same wrong way, so the parity gate saw them agree.
 - **What does not follow from it.** A better rule, a new flag, or a new column is
   not a reason to derive a frozen entry again. Another misreading of the bytes
   would need its own decision, recorded here.
+
+## Addendum (2026-12-29): a publication waits for its reports, and a person brings them
+
+This record says that landing a publication never waits on a derivation. That has
+not been true of the committed reports since `golden-master` became a required
+check in July 2026. A new publication changes the reports, so the check fails
+until the new ones are committed. The addendum of 2026-11-24 left open which
+should give way. This settles it (#1091, item 1).
+
+- **Decision.** The data waits. The check stays required, and the regenerated
+  reports are committed to the publication's own pull request before it merges.
+- **Who does it.** A person, who also has to approve that pull request's checks
+  (ADR 0002). The pull request lists the steps, and the sweep's workflow holds
+  their wording.
+- **Why.** The reports are where an unusual publication shows itself, and this
+  way somebody has them in hand before it is live.
+- **What it costs.** On 24 December 2026 it was 6 hours 43 minutes from the new
+  file being pushed to the site showing it.
+- **Rejected: let the reports catch up after the merge.** The site would show new
+  data beside reports that do not include it, and the check would need a rule for
+  which differences to forgive.
+- **Set aside: have the sweep regenerate them.** It was drafted in #1199. It runs
+  parsers and queries over a branch nobody has seen, in the workflow that holds
+  the token that can write.
+- **What would reverse it.** A way to regenerate them without that token in
+  reach; or publications arriving often enough that the steps are a burden.

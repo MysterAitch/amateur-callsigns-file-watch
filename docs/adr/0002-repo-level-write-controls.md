@@ -236,8 +236,9 @@ gh api -X PATCH repos/{owner}/{repo}/code-scanning/default-setup -f state=config
   Done — `tests` and `data-validation` are required checks (see the ruleset section).
 - **Update (2026-07-17)**: `golden-master` joined the required-status-checks set
   (#588 part 2, #583) alongside `tests` and `data-validation` — see the ruleset
-  section and the job's own comment in `.github/workflows/cicd.yaml` for the
-  activation step. Report-generation drift now holds open the PR that
+  section and the job's own comment in `.github/workflows/cicd.yaml`. What that
+  means for a new publication is in [ADR 0021](0021-frozen-derived-baseline.md)'s
+  second addendum of 2026-12-29. Report-generation drift now holds open the PR that
   introduced it, rather than only surfacing on the next scheduled sweep.
 - Dependency freshness: Dependabot (`.github/dependabot.yml`) keeps the SHA-pinned
   actions and npm dependencies updated via ordinary gated PRs. Chosen over hosted
