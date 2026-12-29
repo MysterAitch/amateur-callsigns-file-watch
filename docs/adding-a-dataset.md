@@ -153,7 +153,10 @@ Key the directory by the publication's data vintage: `archive/{YYYY-MM-DD}/`.
    callsigns (publisher duplicates), validation fails until a curated
    `qualityObservations[]` entry attests the fact (a statement mentioning the
    duplicate callsigns + evidence) — duplicates are preserved faithfully,
-   never repaired, but always loudly. Verify — never assume — that "padding"
+   never repaired, but always loudly. A list declared complete that has lost
+   more than 1% of the callsigns in the last whole one fails in the same way,
+   until an entry with `coverageAffecting: true` and `leavesOut` says what it
+   leaves out (`src/ci/list-changes.ts`). Verify — never assume — that "padding"
    columns are actually empty before ignoring them; document any stray
    content.
 

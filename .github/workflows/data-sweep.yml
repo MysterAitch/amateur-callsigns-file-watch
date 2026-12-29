@@ -349,7 +349,7 @@ jobs:
                 "" \
                 "Before it can merge:" \
                 "" \
-                "1. **Approve the workflow run.** A pull request opened by a workflow has its checks held until someone approves them; the button is on this pull request." \
+                "1. **Approve the workflow run.** A pull request opened by a workflow has its checks held until someone approves them; the button is on this pull request. The summary page of that run then says **what changed in this list**: read it before going on. If \`data-validation\` fails because callsigns are gone, Ofcom has probably left some out, and its message says what to record." \
                 "2. **Commit the regenerated reports.** A new publication changes the reports under \`reports/\`, so \`golden-master\` fails first time. Its run attaches them as the \`regenerated-goldens\` artifact: commit that, unedited, to this branch." \
                 "3. **Commit the dataset status file.** Run \`npm run dataset:status\` on this branch and commit \`docs/dataset-status.md\`." \
                 "" \

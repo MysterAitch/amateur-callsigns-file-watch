@@ -129,7 +129,7 @@ describe.skipIf(!RUNS_HERE)('data sweep step, executed', { tags: ['unit'] }, () 
     expect(created).toContain('run the CI/CD workflow on main by hand');
     expect(created).toContain('the site is not published until then');
     // In the order a person meets them: the publish step is after the merge.
-    const order = ['Approve the workflow run', 'regenerated-goldens', 'npm run dataset:status', 'After it merges', 'run the CI/CD workflow on main by hand']
+    const order = ['Approve the workflow run', 'what changed in this list', 'regenerated-goldens', 'npm run dataset:status', 'After it merges', 'run the CI/CD workflow on main by hand']
       .map((step) => created.indexOf(step));
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
