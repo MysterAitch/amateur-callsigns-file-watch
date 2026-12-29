@@ -2186,7 +2186,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
   // before it; one in October 2025 is not, whatever the start date is.
   it('Dates_WhenAnIssuedDateIsBeforeTheSeriesOpened_SaysSoWhereTheIssuedDateIsExplained', () => {
     const noteFor = (day: string, seriesIntro: string | null = '2025-10'): string | null => {
-      const model = keptModel([{ day: '2019-07-09', label: 'x', kindId: 'licence-version-original-start' }], [{ ...ISSUED, day }]);
+      const model = keptModel([{ day: '2019-07-09', label: 'licence start' }], [{ ...ISSUED, day }]);
       const root = mountDates({ ...model, series: 'M8', seriesIntro });
       setKept(root, true);
       return issuedNote(root);
