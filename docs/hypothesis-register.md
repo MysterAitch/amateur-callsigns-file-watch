@@ -664,22 +664,19 @@ and the reason it cannot be settled is the finding.**
 
 Two obstacles, both concrete. **No held source states a retention policy**:
 the refusals pinned in H10 establish what Ofcom does *not* hold, never that
-what it does hold is never removed. And **the publications show removal at
-scale**: 14,253 callsigns present in the `2025-11-11` publication are absent
-from `2026-01-14` (159,677 → 146,218 distinct callsigns, against only 794
-new).
+what it does hold is never removed. And **a list can leave out thousands of
+callsigns that Ofcom still records**: 14,253 callsigns present in the
+`2025-11-11` publication are absent from `2026-01-14` (159,677 → 146,218
+distinct callsigns, against only 794 new), and 14,217 of them are listed again
+in a publication since.
 
-That dropout also demonstrates why the two readings cannot be separated from
-the copies held. **6,138 of the 14,253 — 43% — are callsigns ending in the
-letter `Z`, and *no* callsign ending in `Z` survives in the `2026-01-14`
-publication at all (6,138 → 0).** An entire terminal-letter class leaving
-wholesale is not a licensing event; it is the export-shape anomaly already
-recorded in
-[`reports/column-drift.md`](../reports/column-drift.md) and on #564. So at
-least part of publication-level disappearance is an artefact of the export,
-which is exactly what a retention claim would need to be distinguished from.
-Whether the remainder reflects Ofcom's record shrinking or a differently
-scoped report cannot be told apart here; both readings fit.
+**14,170 of the 14,253 have a `Z` in them, and *no* callsign with a `Z` is in
+the `2026-01-14` publication at all.** That is the export-shape anomaly
+recorded in [`reports/column-drift.md`](../reports/column-drift.md) and on
+#564; two later publications leave out part of the same group (#1307). So
+almost all of that disappearance is an artefact of the export. The 36 not
+listed again could be Ofcom's record shrinking or a differently scoped report;
+both readings fit.
 
 The practical consequence is a narrowing, not an abandonment: a callsign
 disappearing between publications stays worth **flagging** — but as an
@@ -705,6 +702,12 @@ and the `Z`-cohort omission is folded mechanically into
   of persistence (14,253 dropouts across one vintage pair, 43% of them the
   `Z`-terminal cohort). The claim is retained because the *reason* it cannot
   be settled is itself worth recording. Originally recorded 2026-07-13.
+- 2026-12-29 — still `undeterminable`, on corrected evidence. The entry said
+  that the publications "show removal at scale", with 43% of the dropouts put
+  down to callsigns *ending* in `Z`. The gap is of callsigns with a `Z`
+  anywhere: 14,170 of the 14,253, or 99%. All but 36 of the 14,253 have been
+  listed again since, so the pair is not evidence that Ofcom removes records.
+  What still prevents an answer is that no source states a retention policy.
 
 ---
 

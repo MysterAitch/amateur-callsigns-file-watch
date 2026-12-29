@@ -70,6 +70,28 @@ const START_KIND = START_KINDS[0]; // a licence-start contribution kind
 const END_KIND = END_KINDS[0];     // licence-cancelled
 const RESERVATION_KIND = RESERVATION_KINDS[0]; // reserved-until
 
+describe('survival/cohort report — a latest list that leaves callsigns out', { tags: ['unit'] }, () => {
+  const cohort: SurvivalCohort = {
+    latestVintage: '2026-01-01', baseVintage: '2016-01-01', declaredCompleteVintages: VINTAGES,
+    coverage: [], outcomes: [{ outcome: 'still-listed', subjects: 90 }, { outcome: 'vanished', subjects: 10 }], livingAge: [],
+    observedEnds: { cancelSubjects: 0, pairedWithStart: 0, sameDay: 0, positiveSpan: 0, spanAtLeastOneYear: 0 },
+    eraCohort: [], classRetention: [{ licenceClass: 'Full', base: 50, stillListed: 43 }],
+    reservation: { claims: 0, subjects: 0, indefinite: 0, overTwoYears: 0, overFiveYears: 0, retrospective: 0, withLaterStart: 0, endYears: [] },
+    recordedGap: null,
+  };
+
+  it('SurvivalReport_WhereTheLatestListLeavesOutALetter_SaysHowMuchOfTheAbsenceHasIt', () => {
+    const report = renderSurvivalCohort({ ...cohort, recordedGap: { what: 'callsigns with a Z in them', letter: 'Z', missing: 10, missingWithLetter: 9, missingFromBase: 7, missingFromBaseWithLetter: 6 } });
+    expect(report).toContain('leaves out callsigns with a Z in them');
+    expect(report).toContain('Of the 10 subjects\nmissing from it, 9 have a `Z`');
+    expect(report).toContain('Of the 7 subjects of the base vintage missing from the latest, 6 have a `Z`');
+  });
+
+  it('SurvivalReport_WhereTheLatestListHasNoSuchGap_SaysNothingOfOne', () => {
+    expect(renderSurvivalCohort(cohort)).not.toContain('leaves out');
+  });
+});
+
 describe.skipIf(!duckDbAvailable())('survival/cohort fold — controlled ledger', { tags: ['unit'] }, () => {
   it('OutcomeTaxonomy_PresenceAndCancellationScenarios_ClassifiedIntoTheFourOutcomes', () => {
     const rows: Row[] = [
@@ -251,6 +273,29 @@ describe.skipIf(!duckDbAvailable())('survival/cohort fold — controlled ledger'
       }
     };
     expect(reportOf([...rows, ...versions])).toBe(reportOf(rows));
+  });
+
+  it('SurvivalReport_WhereTheLatestListLeavesOutALetter_CountsHowManyOfTheMissingHaveIt', () => {
+    // Issue #1307: counted by hand, 4 callsigns are missing from the latest list
+    // and 2 of them have a Z; 3 of the 4 were in the first list, 1 with a Z.
+    const rows: Row[] = [
+      listed('G1AAZ', '2016-01-01', 1), listed('G1AAZ', '2026-01-01', 1), // a Z, and still listed
+      listed('G1BZB', '2016-01-01', 2),
+      listed('G1CCC', '2016-01-01', 3),
+      listed('G1DDD', '2016-01-01', 4), listed('G1DDD', '2020-01-01', 4),
+      listed('G1EEZ', '2020-01-01', 5),
+    ];
+    const dir = writeLedger(rows);
+    try {
+      const ledger = path.join(dir, 'ledger');
+      const short = computeSurvivalCohort(ledger, VINTAGES, { what: 'callsigns with a Z in them', letter: 'Z' });
+      expect(short.recordedGap).toEqual({ what: 'callsigns with a Z in them', letter: 'Z', missing: 4, missingWithLetter: 2, missingFromBase: 3, missingFromBaseWithLetter: 1 });
+      // No list recorded as short, or a gap that no letter picks out: nothing to count.
+      expect(computeSurvivalCohort(ledger, VINTAGES).recordedGap).toBeNull();
+      expect(computeSurvivalCohort(ledger, VINTAGES, { what: 'some' }).recordedGap).toBeNull();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('SurvivalCohort_NoDeclaredCompleteVintages_FoldsToTheHonestEmptyReport', () => {
