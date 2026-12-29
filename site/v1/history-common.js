@@ -73,8 +73,7 @@ export function ledeWithCue(ledeText) {
  * The assertion-time fold for a dated claim: a compact expandable list of the
  * publications that assert it, the friendly title leading and the raw archive
  * key riding as a native tooltip. Dataset names are plain text — the v1 surface
- * links only to itself. `nrows`, where a source carries a per-claim row count,
- * rides after the title.
+ * links only to itself.
  * @param {HistoryDataset[]} datasets  the sources asserting this claim
  * @param {string} foldLabelTemplate   copy template with {count} and {files}
  * @returns {HTMLElement}
