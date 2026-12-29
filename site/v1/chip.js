@@ -7,6 +7,7 @@
 
 import { el } from './el.js';
 import { V1_COPY } from './copy.js';
+import { fill } from './page-parts.js';
 
 /** @typedef {{ date: string, count: number | string }} ChipFacts */
 
@@ -17,9 +18,8 @@ import { V1_COPY } from './copy.js';
  * @returns {{ text: string, title: string }}
  */
 export function datedFactChip(facts) {
-  /** @param {string} s */
-  const fill = (s) => s.replaceAll('{date}', facts.date).replaceAll('{count}', String(facts.count));
-  return { text: fill(V1_COPY.chip.template), title: fill(V1_COPY.chip.title) };
+  const values = { date: facts.date, count: facts.count };
+  return { text: fill(V1_COPY.chip.template, values), title: fill(V1_COPY.chip.title, values) };
 }
 
 /**
@@ -33,9 +33,8 @@ export function datedFactChip(facts) {
  */
 export function datedFactChipParts(facts) {
   const [rawBefore, rawAfter = ''] = V1_COPY.chip.template.split('{count}');
-  /** @param {string} s */
-  const fillDate = (s) => s.replaceAll('{date}', facts.date);
-  return { before: fillDate(rawBefore), count: String(facts.count), after: fillDate(rawAfter), title: datedFactChip(facts).title };
+  const { date } = facts;
+  return { before: fill(rawBefore, { date }), count: String(facts.count), after: fill(rawAfter, { date }), title: datedFactChip(facts).title };
 }
 
 /**

@@ -21,7 +21,8 @@
 
 import { V1_COPY } from './copy.js';
 import { el } from './el.js';
-import { link, fill, assertedByFold, caveatLinks, explainer, wireFoldLinks } from './history-common.js';
+import { assertedByFold, caveatLinks, explainer, wireFoldLinks } from './history-common.js';
+import { fill, link } from './page-parts.js';
 import { wireTermPopovers } from './glossary.js';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',

@@ -31,20 +31,13 @@ import { el } from './el.js';
 import { carryCallsign, fileRefFinder, fileRefNode, fileRefOf } from './file-ref.js';
 import { markInWords } from './file-entry.js';
 import { provenanceChip, termCue } from './glossary.js';
+import { fill as fillTemplate, inFigures, link } from './page-parts.js';
 import { citedPublication, publicationName } from './publication-name.js';
-import { neutraliseDisallowedScheme } from './safe-url.js';
 
 // A section's title, a level-two heading beneath the callsign's level-one
 // heading (the shell's section-label rule, in shell.css).
 /** @param {string} text @returns {HTMLElement} */
 const sectionLabel = (text) => el('h2', { class: 'lbl' }, text);
-
-/** @param {string} href @param {string} label @param {string | null} [cls] */
-const link = (href, label, cls = null) => {
-  const a = el('a', { class: cls || null }, label);
-  a.setAttribute('href', neutraliseDisallowedScheme(href));
-  return a;
-};
 
 // ---------------------------------------------------------------------------
 // Pure model shaping.
@@ -1990,12 +1983,6 @@ function mountFastAnswer(host, model) {
   host.appendChild(head);
 }
 
-// Fill a `{placeholder}` template from a map of values. Only the named
-// placeholders are substituted; any stray brace is left untouched, so a missing
-// value fails visibly rather than silently blanking.
-/** @param {string} tpl @param {Record<string, string>} vars @returns {string} */
-const fillTemplate = (tpl, vars) => tpl.replace(/\{(\w+)\}/g, (/** @type {string} */ m, /** @type {string} */ k) => (Object.hasOwn(vars, k) ? vars[k] : m));
-
 // Give a dial marker its tooltip (issue #921, A2): the same text on `title` (the
 // hover tooltip) and `aria-label` (the accessible equivalent), so a marker is
 // never a bare unlabelled dot. The scale as a whole keeps its role="img"
@@ -2805,14 +2792,13 @@ function mountFileListing(host, model) {
     host.appendChild(surface);
     return;
   }
-  const count = (/** @type {number} */ n) => n.toLocaleString('en-GB');
   /** @param {string} marker @returns {string} */
   const says = (marker) => markInWords(marker, listing.statuses);
   const others = listing.held - listing.listed;
 
   surface.appendChild(sectionLabel(others === 0
-    ? fillTemplate(c.headingAll, { held: count(listing.held) })
-    : fillTemplate(c.heading, { listed: count(listing.listed), held: count(listing.held) })));
+    ? fillTemplate(c.headingAll, { held: inFigures(listing.held) })
+    : fillTemplate(c.heading, { listed: inFigures(listing.listed), held: inFigures(listing.held) })));
 
   // The roles are the ones a table has anyway. They are spelled out because the
   // phone layout turns each row into a grid, and a browser may then stop
@@ -2831,9 +2817,9 @@ function mountFileListing(host, model) {
     const to = run.to === null ? c.undated : dayInWords(run.to);
     const tr = el('tr', { role: 'row' });
     tr.appendChild(el('td', { class: 'when', role: 'cell' }, from === to ? from : fillTemplate(c.dateRange, { from, to })));
-    tr.appendChild(el('td', { class: 'n', role: 'cell' }, count(run.count)));
+    tr.appendChild(el('td', { class: 'n', role: 'cell' }, inFigures(run.count)));
     const said = el('td', { class: 'says', role: 'cell' });
-    if (run.lone !== null) said.append(...fillTemplateNodes(c.notListedIn, { title: fileRefNode(run.lone.title, run.lone.ref), rows: count(run.lone.rows) }));
+    if (run.lone !== null) said.append(...fillTemplateNodes(c.notListedIn, { title: fileRefNode(run.lone.title, run.lone.ref), rows: inFigures(run.lone.rows) }));
     else said.append(says(run.marker));
     tr.appendChild(said);
     body.appendChild(tr);
@@ -2842,7 +2828,7 @@ function mountFileListing(host, model) {
   surface.appendChild(table);
 
   const all = el('details', { class: 'fold files-all' });
-  all.appendChild(el('summary', null, listing.listed === 1 ? c.showOne : fillTemplate(c.showAll, { listed: count(listing.listed) })));
+  all.appendChild(el('summary', null, listing.listed === 1 ? c.showOne : fillTemplate(c.showAll, { listed: inFigures(listing.listed) })));
   const ul = el('ul');
   for (const f of listing.files) {
     const li = el('li');
@@ -2857,13 +2843,13 @@ function mountFileListing(host, model) {
   surface.appendChild(all);
 
   const earliest = listing.earliest === null ? '' : fillTemplate(c.earliest, { month: formatSeriesIntroMonth(listing.earliest.slice(0, 7)) });
-  const rest = others === 0 ? '' : fillTemplate(others === 1 ? c.restOne : c.restMany, { others: count(others), callsign: model.key });
+  const rest = others === 0 ? '' : fillTemplate(others === 1 ? c.restOne : c.restMany, { others: inFigures(others), callsign: model.key });
   const tail = [rest, earliest].filter((s) => s !== '').join(' ');
   if (tail !== '') surface.appendChild(el('p', { class: 'note files-rest' }, tail));
   const copies = model.contestCopies ?? 0;
   if (copies > 0) {
     const also = el('p', { class: 'note files-also' });
-    also.append(...fillTemplateNodes(c.alsoContest, { count: count(copies), table: link('contest-callsigns.html', c.alsoContestTable) }));
+    also.append(...fillTemplateNodes(c.alsoContest, { count: inFigures(copies), table: link('contest-callsigns.html', c.alsoContestTable) }));
     const codes = [...new Set((model.contestLicensee ?? []).flatMap((entry) => entry.contest ?? []))].sort();
     if (codes.length === 0) also.append(c.alsoContestNot);
     else {

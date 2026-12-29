@@ -1,0 +1,68 @@
+// @ts-check
+// THE SMALL PIECES every page is put together from, each written once. A test
+// refuses a second copy (page-parts.test.ts).
+//
+// Nothing here needs the wording, the data, or another page's sections, so a
+// page can use these without loading any of them.
+
+import { el } from './el.js';
+
+/**
+ * Put values into a sentence's {blanks}. The sentence is read once, so a
+ * value that itself holds a {blank} is shown as it was given. A blank with no
+ * value stays in sight, where a gap in the sentence would be missed.
+ * @param {string} template
+ * @param {Readonly<Record<string, string | number | undefined>>} values
+ * @returns {string}
+ */
+export function fill(template, values) {
+  return template.replace(/\{(\w+)\}/g, (/** @type {string} */ blank, /** @type {string} */ name) => {
+    const value = Object.hasOwn(values, name) ? values[name] : undefined;
+    return value === undefined ? blank : String(value);
+  });
+}
+
+/** @param {number} n @returns {string} the number with a comma between thousands */
+export const inFigures = (n) => n.toLocaleString('en-GB');
+
+/**
+ * A link. The destination goes to el() with the element, never onto the
+ * element afterwards: el() puts what it is handed through the scheme
+ * allowlist, and nothing guards a setAttribute on the node it returns.
+ * @param {string} href
+ * @param {string} label
+ * @param {string | null} [cls]   an empty or absent class leaves no attribute
+ * @param {string} [name]         what a screen reader calls it, starting with the label
+ * @returns {HTMLElement}
+ */
+export const link = (href, label, cls, name) => el('a', { class: cls || null, href, 'aria-label': name }, label);
+
+/**
+ * The top of a page that sits under another: the way back, and the title.
+ * @param {(string | HTMLElement)[]} trail
+ * @param {string} title
+ * @returns {HTMLElement}
+ */
+export function pageHead(trail, title) {
+  return el('header', { class: 'head' },
+    el('p', { class: 'crumbs' }, ...trail.flatMap((step, i) => (i === 0 ? [step] : [' / ', step]))),
+    el('h1', null, title));
+}
+
+/**
+ * One part of a page's side column.
+ * @param {string} heading
+ * @param {...(string | HTMLElement)} body
+ * @returns {HTMLElement}
+ */
+export function sideSection(heading, ...body) {
+  return el('section', null, el('h2', null, heading), el('p', null, ...body));
+}
+
+/**
+ * A lane's name for comparing. The event data writes 'opendata' where the
+ * list of files held writes 'open-data'.
+ * @param {string} lane
+ * @returns {string}
+ */
+export const withoutHyphens = (lane) => lane.replace(/-/g, '');

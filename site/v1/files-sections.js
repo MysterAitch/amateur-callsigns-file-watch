@@ -11,7 +11,7 @@
 import { V1_COPY } from './copy.js';
 import { el } from './el.js';
 import { filePageName } from './file-sections.js';
-import { neutraliseDisallowedScheme } from './safe-url.js';
+import { fill, inFigures, link, sideSection } from './page-parts.js';
 
 /**
  * One of Ofcom's published lists.
@@ -46,16 +46,6 @@ import { neutraliseDisallowedScheme } from './safe-url.js';
 // within sight of each other.
 export const RELEASES_SHOWN = 6;
 
-/** @param {string} template @param {Record<string, string | number>} values */
-function fill(template, values) {
-  return template.replace(/\{(\w+)\}/g, (/** @type {string} */ whole, /** @type {string} */ key) => {
-    const value = values[key];
-    return value === undefined ? whole : String(value);
-  });
-}
-
-const number = (/** @type {number} */ n) => n.toLocaleString('en-GB');
-
 /** @param {string[]} labels @param {(string | HTMLElement)[][]} rows */
 export function table(labels, rows) {
   const t = el('table', { class: 'files-table' });
@@ -79,30 +69,26 @@ export function table(labels, rows) {
 /** @param {FilesModel} model */
 function countLine(model) {
   const copy = V1_COPY.filesPage;
-  const values = { files: number(model.files), releases: number(model.releases), first: model.firstYear ?? '', last: model.lastYear ?? '' };
+  const values = { files: inFigures(model.files), releases: inFigures(model.releases), first: model.firstYear ?? '', last: model.lastYear ?? '' };
   let line = model.firstYear === null || model.lastYear === null ? fill(copy.countNoYears, values) : fill(copy.count, values);
   if (model.undated === 1) line += ` ${copy.undatedOne}`;
-  if (model.undated > 1) line += ` ${fill(copy.undatedMany, { undated: number(model.undated) })}`;
+  if (model.undated > 1) line += ` ${fill(copy.undatedMany, { undated: inFigures(model.undated) })}`;
   return line;
 }
 
 /** @param {PublishedFile} file */
 function publishedRow(file) {
   const copy = V1_COPY.filesPage;
-  return [releaseLink('open-data', file.entry, `${file.date ?? copy.noDate}${file.latest ? copy.latest : ''}`), number(file.records), file.note ?? ''];
+  return [releaseLink('open-data', file.entry, `${file.date ?? copy.noDate}${file.latest ? copy.latest : ''}`), inFigures(file.records), file.note ?? ''];
 }
 
 /** @param {string} lane @param {string} entry @param {string} label */
-function releaseLink(lane, entry, label) {
-  const a = el('a', null, label);
-  a.setAttribute('href', neutraliseDisallowedScheme(filePageName(lane, entry)));
-  return a;
-}
+const releaseLink = (lane, entry, label) => link(filePageName(lane, entry), label);
 
 /** @param {RequestedRelease} release */
 function requestedRow(release) {
   const copy = V1_COPY.filesPage;
-  return [releaseLink('foi', release.entry, `${copy.foiPrefix}${release.date ?? copy.noDate}`), release.title, number(release.files)];
+  return [releaseLink('foi', release.entry, `${copy.foiPrefix}${release.date ?? copy.noDate}`), release.title, inFigures(release.files)];
 }
 
 /**
@@ -137,7 +123,7 @@ export function renderStatic(model) {
     const rest = model.onRequest.slice(RELEASES_SHOWN);
     if (rest.length > 0) {
       const fold = el('details', { class: 'files-more' });
-      fold.appendChild(el('summary', null, fill(copy.more, { count: number(rest.length) })));
+      fold.appendChild(el('summary', null, fill(copy.more, { count: inFigures(rest.length) })));
       fold.appendChild(table(labels, rest.map(requestedRow)));
       onRequest.appendChild(fold);
     }
@@ -147,28 +133,19 @@ export function renderStatic(model) {
   // Not Ofcom's, and not counted among its files.
   const contest = el('section', { class: 'files-list', id: 'contest' });
   contest.appendChild(el('h2', null, copy.contestLabel));
-  contest.appendChild(el('p', null, copy.contest, el('a', { href: 'contest-callsigns.html' }, copy.contestLink), '.'));
+  contest.appendChild(el('p', null, copy.contest, link('contest-callsigns.html', copy.contestLink), '.'));
   lists.appendChild(contest);
 
   // Suffixes, not callsigns, so not in the count above either.
   const withheld = el('section', { class: 'files-list', id: 'withheld' });
   withheld.appendChild(el('h2', null, copy.withheldLabel));
-  withheld.appendChild(el('p', null, copy.withheld, el('a', { href: 'withheld-suffixes.html' }, copy.withheldLink), '.'));
+  withheld.appendChild(el('p', null, copy.withheld, link('withheld-suffixes.html', copy.withheldLink), '.'));
   lists.appendChild(withheld);
   page.appendChild(lists);
 
   const side = el('aside', { class: 'files-side' });
-  const source = el('section');
-  source.appendChild(el('h2', null, copy.sourceLabel));
-  source.appendChild(el('p', null, copy.source));
-  side.appendChild(source);
-  const using = el('section');
-  using.appendChild(el('h2', null, copy.usingLabel));
-  const how = el('p');
-  const link = el('a', null, copy.howToGet);
-  link.setAttribute('href', 'how-to-get-the-raw-data.html');
-  how.appendChild(link);
-  using.appendChild(how);
+  side.appendChild(sideSection(copy.sourceLabel, copy.source));
+  const using = sideSection(copy.usingLabel, link('how-to-get-the-raw-data.html', copy.howToGet));
   using.appendChild(el('p', { class: 'hero-note' }, copy.independent));
   side.appendChild(using);
   page.appendChild(side);

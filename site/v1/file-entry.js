@@ -11,7 +11,7 @@ import { el } from './el.js';
 import { V1_COPY } from './copy.js';
 import { releasePage } from './file-page-name.js';
 import { incompleteNote } from './file-ref.js';
-import { neutraliseDisallowedScheme } from './safe-url.js';
+import { fill } from './page-parts.js';
 
 // The longest cleaned callsign looked up from a page's address. Longer than
 // any callsign held, so nothing real is refused, and short enough that a
@@ -19,11 +19,6 @@ import { neutraliseDisallowedScheme } from './safe-url.js';
 // The same figure as the callsign page's QUERY_DISPLAY_MAX; a test holds the
 // two together.
 export const ENTRY_CALLSIGN_MAX = 24;
-
-/** @param {string} template @param {Record<string, string>} values */
-function fill(template, values) {
-  return template.replace(/\{(\w+)\}/g, (whole, /** @type {string} */ name) => (Object.hasOwn(values, name) ? values[name] : whole));
-}
 
 /**
  * A file's mark for a callsign, in words: one of the marks every file can
@@ -138,9 +133,7 @@ export function renderEntry(callsign, entries, statuses) {
   section.appendChild(el('p', { class: 'note file-entry-reading' }, copy.entryReading));
   const back = el('p', { class: 'file-entry-back' });
   const [before, after] = copy.entryBack.split('{callsign}');
-  const a = el('a', null, before, el('span', { class: 'cs' }, callsign), after);
-  a.setAttribute('href', neutraliseDisallowedScheme(`callsign.html?c=${encodeURIComponent(callsign)}`));
-  back.appendChild(a);
+  back.appendChild(el('a', { href: `callsign.html?c=${encodeURIComponent(callsign)}` }, before, el('span', { class: 'cs' }, callsign), after));
   section.appendChild(back);
   return section;
 }

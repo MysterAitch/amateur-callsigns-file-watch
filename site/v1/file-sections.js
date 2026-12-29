@@ -10,7 +10,7 @@
 import { V1_COPY } from './copy.js';
 import { el } from './el.js';
 import { filePageName } from './file-page-name.js';
-import { neutraliseDisallowedScheme } from './safe-url.js';
+import { fill, inFigures, link, pageHead } from './page-parts.js';
 
 /**
  * A file as its publisher made it, held byte for byte.
@@ -40,16 +40,6 @@ import { neutraliseDisallowedScheme } from './safe-url.js';
 
 export { filePageName };
 
-/** @param {string} template @param {Record<string, string | number>} values */
-function fill(template, values) {
-  return template.replace(/\{(\w+)\}/g, (/** @type {string} */ whole, /** @type {string} */ key) => {
-    const value = values[key];
-    return value === undefined ? whole : String(value);
-  });
-}
-
-const number = (/** @type {number} */ n) => n.toLocaleString('en-GB');
-
 /**
  * A size a person can weigh: bytes below a thousand, then whole kilobytes,
  * then megabytes to one decimal place.
@@ -58,29 +48,22 @@ const number = (/** @type {number} */ n) => n.toLocaleString('en-GB');
  */
 export function sizeInWords(bytes) {
   const copy = V1_COPY.filePage;
-  if (bytes < 1000) return fill(copy.sizeBytes, { n: number(bytes) });
-  if (bytes < 1_000_000) return fill(copy.sizeKilobytes, { n: number(Math.round(bytes / 1000)) });
+  if (bytes < 1000) return fill(copy.sizeBytes, { n: inFigures(bytes) });
+  if (bytes < 1_000_000) return fill(copy.sizeKilobytes, { n: inFigures(Math.round(bytes / 1000)) });
   return fill(copy.sizeMegabytes, { n: (bytes / 1_000_000).toFixed(1) });
-}
-
-/** @param {string} href @param {string} label */
-function anchor(href, label) {
-  const a = el('a', null, label);
-  a.setAttribute('href', neutraliseDisallowedScheme(href));
-  return a;
 }
 
 /** @param {FilePageModel} model */
 function summaryLine(model) {
   const copy = V1_COPY.filePage;
   if (model.kind === 'published') {
-    let line = fill(copy.callsigns, { count: number(model.records ?? 0) });
+    let line = fill(copy.callsigns, { count: inFigures(model.records ?? 0) });
     if (model.latest) line += ` ${copy.latest}`;
     if (model.note !== null) line += ` ${model.note}`;
     return line;
   }
   const dated = model.date === null ? copy.releasedUndated : fill(copy.released, { date: model.date });
-  return `${dated} ${model.files === 1 ? copy.filesOne : fill(copy.filesMany, { count: number(model.files) })}`;
+  return `${dated} ${model.files === 1 ? copy.filesOne : fill(copy.filesMany, { count: inFigures(model.files) })}`;
 }
 
 /**
@@ -102,16 +85,12 @@ export function renderStatic(model) {
   const files = V1_COPY.filesPage;
   const page = el('div', { class: 'file-page' });
 
-  const head = el('header', { class: 'head' });
-  const crumbs = el('p', { class: 'crumbs' });
-  crumbs.appendChild(anchor('files.html', files.title));
-  crumbs.append(' / ');
-  crumbs.appendChild(model.kind === 'published'
-    ? anchor('files.html#published', files.publishedLabel)
-    : anchor('files.html#on-request', files.onRequestLabel));
-  head.appendChild(crumbs);
-  head.appendChild(el('h1', null, model.heading));
-  page.appendChild(head);
+  page.appendChild(pageHead([
+    link('files.html', files.title),
+    model.kind === 'published'
+      ? link('files.html#published', files.publishedLabel)
+      : link('files.html#on-request', files.onRequestLabel),
+  ], model.heading));
 
   page.appendChild(el('p', { class: 'file-summary' }, summaryLine(model)));
 
@@ -119,7 +98,7 @@ export function renderStatic(model) {
   for (const original of model.originals) {
     const values = { name: original.name, format: original.format, size: sizeInWords(original.bytes) };
     const li = el('li');
-    li.appendChild(anchor(original.href, fill(model.originals.length === 1 ? copy.getOne : copy.getNamed, values)));
+    li.appendChild(link(original.href, fill(model.originals.length === 1 ? copy.getOne : copy.getNamed, values)));
     get.appendChild(li);
   }
   page.appendChild(get);
@@ -127,9 +106,9 @@ export function renderStatic(model) {
 
   if (model.previous !== null || model.next !== null) {
     const step = el('p', { class: 'file-step' });
-    if (model.previous !== null) step.appendChild(anchor(model.previous.page, fill(copy.previous, { label: model.previous.label })));
+    if (model.previous !== null) step.appendChild(link(model.previous.page, fill(copy.previous, { label: model.previous.label })));
     if (model.previous !== null && model.next !== null) step.append(' ');
-    if (model.next !== null) step.appendChild(anchor(model.next.page, fill(copy.next, { label: model.next.label })));
+    if (model.next !== null) step.appendChild(link(model.next.page, fill(copy.next, { label: model.next.label })));
     page.appendChild(step);
   }
 

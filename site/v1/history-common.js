@@ -4,34 +4,15 @@
 // assertion-time fold, one caveat vocabulary and one mechanism-explainer idiom,
 // so they read as one instrument. Everything data-derived is written with
 // textContent, never innerHTML; the v1 surface links only to itself, so dataset
-// names render as plain text (the raw archive key rides as a native tooltip),
-// exactly as the callsign page's assertedByFold does (post-#956 conventions).
+// names render as plain text (the raw archive key rides as a native tooltip).
+// The callsign page has a fold of its own, whose files are references to their
+// pages (file-ref.js): the two hold different things, not two copies of one.
 
 import { inlineTerm, termCue } from './glossary.js';
 import { V1_COPY, CAVEAT_GLOSSARY_TERMS } from './copy.js';
 import { el } from './el.js';
+import { fill, link } from './page-parts.js';
 import { bracketedDate } from './publication-name.js';
-
-/**
- * A link. The destination goes through el() as an attribute, so it meets the
- * foundation's scheme allowlist rather than landing verbatim; an empty or
- * absent class leaves no class attribute behind.
- * @param {string} href @param {string} label @param {string | null} [cls]
- */
-export const link = (href, label, cls) => el('a', { class: cls || null, href }, label);
-
-/**
- * Fill {placeholder} tokens in a copy template. Every value is coerced to a
- * string; an unfilled token is left verbatim (visible, never silently dropped).
- * @param {string} template
- * @param {Record<string, string | number>} values
- * @returns {string}
- */
-export function fill(template, values) {
-  let out = template;
-  for (const [k, v] of Object.entries(values)) out = out.replaceAll(`{${k}}`, String(v));
-  return out;
-}
 
 /**
  * @typedef {object} HistoryDataset

@@ -10,6 +10,7 @@ import { dayInWords } from './day-in-words.js';
 import { el } from './el.js';
 import { sizeInWords } from './file-sections.js';
 import { table } from './files-sections.js';
+import { fill, link, pageHead, sideSection } from './page-parts.js';
 
 /**
  * @typedef {object} TableFile
@@ -30,14 +31,6 @@ import { table } from './files-sections.js';
  * @property {TableFile} all           every table in one file
  */
 
-/** @param {string} template @param {Record<string, string>} values */
-function fill(template, values) {
-  return template.replace(/\{(\w+)\}/g, (/** @type {string} */ whole, /** @type {string} */ key) => values[key] ?? whole);
-}
-
-/** @param {string} href @param {string} label @param {string} [name] what a screen reader calls it, starting with the label */
-const link = (href, label, name) => el('a', { href, 'aria-label': name }, label);
-
 /** @param {ContestTable} t */
 function row(t) {
   const copy = V1_COPY.contestTablesPage;
@@ -45,14 +38,9 @@ function row(t) {
   const whose = t.fetched ? copy.fetchedDay : t.heldOnly ? copy.heldOnlyDay : null;
   return [
     whose === null ? date : el('span', null, `${date} `, el('span', { class: 'whose-day' }, whose)),
-    t.original === null ? copy.noOriginal : link(t.original, copy.original, fill(copy.named, { label: copy.original, date })),
-    link(t.file.href, copy.csv, fill(copy.named, { label: copy.csv, date })),
+    t.original === null ? copy.noOriginal : link(t.original, copy.original, null, fill(copy.named, { label: copy.original, date })),
+    link(t.file.href, copy.csv, null, fill(copy.named, { label: copy.csv, date })),
   ];
-}
-
-/** @param {string} heading @param {...(string | HTMLElement)} body */
-function sideSection(heading, ...body) {
-  return el('section', null, el('h2', null, heading), el('p', null, ...body));
 }
 
 /**
@@ -63,9 +51,7 @@ function sideSection(heading, ...body) {
 export function renderStatic(model) {
   const copy = V1_COPY.contestTablesPage;
   const page = el('div', { class: 'file-page' });
-  page.appendChild(el('header', { class: 'head' },
-    el('p', { class: 'crumbs' }, link('files.html', V1_COPY.filesPage.title), ' / ', copy.crumb),
-    el('h1', null, copy.title)));
+  page.appendChild(pageHead([link('files.html', V1_COPY.filesPage.title), copy.crumb], copy.title));
 
   const body = el('div', { class: 'files-page' });
   const lists = el('div', { class: 'files-lists' });

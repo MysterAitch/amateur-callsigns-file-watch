@@ -8,6 +8,8 @@
 // reference to a file is resolved to its release in that list, and the page
 // is named from the release.
 
+import { withoutHyphens } from './page-parts.js';
+
 // A release's name becomes part of a page's file name, so it must already be
 // one: lower-case letters, digits, and hyphens. Anything else is refused, not
 // rewritten, because two releases rewritten to one name would share a page.
@@ -40,9 +42,6 @@ export function releasePage(release) {
   if (!PLAIN_NAME.test(lane) || !PLAIN_NAME.test(entry)) return null;
   return filePageName(lane, entry);
 }
-
-/** @param {string} lane @returns {string} */
-const withoutHyphens = (lane) => lane.replace(/-/g, '');
 
 /**
  * Finds the page of a file as the event data names it. The event data has
