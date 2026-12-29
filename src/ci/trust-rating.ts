@@ -63,6 +63,10 @@ export interface TrustViolation {
   detail: string;
 }
 
+function nothingRead(check: TrustViolation['check'], where: string, entries: number): TrustViolation[] {
+  return entries > 0 ? [] : [{ check, where, detail: 'no entries were found, so nothing was checked' }];
+}
+
 // ---- Authority totality -----------------------------------------------------
 
 function readArchiveMetaSync(archiveDir: string, key: string): ArchiveMeta {
@@ -86,21 +90,24 @@ export function foiProvenance(key: string, meta: { sourceKey: string }): SourceP
 // Every archive entry resolves to exactly one valid authority rung. An entry
 // that fails to classify (unknown lane, or a lane/sourceKey mismatch that would
 // inflate) is a violation — nothing is left unclassified, nothing guesses up.
-export function checkAuthorityTotality(
-  archiveDir: string = DIRS.archive,
-  foiDir: string = defaultFoiDir(),
-): TrustViolation[] {
-  const violations: TrustViolation[] = [];
+// Nor is a lane with no entries in order: that is a folder that was not read.
+export function checkAuthorityTotality(foiDir: string = defaultFoiDir()): TrustViolation[] {
+  const openDataKeys = listArchiveKeys();
+  const foiKeys = listFoiEntryKeys(foiDir);
+  const violations = [
+    ...nothingRead('authority-totality', 'archive', openDataKeys.length),
+    ...nothingRead('authority-totality', 'archive/foi', foiKeys.length),
+  ];
 
-  for (const key of listArchiveKeys()) {
-    const meta = readArchiveMetaSync(archiveDir, key);
+  for (const key of openDataKeys) {
+    const meta = readArchiveMetaSync(DIRS.archive, key);
     const resolution = deriveSourceAuthority(openDataProvenance(key, meta));
     if (!resolution.ok) {
       violations.push({ check: 'authority-totality', where: `archive/${key}`, detail: resolution.reason });
     }
   }
 
-  for (const key of listFoiEntryKeys(foiDir)) {
+  for (const key of foiKeys) {
     const meta = readFoiEntryMeta(foiDir, key);
     const resolution = deriveSourceAuthority(foiProvenance(key, meta));
     if (!resolution.ok) {
@@ -120,7 +127,12 @@ export function checkAuthorityTotality(
 // quietly rating a dataset higher (or lower) than its lane warrants — is a
 // violation.
 export function checkAuthorityConsistency(foiDir: string = defaultFoiDir()): TrustViolation[] {
-  const violations: TrustViolation[] = [];
+  const openDataRows = buildOpenDataRows();
+  const foiRows = buildFoiRows(foiDir);
+  const violations = [
+    ...nothingRead('authority-consistency', 'data-status', openDataRows.length),
+    ...nothingRead('authority-consistency', 'data-status:foi', foiRows.length),
+  ];
 
   const reconcile = (where: string, provenance: SourceProvenance, surfacedLabel: string): void => {
     const resolution = deriveSourceAuthority(provenance);
@@ -133,10 +145,10 @@ export function checkAuthorityConsistency(foiDir: string = defaultFoiDir()): Tru
     }
   };
 
-  for (const row of buildOpenDataRows()) {
+  for (const row of openDataRows) {
     reconcile(`data-status:${row.key}`, { location: row.key }, row.authority.label);
   }
-  for (const row of buildFoiRows(foiDir)) {
+  for (const row of foiRows) {
     reconcile(`data-status:foi/${row.key}`, { location: `foi/${row.key}` }, row.authority.label);
   }
 

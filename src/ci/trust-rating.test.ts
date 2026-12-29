@@ -20,6 +20,7 @@ import { readFoiEntryMeta, defaultFoiDir } from '../shared/foi-archive.ts';
 import { loadReferenceData } from '../sources/ofcom-amateur/components.ts';
 import type { ArchiveMeta } from '../shared/utils.ts';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { parseJsonObject } from '../shared/json-shape.ts';
 
@@ -57,6 +58,17 @@ describe('trust-rating archive authority gate', { tags: ['data-validity'] }, () 
     // Consistency: the one generated surface that labels authority never shows
     // a rung the canonical derivation contradicts.
     expect(checkAuthorityConsistency()).toEqual([]);
+  });
+
+  it('AuthorityChecks_OverAFolderWithNoEntries_SayNothingWasCheckedRatherThanThatAllIsWell', () => {
+    const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'trust-empty-'));
+    try {
+      const detail = 'no entries were found, so nothing was checked';
+      expect(checkAuthorityTotality(empty)).toEqual([{ check: 'authority-totality', where: 'archive/foi', detail }]);
+      expect(checkAuthorityConsistency(empty)).toEqual([{ check: 'authority-consistency', where: 'data-status:foi', detail }]);
+    } finally {
+      fs.rmSync(empty, { recursive: true, force: true });
+    }
   });
 });
 
