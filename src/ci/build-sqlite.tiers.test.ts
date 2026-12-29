@@ -95,12 +95,14 @@ describe('Published data tiers', { tags: ['unit', 'data-validity'] }, () => {
       const filtered = db.prepare("SELECT intended_complete, coverage_affecting FROM history_datasets WHERE dataset = '2025-06-04'").get() as { intended_complete: string; coverage_affecting: string };
       expect(filtered.intended_complete).toBe('true');
       expect(filtered.coverage_affecting).toContain('blank product');
-      // Longitudinal join keys: cleaned unifies publisher artefacts
-      // (2E1HON and its NBSP-damaged 2022 twin share one key), suffix
+      // Longitudinal join keys: cleaned unifies publisher artefacts, suffix
       // enables cohort joins against the withheld list, which rides into
-      // the combined so those queries run in one database.
-      const cleanedTwins = db.prepare("SELECT COUNT(DISTINCT callsign) AS c FROM register_history WHERE cleaned = '2E1HON'").get() as { c: number | bigint };
-      expect(Number(cleanedTwins.c)).toBeGreaterThanOrEqual(2);
+      // the combined so those queries run in one database. Every one of the
+      // lists here that holds 2E1HON has a no-break space after it, whichever
+      // way the file stores that character, so it has one spelling and is
+      // found by its cleaned key.
+      const spellings = db.prepare("SELECT DISTINCT callsign FROM register_history WHERE cleaned = '2E1HON'").all();
+      expect(spellings.map(row => row.callsign)).toEqual([`2E1HON${String.fromCharCode(0xa0)}`]);
       // The ever-forbidden union (1,465 shared 2016/2019 set plus JIZ) rides
       // into the combined from reference-data/forbidden-suffixes.csv.
       const forbidden = db.prepare('SELECT COUNT(*) AS c FROM ref_forbidden_suffixes').get() as { c: number | bigint };
@@ -112,7 +114,7 @@ describe('Published data tiers', { tags: ['unit', 'data-validity'] }, () => {
       // G0TQK + G0TQK followed by a no-break space) - cleaned unifies
       // them for longitudinal joins.
       const rhTwins = db.prepare("SELECT COUNT(DISTINCT callsign) AS c FROM register_history WHERE cleaned = 'G0TQK'").get() as { c: number | bigint };
-      expect(Number(rhTwins.c)).toBeGreaterThanOrEqual(2);
+      expect(Number(rhTwins.c)).toBe(2);
     } finally {
       db.close();
     }

@@ -10,8 +10,8 @@ signal in its own right.
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | _records_ | 159654 | 163342 | 158318 | 146417 | 159895 | 1074 | 112650 | 1074 | 157427 | 152084 | 151152 |
 | Excel-date-shaped callsigns | 0 | 0 | 0 | 0 | 15 | 0 | 0 | 0 | 16 | 15 | 15 |
-| encoding-failure characters | 3 | 3 | 0 | 0 | 0 | 0 | 2 | 0 | 3 | 3 | 3 |
-| whitespace/invisible-bearing | 2 | 2 | 5 | 5 | 5 | 0 | 2 | 0 | 2 | 1 | 1 |
+| encoding-failure characters | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| whitespace/invisible-bearing | 5 | 5 | 5 | 5 | 5 | 0 | 4 | 0 | 5 | 4 | 4 |
 | post-normalisation duplicates | 4 | 4 | 4 | 2 | 2 | 0 | 1 | 0 | 4 | 4 | 4 |
 | empty callsigns | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 4 |
 | lowercase-bearing | 9 | 2 | 2 | 1 | 16 | 0 | 2 | 0 | 18 | 17 | 17 |
@@ -25,7 +25,6 @@ long-standing allocations, not an anomaly by itself).
 | flag | 2026-12-24 | 2026-09-22 | 2026-06-23 | 2026-01-14 | 2025-11-11 | 2025-06-08 | 2025-06-04 | 2025-05-27 | 2025-04-08 | 2023-02-20 | 2022-05-30 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | `class-product-mismatch` | 23 | 24 | 24 | 22 | 26 | 0 | 5 | 0 | 5 | 3 | 0 |
-| `encoding-failure` | 3 | 3 | 0 | 0 | 0 | 0 | 2 | 0 | 3 | 3 | 3 |
 | `excel-date-shape` | 0 | 0 | 0 | 0 | 15 | 0 | 0 | 0 | 16 | 15 | 15 |
 | `forbidden-suffix` | 2817 | 3176 | 2830 | 424 | 3169 | 1 | 3149 | 1 | 3170 | 3156 | 3154 |
 | `forbidden-suffix-issued-after-first-known-list` | 105 | 103 | 106 | 36 | 101 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -35,7 +34,7 @@ long-standing allocations, not an anomaly by itself).
 | `rsl-in-register` | 22 | 23 | 22 | 12 | 15 | 1 | 23 | 1 | 23 | 22 | 22 |
 | `stripped-collision` | 4 | 4 | 4 | 2 | 2 | 0 | 1 | 0 | 4 | 4 | 4 |
 | `unknown-prefix-series` | 1 | 1 | 1 | 1 | 1 | 0 | 0 | 0 | 1 | 1 | 1 |
-| `whitespace` | 2 | 2 | 5 | 5 | 5 | 0 | 2 | 0 | 2 | 1 | 1 |
+| `whitespace` | 5 | 5 | 5 | 5 | 5 | 0 | 4 | 0 | 5 | 4 | 4 |
 
 ## Parse statuses
 
@@ -59,33 +58,19 @@ long-standing allocations, not an anomaly by itself).
 </details>
 
 <details>
-<summary>Examples: encoding-failure characters</summary>
-
-| dataset | examples |
-|---|---|
-| 2026-12-24 | `2E1HON{U+FFFD}`, `G0TQK{U+FFFD}`, `G7IWE{U+FFFD}` |
-| 2026-09-22 | `2E1HON{U+FFFD}`, `G0TQK{U+FFFD}`, `G7IWE{U+FFFD}` |
-| 2025-06-04 | `2E1HON{U+FFFD}`, `G0TQK{U+FFFD}` |
-| 2025-04-08 | `2E1HON{U+FFFD}`, `G0TQK{U+FFFD}`, `G7IWE{U+FFFD}` |
-| 2023-02-20 | `2E1HON{U+FFFD}`, `G0TQK{U+FFFD}`, `G7IWE{U+FFFD}` |
-| 2022-05-30 | `2E1HON{U+FFFD}`, `G0TQK{U+FFFD}`, `G7IWE{U+FFFD}` |
-
-</details>
-
-<details>
 <summary>Examples: whitespace/invisible-bearing</summary>
 
 | dataset | examples |
 |---|---|
-| 2026-12-24 | `G6{space}FMU`, `M/TKG{space}2021` |
-| 2026-09-22 | `G6{space}FMU`, `M/TKG{space}2021` |
+| 2026-12-24 | `2E1HON{nbsp}`, `G0TQK{nbsp}`, `G6{space}FMU`, `G7IWE{nbsp}`, `M/TKG{space}2021` |
+| 2026-09-22 | `2E1HON{nbsp}`, `G0TQK{nbsp}`, `G6{space}FMU`, `G7IWE{nbsp}`, `M/TKG{space}2021` |
 | 2026-06-23 | `2E1HON{nbsp}`, `G0TQK{nbsp}`, `G6{space}FMU`, `G7IWE{nbsp}`, `M/TKG{space}2021` |
 | 2026-01-14 | `2E1HON{nbsp}`, `G0TQK{nbsp}`, `G6{space}FMU`, `G7IWE{nbsp}`, `M/TKG{space}2021` |
 | 2025-11-11 | `2E1HON{nbsp}`, `G0TQK{nbsp}`, `G6{space}FMU`, `G7IWE{nbsp}`, `M/TKG{space}2021` |
-| 2025-06-04 | `G6{space}FMU`, `M/TKG{space}2021` |
-| 2025-04-08 | `G6{space}FMU`, `M/TKG{space}2021` |
-| 2023-02-20 | `G6{space}FMU` |
-| 2022-05-30 | `G6{space}FMU` |
+| 2025-06-04 | `2E1HON{nbsp}`, `G0TQK{nbsp}`, `G6{space}FMU`, `M/TKG{space}2021` |
+| 2025-04-08 | `2E1HON{nbsp}`, `G0TQK{nbsp}`, `G6{space}FMU`, `G7IWE{nbsp}`, `M/TKG{space}2021` |
+| 2023-02-20 | `2E1HON{nbsp}`, `G0TQK{nbsp}`, `G6{space}FMU`, `G7IWE{nbsp}` |
+| 2022-05-30 | `2E1HON{nbsp}`, `G0TQK{nbsp}`, `G6{space}FMU`, `G7IWE{nbsp}` |
 
 </details>
 
@@ -94,15 +79,15 @@ long-standing allocations, not an anomaly by itself).
 
 | dataset | examples |
 |---|---|
-| 2026-12-24 | `G0TQK{U+FFFD}`, `G6{space}FMU`, `G7IWE{U+FFFD}`, `M/EI-8-DJ` |
-| 2026-09-22 | `G0TQK{U+FFFD}`, `G6{space}FMU`, `G7IWE{U+FFFD}`, `M/EI-8-DJ` |
+| 2026-12-24 | `G0TQK{nbsp}`, `G6{space}FMU`, `G7IWE{nbsp}`, `M/EI-8-DJ` |
+| 2026-09-22 | `G0TQK{nbsp}`, `G6{space}FMU`, `G7IWE{nbsp}`, `M/EI-8-DJ` |
 | 2026-06-23 | `G0TQK{nbsp}`, `G6{space}FMU`, `G7IWE{nbsp}`, `M/EI-8-DJ` |
 | 2026-01-14 | `G0TQK{nbsp}`, `G6{space}FMU` |
 | 2025-11-11 | `G0TQK{nbsp}`, `G6{space}FMU` |
 | 2025-06-04 | `M/EI-8-DJ` |
-| 2025-04-08 | `G0TQK{U+FFFD}`, `G6{space}FMU`, `G7IWE{U+FFFD}`, `M/EI-8-DJ` |
-| 2023-02-20 | `G0TQK{U+FFFD}`, `G6{space}FMU`, `G7IWE{U+FFFD}`, `M/EI-8-DJ` |
-| 2022-05-30 | `G0TQK{U+FFFD}`, `G6{space}FMU`, `G7IWE{U+FFFD}`, `M/EI-8-DJ` |
+| 2025-04-08 | `G0TQK{nbsp}`, `G6{space}FMU`, `G7IWE{nbsp}`, `M/EI-8-DJ` |
+| 2023-02-20 | `G0TQK{nbsp}`, `G6{space}FMU`, `G7IWE{nbsp}`, `M/EI-8-DJ` |
+| 2022-05-30 | `G0TQK{nbsp}`, `G6{space}FMU`, `G7IWE{nbsp}`, `M/EI-8-DJ` |
 
 </details>
 
@@ -173,4 +158,3 @@ callsign, so it never reaches a callsign-shard entry or lookup.
 | `/` | U+002F | solidus (portable/reciprocal separator) |
 | `{` | U+007B | (unnamed) |
 | `}` | U+007D | (unnamed) |
-| `{U+FFFD}` | U+FFFD | replacement character (encoding failure) |
