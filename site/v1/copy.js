@@ -357,6 +357,13 @@ export const V1_COPY = {
         'reserved-until': 'Reserved until',
         // Named as what the list calls it: Ofcom has not said what it is.
         'licence-version-issued': 'Issued date for the licence version, as Ofcom’s list gives it',
+        // Dates of the record, so each says "record": "licence version last
+        // changed" would read as something that happened to the licence.
+        'record-created': 'Register record created',
+        'record-last-modified': 'Register record last changed',
+        'licence-created': 'Licence record created',
+        'licence-last-modified': 'Licence record last changed',
+        'licence-version-last-modified': 'Licence version record last changed',
       },
       startCaveat: 'A start date is the earliest one that survives in the file that gives it. It may not be the original.',
       pre1977: 'A start date before 1977 may be wrong. The register’s start dates from before 1977 are reported to be unreliable; we have not confirmed that with Ofcom. The date is shown as the files give it.',
