@@ -25,7 +25,7 @@
  */
 
 import { chromium, expect, type ConsoleMessage, type Page } from '@playwright/test';
-import { DatabaseReads, READ_SENT_AGAIN } from './database-reads.ts';
+import { DatabaseReads, isDatabaseFile, READ_SENT_AGAIN, refusedRead } from './database-reads.ts';
 import { primeLedgerCdn } from './ledger-warmup.ts';
 
 // Benign console output shared with console-check.ts. Keep tight + documented.
@@ -259,12 +259,20 @@ async function run(browser: Awaited<ReturnType<typeof chromium.launch>>, check: 
   page.on('console', (msg: ConsoleMessage) => {
     const type = msg.type();
     if (READ_SENT_AGAIN.test(msg.text())) console.log(`  note ${check.page} ${msg.text()}`);
+    // The browser's own line for a 5xx on a database file. The page asks again,
+    // so the status is logged below, and the check fails only if the page then
+    // does not work. A file that is missing (404) still fails it here.
+    else if (isDatabaseFile(msg.location().url) && /^Failed to load resource: .* status of 5\d\d/.test(msg.text())) return;
     else if ((type === 'error' || type === 'warning') && !allowed(msg.text())) consoleIssues.push(`console.${type}: ${msg.text()}`);
   });
   page.on('pageerror', err => { if (!allowed(err.message)) consoleIssues.push(`pageerror: ${err.message}`); });
   // The page's own requests and its database worker's both arrive here.
   const reads = new DatabaseReads();
   page.on('request', request => { reads.started(request, request.url(), request.headers()['range'], Date.now(), request.method()); });
+  page.on('response', response => {
+    const refused = refusedRead(response.url(), response.status(), response.headers());
+    if (refused !== undefined) console.log(`  note ${check.page} ${refused}`);
+  });
   page.on('requestfinished', request => { reads.ended(request, 'answered', Date.now()); });
   page.on('requestfailed', request => { reads.ended(request, request.failure()?.errorText ?? 'failed', Date.now()); });
   const failuresBefore = failures.length;

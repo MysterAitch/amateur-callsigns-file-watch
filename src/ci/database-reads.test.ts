@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { DatabaseReads } from './database-reads.ts';
+import { DatabaseReads, refusedRead } from './database-reads.ts';
 
 // When the ledger or playground check fails after a deploy, its log has to say
 // what the page was waiting for: a read that never got an answer looks the same
@@ -54,6 +54,26 @@ describe('database reads of a failed check (issue #1233)', { tags: ['unit'] }, (
       '0 database reads answered',
       'no answer after 60.0 s: claim-ledger.sqlite.png.000 HEAD only',
     ]);
+  });
+
+  it('FailedCheck_WhenAReadWasSentAgainUnderAnotherSpellingOfItsPath_StillListsItAsSent', () => {
+    const reads = new DatabaseReads();
+    reads.started({}, 'https://host/data/claim-ledger%2Esqlite%2Epng.003?cb=sha7', 'bytes=0-4095', 0);
+    expect(reads.report(9_000)).toEqual([
+      '0 database reads answered',
+      'no answer after 9.0 s: claim-ledger%2Esqlite%2Epng.003 bytes=0-4095',
+    ]);
+  });
+
+  it('RefusedRead_WhenADatabaseFile_SaysWhichServerRefusedItAndWhetherTheAnswerWasHeld', () => {
+    expect(refusedRead(file('003'), 503, { 'x-served-by': 'cache-abc', 'x-cache': 'MISS', 'x-github-request-id': 'A:1', server: 'x' }))
+      .toBe('status 503 for claim-ledger.sqlite.png.003 (x-served-by: cache-abc, x-cache: MISS, x-github-request-id: A:1)');
+    expect(refusedRead(file('003'), 503, {})).toBe('status 503 for claim-ledger.sqlite.png.003 (no cache headers)');
+  });
+
+  it('RefusedRead_WhenAnsweredOrNotADatabaseFile_IsNothing', () => {
+    expect(refusedRead(file('003'), 206, {})).toBeUndefined();
+    expect(refusedRead('https://host/ledger.js', 503, {})).toBeUndefined();
   });
 
   it('FailedCheck_WhenThePageReadNoDatabase_SaysSo', () => {
