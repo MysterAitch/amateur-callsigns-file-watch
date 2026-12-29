@@ -1188,6 +1188,12 @@ jobs:
       # launched v1 URLs and a robots.txt pointing at it.
       - name: Build the root discovery files
         run: node src/ci/build-root-discovery.ts _site https://mysteraitch.github.io/amateur-callsigns-file-watch
+      # Give every script and stylesheet address at the root the id of this
+      # build, so a browser does not run scripts from two of them (issue
+      # #1236). After every step that writes a page or a script at the root;
+      # cicd-workflow-structure.test.ts holds that.
+      - name: Tie the scripts and stylesheets to one build
+        run: node src/ci/build-v1-one-build.ts _site
       # Last look at the tree before it can be published (issue #1204): every
       # page is parsed as a browser parses it, and a link target the scheme
       # allowlist refuses, or an inline event handler, fails the job here. Why
