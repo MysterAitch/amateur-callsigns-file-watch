@@ -2,13 +2,34 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { callsignLink, fill, inFigures, link, pageHead, renderBreadcrumb, sideSection, withoutHyphens } from './page-parts.js';
+import { callsignLink, fill, inFigures, link, pageHead, renderBreadcrumb, sideSection, withLink, withoutHyphens } from './page-parts.js';
 import { LINK_TARGET_CORPUS } from '../../src/testing/link-target-corpus.ts';
 import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
 import { expectPinnedMarkup } from '../../src/testing/pinned-markup.ts';
 
 // The small pieces every page is put together from. Each had between two and
 // eight copies, and the copies of `fill` did not agree with one another.
+
+describe('v1 page parts - a link inside a sentence', { tags: ['unit'] }, () => {
+  const shown = (parts: Array<string | HTMLElement>): string => {
+    const p = document.createElement('p');
+    p.append(...parts);
+    return p.innerHTML;
+  };
+
+  it('WithLink_GivenAPhraseInTheSentence_LinksThePhraseAndKeepsEveryOtherWord', () => {
+    expect(shown(withLink('A letter of 2017 says so.', 'letter of 2017', 'https://example.org/l.pdf')))
+      .toBe('A <a href="https://example.org/l.pdf">letter of 2017</a> says so.');
+    expect(shown(withLink('Letter first', 'Letter', 'https://example.org/'))).toBe('<a href="https://example.org/">Letter</a> first');
+  });
+
+  it('WithLink_WhenThePhraseIsAbsentOrThereTwice_Refuses', () => {
+    // A reworded sentence must not quietly lose its source.
+    expect(() => withLink('A letter says so.', 'letter of 2017', 'https://example.org/')).toThrow(/letter of 2017/);
+    expect(() => withLink('One list, and another list.', 'list', 'https://example.org/')).toThrow(/list/);
+    expect(() => withLink('Any sentence.', '', 'https://example.org/')).toThrow();
+  });
+});
 
 describe('v1 page parts - filling in a sentence', { tags: ['unit'] }, () => {
   it('Fill_GivenAValueForEachBlank_PutsEachInItsPlaceHoweverOftenItAppears', () => {

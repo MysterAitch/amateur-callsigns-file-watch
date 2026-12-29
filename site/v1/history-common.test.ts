@@ -7,6 +7,7 @@ import {
   caveatLinks,
   explainer,
 } from './history-common.js';
+import { V1_COPY } from './copy.js';
 import { expectPinnedMarkup } from '../../src/testing/pinned-markup.ts';
 
 // The helpers the two history journeys share. Every one of them places
@@ -77,6 +78,16 @@ describe('v1 history - shared helpers as served', { tags: ['ui'] }, () => {
     const fold = explainer('reading-these-dates', 'Reading these dates', 'Each date is a claim.', CAVEATS, ['Background that no caveat covers.']);
     expect([...fold.querySelectorAll('li')].map(li => li.id)).toEqual(['reading-these-dates-earliest-surviving', 'reading-these-dates-availability-trap', '']);
     expectPinnedMarkup('history-explainer', fold.outerHTML);
+  });
+
+  it('Explainer_WhereACaveatNamesItsSource_LinksToTheSourceInTheSentence', () => {
+    // The words are the site's own, so this holds of what a reader is shown.
+    const caveat = { id: 'pre-1977', ...V1_COPY.history.caveats['pre-1977'] };
+    const note = explainer('reading-these-dates', 'Reading these dates', 'Each date is a claim.', [caveat]).querySelector('#reading-these-dates-pre-1977');
+    const [source] = note?.querySelectorAll(':scope > a') ?? [];
+    expect(source?.textContent).toBe('OARC community wiki');
+    expect(source?.getAttribute('href')).toBe('https://wiki.oarc.uk/uk-callsigns');
+    expect(note?.textContent).toContain(caveat.gloss);
   });
 
   it('Explainer_GivenNoCaveatsAndNoBackground_KeepsItsLeadAndAnEmptyList', () => {

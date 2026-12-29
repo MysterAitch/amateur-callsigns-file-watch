@@ -37,6 +37,24 @@ export const inFigures = (n) => n.toLocaleString('en-GB');
  */
 export const link = (href, label, cls, name) => el('a', { class: cls || null, href, 'aria-label': name }, label);
 
+/**
+ * A sentence with one phrase of it made a link, for a sentence that names its
+ * source. Refuses a phrase that is not there exactly once, so that rewording
+ * the sentence cannot quietly drop the link.
+ * @param {string} sentence
+ * @param {string} phrase
+ * @param {string} href
+ * @returns {Array<string | HTMLElement>}  what to put in the paragraph, in order
+ */
+export function withLink(sentence, phrase, href) {
+  const parts = sentence.split(phrase);
+  const [before, after] = parts;
+  if (phrase === '' || parts.length !== 2 || before === undefined || after === undefined) {
+    throw new Error(`the sentence to link should have "${phrase}" in it once: ${sentence}`);
+  }
+  return [before, link(href, phrase), after];
+}
+
 /** @param {string} callsign @returns {string} the address of what the site says about it */
 export const callsignHref = (callsign) => `callsign.html?c=${encodeURIComponent(callsign)}`;
 

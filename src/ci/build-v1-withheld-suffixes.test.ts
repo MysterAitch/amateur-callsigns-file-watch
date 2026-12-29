@@ -108,6 +108,14 @@ describe('build-v1-withheld-suffixes - the page and its file', { tags: ['unit'] 
     expect([...doc.querySelectorAll('.file-get a')].map((a) => a.getAttribute('href'))).toEqual([WITHHELD_FILE]);
   });
 
+  it('WithheldSuffixesPage_WhereItCitesOfcomsLetter_LinksToItAndSaysWhatKindOfFileItIs', () => {
+    const dir = scaffold();
+    buildV1WithheldSuffixes(dir, made());
+    const cited = [...served(dir).querySelectorAll('.files-side a')].find((a) => a.textContent === 'letter of 29 September 2016');
+    expect(cited?.getAttribute('href')).toMatch(/337399-FOI-All-Call-Signs\.zip$/);
+    expect(norm(cited?.closest('p')?.textContent)).toContain('letter of 29 September 2016 (ZIP, 2 MB)');
+  });
+
   it('WithheldSuffixesPage_WhenBuilt_NamesEverySuffixOnceUnderItsKindAndGivesNoReasonForTheRest', () => {
     const dir = scaffold();
     buildV1WithheldSuffixes(dir, made());

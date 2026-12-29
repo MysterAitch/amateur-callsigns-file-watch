@@ -25,13 +25,13 @@
 // (resolved nowhere, #467), and bookkeeping-only records keep the event/
 // bookkeeping distinction rather than reading as no evidence at all.
 
-import { V1_COPY } from './copy.js';
+import { OFCOM_LETTERS, V1_COPY } from './copy.js';
 import { dayInWords, formatSeriesIntroMonth } from './day-in-words.js';
 import { el } from './el.js';
 import { carryCallsign, fileRefFinder, fileRefNode, fileRefOf } from './file-ref.js';
 import { markInWords } from './file-entry.js';
 import { inlineTerm, provenanceChip, termCue } from './glossary.js';
-import { callsignHref, callsignLink, fill as fillTemplate, inFigures, link } from './page-parts.js';
+import { callsignHref, callsignLink, fill as fillTemplate, inFigures, link, withLink } from './page-parts.js';
 import { citedPublication, publicationName } from './publication-name.js';
 
 // A section's title, a level-two heading beneath the callsign's level-one
@@ -2771,7 +2771,7 @@ function mountEventTimeline(host, model) {
     const note = el('details', { class: 'fold origin-note' });
     note.appendChild(el('summary', null, V1_COPY.callsign.dial.originSemantic.interpretationLabel));
     const nb = el('div', { class: 'b' });
-    nb.appendChild(el('p', null, V1_COPY.callsign.dial.originSemantic.interpretation));
+    nb.appendChild(el('p', null, ...withLink(V1_COPY.callsign.dial.originSemantic.interpretation, OFCOM_LETTERS.reissued.named, OFCOM_LETTERS.reissued.href)));
     note.appendChild(nb);
     surface.appendChild(note);
   }

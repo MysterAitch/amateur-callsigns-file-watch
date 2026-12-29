@@ -19,10 +19,10 @@
 // state a number the static page does not: the number it states IS the number
 // of entries standing in the static DOM.
 
-import { V1_COPY } from './copy.js';
+import { OFCOM_LETTERS, V1_COPY } from './copy.js';
 import { el } from './el.js';
 import { assertedByFold, caveatLinks, explainer, wireFoldLinks } from './history-common.js';
-import { callsignLink, fill, link } from './page-parts.js';
+import { callsignLink, fill, link, withLink } from './page-parts.js';
 import { wireTermPopovers } from './glossary.js';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
@@ -208,7 +208,7 @@ export function renderStatic(data) {
   surface.appendChild(todaySlot);
 
   const reading = explainer(EXPLAINER_ID, copy.explainerLabel, copy.explainerLead, data.caveats,
-    [copy.explainerCarriedHistory, copy.explainerUnparsedSeries, copy.explainerFurtherWorking]);
+    [withLink(copy.explainerCarriedHistory, OFCOM_LETTERS.reissued.named, OFCOM_LETTERS.reissued.href),copy.explainerUnparsedSeries, copy.explainerFurtherWorking]);
   // What the script adds is about the page, not about any entry, so it stands
   // after the list of notes an entry can carry rather than inside it.
   reading.appendChild(el('p', { class: 'note otd-script-note' }, copy.enhanceNote));
