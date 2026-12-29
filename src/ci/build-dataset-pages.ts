@@ -405,7 +405,7 @@ const STANDING_REPORTS: RenderedDoc[] = [
 // Register-status prose that belongs with the reports rather than the data
 // dictionary: the mirror's own per-dataset coverage/build status.
 const STATUS_DOCS: RenderedDoc[] = [
-  { source: 'docs/dataset-status.md', slug: 'dataset-status', label: 'Dataset status', blurb: 'the mirror’s per-dataset build and coverage status.' },
+  { source: 'docs/dataset-status.md', slug: 'dataset-status', label: 'Dataset status', blurb: 'which files the repository holds for each dataset.' },
 ];
 
 // A curated, notebook-style walkthrough of one finding (issue #657), rendered

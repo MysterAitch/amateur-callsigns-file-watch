@@ -67,6 +67,11 @@ describe('data-status: held-dataset inventory & processing grid', { tags: ['data
     }
   });
 
+  it('OpenDataRow_PublishedAsAWorkbook_IsReadFromTheSheetTakenOutOfIt', () => {
+    const row = buildOpenDataRows().find(r => r.key === '2026-01-14');
+    expect(row?.stages.read).toEqual({ state: 'done', detail: 'raw-extract-sheet-1-sheet1.csv is machine-readable CSV, taken from raw.xlsx' });
+  });
+
   it('FoiRow_NormalisedRegisterSnapshot_ReadsThroughToPartialEnrichment', () => {
     const rows = buildFoiRows();
     const snapshot = rows.find(r => r.key === 'ofcom-2023-08-18--call-sign-list--all-callsigns');
