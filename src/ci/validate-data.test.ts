@@ -119,6 +119,13 @@ describe('validateArchiveEntry', { tags: ['unit'] }, () => {
     expect(problemsWith({ what: 'some' }, false)).toContain('leavesOut needs coverageAffecting');
   });
 
+  it('ArchiveEntry_WhenTwoObservationsEachSayWhatIsLeftOut_Fails', () => {
+    // A page has room for one phrase, so the second would go unsaid.
+    const saying = (what: string) => ({ observedAt: '2026-12-29', statement: 'Leaves some out.', evidence: 'Counted.', coverageAffecting: true, leavesOut: { what } });
+    writeEntry(tmpRoot, '2026-06-23', CSV, { qualityObservations: [saying('some'), saying('others')] });
+    expect(validateArchiveEntry('2026-06-23').map(p => p.problem).join('; ')).toContain('(leavesOut) once');
+  });
+
   it('ArchiveEntry_WhenQualityObservationLacksEvidence_Fails', () => {
     // A cited observation with no citation is not an observation.
     writeEntry(tmpRoot, '2026-06-23', CSV, {
