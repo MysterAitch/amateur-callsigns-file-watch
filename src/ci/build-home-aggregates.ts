@@ -31,6 +31,7 @@ import {
 } from '../shared/stats.ts';
 import { humanDate, monthYear, humaniseLabel, tableCaption, callsignField, callsignDisplay, prefixSeriesField, absentMarker, notAssessableMarker, escapeHtml, linkTargetAttribute } from './site-render.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
+import { wholeOpenDataRegisterAmong } from './cross-dataset-invariants.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
 const REFERENCE_DATA_DIR = path.join(REPO_ROOT, 'reference-data');
@@ -116,16 +117,27 @@ function asciiBar(value: number, max: number, width = 18): string {
   return '█'.repeat(filled) + '░'.repeat(width - filled);
 }
 
-// The newest open-data publication's parsed stats.json, with its archive key
-// (a publication date). All the latest-publication blocks below derive from
-// this one file - the same figures stats.json commits, now rendered.
-function newestStats(): { key: string; stats: EntryStats } {
-  const keys = listArchiveKeys().sort();
+// The list every latest-publication block describes: the newest that holds the
+// whole register. The newest file is not always one. Two of Ofcom's held 1,074
+// records of about 150,000, and these blocks would have shown either as the
+// register. The note says when a later list is left out, and is otherwise empty.
+function listDescribed(): { key: string; note: string } {
+  const keys = listArchiveKeys();
+  const key = wholeOpenDataRegisterAmong(keys);
+  if (key === null) throw new Error('no whole open-data list in the archive to describe');
   const newest = keys[keys.length - 1];
-  if (newest === undefined) throw new Error('no archive entries found');
-  const statsPath = derivedEntryFile(newest, 'stats.json');
-  const stats = parseJsonObject(fs.readFileSync(statsPath, 'utf8'), statsPath) as EntryStats;
-  return { key: newest, stats };
+  const note = newest === key ? '' : `<p>These figures are from the list of ${escapeHtml(key)}. A later one, ${escapeHtml(newest)}, is left out because it is not taken to hold the whole register.</p>`;
+  return { key, note };
+}
+
+function readStatsOf(key: string): EntryStats {
+  const statsPath = derivedEntryFile(key, 'stats.json');
+  return parseJsonObject(fs.readFileSync(statsPath, 'utf8'), statsPath) as EntryStats;
+}
+
+function newestStats(): { key: string; stats: EntryStats; note: string } {
+  const { key, note } = listDescribed();
+  return { key, stats: readStatsOf(key), note };
 }
 
 function readCsv(filePath: string): Record<string, string>[] {
@@ -136,23 +148,26 @@ function readCsv(filePath: string): Record<string, string>[] {
 // dataset (newest first), a records row, then per-flag counts - the same
 // pivot app.js built from the datasets/stats_flags tables.
 export function renderFlagsTableHtml(): string {
-  const keys = listArchiveKeys().sort().reverse();
-  const datasets: { key: string; recordCount: number; flags: Record<string, number>; stats: EntryStats }[] = [];
-  for (const key of keys) {
-    if (!derivedEntryFileExists(key, 'stats.json')) continue;
-    const statsPath = derivedEntryFile(key, 'stats.json');
-    const stats = parseJsonObject(fs.readFileSync(statsPath, 'utf8'), statsPath) as EntryStats;
-    datasets.push({ key, recordCount: stats.recordCount, flags: stats.callsignFlags ?? {}, stats });
-  }
-  const flagNames = [...new Set(datasets.flatMap(d => Object.keys(d.flags)))].sort();
+  // A publication with nothing to show keeps its column, and says why.
+  const datasets = listArchiveKeys().reverse().map(key => {
+    const stats = derivedEntryFileExists(key, 'stats.json') ? readStatsOf(key) : null;
+    // A stats.json written before flags were counted has no callsignFlags.
+    const flags: EntryStats['callsignFlags'] | undefined = stats?.callsignFlags;
+    return { key, stats, flags };
+  });
+  const flagNames = [...new Set(datasets.flatMap(d => Object.keys(d.flags ?? {})))].sort();
   // A flag whose required source column a publication never carried populated
   // could not fire there at all (issue #905): its zero is vacuous, so the cell
   // renders the shared cannot-evaluate marker rather than a bare 0 that would
   // misread as "evaluated, none found". The reason names the missing column.
-  const flagCell = (flag: string, d: { flags: Record<string, number>; stats: EntryStats }): string | number =>
-    flagAssessable(flag, d.stats)
+  const noStats = notAssessableMarker('no statistics are held for this publication');
+  const flagCell = (flag: string, d: typeof datasets[number]): string | number => {
+    if (d.stats === null) return noStats;
+    if (d.flags === undefined) return notAssessableMarker('its statistics hold no flag counts');
+    return flagAssessable(flag, d.stats)
       ? (d.flags[flag] ?? 0)
       : notAssessableMarker(flagRequirementReason(flag) ?? 'required column not populated in this publication');
+  };
   // Every per-publication column carries raw HTML: a cannot-evaluate cell is a
   // marker fragment, and a plain count is unaffected by raw rendering (the
   // zero-mute in tableHtml still fires on a literal "0").
@@ -164,7 +179,7 @@ export function renderFlagsTableHtml(): string {
     'Data-quality flag counts for every archived open-data publication, newest first',
     ['flag', ...datasets.map(d => `<a href="${linkTargetAttribute(`datasets/open-data/${d.key}/index.html`)}">${d.key}</a>`)],
     [
-      ['records', ...datasets.map(d => d.recordCount)],
+      ['records', ...datasets.map(d => d.stats?.recordCount ?? noStats)],
       ...flagNames.map(flag => [flag, ...datasets.map(d => flagCell(flag, d))]),
     ],
     1,
@@ -174,8 +189,10 @@ export function renderFlagsTableHtml(): string {
   // Explain the third state a reader will meet in this table, so an "n/a" cell
   // is self-describing without hovering: some flags need a source column a
   // pre-2025 export never carried, and could not fire there.
+  const neverCounted = datasets.some(d => d.flags === undefined)
+    ? ' It also fills the column of a publication whose flags have not been counted.' : '';
   return table
-    + '<p class="muted"><small><span class="na">n/a</span> marks where a flag <b>could not be assessed</b> for that publication — it needs a source column the export did not carry populated (for example <code>forbidden-suffix-issued-after-first-known-list</code> needs an original start date, absent before late 2025). That is a different fact from a genuine zero (evaluated, none found); absence is not evidence.</small></p>';
+    + `<p class="muted"><small><span class="na">n/a</span> marks where a flag <b>could not be assessed</b> for that publication — it needs a source column the export did not carry populated (for example <code>forbidden-suffix-issued-after-first-known-list</code> needs an original start date, absent before late 2025).${neverCounted} That is a different fact from a genuine zero (evaluated, none found); absence is not evidence.</small></p>`;
 }
 
 // The primary-by-secondary locator matrix over the LATEST dataset's
@@ -184,10 +201,8 @@ export function renderFlagsTableHtml(): string {
 // locators, · for zero, exclusion caption, and details blocks enumerating
 // the small interesting populations.
 export function renderRslMatrixHtml(): string {
-  const keys = listArchiveKeys().sort();
-  const newest = keys[keys.length - 1];
-  if (newest === undefined) throw new Error('no archive entries found');
-  const components = readCsv(derivedEntryFile(newest, 'components.csv'));
+  const { key, note } = listDescribed();
+  const components = readCsv(derivedEntryFile(key, 'components.csv'));
 
   const refSeries = readCsv(path.join(REFERENCE_DATA_DIR, 'prefix-formats.csv')).map(r => r.prefix);
   const refRsl = readCsv(path.join(REFERENCE_DATA_DIR, 'rsl.csv')).map(r => r.rsl).sort();
@@ -265,7 +280,7 @@ export function renderRslMatrixHtml(): string {
       + `<p>${examples.join(', ')}</p></details>`);
   }
 
-  return tableHtml('Callsign counts by prefix series and Regional Secondary Locator in the latest publication', ['series', ...refRsl, ...unknownRsl.map(r => `${escapeHtml(r)} <abbr title="observed in the register but absent from reference data">⚠</abbr>`), '(none)', 'total'], rows, 1, true, new Set([0]), true)
+  return note + tableHtml('Callsign counts by prefix series and Regional Secondary Locator in the latest publication', ['series', ...refRsl, ...unknownRsl.map(r => `${escapeHtml(r)} <abbr title="observed in the register but absent from reference data">⚠</abbr>`), '(none)', 'total'], rows, 1, true, new Set([0]), true)
     + `<p class="muted">In the series column, # marks where the Regional Secondary Locator sits when one is present; (none) = no RSL letter stored on the row — each series links to its own page. Excluded from this table: ${escapeHtml(excludedText)} (populations over 50 are not enumerated below).</p>`
     + details.join('\n');
 }
@@ -276,7 +291,7 @@ export function renderRslMatrixHtml(): string {
 // and the parse-status breakdown - a distribution the parser assigns to
 // every row, not a bare total.
 export function renderLatestProfileHtml(): string {
-  const { key, stats } = newestStats();
+  const { key, stats, note } = newestStats();
   const metaPath = path.join(DIRS.archive, key, 'meta.json');
   const meta = fs.existsSync(metaPath)
     ? parseJsonObject(fs.readFileSync(metaPath, 'utf8'), metaPath) as { intendedCoverage?: { complete?: boolean } }
@@ -323,7 +338,7 @@ export function renderLatestProfileHtml(): string {
     statusRows,
   );
 
-  return glance
+  return note + glance
     + '<h3>Parse-status breakdown</h3>'
     + '<p class="muted">How the callsign parser classified each row of the latest publication. A status other than <code>parsed</code> is a signal, not necessarily an error — <code>visitor</code> covers reciprocal/temporary callsigns the parser recognises but does not decompose.</p>'
     + statusTable;
@@ -336,7 +351,7 @@ export function renderLatestProfileHtml(): string {
 // consider non-empty values only, so a mostly-empty column still reports its
 // real range rather than a spurious zero.
 export function renderColumnProfilesHtml(): string {
-  const { stats } = newestStats();
+  const { stats, note } = newestStats();
   const total = stats.recordCount;
   const rows: (string | number)[][] = Object.entries(stats.columns).map(([name, col]) => {
     const empty = col.empty;
@@ -358,7 +373,7 @@ export function renderColumnProfilesHtml(): string {
       range,
     ];
   });
-  return dataTable(
+  return note + dataTable(
     'Population and value range of every column in the latest publication',
     [
       { label: 'column', rowHeader: true },
@@ -381,7 +396,7 @@ export function renderColumnProfilesHtml(): string {
 // (#610) via the shared pre-marked translation, so a {U+00A0} shape reads as
 // {NBSP} here exactly as it does among the quality examples.
 export function renderCallsignTaxonomyHtml(): string {
-  const { stats } = newestStats();
+  const { stats, note } = newestStats();
   const total = stats.recordCount;
   const patterns = Object.entries(stats.callsignPatterns).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const distinct = patterns.length;
@@ -425,7 +440,7 @@ export function renderCallsignTaxonomyHtml(): string {
 
   const caption = `<p class="muted">${distinct.toLocaleString('en-GB')} distinct shapes across ${total.toLocaleString('en-GB')} records; the ${TOP} most common are shown. `
     + 'In a shape, <code>A</code> is an upper-case letter, <code>a</code> a lower-case letter and <code>N</code> a digit; a space or invisible character is shown as a named marker where it has a recognised name (<code>{SP}</code>, <code>{NBSP}</code>, <code>{ZWSP}</code>, …) and otherwise as its <code>{U+XXXX}</code> code point, with the exact code point on the marker’s tooltip, so a tab anomaly and a non-breaking-space anomaly stay distinct rows.</p>';
-  return caption
+  return note + caption
     + topTable
     + `<details><summary>Full taxonomy (${distinct.toLocaleString('en-GB')} shapes)</summary>${fullTable}</details>`;
 }
@@ -448,7 +463,7 @@ const DETECTOR_LABELS: Record<keyof CallsignQuality, string> = {
 // names at render). These are DETECTED occurrences of a defect shape, not
 // verified defects, and a zero is itself a result worth showing.
 export function renderCallsignQualityHtml(): string {
-  const { stats } = newestStats();
+  const { stats, note } = newestStats();
   const q = stats.callsignQuality;
   const detectors = Object.entries(DETECTOR_LABELS) as [keyof CallsignQuality, string][];
   const rows: (string | number)[][] = detectors.map(([detectorKey, label]) => {
@@ -465,7 +480,7 @@ export function renderCallsignQualityHtml(): string {
       : result.examples.map(e => callsignField(e, { oddCharacters: 'pre-marked' })).join(', ');
     return [label, result.count.toLocaleString('en-GB'), examples];
   });
-  return dataTable(
+  return note + dataTable(
     'Callsign-quality detector hit counts for the latest publication',
     [
       { label: 'detector', rowHeader: true },
