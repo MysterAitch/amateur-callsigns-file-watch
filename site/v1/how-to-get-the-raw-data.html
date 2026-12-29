@@ -41,7 +41,7 @@
     <header class="head">
       <h1>Get the raw data</h1>
       <p class="lede" style="font-size:1.3rem">Every Ofcom file we hold, kept byte for byte in the open repository, with the code that builds the databases from them.</p>
-      <p class="note">Each Ofcom file is kept exactly as it was published or released. Nothing is derived beyond what the sources state; every derived database carries provenance to the byte. The archived files and the code that folds them – the build step that assembles each database from the raw files – are in the public repository on GitHub; each repository link below opens in a new tab. The databases, the per-publication downloads, and the claim ledger are built and published with each build of this site, but are not linked from these pages yet: each is listed below, marked as such, with where its builder lives.</p>
+      <p class="note">The files, and the code that reads them, are in a public repository on GitHub. Each link to it below opens in a new tab. The databases, the zips, and the claim ledger are not linked from these pages yet. They are listed below, each with a link to the code that builds it.</p>
     </header>
 
     <h2 class="lbl">Browse the archive</h2>
@@ -63,46 +63,46 @@
       </div>
       <div class="row">
         <h3><a href="https://github.com/MysterAitch/amateur-callsigns-file-watch/tree/main/archive" target="_blank" rel="noopener">The archive, in the repository</a></h3>
-        <p>Every archived dataset in both collections, Ofcom open-data publications and FOI requests, with its files preserved verbatim. Extract and normalised files sit beside the raw files where they were derived and committed; not every entry has them, and an FOI entry may hold its correspondence with no data at all. Each entry carries its <code>meta.json</code>, which records a sha256 for every file, and each FOI entry its <code>correspondence.md</code>. The files can be fetched one at a time from there.</p>
-        <p class="meta">per-entry: raw files · meta.json · correspondence (FOI) · derived files where committed</p>
+        <p>One folder for each list Ofcom has published as open data, and one for each Freedom of Information (FOI) request. Each holds the files as they were released, and a <code>meta.json</code> that says where they came from and gives a SHA-256 checksum for each. An FOI folder also has a <code>correspondence.md</code>, and may have no data files. Some folders also have copies we have made, such as a spreadsheet as CSV, or a list with its columns renamed to match the others. Files can be downloaded from there one at a time.</p>
+        <p class="meta">per folder: files as released · meta.json · correspondence (FOI) · our copies, for some</p>
       </div>
       <div class="row">
-        <h3><a href="https://github.com/MysterAitch/amateur-callsigns-file-watch/tree/main/reference-data" target="_blank" rel="noopener">Reference data and schemas</a></h3>
-        <p>The vocabularies and schemas that make the published datasets interpretable without the repository – prefix formats, licence categories, the forbidden-suffix union and the flag registry – each documented alongside the data.</p>
+        <h3><a href="https://github.com/MysterAitch/amateur-callsigns-file-watch/tree/main/reference-data" target="_blank" rel="noopener">Reference tables</a></h3>
+        <p>The small tables we use to read a callsign: prefixes, regional letters, licence classes, withheld suffixes, and what each flag means. A readme beside them says where each comes from.</p>
       </div>
     </div>
 
     <h2 class="lbl">Built downloads</h2>
     <div class="dl">
       <div class="row">
-        <h3>The combined SQLite database and the FOI observations union</h3>
-        <p>One SQLite database of everything – the FOI observations union plus every open-data publication’s normalised rows – and the flat union CSV. Both are built from the archive by the <a href="https://github.com/MysterAitch/amateur-callsigns-file-watch/blob/main/src/ci/build-sqlite.ts" target="_blank" rel="noopener">download builder</a> in the repository, so they can be rebuilt from the archived files.</p>
+        <h3>One combined SQLite database, and a CSV of the FOI rows</h3>
+        <p>The database has the rows of the open-data lists in one table, and the rows we have read from FOI files that name a callsign in another, with columns we work out from each callsign, such as its series. The CSV has the FOI rows only, without those columns. Not every file held is in them. They are built by <a href="https://github.com/MysterAitch/amateur-callsigns-file-watch/blob/main/src/ci/build-sqlite.ts" target="_blank" rel="noopener">this code</a>.</p>
         <p class="meta">SQLite · CSV · gzipped</p>
         <p class="absent">Published with each build of this site, but not linked from these pages yet.</p>
       </div>
       <div class="row">
-        <h3>Per-publication SQLite databases and zips</h3>
-        <p>For each archived publication, one SQLite database with a table per CSV, and one zip of the entry’s files with its Frictionless <code>datapackage.json</code> descriptor. Both are built at publish time, by the <a href="https://github.com/MysterAitch/amateur-callsigns-file-watch/blob/main/src/ci/build-sqlite.ts" target="_blank" rel="noopener">download builder</a> and the <a href="https://github.com/MysterAitch/amateur-callsigns-file-watch/blob/main/src/ci/build-dataset-pages.ts" target="_blank" rel="noopener">per-entry builder</a>; the <code>datapackage.json</code> descriptors are not committed to the repository. Until they are linked here, an entry’s own files can be fetched one at a time from the archive above.</p>
-        <p class="meta">SQLite · zip · per publication</p>
+        <h3>A SQLite database and a zip for each release</h3>
+        <p>For each folder of the archive, a zip of its files, with notes on what the columns mean and a list of its contents that software can read (a Frictionless <code>datapackage.json</code>). Where the folder has CSV files with rows in them, there is also a SQLite database with a table for each. The <a href="https://github.com/MysterAitch/amateur-callsigns-file-watch/blob/main/src/ci/build-sqlite.ts" target="_blank" rel="noopener">databases</a> and the <a href="https://github.com/MysterAitch/amateur-callsigns-file-watch/blob/main/src/ci/build-dataset-pages.ts" target="_blank" rel="noopener">zips</a> are built by different code.</p>
+        <p class="meta">SQLite · zip · per release</p>
         <p class="absent">Published with each build of this site, but not linked from these pages yet.</p>
       </div>
       <div class="row">
-        <h3><a href="https://github.com/MysterAitch/amateur-callsigns-file-watch/tree/main/src" target="_blank" rel="noopener">The folding code</a></h3>
-        <p>Every derived database is a deterministic projection of the archived bytes – a rebuild from the raw files, never a re-interpretation of them. The code that reads the archive and folds each tier is in the repository, so any derived value can be reproduced from the raw files.</p>
+        <h3><a href="https://github.com/MysterAitch/amateur-callsigns-file-watch/tree/main/src" target="_blank" rel="noopener">The code</a></h3>
+        <p>Everything that reads the archive and builds these downloads and this site. With it and the archive, you can build them yourself.</p>
       </div>
     </div>
 
-    <h2 class="lbl">The claim ledger and provenance</h2>
+    <h2 class="lbl">Where each value came from</h2>
     <div class="dl">
       <div class="row">
-        <h3>The raw-keyed claim ledger</h3>
-        <p>Every value the mirror derives traces to the source byte that asserts it – one record per raw byte, every derivation rule and every source row behind a value. The ledger is built at publish time and is not committed to the repository; its <a href="https://github.com/MysterAitch/amateur-callsigns-file-watch/tree/main/src/v2" target="_blank" rel="noopener">builder</a> is. The ledger database and a page for querying it are published with each build of this site, but neither is linked from these pages yet.</p>
-        <p class="meta">SQLite · built at publish time</p>
+        <h3>The claim ledger</h3>
+        <p>A database for tracing a value back to its source. It has a record of each value in the rows we have read, with the file and row it came from. A value we worked out names the rule that produced it. The glossary says more about the <a href="glossary.html#def-claim-ledger">claim ledger</a>. It is built by <a href="https://github.com/MysterAitch/amateur-callsigns-file-watch/tree/main/src/v2" target="_blank" rel="noopener">this code</a>.</p>
+        <p class="meta">SQLite</p>
         <p class="absent">Published with each build of this site, but not linked from these pages yet.</p>
       </div>
       <div class="row">
         <h3><a href="https://github.com/MysterAitch/amateur-callsigns-file-watch" target="_blank" rel="noopener">The project repository</a></h3>
-        <p>What is held, how it is folded, and the integrity record for every publication – all in the open, versioned repository this mirror is built from.</p>
+        <p>The files, the tables, and the code together, with the history of every change made to them.</p>
       </div>
     </div>
 
@@ -110,10 +110,10 @@
     <section class="surface">
       <p>This project’s own code and original documentation are released under the
       <a href="https://github.com/MysterAitch/amateur-callsigns-file-watch/blob/main/LICENSE" target="_blank" rel="noopener">MIT licence</a>.
-      The data it mirrors is not covered by that licence: every archived file is reproduced from its publisher under that publisher’s own terms – see
+      That licence does not cover the data. Each file is reproduced under the terms of whoever published it:
       <a href="https://github.com/MysterAitch/amateur-callsigns-file-watch/blob/main/archive/LICENSE.md" target="_blank" rel="noopener">archive/LICENSE.md</a>
-      for how that applies, and each publisher’s statement and verification links in the repository.</p>
-      <p class="note">An independent, unofficial mirror, not affiliated with or endorsed by Ofcom. Data belongs to its original publishers; provenance and integrity hashes accompany every file.</p>
+      says how that works, and where each publisher’s terms are recorded.</p>
+      <p class="note">This is an independent, unofficial project, not affiliated with or endorsed by Ofcom. The data belongs to its original publishers.</p>
     </section>
   </div>
 </main>
