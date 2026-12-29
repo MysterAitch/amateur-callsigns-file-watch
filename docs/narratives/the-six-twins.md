@@ -5,11 +5,15 @@ first surprise to a labelled, testable hypothesis. It is a story about
 record-keeping mechanics, not about the people who hold these callsigns.*
 
 > **Read this as an account of the publications held at 23 June 2026.** Its
-> counts and statuses are those of the snapshots named beside them, none later
-> than [2026-06-23](../../archive/2026-06-23/raw.csv). A later publication,
-> [2026-09-22](../../archive/2026-09-22/raw.csv), holds the same six pairs with
-> the same statuses, and two further pairs besides. What it adds is set out in
+> counts and statuses are those of the snapshots named beside them, and unless
+> one is named, of [2026-06-23](../../archive/2026-06-23/raw.csv). Two things
+> are later. The table of every snapshot covers those held at 29 December 2026.
+> What the publication of [2026-09-22](../../archive/2026-09-22/raw.csv) adds is in
 > [Follow-up: what the 2026-09-22 publication shows](#follow-up-what-the-2026-09-22-publication-shows).
+>
+> **Corrected 29 December 2026.** This page said that the same six pairs were in
+> every snapshot checked. It had checked four. They are in six of the nine now
+> held, and in the other three some of the rows are missing.
 
 Every claim below carries one of three tags — **[observed]**, **[derived]**,
 or **[hypothesis]** — so you can tell at a glance what kind of statement it is
@@ -30,9 +34,10 @@ separate row for `G6 FMU`, with an embedded space. Reduce both to the register's
 own cleaned key and they collide on `G6FMU`.
 
 **[observed]** In the 23 June 2026 snapshot there are **six** such cleaned-key groups
-(twelve rows in total), and the **same six callsigns** appear in every snapshot
-checked (the four tabulated below) back to 30 May 2022 — roughly four years. These are long-lived features
-of the published register, republished unchanged, not one-off noise.
+(twelve rows in total). The **same six callsigns** are pairs in six of the nine
+snapshots tabulated below, from 30 May 2022 to 24 December 2026. In the other three,
+one row or both of some pairs is missing. These are long-lived features of the
+published register, not one-off noise.
 
 **[derived]** In most of these pairs the *oddly-shaped* member — the one carrying an
 embedded space, an invisible character, or a stray hyphen — is the one holding
@@ -124,32 +129,47 @@ The twin is in the source, not introduced downstream.
 
 ## What the data shows
 
-### They persist, unchanged, across four years
+### They persist for years, with gaps
 
-**[observed]** Regrouping the earlier snapshots the same way, the same six keys recur
-throughout:
+**[observed]** The same grouping, over every open-data snapshot held at 29 December
+2026 except the two partial lists of 1,074 rows, which have no pairs. A pair is two
+*different* tokens on one cleaned key:
 
-| snapshot | cleaned-key groups >1 row | of which disagree on status |
-|---|---:|---:|
-| [2022-05-30](../../archive/2022-05-30/normalised.csv) | 6 (12 rows) | 5 |
-| [2023-02-20](../../archive/2023-02-20/normalised.csv) | 6 (12 rows) | 5 |
-| [2025-04-08](../../archive/2025-04-08/normalised.csv) | 7 (14 rows) | 5 |
-| [2026-06-23](../../archive/2026-06-23/normalised.csv) | 6 (12 rows) | 2 |
+| snapshot | pairs | of which disagree on status | of the six, not a pair | other pairs |
+|---|---:|---:|---|---|
+| [2022-05-30](../../archive/2022-05-30/normalised.csv) | 6 | 5 | none | none |
+| [2023-02-20](../../archive/2023-02-20/normalised.csv) | 6 | 5 | none | none |
+| [2025-04-08](../../archive/2025-04-08/normalised.csv) | 7 | 5 | none | `M/MKG4BZB` |
+| [2025-06-04](../../archive/2025-06-04/normalised.csv) | 4 | 3 | `G6FMU`, `G7IWE`, `G0TQK` | `M/MKG4BZB` |
+| [2025-11-11](../../archive/2025-11-11/normalised.csv) | 3 | 2 | `G7IWE`, `M/EI8DJ`, `M/PT2FM`, `M/VK4VGK` | `20MVL` |
+| [2026-01-14](../../archive/2026-01-14/normalised.csv) | 3 | 2 | `G7IWE`, `M/EI8DJ`, `M/PT2FM`, `M/VK4VGK` | `20MVL` |
+| [2026-06-23](../../archive/2026-06-23/normalised.csv) | 6 | 2 | none | none |
+| [2026-09-22](../../archive/2026-09-22/raw.csv) | 8 | 3 | none | `M/MKG4BZB`, `20MVL` |
+| [2026-12-24](../../archive/2026-12-24/raw.csv) | 7 | 3 | none | `20MVL` |
 
-**[derived]** The six callsigns above appear in all four snapshots — four years of
-republication with the twin intact. The 2025-04-08 snapshot carries one extra,
-transient group (`M/MKG4BZB` / `M/M#KG4BZB`) that appears in that snapshot alone
-among these four.
-So the population is stable and small: twin rows are the rare exception across
+**[observed]** Where one of the six is not a pair, the missing rows have something
+in common:
+
+- **2025-06-04** is missing one row each of `G6FMU`, `G7IWE`, and `G0TQK`. All three
+  rows had no licence product in 2025-04-08, and this snapshot is recorded as
+  leaving out rows with none.
+- **2025-11-11 and 2026-01-14** are missing the same five rows: the ordinary forms of
+  `G7IWE`, `M/EI8DJ`, and `M/PT2FM`, and both forms of `M/VK4VGK`. All five were
+  `Allocated` when last listed, in 2025-06-04, and are `Reserved` when next listed,
+  in 2026-06-23. Nothing held says why they were left out in between.
+
+**[derived]** A row missing from one snapshot can be back in a later one, so a pair
+that is not there has not necessarily been tidied away. The population is small: twin rows are the rare exception across
 ~158,000 rows, and the members are a handful of individual callsigns rather than
 a systemic pattern.
 
 ### The odd form usually holds the live licence
 
 **[observed]** Take the five groups that pair one ordinary-shaped token with one
-oddly-shaped one (`G0TQK`, `G6FMU`, `G7IWE`, `M/EI8DJ`, and the transient
-`M/MKG4BZB`). In **four of the five**, the oddly-shaped token is the one carrying
-the more active status (`Allocated`) in the snapshots where the pair appears —
+oddly-shaped one (`G0TQK`, `G6FMU`, `G7IWE`, `M/EI8DJ`, and `M/MKG4BZB`, a pair
+in three of the nine). In **four of the five**, the oddly-shaped token is the one
+carrying the more active status (`Allocated`) in at least one snapshot, and never
+the less active one —
 `G0TQK`, `G6FMU`, `G7IWE`, `M/MKG4BZB`. Only `M/EI8DJ` runs the other way: there
 the ordinary-shaped `M/EI8DJ` is the allocated one and the hyphenated form is
 reserved.
@@ -164,8 +184,8 @@ tidy and one malformed, so they are not part of this normal-vs-odd count.)
 ### The state is not frozen — read it fresh per snapshot
 
 **[observed]** `G0TQK` illustrates why a single reading is not enough. In the
-2022, 2023 and 2025 snapshots its non-breaking-space twin is `Allocated`; by
-23 June 2026 **both** rows read `Reserved` — but the twin still carries the
+snapshots up to 4 June 2025 its non-breaking-space twin is `Allocated`; from
+11 November 2025 **both** rows read `Reserved` — but the twin still carries the
 `Amateur Full Radio Licence` product while the bare form carries none. The status
 agrees; the attributes do not.
 
@@ -224,9 +244,9 @@ process, not a claim about any individual.
 
 ## Follow-up: what the 2026-09-22 publication shows
 
-*Added November 2026. Everything above this heading describes the snapshots
-held up to 2026-06-23. This section adds the next one and changes none of the
-counts above.*
+*Added November 2026. Apart from the table of every snapshot and what is said
+from it, everything above this heading describes the snapshots held up to
+2026-06-23. This section adds the next one.*
 
 **[observed]** Grouping
 [`archive/2026-09-22/raw.csv`](../../archive/2026-09-22/raw.csv) (163,342 data
@@ -249,7 +269,7 @@ form `Available` beside an `Allocated` embedded-space twin.
 | `M/MKG4BZB` | `M/MKG4BZB`: Reserved · `M/M#KG4BZB`: Reserved | 2025-04-08 and 2025-06-04, where the `#` form was `Allocated` |
 | `20MVL` | `20MVL`: Reserved · `2#0MVL`: no status | 2025-11-11 and 2026-01-14, with the same statuses |
 
-**[observed]** `M/MKG4BZB` is the group this page calls transient. In
+**[observed]** `M/MKG4BZB` comes and goes. In
 2026-06-23 neither of its tokens is listed; in 2026-09-22 both are, and both
 read `Reserved`. That bears on the "four of the five" count above, which
 includes this group on the strength of 2025-04-08, where its `#` form was
@@ -261,32 +281,15 @@ all. `2#0MVL` is one of the blank-status callsigns followed in
 ["The vanished cohort"](the-vanished-cohort.md), which is absent from
 2026-06-23 and listed again here.
 
-**[observed]** The persistence table above samples four snapshots. Three
-other declared-complete vintages were held when it was written, and the six
-do not all appear as pairs in them:
-
-| snapshot | pairs of different tokens | which |
-|---|---:|---|
-| [2025-06-04](../../archive/2025-06-04/normalised.csv) | 4 | `M/EI8DJ`, `M/PT2FM`, `M/VK4VGK`, `M/MKG4BZB` |
-| [2025-11-11](../../archive/2025-11-11/normalised.csv) | 3 | `G6FMU`, `G0TQK`, `20MVL` |
-| [2026-01-14](../../archive/2026-01-14/normalised.csv) | 3 | `G6FMU`, `G0TQK`, `20MVL` |
-
-In each of the three, every one of the six that is not a pair is either a
-single row or absent. So "the same six" holds for the four snapshots
-tabulated and for 2026-09-22, and not for these three. Two of the three,
-2025-06-04 and 2026-01-14, are already documented as leaving categories of
-row out (`docs/source-register.md`); whether that accounts for the members
-missing from them is not examined here.
-
-**[observed]** Those two later vintages also need a distinction the six never
+**[observed]** Two of the snapshots need a distinction the six never
 raised. 2025-11-11 repeats 213 raw callsigns exactly, and 2026-01-14 repeats
 194: the same token on two or three rows, every one `Allocated`. Applying the
 grouping rule as written counts those too (216 and 197 groups). They are one
 token listed more than once, not twins: a twin is two *different* tokens that
 clean to one key. Neither 2026-06-23 nor 2026-09-22 repeats any raw callsign.
 
-**[observed]** The persistence table's "6 (12 rows)" for 2022-05-30 and
-2023-02-20 also leaves a group out without saying so. Rows whose callsign
+**[observed]** The table of every snapshot also sets one group aside in
+2022-05-30 and in 2023-02-20. Rows whose callsign
 field is empty, or holds no letter or digit, all clean to the empty key, so
 the rule as written reports a seventh group in each of those two vintages:
 five such rows in 2022-05-30 and three in 2023-02-20. The table's counts are
@@ -325,8 +328,8 @@ awk -F, 'NR > 1 { n[$3]++; if ($7 != "") d[$3]++ } END { for (s in n) print s, d
 
 **[derived]** Eight pairs across 163,342 rows leaves the conclusion below
 where it was: twin rows are the rare exception. What September changes is the
-word "six", which is a count of the 2026-06-23 snapshot and of the four
-tabulated, not a fixed membership.
+word "six", which is a count of the 2026-06-23 snapshot, not a fixed
+membership.
 
 To re-run the September grouping against the committed file:
 
@@ -368,7 +371,8 @@ splitting on commas is safe for it; `latin1` is what turns the byte `A0` into
   [fidelity deep-dive](https://mysteraitch.github.io/amateur-callsigns-file-watch/v0/fidelity.html#consistency).
 
 **[derived]** The verdict the counts support is a light-touch one: six twins across
-~158,000 rows, the same six for four years, is duplication as the rare exception.
+~158,000 rows, and never more than eight in any snapshot, is duplication as the
+rare exception.
 No data-model change is warranted — the raw rows stay distinct, and the conflict
 is surfaced independently in two places with no silent resolution.
 
@@ -376,12 +380,13 @@ is surfaced independently in two places with no silent resolution.
 
 ## Reproduce this yourself
 
-Every figure above comes from grouping a snapshot's `normalised.csv` by the
-cleaned key. In short: read the file, apply
+Every count of pairs above comes from grouping a snapshot's `normalised.csv` by
+the cleaned key (`raw.csv` for the two latest tabulated, which have no
+`normalised.csv`). In short: read the file, apply
 `callsign.toUpperCase().replace(/[^A-Z0-9/]/g, '')` to the `callsign` column,
-and keep the keys that occur more than once, setting aside the empty key (rows
-with no callsign at all collide on it) and any token that is simply listed
-twice. The odd characters are easiest to
+and keep the keys that hold more than one *different* token. Set aside the empty
+key, which every row without a letter or digit in its callsign falls on. A
+token that is simply listed twice is one token, not a pair. The odd characters are easiest to
 see by printing each token's Unicode code points — that is how the `U+00A0`,
 `U+0023`, and `U+002D` above were confirmed. The raw, verbatim source rows sit
 alongside in each snapshot's `raw.csv`.
@@ -398,7 +403,8 @@ alongside in each snapshot's `raw.csv`.
 - The recency/normality annotation refinement for conflict display: **issue #633**.
 
 *Observations were re-derived from the archived snapshots for this write-up, up
-to 2026-06-23, with 2026-09-22 added in the follow-up section. The statuses,
+to 2026-06-23, with 2026-09-22 added in the follow-up section and the table of
+every snapshot re-counted on 29 December 2026. The statuses,
 dates and tokens quoted are those published by the source; they change
 between snapshots and should be read fresh from the per-callsign pages linked
 above.*
