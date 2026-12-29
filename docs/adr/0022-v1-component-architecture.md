@@ -331,15 +331,31 @@ petite-vue / Alpine), never a full SPA framework.
   `data-component` registry rather than a custom-element class by default — a
   custom element is reserved for the rare component that genuinely needs
   per-instance lifecycle and state, which is itself the tripwire.
-- **Parked, non-blocking items** carried from the deliberation: the
-  virtualisation ceiling (render-all-then-hide does not scale to the full
-  register; a node-count budget sets pagination/virtualisation before the browse
-  surfaces migrate — tracked as #1032) and the Content-Security-Policy mechanics
-  on GitHub Pages (no response headers; `<meta http-equiv>` cannot nonce; inline
-  styles and the no-JS class-flip script need hashing or refactoring — tracked
-  as #1033). Neither blocks the first build steps, but each has a trigger that
-  someone must notice: #1032 fires when a browse surface starts migrating,
-  #1033 whenever a strict policy is next wanted.
+- **A page that shows and hides its rows holds at most 5,000 elements** (#1032,
+  set 2026-12-29). Rendering everything and hiding the rest does not scale to
+  the full register, so a page that would hold more is split into pages, or
+  draws only the rows in view, and that is designed before it is built.
+  Measured on made-up tables of five elements a row, in headless Chrome at
+  360px wide with its processor slowed six times, the middle of three runs:
+
+  | Rows | Elements | Draw | Hide nine in ten | Show all again |
+  |---:|---:|---:|---:|---:|
+  | 500 | 2,500 | 269 ms | 50 ms | 187 ms |
+  | 1,000 | 5,000 | 478 ms | 74 ms | 319 ms |
+  | 2,000 | 10,000 | 1,026 ms | 150 ms | 642 ms |
+  | 5,000 | 25,000 | 2,336 ms | 351 ms | 1,390 ms |
+  | 20,000 | 100,000 | 9,896 ms | 1,216 ms | 6,956 ms |
+
+  The cost grows in step with the rows and has no cliff, so the figure is a
+  judgement: about half a second to draw. The largest of nine live pages counted
+  that day was the timeline, at 2,743. A list of every file fits. A table of one full series (up
+  to 17,576 callsigns) or of a whole list (159,654 in December 2026) does not.
+  No real phone was measured, and nothing enforces the figure.
+- **Parked, non-blocking:** the Content-Security-Policy mechanics on GitHub
+  Pages (no response headers; `<meta http-equiv>` cannot nonce; inline styles
+  and the no-JS class-flip script need hashing or refactoring — tracked as
+  #1033). It does not block the first build steps, but someone must notice its
+  trigger: whenever a strict policy is next wanted.
 
 ## Alternatives considered and rejected
 
