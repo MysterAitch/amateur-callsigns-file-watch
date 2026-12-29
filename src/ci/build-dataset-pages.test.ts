@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { parse } from 'csv-parse/sync';
 import {
   buildDatasetPages, dayGap, signedDelta, unkeyableRowsNote,
   narrativeTitle, listNarrativeDocs, sourceLinesByCallsign, callsignCell,
@@ -412,6 +413,25 @@ describe('Dataset pages build', () => {
     // "(implied)"/"(declared)" — must be gone.
     expect(page).not.toMatch(/\(implied\)<\/h3>/);
     expect(page).not.toMatch(/\(declared\)<\/h3>/);
+  });
+
+  it('DatasetPages_LicenceBreakdowns_SayWhereClubAndReciprocalCallsignsAreCounted', () => {
+    // The captions once said club callsigns were not on the level table, where
+    // every one of them is. The data is checked beside the words: a list that
+    // stored a club callsign with its club letter would make them wrong again.
+    const rows = (name: string): Record<string, string>[] => parse(fs.readFileSync(path.join(DIRS.archive, '2026-06-23', name), 'utf8'), { columns: true, bom: true });
+    const partsOf = new Map(rows('components.csv').map(r => [r.callsign, r]));
+    const partsOfProduct = (product: string): Record<string, string>[] => assertNonEmpty(
+      rows('normalised.csv').filter(r => r.product.includes(product)).map(r => partsOf.get(r.callsign) ?? {}), `${product} callsigns`);
+    expect(partsOfProduct('Club').every(p => ['Foundation', 'Intermediate', 'Full'].includes(p.implied_class))).toBe(true);
+    expect(partsOfProduct('Reciprocal').every(p => p.parse_status === 'visitor')).toBe(true);
+
+    const page = fs.readFileSync(path.join(outputDir, 'datasets', 'open-data', '2026-06-23', 'index.html'), 'utf8');
+    expect(page).toContain('A club callsign is listed in the same form as a person’s, so it is counted under the level of its prefix.');
+    expect(page).toContain('A visitor callsign implies no level, and has a row of its own.');
+    expect(page).toContain('but the level table above counts a club callsign by its prefix, and a reciprocal one as a visitor.');
+    expect(page).not.toContain('club shape carries none');
+    expect(page).not.toContain('never on the level axis');
   });
 
   it('DatasetPages_ImpliedLevelBlankBucket_DecomposesIntoStructuralCauses', () => {
