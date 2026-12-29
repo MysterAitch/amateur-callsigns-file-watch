@@ -1205,6 +1205,10 @@ jobs:
       # run on pull requests too; cicd-workflow-structure.test.ts holds both.
       - name: Scan the assembled site for refused link targets
         run: node src/ci/scan-built-site.ts _site
+      # The same tree, asked whether every link within the site leads somewhere.
+      - name: Scan the assembled site for links that lead nowhere
+        continue-on-error: true
+        run: node src/ci/scan-built-links.ts _site https://mysteraitch.github.io/amateur-callsigns-file-watch/
       # Pages upload is a deploy-only concern: gated to main so a PR builds and
       # assembles _site (the pre-merge coverage) but never uploads an artefact.
       - if: github.ref == 'refs/heads/main'
