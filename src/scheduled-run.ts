@@ -1061,7 +1061,7 @@ export async function handleDrift(
 
   if (!drift.drifted) {
     // Resolution: clear state so next drift starts fresh
-    if (state[fpField] || state[tsField]) {
+    if (state[fpField] || state[tsField] || state[seenField]) {
       logger.info(`${kind} drift resolved; clearing state.`);
       state[fpField] = undefined;
       state[tsField] = undefined;
@@ -1081,7 +1081,8 @@ export async function handleDrift(
     return;
   }
 
-  const standing = seenKept && state[seenField] !== undefined;
+  // Reported already with no time kept: it is standing, for nobody knows how long.
+  const standing = seenKept && (state[seenField] !== undefined || state[fpField] !== undefined);
   if (state[fpField] !== drift.fingerprint && !standing) state[seenField] = new Date().toISOString();
   const seen = storedTime(state[seenField]);
   await ntfy(drift.alertKind ?? alert, (context) => drift.alert(context, seen));

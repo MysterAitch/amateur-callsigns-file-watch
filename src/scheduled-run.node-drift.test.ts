@@ -158,13 +158,38 @@ describe('Node drift on a scheduled tick', { tags: ['unit'] }, () => {
     expect(sent[1].body).toContain('Wrong since at least Wed 2 Dec 00:00 GMT.');
   });
 
-  it('NodeDrift_WhenWhenItBeganCannotBeRead_IsTakenAsLongStanding', async () => {
+  // A time still to come is what a clock set wrong for a while leaves behind.
+  it.each([['is not a time', 'not a time'], ['is still to come', '2999-01-01T00:00:00Z']])(
+    'NodeDrift_WhenTheTimeItBegan %s_IsTakenAsLongStanding', async (_, began) => {
+      pinNodeAt('26.14.0');
+      const state: NotifyState = { consecutiveFailures: 0, lastNodeDriftFirstSeenAt: began };
+      await tick(state, '26.13.1');
+      expect(sent.map(({ priority }) => priority)).toEqual(['3']);
+      expect(sent[0].body).not.toContain('Wrong since');
+      expect(sent[0].body).toContain('Look within two days');
+    });
+
+  it('NodeDrift_WhenReportedBeforeItsStartWasKept_StaysLongStandingAsThePinMoves', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const start = new Date('2026-11-29T12:00:00Z').getTime();
+    vi.setSystemTime(start);
     pinNodeAt('26.14.0');
-    const state: NotifyState = { consecutiveFailures: 0, lastNodeDriftFirstSeenAt: 'not a time' };
+    const state: NotifyState = { consecutiveFailures: 0 };
     await tick(state, '26.13.1');
-    expect(sent.map(({ priority }) => priority)).toEqual(['3']);
-    expect(sent[0].body).not.toContain('Wrong since');
-    expect(sent[0].body).toContain('Look within two days');
+    delete state.lastNodeDriftFirstSeenAt;
+    vi.setSystemTime(start + 30 * 3_600_000);
+    pinNodeAt('26.14.1');
+    await tick(state, '26.13.1');
+    expect(sent.map(({ priority }) => priority)).toEqual(['2', '3']);
+  });
+
+  it('NodeDrift_WhenOnlyItsStartWasLeftInTheStateAndNodeIsRight_ForgetsIt', async () => {
+    pinNodeAt('26.14.0');
+    const state: NotifyState = { consecutiveFailures: 0, lastNodeDriftFirstSeenAt: '2026-10-01T00:00:00Z' };
+    await tick(state, '26.14.0');
+    pinNodeAt('26.14.1');
+    await tick(state, '26.14.0');
+    expect(sent.map(({ priority }) => priority)).toEqual(['2']);
   });
 
   it('NodeDrift_WhenASecondUpdateArrivesWithinTheDay_IsReportedAtOnce', async () => {
