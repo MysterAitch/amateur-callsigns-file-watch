@@ -46,6 +46,7 @@ import { derivedEntryFile, derivedEntryFileExists } from '../shared/derived-entr
 import { readSourceText } from '../shared/source-text.ts';
 import { validateFoiLaneAt } from './validate-foi.ts';
 import { validatePublishersAt } from './validate-publishers.ts';
+import { compareWithLastWholeList, renderListChanges, unrecordedGapProblem } from './list-changes.ts';
 import { isPlainObject, describeShape, arrayOrProblem, parseJsonObject, type ValidationProblem } from '../shared/json-shape.ts';
 import {
   heldHashSet,
@@ -433,6 +434,15 @@ export function deepValidateEntryCsv(key: string): ValidationProblem[] {
     problems.push({ path: rawPath, problem: `recordCount mismatch: meta declares ${declared}, CSV parses to ${records.length}` });
   }
 
+  if (meta !== undefined) {
+    try {
+      const gap = unrecordedGapProblem(key);
+      if (gap !== undefined) problems.push({ path: rawPath, problem: gap });
+    } catch (err) {
+      problems.push({ path: rawPath, problem: `it could not be compared with the list before it: ${errorMessage(err)}` });
+    }
+  }
+
   const observed = observeEntryHeader(entryDir(key), { files: meta?.files });
   const variant = meta?.converter?.variant ?? meta?.normalised?.headerVariant ?? observed.variant;
   if (variant !== undefined) problems.push(...dateProblems(records, variant, meta, rawPath));
@@ -583,6 +593,25 @@ export function validateRepoData(deepKeys: string[]): ValidationReport {
   return { ok: problems.length === 0, problems, checkedEntries: keys.length, checkedFoiEntries: foi.checkedEntries };
 }
 
+// What changed in each list a pull request touches, on the page of its build,
+// for whoever decides whether to merge it. It is written whether or not the
+// checks pass. A list it cannot compare is already reported by those checks.
+function tellWhatChanged(keys: readonly string[]): void {
+  const held = new Set(listArchiveKeys());
+  for (const key of keys.filter(k => held.has(k))) {
+    let told: string;
+    try {
+      const changes = compareWithLastWholeList(key);
+      if (changes === undefined) continue;
+      told = renderListChanges(key, changes);
+    } catch {
+      continue;
+    }
+    console.log(told);
+    if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${told}\n`);
+  }
+}
+
 function main(): void {
   // Args are archive keys to deep-validate (CI passes the entries a PR
   // touched). With no args, deep-validate the newest entry.
@@ -590,6 +619,7 @@ function main(): void {
   const deepKeys = args.length > 0 ? args : listArchiveKeys().sort().slice(-1);
   const report = validateRepoData(deepKeys);
   console.log(`Validated ${report.checkedEntries} open-data + ${report.checkedFoiEntries} FOI entries (deep: ${deepKeys.join(', ') || 'none'}) + latest-* pointers.`);
+  tellWhatChanged(args);
   if (!report.ok) {
     for (const p of report.problems) {
       console.error(`FAIL ${p.path}: ${p.problem}`);
