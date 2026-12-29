@@ -400,6 +400,17 @@ describe('cicd.yaml structure', { tags: ['unit'] }, () => {
     expect(upload, 'the page is written after the site has been uploaded').toBeGreaterThan(stamp);
   });
 
+  it('ScriptAddresses_AreTiedToOneBuild_AfterEveryStepThatWritesAPageOrAScript', () => {
+    // The id is a hash of the scripts as served, and a page written later would
+    // ask for them without it (issue #1236).
+    const block = stripComments(jobBlock(workflow(), 'build-site-databases'));
+    const tie = 'node src/ci/build-v1-one-build.ts _site';
+    const writers = [...block.matchAll(/node src\/ci\/build-[a-z0-9-]+\.ts|cp (?:-al )?(?:site|_site)\S*/g)].map(m => ({ step: m[0], at: m.index }));
+    const at = block.indexOf(tie);
+    expect(at, 'the step that ties the scripts to one build is missing').toBeGreaterThan(-1);
+    expect(writers.filter(writer => writer.at > at).map(writer => writer.step), 'steps that write into the site after it').toEqual([]);
+  });
+
   it('WithheldSuffixesPage_IsStampedAfterTheReleasePagesItLinksTo_AndBeforeTheSiteIsScannedAndUploaded', () => {
     const block = jobBlock(workflow(), 'build-site-databases');
     const [releases, stamp, scan, upload] = ['node src/ci/build-v1-file-pages.ts _site archive', 'node src/ci/build-v1-withheld-suffixes.ts _site', 'src/ci/scan-built-site.ts', 'actions/upload-pages-artifact@'].map((step) => block.indexOf(step));
