@@ -667,7 +667,7 @@ function renderGlance(host, res, manifest) {
   if (seen.first !== null && seen.last !== null) {
     body.appendChild(drow('in view', [
       b(seen.first.vintage ?? '?'), ' → ', b(seen.last.vintage ?? '?'),
-      ` · present in ${seen.present} of ${manifest.counts.datasets} archived datasets (${seen.registerPresent} register snapshot${seen.registerPresent === 1 ? '' : 's'})`,
+      ` · present in ${seen.present} of ${manifest.counts.datasets} archived files (${seen.registerPresent} register snapshot${seen.registerPresent === 1 ? '' : 's'})`,
     ]));
   }
 
@@ -1170,7 +1170,7 @@ function renderMiss(host, res, manifest) {
   const spanLast = manifest.datasets[manifest.datasets.length - 1]?.vintage ?? '?';
   const callout = el('div', 'callout');
   callout.append(`No record for "${res.cleaned !== '' ? res.cleaned : res.typed}" in any of the `
-    + `${manifest.counts.datasets} archived datasets this mirror holds (${spanFirst} → ${spanLast}). `
+    + `${manifest.counts.datasets} archived files this mirror holds (${spanFirst} → ${spanLast}). `
     + 'Absence in this mirror is not evidence about the register itself: the register does not list every '
     + 'un-issued callsign — only those Ofcom has had reason to record — and this mirror holds only what has '
     + 'been published or disclosed. In particular it is ');
