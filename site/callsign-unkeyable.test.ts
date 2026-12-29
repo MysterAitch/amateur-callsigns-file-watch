@@ -112,4 +112,13 @@ describe('Unkeyable-row note on the per-callsign sightings table', { tags: ['ui'
     expect(row.textContent).not.toMatch(/unkeyable/i);
     expect(row.querySelector('a[href="glossary.html#unkeyable-row"]')).toBeNull();
   });
+
+  // One released dataset can be several files, and these figures count files
+  // (issue #1104). Last, as the second lookup replaces the page.
+  it('CallsignPage_WhereItSaysHowManyWereSearched_CountsFilesAndNotDatasets', async () => {
+    expect(document.body.textContent).toContain('present in 1 of 3 archived files');
+    await runLookup('M7ZZZ');
+    expect(document.body.textContent).toContain('in any of the 3 archived files this mirror holds');
+    expect(document.body.textContent).not.toContain('archived datasets');
+  });
 });

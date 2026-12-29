@@ -81,7 +81,8 @@ export function nextSurpriseIndex(current, length) {
 }
 
 // The readout line for a holdings-map cell, from its data-attributes:
-// {kind · title · vintage · row count}. Row count is omitted when the dataset
+// {kind · title · vintage · row count}. The row count comes as a phrase, which
+// also says which table it counts. It is omitted when the dataset
 // carries no tabular data, so the line never reads a hollow "0 rows".
 /** @param {{ kindLabel?: string|null, title?: string|null, vintage?: string|null, rows?: string|null }} d @returns {string} */
 export function readoutText(d) {
@@ -89,7 +90,7 @@ export function readoutText(d) {
   if (d.kindLabel) parts.push(d.kindLabel);
   if (d.title) parts.push(d.title);
   if (d.vintage) parts.push(d.vintage);
-  if (d.rows) parts.push(`${d.rows} rows`);
+  if (d.rows) parts.push(d.rows);
   return parts.join(' · ');
 }
 
