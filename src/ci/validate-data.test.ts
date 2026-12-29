@@ -401,6 +401,18 @@ describe('deepValidateEntryCsv', { tags: ['unit'] }, () => {
     expect(problems.some(p => p.problem.includes('parse'))).toBe(true);
   });
 
+  it('Validation_WhenAWorkbookHasTwoSheets_FailsNamingBothRatherThanReadingAnotherFile', () => {
+    const whole = { bytes: Buffer.byteLength(CSV), sha256: sha256(CSV), format: 'csv' };
+    const sheet = { ...whole, role: 'extract', extractOf: 'raw.csv' };
+    writeEntry(tmpRoot, '2026-06-23', CSV, {
+      files: { 'raw.csv': whole, 'raw-extract-sheet-1-notes.csv': sheet, 'raw-extract-sheet-2-callsigns.csv': sheet },
+    });
+    for (const name of ['raw-extract-sheet-1-notes.csv', 'raw-extract-sheet-2-callsigns.csv']) fs.writeFileSync(path.join(tmpRoot, DIRS.archive, '2026-06-23', name), CSV);
+    for (const problems of [validateArchiveEntry('2026-06-23'), deepValidateEntryCsv('2026-06-23')]) {
+      expect(problems.map(p => p.problem)).toEqual([expect.stringMatching(/notes\.csv, raw-extract-sheet-2-callsigns\.csv/)]);
+    }
+  });
+
   it('DeepValidation_WhenTheListHoldsAnUnreviewedByte_FailsNamingTheByteAndWhereItIs', () => {
     writeEntry(tmpRoot, '2026-06-23', CSV);
     fs.appendFileSync(path.join(tmpRoot, DIRS.archive, '2026-06-23', 'raw.csv'), Buffer.from([0x92]));

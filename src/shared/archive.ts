@@ -96,10 +96,13 @@ export function computeCsvFileMeta(filePath: string, sortedBy?: string): Archive
 // names would collapse under parsing), else raw.csv. The verbatim publication
 // (raw.csv or raw.xlsx) is always archived untouched; the extract is a
 // hash-pinned mechanical projection of it, so parsing the extract never
-// weakens the raw record.
+// weakens the raw record. Several extracts are refused: nothing declares which
+// sheet of a workbook holds the list, and the first may be a cover note.
 export function parseSourceFileName(meta: Pick<ArchiveMeta, 'files'>): string {
-  const extract = Object.entries(meta.files ?? {}).find(([, f]) => f.role === 'extract');
-  return extract === undefined ? 'raw.csv' : extract[0];
+  const extracts = Object.entries(meta.files ?? {}).filter(([, f]) => f.role === 'extract').map(([name]) => name);
+  const [extract = 'raw.csv', ...others] = extracts;
+  if (others.length > 0) throw new Error(`an entry declares several extracts and none as the one to read: ${extracts.join(', ')}`);
+  return extract;
 }
 
 export function computeJsonFileMeta(filePath: string): ArchivedFileMeta {

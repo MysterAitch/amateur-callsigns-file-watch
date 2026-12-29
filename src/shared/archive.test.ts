@@ -8,8 +8,24 @@ import {
   archiveKeyForDate,
   buildDiffSummary,
   listArchiveKeys,
+  parseSourceFileName,
   writeLatestPointers,
 } from './archive.ts';
+
+describe('parseSourceFileName', { tags: ['unit'] }, () => {
+  const file = { bytes: 1, sha256: 'x', format: 'csv' as const };
+  const sheet = { ...file, role: 'extract' as const };
+
+  it('ParseSource_WhenTheListIsACsvOrAWorkbookOfOneSheet_IsThatFile', () => {
+    expect(parseSourceFileName({ files: { 'raw.csv': file } })).toBe('raw.csv');
+    expect(parseSourceFileName({ files: { 'raw.xlsx': file, 'raw-extract-sheet-1-a.csv': sheet } })).toBe('raw-extract-sheet-1-a.csv');
+  });
+
+  it('ParseSource_WhenAWorkbookHasTwoSheets_IsRefusedRatherThanTheFirstTaken', () => {
+    const files = { 'raw.xlsx': file, 'raw-extract-sheet-1-notes.csv': sheet, 'raw-extract-sheet-2-callsigns.csv': sheet };
+    expect(() => parseSourceFileName({ files })).toThrow(/raw-extract-sheet-1-notes\.csv.*raw-extract-sheet-2-callsigns\.csv/);
+  });
+});
 
 describe('listArchiveKeys', { tags: ['unit'] }, () => {
   let tmpRoot: string | undefined;
