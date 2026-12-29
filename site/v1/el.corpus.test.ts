@@ -77,7 +77,7 @@ function expectInert(doc: Document, context: string): void {
   for (const node of doc.querySelectorAll('*')) {
     for (const attr of [...node.attributes]) {
       expect(attr.name.toLowerCase().startsWith('on'), `${context}: handler attribute ${attr.name} survived`).toBe(false);
-      if (['href', 'src', 'cite'].includes(attr.name)) {
+      if (['href', 'src', 'cite', 'action'].includes(attr.name)) {
         const resolved = new URL(attr.value, 'https://example.test/');
         expect(['https:', 'http:', 'mailto:'].includes(resolved.protocol), `${context}: ${attr.name}="${attr.value}" resolves to ${resolved.protocol}`).toBe(true);
       }

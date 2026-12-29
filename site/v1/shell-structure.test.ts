@@ -6,7 +6,9 @@ import { assertNonEmpty } from '../../src/testing/non-vacuity.ts';
 import { V1_COPY } from './copy.js';
 import { renderHomeSections, defaultHomeModel } from './home-sections.js';
 import { renderStatic as renderTimelineStatic } from './timeline-sections.js';
-import { renderSiteBar, renderFooter } from './shell.js';
+import { renderBreadcrumb } from './shell.js';
+import { lookupBreadcrumb } from './callsign-page.js';
+import { shellPage } from '../../src/ci/build-v1-shell.ts';
 
 // The shared shell's structure, held on every page the v1 surface serves at
 // the site root (the deploy copies site/v1/*.html there, so that glob IS the
@@ -20,7 +22,10 @@ import { renderSiteBar, renderFooter } from './shell.js';
 
 const V1 = path.join('site', 'v1');
 const PAGES = fs.readdirSync(V1).filter((f) => f.endsWith('.html')).sort();
-const read = (file: string): string => fs.readFileSync(path.join(V1, file), 'utf8');
+const committed = (file: string): string => fs.readFileSync(path.join(V1, file), 'utf8');
+// A page is read as it is served: with the header and footer the deploy writes.
+const read = (file: string): string =>
+  file.endsWith('.html') ? shellPage(committed(file), { date: '16 March 2027', count: 4323 }, file) : committed(file);
 const parse = (html: string): Document => new DOMParser().parseFromString(html, 'text/html');
 
 // The not-found page is served at whatever path was missed, so it carries a
@@ -90,45 +95,23 @@ describe('skipLinkFaults (the checker itself, on constructed pages)', { tags: ['
 // ---------------------------------------------------------------------------
 // Header and footer
 
-// Each page carries its own copy of the header and footer, and no script draws
-// them again, so a copy that falls behind is what readers see. The header each
-// page should have is the one for the place in the site it is given here; a
-// page added without a line fails.
-const PLACE: Readonly<Record<string, string>> = {
-  '404.html': '',
-  'anatomy.html': 'anatomy',
-  'callsign.html': 'lookup',
-  'contest-callsigns.html': 'files',
-  'file.html': 'files',
-  'files.html': 'files',
-  'glossary.html': 'glossary',
-  'how-to-get-the-raw-data.html': 'raw',
-  'index.html': 'home',
-  'on-this-day.html': 'onThisDay',
-  'timeline.html': 'timeline',
-  'withheld-suffixes.html': 'files',
-};
-
-/** An element's markup without what no reader meets: the white space between
- *  tags, and a role the element already has. */
-function asMet(element: Element | null): string {
-  if (element === null) return 'missing';
-  const copy = document.importNode(element, true);
-  copy.removeAttribute('role');
-  return copy.outerHTML.replace(/>\s+/g, '>').replace(/\s+</g, '<').replace(/\s+/g, ' ');
-}
-
-describe('v1 shell - the header and footer each page is served with', { tags: ['ui'] }, () => {
-  it.each(PAGES)('Header_On_%s_IsTheSharedOneForItsPlaceInTheSite', (page) => {
-    const place = PLACE[page];
-    if (place === undefined) throw new Error(`${page} has no line in PLACE: say which part of the site it belongs to`);
-    // The not-found page alone does not say how many files are held.
-    const shared = page === '404.html' ? renderSiteBar(place, null) : renderSiteBar(place);
-    expect(asMet(parse(read(page)).querySelector('#sitebar > header'))).toBe(asMet(shared));
+describe('v1 shell - what each page holds before the site is built', { tags: ['ui'] }, () => {
+  it('V1Pages_AsCommitted_CarryNoHeaderOrFooterOfTheirOwn', () => {
+    // The deploy writes both (src/ci/build-v1-shell.ts). A copy written into a
+    // page by hand is one that can fall behind.
+    for (const page of assertNonEmpty(PAGES, 'site/v1/*.html')) {
+      const doc = parse(committed(page));
+      expect(doc.querySelectorAll('header.sitebar, footer.sitefoot, .chip.asof'), page).toHaveLength(0);
+    }
   });
 
-  it.each(PAGES)('Footer_On_%s_IsTheSharedOne', (page) => {
-    expect(asMet(parse(read(page)).querySelector('#sitefooter > footer'))).toBe(asMet(renderFooter()));
+  it('CallsignPage_BeforeAnythingIsLookedUp_HasTheTrailThatALookupStartsFrom', () => {
+    // Written by hand in the page, and drawn by the script once a callsign has
+    // been looked up.
+    const trail = (nav: Element | null): string[] => [...(nav?.children ?? [])].map((n) => `${n.tagName} ${n.textContent ?? ''} ${n.getAttribute('href') ?? ''}`);
+    const served = trail(parse(read('callsign.html')).querySelector('#breadcrumb nav.crumbs'));
+    expect(served).toEqual(trail(renderBreadcrumb(lookupBreadcrumb(null))));
+    expect(served).toHaveLength(3);
   });
 });
 

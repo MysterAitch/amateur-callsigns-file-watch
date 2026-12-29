@@ -1124,25 +1124,23 @@ jobs:
       # root and the archive's own records, into copies of the served file.html,
       # which is a template and is then removed. What a page offers and what
       # the step refuses is stated in that file. Runs after the callsign data is
-      # at the root, and BEFORE the chip stamp, so each new page's header
-      # carries the same dated fact as every other page; the files page, stamped
-      # further down, links to these.
+      # at the root, and BEFORE the header and footer are written into every
+      # page there, these included; the files page, stamped further down, links
+      # to these.
       - name: Write the page of each release held
         run: node src/ci/build-v1-file-pages.ts _site archive
-      # Dated-fact chip (issues #921, #965, #966): stamp the record's currency —
-      # the newest held publication date and the count held — into the single JS
-      # source of truth (record-facts.js, which the shared site bar reads) and
-      # every root v1 page's static no-JS baseline, DERIVED from the holdings
-      # manifest just built above. This makes the chip build-derived, crawler-
-      # visible and non-drifting; a cross-page parity test guards the baselines.
-      # Runs after the holdings manifest and OUTSIDE the golden-master closure.
-      - name: Stamp the dated-fact chip
-        run: node src/ci/build-v1-chip.ts _site
+      # Header and footer (issues #965, #966): written into every page at the
+      # root, with the number of files held and the newest date from the
+      # holdings manifest built above. So it follows that and the pages of the
+      # releases. What it refuses is stated in that file.
+      # Runs outside the golden-master closure.
+      - name: Write the header and footer into every page
+        run: node src/ci/build-v1-shell.ts _site
       # Home page: write the files section into the served index.html from the
       # holdings manifest just built. The page has no script, so this is what
       # every reader sees.
       # When it refuses to stamp: staticHomeModel in that file. Runs outside the
-      # golden-master closure, as the chip stamp does.
+      # golden-master closure.
       - name: Stamp the home page's files section
         run: node src/ci/build-v1-home-static.ts _site
       # Files page: write the list of every file held into the served
@@ -1180,7 +1178,7 @@ jobs:
       # to a crawler and preserves nothing in a web archive, and the archive's
       # first capture of a URL cannot be re-taken. Consumes the manifests built
       # in the step above, so it must follow it; runs outside the golden-master
-      # closure, as the chip stamp does.
+      # closure.
       - name: Stamp the static history baseline
         run: node src/ci/build-v1-history-static.ts _site
       # Root discovery files (issue #921): a slim sitemap.xml listing the
