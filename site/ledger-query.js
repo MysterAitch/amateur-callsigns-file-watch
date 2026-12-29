@@ -1037,6 +1037,34 @@ export async function validateLedgerLength({ databaseLengthBytes, serverChunkSiz
   }
 }
 
+// Ask for every chunk file at once, so a cold CDN edge fetches them in parallel.
+// The edge fetches a WHOLE file before it answers the first read of it (about 2 s
+// for a 90 MiB file), and the worker reads strictly one page at a time, so
+// without this a first lookup that touches 19 files waited for 19 fetches in turn:
+// about 40 s of the 53 to 70 s measured for issue #1233 (28 December 2026). All 21
+// files requested together answered in 4 to 12 s. One byte of each file is enough.
+// `no-store` keeps these requests out of the browser's HTTP cache, as a precaution
+// against a pending entry holding up the worker's own read of the same file.
+// Best-effort: a failure here is not reported, because the worker's own read of
+// that file reports it.
+/**
+ * @param {ChunkManifest} chunks
+ * @param {string} urlPrefix
+ * @param {string} version
+ * @returns {Promise<void>}
+ */
+export async function primeLedgerChunks({ databaseLengthBytes, serverChunkSize, suffixLength }, urlPrefix, version) {
+  const fileCount = Math.ceil(databaseLengthBytes / serverChunkSize);
+  if (!Number.isFinite(fileCount)) return;
+  await Promise.allSettled(Array.from({ length: fileCount }, async (_, index) => {
+    const url = `${urlPrefix}${String(index).padStart(suffixLength, '0')}?cb=${encodeURIComponent(version)}`;
+    const res = await fetch(url, { headers: { Range: 'bytes=0-0' }, cache: 'no-store' });
+    // A server that ignores Range would send the whole file: drop that unread.
+    if (res.status === 206) await res.arrayBuffer();
+    else await res.body?.cancel();
+  }));
+}
+
 /** @returns {Promise<QueryExecutor>} */
 export async function openLedgerQuery() {
   // The httpvfs UMD loader (vendor/, no shipped types) attaches createDbWorker
@@ -1047,6 +1075,8 @@ export async function openLedgerQuery() {
   const wasmUrl = new URL('./vendor/sql-wasm.wasm', import.meta.url);
   const [version, chunks] = await Promise.all([ledgerVersion(), ledgerChunks()]);
   const urlPrefix = new URL(`./data/${LEDGER_DB_FILE}.`, document.baseURI).toString();
+  // Not awaited: the open starts alongside, and joins whichever fetch it needs.
+  void primeLedgerChunks(chunks, urlPrefix, version);
   const worker = await createDbWorker(
     [{ from: 'inline', config: {
       serverMode: 'chunked',
