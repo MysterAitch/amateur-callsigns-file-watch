@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { v1CallsignAnatomyFigure } from './v1-anatomy.ts';
 import { ANATOMY_PARTS } from './anatomy.ts';
-import { V1_COPY } from './v1-copy.ts';
+import { V1_COPY } from '../../../site/v1/copy.js';
 
 // The v1 anatomy / structure-reference page (issue #931): the labelled diagram
 // and its key table are the byte-identical output of the ONE shared anatomy

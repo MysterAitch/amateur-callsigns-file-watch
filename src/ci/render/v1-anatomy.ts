@@ -23,7 +23,7 @@
 
 import { anatomyFigureHtml } from '../../../site/callsign-pill.js';
 import { ANATOMY_EXAMPLE, ANATOMY_PARTS } from './anatomy.ts';
-import { V1_COPY } from './v1-copy.ts';
+import { V1_COPY } from '../../../site/v1/copy.js';
 
 const V1_MEANINGS: Readonly<Record<string, string>> = V1_COPY.callsign.anatomyParts;
 

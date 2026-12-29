@@ -1,12 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { CAVEAT_GLOSSES, RULE_GLOSSES } from './state-at-t.ts';
 import { CAVEAT_LABELS, KIND_LABELS } from './build-callsign-event-shards.ts';
-import { V1_COPY, V1_COPY_STRINGS, CAVEAT_GLOSSARY_TERMS } from './render/v1-copy.ts';
-import {
-  V1_COPY as JS_V1_COPY,
-  V1_COPY_STRINGS as JS_COPY_STRINGS,
-  CAVEAT_GLOSSARY_TERMS as JS_CAVEAT_GLOSSARY_TERMS,
-} from '../../site/v1/copy.js';
+import { V1_COPY, V1_COPY_STRINGS, CAVEAT_GLOSSARY_TERMS } from '../../site/v1/copy.js';
 import { assertNonEmpty } from '../testing/non-vacuity.ts';
 import { internalReferenceOffenders, internalReferencesIn } from '../testing/reader-copy-references.ts';
 
@@ -43,17 +38,8 @@ describe('reader-facing copy carries no internal reference', { tags: ['unit'] },
   });
 
   it('V1CopyRegistry_EveryReaderFacingString_CitesNoTrackerNumberOrRepositoryFile', () => {
-    const strings = assertNonEmpty(V1_COPY_STRINGS, 'v1 copy strings (TS twin)')
+    const strings = assertNonEmpty(V1_COPY_STRINGS, 'v1 copy strings')
       .map((s, i) => [`V1_COPY_STRINGS[${i}]`, s] as [string, string]);
-    expect(internalReferenceOffenders(strings)).toEqual([]);
-  });
-
-  it('BrowserCopyRegistry_EveryReaderFacingString_CitesNoTrackerNumberOrRepositoryFile', () => {
-    // The browser twin is walked in its own right: the two are held identical by
-    // a parity gate, but a guard that trusts the gate would go quiet the moment
-    // the gate did.
-    const strings = assertNonEmpty(JS_COPY_STRINGS, 'v1 copy strings (JS twin)')
-      .map((s, i) => [`JS_COPY_STRINGS[${i}]`, s] as [string, string]);
     expect(internalReferenceOffenders(strings)).toEqual([]);
   });
 
@@ -116,15 +102,6 @@ describe('caveats route to a published explainer', { tags: ['unit'] }, () => {
     for (const [caveat, term] of entries) {
       expect(caveatIds.has(caveat), `"${caveat}" is not a caveat the engine emits`).toBe(true);
       expect(Object.hasOwn(V1_COPY.glossary, term), `"${term}" is not a term in the glossary registry`).toBe(true);
-    }
-  });
-
-  it('CaveatGlossaryTermMap_JsAndTsTwins_AreIdentical', () => {
-    expect(JS_CAVEAT_GLOSSARY_TERMS).toEqual(CAVEAT_GLOSSARY_TERMS);
-    // And the glossary entries the map points at are the same on both sides, so
-    // the browser and the build cannot offer different definitions.
-    for (const term of Object.values(CAVEAT_GLOSSARY_TERMS)) {
-      expect(JS_V1_COPY.glossary[term]).toEqual(V1_COPY.glossary[term]);
     }
   });
 });

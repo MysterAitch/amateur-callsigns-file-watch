@@ -140,7 +140,7 @@ export function caveatLinks(caveatIds, legend, explainerHref, caveatsLabel) {
  * permanent anchor. A caveat with no mapped term renders its gloss alone; a
  * mapping naming a term the registry does not carry renders nothing rather than a
  * popover with no definition in it (the drift guard in
- * src/ci/render/v1-sections.test.ts is what catches the mapping itself).
+ * src/ci/reader-copy-references.test.ts is what catches the mapping itself).
  * @param {string} caveatId
  * @returns {HTMLElement | null}
  */

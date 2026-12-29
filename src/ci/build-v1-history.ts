@@ -43,7 +43,7 @@ import { kindLabelOf } from './build-callsign-event-shards.ts';
 import { CAVEAT_GLOSSES, type StateCaveat } from './state-at-t.ts';
 import { foldEventTimeProjection, type EventDatasetRef, type EventTimeProjection } from './event-time-projection.ts';
 import { loadReferenceData, type ReferenceData } from '../sources/ofcom-amateur/components.ts';
-import { V1_COPY } from './render/v1-copy.ts';
+import { V1_COPY } from '../../site/v1/copy.js';
 
 const GENERATOR = 'src/ci/build-v1-history.ts (issue #932)';
 

@@ -97,7 +97,7 @@ describe('event-time surfaces over the real corpus (issue #726)', { tags: ['data
     assertNonEmpty([...projection.rows.keys()].filter(subject => subject.startsWith('GB')), 'GB callsigns with a dated event');
     expect(
       entries.filter(entry => entry.series === 'GB'),
-      'a held file now dates a GB callsign: reword explainerUnparsedSeries in site/v1/copy.js and src/ci/render/v1-copy.ts',
+      'a held file now dates a GB callsign: reword explainerUnparsedSeries in site/v1/copy.js',
     ).toEqual([]);
   });
 

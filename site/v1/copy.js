@@ -6,10 +6,9 @@
 // the claims-bar test (site/v1/copy.test.ts) asserts the two bitemporal glosses
 // appear here verbatim, that no banned verdict phrasing ever appears in any
 // string, that carried-origin wording stays record-scoped, and that the chip
-// template says "Record as of" and never "current".
+// template names Ofcom's files and never says "current".
 //
-// The TypeScript twin (src/ci/render/v1-copy.ts) MUST carry the identical
-// string values; a mirror test guards the two against drift.
+// The build imports this file too: there is no second copy to keep in step.
 
 // The two bitemporal glosses, verbatim. These are the calibration the whole
 // record rests on: an event-time reading is what the record states happened; an
@@ -869,8 +868,7 @@ export const V1_COPY = {
     // The record's central convention, named so it can be linked rather than
     // asserted in passing: everywhere a value looks inconsistent, the record
     // raises a flag and stops there. Every caveat and every fidelity note on the
-    // site rests on this, which is why it earns a term of its own. Where
-    // else the rule is written down: see the build's twin of this registry.
+    // site rests on this, which is why it earns a term of its own.
     flag: { term: 'Flag, never a verdict', def: 'A note about a value as the source published it – never a correction, and never a verdict about a record or its holder. The value is kept exactly as published. Where a page works from a tidied form of it, a flag is there to say what was found. Where the files disagree about a callsign, its page shows every version and chooses none. A report may flag a whole column or file in the same way, giving possible explanations and choosing none. A value with no flag has not been shown to be right.' },
     series: { term: 'Series', def: 'A block of callsigns opened on a date, such as the M7 series. That date says when the block opened, not when any one callsign in it was licensed.' },
     carriedOrigin: { term: 'Carried origin', def: 'A licence start date earlier than the callsign’s own series. The licence history may have been carried over from an earlier callsign. Where we hold the month the series opened, the callsign’s page says so above its dates.' },
@@ -1137,10 +1135,9 @@ export const V1_COPY = {
 // instead of a tracker reference. Deliberately PARTIAL – only a caveat whose
 // concept has a published term appears, and a caveat with none simply renders its
 // gloss. Kept OUT of V1_COPY because these are registry keys, not wording, so the
-// claims-bar walk stays a walk over reader-facing prose; a parity assertion in
-// src/ci/render/v1-sections.test.ts holds the JS and TS copies identical, and a
-// drift guard there rejects a key that is not a real caveat id or a value that is
-// not a real glossary term.
+// claims-bar walk stays a walk over reader-facing prose; a guard in
+// src/ci/reader-copy-references.test.ts rejects a key that is not a real caveat
+// id or a value that is not a real glossary term.
 /** @type {Readonly<Record<string, keyof typeof V1_COPY.glossary>>} */
 export const CAVEAT_GLOSSARY_TERMS = {
   'earliest-surviving': 'earliestSurviving',
@@ -1150,8 +1147,7 @@ export const CAVEAT_GLOSSARY_TERMS = {
 };
 
 // Every string value in the registry, flattened – the surface the claims-bar
-// test walks. Kept as a helper so both the JS and TS twins check the identical
-// set without re-listing it.
+// test walks.
 /** @param {unknown} value @returns {string[]} */
 export function collectCopyStrings(value) {
   if (typeof value === 'string') return [value];

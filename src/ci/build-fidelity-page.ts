@@ -228,6 +228,8 @@ function flagsSection(newestKey: string, newestStats: Record<string, number>): s
       + `<td>${renderInline(firstSentence)}</td>`
       + `<td class="n">${countLink}</td></tr>`;
   });
+  // The main site's glossary gives the same rule in plainer words (`flag` in
+  // site/v1/copy.js): a change to the rule belongs in both.
   return [
     '<h2 id="flags">Data-quality flags — what a flagged record means</h2>',
     '<p>A flag is a <b>recorded observation</b> about a value as the source published it — never a correction, and never a verdict about a record or its holder. The mirror’s rule is to <b>resolve and flag</b>: the verbatim value is kept, the derived views work from a cleaned form, and the flag says exactly what was observed so nothing is silently transformed or dropped.</p>',
