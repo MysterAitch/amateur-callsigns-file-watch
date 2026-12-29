@@ -11,6 +11,7 @@ import {
   collectCsvReconstructionSources,
   collectReconstructionSources,
   listNotYetCovered,
+  listDataEntriesOutsideTheLedger,
   COVERED_FAMILIES,
   CSV_SERIALISED_FAMILIES,
   MARKDOWN_PROSE_SCOPE_NOTE,
@@ -800,5 +801,36 @@ describe('the oracle declares its coverage and any residual gaps explicitly', { 
     // every authored conversion). A future conversion emitted by no family
     // resurfaces here.
     expect(listNotYetCovered()).toEqual([]);
+  });
+
+  it('EveryFoiEntryClassedAsData_WhenCrossChecked_IsInTheLedgerOrHasAReasonNotToBe', () => {
+    // The check above starts from the authored conversions, so an entry with
+    // none is invisible to it. A new disclosure classed as data and archived
+    // before anyone writes its conversion fails here; so does a reason left
+    // behind once its entry is in the ledger.
+    const reasons: Record<string, string> = {
+      'ofcom-2017-07-03--all-callsigns-with-status': 'the list was published only as a PDF printed from a spreadsheet, and has not been extracted',
+      'ofcom-337399--all-callsigns-published-copy': 'its workbook is byte-identical to the one in wdtk-356636--all-callsigns-plus-forbidden, which is in the ledger',
+      'wdtk-174543--licence-statistics': 'the answer is one figure in a sentence, with no table to convert',
+    };
+
+    expect(listDataEntriesOutsideTheLedger()).toEqual(Object.keys(reasons));
+  });
+
+  it('DataEntry_WhenItHasNoConversion_IsNamedAndAContextRecordIsNot', () => {
+    const foiDir = fs.mkdtempSync(path.join(os.tmpdir(), 'recon-unconverted-'));
+    try {
+      const archive = (entry: string, datasetClasses: string[]): void => {
+        fs.mkdirSync(path.join(foiDir, entry));
+        fs.writeFileSync(path.join(foiDir, entry, 'meta.json'), JSON.stringify({ datasetClasses, converter: null, files: {} }));
+      };
+      archive('made-up-1--new-list', ['register-snapshot']);
+      archive('made-up-2--not-held', ['reference-context']);
+      archive('made-up-3--figures-and-a-policy', ['reference-context', 'statistics-aggregate']);
+
+      expect(listDataEntriesOutsideTheLedger(foiDir)).toEqual(['made-up-1--new-list', 'made-up-3--figures-and-a-policy']);
+    } finally {
+      fs.rmSync(foiDir, { recursive: true, force: true });
+    }
   });
 });

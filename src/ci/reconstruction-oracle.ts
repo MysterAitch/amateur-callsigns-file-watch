@@ -460,6 +460,20 @@ export function listNotYetCovered(foiDir: string = defaultFoiDir()): UncoveredSo
   return uncovered;
 }
 
+// The class of a record that is context and not data (FOI_DATASET_CLASSES).
+const CONTEXT_CLASS = 'reference-context';
+
+// The FOI entries classed as data that give the ledger no source at all, in
+// entry order. listNotYetCovered walks the authored conversions, so it cannot
+// see an entry that has none. By entry, not by class: an entry classed as two
+// kinds of data, with one of them in the ledger, is not listed.
+export function listDataEntriesOutsideTheLedger(foiDir: string = defaultFoiDir()): string[] {
+  const inLedger = new Set(collectReconstructionSources(foiDir).map(source => source.entry));
+  return listFoiEntryKeys(foiDir)
+    .filter(entry => readFoiEntryMeta(foiDir, entry).datasetClasses.some(cls => cls !== CONTEXT_CLASS))
+    .filter(entry => !inLedger.has(entry));
+}
+
 // ---- Aggregate gate ---------------------------------------------------------
 
 // Run the oracle over every covered CSV source and throw loudly on any miss -
