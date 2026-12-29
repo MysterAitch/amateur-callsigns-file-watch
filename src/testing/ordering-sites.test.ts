@@ -83,7 +83,9 @@ const REVIEWED_POSITIONAL_READS: Record<string, { reads: string[]; because: stri
 };
 
 // How many comparisons in each file sort by the host's own collation. A count,
-// because the sites are alike and none has been individually reviewed.
+// because the sites are alike and none has been individually reviewed. All are in
+// src/ci, which writes the site and the standing reports, and CI makes both again.
+// Nothing written into archive/ goes through one.
 const HOST_COLLATED_COMPARISONS: Record<string, number> = {
   'src/ci/build-class-pages.ts': 2,
   'src/ci/build-data-status.ts': 3,
@@ -111,13 +113,6 @@ const HOST_COLLATED_COMPARISONS: Record<string, number> = {
   'src/ci/timezone-rendering.ts': 8,
   'src/ci/value-catalogue-fold.ts': 5,
   'src/ci/value-catalogue.ts': 4,
-  'src/scheduled-run.ts': 1,
-  'src/shared/zip.ts': 1,
-  'src/sources/ofcom-amateur/migrate-archive.ts': 1,
-  'src/sources/ofcom-amateur/process.ts': 1,
-  'src/sources/rsgb-scc/fetch-scc.ts': 4,
-  'src/sources/rsgb-scc/parse-scc.ts': 2,
-  'src/tools/collect-witness.ts': 1,
 };
 
 // The numbers of the sample's lines that end in the given marker comment.

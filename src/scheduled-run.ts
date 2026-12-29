@@ -92,6 +92,7 @@ import { DEFAULT_FETCH_POLICY, FETCH_POLICIES, fetchWindowAt, type FetchPolicy }
 import { localTimeZone, SET_ASIDE, STAGING, STATE_FILE } from './shared/host-deployment.ts';
 import { checkInstalledPackages, problemLines } from './shared/installed-packages.ts';
 import { checkNodePin } from './shared/node-pin.ts';
+import { codepointCompare } from './shared/normalise.ts';
 import {
   installKey,
   installPackages,
@@ -413,7 +414,7 @@ function detectSystemdDrift(): DriftResult | null {
 
   if (changed.length === 0) return NO_DRIFT;
 
-  const sorted = changed.sort((a, b) => a.name.localeCompare(b.name));
+  const sorted = changed.sort((a, b) => codepointCompare(a.name, b.name));
   return {
     drifted: true,
     fingerprint: fingerprintOf(sorted.map(x => `${x.name}:${x.repoHash}`).join('\n')),
