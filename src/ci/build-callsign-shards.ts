@@ -810,8 +810,9 @@ export function lookupTables(ref: ReferenceData): { prefixSeries: Record<string,
 
 // The flags about how a value is written. The rest are about the callsign it
 // names, and reading an untidied form can raise those wrongly: the hyphens in
-// M/EI-8-DJ make an ordinary home callsign look malformed.
-const WRITING_FLAGS: ReadonlySet<string> = new Set([
+// M/EI-8-DJ make an ordinary home callsign look malformed. The callsign page has
+// words of its own for each, and a test holds it to having them.
+export const WRITING_FLAGS: ReadonlySet<string> = new Set([
   'encoding-failure', 'excel-date-shape', 'hash-in-register', 'lowercase', 'spreadsheet-error-token', 'whitespace',
 ]);
 
