@@ -1854,7 +1854,7 @@ function goodToKnow(body) {
 // Ofcom's words for a status, and the glossary entry that explains each. A word
 // not here is shown with no explanation rather than with a guess at one.
 /** @type {ReadonlyMap<string, import('./glossary.js').GlossaryKey>} */
-const STATUS_TERMS = new Map([
+export const STATUS_TERMS = new Map([
   ['Allocated', 'statusAllocated'],
   ['Reserved', 'statusReserved'],
   ['Available', 'statusAvailable'],

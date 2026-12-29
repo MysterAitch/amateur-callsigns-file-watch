@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { buildCallsignShards, shardNameFor, MARKERS, type ShardBuildSummary, type ShardDataset } from './build-callsign-shards.ts';
+import { STATUS_TERMS } from '../../site/v1/callsign-sections.js';
 import { DIRS } from '../shared/constants.ts';
 import { listArchiveKeys } from '../shared/archive.ts';
 import { buildFoiObservations } from '../shared/foi-observations.ts';
@@ -116,6 +117,11 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
     let total = 0;
     for (const records of shardRecords.values()) total += Object.keys(records).length;
     expect(total).toBe(expected.size);
+  });
+
+  it('Manifest_EveryStatusItNames_HasAnEntryInTheGlossary', () => {
+    const statuses = assertNonEmpty(Object.values(manifest.legend.statuses), 'statuses');
+    expect(statuses.filter(status => !STATUS_TERMS.has(status))).toEqual([]);
   });
 
   it('Manifest_AsBuilt_CarriesTheRegionalLetterTableTheLookupPageReads', () => {

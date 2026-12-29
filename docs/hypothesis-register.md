@@ -206,34 +206,51 @@ sets).
 
 ## H4 — Reserved callsigns cool for two years before reallocation
 
-**Status: `refuted`** (as a reading of the Reserved status) &nbsp;·&nbsp; epistemics: **[derived]**
+**Status: `untested`** &nbsp;·&nbsp; epistemics: **[hypothesis]**
 
 Ofcom states on the record (FOI 756622's Allocated/Reserved definitions) that a
-Reserved callsign was used within the past two years and is cooling down before
-it can be applied for again. Most callsigns with the status do not fit that. Of
-the 49,622 whose only status in the list of 20 September 2016 is Reserved,
-47,190 (95%) are also Reserved in each of the eight later lists compared, the
-last dated 22 September 2026. This is [#568](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues/568)'s
-observation, at the scale of the whole list.
+surrendered or lapsed callsign is held in reservation for a cooling period
+before it can be reissued. Whether the held data actually *shows* callsigns
+going from reservation to reallocation after two years has not been measured.
+The stated end dates of reservations have been, under
+[#863](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues/863), in
+[`reports/policy-invariants.md`](../reports/policy-invariants.md). They do not
+settle it, because no file says when a reservation began. What the Reserved
+status itself tells is a separate question: see H4a.
 
-What this does not show: why they are Reserved, or that none was used between two
-of the lists. Nor does it show that a callsign whose licence *was* surrendered
-rests for longer or shorter than two years: the lists seldom say when a
-reservation began. Where a file states when one ends, 1,582 of 5,257 statements
-(30%) fit a two-year window. Ofcom's guidance has given the rest period as five
-years since October 2025, and does not tie it to the Reserved status.
-
-**Evidence (re-runnable):** the counts over the nine lists, in
-[`src/ci/reserved-in-every-list.corpus.test.ts`](../src/ci/reserved-in-every-list.corpus.test.ts);
-the stated ends, in [`reports/policy-invariants.md`](../reports/policy-invariants.md).
+**Evidence route (not yet run):** follow callsigns that go from Allocated to
+Reserved to Allocated again across the dated lists, and bound the time between.
+The gaps between lists limit how closely that can be read. Ofcom's guidance
+updated 14 October 2025 gives five years, not two, so a rest that ends after that
+date is to be read against it.
 
 **Status history:**
 
-- 2026-12-29 — `refuted`, by the counts over nine lists. The check of stated ends
-  had been run under [#863](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues/863)
-  without this entry being updated.
+- 2026-12-29 — status unchanged. #863's check of stated end dates has run; this
+  entry had still said that it had not. H4a split off.
 - 2026-07-21 — `untested`. Route identified (#863's first policy invariant);
   known counter-instance #568 noted. Source: #863.
+
+### H4a — A callsign listed as Reserved was in use within the past two years
+
+**Status: `refuted`** (for most of those listed) &nbsp;·&nbsp; epistemics: **[derived]**
+
+This is how Ofcom's letter of 6 September 2019 (FOI 756622) explains the status.
+Of the 49,622 callsigns whose only status in the list of 20 September 2016 is
+Reserved, 47,190 (95%) are also Reserved in each of the eight later lists
+compared, the last dated 22 September 2026. This is
+[#568](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues/568)'s
+observation, at the scale of the whole list.
+
+It does not show why they are Reserved, and it does not rule out that some were
+used and given up between two of the lists.
+
+**Evidence (re-runnable):** the counts over the nine lists, in
+[`src/ci/reserved-in-every-list.corpus.test.ts`](../src/ci/reserved-in-every-list.corpus.test.ts).
+
+**Status history:**
+
+- 2026-12-29 — `refuted`, by the counts over nine lists. Source: #930.
 
 ---
 

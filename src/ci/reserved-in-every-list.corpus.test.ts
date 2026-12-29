@@ -80,5 +80,8 @@ describe('callsigns Reserved in every list compared', { tags: ['data-validity'] 
     const said = V1_COPY.glossary.statusReserved.more;
     expect(said).toContain(`Of the ${first.toLocaleString('en-GB')} callsigns that a list dated 20 September 2016 gives as Reserved, ${every.toLocaleString('en-GB')} are also Reserved in each of eight later lists we compared, the last dated 22 September 2026`);
     expect(lists).toHaveLength(9);
+    // The popover says "most of those", without the figures.
+    expect(V1_COPY.glossary.statusReserved.def).toContain('most of those listed as Reserved in September 2016 are also Reserved in every later list we compared, up to September 2026');
+    expect(every / first).toBeGreaterThan(0.5);
   }, 120_000);
 });

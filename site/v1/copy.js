@@ -879,7 +879,7 @@ export const V1_COPY = {
     },
     statusReserved: {
       term: 'Reserved',
-      def: 'Ofcom said in 2019 that this means the callsign was used within the past two years, no longer is, and is “cooling down” before anyone can apply for it again. In its lists, most Reserved callsigns have had that status for far longer.',
+      def: 'Ofcom said in 2019 that this means the callsign was used within the past two years, no longer is, and is “cooling down” before anyone can apply for it again. But most of those listed as Reserved in September 2016 are also Reserved in every later list we compared, up to September 2026.',
       more: 'In 2023 Ofcom said a callsign is marked this way after a licence is surrendered, generally for two years. Its guidance of October 2025 says a call sign cannot be issued again for five years, without saying which status it has meanwhile. Of the 49,622 callsigns that a list dated 20 September 2016 gives as Reserved, 47,190 are also Reserved in each of eight later lists we compared, the last dated 22 September 2026. The lists do not say why.',
       sources: [
         { label: 'Ofcom’s reply of 6 September 2019', href: 'https://www.whatdotheyknow.com/request/issued_and_available_uk_amateur' },
@@ -898,7 +898,7 @@ export const V1_COPY = {
     },
     statusForbidden: {
       term: 'Forbidden',
-      def: 'A callsign that ends in a suffix on Ofcom’s list of forbidden ones. Two of the files we hold, both from September 2016, use this status, each for 5,431 callsigns. Every one of those ends in a suffix on the list that came with one of the two files.',
+      def: 'We hold no explanation from Ofcom of this word as a status. Two of the files we hold, both from September 2016, use it, each for 5,431 callsigns. Every one of those ends in a suffix on the list of forbidden suffixes that came with one of the two files.',
       sources: [{ label: 'The suffixes Ofcom withholds, and the files that list them', href: 'withheld-suffixes.html' }],
     },
     statusOther: { term: 'Other statuses', def: 'A few files use other words: Live, Surrendered, Terminated, and Quarantine. The first three are in files that list licences rather than callsigns. Quarantine is given to one callsign, in two files from September 2016. We hold no explanation of any of them from Ofcom, so we show each as the file has it.' },
