@@ -245,6 +245,14 @@ export const V1_COPY = {
     },
     formsLabel: 'Reading the forms',
     formsNote: 'Ofcom’s lists nearly always leave the regional letter out, so most club callsigns look like any other. Every entry in the list is counted once. One with a regional letter is counted there, however many letters it ends in. Small letters and stray spaces make no difference.',
+    visitors: {
+      title: 'Where visitors’ callsigns are from',
+      country: 'Country',
+      unplaced: 'No one country',
+      unplacedNote: 'Not readable as a callsign, or its start is not one country’s alone',
+      label: 'Reading the countries',
+      note: 'The country whose callsigns start like the one after the slash, under the name that the ITU gives it. A callsign from one of the UK’s overseas territories counts as the UK’s. The list does not say where anybody lives. It shows {allocated} of the {count} as allocated.',
+    },
     // Every whole list held, published or released on request.
     overTime: {
       title: 'Allocated in each list',
