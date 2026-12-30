@@ -112,6 +112,39 @@ describe('build-v1-series - the page of callsign series', { tags: ['unit'] }, ()
     expect([...doc.querySelectorAll('.files-side a')].map((a) => a.getAttribute('href'))).toEqual(expect.arrayContaining(['withheld-suffixes.html', 'glossary.html#def-status-available']));
   });
 
+  it('SeriesPage_ForAnM8OrM9KeptForWhoeverHoldsTheMatching2Series_CountsItAsTaken', () => {
+    const doc = build(made({ rows: [
+      // Held, so M8AAB is kept for its holder, and M9AAC for the other.
+      { callsign: '2E0AAB', status: 'Allocated' },
+      { callsign: '21AAC', status: 'Allocated' },
+      // Already changed to the matching one: taken once.
+      { callsign: 'M8AAB', status: 'Allocated' },
+      // Nobody holds these.
+      { callsign: '20AAD', status: 'Reserved' },
+      { callsign: '20AAE', status: 'Available' },
+    ] }));
+    expect(rowOf(doc, 'series-M8')[3]).toBe('16,109');
+    expect(rowOf(doc, 'series-M9')[3]).toBe('16,109');
+    expect(rowOf(doc, 'series-M7')[3]).toBe('16,110');
+    expect([...doc.querySelectorAll('.files-side a')].map((a) => a.getAttribute('href'))).toContain('https://www.ofcom.org.uk/spectrum/radio-equipment/licensing-updates');
+  });
+
+  it('SeriesPage_ForEachLevel_EndsWithTheSumOfItsSeries', () => {
+    const doc = build();
+    const total = (level: string): string[] => [...([...doc.querySelectorAll('.series-list')].find((s) => norm(s.querySelector('h2')?.textContent) === level)?.querySelector('tbody tr:last-child')?.children ?? [])].map((c) => norm(c.textContent));
+    // M3 and M6 have all 16,110 left, and M7 has 31 fewer.
+    expect(total('Foundation')).toEqual(['All Foundation', '30', '1', '48,299']);
+    // Of M8 and M9 alone: nobody can now be given a 2#0 or a 2#1.
+    expect(total('Intermediate')).toEqual(['All Intermediate', '3', '1', '32,217']);
+    // Of one series there is nothing to add up.
+    expect(total('Not in Ofcom’s guidance')[0]).toBe('M2');
+  });
+
+  it('SeriesPage_ForEachLevelWhereNothingCanBeCountedAsNotTaken_StillAddsUpTheRest', () => {
+    const doc = build(made({ leavesOut: 'some callsigns' }));
+    expect([...doc.querySelectorAll('.series-list tbody tr:last-child')].map((r) => [...r.children].map((c) => norm(c.textContent)))[0]).toEqual(['All Foundation', '30', '1']);
+  });
+
   it('SeriesPage_WhenTheListLeavesOutCallsignsWithOneLetter_CountsNoEndingWithThatLetter', () => {
     const doc = build(made({ leavesOut: 'callsigns with a Z in them', leavesOutLetter: 'Z', rows: [{ callsign: 'M7AAB', status: 'Allocated' }, { callsign: 'M7AAZ', status: 'Allocated' }] }));
     // 15,625 endings have no Z, and 737 of those are withheld.
@@ -204,12 +237,15 @@ describe('build-v1-series - a list in the archive', { tags: ['data-validity'] },
     const rows = readOpenDataRows('2026-12-24');
     expect(rows).toHaveLength(159654);
     const doc = build(made({ rows, leavesOut: 'callsigns with a Z in them, except Allocated ones', leavesOutLetter: 'Z' }));
-    expect(rowOf(doc, 'series-M9').slice(1)).toEqual(['1,106', '0', '13,835']);
+    expect(rowOf(doc, 'series-M9').slice(1)).toEqual(['1,106', '0', '12,382']);
+    expect(rowOf(doc, 'series-M8')[3]).toBe('5,086');
     expect(rowOf(doc, 'series-G3').slice(1)).toEqual(['4,605', '4,319', '6,707']);
     expect(rowOf(doc, 'series-M2').slice(1)).toEqual(['0', '1', '–']);
     // Counted apart from the page, on 30 December 2026.
     expect(rowOf(doc, 'series-M3')[3]).toBe('6');
     expect(rowOf(doc, 'series-M7')[3]).toBe('1,266');
+    // 6, 1,340, and 1,266.
+    expect(norm(doc.querySelector('.series-list tbody tr:last-child')?.lastElementChild?.textContent)).toBe('2,612');
     expect(loadReferenceData().prefixSeries.size).toBe(19);
     // Counted apart from the page, on 30 December 2026, from the shape of each
     // callsign.
