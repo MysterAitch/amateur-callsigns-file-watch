@@ -163,17 +163,20 @@ describe('the invariant registry is authored and frozen', { tags: ['unit'] }, ()
     expect(inv?.source.archivePath).toContain('wdtk-596532');
   });
 
-  it('Registry_ReservesSlotsForTheFurtherInvariants_EachCitedAndMarkedPlanned', () => {
-    // The framework names the further invariants the issue inventory lists, so
-    // a reader sees the shape the estate is growing into; each carries a
-    // citation and is honestly marked not-yet-implemented.
-    const ids = POLICY_INVARIANTS.map(i => i.id);
-    expect(ids).toContain('generator-format-per-class');
-    expect(ids).toContain('forbidden-suffix-exclusions');
-    for (const inv of POLICY_INVARIANTS.filter(i => i.status === 'planned')) {
-      expect(inv.source.citation).toBeTruthy();
-      expect(inv.check).toContain('PLANNED');
+  it('Registry_ForARuleAnotherReportChecks_NamesThatReport', () => {
+    const elsewhere = POLICY_INVARIANTS.filter(i => i.status === 'checked-elsewhere');
+    expect(elsewhere.map(i => i.id)).toEqual(['generator-format-per-class', 'forbidden-suffix-exclusions']);
+    expect(elsewhere.map(i => i.checkedIn)).toEqual(['class-product-mismatches.md', 'data-quality.md']);
+    for (const inv of elsewhere) {
+      expect(fs.existsSync(path.join('reports', inv.checkedIn ?? '')), inv.id).toBe(true);
     }
+  });
+
+  it.each(POLICY_INVARIANTS)('Registry_WhatARuleQuotes_IsInTheArchivedLetterWordForWord: $id', ({ source }) => {
+    // The copies of the letters are wrapped, and mark emphasis with asterisks.
+    const letter = fs.readFileSync(source.archivePath, 'utf8').replaceAll('**', '').replace(/\s+/g, ' ');
+    expect(source.quote.length).toBeGreaterThan(40);
+    expect(letter).toContain(source.quote);
   });
 });
 
@@ -329,10 +332,11 @@ describe('policy-invariants report rendering', { tags: ['unit'] }, () => {
     expect(md).toContain('(beyond 5y)');
   });
 
-  it('Render_ListsThePlannedInvariants_AsFrameworkSlots', () => {
-    const md = renderPolicyInvariantsReport(syntheticReport());
-    expect(md).toContain('## Planned invariants');
-    expect(md).toContain('The generator rule-set: format per licence class');
-    expect(md).toContain('The forbidden-suffix exclusions');
+  it('Render_ForARuleAnotherReportChecks_QuotesOfcomAndLinksToTheFindings', () => {
+    const [, elsewhere = ''] = renderPolicyInvariantsReport(syntheticReport()).split('## Rules checked in other reports');
+    expect(elsewhere).toContain('> This algorithm ensures that the call sign is in the correct format.');
+    expect(elsewhere).toContain('[class-product-mismatches.md](class-product-mismatches.md)');
+    expect(elsewhere).toContain('> If a callsign is not allocated, reserved or on the list of forbidden callsigns');
+    expect(elsewhere).toContain('[data-quality.md](data-quality.md)');
   });
 });

@@ -18,21 +18,20 @@ shows up as a PR diff.
 
 ## Invariant registry
 
-1 implemented, 2 registered as framework slots (the further invariants the
-issue #863 inventory names — each cited, each promoted to implemented with
-its own fold and vocabulary when built out).
+1 checked in this report, and 2 in others. More of Ofcom’s stated rules are
+listed on issue #863; those are not checked against the data here.
 
-| invariant | status | source | tier |
+| invariant | findings | source | tier |
 |---|---|---|---|
-| The two-year reservation window | implemented | FOI 756622 (WhatDoTheyKnow request 596532), Ofcom response letter (Jerin John, Information Rights Adviser), 6 September 2019 | Ofcom primary |
-| The generator rule-set: format per licence class | planned | Ofcom Salesforce callsign-generator confirmation letter, 2017 (held in the archive) | Ofcom primary |
-| The forbidden-suffix exclusions | planned | Ofcom Forbidden Call Signs disclosures (FOI 756622 annex and later) | Ofcom primary |
+| The two-year reservation window | this report | FOI 756622 (WhatDoTheyKnow request 596532), Ofcom response letter (Jerin John, Information Rights Adviser), 6 September 2019 | Ofcom primary |
+| A callsign’s format matches the type of licence | [class-product-mismatches.md](class-product-mismatches.md) | Ofcom response letter to a request of 3 July 2017 (the letter has no date; its PDF was made on 11 September 2017) | Ofcom primary |
+| A callsign on the list of forbidden callsigns is not available | [data-quality.md](data-quality.md) | FOI 756622 (WhatDoTheyKnow request 596532), Ofcom response letter (Jerin John, Information Rights Adviser), 6 September 2019 | Ofcom primary |
 
 ## Invariant: The two-year reservation window
 
 ### Source statement (cited)
 
-> 'Reserved' means that the callsign has been used within the past two years, although it is no longer, and is in the process of ‘cooling down’. It is therefore not currently available for assignment to anyone else, but operators will be able to apply for it again after the two-year period has expired.
+> 'Reserved' means that the callsign has been used within the past two years, although it is no longer, and is in the process of 'cooling down'. It is therefore not currently available for assignment to anyone else, but operators will be able to apply for it again after the two-year period has expired.
 
 Source: FOI 756622 (WhatDoTheyKnow request 596532), Ofcom response letter (Jerin John, Information Rights Adviser), 6 September 2019 (Ofcom primary). Held at `archive/foi/wdtk-596532--allocated-reserved-forbidden/raw-extract-amateur-radio-callsigns-howell.md`.
 
@@ -185,20 +184,24 @@ long-window arrangement, not a policy breach.
 |---|---|---|---|---|
 | `GB2RS` | 2099-12-31 | ofcom-2024-09--every-radio-callsign--all-callsigns | 2024-09 | longer-than-stated (beyond 5y) |
 
-## Planned invariants
+## Rules checked in other reports
 
-Registered framework slots for the further rules the issue #863 inventory
-names. Each is cited; building one out promotes it to implemented with its
-own fold, classifier and exemplars.
+### A callsign’s format matches the type of licence
 
-### The generator rule-set: format per licence class
+> This algorithm ensures that the call sign is in the correct format. That means that it matches the type of licence and enables us to comply with our obligations under Article 19 and Appendix 42 of the Radio Regulations.
 
-- **Asserts**: Every issued callsign’s format matches the format rules stated for its licence class.
-- **Check**: PLANNED: fold each callsign’s parsed prefix/format against the stated per-class format rules; a mismatch is a candidate finding (issuance-time input, a legitimate arrangement not publicly stated, or an artefact).
-- **Source**: Ofcom Salesforce callsign-generator confirmation letter, 2017 (held in the archive) (Ofcom primary).
+Source: Ofcom response letter to a request of 3 July 2017 (the letter has no date; its PDF was made on 11 September 2017) (Ofcom primary). Held at `archive/foi/ofcom-2017-07-03--all-callsigns-with-status/raw-extract-amatuer-radio-callsigns.md`.
 
-### The forbidden-suffix exclusions
+- **Asserts**: A callsign assigned by the algorithm has a format used for its type of licence. The letter does not say what the formats are.
+- **Check**: Each row of Ofcom’s published lists is read for the licence class its prefix points to, from this repository’s own table of prefixes, and for the class its product names. The report lists the rows where the two differ. The lists also have callsigns from before the algorithm, and do not say how each was assigned, so a row there does not show that the algorithm failed.
+- **Findings**: [class-product-mismatches.md](class-product-mismatches.md)
 
-- **Asserts**: No issued callsign carries a forbidden suffix (modulo the dated-issue caveats already recorded).
-- **Check**: PLANNED: the forbidden-suffix history (reports/forbidden-suffix-history.md) already tests part of this; promote its findings into this registry as an invariant with the same flag-don’t-adjudicate vocabulary.
-- **Source**: Ofcom Forbidden Call Signs disclosures (FOI 756622 annex and later) (Ofcom primary).
+### A callsign on the list of forbidden callsigns is not available
+
+> If a callsign is not allocated, reserved or on the list of forbidden callsigns, and, if it also complies with our call sign format rules (as published under 'Amateur Radio call sign allocation', on our website here: https://www.ofcom.org.uk/manage-your-licence/radiocommunication-licences/amateur-radio/amateur-radio-info), it is by default available to be assigned to a qualifying amateur radio station at the corresponding level (Foundation, Intermediate or Full), for a new licence application.
+
+Source: FOI 756622 (WhatDoTheyKnow request 596532), Ofcom response letter (Jerin John, Information Rights Adviser), 6 September 2019 (Ofcom primary). Held at `archive/foi/wdtk-596532--allocated-reserved-forbidden/raw-extract-amateur-radio-callsigns-howell.md`.
+
+- **Asserts**: A callsign is not newly assigned once its suffix is on the list of forbidden suffixes.
+- **Check**: Under “Component-parse flags”, the row `forbidden-suffix` counts the callsigns in each published list that end in a suffix on any forbidden list held, whenever they were assigned. The row `forbidden-suffix-issued-after-first-known-list` counts the ones with a start date in a later month than the earliest date held for that suffix. That date is the start of a licence version, which need not be when the callsign was assigned, so a row there does not show that the rule was broken.
+- **Findings**: [data-quality.md](data-quality.md)
