@@ -1106,6 +1106,7 @@ export function buildCallsignModel(deps) {
  * @property {string | null} earliest  the date of the earliest file held
  * @property {FileRun[]} runs
  * @property {{ vintage: string | null, title: string, marker: string, ref?: import('./file-ref.js').FileRef | null, inferred?: string }[]} files every file that lists the callsign, oldest first
+ * @property {{ vintage: string | null, title: string, rows: number, ref?: import('./file-ref.js').FileRef | null }[]} others every file that does not, whether or not it was ever going to, oldest first
  * @property {Record<string, string>} statuses  the manifest's name for each status letter
  */
 
@@ -1150,7 +1151,8 @@ export function fileListing(h, manifest, inferred = new Map()) {
       runs.push({ marker, count: 1, from: dataset.vintage, to: dataset.vintage, lone: marker === '.' ? { title: dataset.title, rows: dataset.rows, ref: fileRefOf(dataset) } : null });
     }
   }
-  return { held: datasets.length, listed: files.length, earliest: datasets[0]?.vintage ?? null, runs, files, statuses: manifest.legend.statuses };
+  const others = datasets.filter((_, i) => h[i] === '.').map((dataset) => ({ vintage: dataset.vintage, title: dataset.title, rows: dataset.rows, ref: fileRefOf(dataset) }));
+  return { held: datasets.length, listed: files.length, earliest: datasets[0]?.vintage ?? null, runs, files, others, statuses: manifest.legend.statuses };
 }
 
 // The manifest positions of the newest register list holdings.json names.
@@ -2851,25 +2853,29 @@ function mountFileListing(host, model) {
   table.appendChild(body);
   surface.appendChild(table);
 
-  const all = el('details', { class: 'fold files-all' });
-  all.appendChild(el('summary', null, listing.listed === 1 ? c.showOne : fillTemplate(c.showAll, { listed: inFigures(listing.listed) })));
-  const ul = el('ul');
-  for (const f of listing.files) {
+  // A reference carries the file's date; plain words for a file do not.
+  /** @param {{ vintage: string | null, title: string, ref?: import('./file-ref.js').FileRef | null }} f @param {{ plain: string, ref: string }} line @param {string} says */
+  const fileLine = (f, line, says) => {
     const li = el('li');
-    // A reference carries the file's date; plain words for a file do not.
-    li.append(...(f.ref === null
-      ? fillTemplateNodes(c.fileLine, { date: f.vintage === null ? c.undated : dayInWords(f.vintage), title: f.title, says: says(f.marker) })
-      : fillTemplateNodes(c.fileLineRef, { title: fileRefNode(f.title, f.ref), says: says(f.marker) })));
-    if (f.inferred !== undefined) li.append(' ', inferredMark(f.inferred));
-    ul.appendChild(li);
-  }
-  all.appendChild(ul);
-  surface.appendChild(all);
+    li.append(...(f.ref === null || f.ref === undefined
+      ? fillTemplateNodes(line.plain, { date: f.vintage === null ? c.undated : dayInWords(f.vintage), title: f.title, says })
+      : fillTemplateNodes(line.ref, { title: fileRefNode(f.title, f.ref), says })));
+    return li;
+  };
+  /** @param {string} className @param {string} summary @param {HTMLElement[]} lines */
+  const fold = (className, summary, lines) => el('details', { class: `fold ${className}` }, el('summary', null, summary), el('ul', null, ...lines));
 
-  const earliest = listing.earliest === null ? '' : fillTemplate(c.earliest, { month: formatSeriesIntroMonth(listing.earliest.slice(0, 7)) });
-  const rest = others === 0 ? '' : fillTemplate(others === 1 ? c.restOne : c.restMany, { others: inFigures(others), callsign: model.key });
-  const tail = [rest, earliest].filter((s) => s !== '').join(' ');
-  if (tail !== '') surface.appendChild(el('p', { class: 'note files-rest' }, tail));
+  surface.appendChild(fold('files-all', listing.listed === 1 ? c.showOne : fillTemplate(c.showAll, { listed: inFigures(listing.listed) }), listing.files.map((f) => {
+    const line = fileLine(f, c.fileLine, says(f.marker));
+    if (f.inferred !== undefined) line.append(' ', inferredMark(f.inferred));
+    return line;
+  })));
+  if (others > 0) {
+    surface.appendChild(fold('files-others', fillTemplate(others === 1 ? c.showOther : c.showOthers, { others: inFigures(others), callsign: model.key }),
+      listing.others.map((f) => fileLine(f, c.otherLine, inFigures(f.rows)))));
+  }
+
+  if (listing.earliest !== null) surface.appendChild(el('p', { class: 'note files-rest' }, fillTemplate(c.earliest, { month: formatSeriesIntroMonth(listing.earliest.slice(0, 7)) })));
   const copies = model.contestCopies ?? 0;
   if (copies > 0) {
     const also = el('p', { class: 'note files-also' });
