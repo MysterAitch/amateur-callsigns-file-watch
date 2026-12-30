@@ -179,6 +179,15 @@ describe('Playground console (live, against a built SQLite)', { tags: ['ui'] }, 
     expect(statusEl.textContent).toMatch(/row/);
   });
 
+  it('Console_ForAnyResult_SaysThatItCameFromTheClaimLedger', async () => {
+    const source = 'From the claim ledger: Ofcom’s lists of callsigns only, not its other releases.';
+    const { statusEl, resultEl } = hostFromPage();
+    await runQuery(query, 'SELECT 1 AS n', { statusEl, resultEl });
+    expect(resultEl.querySelector('table > caption')?.textContent).toBe(source);
+    await runQuery(query, 'SELECT 1 AS n WHERE 1 = 0', { statusEl, resultEl });
+    expect(resultEl.textContent).toBe(`No rows. ${source}`);
+  });
+
   it('Console_WhenCorpusAggregateExampleRun_FoldsOverTheBaseTables', async () => {
     const { statusEl, resultEl } = hostFromPage();
     const rows = await runQuery(query, example('Corpus aggregate').sql, { statusEl, resultEl });

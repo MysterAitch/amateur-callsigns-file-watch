@@ -403,7 +403,13 @@ export function enhance(section, { openCombined: openCombinedFn = openCombined, 
     // Custom-mode empty result has no columns to show, so a bare message. In
     // filters mode we keep the header + per-column filter row so an over-
     // narrow filter can be adjusted, not trap the user with a blank panel.
-    if (custom && rows.length === 0) { result.replaceChildren(el('p', { class: 'browser-status', text: 'No matching rows.' })); result.hidden = false; return; }
+    // What the rows cover goes in the table, so that it is copied with them. A
+    // reader's own query is not held to this release, which its page would
+    // otherwise lead them to expect (#917).
+    const source = custom
+      ? 'From the combined database, which holds other releases as well as this one. Your query covers all of them unless it names a dataset.'
+      : `From this release alone: ${dataset}.`;
+    if (custom && rows.length === 0) { result.replaceChildren(el('p', { class: 'browser-status', text: `No matching rows. ${source}` })); result.hidden = false; return; }
     const showDiff = !custom && state.toggles.has('raw-cleaned');
     const headers = custom ? Object.keys(rows[0]) : [...COLUMNS, ...(showDiff ? ['difference'] : [])];
     const thead = el('thead');
@@ -474,7 +480,7 @@ export function enhance(section, { openCombined: openCombinedFn = openCombined, 
         return el('td', { text, class: text.trim() === '0' ? 'zero' : '' });
       }))));
     const wrap = el('div', { class: 'overflow', style: 'overflow-x:auto' });
-    wrap.append(el('table', {}, [thead, tbody]));
+    wrap.append(el('table', {}, [el('caption', { class: 'table-caption', text: source }), thead, tbody]));
     result.replaceChildren(wrap);
     result.hidden = false;
     renderPills();

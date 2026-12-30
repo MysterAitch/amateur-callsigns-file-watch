@@ -146,6 +146,36 @@ export function prepareSql(raw) {
   return `SELECT * FROM (${sql}) LIMIT ${ROW_CAP + 1}`;
 }
 
+/** @type {Record<string, string>} */
+const RESULT_SOURCES = {
+  latest: 'From the “latest” database: Ofcom’s newest list alone, with reference tables.',
+  combined: 'From the “combined” database: Ofcom’s lists over time, with rows from FOI releases.',
+};
+
+// The source is the table's caption, so that it goes with a result copied out
+// of the page. It is given the database the query ran on: the one chosen above
+// may have changed since, with the result still showing (#917).
+/**
+ * @param {HTMLElement} result
+ * @param {Record<string, string | number | null>[]} rows
+ * @param {string} dbName
+ */
+export function renderResult(result, rows, dbName) {
+  const source = RESULT_SOURCES[dbName] ?? `From the ${dbName} database.`;
+  if (rows.length === 0) {
+    result.replaceChildren(el('p', { class: 'muted', text: `No rows. ${source}` }));
+    return;
+  }
+  const headers = Object.keys(rows[0]);
+  const table = el('table');
+  table.append(el('caption', { class: 'table-caption', text: source }));
+  table.append(el('thead', {}, [el('tr', {}, headers.map(h => el('th', { text: h })))]));
+  table.append(el('tbody', {}, rows.map(r => el('tr', {}, headers.map(h => resultCell(h, r[h]))))));
+  const wrap = el('div', { class: 'overflow' });
+  wrap.append(table);
+  result.replaceChildren(wrap);
+}
+
 async function run() {
   const status = document.getElementById('sql-status');
   const result = document.getElementById('sql-result');
@@ -198,17 +228,7 @@ async function run() {
     const shown = truncated ? rows.slice(0, ROW_CAP) : rows;
     if (status) status.textContent = `${shown.length}${truncated ? `+ (capped at ${ROW_CAP})` : ''} row${shown.length === 1 ? '' : 's'} in ${elapsed}s`;
     if (result) {
-      if (shown.length === 0) {
-        result.replaceChildren(el('p', { class: 'muted', text: 'No rows.' }));
-      } else {
-        const headers = Object.keys(shown[0]);
-        const table = el('table');
-        table.append(el('thead', {}, [el('tr', {}, headers.map(h => el('th', { text: h })))]));
-        table.append(el('tbody', {}, shown.map(r => el('tr', {}, headers.map(h => resultCell(h, r[h]))))));
-        const wrap = el('div', { class: 'overflow' });
-        wrap.append(table);
-        result.replaceChildren(wrap);
-      }
+      renderResult(result, shown, dbName);
       result.hidden = false;
     }
   } catch {

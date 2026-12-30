@@ -179,12 +179,15 @@ function el(tag, attrs = {}, children = []) {
  * @param {boolean} [truncated]
  */
 export function renderResults(resultEl, rows, truncated = false) {
+  // In the table, so that it goes with a result copied out of the page (#917).
+  const source = 'From the claim ledger: Ofcom’s lists of callsigns only, not its other releases.';
   if (rows.length === 0) {
-    resultEl.replaceChildren(el('p', { class: 'obs-mini', text: 'No rows.' }));
+    resultEl.replaceChildren(el('p', { class: 'obs-mini', text: `No rows. ${source}` }));
     return;
   }
   const headers = Object.keys(rows[0]);
   const table = el('table', { class: 'pg-table' });
+  table.append(el('caption', { class: 'table-caption', text: source }));
   table.append(el('thead', {}, [el('tr', {}, headers.map(h => el('th', { text: h })))]));
   table.append(el('tbody', {}, rows.map(r => el('tr', {}, headers.map(h =>
     // eslint-disable-next-line @typescript-eslint/no-base-to-string -- row values are deliberately `unknown` (an arbitrary named column); a non-primitive intentionally falls back to its default stringification rather than being excluded from the cell.
