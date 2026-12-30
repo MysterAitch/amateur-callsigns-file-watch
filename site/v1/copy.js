@@ -69,7 +69,7 @@ export const V1_COPY = {
   },
 
   footer: {
-    line: 'An independent archive. Not run by Ofcom, and not endorsed by it. Values are shown as published and have not been checked.',
+    line: 'An independent archive. Not run by Ofcom, and not endorsed by it. Values are shown as published and have not been checked. For a licensing decision, ask Ofcom.',
     owner: 'Ofcom’s files are © Ofcom.',
     reuse: 'Who owns the data, and how you may use it',
     report: 'Report a mistake on GitHub',
