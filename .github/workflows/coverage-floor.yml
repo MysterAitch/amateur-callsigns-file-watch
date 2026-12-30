@@ -1,0 +1,47 @@
+# Coverage floor check: red when the floor is due a raise, or cannot be judged.
+#
+# A floor raised only when somebody remembers stops following coverage up, and a
+# fall can then hide in the gap (#704). This changes nothing itself: the raise is a
+# pull request of its own. What it judges is in src/ci/coverage-floor-check.ts,
+# and nothing waits for it.
+#
+# No npm ci: the check imports only Node's own modules and this repository's.
+name: Coverage floor check
+
+on:
+  schedule:
+    # Mondays. The floor moves every few weeks at most, and the run stays red
+    # each week until it is raised.
+    - cron: '53 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coverage-floor
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # To list main's runs and read the figures they recorded.
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Ask whether the floor is due a raise
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # pipefail, so that tee does not hide a red answer.
+        run: |
+          set -o pipefail
+          node src/ci/coverage-floor-check.ts "$RUNNER_TEMP/coverage-floor" | tee -a "$GITHUB_STEP_SUMMARY"

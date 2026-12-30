@@ -1,5 +1,6 @@
 import { readFileSync } from 'fs';
 import { defineConfig, defaultExclude } from 'vitest/config';
+import { COVERAGE_FLOOR } from './src/testing/coverage-floor.ts';
 import { claimRunTempRoot } from './src/testing/run-temp-root.ts';
 
 // Every test's temporary files go under one folder that the run deletes when it
@@ -130,23 +131,7 @@ export default defineConfig({
         'src/ci/console-check.ts',
         'src/ci/functionality-check.ts',
       ],
-      // Regression floor, set just below measured coverage. Raise as coverage
-      // grows - never lower without a written reason.
-      //
-      // RE-BASELINED 2026-07-28 (issue #1004) from 28/26/23/28. Those figures
-      // were set on 2026-07-06 and never touched, while measured coverage roughly
-      // TRIPLED to 86.21/77.93/91.86/87.19. A floor three times below actual is
-      // worse than no floor: it reads as enforcement while silently permitting a
-      // ~58-point regression. The written reason the old numbers were wrong is
-      // simply that they went stale - coverage did not fall.
-      //
-      // MEASURE ON A RUN WHERE build-sqlite-tiers RESTORED ITS CACHE. The same
-      // code reports two values: on a hit, most of src/ci/build-sqlite.ts does not
-      // execute, and merged coverage reads 0.37 (branches) to 0.75 (statements)
-      // points lower than on a rebuild (runs 50887569258 and 50887605438,
-      // 2026-12-21). A floor taken from a rebuild loses that much of its margin on
-      // every pull request that hits the cache. How floors are raised:
-      // CONTRIBUTING.md, "Coverage is a by-product".
+      // The floor, and how it is raised, are in src/testing/coverage-floor.ts.
       //
       // ENFORCED ONLY ON THE MERGED REPORT. The fan-out CI (#478) runs each
       // heavy/fast job over a SUBSET, so applying the floor per-job would fail
@@ -155,12 +140,7 @@ export default defineConfig({
       // `coverage` job then merges every blob and applies the floor to the whole.
       thresholds: process.env.COVERAGE_SKIP_THRESHOLDS
         ? undefined
-        : {
-            statements: 85,
-            branches: 77,
-            functions: 90,
-            lines: 86,
-          },
+        : COVERAGE_FLOOR,
     },
     projects: [
       {
