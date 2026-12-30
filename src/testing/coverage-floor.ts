@@ -12,10 +12,10 @@ export type Coverage = Record<(typeof METRICS)[number], number>;
 // measured coverage tripled (issue #1004): a floor that far below reads as
 // enforcement while permitting a fall of some 58 points.
 export const COVERAGE_FLOOR: Coverage = {
-  statements: 85,
-  branches: 77,
-  functions: 90,
-  lines: 86,
+  statements: 87,
+  branches: 79,
+  functions: 91,
+  lines: 88,
 };
 
 // A metric is due a raise once it is measured MORE than this far above its
