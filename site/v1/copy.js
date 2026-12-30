@@ -317,6 +317,13 @@ export const V1_COPY = {
     // The title of a file that is one sheet of a release, in the line above.
     sheet: 'Sheet {number}',
     namedSheet: 'Sheet {number} ({name})',
+    // The dates the release gives for the callsign. The rest of their names
+    // are the callsign page's; a start date's is shorter here, because a list
+    // may head the column "Original Start Date" and not say of what.
+    entryDates: 'Dates this release gives:',
+    entryDate: '{label}: {day}',
+    entryStartDate: 'Original start date',
+    entryDatesUnchecked: 'Any dates this release gives could not be checked.',
     entryInferred: 'We read a date in its place, “{form}”, and take it as this callsign.',
     entryReading: 'This is how this site reads the release. It is not a line copied from a file.',
     entryBack: 'Everything held for {callsign}',

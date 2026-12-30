@@ -9,6 +9,7 @@
 
 import { el } from './el.js';
 import { V1_COPY } from './copy.js';
+import { dayInWords } from './day-in-words.js';
 import { releasePage } from './file-page-name.js';
 import { incompleteNote } from './file-ref.js';
 import { callsignHref, fill } from './page-parts.js';
@@ -128,12 +129,44 @@ function says(entry, statuses) {
 }
 
 /**
+ * A date a release gives for a callsign, in words.
+ * @typedef {{ label: string, day: string }} EntryDate
+ */
+
+/**
+ * The dates a release gives for a callsign, from the callsign's dates as
+ * every file held gives them: licensing dates, then any Ofcom has not
+ * explained, then the record's own, as the callsign's page has them. Dates
+ * are kept by release, so for one of several files which gave a date is not
+ * known. Throws on a kind of date this site has no name for.
+ * @param {string} pageName  the page's own file name
+ * @param {Pick<import('../callsign-events.js').StripModel, 'licensing' | 'stated' | 'bookkeeping'>} strip
+ * @param {(file: import('../callsign-events.js').EventDataset) => string | null} pageOf  the page of the release a file is
+ * @returns {EntryDate[]}
+ */
+export function datesFor(pageName, strip, pageOf) {
+  /** @type {Record<string, string>} */
+  const names = {
+    ...V1_COPY.callsign.dates.kinds,
+    'licence-original-start': V1_COPY.filePage.entryStartDate,
+    'licence-version-original-start': V1_COPY.filePage.entryStartDate,
+  };
+  return [...strip.licensing, ...strip.stated, ...strip.bookkeeping]
+    .filter((line) => line.assertedBy.some(({ dataset }) => pageOf(dataset) === pageName))
+    .map((line) => {
+      if (!Object.hasOwn(names, line.kindId)) throw new Error(`no name for the date "${line.kindId}"`);
+      return { label: names[line.kindId], day: dayInWords(line.day) };
+    });
+}
+
+/**
  * @param {string} callsign  cleaned
  * @param {FileEntry[] | null} entries  null when it could not be read (see entriesFor)
  * @param {Record<string, string>} statuses
+ * @param {EntryDate[] | null} [dates]  null when they could not be read; none found is not said, because a row whose callsign a spreadsheet changed may have some
  * @returns {HTMLElement}
  */
-export function renderEntry(callsign, entries, statuses) {
+export function renderEntry(callsign, entries, statuses, dates = []) {
   const copy = V1_COPY.filePage;
   const section = el('section', { class: 'file-entry' });
   if (entries === null) {
@@ -146,6 +179,14 @@ export function renderEntry(callsign, entries, statuses) {
   } else {
     const list = el('ul', { class: 'file-entry-files' });
     for (const entry of entries) list.appendChild(el('li', null, fill(copy.entryLine, { title: entry.title, says: says(entry, statuses) })));
+    section.appendChild(list);
+  }
+  if (dates === null) {
+    section.appendChild(el('p', { class: 'file-entry-dates-label' }, copy.entryDatesUnchecked));
+  } else if (dates.length > 0) {
+    section.appendChild(el('p', { class: 'file-entry-dates-label' }, copy.entryDates));
+    const list = el('ul', { class: 'file-entry-dates' });
+    for (const { label, day } of dates) list.appendChild(el('li', null, fill(copy.entryDate, { label, day })));
     section.appendChild(list);
   }
   section.appendChild(el('p', { class: 'note file-entry-reading' }, copy.entryReading));
