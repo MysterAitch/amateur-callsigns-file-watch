@@ -88,7 +88,7 @@ import { buildFoiObservations, OBSERVATION_VALUE_COLUMNS, type FoiObservationRow
 import { applyBuildPragmas } from '../shared/sqlite-build.ts';
 import { type ArchiveMeta } from '../shared/utils.ts';
 import { DIRS } from '../shared/constants.ts';
-import { parseJsonObject } from '../shared/json-shape.ts';
+import { parseJsonArray, parseJsonObject } from '../shared/json-shape.ts';
 import { fillIssuedDates, issuedDatesIn, type IssuedDate } from './licence-version-issued-dates.ts';
 
 // Reference data is repo-anchored, same convention as the component parser and
@@ -112,7 +112,7 @@ function insertBatched<T>(
   table: string,
   columnCount: number,
   items: readonly T[],
-  toValues: (item: T, index: number) => (string | null)[],
+  toValues: (item: T, index: number) => (string | number | null)[],
 ): void {
   const n = items.length;
   if (n === 0) return;
@@ -122,7 +122,7 @@ function insertBatched<T>(
   let i = 0;
   if (fullCount > 0) {
     const bulk = db.prepare(`INSERT INTO ${table} VALUES ${Array.from({ length: batchRows }, () => oneRow).join(', ')}`);
-    const flat = new Array<string | null>(batchRows * columnCount);
+    const flat = new Array<string | number | null>(batchRows * columnCount);
     for (; i < fullCount; i += batchRows) {
       let p = 0;
       for (let k = 0; k < batchRows; k += 1) {
@@ -481,15 +481,36 @@ export function buildLookupDb(dbPath: string, newest: ProjectedPublication): Rec
 // supersedes when #445 retires it).
 const OBSERVATION_COMPONENT_COLUMNS = ['prefix_series', 'rsl', 'placeholder_form', 'implied_class', 'parse_status', 'flags'] as const;
 
-function fillObservationsTable(db: DatabaseSync, rows: FoiObservationRow[], ref: ReferenceData): number {
-  const valueColumns = OBSERVATION_VALUE_COLUMNS.map(c => `"${c}" TEXT`).join(', ');
-  const componentColumns = OBSERVATION_COMPONENT_COLUMNS.map(c => `"${c}" TEXT`).join(', ');
-  // cleaned: the artefact-unifying join key (computed at build - the FOI
-  // committed files stay verbatim); a join key, not an identity, so its index
-  // is plain, never UNIQUE. normalised_licence_category: the canonical category
-  // the disclosed licence_class collapses to; NULL where none is disclosed or
-  // none maps, so the distinction stays queryable.
-  db.exec(`CREATE TABLE observations (callsign TEXT, cleaned TEXT, entry TEXT, source_file TEXT, dataset_classes TEXT, vintage TEXT, ${valueColumns}, ${componentColumns}, normalised_licence_category TEXT)`);
+// What the `observations` view shows, in order. cleaned: the artefact-unifying
+// join key (computed at build - the FOI committed files stay verbatim); a join
+// key, not an identity, so its index is plain, never UNIQUE.
+// normalised_licence_category: the canonical category the disclosed
+// licence_class collapses to; NULL where none is disclosed or none maps, so the
+// distinction stays queryable.
+const FOI_FILE_COLUMNS = ['entry', 'source_file', 'dataset_classes', 'vintage'];
+const OBSERVATION_COLUMNS = ['callsign', 'cleaned', ...FOI_FILE_COLUMNS, ...OBSERVATION_VALUE_COLUMNS, ...OBSERVATION_COMPONENT_COLUMNS, 'normalised_licence_category'];
+
+// Columns whose values repeat together over millions of rows. Each distinct set
+// is stored once, and a row holds its number: written out on every row, they
+// were three quarters of the table (issue #936).
+const SHARED_OBSERVATION_COLUMNS: ReadonlyMap<string, readonly string[]> = new Map([
+  ['foi_files', FOI_FILE_COLUMNS],
+  ['foi_readings', ['status', 'licence_class', 'prefix_series', 'rsl', 'implied_class', 'parse_status', 'flags', 'normalised_licence_category']],
+]);
+
+const quoted = (columns: readonly string[]): string => columns.map(c => `"${c}"`).join(', ');
+
+export function fillObservations(db: DatabaseSync, rows: readonly FoiObservationRow[], ref: ReferenceData): number {
+  const shared = [...SHARED_OBSERVATION_COLUMNS].map(([table, columns]) => ({
+    table, id: `${table}_id`, at: columns.map(c => OBSERVATION_COLUMNS.indexOf(c)), columns, ids: new Map<string, number>(),
+  }));
+  const sharedColumns = new Set(shared.flatMap(s => s.columns));
+  const ownColumns = OBSERVATION_COLUMNS.filter(c => !sharedColumns.has(c));
+  const ownAt = ownColumns.map(c => OBSERVATION_COLUMNS.indexOf(c));
+  for (const s of shared) db.exec(`CREATE TABLE ${s.table} (${s.id} INTEGER PRIMARY KEY, ${quoted(s.columns)})`);
+  db.exec(`CREATE TABLE foi_rows (${quoted(ownColumns)}, ${shared.map(s => `${s.id} INTEGER NOT NULL`).join(', ')})`);
+  // CROSS JOIN keeps foi_rows first, so that a look-up starts at its index.
+  db.exec(`CREATE VIEW observations AS SELECT ${quoted(OBSERVATION_COLUMNS)} FROM foi_rows ${shared.map(s => `CROSS JOIN ${s.table} USING (${s.id})`).join(' ')}`);
 
   // Parse each callsign through the shared component parser, grouped by entry
   // so the whole-set stripped-collision flag is scoped to one snapshot.
@@ -502,21 +523,29 @@ function fillObservationsTable(db: DatabaseSync, rows: FoiObservationRow[], ref:
     idxs.forEach((i, k) => { parsed[i] = comps[k]; });
   }
 
-  const columnCount = 6 + OBSERVATION_VALUE_COLUMNS.length + OBSERVATION_COMPONENT_COLUMNS.length + 1;
   db.exec('BEGIN');
-  insertBatched(db, 'observations', columnCount, rows, (row, i) => {
+  insertBatched(db, 'foi_rows', ownColumns.length + shared.length, rows, (row, i) => {
     const c = parsed[i];
-    return [
+    const cells = [
       row.callsign, cleanedCallsign(row.callsign), row.entry, row.sourceFile, row.datasetClasses, row.vintage,
       ...OBSERVATION_VALUE_COLUMNS.map(column => row.values[column] ?? null),
       c.prefixSeries, c.rsl, c.placeholderForm, c.impliedClass, c.parseStatus, c.flags.join(';'),
       normaliseLicenceCategory(row.values['licence_class'] ?? '', ref),
     ];
+    return [...ownAt.map(at => cells[at]), ...shared.map((s) => {
+      const key = JSON.stringify(s.at.map(at => cells[at]));
+      const id = s.ids.get(key) ?? s.ids.size + 1;
+      s.ids.set(key, id);
+      return id;
+    })];
   });
+  for (const s of shared) {
+    insertBatched(db, s.table, s.columns.length + 1, [...s.ids], ([key, id]) => [id, ...parseJsonArray(key, s.table) as (string | null)[]]);
+  }
   db.exec('COMMIT');
-  db.exec('CREATE INDEX idx_observations_callsign ON observations("callsign")');
-  db.exec('CREATE INDEX idx_observations_cleaned ON observations("cleaned")');
-  db.exec('CREATE INDEX idx_observations_placeholder ON observations("placeholder_form")');
+  db.exec('CREATE INDEX idx_observations_callsign ON foi_rows("callsign")');
+  db.exec('CREATE INDEX idx_observations_cleaned ON foi_rows("cleaned")');
+  db.exec('CREATE INDEX idx_observations_placeholder ON foi_rows("placeholder_form")');
   return rows.length;
 }
 
@@ -552,7 +581,7 @@ export function buildHistoryDb(
   applyBuildPragmas(db);
   const counts: Record<string, number> = {};
 
-  counts['observations'] = fillObservationsTable(db, buildFoiObservations(foiDir), ref);
+  counts['observations'] = fillObservations(db, buildFoiObservations(foiDir), ref);
 
   db.exec('CREATE TABLE history_datasets (dataset TEXT, record_count TEXT, intended_complete TEXT, scope_notes TEXT, coverage_affecting TEXT)');
   const insertDataset = db.prepare('INSERT INTO history_datasets VALUES (?, ?, ?, ?, ?)');
