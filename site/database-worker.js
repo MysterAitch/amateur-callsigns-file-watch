@@ -58,7 +58,12 @@
     // The host also keeps a compressed copy of a chunk file, and gives ranges of
     // that copy to a request that allows one.
     const encoding = request.getResponseHeader('Content-Encoding');
-    if (request.status === 206 && encoding === null && size === Number(to) - Number(from) + 1 && given?.startsWith(`bytes ${from}-${to}/`)) return undefined;
+    // The library reads ahead without stopping at the end of a chunk file. The
+    // host then gives what is left of the file, and the library asks the next
+    // file for the rest.
+    const total = /\/(\d+)$/.exec(given ?? '')?.[1];
+    const last = total === undefined ? Number(to) : Math.min(Number(to), Number(total) - 1);
+    if (request.status === 206 && encoding === null && size === last - Number(from) + 1 && given?.startsWith(`bytes ${from}-${last}/`)) return undefined;
     return `Wrong bytes (status ${request.status}, ${size} bytes, ${given ?? 'no range'}${encoding === null ? '' : `, ${encoding}`}) for`;
   }
 
