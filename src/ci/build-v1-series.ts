@@ -92,16 +92,20 @@ function pageOf(siteRoot: string, lane: string, entry: string): string {
   return page;
 }
 
-/** Throws where the newest list is counted one way in the tables by level and another beside the older lists. */
-function assertAgree(list: SeriesList, levels: Model['levels'], overTime: readonly AllocatedList[]): void {
+/**
+ * Throws where the newest list has one number of callsigns by the reading behind
+ * the tables by level and another beside the older lists. The figures shown can
+ * differ: those tables count a repeated callsign each time.
+ */
+function assertAgree(list: SeriesList, held: ReadonlyMap<string, ReadonlySet<string>>, overTime: readonly AllocatedList[]): void {
   const again = overTime.find(({ lane, entry }) => lane === 'open-data' && entry === list.entry);
   if (again === undefined) {
     if (list.leavesOut === null) throw new Error(`build-v1-series: ${list.entry} is a whole list, and is not among the lists counted over time`);
     return;
   }
-  for (const { key, allocated } of levels.flatMap(({ series }) => series)) {
-    const other = again.counts.get(key) ?? 0;
-    if (other !== allocated) throw new Error(`build-v1-series: ${list.entry} has ${allocated} allocated in ${key} by one count and ${other} by the other`);
+  for (const key of new Set([...held.keys(), ...again.counts.keys()])) {
+    const [one, other] = [held.get(key)?.size ?? 0, again.counts.get(key) ?? 0];
+    if (one !== other) throw new Error(`build-v1-series: ${list.entry} has ${one} callsigns allocated in ${key} by one count and ${other} by the other`);
   }
 }
 
@@ -109,8 +113,14 @@ function assertAgree(list: SeriesList, levels: Model['levels'], overTime: readon
 function overTimeOf(overTime: readonly AllocatedList[], siteRoot: string): { model: Model['overTime']; csv: string } {
   const known = loadReferenceData().prefixSeries;
   const keys = [...new Set([...known.keys(), ...overTime.flatMap(({ counts }) => [...counts.keys()])])].sort();
-  // Ofcom has released one register more than once, under two dates.
-  const kept = overTime.filter(({ counts }, i) => i === 0 || keys.some((key) => counts.get(key) !== overTime[i - 1].counts.get(key)));
+  // Ofcom has released one register more than once, under two dates: the earlier
+  // is kept, unless it is only a month and the other is a day in that month.
+  const kept: AllocatedList[] = [];
+  for (const list of overTime) {
+    const last = kept.at(-1);
+    if (last === undefined || keys.some((key) => list.counts.get(key) !== last.counts.get(key))) kept.push(list);
+    else if (last.date.length < list.date.length && list.date.startsWith(last.date)) kept[kept.length - 1] = list;
+  }
   const model = kept.map(({ date, lane, entry, counts }) => ({
     date,
     page: pageOf(siteRoot, lane, entry),
@@ -120,10 +130,10 @@ function overTimeOf(overTime: readonly AllocatedList[], siteRoot: string): { mod
     ['list_date', 'release', 'series', 'level', 'allocated'],
     ...kept.flatMap(({ date, entry, counts }) => keys.map((key) => [date, entry, key, known.get(key)?.stationLevel ?? '', counts.get(key) ?? 0])),
   ], { record_delimiter: '\n' });
-  return { model: model.length === 0 ? null : { levels: LEVELS, lists: model, file: { href: OVER_TIME_FILE, bytes: Buffer.byteLength(csv) } }, csv };
+  return { model: model.length === 0 ? null : { levels: LEVELS, lists: model, inNoSeries: Math.max(...kept.map((list) => list.inNoSeries)), file: { href: OVER_TIME_FILE, bytes: Buffer.byteLength(csv) } }, csv };
 }
 
-function modelOf(list: SeriesList, page: string): Omit<Model, 'overTime'> {
+function modelOf(list: SeriesList, page: string): { model: Omit<Model, 'overTime'>; held: Map<string, Set<string>> } {
   const ref = loadReferenceData();
   const letters = regionalLetterTable();
   const forms: Model['forms'] = { three: 0, two: 0, regional: 0, club: 0, special: 0, visitor: 0, other: 0, unread: 0 };
@@ -167,7 +177,8 @@ function modelOf(list: SeriesList, page: string): Omit<Model, 'overTime'> {
   const levels = [...LEVELS, null]
     .map((level) => ({ level, series: series.filter((s) => s.level === level).map((s) => s.of) }))
     .filter((group) => group.series.length > 0);
-  return { list: { date: list.date, page, leavesOut: list.leavesOut }, endings: endings === null ? null : { count: endings.length, without: list.leavesOutLetter, withheld: ref.forbiddenSuffixes.size }, levels, uncounted, forms, clubLetters: Object.keys(letters).filter((letter) => letters[letter].scope === 'full-club-only') };
+  const model = { list: { date: list.date, page, leavesOut: list.leavesOut }, endings: endings === null ? null : { count: endings.length, without: list.leavesOutLetter, withheld: ref.forbiddenSuffixes.size }, levels, uncounted, forms, clubLetters: Object.keys(letters).filter((letter) => letters[letter].scope === 'full-club-only') };
+  return { model, held };
 }
 
 /** What the page is made from: the list it counts, and every list counted over time, oldest first. */
@@ -183,9 +194,9 @@ export function buildV1Series(siteRoot: string, { list, overTime }: SeriesInput 
   assertBalancedRegions(page, new Map([['callsign-series', SERIES_REGION_START]]), SERIES_REGION_END, `build-v1-series: ${target}`);
 
   const counted = modelOf(list, pageOf(siteRoot, 'open-data', list.entry));
-  assertAgree(list, counted.levels, overTime);
+  assertAgree(list, counted.held, overTime);
   const time = overTimeOf(overTime, siteRoot);
-  const model: Model = { ...counted, overTime: time.model };
+  const model: Model = { ...counted.model, overTime: time.model };
   if (time.model !== null) {
     fs.mkdirSync(path.dirname(path.join(siteRoot, OVER_TIME_FILE)), { recursive: true });
     fs.writeFileSync(path.join(siteRoot, OVER_TIME_FILE), time.csv);

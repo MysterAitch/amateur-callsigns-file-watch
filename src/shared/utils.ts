@@ -284,7 +284,8 @@ export interface ArchiveMeta {
 export interface IntendedCoverage {
   complete: boolean;
   scopeNotes?: string;
-  // Of a list that is not the whole register: as LeavesOut.everyAllocated.
+  // Of a list that set out to be a part: that the part has every Allocated
+  // callsign in it, so it can be counted beside whole lists for that.
   everyAllocated?: true;
 }
 
@@ -311,9 +312,9 @@ export interface LeavesOut {
   // The letter that every callsign left out has in it, where one letter is what
   // they share: a callsign's own page can then say why it is missing.
   letter?: string;
-  // Set where nothing Allocated is known to be missing, so that the list can
-  // still be counted beside whole ones for that. Never false: where some are
-  // missing, or nobody has looked, it is left out.
+  // Set where no Allocated callsign is known to be missing, bar a handful, so
+  // that the list can still be counted beside whole ones for that. Never false:
+  // where more are missing, or nobody has looked, it is left out.
   everyAllocated?: true;
 }
 

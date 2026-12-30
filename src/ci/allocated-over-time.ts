@@ -2,8 +2,10 @@
  * How many callsigns of each series were allocated in each list held, oldest
  * list first: those Ofcom published and those it released on request.
  *
- * A list counts only where nothing is recorded as missing from its Allocated
- * callsigns. Counting one that lacks some would show a fall that never happened.
+ * A list is left out where Allocated callsigns are recorded as missing from it:
+ * counting it would show a fall that never happened. The five left out for that
+ * by the end of 2026 lack 2,200 to 9,700. Of those kept, the worst known is the
+ * list of 30 April 2024, without 69 that the lists either side of it have.
  *
  * WHAT IT REFUSES. A status nobody has described, which may be allocated under
  * another name, and two lists in one release, which a reader could not tell
@@ -31,15 +33,21 @@ export interface ListedFile {
   classes?: readonly string[];
 }
 
-export interface AllocatedList {
+export interface AllocatedCount {
+  /** Callsigns whose status is Allocated, by series as our table of prefixes has it. */
+  counts: Map<string, number>;
+  /** Allocated entries in no series: a visitor's or special event callsign, or one that we cannot read. */
+  inNoSeries: number;
+}
+
+export interface AllocatedList extends AllocatedCount {
   date: string;
   lane: string;
   entry: string;
-  /** Entries whose status is Allocated, by series as our table of prefixes has it. */
-  counts: Map<string, number>;
 }
 
-const STATUSES = new Set(['Allocated', 'Reserved', 'Available', 'Forbidden', 'Quarantine', '']);
+// Live is of a licence, in the one file held that lists those.
+const STATUSES = new Set(['Allocated', 'Reserved', 'Available', 'Forbidden', 'Quarantine', 'Live', '']);
 
 /** Whether nothing says that the list lacks callsigns that were allocated. */
 function hasEveryAllocated({ intendedCoverage, qualityObservations }: Pick<ArchiveMeta, 'intendedCoverage' | 'qualityObservations'>): boolean {
@@ -49,31 +57,39 @@ function hasEveryAllocated({ intendedCoverage, qualityObservations }: Pick<Archi
 }
 
 /**
- * The entries whose status is Allocated, by series. A visitor's callsign, and an
- * entry that we cannot read as a callsign, are in none.
+ * The callsigns whose status is Allocated, by series. Each is counted once, with
+ * or without a regional letter: the list of 11 November 2025 repeats 217, which
+ * would show as a rise that never happened.
  *
- * `known` keeps the series of each callsign read, for a caller with many lists:
+ * `known` keeps what each callsign was read as, for a caller with many lists:
  * most callsigns are in most of them, and reading one is the slow part.
  */
-export function countAllocated(rows: readonly { callsign: string; status: string }[], entry: string, known = new Map<string, string>()): Map<string, number> {
+export function countAllocated(rows: readonly { callsign: string; status: string }[], entry: string, known = new Map<string, readonly [series: string, ending: string]>()): AllocatedCount {
   const ref = loadReferenceData();
-  const counts = new Map<string, number>();
+  const endings = new Map<string, Set<string>>();
+  let inNoSeries = 0;
   for (const { callsign, status } of rows) {
     if (!STATUSES.has(status)) throw new Error(`allocated-over-time: ${entry} gives ${callsign} the status "${status}", which nobody has described`);
     if (status !== 'Allocated') continue;
-    let series = known.get(callsign);
-    if (series === undefined) {
+    let read = known.get(callsign);
+    if (read === undefined) {
       const parts = parseCallsign(callsign, '', ref);
-      series = parts.parseStatus === 'parsed' ? parts.prefixSeries : '';
-      known.set(callsign, series);
+      read = [parts.parseStatus === 'parsed' ? parts.prefixSeries : '', parts.suffix];
+      known.set(callsign, read);
     }
-    if (series !== '') counts.set(series, (counts.get(series) ?? 0) + 1);
+    const [series, ending] = read;
+    if (series === '') {
+      inNoSeries += 1;
+      continue;
+    }
+    const held = endings.get(series) ?? new Set();
+    endings.set(series, held.add(ending));
   }
-  return counts;
+  return { counts: new Map([...endings].map(([series, held]) => [series, held.size])), inNoSeries };
 }
 
 export function allocatedOverTime(files: readonly ListedFile[], archive = 'archive'): AllocatedList[] {
-  const known = new Map<string, string>();
+  const known = new Map<string, readonly [string, string]>();
   const lists: AllocatedList[] = [];
   for (const { lane, entry, file, vintage, classes } of files) {
     if (vintage === null || classes?.includes('register-snapshot') !== true) continue;
@@ -84,10 +100,11 @@ export function allocatedOverTime(files: readonly ListedFile[], archive = 'archi
     const rows = lane === 'foi'
       ? parse(readSourceText(path.join(dir, file ?? 'normalised.csv')), { columns: true, skip_empty_lines: true, bom: true }) as { callsign: string; status: string }[]
       : readOpenDataStatuses(entry, archive);
+    const count = countAllocated(rows, entry, known);
     // A list of licences, or of what is reserved, says nothing of what is allocated.
     if (!rows.some((row) => row.status === 'Allocated')) continue;
     if (lists.some((list) => list.lane === lane && list.entry === entry)) throw new Error(`allocated-over-time: two files of ${entry} list allocated callsigns, so its counts would be given twice`);
-    lists.push({ date: vintage, lane, entry, counts: countAllocated(rows, entry, known) });
+    lists.push({ date: vintage, lane, entry, ...count });
   }
   return lists.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }

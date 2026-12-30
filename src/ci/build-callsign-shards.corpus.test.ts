@@ -208,32 +208,32 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
     const levels = loadReferenceData().prefixSeries;
     const at = (counts: Map<string, number>, level: string): number => [...counts].reduce((n, [key, count]) => n + (levels.get(key)?.stationLevel === level ? count : 0), 0);
     expect(lists.map(({ date, counts }) => [date, at(counts, 'Foundation'), at(counts, 'Intermediate'), at(counts, 'Full')])).toEqual([
-      ['2016-09', 21456, 9233, 53994],
-      ['2016-09-20', 21456, 9233, 53994],
-      ['2017-07-13', 22463, 9686, 53514],
-      ['2019-08-12', 25304, 11050, 54584],
-      ['2019-09-12', 25304, 11050, 54584],
-      ['2020-03-26', 26021, 11301, 54963],
-      ['2021-01', 28426, 11985, 55482],
-      ['2021-01-29', 28599, 12052, 55532],
-      ['2021-04-21', 29250, 12287, 55358],
-      ['2022-03-07', 30520, 12642, 55312],
-      ['2022-03-14', 30557, 12651, 55320],
-      ['2022-05-30', 31096, 12850, 55459],
-      ['2023-01-25', 31681, 12984, 55624],
-      ['2023-02-20', 31681, 12984, 55624],
-      ['2023-08-18', 32340, 13176, 55809],
-      ['2024-01', 32757, 13259, 55874],
-      ['2024-04-30', 33277, 13236, 56003],
-      ['2024-07', 33491, 13315, 56067],
-      ['2024-09', 33868, 13371, 56097],
-      ['2024-10', 34014, 13382, 56114],
-      ['2024-10-21', 34044, 13402, 56116],
-      ['2025-03-13', 34634, 13465, 56250],
-      ['2025-04-08', 34777, 13486, 56271],
-      ['2025-09-11', 35481, 13652, 56410],
-      ['2025-11-11', 35649, 13506, 56541],
-      ['2026-06-23', 35161, 13458, 56707],
+      ['2016-09', 21456, 9222, 53993],
+      ['2016-09-20', 21456, 9222, 53993],
+      ['2017-07-13', 22463, 9685, 53512],
+      ['2019-08-12', 25304, 11047, 54582],
+      ['2019-09-12', 25304, 11047, 54582],
+      ['2020-03-26', 26021, 11298, 54961],
+      ['2021-01', 28426, 11982, 55481],
+      ['2021-01-29', 28599, 12049, 55531],
+      ['2021-04-21', 29250, 12284, 55357],
+      ['2022-03-07', 30520, 12639, 55312],
+      ['2022-03-14', 30557, 12648, 55320],
+      ['2022-05-30', 31096, 12847, 55459],
+      ['2023-01-25', 31681, 12981, 55624],
+      ['2023-02-20', 31681, 12981, 55624],
+      ['2023-08-18', 32340, 13172, 55809],
+      ['2024-01', 32757, 13255, 55874],
+      ['2024-04-30', 33277, 13236, 56002],
+      ['2024-07', 33491, 13307, 56064],
+      ['2024-09', 33868, 13363, 56094],
+      ['2024-10', 34014, 13374, 56111],
+      ['2024-10-21', 34044, 13394, 56113],
+      ['2025-03-13', 34634, 13457, 56247],
+      ['2025-04-08', 34777, 13478, 56268],
+      ['2025-09-11', 35481, 13644, 56407],
+      ['2025-11-11', 35631, 13496, 56351],
+      ['2026-06-23', 35161, 13457, 56707],
     ]);
   }, 120_000);
 
@@ -250,11 +250,11 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
     const histories = [...shardRecords.values()].flatMap(records => Object.values(records).map(r => r.h));
     const at = (vintage: string): number => manifest.datasets.findIndex(d => d.vintage === vintage);
     const lacking = (i: number, before: number, after: number): number => histories.filter(h => h[before] === allocated && h[after] === allocated && h[i] === '.').length;
-    expect(lacking(said[0].i, at('2019-09-12'), at('2021-01-29'))).toBeLessThan(100);
-    // No later whole list is in the archive this file reads, so only the one before.
-    expect(lacking(said[1].i, at('2025-09-11'), at('2025-11-11'))).toBeLessThan(1000);
-    // The same test finds a list that does lack them: 11 September 2025's
-    // neighbours agree on some 2,300 that 4 June 2025 has not.
+    expect(lacking(said[0].i, at('2019-09-12'), at('2021-01-29'))).toBeLessThan(10);
+    // No later whole list is in the archive this file reads, so these are the two
+    // before, and what they agree on may since have stopped being allocated.
+    expect(lacking(said[1].i, at('2025-09-11'), at('2025-11-11'))).toBeLessThan(300);
+    // The same count finds a list that does lack them.
     expect(lacking(at('2025-06-04'), at('2025-04-08'), at('2025-09-11'))).toBeGreaterThan(2000);
   });
 

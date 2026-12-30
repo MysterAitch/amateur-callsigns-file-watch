@@ -44,6 +44,18 @@ describe('allocatedOverTime - each list counted by series', { tags: ['unit'] }, 
     ]);
   });
 
+  it('AllocatedOverTime_WhenAListRepeatsACallsign_CountsItOnce', () => {
+    // The list of 11 November 2025 repeats 217 of them, which would show as a
+    // rise that never happened.
+    const archive = archiveOf({ repeats: { rows: ['M7TEE,Allocated', 'M7TEE,Allocated', 'M7TEE ,Allocated', 'MM7TEE,Allocated', 'M7TQQ,Allocated', 'M6TEE,Allocated'] } });
+    expect(seen(allocatedOverTime([listed('repeats', '2025-11-11')], archive))).toEqual([['2025-11-11', { M7: 2, M6: 1 }]]);
+  });
+
+  it('AllocatedOverTime_WhereAllocatedEntriesAreInNoSeries_SaysHowManyWereNotCounted', () => {
+    const archive = archiveOf({ odd: { rows: ['M7TEE,Allocated', 'M/K1ZZ,Allocated', '#REF!,Allocated', '#REF!,Allocated', 'GB1TQQ,Allocated', 'TOTAL,Reserved'] } });
+    expect(allocatedOverTime([listed('odd', '2021-01')], archive)).toEqual([{ date: '2021-01', lane: 'foi', entry: 'odd', counts: new Map([['M7', 1]]), inNoSeries: 4 }]);
+  });
+
   it('AllocatedOverTime_WhenAListIsKnownToLackAllocatedCallsigns_LeavesTheListOut', () => {
     const rows = ['M7TEE,Allocated'];
     const archive = archiveOf({
@@ -72,6 +84,8 @@ describe('allocatedOverTime - each list counted by series', { tags: ['unit'] }, 
   it('AllocatedOverTime_WhenTheFactsAreNotOnesItKnows_Refuses', () => {
     // A status nobody has described may mean allocated under another name.
     expect(() => allocatedOverTime([listed('odd', '2024-01')], archiveOf({ odd: { rows: ['M7TEE,Allocated', 'M7TQQ,In use'] } }))).toThrow(/odd.*In use/);
+    // And if no row says Allocated, the list must not just be passed over.
+    expect(() => allocatedOverTime([listed('odd', '2024-01')], archiveOf({ odd: { rows: ['M7TEE,allocated', 'M7TQQ,Reserved'] } }))).toThrow(/odd.*"allocated"/);
     // Two lists in one release would be two rows of one name and one date.
     const archive = archiveOf({ twice: { rows: ['M7TEE,Allocated'] } });
     expect(() => allocatedOverTime([listed('twice', '2024-01'), listed('twice', '2024-01')], archive)).toThrow(/twice/);

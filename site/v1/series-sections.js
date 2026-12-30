@@ -28,7 +28,7 @@ import { fill, inFigures, link, pageHead, seriesAnchor, seriesName, sideSection,
  * @property {{ count: number, without: string | null, withheld: number } | null} endings  what notTaken is counted from: how many, and the letter none of them has; null where it cannot be counted
  * @property {Record<Form, number>} forms  every entry of the list, by how its callsign is written
  * @property {string[]} clubLetters        the regional letters that only a club uses
- * @property {{ levels: readonly string[], lists: { date: string, page: string, allocated: number[] }[], file: { href: string, bytes: number } } | null} overTime  what was allocated at each level in every list counted, newest first
+ * @property {{ levels: readonly string[], lists: { date: string, page: string, allocated: number[] }[], inNoSeries: number, file: { href: string, bytes: number } } | null} overTime  what was allocated at each level in every list counted, newest first, and the most allocated entries that any of them has in no series
  */
 /** @typedef {keyof typeof V1_COPY.seriesPage.forms} Form */
 
@@ -157,7 +157,7 @@ export function renderStatic(model) {
     `${copy.reading}${model.list.leavesOut === null ? '' : ` ${fill(copy.leavesOut, { what: model.list.leavesOut })}`}${uncountedLine(model.uncounted)}`));
   if (model.endings !== null) side.appendChild(notTakenSection(model.endings));
   side.appendChild(sideSection(copy.formsLabel, copy.formsNote));
-  if (model.overTime !== null) side.appendChild(sideSection(copy.overTime.label, copy.overTime.note));
+  if (model.overTime !== null) side.appendChild(sideSection(copy.overTime.label, fill(copy.overTime.note, { count: inFigures(model.overTime.inNoSeries) })));
   side.appendChild(sideSection(copy.openedLabel, ...withLink(copy.openedNote, copy.openedLink, 'glossary.html#def-carried-origin')));
   body.appendChild(side);
   page.appendChild(body);

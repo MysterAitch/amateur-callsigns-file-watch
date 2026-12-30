@@ -56,14 +56,14 @@ function scaffold(page: string | null = committedPage(), files: string[] = [NEWE
 const norm = (s: string | null | undefined): string => (s ?? '').replace(/\s+/g, ' ').trim();
 const served = (dir: string): Document => new JSDOM(fs.readFileSync(path.join(dir, PAGE), 'utf8')).window.document;
 /** The list the page counts, as the last of the lists counted over time. */
-const given = (list: SeriesList, before: AllocatedList[] = []) => ({ list, overTime: [...before, { date: list.date, lane: 'open-data', entry: list.entry, counts: countAllocated(list.rows, list.entry) }] });
+const given = (list: SeriesList, before: AllocatedList[] = []) => ({ list, overTime: [...before, { date: list.date, lane: 'open-data', entry: list.entry, ...countAllocated(list.rows, list.entry) }] });
 function build(list: SeriesList = made()): Document {
   const dir = scaffold();
   buildV1Series(dir, given(list));
   return served(dir);
 }
 
-const counted = (date: string, entry: string, counts: Record<string, number>): AllocatedList => ({ date, lane: 'foi', entry, counts: new Map(Object.entries(counts)) });
+const counted = (date: string, entry: string, counts: Record<string, number>, inNoSeries = 0): AllocatedList => ({ date, lane: 'foi', entry, counts: new Map(Object.entries(counts)), inNoSeries });
 const headings = (doc: Document): string[] => [...doc.querySelectorAll('.series-list h2')].map((h) => norm(h.textContent));
 const overTimeOf = (doc: Document): string[][] => [...doc.querySelectorAll('.over-time tbody tr')].map((r) => [...r.children].map((c) => norm(c.textContent)));
 
@@ -270,7 +270,7 @@ describe('build-v1-series - the page of callsign series', { tags: ['unit'] }, ()
     buildV1Series(dir, given(made(), [counted('2016-09-20', 'early', { M3: 1000, M2: 9 })]));
     const doc = served(dir);
     const link = doc.querySelector('.over-time .file-get a');
-    expect(norm(link?.textContent)).toMatch(/^Get every series in every list \(CSV, .+\)$/);
+    expect(norm(link?.textContent)).toMatch(/^Get each series in each of these lists \(CSV, .+\)$/);
     const lines = fs.readFileSync(path.join(dir, link?.getAttribute('href') ?? ''), 'utf8').trimEnd().split('\n');
     expect(lines[0]).toBe('list_date,release,series,level,allocated');
     expect(lines).toContain('2016-09-20,early,M3,Foundation,1000');
@@ -294,6 +294,27 @@ describe('build-v1-series - the page of callsign series', { tags: ['unit'] }, ()
     expect(overTimeOf(served(dir)).map(([list]) => list)).toEqual(['2 November 2026', '29 January 2021', '26 March 2020', '12 August 2019']);
   });
 
+  it('SeriesPage_WhenTheSameListIsHeldWithADayAndWithoutOne_GivesTheDay', () => {
+    const dir = scaffold(committedPage(), [NEWEST, 'file-foi-month.html', 'file-foi-day.html', 'file-foi-next.html']);
+    buildV1Series(dir, given(made(), [counted('2016-09', 'month', { M6: 5 }), counted('2016-09-20', 'day', { M6: 5 }), counted('2016-10-01', 'next', { M6: 5 })]));
+    const doc = served(dir);
+    expect(overTimeOf(doc).map(([list]) => list)).toEqual(['2 November 2026', '20 September 2016']);
+    expect([...doc.querySelectorAll('.over-time tbody a')].map((a) => a.getAttribute('href'))).toEqual([NEWEST, 'file-foi-day.html']);
+  });
+
+  it('SeriesPage_WhereListsHaveAllocatedEntriesInNoSeries_SaysTheMostThatAnyOneHas', () => {
+    const dir = scaffold(committedPage(), [NEWEST, 'file-foi-a.html', 'file-foi-b.html']);
+    buildV1Series(dir, given(made(), [counted('2023-01-25', 'a', { M7: 1 }, 1285), counted('2024-09', 'b', { M7: 2 }, 7)]));
+    expect(norm(served(dir).querySelector('.files-side')?.textContent)).toContain('are not counted: at most 1,285 in any of these lists.');
+  });
+
+  it('SeriesPage_WhenTheNewestListRepeatsACallsign_CountsItTwiceAboveAndOnceBesideTheOlderLists', () => {
+    const doc = build(made({ rows: [{ callsign: 'M7TEE', status: 'Allocated' }, { callsign: 'MM7TEE', status: 'Allocated' }, { callsign: 'M7TQQ', status: 'Allocated' }] }));
+    expect(rowOf(doc, 'series-M7')[1]).toBe('3');
+    expect(overTimeOf(doc)).toEqual([['2 November 2026', '2', '0', '0']]);
+    expect(norm(doc.querySelector('.files-side')?.textContent)).toContain('Each allocated callsign is counted once');
+  });
+
   it('SeriesPage_WithManyLists_FoldsTheOlderOnesAway', () => {
     const lists = Array.from({ length: 14 }, (_, i) => counted(`20${10 + i}-01-02`, `y${i}`, { M7: i + 1 }));
     const dir = scaffold(committedPage(), [NEWEST, ...lists.map(({ entry }) => `file-foi-${entry}.html`)]);
@@ -310,7 +331,7 @@ describe('build-v1-series - the page of callsign series', { tags: ['unit'] }, ()
     // over time. A reader must not meet two answers on one page.
     const input = given(made());
     input.overTime[0].counts.set('M7', 29);
-    expect(() => buildV1Series(scaffold(), input)).toThrow(/30 allocated in M7 by one count and 29/);
+    expect(() => buildV1Series(scaffold(), input)).toThrow(/30 callsigns allocated in M7 by one count and 29/);
     // Left out of the lists over time, with nothing to say why.
     expect(() => buildV1Series(scaffold(), { list: made(), overTime: [] })).toThrow(/2026-11-02/);
     // A list that lacks some is left out on purpose.
@@ -371,9 +392,9 @@ describe('build-v1-series - a list in the archive', { tags: ['data-validity'] },
     // Every whole list is counted over time, whoever released it. These figures
     // were counted apart from the page, on 30 December 2026.
     expect(overTimeOf(doc)).toEqual([
-      ['1 February 2027', '35,481', '13,652', '56,410'],
-      ['24 December 2026', '35,683', '13,456', '56,740'],
-      ['22 September 2026', '35,246', '13,432', '56,628'],
+      ['1 February 2027', '35,481', '13,644', '56,407'],
+      ['24 December 2026', '35,683', '13,455', '56,740'],
+      ['22 September 2026', '35,246', '13,431', '56,628'],
     ]);
     expect(norm(doc.querySelector('.files-count')?.textContent)).toBe('20 series, counted in Ofcom’s list of 24 December 2026.');
     // What it leaves out was noted with no words for a reader.
