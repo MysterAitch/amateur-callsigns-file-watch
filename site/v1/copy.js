@@ -660,6 +660,7 @@ export const V1_COPY = {
       temporaryLetter: 'Letters outside our table have been used in this place for a time, to mark an occasion.',
       temporaryLetterOf: 'The {letter} in {base} is not in our table of regional letters. Letters outside that table have been used in that place for a time, to mark an occasion.',
       slashed: '{base} is the callsign here. What is written before or after a slash is added when operating, and is not part of the callsign in the Ofcom files.',
+      abroad: 'UK amateur callsigns begin with G, M, or 2, and {base} does not.',
       // What the table says and no more: who its series are allocated to,
       // the holder named as the table spells it. It is not a statement about
       // where anybody operated.
