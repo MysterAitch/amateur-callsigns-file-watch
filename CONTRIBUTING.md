@@ -339,11 +339,11 @@ getter called for the counter - is worse than no test: it costs maintenance and
 gives false confidence. Review a pull request that raises coverage as tests first
 and numbers second.
 
-The floor in `vitest.config.ts` follows coverage up. Where measured coverage is
-more than about 2 points above a metric's floor, raise that floor to the measured
-value minus 1, rounded down, in its own pull request that names the merged work
-the growth came from. The comment beside the floor says which run to measure and
-when it may be lowered.
+The floor in `src/testing/coverage-floor.ts` follows coverage up. A weekly check
+(`.github/workflows/coverage-floor.yml`) goes red when it is due a raise and gives
+the new numbers. Raise it in its own pull request that names the merged work the
+growth came from. The file says how a raise is worked out and when the floor may be
+lowered.
 
 ### Naming
 
