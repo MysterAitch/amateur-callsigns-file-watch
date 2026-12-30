@@ -132,7 +132,7 @@ const sectionLabel = (text) => el('h2', { class: 'lbl' }, text);
  * @property {FileListing | null} [files]  which held files list the callsign
  * @property {string | null} [filesProblem]  why that listing could not be built, when it could not
  * @property {NotedThing[]} [noted]  what was noted about the record when its rows were read, in the order recorded, less what is said on the parts (notesOnParts)
- * @property {DamagedEntry | null} [damaged]  where the entry is no callsign but what a spreadsheet left in place of one
+ * @property {DamagedEntry | null} [damaged]  where the entry is no callsign
  * @property {string[]} [answerCaveats]  what was noted that changes how the answer reads, said beside it
  * @property {string | null} [seriesNote]  that the table of prefixes does not list this callsign's series, where that was noted
  * @property {FormNote[]} [formNotes]  what kind of thing this is, where the page can tell: on a miss, from the typed text; on a held record, for a visitor's callsign, a GB one, or one with the form of a contest callsign
@@ -755,23 +755,27 @@ function saidUnderHeading(id, key) {
 }
 
 /**
- * An entry a spreadsheet put where a callsign should be.
+ * An entry that is no callsign: one a spreadsheet put where a callsign should
+ * be, or one written with no digit or no letter.
  * @typedef {object} DamagedEntry
  * @property {string} what             what the entry is
  * @property {string | null} joinedTo  the callsign it was, where that is known
- * @property {string} reason           why no callsign is named, where none is and the data says
+ * @property {string} unknown          what is said where that is not known
  */
 
 /** @param {string} key @param {import('../callsign.js').CallsignRecord} record @returns {DamagedEntry | null} */
 function damagedEntry(key, record) {
   const flags = (record.w ?? []).filter((id) => saidUnderHeading(id, key));
-  if (flags.length === 0) return null;
   const c = V1_COPY.callsign.damaged;
+  if (flags.length === 0) {
+    const what = !/\d/.test(key) ? c.noDigit : !/[A-Z]/.test(key) ? c.noLetter : null;
+    return what === null ? null : { what, joinedTo: null, unknown: c.noGuess };
+  }
   const forms = (record.v ?? []).map((form) => `“${displayable(form)}”`).join(' or ');
   return {
     what: flags.includes('excel-date-shape') ? c.date : fillTemplate(c.errorCode, { forms }),
     joinedTo: record.j ?? null,
-    reason: record.n ?? '',
+    unknown: record.n === undefined ? c.unknown : `${c.unknown} ${record.n}`,
   };
 }
 
@@ -2112,7 +2116,7 @@ function mountFastAnswer(host, model) {
     if (damaged !== null) {
       const p = el('p', { class: 'cs-answer-caveat cs-damaged' }, damaged.what);
       if (damaged.joinedTo !== null) p.append(...fillTemplateNodes(c.damaged.joined, { callsign: callsignLink(damaged.joinedTo) }));
-      else p.append(c.damaged.unknown, damaged.reason === '' ? '' : ` ${damaged.reason}`);
+      else p.append(damaged.unknown);
       box.appendChild(p);
     }
     for (const caveat of caveats) box.appendChild(el('p', { class: 'cs-answer-caveat' }, caveat));
