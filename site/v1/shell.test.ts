@@ -98,6 +98,7 @@ describe('v1 shell - the chrome as rendered', { tags: ['ui'] }, () => {
   it('Footer_AsRendered_SaysInOneSentenceWhoDoesNotRunTheSite', () => {
     const text = renderFooter().textContent ?? '';
     expect(text).toContain('Not run by Ofcom');
+    expect(text).toContain('For a licensing decision, ask Ofcom.');
     expect(text).not.toContain('callsign-record');
     expect(text).not.toContain('claim ledger');
   });
