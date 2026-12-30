@@ -185,9 +185,8 @@ describe('v1 timeline — histogram + surface render', { tags: ['unit'] }, () =>
     expect(text).toContain('Neither has a place in the figures by series');
   });
 
-  it('Explainer_Always_CarriesTheFullWorkingSubstanceAndLinksOffTheSiteOnlyToOfcomsLetter', () => {
+  it('Explainer_Always_LinksOffTheSiteOnlyToOfcomsLetter', () => {
     const explainer = serveStatic(makeData()).querySelector('#reading-this-timeline');
-    expect(norm(explainer?.textContent)).toContain('the project’s reports');
     const away = [...(explainer?.querySelectorAll('a[href^="http"]') ?? [])];
     expect(away.map((a) => a.textContent)).toEqual(['letter of 22 December 2017']);
     expect(away[0]?.getAttribute('href')).toMatch(/foi-re-issue-amateur-radio-call-signs\.pdf$/);
@@ -1322,7 +1321,7 @@ describe('v1 timeline - what comes first, and what the slider changes', { tags: 
       expect(text).toContain(caveat.gloss);
     }
     const copy = V1_COPY.history.timeline;
-    for (const note of [copy.histogramsNote, copy.enhanceNote, copy.explainerCarriedHistory, copy.explainerIssuedDate, copy.explainerUnparsedSeries, copy.explainerFurtherWorking]) {
+    for (const note of [copy.histogramsNote, copy.enhanceNote, copy.explainerCarriedHistory, copy.explainerIssuedDate, copy.explainerUnparsedSeries]) {
       expect(text).toContain(norm(note));
     }
   });

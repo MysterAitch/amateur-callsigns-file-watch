@@ -181,14 +181,9 @@ describe('v1 copy — claims bar', { tags: ['unit'] }, () => {
     }
   });
 
-  it('HistoryExplainers_FurtherWorkingBullet_CarriesSubstanceWithNoOffSurfaceLink', () => {
-    // The v0 explainer linked out to the committed reports; those reports are
-    // not a v1 surface, so the substance is carried inline (issue #921
-    // self-containment) rather than dropped.
+  it('HistoryPages_WhileTheSiteHasNoReports_DoNotSendTheReaderToOne', () => {
     for (const page of [V1_COPY.history.onThisDay, V1_COPY.history.timeline]) {
-      expect(page.explainerFurtherWorking).toContain('the project’s reports');
-      expect(page.explainerFurtherWorking.toLowerCase()).not.toContain('http');
-      expect(page.explainerFurtherWorking).not.toContain('v0');
+      expect(collectCopyStrings(page).filter(said => /\breports\b/i.test(said))).toEqual([]);
     }
   });
 
@@ -223,7 +218,7 @@ describe('v1 copy — claims bar', { tags: ['unit'] }, () => {
     const { onThisDay, timeline, caveats } = V1_COPY.history;
     const said = collectCopyStrings([
       caveats,
-      ...[onThisDay, timeline].map((page) => [page.explainerLabel, page.explainerLead, page.explainerCarriedHistory, page.explainerUnparsedSeries, page.explainerFurtherWorking, page.enhanceNote]),
+      ...[onThisDay, timeline].map((page) => [page.explainerLabel, page.explainerLead, page.explainerCarriedHistory, page.explainerUnparsedSeries, page.enhanceNote]),
       timeline.histogramsNote, timeline.histogramBeyond, timeline.readoutStarts, timeline.readoutReservations,
       timeline.readoutAssertedLead, timeline.readoutAssertedNone, timeline.scrubberAnnouncement,
       timeline.tableYear, timeline.tableStarts, timeline.tableReservations,
