@@ -3,7 +3,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { JSDOM } from 'jsdom';
-import { buildV1FilePages, expectedFilePages, filePageModels, type ArchiveFiles, type FilePagesDataset as FilesDataset } from './build-v1-file-pages.ts';
+import { archiveReader, buildV1FilePages, elsewhereOf, expectedFilePages, filePageModels, type ArchiveFiles, type ArchiveRecord, type FilePagesDataset as FilesDataset } from './build-v1-file-pages.ts';
+import { renderStatic } from '../../site/v1/file-sections.js';
 
 // One page for each release held, written at deploy. The fixtures are invented
 // (2027 vintages, a workbook named with spaces) and appear nowhere in the
@@ -50,10 +51,10 @@ const ARCHIVE: Record<string, ArchiveFiles> = {
   'foi/r-two': { 'register.csv': { bytes: 999 }, 'correspondence.md': { bytes: 10 } },
 };
 
-const reader = (archive: Record<string, ArchiveFiles>) => (lane: string, entry: string): ArchiveFiles => {
+const reader = (archive: Record<string, ArchiveFiles>, addresses: Record<string, Omit<ArchiveRecord, 'files'>> = {}) => (lane: string, entry: string): ArchiveRecord => {
   const files = archive[`${lane}/${entry}`];
   if (files === undefined) throw new Error(`no archive record for ${lane}/${entry}`);
-  return files;
+  return { ...addresses[`${lane}/${entry}`], files };
 };
 
 // The archive with one release's record taken away.
@@ -113,9 +114,105 @@ describe('build-v1-file-pages - what a page says of its release', { tags: ['unit
     expect(models().get('file-open-data-2027-03-16.html')).toEqual({
       kind: 'published', heading: '2027-03-16', date: '2027-03-16', records: 4323, latest: true, note: null, files: 1,
       originals: [{ name: 'raw.csv', format: 'CSV', bytes: 2_048_000, href: `${RAW}/2027-03-16/raw.csv` }],
+      elsewhere: [],
       previous: { page: 'file-open-data-2027-01-10.html', label: '2027-01-10' },
       next: null,
     });
+  });
+
+  // Where else a reader can find a release: what its record says, and the links.
+  const NATIONAL = 'https://webarchive.nationalarchives.gov.uk/ukgwa/2020id_/https://www.ofcom.org.uk/__data/a.csv';
+  const WAYBACK = 'https://web.archive.org/web/2027id_/https://www.ofcom.org.uk/siteassets/a.csv';
+  const OFCOM = 'https://www.ofcom.org.uk/siteassets/resources/foi/2019/register.csv?v=1';
+  const REQUEST = 'https://www.whatdotheyknow.com/request/a_register';
+  const elsewhere = (key: string, record: Omit<ArchiveRecord, 'files'>, files: ArchiveFiles = ARCHIVE[key] ?? {}) => {
+    const [lane, entry] = key.split('/');
+    const found = filePageModels(SIX_FILES, reader({ ...ARCHIVE, [key]: files }, { [key]: record })).find(({ page: name }) => name === `file-${lane}-${entry}.html`);
+    if (found === undefined) throw new Error(`no page for ${key}`);
+    return links(new JSDOM(renderStatic(found.model).outerHTML).window.document, '.file-elsewhere a');
+  };
+  const register = (...urls: string[]): ArchiveFiles => ({ 'register.csv': { bytes: 999, witnesses: urls.map(url => ({ url })) } });
+
+  it('FilePage_ForAReleaseMadeOnRequest_LinksToTheRequestAndToEachPlaceThatHoldsTheFile', () => {
+    expect(elsewhere('foi/r-two', { requestUrl: REQUEST }, register(OFCOM, NATIONAL))).toEqual([
+      ['The request, on WhatDoTheyKnow', REQUEST],
+      ['The UK Government Web Archive’s copy', NATIONAL],
+      ['Ofcom’s copy', OFCOM],
+    ]);
+  });
+
+  it('FilePage_WhenAFileCameFromTheRequestPage_LinksToThatPageAndNotToTheAttachment', () => {
+    // The name of an attachment can hold the name of the person who asked.
+    expect(elsewhere('foi/r-two', { requestUrl: REQUEST }, register('https://www.whatdotheyknow.com/request/a_register/response/1/attach/2/reply%20Smith.csv')))
+      .toEqual([['The request, on WhatDoTheyKnow', REQUEST]]);
+  });
+
+  it('FilePage_WhenTheArchivesAddressIsOfThePageAroundTheFile_LinksToTheFileItself', () => {
+    expect(elsewhere('foi/r-two', {}, register(NATIONAL.replace('2020id_', '2020')))).toEqual([['The UK Government Web Archive’s copy', NATIONAL]]);
+  });
+
+  it('FilePage_WhenOneAddressIsRecordedTwice_LinksToItOnce', () => {
+    expect(elsewhere('foi/r-two', { publicationUrl: OFCOM.replace('?v=1', '') }, register(OFCOM))).toEqual([['Ofcom’s copy', OFCOM]]);
+  });
+
+  // Ofcom's old addresses for files no longer answer.
+  it('FilePage_WhenOfcomsAddressIsOneOfItsOldOnes_DoesNotLinkToIt', () => {
+    expect(elsewhere('foi/r-two', { publicationUrl: 'https://www.ofcom.org.uk/__data/assets/file/1/register.csv' })).toEqual([]);
+  });
+
+  // Ofcom replaces its published list. On 30 December 2026 its addresses for the
+  // lists of June, September, and December 2026 all gave the same file.
+  it('FilePage_ForAPublishedList_LinksToAWebArchiveAndNeverToOfcomsAddressForIt', () => {
+    expect(elsewhere('open-data/2026-11-02', { sourceUrl: OFCOM, publicationUrl: OFCOM, witnesses: [{ url: WAYBACK }] })).toEqual([['The Internet Archive’s copy', WAYBACK]]);
+  });
+
+  it('FilePage_ForAReleaseOfTwoFiles_NamesTheFileEachLinkIsFor', () => {
+    const two: ArchiveFiles = {
+      'a.csv': { bytes: 1, witnesses: [{ url: NATIONAL }] }, 'normalised--one.csv': { bytes: 1, normalisedFrom: 'a.csv' },
+      'b.csv': { bytes: 1, witnesses: [{ url: OFCOM }] }, 'normalised--two.csv': { bytes: 1, normalisedFrom: 'b.csv' },
+    };
+    expect(elsewhere('foi/r-one', { requestUrl: null }, two)).toEqual([
+      ['The UK Government Web Archive’s copy of a.csv', NATIONAL],
+      ['Ofcom’s copy of b.csv', OFCOM],
+    ]);
+  });
+
+  it('FilePage_WhenNoOtherPlaceIsRecorded_SaysNothingOfOne', () => {
+    const model = models().get('file-foi-r-two.html');
+    if (model === undefined) throw new Error('no page');
+    expect(renderStatic(model).querySelector('.file-elsewhere')).toBeNull();
+  });
+
+  // A file taken out of a zip is recorded as found at the zip's address.
+  it('FilePage_WhenAnAddressGivesAnotherKindOfFile_DoesNotCallItACopy', () => {
+    expect(elsewhere('foi/r-two', { publicationUrl: 'https://www.ofcom.org.uk/siteassets/about.pdf' }, register(NATIONAL.replace('.csv', '.zip')))).toEqual([]);
+  });
+
+  it.each([
+    ['words', 'see the letter'],
+    ['an attachment, whose name can hold a person’s', `${REQUEST}/response/1/attach/2/reply.csv`],
+    ['another site', 'https://www.example.org/request/a_register'],
+    ['an address that is not secure', REQUEST.replace('https:', 'http:')],
+  ])('FilePageModel_WhenTheRequestIsRecordedAs_%s_Refuses', (_what, requestUrl) => {
+    expect(() => elsewhere('foi/r-two', { requestUrl })).toThrow(/foi\/r-two.*not the page of a request/);
+  });
+
+  it('FilePageModel_WhenACopysAddressIsNotASecureWebAddress_Refuses', () => {
+    for (const url of ['see the letter', OFCOM.replace('https:', 'http:')]) {
+      expect(() => elsewhere('foi/r-two', {}, register(url)), url).toThrow(/foi\/r-two.*not a secure web address/);
+    }
+  });
+
+  it('ArchiveRecords_ForEveryReleaseHeld_HoldAddressesThePagesCanUse', () => {
+    const read = archiveReader('archive');
+    let requests = 0;
+    for (const [lane, dir] of [['foi', path.join('archive', 'foi')], ['open-data', 'archive']] as const) {
+      for (const entry of fs.readdirSync(dir).filter(name => fs.existsSync(path.join(dir, name, 'meta.json')))) {
+        const record = read(lane, entry);
+        requests += elsewhereOf(lane, entry, record, Object.keys(record.files)).filter(({ place }) => place === 'request').length;
+      }
+    }
+    expect(requests).toBeGreaterThan(20);
   });
 
   it('FilePageModel_ForAListPublishedAsAWorkbook_OffersTheWorkbookNotTheCsvsMadeFromIt', () => {

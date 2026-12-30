@@ -25,6 +25,13 @@ import { fill, inFigures, link, pageHead } from './page-parts.js';
  * @typedef {{ page: string, label: string }} Neighbour
  */
 /**
+ * Another place that has the release, or the request it answered.
+ * @typedef {object} Elsewhere
+ * @property {'request' | 'nationalArchives' | 'internetArchive' | 'ofcom'} place
+ * @property {string} href
+ * @property {string | null} file   which file, where the release has more than one
+ */
+/**
  * @typedef {object} FilePageModel
  * @property {'published' | 'onRequest'} kind
  * @property {string} heading          a published list is named by its date; a release on request by its title
@@ -34,6 +41,7 @@ import { fill, inFigures, link, pageHead } from './page-parts.js';
  * @property {string | null} note      how the list is known to be incomplete, in words
  * @property {number} files            files listed on this site from the release
  * @property {OriginalFile[]} originals
+ * @property {Elsewhere[]} elsewhere
  * @property {Neighbour | null} previous   the release before this one, of the same kind
  * @property {Neighbour | null} next
  */
@@ -104,6 +112,15 @@ export function renderStatic(model) {
   }
   page.appendChild(get);
   page.appendChild(el('p', { class: 'note file-held' }, copy.held));
+
+  if (model.elsewhere.length > 0) {
+    const places = el('ul');
+    for (const { place, href, file } of model.elsewhere) {
+      const label = copy.elsewhere[place];
+      places.appendChild(el('li', null, link(href, file === null ? label : fill(copy.elsewhereOf, { copy: label, name: file }))));
+    }
+    page.appendChild(el('div', { class: 'file-elsewhere' }, el('h2', null, copy.elsewhereHeading), places));
+  }
 
   if (model.previous !== null || model.next !== null) {
     const step = el('p', { class: 'file-step' });

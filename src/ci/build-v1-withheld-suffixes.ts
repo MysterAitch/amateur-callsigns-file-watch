@@ -91,7 +91,7 @@ const ORIGINAL_KIND: ReadonlyMap<string, 'request' | 'archived' | 'ofcom'> = new
 
 interface ReleaseRecord {
   requestUrl?: string | null;
-  files: Record<string, ArchiveFile & { witnesses?: { channel: string; url: string }[] }>;
+  files: Record<string, Omit<ArchiveFile, 'witnesses'> & { witnesses?: { channel: string; url: string }[] }>;
 }
 
 // The places the archive records for the file a list was read from: back from

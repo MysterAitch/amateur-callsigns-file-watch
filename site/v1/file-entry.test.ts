@@ -76,7 +76,7 @@ function stubFetch(): void {
 }
 
 /** The release the page under test is of: one with a release either side. */
-const served = (): HTMLElement => renderStatic({ kind: 'published', heading: '23 June 2026', date: '2026-06-23', records: 1000, latest: false, note: null, files: 1, originals: [], previous: { page: 'file-open-data-e3.html', label: '2025-05-27' }, next: { page: 'file-open-data-e9.html', label: '2026-09-22' } });
+const served = (): HTMLElement => renderStatic({ kind: 'published', heading: '23 June 2026', date: '2026-06-23', records: 1000, latest: false, note: null, files: 1, originals: [], elsewhere: [], previous: { page: 'file-open-data-e3.html', label: '2025-05-27' }, next: { page: 'file-open-data-e9.html', label: '2026-09-22' } });
 
 /** The page of one release as it is served, at the given address. */
 async function openPage(address: string): Promise<HTMLElement> {
@@ -229,7 +229,7 @@ describe('the callsign a release page was reached from', { tags: ['ui'] }, () =>
     for (const address of ['/file-open-data-e0.html?c=', '/file-open-data-e0.html?c=%21%21', '/file-open-data-e0.html']) {
       const doc = new DOMParser().parseFromString(PAGE, 'text/html');
       document.body.innerHTML = doc.body.innerHTML;
-      document.querySelector('main .wrap')?.replaceChildren(renderStatic({ kind: 'published', heading: '23 June 2026', date: '2026-06-23', records: 1000, latest: false, note: null, files: 1, originals: [], previous: null, next: null }));
+      document.querySelector('main .wrap')?.replaceChildren(renderStatic({ kind: 'published', heading: '23 June 2026', date: '2026-06-23', records: 1000, latest: false, note: null, files: 1, originals: [], elsewhere: [], previous: null, next: null }));
       window.history.replaceState(null, '', address);
       await initFilePage(counting);
     }
