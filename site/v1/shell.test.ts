@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { renderSiteBar, renderFooter, mountInto } from './shell.js';
 import { expectPinnedMarkup } from '../../src/testing/pinned-markup.ts';
 
@@ -105,6 +107,15 @@ describe('v1 shell - the chrome as rendered', { tags: ['ui'] }, () => {
     const foot = renderFooter();
     expect(foot.textContent).toContain('Ofcom’s files are © Ofcom.');
     expect(foot.querySelector('a')?.getAttribute('href')).toBe('how-to-get-the-raw-data.html#reuse');
+  });
+
+  it('Footer_OnEveryPage_LinksToAFormForReportingAMistake', () => {
+    const report = [...renderFooter().querySelectorAll('a')].find(a => a.textContent === 'Report a mistake on GitHub');
+    const address = new URL(report?.getAttribute('href') ?? '');
+    expect(address.origin + address.pathname).toBe('https://github.com/MysterAitch/amateur-callsigns-file-watch/issues/new');
+    // GitHub shows an empty issue, and no error, for a form that is not there.
+    expect(fs.existsSync(path.join('.github', 'ISSUE_TEMPLATE', address.searchParams.get('template') ?? ''))).toBe(true);
+    expect(address.searchParams.get('template')).toMatch(/\.yml$/);
   });
 
   it('SiteBar_GivenNoFacts_OmitsTheChipAndKeepsTheRest', () => {
