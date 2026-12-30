@@ -1,6 +1,27 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
-import { resultCell } from './explore.js';
+import { resultCell, renderResult } from './explore.js';
+
+// The same query runs on either database and gives different figures, and a
+// result stays on the page after the other one is chosen. So the result says
+// which it came from, inside the table: that is what is copied out of the page.
+describe('a result says which database it came from (#917)', { tags: ['ui'] }, () => {
+  it('ExploreResult_FromEitherDatabase_NamesItInTheTable', () => {
+    const host = document.createElement('div');
+    renderResult(host, [{ n: 3 }], 'latest');
+    expect(host.querySelector('table > caption')?.textContent).toBe('From the “latest” database: Ofcom’s newest list alone, with reference tables.');
+    renderResult(host, [{ n: 3 }], 'combined');
+    expect(host.querySelector('table > caption')?.textContent).toBe('From the “combined” database: Ofcom’s lists over time, with rows from FOI releases.');
+    expect(host.querySelectorAll('table')).toHaveLength(1);
+  });
+
+  it('ExploreResult_WithNoRows_StillNamesTheDatabase', () => {
+    const host = document.createElement('div');
+    renderResult(host, [], 'latest');
+    expect(host.textContent).toBe('No rows. From the “latest” database: Ofcom’s newest list alone, with reference tables.');
+    expect(host.querySelector('table')).toBeNull();
+  });
+});
 
 // The Explore console runs arbitrary hand-written SQL, so its result table has
 // no fixed shape - but a column literally named "callsign" is common across

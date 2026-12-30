@@ -125,6 +125,42 @@ function rowWorker(row: Record<string, string>): { db: { query: (sql: string) =>
   };
 }
 
+// A list's own page is where a reader least expects figures from other lists,
+// and a query of their own is not held to this one.
+describe('entry-browser results say what they cover (#917)', { tags: ['ui'] }, () => {
+  const ownQuery = 'From the combined database, which holds other releases as well as this one. Your query covers all of them unless it names a dataset.';
+  const runOwn = async (section: HTMLElement): Promise<void> => {
+    const box = section.querySelector<HTMLTextAreaElement>('.sqlbox textarea');
+    if (box === null) throw new Error('no SQL box');
+    box.value = 'SELECT status FROM register_history';
+    [...section.querySelectorAll<HTMLButtonElement>('.sqlbox button')].find(b => /run/i.test(b.textContent))?.click();
+    await flush();
+  };
+
+  it('EntryBrowser_ForTheFilteredRows_SaysTheyAreFromThisListAlone', async () => {
+    const section = buildScaffold();
+    enhance(section, { openCombined: () => Promise.resolve(rowWorker({ callsign: 'M7TEE', status: 'Allocated' })) });
+    await flush();
+    expect(section.querySelector('.browser-result table > caption')?.textContent).toBe('From this release alone: 2026-06-23.');
+  });
+
+  it('EntryBrowser_ForAQueryOfTheReadersOwn_SaysItIsNotHeldToThisList', async () => {
+    const section = buildScaffold();
+    enhance(section, { openCombined: () => Promise.resolve(rowWorker({ status: 'Allocated' })) });
+    await flush();
+    await runOwn(section);
+    expect(section.querySelector('.browser-result table > caption')?.textContent).toBe(ownQuery);
+  });
+
+  it('EntryBrowser_ForAQueryOfTheReadersOwnThatFindsNothing_StillSaysWhatWasSearched', async () => {
+    const section = buildScaffold();
+    enhance(section, { openCombined: () => Promise.resolve(fakeWorker()) });
+    await flush();
+    await runOwn(section);
+    expect(section.querySelector('.browser-result')?.textContent).toBe(`No matching rows. ${ownQuery}`);
+  });
+});
+
 describe('entry-browser field wrappers adoption (#625)', { tags: ['ui'] }, () => {
   it('EntryBrowserRow_StatusColumn_RendersTheSharedStatFieldUnlinked', async () => {
     const section = buildScaffold();
