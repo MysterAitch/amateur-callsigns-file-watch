@@ -28,6 +28,13 @@ describe('claim ledger cold open (issue #1233)', { tags: ['ui'] }, () => {
     return calls;
   }
 
+  // The version and the manifest are answered, and no database file ever is.
+  const stubManifest = (served: object) => stubFetch((url) => {
+    if (url.includes('version.txt')) return Promise.resolve({ ok: true, text: () => Promise.resolve('sha7') });
+    if (url.includes('chunks.json')) return Promise.resolve({ ok: true, json: () => Promise.resolve(served) });
+    return new Promise(() => {});
+  });
+
   it('ColdOpen_WhenNoFileHasAnsweredYet_EveryFileIsAlreadyRequested', () => {
     const calls = stubFetch(() => new Promise(() => {}));
 
@@ -70,11 +77,7 @@ describe('claim ledger cold open (issue #1233)', { tags: ['ui'] }, () => {
   });
 
   it('LedgerPage_WhenChunkFilesAreSlowToAnswer_DatabaseOpensWithoutWaitingForThem', async () => {
-    const calls = stubFetch((url) => {
-      if (url.includes('version.txt')) return Promise.resolve({ ok: true, text: () => Promise.resolve('sha7') });
-      if (url.includes('chunks.json')) return Promise.resolve({ ok: true, json: () => Promise.resolve(manifest) });
-      return new Promise(() => {});
-    });
+    const calls = stubManifest({ ...manifest, fileName: 'claim-ledger-abc123.sqlite.png' });
     let requestedBeforeOpen = 0;
     const chunkCalls = () => calls.filter(c => c.url.includes('.sqlite.png.'));
     (window as { createDbWorker?: unknown }).createDbWorker = () => {
@@ -86,5 +89,33 @@ describe('claim ledger cold open (issue #1233)', { tags: ['ui'] }, () => {
 
     expect(await query('SELECT 1 AS ok')).toEqual([{ ok: 1 }]);
     expect(requestedBeforeOpen).toBe(everyFile.length);
+  });
+
+  // Each build's files have names of their own, so one page cannot put pieces of
+  // two builds together, whatever a cache between it and the host still holds.
+  it('LedgerPage_WhenTheManifestNamesABuildsFiles_OnlyThatBuildsFilesAreRead', async () => {
+    const calls = stubManifest({ ...manifest, fileName: 'claim-ledger-abc123.sqlite.png' });
+    let prefix: unknown;
+    (window as { createDbWorker?: unknown }).createDbWorker = ([{ config }]: { config: { urlPrefix: string } }[]) => {
+      prefix = config.urlPrefix;
+      return Promise.resolve({ db: { query: () => Promise.resolve([]) } });
+    };
+
+    await openLedgerQuery();
+
+    expect(prefix).toBe(new URL('./data/claim-ledger-abc123.sqlite.png.', document.baseURI).toString());
+    const files = calls.map(c => new URL(c.url).pathname).filter(p => p.includes('.sqlite.'));
+    expect(files.length).toBeGreaterThanOrEqual(everyFile.length);
+    for (const file of files) expect(file).toContain('/data/claim-ledger-abc123.sqlite.png.');
+  });
+
+  it('LedgerPage_WhenTheManifestNamesNoFile_FailsBeforeOpeningAnything', async () => {
+    const calls = stubManifest(manifest);
+    const open = vi.fn();
+    (window as { createDbWorker?: unknown }).createDbWorker = open;
+
+    await expect(openLedgerQuery()).rejects.toThrow('claim-ledger chunk manifest names no file');
+    expect(open).not.toHaveBeenCalled();
+    expect(calls.filter(c => c.url.includes('.sqlite.'))).toEqual([]);
   });
 });

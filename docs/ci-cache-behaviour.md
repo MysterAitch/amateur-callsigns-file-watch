@@ -6,7 +6,7 @@ Three content-addressed caches gate real work in `cicd.yaml`:
 |---|---|---|
 | `claims-parquet-v2-*` | `build-claims` | `archive reference-data src/v2 src/shared src/sources package-lock.json .nvmrc` |
 | `golden-reports-v2-*` | `golden-master` | as above **plus an enumerated list** of the report sweep's own imports |
-| `pages-db-v3-*` | `build-site-databases` | as above plus `src/ci/build-sqlite.ts` |
+| `pages-db-v4-*` | `build-site-databases` | as above plus `src/ci/build-sqlite.ts` |
 
 Two further caches (`sqlite-tiers-verify-v2-*`, `ledger-corpus-v2-*`) hold an
 intermediate their test consumes, but the test runs unconditionally — there is no
@@ -81,7 +81,7 @@ that failure with extra steps.
 
 **Narrowing a closure is possible but is not a quick win.** `golden-master`'s was
 narrowed from "hash `src/ci` wholesale" to an enumerated import list, which is why
-it now hits far more often than `pages-db-v3-*`. Doing the same for the database
+it now hits far more often than `pages-db-*`. Doing the same for the database
 build carries the same stale-artefact risk and needs the same enforcement that
 `cicd-workflow-structure.test.ts` gives `golden-master`: the list is recomputed
 from the real import graph so it cannot silently go stale.

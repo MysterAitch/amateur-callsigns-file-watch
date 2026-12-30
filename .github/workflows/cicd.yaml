@@ -914,10 +914,10 @@ jobs:
             .builder-projection
           # Closure hash with test files excluded (closure-hash action), so a
           # test-only edit no longer forces a full ~22 min database rebuild.
-          # v3: the cached shape gained .builder-projection - the bump stops an
-          # older .dbstage-only cache restoring WITHOUT the projection, which
-          # would fail the assemble step loudly (correct, but avoidably).
-          key: pages-db-v3-${{ steps.closure.outputs.hash }}
+          # The number goes up when the cached shape changes, so that a cache of
+          # the older shape is not restored. v3: .builder-projection was added.
+          # v4: the ledger's manifest names its files.
+          key: pages-db-v4-${{ steps.closure.outputs.hash }}
       - name: Build databases
         if: steps.db-cache.outputs.cache-hit != 'true'
         env:
@@ -986,10 +986,15 @@ jobs:
           # mode takes the length from a manifest (no HEAD) and range-reads WITHIN
           # fixed-size chunk files. 90 MiB keeps each part under the Pages 100 MB
           # per-file limit (~16 parts; a `cat …png.* > db` reassembles it).
+          # The parts are named by the database's own content, and the manifest
+          # gives the name. The CDN ignores a ?cb= query, so under one fixed name
+          # a page could be answered from the parts of two builds.
           server_chunk=94371840   # 90 MiB, a multiple of the 4096 page size
           db_len=$(stat -c%s .dbstage/claim-ledger.sqlite.png)
-          split -b "$server_chunk" -d -a 3 .dbstage/claim-ledger.sqlite.png .dbstage/claim-ledger.sqlite.png.
-          printf '{"databaseLengthBytes":%s,"serverChunkSize":%s,"suffixLength":3}\n' "$db_len" "$server_chunk" > .dbstage/claim-ledger.chunks.json
+          db_digest=$(sha256sum .dbstage/claim-ledger.sqlite.png)
+          db_name="claim-ledger-${db_digest:0:12}.sqlite.png"
+          split -b "$server_chunk" -d -a 3 .dbstage/claim-ledger.sqlite.png ".dbstage/$db_name."
+          printf '{"fileName":"%s","databaseLengthBytes":%s,"serverChunkSize":%s,"suffixLength":3}\n' "$db_name" "$db_len" "$server_chunk" > .dbstage/claim-ledger.chunks.json
           # Drop the monolith (the query lane reads the chunks), so the cache
           # and the site carry the chunks only, not both.
           rm -f .dbstage/claim-ledger.sqlite.png

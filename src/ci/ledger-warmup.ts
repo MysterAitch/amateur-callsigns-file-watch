@@ -13,9 +13,9 @@
  * returning user experiences) rather than the one-off cold deploy. The serving
  * layout (see site/ledger-query.js and .github/workflows/cicd.yaml) is:
  *   - the database is split into fixed-size chunk files named
- *     data/claim-ledger.sqlite.png.000, .001, ... (serverChunkSize each);
- *   - a manifest data/claim-ledger.chunks.json declares databaseLengthBytes,
- *     serverChunkSize and the numeric-suffix width;
+ *     data/claim-ledger-<digest>.sqlite.png.000, .001, ... (serverChunkSize each);
+ *   - a manifest data/claim-ledger.chunks.json declares that name (fileName),
+ *     databaseLengthBytes, serverChunkSize and the numeric-suffix width;
  *   - the browser range-reads WITHIN those chunk files, with a ?cb=<version>
  *     query (version from data/version.txt; what it does and does not do is in
  *     ledgerVersion, site/ledger-query.js).
@@ -33,11 +33,6 @@
  * a genuine hang still fails.
  */
 
-// The chunk-file base name the deploy writes and the ledger page reads (see
-// LEDGER_DB_FILE in site/ledger-query.js). The chunk files append a zero-padded
-// numeric suffix to this, e.g. claim-ledger.sqlite.png.000. The .png costume
-// keeps GitHub Pages from gzip-transcoding the SQLite bytes (issue #475).
-const LEDGER_CHUNK_BASE = 'claim-ledger.sqlite.png';
 const LEDGER_MANIFEST_PATH = 'data/claim-ledger.chunks.json';
 const LEDGER_VERSION_PATH = 'data/version.txt';
 
@@ -136,16 +131,16 @@ async function resolveVersion(baseUrl: string): Promise<string | undefined> {
 
 // Read and shape the served chunk manifest. Returns undefined (logged by the
 // caller) if it is missing or malformed - the warm-up then simply skips.
-async function fetchManifest(baseUrl: string): Promise<LedgerChunkManifest | undefined> {
+async function fetchManifest(baseUrl: string): Promise<LedgerChunkManifest & { fileName: string } | undefined> {
   const res = await fetchWithTimeout(new URL(LEDGER_MANIFEST_PATH, baseUrl).toString(), { method: 'GET' }, WARMUP_META_TIMEOUT_MS);
   if (!res.ok) return undefined;
   const raw: unknown = await res.json();
   if (typeof raw !== 'object' || raw === null) return undefined;
-  const { databaseLengthBytes, serverChunkSize, suffixLength } = raw as Record<string, unknown>;
-  if (typeof databaseLengthBytes !== 'number' || typeof serverChunkSize !== 'number' || typeof suffixLength !== 'number') {
+  const { fileName, databaseLengthBytes, serverChunkSize, suffixLength } = raw as Record<string, unknown>;
+  if (typeof fileName !== 'string' || typeof databaseLengthBytes !== 'number' || typeof serverChunkSize !== 'number' || typeof suffixLength !== 'number') {
     return undefined;
   }
-  return { databaseLengthBytes, serverChunkSize, suffixLength };
+  return { fileName, databaseLengthBytes, serverChunkSize, suffixLength };
 }
 
 // Prime the CDN edge for the ledger's cold-open first reads against `baseUrl`.
@@ -164,7 +159,7 @@ export async function primeLedgerCdn(baseUrl: string): Promise<void> {
       console.log('  warm ledger CDN skipped - deploy version unresolved (no version.txt or GITHUB_SHA)');
       return;
     }
-    const urlPrefix = new URL(`data/${LEDGER_CHUNK_BASE}.`, baseUrl).toString();
+    const urlPrefix = new URL(`data/${manifest.fileName}.`, baseUrl).toString();
     const targets = ledgerWarmupTargets(manifest, urlPrefix, version, {
       maxChunks: MAX_PRIMED_CHUNKS,
       requestChunkSize: REQUEST_CHUNK_SIZE,
