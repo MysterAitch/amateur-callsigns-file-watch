@@ -21,21 +21,13 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { parse } from 'csv-parse/sync';
 import { JSDOM } from 'jsdom';
 import { serialise, setBuildDocument } from '../../site/v1/el.js';
 import { filePageName } from '../../site/v1/file-page-name.js';
 import { renderStatic } from '../../site/v1/series-sections.js';
-import { parseSourceFileName } from '../shared/archive.ts';
-import { parseJsonObject } from '../shared/json-shape.ts';
-import { readSourceText } from '../shared/source-text.ts';
-import type { ArchiveMeta } from '../shared/utils.ts';
 import { loadReferenceData, parseCallsign } from '../sources/ofcom-amateur/components.ts';
-import { observeEntryHeader } from '../sources/ofcom-amateur/detect-variant.ts';
-import { mappingForVariant, rawColumnForCanonical } from '../sources/ofcom-amateur/normalise.ts';
 import { regionalLetterTable } from './build-callsign-shards.ts';
-import { newestWholeRegister } from './build-home-holdings.ts';
-import { readDatasets } from './build-v1-files.ts';
+import { newestPublishedList, type PublishedList, type PublishedRow } from './published-list.ts';
 import { assertBalancedRegions, assertReparsesIdentically, stampMarkedRegion } from './static-region.ts';
 
 setBuildDocument(new JSDOM('').window.document);
@@ -46,43 +38,11 @@ export const SERIES_REGION_END = '<!-- /v1-callsign-series-static -->';
 const PAGE = 'callsign-series.html';
 const LEVELS = ['Foundation', 'Intermediate', 'Full'] as const;
 
-export interface SeriesList {
-  entry: string;
-  date: string;
-  /** What the list is known to leave out, in words, or null. */
-  leavesOut: string | null;
-  /** The letter in every callsign it leaves out, where they have one in common. */
-  leavesOutLetter: string | null;
-  rows: { callsign: string; status: string }[];
-}
+/** A published list, of which this page needs only the callsign and the status. */
+export type SeriesList = PublishedList<Pick<PublishedRow, 'callsign' | 'status'>>;
 
 type Model = Parameters<typeof renderStatic>[0];
 type Series = Model['levels'][number]['series'][number];
-
-/** Every row of one of Ofcom's published lists, as the file has it. */
-export function readOpenDataRows(entry: string): SeriesList['rows'] {
-  const dir = path.join('archive', entry);
-  const metaPath = path.join(dir, 'meta.json');
-  const meta = parseJsonObject(fs.readFileSync(metaPath, 'utf8'), metaPath) as ArchiveMeta;
-  const { variant } = observeEntryHeader(dir, { files: meta.files });
-  const mapping = variant === undefined ? undefined : mappingForVariant(variant);
-  const callsign = mapping === undefined ? undefined : rawColumnForCanonical(mapping, 'callsign');
-  const status = mapping === undefined ? undefined : rawColumnForCanonical(mapping, 'status');
-  if (callsign === undefined || status === undefined) throw new Error(`build-v1-series: ${entry} has no callsign or status column that we can name`);
-  const records = parse(readSourceText(path.join(dir, parseSourceFileName(meta))), { columns: true, skip_empty_lines: true, bom: true }) as Record<string, string>[];
-  return records.map((r) => ({ callsign: r[callsign], status: r[status].trim() }));
-}
-
-function newestList(siteRoot: string): SeriesList {
-  // Of the lists Ofcom publishes: one released on request has other columns, and
-  // a newer one must not stop the build.
-  const published = readDatasets(siteRoot).filter((d) => d.lane === 'open-data');
-  const newest = newestWholeRegister(published);
-  const found = published.find((d) => d === newest);
-  if (found === undefined || found.vintage === null) throw new Error('build-v1-series: the dataset list has no whole list that Ofcom published');
-  const omits = (found.coverageNote ?? '') === '' ? null : found.leavesOut?.what ?? 'some callsigns';
-  return { entry: found.entry, date: found.vintage, leavesOut: omits, leavesOutLetter: omits === null ? null : found.leavesOut?.letter ?? null, rows: readOpenDataRows(found.entry) };
-}
 
 /**
  * The series whose callsigns Ofcom keeps for whoever holds the matching one in
@@ -163,7 +123,7 @@ function modelOf(list: SeriesList, page: string): Model {
   return { list: { date: list.date, page, leavesOut: list.leavesOut }, endings: endings === null ? null : { count: endings.length, without: list.leavesOutLetter, withheld: ref.forbiddenSuffixes.size }, levels, uncounted, forms, clubLetters: Object.keys(letters).filter((letter) => letters[letter].scope === 'full-club-only') };
 }
 
-export function buildV1Series(siteRoot: string, list: SeriesList = newestList(siteRoot)): { series: number } {
+export function buildV1Series(siteRoot: string, list: SeriesList = newestPublishedList(siteRoot)): { series: number } {
   if (list.rows.length === 0) throw new Error(`build-v1-series: ${list.entry} has no callsign in it`);
   const target = path.join(siteRoot, PAGE);
   if (!fs.existsSync(target)) throw new Error(`build-v1-series: ${target} not found - the v1 pages must be deployed before this one is stamped`);

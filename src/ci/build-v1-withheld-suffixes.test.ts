@@ -5,7 +5,8 @@ import * as path from 'path';
 import { JSDOM } from 'jsdom';
 import { parse } from 'csv-parse/sync';
 import { historyFromDisclosures } from './forbidden-suffix-history.ts';
-import { buildV1WithheldSuffixes, committedWithheldSuffixes, WITHHELD_FILE, WITHHELD_REGION_END, WITHHELD_REGION_START, type WithheldSuffixes } from './build-v1-withheld-suffixes.ts';
+import { buildV1WithheldSuffixes, committedWithheldSuffixes, ENDING_FILE, WITHHELD_FILE, WITHHELD_REGION_END, WITHHELD_REGION_START, type WithheldSuffixes } from './build-v1-withheld-suffixes.ts';
+import { readOpenDataRows, type PublishedList } from './published-list.ts';
 
 // The page of the suffixes Ofcom withholds. The lists are made up, and what
 // the page and its file must say of them is written out here.
@@ -36,8 +37,19 @@ function made(): WithheldSuffixes {
       ['example-b', [{ channel: 'ukgwa', href: NATIONAL_ARCHIVES }]],
       ['example-c', [{ channel: 'ofcom-disclosure-log', href: OFCOM }, { channel: 'wayback', href: INTERNET_ARCHIVE }]],
     ]),
+    list: listOf(),
   };
 }
+
+const LIST_PAGE = 'file-open-data-2026-11-02.html';
+const NOBODYS = { callsign: 'M7TEE', status: 'Allocated', start: '2020-01-01' };
+
+// A list with none of them, unless a test gives it some.
+const listOf = (rows: PublishedList['rows'] = [NOBODYS], over: Partial<PublishedList> = {}): PublishedList => ({
+  entry: '2026-11-02', date: '2026-11-02', leavesOut: null, leavesOutLetter: null, rows, ...over,
+});
+
+const allocated = (callsign: string, start: string) => ({ callsign, status: 'Allocated', start });
 
 const committedPage = (): string => fs.readFileSync(path.join('site', 'v1', PAGE), 'utf8');
 
@@ -45,6 +57,7 @@ function scaffold(page: string | null = committedPage(), releases: string[] = ['
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'v1-withheld-'));
   if (page !== null) fs.writeFileSync(path.join(dir, PAGE), page);
   for (const entry of releases) fs.writeFileSync(path.join(dir, `file-foi-${entry}.html`), '');
+  fs.writeFileSync(path.join(dir, LIST_PAGE), '');
   return dir;
 }
 
@@ -77,7 +90,7 @@ describe('build-v1-withheld-suffixes - the page and its file', { tags: ['unit'] 
     const dir = scaffold();
     buildV1WithheldSuffixes(dir, made());
     expect(fs.readdirSync(path.join(dir, path.dirname(WITHHELD_FILE))).sort()).toEqual([
-      'withheld-suffixes-2016-09.csv', 'withheld-suffixes-2019-08-12.csv', 'withheld-suffixes-2024-12.csv', path.basename(WITHHELD_FILE),
+      'withheld-suffixes-2016-09.csv', 'withheld-suffixes-2019-08-12.csv', 'withheld-suffixes-2024-12.csv', path.basename(WITHHELD_FILE), path.basename(ENDING_FILE),
     ].sort());
     const csv = (date: string) => fs.readFileSync(path.join(dir, path.dirname(WITHHELD_FILE), `withheld-suffixes-${date}.csv`), 'utf8');
     // AAA is in the list twice.
@@ -173,10 +186,87 @@ describe('build-v1-withheld-suffixes - the page and its file', { tags: ['unit'] 
     expect(() => buildV1WithheldSuffixes(scaffold(), unnamed)).toThrow(/a-new-place/);
     // Run before the release pages are written, every link would miss them.
     expect(() => buildV1WithheldSuffixes(scaffold(committedPage(), []), made())).toThrow(/release pages/);
+    const unpaged = made();
+    unpaged.list.entry = '2026-11-03';
+    expect(() => buildV1WithheldSuffixes(scaffold(), unpaged)).toThrow(/file-open-data-2026-11-03\.html is not in/);
+    expect(() => buildV1WithheldSuffixes(scaffold(), { ...made(), list: listOf([]) })).toThrow(/2026-11-02 has no callsign/);
+  });
+
+  // AAA is dated 29 July 2016, BBB 10 December 2020, and QNF September 2016.
+  // QNF is not in the last list, of December 2024.
+  const ENDINGS = [
+    allocated('G4AAA', '1985-03-01'),
+    allocated('G1AAA', '2016-07-31'),
+    // With an unseen space after it, as one is in the list of December 2026.
+    allocated('G0AAA\u00a0', '2016-08-01'),
+    allocated('M0BBB', '2018-05-01'),
+    allocated('M7BBB', '2026-01-09'),
+    allocated('M3QNF', '2016-09-30'),
+    allocated('M7QNF', '2025-02-03'),
+    allocated('G8SOS', ''),
+    { callsign: 'M6AAA', status: 'Reserved', start: '' },
+    { callsign: 'M6BBB', status: 'Available', start: '' },
+    NOBODYS,
+  ];
+
+  it('CallsignsEndingInAWithheldSuffix_FromAListWithKnownRows_AreEachInTheFileWithBothDates', () => {
+    const dir = scaffold();
+    buildV1WithheldSuffixes(dir, { ...made(), list: listOf(ENDINGS) });
+    // Months are compared, as one of the dates may be only a month: 31 July is
+    // not later than 29 July, and 30 September is not later than September.
+    expect(fs.readFileSync(path.join(dir, ENDING_FILE), 'utf8')).toBe([
+      'callsign,suffix,start_date,suffix_earliest_date,suffix_earliest_date_is,start_in_a_later_month,suffix_in_list_2024-12',
+      'G0AAA,AAA,2016-08-01,2016-07-29,entry last changed,yes,yes',
+      'G1AAA,AAA,2016-07-31,2016-07-29,entry last changed,no,yes',
+      'G4AAA,AAA,1985-03-01,2016-07-29,entry last changed,no,yes',
+      'G8SOS,SOS,,2016-07-29,entry last changed,,yes',
+      'M0BBB,BBB,2018-05-01,2020-12-10,entry last changed,no,yes',
+      'M3QNF,QNF,2016-09-30,2016-09,date of list,no,no',
+      'M7BBB,BBB,2026-01-09,2020-12-10,entry last changed,yes,yes',
+      'M7QNF,QNF,2025-02-03,2016-09,date of list,yes,no',
+      '',
+    ].join('\n'));
+  });
+
+  it('CallsignsEndingInAWithheldSuffix_OnThePage_AreCountedAndThoseThatStartLaterAreListedWhenAskedFor', () => {
+    const dir = scaffold();
+    buildV1WithheldSuffixes(dir, { ...made(), list: listOf(ENDINGS) });
+    const section = served(dir).querySelector('.withheld-endings');
+    expect(norm(section?.querySelector('p')?.textContent)).toBe('In Ofcom’s list of 2 November 2026, 8 callsigns that end in one of these suffixes are Allocated.');
+    expect(section?.querySelector('p a')?.getAttribute('href')).toBe(LIST_PAGE);
+    expect([...section?.querySelectorAll('a[href$=".csv"]') ?? []].map((a) => a.getAttribute('href'))).toEqual([ENDING_FILE]);
+    expect(norm(section?.textContent)).toContain('3 of them have a start date in a later month than the earliest date we have for the suffix. We draw no conclusion from that');
+    // Some are offensive words, so they are not on the page until asked for.
+    expect(section?.querySelector('details[open]')).toBeNull();
+    const rows = [...section?.querySelectorAll('details tbody tr') ?? []].map((tr) => [...tr.children].map((c) => norm(c.textContent)));
+    expect(rows).toEqual([
+      ['M7BBB', '9 January 2026', '10 December 2020'],
+      ['M7QNF', '3 February 2025', 'September 2016 Not in the list of December 2024.'],
+      ['G0AAA', '1 August 2016', '29 July 2016'],
+    ]);
+    expect(section?.querySelector('details tbody a')?.getAttribute('href')).toBe('callsign.html?c=M7BBB');
+  });
+
+  it('CallsignsEndingInAWithheldSuffix_WhenOneOrNoneStartsLater_AreSaidInWordsThatFit', () => {
+    const said = (rows: PublishedList['rows'], over?: Partial<PublishedList>) => {
+      const dir = scaffold();
+      buildV1WithheldSuffixes(dir, { ...made(), list: listOf(rows, over) });
+      const section = served(dir).querySelector('.withheld-endings');
+      return { text: norm(section?.textContent), fold: section?.querySelectorAll('details').length };
+    };
+    const one = said([allocated('G0AAA', '2016-08-01')]);
+    expect(one.text).toContain('2026, 1 callsign that ends in one of these suffixes is Allocated.');
+    expect(one.text).toContain('1 of them has a start date in a later month');
+    expect(one.fold).toBe(1);
+    const none = said([allocated('G4AAA', '1985-03-01')]);
+    expect(none.text).toContain('None of them has a start date in a later month than the earliest date we have for the suffix.');
+    expect(none.fold).toBe(0);
+    // What the list is known not to have is said beside the count of it.
+    expect(said([NOBODYS], { leavesOut: 'callsigns with a Z in them', leavesOutLetter: 'Z' }).text).toContain('2026, no callsign that ends in one of these suffixes is Allocated. The list leaves out callsigns with a Z in them.');
   });
 
   it('WithheldSuffixesPage_FromTheCommittedLists_AccountsForEverySuffix', () => {
-    const held = committedWithheldSuffixes();
+    const held = committedWithheldSuffixes(listOf());
     const dir = scaffold(committedPage(), held.history.disclosures.slice(0, 1).map((d) => d.entry));
     buildV1WithheldSuffixes(dir, held);
     const rows = parse(fs.readFileSync(path.join(dir, WITHHELD_FILE), 'utf8'), { columns: true }) as Record<string, string>[];
@@ -199,5 +289,24 @@ describe('build-v1-withheld-suffixes - the page and its file', { tags: ['unit'] 
     expect(text).toContain('Every suffix from QAA to QZZ.');
     const counted = [...doc.querySelectorAll('.suffix-kind h3')].reduce((n, h) => n + Number(/\(([\d,]+)\)/.exec(h.textContent ?? '')?.[1].replace(',', '') ?? 1), 0);
     expect(counted).toBe(rows.length);
+  });
+});
+
+describe('build-v1-withheld-suffixes - a list of callsigns in the archive', { tags: ['data-validity'] }, () => {
+  it('CallsignsEndingInAWithheldSuffix_InTheListOfDecember2026_AreAsManyAsThatListHolds', () => {
+    const held = committedWithheldSuffixes(listOf(readOpenDataRows('2026-12-24')));
+    const dir = scaffold(committedPage(), held.history.disclosures.map((d) => d.entry));
+    buildV1WithheldSuffixes(dir, held);
+    const rows = parse(fs.readFileSync(path.join(dir, ENDING_FILE), 'utf8'), { columns: true }) as Record<string, string>[];
+    // Counted apart from the page, on 30 December 2026.
+    expect(rows).toHaveLength(2754);
+    expect(rows.filter((r) => r.start_in_a_later_month === 'yes')).toHaveLength(105);
+    expect(rows.filter((r) => r.start_in_a_later_month === 'yes' && r['suffix_in_list_2024-12'] === 'no').map((r) => r.callsign)).toEqual(['G6ZFJ', 'M0ZFJ', 'M3QNF', 'M7QNF']);
+    // Written in the list with a space after it that cannot be seen.
+    expect(rows.find((r) => r.callsign.startsWith('2E1HON'))?.callsign).toBe('2E1HON');
+    const doc = served(dir);
+    expect(doc.querySelectorAll('.withheld-endings details tbody tr')).toHaveLength(105);
+    // The site's limit is 5,000 elements a page.
+    expect(doc.querySelectorAll('*').length).toBeLessThan(2500);
   });
 });

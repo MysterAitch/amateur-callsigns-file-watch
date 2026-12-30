@@ -5,6 +5,12 @@
  * it offers: one for each list, and one of every suffix on any of them. Each is
  * our reading, and stands beside a link to the original.
  *
+ * Then the callsigns that end in one of them and are Allocated in the newest
+ * whole list that Ofcom published, in a CSV; the page names those that start
+ * later than their suffix's earliest date. Whether one does is the parser's flag,
+ * which is what the callsign pages go by. The other statuses are left out: a list
+ * may be known to lack some of those callsigns, and a count of them would be low.
+ *
  * The lists are read from the archive's own releases (forbidden-suffix-history.ts)
  * and the page is written at deploy through one render function
  * (site/v1/withheld-suffixes-sections.js); no list is committed in it.
@@ -12,10 +18,12 @@
  * WHAT IT REFUSES. A table of withheld suffixes that differs from the one the
  * callsign pages go by (reference-data/forbidden-suffixes.csv), as the two would
  * then tell a reader different things; a list whose original the archive does not
- * record, or records under a channel this page has no word for; and a site with
- * none of these releases' own pages, as every link would then miss them.
+ * record, or records under a channel this page has no word for; a list of
+ * callsigns with none in it; and a site with none of these releases' own pages, or
+ * without that of the list of callsigns, as the links would then miss them.
  *
  * Usage: node src/ci/build-v1-withheld-suffixes.ts <site-root>
+ *   reads    <site-root>/callsign/data/datasets.json, and the archive
  *   writes   <site-root>/withheld-lists/
  *   rewrites the marked region of <site-root>/withheld-suffixes.html
  */
@@ -29,9 +37,12 @@ import { serialise, setBuildDocument } from '../../site/v1/el.js';
 import { filePageName } from '../../site/v1/file-page-name.js';
 import { renderStatic } from '../../site/v1/withheld-suffixes-sections.js';
 import { parseJsonObject } from '../shared/json-shape.ts';
+import { codepointCompare } from '../shared/normalise.ts';
+import { cleanedCallsign, loadReferenceData, parseCallsign } from '../sources/ofcom-amateur/components.ts';
 import { originalOf, type ArchiveFile } from './build-v1-file-pages.ts';
 import { buildForbiddenSuffixHistory, type ForbiddenSuffixHistory } from './forbidden-suffix-history.ts';
 import { categoriseSuffix, type RationaleCategory } from './forbidden-suffix-rationale.ts';
+import { newestPublishedList, type PublishedList } from './published-list.ts';
 import { assertBalancedRegions, assertReparsesIdentically, stampMarkedRegion } from './static-region.ts';
 
 setBuildDocument(new JSDOM('').window.document);
@@ -40,6 +51,7 @@ export const WITHHELD_REGION_START = '<!-- v1-withheld-suffixes-static -->';
 export const WITHHELD_REGION_END = '<!-- /v1-withheld-suffixes-static -->';
 const FOLDER = 'withheld-lists';
 export const WITHHELD_FILE = `${FOLDER}/withheld-suffixes-all-lists.csv`;
+export const ENDING_FILE = `${FOLDER}/callsigns-ending-in-a-withheld-suffix.csv`;
 
 const PAGE = 'withheld-suffixes.html';
 const KNOWN_CSV = path.join('reference-data', 'forbidden-suffixes.csv');
@@ -57,6 +69,8 @@ export interface WithheldSuffixes {
   kinds: Map<string, RationaleCategory>;
   /** By release. */
   originals: Map<string, Original[]>;
+  /** Where the callsigns that end in one of the suffixes are looked for. */
+  list: PublishedList;
 }
 
 // What the CSV calls each kind, and whose word it is. Ofcom's letter of 2016
@@ -90,7 +104,7 @@ function originalsOf(entry: string, sourceFile: string): Original[] {
   return (record.files[released].witnesses ?? []).map((w) => ({ channel: w.channel, href: w.channel === 'wdtk' ? record.requestUrl ?? w.url : w.url }));
 }
 
-export function committedWithheldSuffixes(): WithheldSuffixes {
+export function committedWithheldSuffixes(list: PublishedList): WithheldSuffixes {
   const history = buildForbiddenSuffixHistory();
   const rows = parse(fs.readFileSync(KNOWN_CSV, 'utf8'), { columns: true }) as { suffix: string; first_known_forbidden: string }[];
   const kinds = new Map<string, RationaleCategory>();
@@ -99,7 +113,26 @@ export function committedWithheldSuffixes(): WithheldSuffixes {
     if (reason !== undefined) kinds.set(suffix, reason.category);
   }
   const originals = new Map(history.disclosures.map((d) => [d.entry, originalsOf(d.entry, path.basename(d.sourceFile))]));
-  return { history, known: new Map(rows.map((r) => [r.suffix, r.first_known_forbidden])), kinds, originals };
+  return { history, known: new Map(rows.map((r) => [r.suffix, r.first_known_forbidden])), kinds, originals, list };
+}
+
+interface Ending {
+  callsign: string;
+  suffix: string;
+  start: string;
+  later: boolean;
+}
+
+/** The Allocated callsigns of a list that end in one of the suffixes, in order. */
+function endingsOf({ list, known }: WithheldSuffixes): Ending[] {
+  const ref = { ...loadReferenceData(), forbiddenSuffixes: new Set(known.keys()), forbiddenSuffixFirstKnown: known };
+  return list.rows.filter((row) => row.status === 'Allocated').flatMap(({ callsign: asWritten, start }) => {
+    // As it is looked up on the site, so its link leads somewhere: the lists
+    // have callsigns with spaces after them that cannot be seen.
+    const callsign = cleanedCallsign(asWritten);
+    const { flags, suffix } = parseCallsign(callsign, '', ref, start);
+    return flags.includes('forbidden-suffix') ? [{ callsign, suffix, start, later: flags.includes('forbidden-suffix-issued-after-first-known-list') }] : [];
+  }).sort((a, b) => codepointCompare(a.callsign, b.callsign));
 }
 
 function assertAgrees({ history, known }: WithheldSuffixes): void {
@@ -110,8 +143,8 @@ function assertAgrees({ history, known }: WithheldSuffixes): void {
   if (differ.length > 0) throw new Error(`build-v1-withheld-suffixes: the lists in the archive and ${KNOWN_CSV} differ on ${differ.length} suffixes or their dates: ${differ.slice(0, 10).join(', ')}`);
 }
 
-export function buildV1WithheldSuffixes(siteRoot: string, input: WithheldSuffixes = committedWithheldSuffixes()): { suffixes: number; lists: number } {
-  const { history, kinds } = input;
+export function buildV1WithheldSuffixes(siteRoot: string, input: WithheldSuffixes = committedWithheldSuffixes(newestPublishedList(siteRoot))): { suffixes: number; lists: number; endings: number } {
+  const { history, kinds, list } = input;
   const { disclosures, everForbiddenUnion: union } = history;
   if (disclosures.length === 0) throw new Error('build-v1-withheld-suffixes: the archive holds no list of withheld suffixes');
   assertAgrees(input);
@@ -141,20 +174,36 @@ export function buildV1WithheldSuffixes(siteRoot: string, input: WithheldSuffixe
     return { date: d.vintage, count: d.distinctCount, earliest: i === 0, added: d.added, removed: d.removed, page, originals, csv };
   });
   if (lists.every((l) => l.page === null)) throw new Error(`build-v1-withheld-suffixes: none of these lists' release pages is in ${siteRoot} - they must be written before this page is`);
+  if (list.rows.length === 0) throw new Error(`build-v1-withheld-suffixes: ${list.entry} has no callsign in it`);
+  const listPage = filePageName('open-data', list.entry);
+  if (!fs.existsSync(path.join(siteRoot, listPage))) throw new Error(`build-v1-withheld-suffixes: ${listPage} is not in ${siteRoot} - the page of the list of callsigns must be written before this one`);
 
+  const datedBy = (suffix: string): string => (history.firstKnownForbidden[suffix].basis.endsWith('(LastModifiedDate)') ? 'entry last changed' : 'date of list');
   const members = disclosures.map((d) => new Set(d.distinctSuffixes));
   const header = ['suffix', 'earliest_date', 'earliest_date_is', 'kind', 'kind_from', ...disclosures.map((d) => `in_list_${d.vintage}`)];
   const csv = stringify([header, ...union.map((suffix) => {
-    const first = history.firstKnownForbidden[suffix];
     return [
       suffix,
-      first.dateKey,
-      first.basis.endsWith('(LastModifiedDate)') ? 'entry last changed' : 'date of list',
+      history.firstKnownForbidden[suffix].dateKey,
+      datedBy(suffix),
       ...kindOf(suffix),
       ...members.map((m) => (m.has(suffix) ? 'yes' : 'no')),
     ];
   })], { record_delimiter: '\n' });
   files.set(WITHHELD_FILE, csv);
+
+  const last = disclosures[disclosures.length - 1];
+  const inLast = new Set(last.distinctSuffixes);
+  const endings = endingsOf(input);
+  const endingsCsv = stringify([
+    ['callsign', 'suffix', 'start_date', 'suffix_earliest_date', 'suffix_earliest_date_is', 'start_in_a_later_month', `suffix_in_list_${last.vintage}`],
+    ...endings.map(({ callsign, suffix, start, later }) => [
+      callsign, suffix, start, history.firstKnownForbidden[suffix].dateKey, datedBy(suffix),
+      start === '' ? '' : later ? 'yes' : 'no',
+      inLast.has(suffix) ? 'yes' : 'no',
+    ]),
+  ], { record_delimiter: '\n' });
+  files.set(ENDING_FILE, endingsCsv);
   fs.mkdirSync(path.join(siteRoot, FOLDER), { recursive: true });
   for (const [name, text] of files) fs.writeFileSync(path.join(siteRoot, name), text);
 
@@ -167,17 +216,25 @@ export function buildV1WithheldSuffixes(siteRoot: string, input: WithheldSuffixe
     signals: ofKind('itu-signal-confusion'),
     abbreviations: ofKind('itu-operational-abbreviation'),
     others: ofKind(undefined),
+    endings: {
+      list: { date: list.date, page: listPage, leavesOut: list.leavesOut },
+      count: endings.length,
+      file: { href: ENDING_FILE, bytes: Buffer.byteLength(endingsCsv) },
+      later: endings.filter((e) => e.later)
+        .map(({ callsign, suffix, start }) => ({ callsign, start, suffixDate: history.firstKnownForbidden[suffix].dateKey, inLast: inLast.has(suffix) }))
+        .sort((a, b) => codepointCompare(b.start, a.start) || codepointCompare(a.callsign, b.callsign)),
+    },
   });
   const html = serialise(rendered);
   assertReparsesIdentically(rendered, html, 'build-v1-withheld-suffixes: the list of suffixes');
   const stamped = stampMarkedRegion(page, WITHHELD_REGION_START, WITHHELD_REGION_END, html);
   if (stamped.replaced !== 1) throw new Error(`build-v1-withheld-suffixes: expected exactly one region in ${target}, rewrote ${stamped.replaced}`);
   fs.writeFileSync(target, stamped.html);
-  return { suffixes: union.length, lists: lists.length };
+  return { suffixes: union.length, lists: lists.length, endings: endings.length };
 }
 
 if (import.meta.main) {
   const siteRoot = process.argv.slice(2).filter(a => a.trim().length > 0)[0] ?? '_site';
-  const { suffixes, lists } = buildV1WithheldSuffixes(siteRoot);
-  console.log(`stamped the withheld suffixes page: ${suffixes} suffixes from ${lists} lists`);
+  const { suffixes, lists, endings } = buildV1WithheldSuffixes(siteRoot);
+  console.log(`stamped the withheld suffixes page: ${suffixes} suffixes from ${lists} lists, and ${endings} callsigns that end in one`);
 }
