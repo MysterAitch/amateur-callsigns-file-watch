@@ -14,7 +14,7 @@ const WAITING_LISTED = 5;
 // The warning site/database-worker.js gives when it sends a read again. A check
 // prints it and does not fail for it: whether the page then worked is what the
 // rest of the check asks.
-export const READ_SENT_AGAIN = /^(?:No answer to|Status 5\d\d for) [A-Z]+ \S+ \([^)]*\)\. Asking again, attempt \d of \d\.$/;
+export const READ_SENT_AGAIN = /^(?:No answer to|Status 5\d\d for|Wrong bytes \([^)]*\) for) [A-Z]+ \S+ \([^)]*\)\. Asking again, attempt \d of \d\.$/;
 
 export const isDatabaseFile = (url: string): boolean => DATABASE_FILE.test(url);
 

@@ -412,8 +412,11 @@ describe('Ledger page deploy integrity', { tags: ['ui'] }, () => {
     // length manifest (so the browser never HEADs the whole object - a HEAD of a
     // large object on Pages is a ~30s compressed-variant CDN miss), then removed
     // so the deployed site carries the chunks only.
-    expect(wf).toMatch(/split\b[^\n]*claim-ledger\.sqlite\.png\./);
-    expect(wf).toMatch(/claim-ledger\.chunks\.json/);
+    // The files are named by the database's content, and the manifest says how.
+    expect(wf).toMatch(/db_digest=\$\(sha256sum \.dbstage\/claim-ledger\.sqlite\.png\)/);
+    expect(wf).toMatch(/db_name="claim-ledger-\$\{db_digest:0:12\}\.sqlite\.png"/);
+    expect(wf).toMatch(/split\b[^\n]*"\.dbstage\/\$db_name\."/);
+    expect(wf).toMatch(/"fileName":"%s"[^\n]*"\$db_name"[^\n]*claim-ledger\.chunks\.json/);
     expect(wf).toMatch(/rm -f[^\n]*claim-ledger\.sqlite\.png\b/);
     // The nav injector must be handed the page, or its deployed copy carries a
     // stale hand-written nav. The site assembles under the /v0/ re-root (#921).

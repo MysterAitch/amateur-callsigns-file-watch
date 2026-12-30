@@ -10,7 +10,8 @@ import { READ_SENT_AGAIN } from '../src/ci/database-reads.ts';
 // over a stand-in for the browser's request object that knows its answers.
 const script = fs.readFileSync(path.resolve(import.meta.dirname, 'database-worker.js'), 'utf8');
 
-type Answer = 'answers' | 'no answer' | 503 | 404;
+interface Part { status: number; bytes: number; range: string | null; encoding?: string }
+type Answer = 'answers' | 'no answer' | 503 | 404 | Part;
 interface Sent { method: string; url: string; headers: Record<string, string>; timeout: number; blocking: boolean }
 interface Request {
   status: number;
@@ -27,6 +28,9 @@ function openWorker(answers: Answer[] | ((sent: Sent) => Answer)) {
   class StandInRequest {
     timeout = 0;
     status = 0;
+    response: ArrayBuffer | null = null;
+    private range: string | null = null;
+    private encoding: string | null = null;
     private current = { method: '', url: '', blocking: false };
     private headers: Record<string, string> = {};
     open(method: string, url: string, async = true): void {
@@ -42,12 +46,21 @@ function openWorker(answers: Answer[] | ((sent: Sent) => Answer)) {
       sent.push(request);
       const answer = answerTo(request);
       if (answer === 'no answer') throw new Error('timed out');
-      this.status = answer === 'answers' ? 206 : answer;
+      const part = answer === 'answers' ? { status: 206, bytes: 4096, range: 'bytes 0-4095/125000' } : answer;
+      this.status = typeof part === 'number' ? part : part.status;
+      this.response = typeof part === 'number' ? null : new ArrayBuffer(part.bytes);
+      this.range = typeof part === 'number' ? null : part.range;
+      this.encoding = typeof part === 'number' ? null : part.encoding ?? null;
+    }
+
+    getResponseHeader(name: string): string | null {
+      return new Map([['Content-Range', this.range], ['Content-Encoding', this.encoding]]).get(name) ?? null;
     }
   }
   const scope: Record<string, unknown> = {
     XMLHttpRequest: StandInRequest,
     URL,
+    ArrayBuffer,
     location: { href: 'https://host/database-worker.js' },
     console: { warn: (message: string) => warnings.push(message) },
     importScripts: (url: string) => loaded.push(url),
@@ -152,6 +165,31 @@ describe('reading a database that sometimes does not answer (issue #1233)', { ta
   it('DatabaseRead_WhenNoAttemptIsAnswered_Fails', () => {
     const worker = openWorker(['no answer', 'no answer', 'no answer', 'answers']);
     expect(() => { worker.read(); }).toThrow('timed out');
+    expect(worker.sent).toHaveLength(3);
+  });
+
+  // The library takes the bytes of any success as the ones it asked for. Wrong
+  // ones reached the reader as "database disk image is malformed".
+  const wrongAnswers: [string, Part, string][] = [
+    ['IsCutShort', { status: 206, bytes: 512, range: 'bytes 0-4095/125000' }, 'status 206, 512 bytes, bytes 0-4095/125000'],
+    ['IsTheWholeFile', { status: 200, bytes: 125_000, range: null }, 'status 200, 125000 bytes, no range'],
+    ['IsAnotherPartOfTheFile', { status: 206, bytes: 4096, range: 'bytes 4096-8191/125000' }, 'status 206, 4096 bytes, bytes 4096-8191/125000'],
+    // The host keeps a compressed copy of each file, and gives ranges of that copy.
+    ['IsPartOfACompressedCopy', { status: 206, bytes: 4096, range: 'bytes 0-4095/29614', encoding: 'gzip' }, 'status 206, 4096 bytes, bytes 0-4095/29614, gzip'],
+    ['HasTheRightLengthButNoRange', { status: 200, bytes: 4096, range: null }, 'status 200, 4096 bytes, no range'],
+  ];
+  it.each(wrongAnswers)('DatabaseRead_WhenTheAnswer%s_IsSentAgain', (_, wrong, described) => {
+    const worker = openWorker([wrong, 'answers']);
+    expect(worker.read()).toBe(206);
+    expect(worker.sent).toHaveLength(2);
+    expect(worker.warnings).toEqual([`Wrong bytes (${described}) for GET https://host/data/db.sqlite.png.000?cb=sha7 (bytes=0-4095). Asking again, attempt 2 of 3.`]);
+    expect(worker.warnings[0]).toMatch(READ_SENT_AGAIN);
+  });
+
+  it('DatabaseRead_WhenEveryAnswerIsWrong_FailsInsteadOfHandingThemOver', () => {
+    const cutShort: Part = { status: 206, bytes: 512, range: 'bytes 0-4095/125000' };
+    const worker = openWorker([cutShort, cutShort, cutShort, 'answers']);
+    expect(() => { worker.read(); }).toThrow('Wrong bytes (status 206, 512 bytes, bytes 0-4095/125000) for GET https://host/data/db.sqlite.png.000?cb=sha7 (bytes=0-4095)');
     expect(worker.sent).toHaveLength(3);
   });
 
