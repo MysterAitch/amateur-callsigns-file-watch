@@ -9,7 +9,6 @@ const ROOT = path.resolve(import.meta.dirname, '..', '..');
 // Markup is parsed, not matched (issue #993). A pattern is tolerated where both
 // sides of it are this project's own fixed text, or where the reason below
 // says what else makes it safe.
-const OWN_RENDERER = 'reads what render-markdown.ts wrote, which escapes every quote and angle bracket of the document\'s own text';
 const REVIEWED: Record<string, { patterns: string[]; because: string }> = {
   'site/v1/el.js': {
     patterns: ['/^<[^>]*\\sis="/'],
@@ -22,14 +21,6 @@ const REVIEWED: Record<string, { patterns: string[]; because: string }> = {
   'src/ci/build-home-aggregates.ts': {
     patterns: ['\'<span id="build-sha"></span>\''],
     because: 'a fixed marker in a committed page, swapped for fixed markup and a commit id',
-  },
-  'src/ci/build-dataset-pages.ts': {
-    patterns: ['/href="([^":/?#]+\\.md)"/g', '/href="([^":/?#][^":?#]*\\.md)"/g', '/href="([^"]+)"/g', '`href="${path.basename(sibling.source)}"`'],
-    because: `${OWN_RENDERER}, so href=" can only be an attribute`,
-  },
-  'src/ci/render/glossary.ts': {
-    patterns: ['`<strong>\\\\[(${EPISTEMICS_TAGS.join(\'|\')})\\\\]</strong>`'],
-    because: `${OWN_RENDERER}, and matches four fixed words in one fixed tag`,
   },
   'src/ci/build-root-discovery.ts': {
     patterns: ['/<meta name="robots" content="([^"]*)">/g'],

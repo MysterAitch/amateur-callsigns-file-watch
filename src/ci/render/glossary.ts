@@ -9,6 +9,7 @@
  */
 
 import { escapeHtml } from './html.ts';
+import { replaceElements } from './rewrite-markup.ts';
 
 // ---- Glossary-term affordance (issue #329) ----
 // The site is dense with domain jargon; a reader needs a definition at the
@@ -143,8 +144,9 @@ export function epistemicsPill(tag: EpistemicsTag, depthToRoot: number): string 
 // these words in square brackets elsewhere in a narrative's prose (a
 // meta-reference describing the convention itself, say) is left as plain
 // text rather than mangled into a pill it was never meant to be.
-const TAGGED_CLAIM_RE = new RegExp(`<strong>\\[(${EPISTEMICS_TAGS.join('|')})\\]</strong>`, 'g');
-
 export function applyEpistemicsPills(html: string, depthToRoot: number): string {
-  return html.replace(TAGGED_CLAIM_RE, (_whole: string, tag: string) => epistemicsPill(tag as EpistemicsTag, depthToRoot));
+  return replaceElements(html, 'strong', strong => {
+    const tag = EPISTEMICS_TAGS.find(known => strong.innerHTML === `[${known}]`);
+    return tag === undefined ? undefined : epistemicsPill(tag, depthToRoot);
+  });
 }

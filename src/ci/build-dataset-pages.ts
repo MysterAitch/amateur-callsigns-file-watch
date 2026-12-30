@@ -36,7 +36,7 @@ import { deriveTransitiveAuthority, renderTransitiveAuthority, transitiveVariant
 import type { SourceAuthority } from '../shared/source-authority.ts';
 import { buildPublisherPages, publisherHref } from './build-publisher-pages.ts';
 import { renderMarkdown, renderInline } from '../shared/render-markdown.ts';
-import { linkCodeWords } from './render/link-code-words.ts';
+import { linkCodeWords, relink } from './render/rewrite-markup.ts';
 import { parseFlagRegistry } from './build-sqlite.ts';
 import { parse } from 'csv-parse/sync';
 import { buildZip } from '../shared/zip.ts';
@@ -1971,8 +1971,7 @@ export function buildReportPages(outputDir: string, baseUrl: string, foiKeys: st
     // (e.g. dataset-status → source-register.md) points at the authoritative
     // repo copy rather than 404ing.
     const sourceDir = path.posix.dirname(doc.source.replace(/\\/g, '/'));
-    rendered = rendered.replace(/href="([^":/?#]+\.md)"/g, (_m, target: string) =>
-      `href="${REPO_URL}/blob/main/${sourceDir}/${target}"`);
+    rendered = relink(rendered, href => (/^[^:/?#]+\.md$/.test(href) ? `${REPO_URL}/blob/main/${sourceDir}/${href}` : undefined));
     // Named entities (FOI entries, prefix series, flags) deep-link to their
     // pages. Standing reports sit at /reports/, one level below root.
     rendered = linkKnownEntities(rendered, foiKeySet, series, flags, '../');
@@ -2027,9 +2026,9 @@ export function buildReportPages(outputDir: string, baseUrl: string, foiKeys: st
       const sourcePath = `${NARRATIVES_SOURCE_DIR.join('/')}/${doc.name}`;
       const sourceDir = path.posix.dirname(sourcePath);
       let rendered = renderMarkdown(fs.readFileSync(path.join(narrativesSourceDir, doc.name), 'utf8'));
-      rendered = rendered.replace(/href="([^"]+)"/g, (whole: string, href: string) => {
-        if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('#')) return whole; // absolute or in-page: unchanged
-        return `href="${REPO_URL}/blob/main/${path.posix.normalize(path.posix.join(sourceDir, href))}"`;
+      rendered = relink(rendered, href => {
+        if (href === '' || /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('#')) return undefined; // absolute or in-page: unchanged
+        return `${REPO_URL}/blob/main/${path.posix.normalize(path.posix.join(sourceDir, href))}`;
       });
       // Named entities (FOI entries, prefix series, flags) deep-link to their
       // pages, same as the standing reports; run AFTER the rewrite above so it
@@ -2156,17 +2155,17 @@ export function buildDatasetPages(outputDir: string, baseUrl: string = DEFAULT_B
     let rendered = renderMarkdown(fs.readFileSync(path.join(REPO_ROOT, doc.source), 'utf8'));
     // Cross-references between the dictionary docs are .md links in the
     // repository; on the site the siblings are .html (the .md forms 404ed
-    // live). Entry keys named in the docs become links to their pages -
-    // the schema tables are the natural jumping-off point to the data.
-    for (const sibling of DICTIONARY_DOCS) {
-      rendered = rendered.replaceAll(`href="${path.basename(sibling.source)}"`, `href="${sibling.slug}.html"`);
-    }
-    // Any remaining relative .md link (e.g. an ADR under docs/adr/) has no
+    // live). Any other relative .md link (e.g. an ADR under docs/adr/) has no
     // rendered page on the site; point it at the authoritative repo copy rather
     // than a 404 - matching how the standing reports rewrite their sibling docs.
     const docSourceDir = path.posix.dirname(doc.source.replace(/\\/g, '/'));
-    rendered = rendered.replace(/href="([^":/?#][^":?#]*\.md)"/g, (_m, target: string) =>
-      `href="${REPO_URL}/blob/main/${docSourceDir}/${target}"`);
+    rendered = relink(rendered, href => {
+      const sibling = DICTIONARY_DOCS.find(other => path.basename(other.source) === href);
+      if (sibling !== undefined) return `${sibling.slug}.html`;
+      return /^[^:/?#][^:?#]*\.md$/.test(href) ? `${REPO_URL}/blob/main/${docSourceDir}/${href}` : undefined;
+    });
+    // Entry keys named in the docs become links to their pages - the schema
+    // tables are the natural jumping-off point to the data.
     rendered = linkCodeWords(rendered, word => (foiKeys.includes(word) ? `../foi/${encodeURIComponent(word)}/index.html` : undefined));
     const docBody = [
       `<p><small>Rendered from <a href="${REPO_URL}/blob/main/${doc.source}">${escapeHtml(doc.source)}</a> in the repository (the authoritative copy). Collected with the standing views on the <a href="../../reports/index.html">reports</a> page.</small></p>`,
