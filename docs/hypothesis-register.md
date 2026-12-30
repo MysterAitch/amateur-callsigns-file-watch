@@ -206,26 +206,39 @@ sets).
 
 ## H4 — Reserved callsigns cool for two years before reallocation
 
-**Status: `untested`** &nbsp;·&nbsp; epistemics: **[hypothesis]**
+**Status: `undeterminable`** &nbsp;·&nbsp; epistemics: **[hypothesis]**
 
 Ofcom states on the record (FOI 756622's Allocated/Reserved definitions) that a
 surrendered or lapsed callsign is held in reservation for a cooling period
-before it can be reissued. Whether the held data actually *shows* callsigns
-going from reservation to reallocation after two years has not been measured.
-The stated end dates of reservations have been, under
-[#863](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues/863), in
-[`reports/policy-invariants.md`](../reports/policy-invariants.md). They do not
-settle it, because no file says when a reservation began. What the Reserved
-status itself tells is a separate question: see H4a.
+before it can be reissued. The lists held cannot show whether that is kept to,
+for two reasons:
 
-**Evidence route (not yet run):** follow callsigns that go from Allocated to
-Reserved to Allocated again across the dated lists, and bound the time between.
-The gaps between lists limit how closely that can be read. Ofcom's guidance
-updated 14 October 2025 gives five years, not two, so a rest that ends after that
-date is to be read against it.
+- **They do not name the holder.** A callsign that is Allocated again soon may
+  have gone back to the person who had it, and Ofcom's letter of 6 September 2019
+  is about its going "to anyone else". Of the 1,365 that are Allocated on 8 April
+  2025 and Reserved on 11 November 2025, 17 are Allocated again on 22 September
+  2026, which is less than two years.
+- **They do not say when a reservation began.** It falls somewhere between two
+  lists, which can be years apart.
+
+The stated end dates of reservations do not settle it either. They are counted,
+under [#863](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues/863),
+in [`reports/policy-invariants.md`](../reports/policy-invariants.md). Ofcom's
+guidance updated 14 October 2025 gives five years, not two, so a rest that ends
+after that date is to be read against it.
+
+What the Reserved status itself tells is a separate question: see H4a and H4b.
+
+**Evidence (re-runnable):** the counts over nine lists, in
+[`src/ci/reserved-in-every-list.corpus.test.ts`](../src/ci/reserved-in-every-list.corpus.test.ts).
+
+**What would settle it:** lists that name the holder, or that date the start of
+each reservation.
 
 **Status history:**
 
+- 2026-12-30 — `undeterminable`. The route was run: callsigns were followed from
+  Allocated to Reserved and on through the later lists. H4b split off. Source: #863.
 - 2026-12-29 — status unchanged. #863's check of stated end dates has run; this
   entry had still said that it had not. H4a split off.
 - 2026-07-21 — `untested`. Route identified (#863's first policy invariant);
@@ -251,6 +264,36 @@ used and given up between two of the lists.
 **Status history:**
 
 - 2026-12-29 — `refuted`, by the counts over nine lists. Source: #930.
+
+### H4b — A callsign stops being listed as Reserved after about two years
+
+**Status: `refuted`** (for most of those followed) &nbsp;·&nbsp; epistemics: **[derived]**
+
+Of the 756 callsigns that are Allocated in the list of 20 September 2016 and
+Reserved in that of 13 July 2017, 692 are Reserved in the list of 22 September
+2026, 13 are Available, and 49 are Allocated. The other two have some other
+status, or two, or are not listed.
+
+The same holds for the callsigns that became Reserved between any two lists
+running, up to 20 February 2023. There are five such groups, and at least 89% of
+each group are Reserved in the list of 22 September 2026, which is more than
+three years later.
+
+So "Reserved" does not tell a reader that the callsign was given up lately, or
+when it can next be had. It does not show that Ofcom refuses these callsigns: its
+letter of 6 September 2019 says that people "will be able to apply" for one after
+two years, and does not say that its status changes then.
+
+**What this cannot see:** a callsign that left Reserved and came back between two
+lists. The list of 13 July 2017 takes its date from its label, and the one filed
+under 6 September 2019 from the letter it came with.
+
+**Evidence (re-runnable):** the counts over nine lists, in
+[`src/ci/reserved-in-every-list.corpus.test.ts`](../src/ci/reserved-in-every-list.corpus.test.ts).
+
+**Status history:**
+
+- 2026-12-30 — `refuted`, by following each group through the later lists. Source: #863.
 
 ---
 
