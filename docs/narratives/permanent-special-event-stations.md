@@ -150,7 +150,7 @@ Special Event Station (SES)":
 > "PSES are valid for 5 years. Variations are renewable every five years,
 > upon reapplication. The PSES variations that we grant all expire on the
 > same date, allowing us to review them."
-> — [Ofcom, *Amateur Radio Guidance*](https://www.ofcom.org.uk/siteassets/resources/documents/manage-your-licence/amateur/amateur_radio_licence_guidance_for_licensees.pdf), s6.3
+> — [Ofcom, Amateur Radio Guidance](https://www.ofcom.org.uk/siteassets/resources/documents/manage-your-licence/amateur/amateur_radio_licence_guidance_for_licensees.pdf), s6.3
 
 The same section frames PSES stations as sited **permanently** at a museum
 or curated display of national or international significance (citing the
