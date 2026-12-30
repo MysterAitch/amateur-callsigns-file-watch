@@ -7,10 +7,8 @@
  * at least that many days old. Main can be quiet for weeks, so two windows may
  * reach the same run, and a row gives the run's own age, never its window's.
  *
- * It holds one series, whose every point comes from a run that passed. A series
- * recorded only now and then, such as the build timings, needs its own walk
- * back through the runs for each thing timed: there, no record means it was not
- * rebuilt.
+ * It holds one series, whose every point comes from a run that passed. The build
+ * timings are recorded only now and then, and are in `build-timing-trend.ts`.
  *
  * Meta-reporting, as in `ci-summary.ts`: whatever cannot be read is said to be
  * absent, and nothing here fails the job.

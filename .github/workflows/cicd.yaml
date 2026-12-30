@@ -497,6 +497,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           A_JOB_FAILED: ${{ contains(needs.*.result, 'failure') }}
         run: node --experimental-strip-types src/ci/ci-trend.ts baseline.json "$RUNNER_TEMP/ci-trend" | tee -a "$GITHUB_STEP_SUMMARY"
+      # How long the slow builds took on main over the same weeks (#705).
+      - name: Write the build timings
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node --experimental-strip-types src/ci/build-timing-trend.ts "$RUNNER_TEMP/build-timings" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:

@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'js-yaml';
 import { assertNonEmpty } from '../testing/non-vacuity.ts';
+import { TIMED_BUILDS } from './build-timing-trend.ts';
 import { SHARD_LABELS_FILE } from './shard-label-reporter.ts';
 
 // CI/CD structure contract (ADR 0019). The unified `cicd.yaml` carries the
@@ -618,6 +619,25 @@ describe('cicd.yaml structure', { tags: ['unit'] }, () => {
     expect(steps[trend]['continue-on-error']).toBe(true);
     // It waits on the network, and a required check waits on this job.
     expect(steps[trend]['timeout-minutes']).toBeLessThanOrEqual(3);
+  });
+
+  it('BuildTimings_CanNeverFailOrHoldUpTheJob', () => {
+    const doc = yaml.load(fs.readFileSync(WORKFLOW, 'utf8')) as {
+      jobs?: Record<string, { steps?: { run?: string; 'continue-on-error'?: unknown; 'timeout-minutes'?: unknown }[] }>;
+    };
+    const steps = (doc.jobs?.coverage?.steps ?? []).filter(step => step.run?.includes('src/ci/build-timing-trend.ts') === true);
+    expect(steps).toHaveLength(1);
+    expect(steps[0]['continue-on-error']).toBe(true);
+    expect(steps[0]['timeout-minutes']).toBeLessThanOrEqual(3);
+  });
+
+  // The table looks each build up by the name of the record that holds it.
+  it('BuildTimings_AreLookedForUnderANameThatAJobUploads', () => {
+    const doc = yaml.load(fs.readFileSync(WORKFLOW, 'utf8')) as {
+      jobs?: Record<string, { steps?: { with?: Record<string, unknown> }[] }>;
+    };
+    const uploaded = Object.values(doc.jobs ?? {}).flatMap(job => job.steps ?? []).map(step => step.with?.name);
+    for (const { record } of TIMED_BUILDS) expect(uploaded).toContain(record);
   });
 
   it('GoldenMasterClosurePaths_CoverTheReportSweepImportGraph_SoNarrowingCannotSilentlyOvercache', () => {
