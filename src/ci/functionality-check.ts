@@ -93,6 +93,17 @@ const CHECKS: Check[] = [
     resultSelector: '[data-section="fast-answer"]',
   },
   {
+    // A suffix typed there instead. The list is the only sign that the index of
+    // suffixes was built and read: without it the page still answers, as it
+    // does for any text it holds no record of.
+    page: '../index.html',
+    interact: async page => {
+      await page.fill('#csq', 'TEE');
+      await page.click('form.lookup button[type="submit"]');
+    },
+    resultSelector: '.with-suffix',
+  },
+  {
     page: 'index.html',
     interact: async page => {
       await page.fill('#callsign', 'M7TEE');
