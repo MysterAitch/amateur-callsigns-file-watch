@@ -223,12 +223,16 @@ describe('Ledger projection invariants - history database', { tags: ['data-valid
   it('HistoryProjection_TableInventory_ShipsExactlyTheTablesTheSurfacesQuery', () => {
     expect(tableNames(history)).toEqual([
       'build_info',
+      'foi_files',
+      'foi_readings',
+      'foi_rows',
       'history_datasets',
       'licence_version_issued_dates',
-      'observations',
       'ref_forbidden_suffixes',
       'register_history',
     ]);
+    // The three foi_ tables are read through this view.
+    expect(all(history, "SELECT name FROM sqlite_master WHERE type = 'view'").map(r => r.name)).toEqual(['observations']);
   });
 
   it('HistoryProjection_IssuedDates_EachBelongToARowOfTheSameList', () => {

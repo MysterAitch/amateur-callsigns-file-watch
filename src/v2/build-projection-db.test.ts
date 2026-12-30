@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { projectPublicationFromClaims, parseFlagRegistry } from './build-projection-db.ts';
+import { DatabaseSync } from 'node:sqlite';
+import { projectPublicationFromClaims, parseFlagRegistry, fillObservations } from './build-projection-db.ts';
+import { OBSERVATION_VALUE_COLUMNS, type FoiObservationRow } from '../shared/foi-observations.ts';
 import { LISTED_PREDICATE, type Claim } from './claim.ts';
 import { loadReferenceData } from '../sources/ofcom-amateur/components.ts';
 import { placeholderOf } from '../../site/browser-query.js';
@@ -169,6 +171,48 @@ describe('projectPublicationFromClaims', { tags: ['unit'] }, () => {
     // asymmetry the converter's whole-set pass produces.
     expect(byCallsign.get('G6 FMU')?.flags).toContain('stripped-collision');
     expect(byCallsign.get('G6FMU')?.flags).not.toContain('stripped-collision');
+  });
+});
+
+describe('the rows of files released on request', { tags: ['unit'] }, () => {
+  // A column named here is one the file has; any other is one it does not.
+  function foiRow(callsign: string, file: string, vintage: string | null, stated: Record<string, string>): FoiObservationRow {
+    const values = Object.fromEntries(OBSERVATION_VALUE_COLUMNS.map(column => [column, stated[column] ?? null]));
+    return { callsign, entry: `release-of-${file}`, sourceFile: `${file}.csv`, datasetClasses: 'full-register', vintage, values };
+  }
+
+  function filled(): DatabaseSync {
+    const db = new DatabaseSync(':memory:');
+    fillObservations(db, [
+      foiRow('M7TEE', 'one', '2024-09', { status: 'Allocated', licence_class: 'Foundation' }),
+      foiRow('M0AAA', 'one', '2024-09', { status: '', licence_class: 'Full', reserved_to_date: '2026-01-01' }),
+      foiRow('M7TEE', 'two', null, { licence_class: 'Foundation', reason: 'Surrendered' }),
+    ], REF);
+    return db;
+  }
+
+  it('FoiRows_WhenReadBack_EachSaysWhatItsOwnFileSaid', () => {
+    const db = filled();
+    const rows = db.prepare('SELECT callsign, entry, source_file, dataset_classes, vintage, status, licence_class, reserved_to_date, reason, prefix_series, implied_class, normalised_licence_category FROM observations ORDER BY source_file, callsign').all();
+    expect(rows.map(row => Object.values(row))).toEqual([
+      ['M0AAA', 'release-of-one', 'one.csv', 'full-register', '2024-09', '', 'Full', '2026-01-01', null, 'M0', 'Full', 'Full'],
+      ['M7TEE', 'release-of-one', 'one.csv', 'full-register', '2024-09', 'Allocated', 'Foundation', null, null, 'M7', 'Foundation', 'Foundation'],
+      ['M7TEE', 'release-of-two', 'two.csv', 'full-register', null, null, 'Foundation', null, 'Surrendered', 'M7', 'Foundation', 'Foundation'],
+    ]);
+  });
+
+  it('FoiRows_WhenManyComeFromOneFile_ItsDetailsAreStoredOnce', () => {
+    const files = filled().prepare('SELECT entry, source_file, vintage FROM foi_files ORDER BY source_file').all();
+    expect(files.map(file => Object.values(file))).toEqual([
+      ['release-of-one', 'one.csv', '2024-09'],
+      ['release-of-two', 'two.csv', null],
+    ]);
+  });
+
+  it('FoiRows_WhenACallsignIsLookedUp_NoTableIsReadThrough', () => {
+    const plan = filled().prepare('EXPLAIN QUERY PLAN SELECT * FROM observations WHERE callsign = ? ORDER BY vintage').all('M7TEE').map(step => String(step['detail']));
+    expect(plan.some(step => step.includes('INDEX idx_observations_callsign'))).toBe(true);
+    expect(plan.filter(step => step.startsWith('SCAN'))).toEqual([]);
   });
 });
 
