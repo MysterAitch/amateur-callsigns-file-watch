@@ -134,7 +134,7 @@ describe('test taxonomy self-check (issues #336 / #398)', { tags: ['unit'] }, ()
     // `acquireClaimsSource` is the signature of a FULL-CORPUS fold: the test
     // opens the whole claims Parquet and folds it through DuckDB, taking
     // minutes. Such a file left out of the registration lists is not skipped —
-    // it silently lands in the fast 2-shard pool, where a multi-minute fold
+    // it silently lands in the sharded fast pool, where a multi-minute fold
     // oversubscribes the runner and flakes (#375). Fixture-scale folds (which
     // build their own small ledgers) are fine in the fast pool and are exempt
     // by construction: they don't call the corpus acquirer.

@@ -22,7 +22,7 @@ claimRunTempRoot();
 // TRIAL (#478): the ISOLATED heavy files - each gets its own parallel CI job
 // (see .github/workflows/cicd.yaml), pulling the pre-built claims Parquet artifact.
 // This is the top of the measured duration distribution (>~90 s each in the
-// baseline); the ~78 remaining files run together in the sharded `fast` pool.
+// baseline); the remaining files run together in the sharded `fast` pool.
 //
 // SINGLE SOURCE OF TRUTH: the list lives in src/testing/heavy-tests.json so this
 // config (which excludes them from `fast`) and the CI matrix (which spawns one

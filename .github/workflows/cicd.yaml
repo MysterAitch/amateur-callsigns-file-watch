@@ -38,7 +38,7 @@ concurrency:
 jobs:
   # Fan-out architecture (#478): build the shared claims Parquet ONCE, publish it
   # as a workflow artifact, and let every downstream test job pull it and run in
-  # parallel - each heavy file in its own job, the ~78 trivial files sharded. tsc +
+  # parallel - each heavy file in its own job, the remaining files sharded. tsc +
   # lint run as their own parallel job off the critical path. Wall-clock collapses
   # toward the single slowest file rather than the serial sum. The two expensive
   # builds - the claims Parquet and the SQLite tiers - are additionally cached by
@@ -392,7 +392,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -406,12 +406,16 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: claims-parquet
-      # The ~78 trivial files (the fast project excludes the isolated heavy list),
-      # sharded across 2 runners. Folds among them (e.g. cross-dataset-invariants)
-      # read the shared Parquet too. --coverage + blob as above; merged in `coverage`.
-      - run: npx vitest run --project fast --shard="${SHARD}/2" --coverage --reporter=default --reporter=blob --outputFile=".vitest-reports/fast-${SHARD}.json"
+      # Every file outside the isolated heavy list, shared out by `matrix.shard`
+      # above: these jobs are usually the last that `tests` waits for. The total
+      # is the number of jobs, never written out, so the two cannot disagree and
+      # leave a share of the tests unrun. Folds among them (e.g.
+      # cross-dataset-invariants) read the shared Parquet too. --coverage + blob
+      # as above; merged in `coverage`.
+      - run: npx vitest run --project fast --shard="${SHARD}/${SHARDS}" --coverage --reporter=default --reporter=blob --outputFile=".vitest-reports/fast-${SHARD}.json"
         env:
           SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
           CLAIMS_PARQUET: ${{ github.workspace }}/claims.parquet
           # Collect coverage into the blob; the floor is applied at the merge, not
           # per-shard (a shard can't meet it alone).
