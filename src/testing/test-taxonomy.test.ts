@@ -142,12 +142,15 @@ describe('test taxonomy self-check (issues #336 / #398)', { tags: ['unit'] }, ()
     // sweep up this self-check's own strings and comments).
     const importsAcquirer = /import\s*(?:type\s*)?\{[^}]*\bacquireClaimsSource\b[^}]*\}/;
     const unregistered: string[] = [];
+    let folds = 0;
     for (const file of ALL_TEST_FILES) {
       const text = fs.readFileSync(path.join(REPO_ROOT, file), 'utf8');
       if (!importsAcquirer.test(text)) continue;
+      folds += 1;
       if (!HEAVY_LIST.includes(file) || !FOLD_LIST.includes(file)) unregistered.push(file);
     }
     expect(unregistered, 'these full-corpus fold tests are missing from heavy-tests.json and/or fold-tests.json — unregistered, they run (and flake) in the fast pool').toEqual([]);
+    expect(folds, 'no test file imports the corpus acquirer: has it been renamed?').toBeGreaterThan(0);
   });
 
   it('FoldList_IsASubsetOfTheHeavyList_SoNoFoldTestAlsoRunsInTheFastPool', () => {
