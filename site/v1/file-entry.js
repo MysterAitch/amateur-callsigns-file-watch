@@ -79,9 +79,27 @@ export function entriesFor(pageName, datasets, history, inferred = []) {
   });
   if (entries.length === 0) return null;
   // The sheets of one release mostly share the release's title. Where the
-  // titles do not tell the files apart, each is called by its file name.
-  const distinct = new Set(entries.map((entry) => entry.title)).size === entries.length;
-  return entries.map(({ fileName, ...entry }) => (distinct || fileName === null ? entry : { ...entry, title: fileNameInWords(fileName) }));
+  // titles do not tell the files apart, each is called by its sheet; and
+  // where that does not either, by its file name.
+  /** @param {(string | null)[]} names */
+  const tellApart = (names) => !names.includes(null) && new Set(names).size === names.length;
+  const titles = entries.map((entry) => entry.title);
+  const sheets = entries.map(({ fileName }) => (fileName === null ? null : sheetName(fileName)));
+  const chosen = tellApart(titles) ? titles : tellApart(sheets) ? sheets : null;
+  return entries.map(({ fileName, ...entry }, i) => ({ ...entry, title: chosen?.[i] ?? (fileName === null ? entry.title : fileNameInWords(fileName)) }));
+}
+
+/**
+ * The sheet a file was made from, where its name ends in one:
+ * "normalised--sheet-1-foundation.csv" is "Sheet 1 (Foundation)".
+ * @param {string} fileName
+ * @returns {string | null}
+ */
+function sheetName(fileName) {
+  const [, number, name] = /\bsheet (\d+)(?: (.+))?$/.exec(fileNameInWords(fileName)) ?? [];
+  if (number === undefined) return null;
+  const { sheet, namedSheet } = V1_COPY.filePage;
+  return name === undefined ? fill(sheet, { number }) : fill(namedSheet, { number, name: name.charAt(0).toUpperCase() + name.slice(1) });
 }
 
 /**

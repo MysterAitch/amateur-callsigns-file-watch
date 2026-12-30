@@ -8,6 +8,7 @@
 // from here for the build that writes the pages.
 
 import { V1_COPY } from './copy.js';
+import { dayInWords } from './day-in-words.js';
 import { el } from './el.js';
 import { filePageName } from './file-page-name.js';
 import { fill, inFigures, link, pageHead } from './page-parts.js';
@@ -70,7 +71,7 @@ function summaryLine(model) {
     if (model.note !== null) line += ` ${model.note}`;
     return line;
   }
-  const dated = model.date === null ? copy.releasedUndated : fill(copy.released, { date: model.date });
+  const dated = model.date === null ? copy.releasedUndated : fill(copy.released, { date: dayInWords(model.date) });
   return `${dated} ${model.files === 1 ? copy.filesOne : fill(copy.filesMany, { count: inFigures(model.files) })}`;
 }
 
