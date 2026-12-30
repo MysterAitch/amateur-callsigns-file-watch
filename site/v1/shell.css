@@ -938,6 +938,13 @@ details.fold .b p:last-child{margin-bottom:0}
 .status-line{margin:.9rem 0 0;font-size:.92rem;color:var(--ink);overflow-wrap:anywhere}
 .alert{margin:.9rem 0 0;border:1px solid var(--warn-line);border-left:3px solid var(--warn);background:var(--warn-tint);
   padding:.7rem .9rem;font-size:.92rem;color:var(--ink)}
+/* The look-up page's note that its script has not run. Only a stylesheet can
+   show it, since the script that would is the one missing. It takes no room
+   until then: the margin takes back the status line's, which it would
+   otherwise keep from folding into the next one. */
+#not-started{visibility:hidden;height:0;margin:0 0 -.9rem;padding:0;border-width:0;overflow:hidden;
+  animation:not-started 0s 10s forwards}
+@keyframes not-started{to{visibility:visible;height:auto;margin:.9rem 0 0;padding:.7rem .9rem;border-width:1px 1px 1px 3px}}
 .callout{border:1px solid var(--warn-line);border-left:3px solid var(--warn);background:var(--warn-tint);
   padding:.9rem 1.1rem;font-size:.95rem;color:var(--ink)}
 /* What to do about what the box says: set apart from its wording, and plainly
