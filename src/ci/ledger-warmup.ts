@@ -1,7 +1,7 @@
 /**
  * CDN warm-up for the claim-ledger post-deploy check (issue #537).
  *
- * Every cache-busting deploy serves a COLD 1.44 GB chunked ledger. The first
+ * Every cache-busting deploy serves a COLD chunked ledger. The first
  * in-browser open (sql.js-httpvfs, chunked serverMode) range-reads the SQLite
  * header and the leading btree pages, each a cold Fastly MISS -> origin fetch, so
  * the cold open can exceed the functionality check's settle budget - a

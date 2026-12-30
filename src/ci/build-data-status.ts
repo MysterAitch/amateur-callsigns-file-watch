@@ -51,6 +51,7 @@ import { escapeHtml, linkTargetAttribute, monthYear, dateTime, datasetLabel, tab
 import { rationaleSourceLink } from './build-forbidden-section.ts';
 import { computeDatasetAnomalyFlags, renderPublishedObservation, anomalyMetricsChecked, type DatasetAnomalyFlag, type AnomalyMetricsChecked } from './dataset-anomaly-flags.ts';
 import { fidelityHref } from './render/fidelity.ts';
+import { fillPlaceholder } from './render/fill-placeholder.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
 const FOI_ARCHIVE_DIR = path.join(REPO_ROOT, 'archive', 'foi');
@@ -885,8 +886,7 @@ export function injectDataStatus(pagePath: string, foiDir: string = FOI_ARCHIVE_
     [`<div id="ds-anomalies">${PLACEHOLDER}</div>`, `<div id="ds-anomalies" data-prerendered>${renderAnomalyObservations(rows, anomalyFlags, anomalyMetrics)}</div>`],
   ];
   for (const [placeholder, replacement] of replacements) {
-    if (!html.includes(placeholder)) throw new Error(`placeholder not found in ${pagePath}: ${placeholder}`);
-    html = html.replace(placeholder, replacement);
+    html = fillPlaceholder(html, placeholder, replacement, pagePath);
   }
   const sha = (process.env.GITHUB_SHA ?? 'dev').slice(0, 9);
   html = html.replace('<span id="build-sha"></span>', ` from commit <code>${sha}</code>`);
