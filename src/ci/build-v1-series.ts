@@ -84,6 +84,13 @@ function newestList(siteRoot: string): SeriesList {
   return { entry: found.entry, date: found.vintage, leavesOut: omits, leavesOutLetter: omits === null ? null : found.leavesOut?.letter ?? null, rows: readOpenDataRows(found.entry) };
 }
 
+/**
+ * The series whose callsigns Ofcom keeps for whoever holds the matching one in
+ * another: M8 for a 2#0, and M9 for a 2#1 ("Implementing Phase 2 and 3 of the
+ * Amateur Review", 14 October 2025). The list does not show them as reserved.
+ */
+const KEPT_FOR_HOLDERS_OF: Readonly<Record<string, string>> = { M8: '20', M9: '21' };
+
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
 /**
@@ -117,6 +124,7 @@ function modelOf(list: SeriesList, page: string): Model {
   // The endings in each series that the list gives any status but Available. One
   // with no status is among them: that is not a sign that anybody can have it.
   const taken = new Map<string, Set<string>>();
+  const held = new Map<string, Set<string>>();
   const uncounted = { otherStatus: 0, visitors: 0, unread: 0 };
   for (const { callsign, status } of list.rows) {
     if (!['Allocated', 'Reserved', 'Available', ''].includes(status)) throw new Error(`build-v1-series: ${list.entry} gives ${callsign} the status "${status}", which this page has no word for`);
@@ -128,6 +136,7 @@ function modelOf(list: SeriesList, page: string): Model {
       const count = counts.get(parts.prefixSeries) ?? { allocated: 0, reserved: 0 };
       counts.set(parts.prefixSeries, count);
       if (status !== 'Available') taken.set(parts.prefixSeries, (taken.get(parts.prefixSeries) ?? new Set()).add(parts.suffix));
+      if (status === 'Allocated') held.set(parts.prefixSeries, (held.get(parts.prefixSeries) ?? new Set()).add(parts.suffix));
       if (status === 'Allocated') count.allocated += 1;
       else if (status === 'Reserved') count.reserved += 1;
       else uncounted.otherStatus += 1;
@@ -136,7 +145,10 @@ function modelOf(list: SeriesList, page: string): Model {
 
   const endings = endingsToCount(list);
   const notWithheld = endings?.filter((ending) => !ref.forbiddenSuffixes.has(ending)) ?? [];
-  const notTaken = (key: string): number => notWithheld.filter((ending) => taken.get(key)?.has(ending) !== true).length;
+  const notTaken = (key: string): number => {
+    const kept = held.get(KEPT_FOR_HOLDERS_OF[key] ?? '');
+    return notWithheld.filter((ending) => taken.get(key)?.has(ending) !== true && kept?.has(ending) !== true).length;
+  };
 
   const series = [...counts].map(([key, count]): { level: string | null; of: Series } => {
     const info = ref.prefixSeries.get(key);
