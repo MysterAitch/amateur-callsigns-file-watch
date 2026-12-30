@@ -271,7 +271,13 @@ export async function initCallsignPageV1(loadShared = loadSharedModules) {
         return [];
       }
     }))).flat();
-    const res = { key, record, cleaned, typed, viaRendering, input, lookalikes };
+    // Letters alone, at the lengths the build indexes suffixes by. Not being
+    // able to read the index costs what it would have said, never the answer.
+    const withSuffix = record !== null || !/^[A-Z]{2,4}$/.test(cleaned) ? null : await fetchDataJson(`suffixes/${cleaned[0]}.json`).then(({ json }) => {
+      const { suffixes } = /** @type {{ suffixes: Record<string, string[]> }} */ (json);
+      return Object.hasOwn(suffixes, cleaned) ? suffixes[cleaned] : [];
+    }, () => null);
+    const res = { key, record, cleaned, typed, viaRendering, input, lookalikes, withSuffix };
 
     // The event dates, of the callsign that answered. Undefined where a file
     // they need could not be read: the page is then drawn as if it had none.

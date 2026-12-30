@@ -945,6 +945,9 @@ details.fold .b p:last-child{margin-bottom:0}
 .callout .callout-action{margin:.7rem 0 0;font-weight:600}
 .callout .callout-lead{margin:.7rem 0 0}
 .callout .callout-lead+.callout-action{margin-top:.3rem}
+/* The callsigns with one suffix: up to about twenty, side by side, each far
+   enough from the next to tap. */
+.callout .with-suffix{display:flex;flex-wrap:wrap;gap:.6rem 1rem;margin:.7rem 0 0;padding:0;list-style:none}
 /* An aside: worth knowing, not the answer. Quieter than the box above it and
    labelled, so it is not read as part of what the page found. */
 .good-to-know{margin:1rem 0 0;padding-left:.8rem;border-left:2px solid var(--line);color:var(--ink-2);font-size:14px;overflow-wrap:anywhere}
