@@ -90,8 +90,11 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 /* ---- breadcrumb (depth) ---- */
 /* Breadcrumb, status line, callsign heading and notes can all echo a visitor's
    own query, and a long unbroken one widened the page by thousands of pixels:
-   each breaks anywhere rather than overflow. */
+   each breaks anywhere rather than overflow. A step of the breadcrumb is a box
+   of its own, so that one which does not fit moves to the next line before any
+   word of it is split. */
 .crumbs{font-size:14px;color:var(--muted);padding:16px 0 0;overflow-wrap:anywhere}
+.crumbs a,.crumbs b{display:inline-block;max-width:100%}
 .crumbs a{color:var(--muted)}.crumbs a:hover{color:var(--ink)}
 .crumbs b{color:var(--muted);font-weight:400}
 .crumbs .arw{color:var(--muted);padding:0 .35rem}
@@ -207,6 +210,13 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
   .files-table th,.files-table td,.files-list .files-table td:first-child,.files-table td:last-child{white-space:normal}
   .files-table thead th,.files-table tbody td{padding-right:8px;font-size:14px}}
 .files-table .whose-day{display:block;font-size:14px;color:var(--muted)}
+/* The page of callsign series has a table for each level, one under another, so
+   their columns are held to the same widths and their figures to one edge. */
+.series-list .files-table{table-layout:fixed}
+.series-list .files-table th:first-child{width:51%}
+.series-list .files-table :is(th,td):not(:last-child){padding-right:12px}
+.series-list .files-table td:first-child{white-space:normal}
+.series-list .files-table :is(th,td):not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
 .files-more{margin-top:12px}
 .files-more>summary{cursor:pointer}
 .files-more>table{margin-top:8px}

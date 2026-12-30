@@ -186,7 +186,7 @@ export const V1_COPY = {
     // Over the series that a list has and our table of prefixes does not.
     unlisted: 'Not in Ofcom’s guidance',
     whatLabel: 'What a series is',
-    whatLead: 'All the callsigns that start with the same letter and number, whatever regional letter is between them: M7TEE and MM7TEE are both M7. In 2#0 and 2#1, the # is where the regional letter goes. The level of each comes from ',
+    whatLead: 'All the callsigns that start the same way, not counting any regional letter: M7TEE and MM7TEE are both M7. In 2#0 and 2#1, the # is where the regional letter goes. The level of each comes from ',
     whatLink: 'Ofcom’s guidance',
     whatRest: ' of October 2025, which also says which are formerly issued. It has G2 as both, and says that a G2 callsign is only for someone who held it before.',
     readingLabel: 'Reading the counts',
