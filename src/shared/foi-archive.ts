@@ -114,8 +114,13 @@ export interface FoiEntryMeta {
   dataVintage: string | null;
   dataVintageNote?: string;
   // Archive-side recovery state, distinct from the FOI-transaction outcome:
-  // absent = fully recovered; see FOI_DATASET_RECOVERY.
+  // absent = fully recovered; see FOI_DATASET_RECOVERY. About the bytes held,
+  // never about how much of the register they list: that is intendedCoverage.
   datasetRecovery?: string;
+  // How much of the register the disclosure set out to list, as for a published
+  // list (ADR 0010, rule 4). Absent = not recorded, which is not "all of it".
+  // scopeNotes is shown to readers, and is required where complete is false.
+  intendedCoverage?: { complete: boolean; scopeNotes?: string };
   datasetClasses: string[];
   converter: { script?: string; variant?: string } | null;
   relatedEntries?: FoiRelatedEntry[];

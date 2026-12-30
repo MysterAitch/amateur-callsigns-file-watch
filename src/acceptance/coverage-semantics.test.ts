@@ -114,12 +114,15 @@ describe('FOI dataset-recovery states (acceptance criterion C5 / D-appendix)', {
     expect(foiMetaFor('ofcom-285990').datasetRecovery).toBe('unrecovered');
   });
 
-  it('DatasetRecovery_WhenStatusFilteredSlice_MarkedPartialNotMissingBytes', () => {
-    // A status-filtered disclosure (allocated-only / reserved-only) is a
-    // COVERAGE statement, so overlap probes read its limited overlap as
-    // by-construction rather than low take-up.
-    expect(foiMetaFor('ofcom-2020-03-26').datasetRecovery).toBe('partial');
-    expect(foiMetaFor('ofcom-2020-10-23').datasetRecovery).toBe('partial');
+  it('DisclosureOfOneStatusOnly_WhenEveryByteIsHeld_IsPartialInCoverageAndNotInRecovery', () => {
+    // Recorded as partly recovered until 30 December 2026, their pages said
+    // that the data was not held, though it was.
+    for (const [entry, only] of [['ofcom-2020-03-26', 'Allocated'], ['ofcom-2020-10-23', 'Reserved']]) {
+      const meta = foiMetaFor(entry);
+      expect(meta.datasetRecovery, entry).toBeUndefined();
+      expect(meta.intendedCoverage?.complete, entry).toBe(false);
+      expect(meta.intendedCoverage?.scopeNotes, entry).toContain(only);
+    }
   });
 
   it('DatasetRecovery_WhenValuePresent_DrawnFromClosedVocabulary', () => {

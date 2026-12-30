@@ -1238,9 +1238,12 @@ function buildFoiEntry(outputDir: string, foiDir: string, key: string, summaries
     '</section>',
   ].join('\n');
 
-  const recoveryNotice = meta.datasetRecovery !== undefined && meta.datasetRecovery !== 'recovered'
-    ? [noticeStrip(true, `<b>Dataset ${escapeHtml(meta.datasetRecovery)}:</b> the response data itself is not held in this entry (the correspondence and provenance are). Absence of data here is a recovery state, not evidence about the register.`)]
+  const recoveryNotice = meta.datasetRecovery !== undefined
+    ? [noticeStrip(true, `<b>Dataset ${escapeHtml(meta.datasetRecovery)}:</b> ${meta.datasetRecovery === 'partial' ? 'some of the response data' : 'the response data itself'} is not held in this entry (the correspondence and provenance are). Absence of data here is a recovery state, not evidence about the register.`)]
     : [noticeStrip(false, `Freedom-of-Information disclosure — a point-in-time snapshot, not a live feed.`)];
+  if (meta.intendedCoverage?.complete === false) {
+    recoveryNotice.push(noticeStrip(true, `<b>Part of the register only:</b> ${escapeHtml(meta.intendedCoverage.scopeNotes ?? '')}. A callsign missing from it was not necessarily missing from the register.`));
+  }
 
   // A calm divergence notice (issue #618 increment 4 / #619): where another copy
   // of this disclosure differs from the faithful one held here. Flag, never

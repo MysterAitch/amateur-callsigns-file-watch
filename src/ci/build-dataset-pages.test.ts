@@ -584,6 +584,19 @@ describe('Dataset pages build', () => {
     const page = fs.readFileSync(path.join(outputDir, 'datasets', 'foi', 'ofcom-285990--available-list-jun-2016', 'index.html'), 'utf8');
     expect(page).toContain('Dataset unrecovered');
     expect(page).toContain('285990-amateur-call-signs.pdf');
+    expect(page).toContain('the response data itself is not held');
+  });
+
+  it('DatasetPages_FoiEntryThatListsOneStatusOnly_SaysSoAndNeverThatItIsNotHeld', () => {
+    for (const [key, scope] of [
+      ['ofcom-2020-03-26--allocated-callsigns', 'Ofcom’s file lists Allocated callsigns only'],
+      ['ofcom-2020-10-23--reserved-callsigns', 'Ofcom’s file lists Reserved callsigns only, apart from 264 rows marked Available'],
+    ]) {
+      const page = fs.readFileSync(path.join(outputDir, 'datasets', 'foi', key, 'index.html'), 'utf8');
+      expect(page, key).toContain(`<b>Part of the register only:</b> ${scope}. `);
+      expect(page, key).not.toContain('is not held');
+      expect(page, key).not.toContain('Dataset partial');
+    }
   });
 
   it('DatasetPages_MarkdownFiles_RenderedByDefaultWithRawOneClickAway', () => {
