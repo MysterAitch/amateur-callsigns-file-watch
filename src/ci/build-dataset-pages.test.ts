@@ -589,11 +589,11 @@ describe('Dataset pages build', () => {
 
   it('DatasetPages_FoiEntryThatListsOneStatusOnly_SaysSoAndNeverThatItIsNotHeld', () => {
     for (const [key, scope] of [
-      ['ofcom-2020-03-26--allocated-callsigns', 'Ofcom’s file lists Allocated callsigns only'],
-      ['ofcom-2020-10-23--reserved-callsigns', 'Ofcom’s file lists Reserved callsigns only, apart from 264 rows marked Available'],
+      ['ofcom-2020-03-26--allocated-callsigns', 'Allocated callsigns only'],
+      ['ofcom-2020-10-23--reserved-callsigns', 'Reserved callsigns only, apart from 264 rows marked Available'],
     ]) {
       const page = fs.readFileSync(path.join(outputDir, 'datasets', 'foi', key, 'index.html'), 'utf8');
-      expect(page, key).toContain(`<b>Part of the register only:</b> ${scope}. `);
+      expect(page, key).toContain(`<b>Part of the register:</b> ${scope}. `);
       expect(page, key).not.toContain('is not held');
       expect(page, key).not.toContain('Dataset partial');
     }

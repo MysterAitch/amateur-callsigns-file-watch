@@ -573,7 +573,9 @@ describe('the committed publisher pages built from the real archive', { tags: ['
     const partial = holdings.filter(h => h.lane === 'foi' && h.coverage?.complete === false).map(h => h.key);
     expect(partial).toEqual(['ofcom-2020-03-26--allocated-callsigns', 'ofcom-2020-10-23--reserved-callsigns']);
     const html = read('publishers', 'ofcom', 'index.html');
-    expect(html).toContain('title="Ofcom’s file lists Allocated callsigns only"');
+    // The row's sentence ends with the same words, so they are a phrase.
+    expect(html).toContain('title="Allocated callsigns only"');
+    expect(html).toContain('as at March 2020, Allocated callsigns only.');
     expect(html).not.toContain('partial recovery');
     // Every other FOI entry says nothing of its coverage, and is not made to.
     const silent = holdings.filter(h => h.lane === 'foi' && h.hasCoverageField !== true);

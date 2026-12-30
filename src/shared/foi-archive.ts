@@ -119,7 +119,8 @@ export interface FoiEntryMeta {
   datasetRecovery?: string;
   // How much of the register the disclosure set out to list, as for a published
   // list (ADR 0010, rule 4). Absent = not recorded, which is not "all of it".
-  // scopeNotes is shown to readers, and is required where complete is false.
+  // scopeNotes is required where complete is false. Pages put it at the end of
+  // a sentence of their own, so it is a phrase with no full stop.
   intendedCoverage?: { complete: boolean; scopeNotes?: string };
   datasetClasses: string[];
   converter: { script?: string; variant?: string } | null;

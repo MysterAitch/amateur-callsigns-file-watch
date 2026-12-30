@@ -17,7 +17,7 @@
   "dataVintageNote": "declared by the worksheet title 'Reserved Callsigns 23-10-2020' and independently corroborated by the data: the Call Sign MMSI Created Date and Last Modified Date columns top out at exactly 2020-10-23. Pairs with the March-2020 allocated companion captured in the same UK Government Web Archive crawl.",
   "intendedCoverage": {
     "complete": false,
-    "scopeNotes": "Ofcom’s file lists Reserved callsigns only, apart from 264 rows marked Available"
+    "scopeNotes": "Reserved callsigns only, apart from 264 rows marked Available"
   },
   "datasetClasses": ["register-snapshot"],
   "converter": { "script": "src/shared/foi-normalise.ts", "variant": "ofcom-2020-10-23-reserved" },
