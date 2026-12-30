@@ -61,6 +61,13 @@ describe('v1 self-containment', { tags: ['unit'] }, () => {
     expect(offenders, `deployed v1 files reference the legacy tree:\n${offenders.join('\n')}`).toEqual([]);
   });
 
+  it('LegacyReferencePattern_OverEachFormAReferenceTakes_FindsItAndLeavesTheFontFeatureAlone', () => {
+    for (const line of ['<a href="v0/ledger.html">', "fetch('/v0/data.json')", 'const V0_BASE = 1;', '.v0mark { }', '// as v0 does']) {
+      expect(LEGACY_REF.test(line), line).toBe(true);
+    }
+    expect(LEGACY_REF.test("font-feature-settings: 'cv01';")).toBe(false);
+  });
+
   it('V1Surface_ShipsTheLaunchedPages_AndTheirChrome', () => {
     // A guard that the walk above is not vacuous: the pages that must exist do.
     const names = new Set(fs.readdirSync(V1_DIR));

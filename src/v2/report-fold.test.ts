@@ -450,15 +450,21 @@ describe('fold queries do not materialise the claims relation (#991)', { tags: [
     'src/ci/value-catalogue-fold.ts',
   ];
 
-  it('ClaimsCte_InEveryFoldSource_IsDeclaredNotMaterialised', () => {
-    const offenders: string[] = [];
-    for (const rel of FOLD_SOURCES) {
-      const text = fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
-      for (const [index, line] of text.split(/\r?\n/).entries()) {
-        if (/WITH\s+claims\s+AS\s*\(/.test(line)) offenders.push(`${rel}:${index + 1}`);
-      }
-    }
+  // Every source file, not only the five known folds: the one to catch is new.
+  const MATERIALISED = /WITH\s+claims\s+AS\s+(?:MATERIALIZED\s*)?\(/gi;
+
+  it('ClaimsCte_InAnySourceFile_IsDeclaredNotMaterialised', () => {
+    const sources = fs.readdirSync('src', { recursive: true, encoding: 'utf8' })
+      .map((name) => `src/${name.replaceAll('\\', '/')}`)
+      .filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'));
+    expect(sources).toEqual(expect.arrayContaining(FOLD_SOURCES));
+    const offenders = sources.flatMap((rel) => {
+      const text = fs.readFileSync(rel, 'utf8');
+      return [...text.matchAll(MATERIALISED)].map((m) => `${rel}:${text.slice(0, m.index).split('\n').length}`);
+    });
     expect(offenders, 'these open a MATERIALISED claims CTE; add NOT MATERIALIZED').toEqual([]);
+    for (const opening of ['WITH claims AS (', 'WITH claims AS MATERIALIZED (', 'WITH claims\n  AS (']) expect(opening).toMatch(MATERIALISED);
+    expect('WITH claims AS NOT MATERIALIZED (').not.toMatch(MATERIALISED);
   });
 
   it('ClaimsCte_AtLeastOneSitePerSource_IsActuallyPresent', () => {

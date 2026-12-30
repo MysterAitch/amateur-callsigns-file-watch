@@ -206,12 +206,16 @@ describe('ADR decision index', { tags: ['unit'] }, () => {
     // invisible on the page and misdirects the reader to nothing.
     const known = new Set(adrFiles().map(f => f.slice(0, 4)));
     const dangling: string[] = [];
+    let followed = 0;
     for (const file of adrFiles()) {
       for (const ref of adrText(file).matchAll(/\bADR (\d{4})\b/g)) {
+        // A record's own number, in its title, is not a cross-reference.
+        if (!file.startsWith(ref[1])) followed += 1;
         if (!known.has(ref[1])) dangling.push(`${file} references ADR ${ref[1]}, which does not exist`);
       }
     }
     expect([...new Set(dangling)]).toEqual([]);
+    expect(followed, 'references from one record to another').toBeGreaterThan(50);
   });
 
   // A citation's parenthetical is a CLAIM about the cited record's content, and
