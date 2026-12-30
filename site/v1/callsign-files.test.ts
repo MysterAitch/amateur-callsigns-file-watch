@@ -34,6 +34,12 @@ function mounted(h: string, manifest: ShardManifest, key = 'M7TEE'): HTMLElement
 
 const rows = (root: HTMLElement): string[][] => [...root.querySelectorAll('.listing-table tbody tr')].map((tr) => [...tr.children].map((c) => readingText(c)));
 
+function others(root: HTMLElement): { summary: string; files: string[] } | null {
+  const fold = root.querySelector('details.files-others');
+  if (fold === null) return null;
+  return { summary: fold.querySelector('summary')?.textContent ?? '', files: [...fold.querySelectorAll('li')].map((li) => readingText(li)) };
+}
+
 describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, () => {
   it('FileListing_GivenRunsOfOneStatus_GroupsNeighbouringFilesThatSayTheSame', () => {
     const listing = fileListing('.OOLOO', SIX);
@@ -152,16 +158,37 @@ describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, ()
       ['March 2020', '1', 'Live.'],
       ['1 October 2024 to 24 December 2026', '2', 'Allocated.'],
     ]);
-    expect(root.querySelector('.files-rest')?.textContent).toBe('The other file does not list M7TEE. The earliest Ofcom file we hold is from September 2013.');
+    expect(others(root)).toEqual({ summary: 'Show the other file, which does not list M7TEE', files: ['1,000 rows: FOI File of 2013-09-06 6 Sep 2013'] });
+    expect(root.querySelector('.files-rest')?.textContent).toBe('The earliest Ofcom file we hold is from September 2013.');
   });
 
-  it('FilesSection_WhenSeveralFilesDoNotListIt_SaysHowMany', () => {
-    expect(mounted('O....O', SIX).querySelector('.files-rest')?.textContent).toBe('The other 4 files do not list M7TEE. The earliest Ofcom file we hold is from September 2013.');
+  it('FilesSection_WhenSeveralFilesDoNotListIt_NamesEachWithItsSize', () => {
+    // A row that covers several files says only "Not listed.", and a file from
+    // before the first listing, or of another kind, has no row at all.
+    const noPage = { ...file('2026-06-23', ADDENDUM, 95), entry: '' };
+    const root = mounted('.O..O.', holdings([file('2013-09-06'), file('2019-08-12'), file('2025-05-27', REGISTER, 1074), file('2025-06-08', REGISTER, 20), file('2025-11-11'), noPage]));
+    expect(others(root)).toEqual({
+      summary: 'Show the other 4 files, which do not list M7TEE',
+      files: [
+        '1,000 rows: FOI File of 2013-09-06 6 Sep 2013',
+        '1,074 rows: FOI File of 2025-05-27 27 May 2025',
+        '20 rows: FOI File of 2025-06-08 8 Jun 2025',
+        '95 rows: 23 June 2026 – File of 2026-06-23',
+      ],
+    });
+    expect(root.querySelector('details.files-others')?.hasAttribute('open')).toBe(false);
+  });
+
+  it('FilesSection_TheTwoFolds_NameEveryFileHeldOnce', () => {
+    for (const h of ['OOOOOO', '.O.O.O', 'O....O', '-?!OLR', '.....O']) {
+      expect(mounted(h, SIX).querySelectorAll('details.files-all li, details.files-others li')).toHaveLength(6);
+    }
   });
 
   it('FilesSection_WhenEveryFileListsIt_SaysOnlyHowFarBackTheFilesGo', () => {
     const root = mounted('OOOOOO', SIX);
     expect(root.querySelector('h2')?.textContent).toBe('In all 6 Ofcom files we hold');
+    expect(others(root)).toBeNull();
     expect(root.querySelector('.files-rest')?.textContent).toBe('The earliest Ofcom file we hold is from September 2013.');
   });
 
@@ -169,7 +196,7 @@ describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, ()
     const root = mounted('...-..', SIX, 'G1BWQ');
     expect(root.querySelector('h2')?.textContent).toBe('In 1 of the 6 Ofcom files we hold');
     expect(root.querySelector('details.files-all summary')?.textContent).toBe('Show the file');
-    expect(root.querySelector('.files-rest')?.textContent).toBe('The other 5 files do not list G1BWQ. The earliest Ofcom file we hold is from September 2013.');
+    expect(others(root)?.summary).toBe('Show the other 5 files, which do not list G1BWQ');
   });
 
   it('FilesSection_WhenTheFileThatDoesNotListTheCallsignWasPublishedAsAPart_WarnsBesideItAndSaysWhy', () => {
@@ -180,9 +207,11 @@ describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, ()
     const row = root.querySelectorAll('.listing-table tbody tr')[1];
     expect(row?.querySelector('.fileref-warn')?.getAttribute('aria-label')).toBe('Known to be incomplete');
     expect(row?.querySelector('.fileref-doubt')?.textContent).toBe('Incomplete: published as a partial list.');
-    // The two files that list it are not marked.
-    expect(root.querySelectorAll('.fileref-warn')).toHaveLength(1);
-    expect(root.querySelectorAll('a.fileref')).toHaveLength(3);
+    // It is marked where the files that do not list it are named, too, and the
+    // two files that list it are not.
+    expect(root.querySelectorAll('.fileref-warn')).toHaveLength(2);
+    expect(root.querySelectorAll('.files-others .fileref-warn')).toHaveLength(1);
+    expect(root.querySelectorAll('a.fileref')).toHaveLength(4);
   });
 
   it('FilesSection_OneByOneList_NamesEveryListingFileWithItsDateAndWhatItSays', () => {

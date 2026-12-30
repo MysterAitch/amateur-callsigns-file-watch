@@ -372,7 +372,9 @@ describe('Callsign page: a status against the newest Ofcom register list we hold
       // Two files of one date read as that date, not as a range from it to itself.
       '22 September 2026', '2', 'Not listed.',
     ]);
-    expect(section?.querySelector('.files-rest')?.textContent).toBe('The other 2 files do not list G3UO. The earliest Ofcom file we hold is from September 2016.');
+    expect(section?.querySelector('.files-others summary')?.textContent).toBe('Show the other 2 files, which do not list G3UO');
+    expect(section?.querySelectorAll('.files-others li')).toHaveLength(2);
+    expect(section?.querySelector('.files-rest')?.textContent).toBe('The earliest Ofcom file we hold is from September 2016.');
   });
 
   it('CallsignPage_WhenTheRecordAndTheListOfFilesAreFromDifferentBuilds_SaysTheFilesCouldNotBeListedAndStillAnswers', () => {
