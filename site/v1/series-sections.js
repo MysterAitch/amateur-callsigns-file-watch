@@ -7,6 +7,7 @@
 import { OFCOM_GUIDANCE, V1_COPY } from './copy.js';
 import { dayInWords, formatSeriesIntroMonth } from './day-in-words.js';
 import { el } from './el.js';
+import { sizeInWords } from './file-sections.js';
 import { table } from './files-sections.js';
 import { fill, inFigures, link, pageHead, seriesAnchor, seriesName, sideSection, withLink } from './page-parts.js';
 
@@ -27,6 +28,7 @@ import { fill, inFigures, link, pageHead, seriesAnchor, seriesName, sideSection,
  * @property {{ count: number, without: string | null, withheld: number } | null} endings  what notTaken is counted from: how many, and the letter none of them has; null where it cannot be counted
  * @property {Record<Form, number>} forms  every entry of the list, by how its callsign is written
  * @property {string[]} clubLetters        the regional letters that only a club uses
+ * @property {{ levels: readonly string[], lists: { date: string, page: string, allocated: number[] }[], inNoSeries: number, file: { href: string, bytes: number } } | null} overTime  what was allocated at each level in every list counted, newest first, and the most allocated entries that any of them has in no series
  */
 /** @typedef {keyof typeof V1_COPY.seriesPage.forms} Form */
 
@@ -44,6 +46,25 @@ function formsSection({ forms, clubLetters }) {
       inFigures(forms[form]),
     ]);
   return el('section', { class: 'files-list form-list' }, el('h2', null, copy.formsTitle), table([copy.form, copy.entries], rows));
+}
+
+/** Lists shown before the rest are folded away. */
+const LISTS_SHOWN = 10;
+
+/** @param {NonNullable<SeriesModel['overTime']>} overTime @returns {HTMLElement} */
+function overTimeSection({ levels, lists, file }) {
+  const copy = V1_COPY.seriesPage.overTime;
+  const labels = [copy.list, ...levels];
+  const rows = lists.map(({ date, page, allocated }) => [link(page, dayInWords(date)), ...allocated.map(inFigures)]);
+  const section = el('section', { class: 'files-list series-list over-time' }, el('h2', null, copy.title), table(labels, rows.slice(0, LISTS_SHOWN)));
+  const rest = rows.slice(LISTS_SHOWN);
+  if (rest.length > 0) {
+    section.appendChild(el('details', { class: 'files-more' },
+      el('summary', null, fill(V1_COPY.filesPage.more, { count: inFigures(rest.length) })),
+      table(labels, rest)));
+  }
+  section.appendChild(el('ul', { class: 'file-get' }, el('li', null, link(file.href, fill(copy.file, { size: sizeInWords(file.bytes) })))));
+  return section;
 }
 
 /** @param {NonNullable<SeriesModel['endings']>} endings @returns {HTMLElement} */
@@ -127,6 +148,7 @@ export function renderStatic(model) {
       table([copy.series, copy.allocated, copy.reserved, ...(withNotTaken ? [copy.notTaken] : [])], level === null ? rows : [...rows, totalRow(level, series, withNotTaken)])));
   }
   lists.appendChild(formsSection(model));
+  if (model.overTime !== null) lists.appendChild(overTimeSection(model.overTime));
   body.appendChild(lists);
 
   const side = el('aside', { class: 'files-side' });
@@ -135,6 +157,7 @@ export function renderStatic(model) {
     `${copy.reading}${model.list.leavesOut === null ? '' : ` ${fill(copy.leavesOut, { what: model.list.leavesOut })}`}${uncountedLine(model.uncounted)}`));
   if (model.endings !== null) side.appendChild(notTakenSection(model.endings));
   side.appendChild(sideSection(copy.formsLabel, copy.formsNote));
+  if (model.overTime !== null) side.appendChild(sideSection(copy.overTime.label, fill(copy.overTime.note, { count: inFigures(model.overTime.inNoSeries) })));
   side.appendChild(sideSection(copy.openedLabel, ...withLink(copy.openedNote, copy.openedLink, 'glossary.html#def-carried-origin')));
   body.appendChild(side);
   page.appendChild(body);

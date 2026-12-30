@@ -9,7 +9,9 @@ import { listArchiveKeys } from '../shared/archive.ts';
 import { buildFoiObservations } from '../shared/foi-observations.ts';
 import { defaultFoiDir } from '../shared/foi-archive.ts';
 import { parseCsvCached } from '../shared/parse-cache.ts';
-import { cleanedCallsign } from '../sources/ofcom-amateur/components.ts';
+import { allocatedOverTime } from './allocated-over-time.ts';
+import type { ArchiveMeta } from '../shared/utils.ts';
+import { cleanedCallsign, loadReferenceData } from '../sources/ofcom-amateur/components.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
 import { assertNonEmpty } from '../testing/non-vacuity.ts';
 import { pinArchiveToFrozenBaseline } from '../testing/frozen-baseline-archive.ts';
@@ -169,7 +171,7 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
     // Every list the pages mark as leaving records out can say which.
     const short = manifest.datasets.filter(d => d.coverageNote !== '');
     expect(short.filter(d => d.leavesOut === undefined).map(d => d.key)).toEqual([]);
-    expect(short.find(d => d.key === 'open-data--2026-06-23')?.leavesOut).toEqual({ what: 'callsigns with a Z in them, except Allocated ones', letter: 'Z' });
+    expect(short.find(d => d.key === 'open-data--2026-06-23')?.leavesOut).toEqual({ what: 'callsigns with a Z in them, except Allocated ones', letter: 'Z', everyAllocated: true });
     expect(manifest.datasets.filter(d => d.coverageNote === '' && d.leavesOut !== undefined)).toEqual([]);
   });
 
@@ -184,7 +186,7 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
     // licences only, so it lacks every Reserved callsign and its pages do not
     // say so. What is recorded is recorded for a release, and this one's first
     // sheet lists them all.
-    const NOT_A_LIST_OF_CALLSIGNS ='foi--wdtk-1180568--licence-breakdown-duration-age/normalised--foi-1900117-radio-amateur-licence-breakdown-by-duration-held-and-age-sheet-2.csv';
+    const NOT_A_LIST_OF_CALLSIGNS = 'foi--wdtk-1180568--licence-breakdown-duration-age/normalised--foi-1900117-radio-amateur-licence-breakdown-by-duration-held-and-age-sheet-2.csv';
     expect(manifest.datasets.map(d => d.key)).toContain(NOT_A_LIST_OF_CALLSIGNS);
     const whole = manifest.datasets.map((d, i) => ({ d, i }))
       .filter(({ d }) => d.classes.includes('register-snapshot') && d.key !== NOT_A_LIST_OF_CALLSIGNS && d.intendedComplete !== false && d.coverageNote === '');
@@ -197,6 +199,63 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
     }));
     expect(between.length).toBeGreaterThan(30);
     expect(between.filter(({ rows, missing }) => missing > rows / 100).map(({ key, missing }) => `${key} lacks ${missing} callsigns that the whole lists around it agree on: find out which, and record it in its meta.json as a qualityObservation with coverageAffecting and leavesOut, or as intendedCoverage where it was only ever a part`)).toEqual([]);
+  });
+
+  it('AllocatedOverTime_OverEveryListHeld_GivesTheFiguresCountedApartFromIt', () => {
+    const lists = allocatedOverTime(manifest.datasets);
+    // Counted on 30 December 2026 by another script: Foundation, Intermediate,
+    // and Full by today's table of prefixes.
+    const levels = loadReferenceData().prefixSeries;
+    const at = (counts: Map<string, number>, level: string): number => [...counts].reduce((n, [key, count]) => n + (levels.get(key)?.stationLevel === level ? count : 0), 0);
+    expect(lists.map(({ date, counts }) => [date, at(counts, 'Foundation'), at(counts, 'Intermediate'), at(counts, 'Full')])).toEqual([
+      ['2016-09', 21456, 9222, 53993],
+      ['2016-09-20', 21456, 9222, 53993],
+      ['2017-07-13', 22463, 9685, 53512],
+      ['2019-08-12', 25304, 11047, 54582],
+      ['2019-09-12', 25304, 11047, 54582],
+      ['2020-03-26', 26021, 11298, 54961],
+      ['2021-01', 28426, 11982, 55481],
+      ['2021-01-29', 28599, 12049, 55531],
+      ['2021-04-21', 29250, 12284, 55357],
+      ['2022-03-07', 30520, 12639, 55312],
+      ['2022-03-14', 30557, 12648, 55320],
+      ['2022-05-30', 31096, 12847, 55459],
+      ['2023-01-25', 31681, 12981, 55624],
+      ['2023-02-20', 31681, 12981, 55624],
+      ['2023-08-18', 32340, 13172, 55809],
+      ['2024-01', 32757, 13255, 55874],
+      ['2024-04-30', 33277, 13236, 56002],
+      ['2024-07', 33491, 13307, 56064],
+      ['2024-09', 33868, 13363, 56094],
+      ['2024-10', 34014, 13374, 56111],
+      ['2024-10-21', 34044, 13394, 56113],
+      ['2025-03-13', 34634, 13457, 56247],
+      ['2025-04-08', 34777, 13478, 56268],
+      ['2025-09-11', 35481, 13644, 56407],
+      ['2025-11-11', 35631, 13496, 56351],
+      ['2026-06-23', 35161, 13457, 56707],
+    ]);
+  }, 120_000);
+
+  it('Manifest_AListSaidToHaveEveryAllocatedCallsign_LacksHardlyAnyThatTheListsAroundItAgreeOn', () => {
+    // Said by hand in a list's meta.json, so checked against its neighbours.
+    const said = manifest.datasets.map((d, i) => ({ d, i })).filter(({ d }) => {
+      const metaPath = path.join(DIRS.archive, ...(d.lane === 'foi' ? ['foi'] : []), d.entry, 'meta.json');
+      const meta = parseJsonObject(fs.readFileSync(metaPath, 'utf8'), metaPath) as ArchiveMeta;
+      return meta.intendedCoverage?.everyAllocated === true || d.leavesOut?.everyAllocated === true;
+    });
+    // The list of 24 December 2026 is outside the archive this file reads.
+    expect(said.map(({ d }) => d.entry)).toEqual(['ofcom-2020-03-26--allocated-callsigns', '2026-06-23']);
+    const allocated = Object.entries(manifest.legend.statuses).find(([, status]) => status === 'Allocated')?.[0] ?? '';
+    const histories = [...shardRecords.values()].flatMap(records => Object.values(records).map(r => r.h));
+    const at = (vintage: string): number => manifest.datasets.findIndex(d => d.vintage === vintage);
+    const lacking = (i: number, before: number, after: number): number => histories.filter(h => h[before] === allocated && h[after] === allocated && h[i] === '.').length;
+    expect(lacking(said[0].i, at('2019-09-12'), at('2021-01-29'))).toBeLessThan(10);
+    // No later whole list is in the archive this file reads, so these are the two
+    // before, and what they agree on may since have stopped being allocated.
+    expect(lacking(said[1].i, at('2025-09-11'), at('2025-11-11'))).toBeLessThan(300);
+    // The same count finds a list that does lack them.
+    expect(lacking(at('2025-06-04'), at('2025-04-08'), at('2025-09-11'))).toBeGreaterThan(2000);
   });
 
   it('Manifest_AReleaseOnRequestOfPartOfTheRegister_SaysItIsAPart', () => {

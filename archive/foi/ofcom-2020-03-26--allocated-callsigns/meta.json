@@ -17,7 +17,8 @@
   "dataVintageNote": "declared from the worksheet title 'Allocated CallSign as at 260320' (260320 = 26/03/2020). This export carries no date columns, so the vintage rests on the declared title and cannot be cross-checked against the data itself; it is bracketed by the September-2019 and March-2022 full FOI register snapshots and pairs with the October-2020 reserved companion captured in the same UK Government Web Archive crawl.",
   "intendedCoverage": {
     "complete": false,
-    "scopeNotes": "Allocated callsigns only"
+    "scopeNotes": "Allocated callsigns only",
+    "everyAllocated": true
   },
   "datasetClasses": ["register-snapshot"],
   "converter": { "script": "src/shared/foi-normalise.ts", "variant": "ofcom-2020-03-26-allocated" },

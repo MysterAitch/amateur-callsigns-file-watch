@@ -268,6 +268,7 @@ async function main(): Promise<void> {
   await expectPageContent('../withheld-suffixes.html', { include: ['UK amateur radio callsigns', '<h1>Withheld suffixes</h1>', 'class="files-table"'], exclude: ['This page is filled in when the site is built.'] }, 'root /withheld-suffixes.html (v1)');
   await expectOk('../withheld-lists/withheld-suffixes-all-lists.csv', 'root /withheld-lists/ (every withheld suffix)');
   await expectPageContent('../callsign-series.html', { include: ['UK amateur radio callsigns', '<h1>Callsign series</h1>', 'id="series-M7"'], exclude: ['This page is filled in when the site is built.'] }, 'root /callsign-series.html (v1)');
+  await expectOk('../callsign-series/allocated-by-series.csv', 'root /callsign-series/ (every series in every list)');
   // A release's page is written at deploy from a template, and its name changes
   // with each publication, so the pages checked are the ones the files page
   // itself links to first: the newest published list, and the newest release

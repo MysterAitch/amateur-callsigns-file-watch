@@ -245,6 +245,14 @@ export const V1_COPY = {
     },
     formsLabel: 'Reading the forms',
     formsNote: 'Ofcom’s lists nearly always leave the regional letter out, so most club callsigns look like any other. Every entry in the list is counted once. One with a regional letter is counted there, however many letters it ends in. Small letters and stray spaces make no difference.',
+    // Every whole list held, published or released on request.
+    overTime: {
+      title: 'Allocated in each list',
+      list: 'List',
+      file: 'Get each series in each of these lists (CSV, {size})',
+      label: 'Comparing the lists',
+      note: 'Each allocated callsign is counted once, even if its list repeats it. A list known to be missing thousands of them is not here. The others may still lack a few dozen. Where two lists in a row have the same counts, only one is here. Every series is under the level it has now. Entries in no series, such as a visitor’s callsign, are not counted: at most {count} in any of these lists. The lists do not say why a count rose or fell.',
+    },
     whatLabel: 'What a series is',
     whatLead: 'All the callsigns that start the same way, not counting any regional letter: M7TEE and MM7TEE are both M7. In 2#0 and 2#1, the # is where the regional letter goes. The level of each comes from ',
     whatLink: 'Ofcom’s guidance',

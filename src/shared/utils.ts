@@ -210,7 +210,7 @@ export interface ArchiveMeta {
   // axis, not a reason to mark coverage incomplete. Supplied at intake:
   // automatically for opendata exports, at ratification for holding-pen
   // material.
-  intendedCoverage?: { complete: boolean; scopeNotes?: string };
+  intendedCoverage?: IntendedCoverage;
   sourceUrl?: string;
   sourceVersionParam?: string;
   ofcomReportedUpdate?: string;
@@ -281,6 +281,14 @@ export interface ArchiveMeta {
   qualityObservations?: QualityObservation[];
 }
 
+export interface IntendedCoverage {
+  complete: boolean;
+  scopeNotes?: string;
+  // Of a list that set out to be a part: that the part has every Allocated
+  // callsign in it, so it can be counted beside whole lists for that.
+  everyAllocated?: true;
+}
+
 export interface QualityObservation {
   // ISO date the observation was made (not the data's vintage).
   observedAt: string;
@@ -304,6 +312,10 @@ export interface LeavesOut {
   // The letter that every callsign left out has in it, where one letter is what
   // they share: a callsign's own page can then say why it is missing.
   letter?: string;
+  // Set where no Allocated callsign is known to be missing, bar a handful, so
+  // that the list can still be counted beside whole ones for that. Never false:
+  // where more are missing, or nobody has looked, it is left out.
+  everyAllocated?: true;
 }
 
 export interface IgnoredRawLine {

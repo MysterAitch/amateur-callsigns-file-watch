@@ -3,30 +3,36 @@
 /**
  * The page of the callsign series: each one under its level of licence, with how
  * many of its callsigns the newest whole list that Ofcom published shows as
- * allocated and as reserved; and then every entry of that list again, by how its
- * callsign is written.
+ * allocated and as reserved; then every entry of that list again, by how its
+ * callsign is written; and then how many were allocated at each level in every
+ * list held, with a file of the same for each series.
  *
  * The level, the opening month, and whether a series is still issued come from
  * our table of prefixes (reference-data/prefix-formats.csv), whose source is
  * Ofcom's guidance. The counts come from the list itself, read from the archive.
  *
  * WHAT IT REFUSES. A list with no callsign in it; a status or a level nobody has
- * described, which would otherwise go uncounted and unsaid; and a site without
- * the list's own page, which this one links to.
+ * described, which would otherwise go uncounted and unsaid; a site without a page
+ * for each list, which this one links to; and two answers for one list, which is
+ * counted once for the tables by level and once beside the older lists.
  *
  * Usage: node src/ci/build-v1-series.ts <site-root>
  *   reads    <site-root>/callsign/data/datasets.json, and the archive
+ *   writes   <site-root>/callsign-series/allocated-by-series.csv
  *   rewrites the marked region of <site-root>/callsign-series.html
  */
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { stringify } from 'csv-stringify/sync';
 import { JSDOM } from 'jsdom';
 import { serialise, setBuildDocument } from '../../site/v1/el.js';
 import { filePageName } from '../../site/v1/file-page-name.js';
 import { renderStatic } from '../../site/v1/series-sections.js';
 import { loadReferenceData, parseCallsign } from '../sources/ofcom-amateur/components.ts';
+import { allocatedOverTime, type AllocatedList } from './allocated-over-time.ts';
 import { regionalLetterTable } from './build-callsign-shards.ts';
+import { readDatasets } from './build-v1-files.ts';
 import { newestPublishedList, type PublishedList, type PublishedRow } from './published-list.ts';
 import { assertBalancedRegions, assertReparsesIdentically, stampMarkedRegion } from './static-region.ts';
 
@@ -34,6 +40,9 @@ setBuildDocument(new JSDOM('').window.document);
 
 export const SERIES_REGION_START = '<!-- v1-callsign-series-static -->';
 export const SERIES_REGION_END = '<!-- /v1-callsign-series-static -->';
+
+/** Every series in every list counted, for a reader who wants more than the levels. */
+export const OVER_TIME_FILE = 'callsign-series/allocated-by-series.csv';
 
 const PAGE = 'callsign-series.html';
 const LEVELS = ['Foundation', 'Intermediate', 'Full'] as const;
@@ -76,7 +85,55 @@ function formOf(parts: ReturnType<typeof parseCallsign>, letters: ReturnType<typ
   return parts.suffix.length === 3 ? 'three' : parts.suffix.length === 2 ? 'two' : 'other';
 }
 
-function modelOf(list: SeriesList, page: string): Model {
+/** The page of a list's release, which the site must already have. */
+function pageOf(siteRoot: string, lane: string, entry: string): string {
+  const page = filePageName(lane, entry);
+  if (!fs.existsSync(path.join(siteRoot, page))) throw new Error(`build-v1-series: ${page} is not in ${siteRoot} - the page of the list must be written before this one`);
+  return page;
+}
+
+/**
+ * Throws where the newest list has one number of callsigns by the reading behind
+ * the tables by level and another beside the older lists. The figures shown can
+ * differ: those tables count a repeated callsign each time.
+ */
+function assertAgree(list: SeriesList, held: ReadonlyMap<string, ReadonlySet<string>>, overTime: readonly AllocatedList[]): void {
+  const again = overTime.find(({ lane, entry }) => lane === 'open-data' && entry === list.entry);
+  if (again === undefined) {
+    if (list.leavesOut === null) throw new Error(`build-v1-series: ${list.entry} is a whole list, and is not among the lists counted over time`);
+    return;
+  }
+  for (const key of new Set([...held.keys(), ...again.counts.keys()])) {
+    const [one, other] = [held.get(key)?.size ?? 0, again.counts.get(key) ?? 0];
+    if (one !== other) throw new Error(`build-v1-series: ${list.entry} has ${one} callsigns allocated in ${key} by one count and ${other} by the other`);
+  }
+}
+
+/** The lists as the page shows them, newest first, and the file of every series in each. */
+function overTimeOf(overTime: readonly AllocatedList[], siteRoot: string): { model: Model['overTime']; csv: string } {
+  const known = loadReferenceData().prefixSeries;
+  const keys = [...new Set([...known.keys(), ...overTime.flatMap(({ counts }) => [...counts.keys()])])].sort();
+  // Ofcom has released one register more than once, under two dates: the earlier
+  // is kept, unless it is only a month and the other is a day in that month.
+  const kept: AllocatedList[] = [];
+  for (const list of overTime) {
+    const last = kept.at(-1);
+    if (last === undefined || keys.some((key) => list.counts.get(key) !== last.counts.get(key))) kept.push(list);
+    else if (last.date.length < list.date.length && list.date.startsWith(last.date)) kept[kept.length - 1] = list;
+  }
+  const model = kept.map(({ date, lane, entry, counts }) => ({
+    date,
+    page: pageOf(siteRoot, lane, entry),
+    allocated: LEVELS.map((level) => keys.reduce((n, key) => n + (known.get(key)?.stationLevel === level ? counts.get(key) ?? 0 : 0), 0)),
+  })).reverse();
+  const csv = stringify([
+    ['list_date', 'release', 'series', 'level', 'allocated'],
+    ...kept.flatMap(({ date, entry, counts }) => keys.map((key) => [date, entry, key, known.get(key)?.stationLevel ?? '', counts.get(key) ?? 0])),
+  ], { record_delimiter: '\n' });
+  return { model: model.length === 0 ? null : { levels: LEVELS, lists: model, inNoSeries: Math.max(...kept.map((list) => list.inNoSeries)), file: { href: OVER_TIME_FILE, bytes: Buffer.byteLength(csv) } }, csv };
+}
+
+function modelOf(list: SeriesList, page: string): { model: Omit<Model, 'overTime'>; held: Map<string, Set<string>> } {
   const ref = loadReferenceData();
   const letters = regionalLetterTable();
   const forms: Model['forms'] = { three: 0, two: 0, regional: 0, club: 0, special: 0, visitor: 0, other: 0, unread: 0 };
@@ -120,19 +177,30 @@ function modelOf(list: SeriesList, page: string): Model {
   const levels = [...LEVELS, null]
     .map((level) => ({ level, series: series.filter((s) => s.level === level).map((s) => s.of) }))
     .filter((group) => group.series.length > 0);
-  return { list: { date: list.date, page, leavesOut: list.leavesOut }, endings: endings === null ? null : { count: endings.length, without: list.leavesOutLetter, withheld: ref.forbiddenSuffixes.size }, levels, uncounted, forms, clubLetters: Object.keys(letters).filter((letter) => letters[letter].scope === 'full-club-only') };
+  const model = { list: { date: list.date, page, leavesOut: list.leavesOut }, endings: endings === null ? null : { count: endings.length, without: list.leavesOutLetter, withheld: ref.forbiddenSuffixes.size }, levels, uncounted, forms, clubLetters: Object.keys(letters).filter((letter) => letters[letter].scope === 'full-club-only') };
+  return { model, held };
 }
 
-export function buildV1Series(siteRoot: string, list: SeriesList = newestPublishedList(siteRoot)): { series: number } {
+/** What the page is made from: the list it counts, and every list counted over time, oldest first. */
+export interface SeriesInput { list: SeriesList; overTime: AllocatedList[] }
+
+const readInput = (siteRoot: string): SeriesInput => ({ list: newestPublishedList(siteRoot), overTime: allocatedOverTime(readDatasets(siteRoot)) });
+
+export function buildV1Series(siteRoot: string, { list, overTime }: SeriesInput = readInput(siteRoot)): { series: number } {
   if (list.rows.length === 0) throw new Error(`build-v1-series: ${list.entry} has no callsign in it`);
   const target = path.join(siteRoot, PAGE);
   if (!fs.existsSync(target)) throw new Error(`build-v1-series: ${target} not found - the v1 pages must be deployed before this one is stamped`);
   const page = fs.readFileSync(target, 'utf8');
   assertBalancedRegions(page, new Map([['callsign-series', SERIES_REGION_START]]), SERIES_REGION_END, `build-v1-series: ${target}`);
-  const release = filePageName('open-data', list.entry);
-  if (!fs.existsSync(path.join(siteRoot, release))) throw new Error(`build-v1-series: ${release} is not in ${siteRoot} - the page of the list must be written before this one`);
 
-  const model = modelOf(list, release);
+  const counted = modelOf(list, pageOf(siteRoot, 'open-data', list.entry));
+  assertAgree(list, counted.held, overTime);
+  const time = overTimeOf(overTime, siteRoot);
+  const model: Model = { ...counted.model, overTime: time.model };
+  if (time.model !== null) {
+    fs.mkdirSync(path.dirname(path.join(siteRoot, OVER_TIME_FILE)), { recursive: true });
+    fs.writeFileSync(path.join(siteRoot, OVER_TIME_FILE), time.csv);
+  }
   const rendered = renderStatic(model);
   const html = serialise(rendered);
   assertReparsesIdentically(rendered, html, 'build-v1-series: the tables of series');

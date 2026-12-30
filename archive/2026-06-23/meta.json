@@ -100,7 +100,8 @@
       "coverageAffecting": true,
       "leavesOut": {
         "what": "callsigns with a Z in them, except Allocated ones",
-        "letter": "Z"
+        "letter": "Z",
+        "everyAllocated": true
       }
     }
   ]
