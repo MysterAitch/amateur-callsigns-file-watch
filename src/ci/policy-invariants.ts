@@ -30,11 +30,10 @@
  * derivations, re-runnable from the ledger alone.
  *
  * FRAMEWORK, then the FIRST invariant. The registry (POLICY_INVARIANTS) is
- * structured so the further invariants the issue names — the generator
- * rule-set from the 2017 Salesforce confirmation letter (format-per-licence-
- * class), the forbidden-suffix exclusions — slot in as sibling entries, each
- * with its own cited statement, check and vocabulary. The first entry, built
- * out here, is:
+ * structured so each further rule is a sibling entry with its own cited
+ * statement. A rule another report already checks (the format for each licence
+ * class, the withheld suffixes) quotes Ofcom here and names that report, so
+ * that no figure is worked out twice. The first entry, built out here, is:
  *
  *   the two-year reservation window — FOI 756622's Allocated/Reserved
  *   definitions (the wdtk-596532 response letter, Ofcom, 6 September 2019):
@@ -102,9 +101,10 @@ export interface PolicyInvariant {
   check: string;
   // The finding vocabulary: term -> gloss. Authored and closed.
   findingVocabulary: ReadonlyMap<string, string>;
-  // Whether the check is implemented (the first invariant) or a registered
-  // placeholder the framework reserves a slot for (the further invariants).
-  status: 'implemented' | 'planned';
+  // Whether the check runs in this module, or in another report's.
+  status: 'implemented' | 'checked-elsewhere';
+  // The file name, under reports/, of the report with the findings.
+  checkedIn?: string;
 }
 
 // --- The two-year reservation window: the cited statement --------------------
@@ -115,7 +115,7 @@ export const RESERVED_DEFINITION_STATEMENT: SourceStatement = {
   archivePath: 'archive/foi/wdtk-596532--allocated-reserved-forbidden/raw-extract-amateur-radio-callsigns-howell.md',
   quote:
     "'Reserved' means that the callsign has been used within the past two years, "
-    + 'although it is no longer, and is in the process of ‘cooling down’. It is '
+    + 'although it is no longer, and is in the process of \'cooling down\'. It is '
     + 'therefore not currently available for assignment to anyone else, but operators '
     + 'will be able to apply for it again after the two-year period has expired.',
   tier: 'ofcom-primary',
@@ -374,47 +374,59 @@ export const TWO_YEAR_RESERVATION_INVARIANT: PolicyInvariant = {
   status: 'implemented',
 };
 
-// The further invariants the issue names — registered as framework slots so a
-// reader sees the shape the estate is growing into, each cited, each planned.
-// Building one out means promoting its status to 'implemented' with its own
-// fold, classifier and exemplars, exactly as the reservation invariant is.
-export const PLANNED_INVARIANTS: readonly PolicyInvariant[] = [
+// Rules Ofcom has stated whose findings are in another report.
+export const INVARIANTS_CHECKED_ELSEWHERE: readonly PolicyInvariant[] = [
   {
     id: 'generator-format-per-class',
-    title: 'The generator rule-set: format per licence class',
+    title: 'A callsign’s format matches the type of licence',
     source: {
       id: 'salesforce-2017-generator-letter',
-      citation: 'Ofcom Salesforce callsign-generator confirmation letter, 2017 (held in the archive)',
-      archivePath: 'archive/foi/',
-      quote: 'The 2017 confirmation of the callsign generator rule-set: valid formats per licence class (Foundation / Intermediate / Full), ITU RR Article 19 + Appendix 42, and the recent-past-use check.',
+      citation: 'Ofcom response letter to a request of 3 July 2017 (the letter has no date; its PDF was made on 11 September 2017)',
+      archivePath: 'archive/foi/ofcom-2017-07-03--all-callsigns-with-status/raw-extract-amatuer-radio-callsigns.md',
+      quote:
+        'This algorithm ensures that the call sign is in the correct format. That means that it '
+        + 'matches the type of licence and enables us to comply with our obligations under '
+        + 'Article 19 and Appendix 42 of the Radio Regulations.',
       tier: 'ofcom-primary',
     },
-    asserts: 'Every issued callsign’s format matches the format rules stated for its licence class.',
-    check: 'PLANNED: fold each callsign’s parsed prefix/format against the stated per-class format rules; a mismatch is a candidate finding (issuance-time input, a legitimate arrangement not publicly stated, or an artefact).',
+    asserts: 'A callsign assigned by the algorithm has a format used for its type of licence. The letter does not say what the formats are.',
+    check: 'Each row of Ofcom’s published lists is read for the licence class its prefix points to, from this repository’s own table of prefixes, and for the class its product names. The report lists the rows where the two differ. The lists also have callsigns from before the algorithm, and do not say how each was assigned, so a row there does not show that the algorithm failed.',
     findingVocabulary: new Map(),
-    status: 'planned',
+    status: 'checked-elsewhere',
+    checkedIn: 'class-product-mismatches.md',
   },
   {
     id: 'forbidden-suffix-exclusions',
-    title: 'The forbidden-suffix exclusions',
+    title: 'A callsign on the list of forbidden callsigns is not available',
     source: {
-      id: 'forbidden-suffix-disclosures',
-      citation: 'Ofcom Forbidden Call Signs disclosures (FOI 756622 annex and later)',
-      archivePath: 'archive/foi/wdtk-596532--allocated-reserved-forbidden/',
-      quote: 'A callsign whose suffix is on the Forbidden Call Signs list is excluded from issue.',
+      id: 'foi-756622-available-definition',
+      citation: RESERVED_DEFINITION_STATEMENT.citation,
+      archivePath: RESERVED_DEFINITION_STATEMENT.archivePath,
+      quote:
+        'If a callsign is not allocated, reserved or on the list of forbidden callsigns, and, if it '
+        + 'also complies with our call sign format rules (as published under \'Amateur Radio call '
+        + 'sign allocation\', on our website here: '
+        + 'https://www.ofcom.org.uk/manage-your-licence/radiocommunication-licences/amateur-radio/amateur-radio-info), '
+        + 'it is by default available to be assigned to a qualifying amateur radio station at the '
+        + 'corresponding level (Foundation, Intermediate or Full), for a new licence application.',
       tier: 'ofcom-primary',
     },
-    asserts: 'No issued callsign carries a forbidden suffix (modulo the dated-issue caveats already recorded).',
-    check: 'PLANNED: the forbidden-suffix history (reports/forbidden-suffix-history.md) already tests part of this; promote its findings into this registry as an invariant with the same flag-don’t-adjudicate vocabulary.',
+    asserts: 'A callsign is not newly assigned once its suffix is on the list of forbidden suffixes.',
+    check: 'Under “Component-parse flags”, the row `forbidden-suffix` counts the callsigns in each published list that end in a suffix on any forbidden list held, whenever they were assigned. The row `forbidden-suffix-issued-after-first-known-list` counts the ones with a start date in a later month than the earliest date held for that suffix. That date is the start of a licence version, which need not be when the callsign was assigned, so a row there does not show that the rule was broken.',
     findingVocabulary: new Map(),
-    status: 'planned',
+    status: 'checked-elsewhere',
+    checkedIn: 'data-quality.md',
   },
 ];
 
 export const POLICY_INVARIANTS: readonly PolicyInvariant[] = [
   TWO_YEAR_RESERVATION_INVARIANT,
-  ...PLANNED_INVARIANTS,
+  ...INVARIANTS_CHECKED_ELSEWHERE,
 ];
+
+function findingsLink(inv: PolicyInvariant): string {
+  return inv.checkedIn === undefined ? 'this report' : `[${inv.checkedIn}](${inv.checkedIn})`;
+}
 
 // --- The assembled report ----------------------------------------------------
 
@@ -461,7 +473,7 @@ function renderSourceCitation(s: SourceStatement): string[] {
 export function renderPolicyInvariantsReport(report: PolicyInvariantsReport): string {
   const f = report.twoYearReservation;
   const implemented = report.invariants.filter(i => i.status === 'implemented');
-  const planned = report.invariants.filter(i => i.status === 'planned');
+  const elsewhere = report.invariants.filter(i => i.status === 'checked-elsewhere');
 
   const lines: string[] = [
     '# Policy-as-tests: the regulator’s stated rules as executable invariants',
@@ -484,14 +496,13 @@ export function renderPolicyInvariantsReport(report: PolicyInvariantsReport): st
     '',
     '## Invariant registry',
     '',
-    `${num(implemented.length)} implemented, ${num(planned.length)} registered as framework slots (the further invariants the`,
-    'issue #863 inventory names — each cited, each promoted to implemented with',
-    'its own fold and vocabulary when built out).',
+    `${num(implemented.length)} checked in this report, and ${num(elsewhere.length)} in others. More of Ofcom’s stated rules are`,
+    'listed on issue #863; those are not checked against the data here.',
     '',
-    '| invariant | status | source | tier |',
+    '| invariant | findings | source | tier |',
     '|---|---|---|---|',
     ...report.invariants.map(i =>
-      `| ${mdCell(i.title)} | ${i.status} | ${mdCell(i.source.citation)} | ${i.source.tier === 'ofcom-primary' ? 'Ofcom primary' : 'community'} |`),
+      `| ${mdCell(i.title)} | ${findingsLink(i)} | ${mdCell(i.source.citation)} | ${i.source.tier === 'ofcom-primary' ? 'Ofcom primary' : 'community'} |`),
     '',
     `## Invariant: ${TWO_YEAR_RESERVATION_INVARIANT.title}`,
     '',
@@ -615,20 +626,17 @@ export function renderPolicyInvariantsReport(report: PolicyInvariantsReport): st
   }
 
   lines.push(
-    '## Planned invariants',
-    '',
-    'Registered framework slots for the further rules the issue #863 inventory',
-    'names. Each is cited; building one out promotes it to implemented with its',
-    'own fold, classifier and exemplars.',
+    '## Rules checked in other reports',
     '',
   );
-  for (const inv of planned) {
+  for (const inv of elsewhere) {
     lines.push(
       `### ${inv.title}`,
       '',
+      ...renderSourceCitation(inv.source),
       `- **Asserts**: ${inv.asserts}`,
       `- **Check**: ${inv.check}`,
-      `- **Source**: ${mdCell(inv.source.citation)} (${inv.source.tier === 'ofcom-primary' ? 'Ofcom primary' : 'community'}).`,
+      `- **Findings**: ${findingsLink(inv)}`,
       '',
     );
   }
