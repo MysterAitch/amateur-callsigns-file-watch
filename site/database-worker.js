@@ -1,6 +1,6 @@
 // @ts-check
 // The worker that reads the claim ledger's database: the vendored
-// sql.js-httpvfs worker, with a time limit on each read.
+// sql.js-httpvfs worker, with a time limit on each read and a check of each answer.
 //
 // That library reads with blocking requests and no time limit, so one read that
 // is never answered stopped the page for good. After a deploy that happened now
@@ -40,6 +40,28 @@
   /** @type {Map<string, number>} */
   const answeredWith = new Map();
 
+  /**
+   * What is wrong with an answer that claims success, or undefined if it holds
+   * the bytes asked for. The library takes the bytes of any success as those, so
+   * a short answer or another part of the file would reach the reader as
+   * "database disk image is malformed", or as a wrong result.
+   * @param {XMLHttpRequest} request
+   * @param {string | undefined} range
+   */
+  function wrongBytes(request, range) {
+    const [, from, to] = /^bytes=(\d+)-(\d+)$/.exec(range ?? '') ?? [];
+    if (from === undefined || to === undefined || request.status < 200 || request.status > 299) return undefined;
+    /** @type {unknown} */
+    const response = request.response;
+    const size = response instanceof ArrayBuffer ? response.byteLength : 0;
+    const given = request.getResponseHeader('Content-Range');
+    // The host also keeps a compressed copy of a chunk file, and gives ranges of
+    // that copy to a request that allows one.
+    const encoding = request.getResponseHeader('Content-Encoding');
+    if (request.status === 206 && encoding === null && size === Number(to) - Number(from) + 1 && given?.startsWith(`bytes ${from}-${to}/`)) return undefined;
+    return `Wrong bytes (status ${request.status}, ${size} bytes, ${given ?? 'no range'}${encoding === null ? '' : `, ${encoding}`}) for`;
+  }
+
   self.XMLHttpRequest = class extends self.XMLHttpRequest {
     /** @type {{ method: string, url: string, headers: [string, string][] } | undefined} */
     #blocking;
@@ -70,6 +92,8 @@
         return;
       }
       const { method, url, headers } = this.#blocking;
+      const range = headers.find(([name]) => name === 'Range')?.[1];
+      const what = `${method} ${url} (${range ?? 'no range'})`;
       const first = answeredWith.get(url) ?? 0;
       for (const [index, limit] of LIMITS_MS.entries()) {
         const attempt = index + 1;
@@ -79,21 +103,25 @@
           for (const [name, value] of headers) super.setRequestHeader(name, value);
         }
         this.timeout = limit;
+        /** @type {string | undefined} */
         let fault = 'No answer to';
         try {
           super.send(body);
           // A 5xx is the host saying that it could not get the file this time.
-          if (this.status < 500) {
-            answeredWith.set(url, encodedDots);
-            return;
-          }
-          if (attempt === LIMITS_MS.length) return;
-          fault = `Status ${this.status} for`;
+          fault = this.status < 500 ? wrongBytes(this, range) : `Status ${this.status} for`;
         } catch (err) {
           if (attempt === LIMITS_MS.length) throw err;
         }
-        const range = headers.find(([name]) => name === 'Range')?.[1] ?? 'no range';
-        console.warn(`${fault} ${method} ${url} (${range}). Asking again, attempt ${attempt + 1} of ${LIMITS_MS.length}.`);
+        if (fault === undefined) {
+          answeredWith.set(url, encodedDots);
+          return;
+        }
+        if (attempt === LIMITS_MS.length) {
+          // The library refuses an error status itself. It cannot see wrong bytes.
+          if (this.status < 500) throw new Error(`${fault} ${what}`);
+          return;
+        }
+        console.warn(`${fault} ${what}. Asking again, attempt ${attempt + 1} of ${LIMITS_MS.length}.`);
       }
     }
   };

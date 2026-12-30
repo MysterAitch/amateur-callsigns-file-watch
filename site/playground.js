@@ -7,7 +7,7 @@
 //
 // It reuses two established patterns, deliberately:
 //   - the DB-open path from ledger-query.js (openLedgerQuery opens the same
-//     `claim-ledger.sqlite.png` costume over sql.js-httpvfs range requests, so
+//     `.sqlite.png` chunk files over sql.js-httpvfs range requests, so
 //     only the pages each query needs are fetched, never the whole database); and
 //   - the read-only SELECT/WITH guard the Explore console (explore.js) applies,
 //     reproduced here in prepareSql so a non-query statement is rejected with an

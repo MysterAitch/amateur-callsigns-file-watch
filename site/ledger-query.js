@@ -92,13 +92,6 @@ import { placeholderOf } from './browser-query.js';
 // probes `s.link` / `s.raw` / `s.code` directly (see segmentsText).
 /** @typedef {string | { link?: { text: string, href: string }, raw?: string, code?: string }} Segment */
 
-// The shipped database's costume name. The `.png` extension is the same
-// deliberate lie app.js tells the CDN: GitHub Pages gzip-transcodes text-like
-// content types (corrupting httpvfs range reads) but never re-compresses image
-// types, so the plain-SQLite file wears a .png name. See site/app.js and
-// src/v2/build-ledger-db.ts for the full rationale.
-const LEDGER_DB_FILE = 'claim-ledger.sqlite.png';
-
 // The cleaning rule the ledger's cleaned-callsign edge applies, mirrored here so
 // a typed callsign is matched against the `cleaned` index in the exact form the
 // builder stored: upper-case, then drop every character except A-Z, 0-9 and /.
@@ -981,7 +974,8 @@ export function fidelityOf(claims, resolved) {
 // the database URL is absolute. Each deploy's ?cb=<sha> keeps the BROWSER from
 // mixing its own cached ranges of two builds. It does not do that at the CDN:
 // GitHub Pages' edge leaves the query out of its cache key (versions never used
-// before were answered as hits on 28 and 29 December 2026, issue #1233). The
+// before were answered as hits on 28 and 29 December 2026, issue #1233): there,
+// the chunk files' own names do it, see ledgerChunks. The
 // version is read from the same uncached data/version.txt the lookup uses.
 async function ledgerVersion() {
   try {
@@ -992,13 +986,25 @@ async function ledgerVersion() {
 }
 
 // The deploy splits the database into fixed-size chunk files and writes this
-// manifest beside them: the total byte length, the chunk-file size, and the
-// numeric-suffix width. The length is given so that nothing depends on a HEAD of
+// manifest beside them: the chunk files' name, the total byte length, the
+// chunk-file size, and the numeric-suffix width.
+//
+// The name holds a digest of the database, so each build's files have paths of
+// their own. On 30 December 2026, minutes after a deploy that changed the
+// database, two of three lookups ended in "database disk image is malformed".
+// Files of two builds read together would do that; it was not caught happening.
+//
+// The `.png` in the name does not keep GitHub Pages from compressing these files,
+// as it does for a database served whole (app.js): they end in `.png.000`, so they
+// are not served as images. A browser asks for a range uncompressed, and
+// database-worker.js refuses an answer that is not.
+//
+// The length is given so that nothing depends on a HEAD of
 // the whole object, which on GitHub Pages negotiates a compressed
 // `Vary: Accept-Encoding` variant that was a persistent ~30s CDN MISS (issue
 // #475). The library still sends one HEAD, to the first chunk file, on each open.
 /** @typedef {{ databaseLengthBytes: number, serverChunkSize: number, suffixLength: number }} ChunkManifest */
-/** @returns {Promise<ChunkManifest>} */
+/** @returns {Promise<ChunkManifest & { fileName: string }>} */
 async function ledgerChunks() {
   const res = await fetch(new URL('./data/claim-ledger.chunks.json', document.baseURI), { cache: 'no-store' });
   if (!res.ok) throw new Error('claim-ledger chunk manifest is missing');
@@ -1007,7 +1013,10 @@ async function ledgerChunks() {
   // assertion straight off `any`.
   /** @type {unknown} */
   const raw = await res.json();
-  return /** @type {ChunkManifest} */ (raw);
+  const manifest = /** @type {ChunkManifest & { fileName?: unknown }} */ (raw);
+  const { fileName } = manifest;
+  if (typeof fileName !== 'string') throw new Error('claim-ledger chunk manifest names no file');
+  return { ...manifest, fileName };
 }
 
 // Self-check (issue #475): a range read of the final byte the manifest's length
@@ -1077,7 +1086,7 @@ export async function openLedgerQuery() {
   const workerUrl = new URL('./database-worker.js', import.meta.url);
   const wasmUrl = new URL('./vendor/sql-wasm.wasm', import.meta.url);
   const [version, chunks] = await Promise.all([ledgerVersion(), ledgerChunks()]);
-  const urlPrefix = new URL(`./data/${LEDGER_DB_FILE}.`, document.baseURI).toString();
+  const urlPrefix = new URL(`./data/${chunks.fileName}.`, document.baseURI).toString();
   // Not awaited: the open starts alongside, and joins whichever fetch it needs.
   void primeLedgerChunks(chunks, urlPrefix, version);
   const worker = await createDbWorker(

@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { ledgerWarmupTargets, type LedgerChunkManifest } from './ledger-warmup.ts';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { ledgerWarmupTargets, primeLedgerCdn, type LedgerChunkManifest } from './ledger-warmup.ts';
 
 // The warm-up (issue #537) primes the CDN edge for a cold ledger open's first
 // reads before the post-deploy settle assertion, so the assertion measures a
@@ -60,5 +60,36 @@ describe('ledgerWarmupTargets (issue #537 CDN warm-up)', { tags: ['unit'] }, () 
     expect(ledgerWarmupTargets({ databaseLengthBytes: 100, serverChunkSize: 0, suffixLength: 3 }, 'p.', 'v', options)).toEqual([]);
     expect(ledgerWarmupTargets(largeManifest, 'p.', 'v', { maxChunks: 0, requestChunkSize: 4096 })).toEqual([]);
     expect(ledgerWarmupTargets({ databaseLengthBytes: Number.NaN, serverChunkSize: 40, suffixLength: 3 }, 'p.', 'v', options)).toEqual([]);
+  });
+});
+
+describe('warming the ledger after a deploy', { tags: ['unit'] }, () => {
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  async function requestsFor(manifest: object): Promise<{ asked: string[]; logged: string }> {
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', vi.fn((url: string) => {
+      asked.push(url);
+      if (url.endsWith('chunks.json')) return Promise.resolve(Response.json(manifest));
+      return Promise.resolve(new Response('sha7'));
+    }));
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    await primeLedgerCdn('https://host/v0/');
+    return { asked: asked.filter(url => url.includes('.sqlite.')), logged: log.mock.calls.flat().join('\n') };
+  }
+  const lengths = { databaseLengthBytes: 100, serverChunkSize: 60, suffixLength: 3 };
+
+  it('Warmup_WhenTheManifestNamesTheFiles_ThoseFilesAreRead', async () => {
+    const { asked } = await requestsFor({ ...lengths, fileName: 'claim-ledger-abc123.sqlite.png' });
+    expect(asked).toEqual([
+      'https://host/v0/data/claim-ledger-abc123.sqlite.png.000?cb=sha7',
+      'https://host/v0/data/claim-ledger-abc123.sqlite.png.001?cb=sha7',
+    ]);
+  });
+
+  it('Warmup_WhenTheManifestNamesNoFile_ReadsNoneAndSaysSo', async () => {
+    const { asked, logged } = await requestsFor(lengths);
+    expect(asked).toEqual([]);
+    expect(logged).toContain('chunk manifest missing or malformed');
   });
 });
