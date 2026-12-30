@@ -970,6 +970,9 @@ describe('Dataset pages build', () => {
     expect(m7).toContain('../index.html?series=M7&status=Allocated');
     // The opening month rests on one held list, which the page links to.
     expect(m7).toContain('<a href="../datasets/foi/ofcom-2020-10-23--reserved-callsigns/index.html">the callsigns reserved on 23 October 2020</a>');
+    // The notices its note calls corroboration are ones a reader can open.
+    expect(m7).toContain('href="https://rsgb.org/main/blog/news/rsgb-notices/2018/10/15/m7-foundation-licences/"');
+    expect(m7).toContain('href="https://www.essexham.co.uk/new-m7-foundation-callsigns.html"');
     // Observed-but-unreferenced series are flagged, not passed off as
     // established (M2 exists in the register, not in reference data).
     const m2 = fs.readFileSync(path.join(outputDir, 'series', 'M2.html'), 'utf8');

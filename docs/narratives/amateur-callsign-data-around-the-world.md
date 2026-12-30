@@ -183,9 +183,10 @@ individuals' identifiers always sits inside; BNetzA is simply the one
 regulator surveyed that states its position in so many words rather than
 leaving it implicit.
 
-**DARC**, the German national society, does not maintain an independent
-callsign database; its own enquiry guidance points straight back to the
-BNetzA search tool. UK relevance follows the same asymmetric pattern set out
+**DARC**, the German national society, sends its readers to the regulator's
+list: [a news item of 12 August 2016](https://www.darc.de/nachrichten/meldungen/archiv-details/news/bundesnetzagentur-aktualisiert-rufzeichenliste/)
+announces a new edition and links to BNetzA's PDF. We have not found a
+national callsign list of DARC's own. UK relevance follows the same asymmetric pattern set out
 in the FCC section above: Germany is a CEPT T/R 61-01/61-02 signatory, so a
 UK visitor operates licence-exempt with no BNetzA register trace, while the
 UK's own Temporary Reciprocal licence tier (see above) remains the more

@@ -79,6 +79,7 @@ import {
   prefixSeriesSlug,
   datasetLabel,
   exploreDeepLink,
+  externalLink,
   glossaryTerm,
   applyEpistemicsPills,
   tableCaption,
@@ -1875,9 +1876,10 @@ function buildSeriesPages(outputDir: string, baseUrl: string): { urls: string[];
         `<tr><th scope="row">issuing status</th><td>${escapeHtml(ref.issuing_status)}</td></tr>`,
         `<tr><th scope="row">${glossaryTerm('rsl', 1, { label: 'RSL' })} required</th><td>${escapeHtml(ref.rsl_required)}</td></tr>`,
         ...(ref.notes ? [`<tr><th scope="row">notes</th><td>${escapeHtml(ref.notes)}</td></tr>`] : []),
-        // The table's own notes are plain text, so the list behind the M7 date
-        // is linked from here.
-        ...(series === 'M7' ? ['<tr><th scope="row">source of the opening month</th><td><a href="../datasets/foi/ofcom-2020-10-23--reserved-callsigns/index.html">the callsigns reserved on 23 October 2020</a></td></tr>'] : []),
+        // The table's own notes are plain text, so the sources for the M7 date
+        // are linked from here.
+        ...(series === 'M7' ? ['<tr><th scope="row">sources for the opening month</th><td><a href="../datasets/foi/ofcom-2020-10-23--reserved-callsigns/index.html">the callsigns reserved on 23 October 2020</a>; notices of 15 October 2018 from '
+          + `${externalLink('https://rsgb.org/main/blog/news/rsgb-notices/2018/10/15/m7-foundation-licences/', 'the RSGB')} and ${externalLink('https://www.essexham.co.uk/new-m7-foundation-callsigns.html', 'Essex Ham')}</td></tr>`] : []),
         '</tbody>',
         '</table>',
       );
