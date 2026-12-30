@@ -943,6 +943,8 @@ details.fold .b p:last-child{margin-bottom:0}
 /* What to do about what the box says: set apart from its wording, and plainly
    the thing to tap. */
 .callout .callout-action{margin:.7rem 0 0;font-weight:600}
+.callout .callout-lead{margin:.7rem 0 0}
+.callout .callout-lead+.callout-action{margin-top:.3rem}
 /* An aside: worth knowing, not the answer. Quieter than the box above it and
    labelled, so it is not read as part of what the page found. */
 .good-to-know{margin:1rem 0 0;padding-left:.8rem;border-left:2px solid var(--line);color:var(--ink-2);font-size:14px;overflow-wrap:anywhere}

@@ -945,6 +945,15 @@ export const V1_COPY = {
       unrecognisedShape: '{lookedUp} is not shaped like a callsign this page recognises: a callsign combines letters with at least one digit, as in M7TEE.',
       operatingSuffix: '{lookedUp} ends in what looks like an operating suffix (/{suffix}). ',
       operatingSuffixTry: 'Look up {base} instead',
+      // More than one callsign entered together, each then offered.
+      oneAtATime: 'This page looks up one callsign at a time.',
+      firstOfSeveral: 'The first {shown} of the {count} entered are below.',
+      // A callsign the record does hold that differs from what was entered
+      // only in letters and numbers that look alike.
+      lookalike: '{callsign} has {swaps}, and we hold a record of it.',
+      lookalikeSwap: 'the {to} where the {from} was entered',
+      characters: { 0: 'number 0', 1: 'number 1', I: 'letter I', O: 'letter O' },
+      startOfSeries: '{lookedUp} is the start of a callsign, not a whole one.',
       // In place of the hint above when the suffix is one the data's table of
       // suffixes used for a time names: what a named body records of it, once
       // for each occasion, then the same closing sentence as for a letter

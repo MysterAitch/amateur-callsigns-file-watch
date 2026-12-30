@@ -34,7 +34,7 @@ const DATA: Record<string, unknown> = {
     counts: { datasets: 2, callsigns: 1, shards: 2, unkeyableRows: 1 },
     legend: { statuses: { O: 'Allocated' }, markers: {} },
     vocab: { product: [], type: [], impliedClass: [] },
-    shards: ['M7T', 'G3U', 'GR3'],
+    shards: ['M7T', 'G3U', 'GR3', 'G0O'],
     regionalLetters: { W: { region: 'Wales', scope: 'all' }, C: { region: 'Wales', scope: 'full-club-only' } },
     temporaryLetters: { R: [{ occasion: 'the Coronation', period: 'May and June 2023', notice: 'required', recordedBy: 'The RSGB' }] },
     temporarySuffixes: { '23C': [{ reason: 'for the Coronation', period: 'May and June 2023', notice: 'not-required', recordedBy: 'The RSGB' }] },
@@ -45,6 +45,8 @@ const DATA: Record<string, unknown> = {
     datasets: [ds(0, '2016-09-20', 139758), ds(1, '2026-09-22', 163341, 1)],
   },
   'callsign/data/M7T.json': { callsigns: { M7TEE: { h: '.O', l: { d: 1, s: ['O'] }, a: { pre: 'M7', sfx: 'TEE', ph: 'M#7TEE' } } } },
+  // Its number is a 0, and the first letter after it an O.
+  'callsign/data/G0O.json': { callsigns: { G0OO: { h: 'O.', l: { d: 0, s: ['O'] }, a: { pre: 'G0', sfx: 'OO', ph: 'G#0OO' } } } },
   'callsign/data/G3U.json': {
     callsigns: {
       G3UO: { h: 'O.', l: { d: 0, s: ['O'] }, a: { pre: 'G3', sfx: 'UO', ph: 'G#3UO' } },
@@ -1033,6 +1035,132 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
       expect(aside, typed).toHaveLength(said.length);
       said.forEach((expected, i) => { expect(aside[i], typed).toContain(expected); });
       expect(onward(), typed).toEqual(ways.map((way) => `Look up ${way} instead -> callsign.html?c=${encodeURIComponent(way)}`));
+    }
+  });
+
+  // The box under a miss, without the sentences every miss has.
+  const callout = (): string => (document.querySelector('[data-section="fast-answer"] .callout')?.textContent ?? '').replace(/^.*and not the register itself\./s, '');
+  const offered = (...callsigns: string[]): string[] => callsigns.map((c) => `Look up ${c} instead -> callsign.html?c=${encodeURIComponent(c)}`);
+
+  it('CallsignPage_ForMoreThanOneCallsignEnteredTogether_SaysItTakesOneAndOffersEach', async () => {
+    const cases: [string, string[]][] = [
+      ['M7TEE G0A', ['M7TEE', 'G0A']],
+      ['M7TEE, G0A', ['M7TEE', 'G0A']],
+      ['m7tee and gw3zz', ['M7TEE', 'GW3ZZ']],
+      ['M7TEE\nGB3ZZ;G3ZZ', ['M7TEE', 'GB3ZZ', 'G3ZZ']],
+      // The suffix is not part of the callsign; and one entered twice is one.
+      ['M7TEE/P G0A/P M7TEE', ['M7TEE', 'G0A']],
+    ];
+    for (const [typed, callsigns] of cases) {
+      await openPage(`?c=${encodeURIComponent(typed)}`);
+      expect(onward(), typed).toEqual(offered(...callsigns));
+      expect(callout(), typed).toMatch(/^This page looks up one callsign at a time\.Look up M7TEE instead/);
+    }
+  });
+
+  it('CallsignPage_ForOneCallsignEnteredAmongWords_OffersItAndSaysNothingOfSeveral', async () => {
+    for (const typed of ['call sign M7TEE', 'M7TEE please', 'M7TEE M7TEE']) {
+      await openPage(`?c=${encodeURIComponent(typed)}`);
+      expect(onward(), typed).toEqual(offered('M7TEE'));
+      expect(callout(), typed).toBe('Look up M7TEE instead');
+    }
+  });
+
+  it('CallsignPage_ForALongListOfCallsigns_OffersTheFirstFewAndSaysHowManyThereWere', async () => {
+    const all = 'ABCDEFGHIJKLMNOPQRST'.split('').map((letter) => `G3Z${letter}`);
+    await openPage(`?c=${encodeURIComponent(all.join(' '))}`);
+    expect(onward()).toEqual(offered(...all.slice(0, 8)));
+    expect(callout()).toMatch(/^This page looks up one callsign at a time\. The first 8 of the 20 entered are below\./);
+  });
+
+  it('CallsignPage_ForSpacesInsideOneCallsign_AnswersItAndOffersNothingElse', async () => {
+    await openPage(`?c=${encodeURIComponent('M7 TEE')}`);
+    expect(answerText()).not.toContain('No record');
+    expect(onward()).toEqual([]);
+    // Nor is a piece of one that is not held offered as if it were whole.
+    for (const typed of ['G3 ZZ', 'G 3 Z Z', 'GB3 ZZ', 'John Smith']) {
+      await openPage(`?c=${encodeURIComponent(typed)}`);
+      expect(answerText(), typed).toContain('No record');
+      expect(onward(), typed).toEqual([]);
+    }
+  });
+
+  it('CallsignPage_ForALetterEnteredInPlaceOfTheNumberLikeIt_OffersTheOneWeHoldAndSaysWhatDiffers', async () => {
+    const WHY = (...swaps: string[]) => ` has ${swaps.join(' and ')}, and we hold a record of it.`;
+    const ZERO = 'the number 0 where the letter O was entered';
+    const LETTER_O = 'the letter O where the number 0 was entered';
+    const cases: [string, string, string][] = [
+      // Listed in the contest table only.
+      ['GOA', 'G0A', WHY(ZERO)],
+      ['GWOA', 'GW0A', WHY(ZERO)],
+      // Listed in an Ofcom file, the second without the regional letter.
+      ['G3U0', 'G3UO', WHY(LETTER_O)],
+      ['GW3U0', 'GW3UO', WHY(LETTER_O)],
+      // Both ways at once.
+      ['GOO0', 'G0OO', WHY(ZERO, LETTER_O)],
+    ];
+    for (const [typed, held, why] of cases) {
+      await openPage(`?c=${typed}`);
+      expect(onward(), typed).toEqual(offered(held));
+      expect(callout(), typed).toBe(`${held}${why}Look up ${held} instead`);
+    }
+  });
+
+  it('CallsignPage_ForALetterLikeANumberWhereNoSuchCallsignIsHeld_OffersNothing', async () => {
+    // A word can be read as a callsign with the letter O for a number.
+    for (const typed of ['MOABC', 'G3Z0', 'GOLD', 'MOON', '2EOAAA', 'GBOZZ']) {
+      await openPage(`?c=${typed}`);
+      expect(answerText(), typed).toContain('No record');
+      expect(onward(), typed).toEqual([]);
+    }
+  });
+
+  it('CallsignPage_WhenTheFileForASimilarCallsignCannotBeRead_StillAnswersAndOffersNothing', async () => {
+    const manifest = DATA['callsign/data/datasets.json'] as { shards: string[] };
+    const kept = manifest.shards;
+    manifest.shards = [...kept, 'G1U'];
+    DATA['callsign/data/G1U.json'] = { callsigns: { G1UX: { h: 'O.', l: { d: 0, s: ['O'] }, a: { pre: 'G1', sfx: 'UX', ph: 'G#1UX' } } } };
+    try {
+      await openPage('?c=GIUX');
+      expect(onward()).toEqual(offered('G1UX'));
+      expect(callout()).toContain('the number 1 where the letter I was entered');
+      failing = ['/G1U.json'];
+      await openPage('?c=GIUX');
+      expect(page().alert).toBeNull();
+      expect(answerText()).toContain('No record for GIUX');
+      expect(onward()).toEqual([]);
+    } finally {
+      manifest.shards = kept;
+      delete DATA['callsign/data/G1U.json'];
+    }
+  });
+
+  it('CallsignPage_ForAMissWithNoLetterLikeANumber_AsksForNoFurtherFile', async () => {
+    // The files of callsigns, each of which is named for how they start.
+    const asked = (): string[] => requested.filter((r) => /\/data\/(?:[A-Z0-9]{2,3}|irregular)\.json$/.test(r)).map((r) => r.replace(/^.*\//, ''));
+    await openPage('?c=G3ZZ');
+    expect(asked()).toEqual(['irregular.json']);
+    // Nor is a file already read asked for again, for the callsign it might
+    // have been.
+    requested.length = 0;
+    await openPage('?c=G3U0');
+    expect(asked()).toEqual(['G3U.json']);
+  });
+
+  it('CallsignPage_ForTheStartOfASeriesAlone_SaysSoAndLinksToTheSeries', async () => {
+    for (const [typed, named, anchor] of [['M7', 'M7', 'M7'], ['G3', 'G3', 'G3'], ['GW3', 'G3', 'G3'], ['2W0', '2#0', '20'], ['20', '2#0', '20']]) {
+      await openPage(`?c=${typed}`);
+      expect(callout(), typed).toBe(`${typed} is the start of a callsign, not a whole one.The ${named} series, and how many callsigns are in it`);
+      expect(document.querySelector('.callout-action > a')?.getAttribute('href'), typed).toBe(`callsign-series.html#series-${anchor}`);
+    }
+  });
+
+  it('CallsignPage_ForAStartThatOurTableOfSeriesDoesNotList_LinksToNoSeries', async () => {
+    // G9 is no series in the table, Z no regional letter, and GB no series.
+    for (const typed of ['G9', 'GZ3', 'GB3', 'M', 'W1', 'M7TEEE']) {
+      await openPage(`?c=${typed}`);
+      expect(answerText(), typed).toContain('No record');
+      expect(callout(), typed).toBe('');
     }
   });
 

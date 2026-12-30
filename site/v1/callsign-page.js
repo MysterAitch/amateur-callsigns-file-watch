@@ -23,7 +23,7 @@
 import { mountInto, SHARED_MODULE_BASE } from './shell.js';
 import { fill, renderBreadcrumb } from './page-parts.js';
 import { V1_COPY } from './copy.js';
-import { buildCallsignModel, renderCallsignSections, typedPiecesOf, visitorHomeCallsign, describeLookupInput, callsignPageTitle, boundedQuery, lookupShape, lookupLabel, syncScrollerFocus, holdStateInView } from './callsign-sections.js';
+import { buildCallsignModel, renderCallsignSections, typedPiecesOf, lookalikesOf, contestListingFor, visitorHomeCallsign, describeLookupInput, callsignPageTitle, boundedQuery, lookupShape, lookupLabel, syncScrollerFocus, holdStateInView } from './callsign-sections.js';
 import { wireTermPopovers } from './glossary.js';
 
 // The prefix-sharded static data, deployed at the root beside this page.
@@ -223,7 +223,6 @@ export async function initCallsignPageV1(loadShared = loadSharedModules) {
       return;
     }
     const shardNames = new Set(manifest.shards);
-    const shardName = shardNameFor(cleaned, shardNames);
     const eventMeta = /** @type {import('../callsign-events.js').EventsMeta | null} */ (await eventMetaPending);
     /** @type {(callsign: string) => Promise<import('../callsign-events.js').EventRecord | null | undefined>} */
     const eventRecordOf = async (callsign) => {
@@ -238,24 +237,41 @@ export async function initCallsignPageV1(loadShared = loadSharedModules) {
     // Asked for before it is known whether the callsign is held: nearly every
     // lookup that is held needs it, and waiting to be sure costs those a turn.
     const eventRecordPending = eventRecordOf(cleaned);
-    const shard = /** @type {{ callsigns: Record<string, import('../callsign.js').CallsignRecord> }} */ ((await fetchDataJson(`${shardName}.json`)).json);
-
-    /** @type {string | null} */
-    let key = Object.hasOwn(shard.callsigns, cleaned) ? cleaned : null;
-    /** @type {import('../callsign.js').CallsignRecord | null} */
-    let record = key !== null ? shard.callsigns[key] : null;
-    // True when the typed form resolved only via its regional-rendering core —
-    // the fast-answer note names it so the reader knows which record answered.
-    let viaRendering = false;
-    if (record === null) {
-      const core = canonicalCallsign(cleaned);
-      if (core !== null && core !== cleaned) {
-        const coreShardName = shardNameFor(core, shardNames);
-        const coreShard = /** @type {{ callsigns: Record<string, import('../callsign.js').CallsignRecord> }} */ ((await fetchDataJson(`${coreShardName}.json`)).json);
-        if (Object.hasOwn(coreShard.callsigns, core)) { key = core; record = coreShard.callsigns[core]; viaRendering = true; }
+    /** @type {Map<string, Promise<Record<string, import('../callsign.js').CallsignRecord>>>} */
+    const shardsAsked = new Map();
+    /** @param {string} name */
+    const callsignsIn = (name) => {
+      const asked = shardsAsked.get(name) ?? fetchDataJson(`${name}.json`).then(({ json }) => /** @type {{ callsigns: Record<string, import('../callsign.js').CallsignRecord> }} */ (json).callsigns);
+      shardsAsked.set(name, asked);
+      return asked;
+    };
+    // viaRendering is true when the form resolved only via its regional-rendering
+    // core — the fast-answer note names it so the reader knows which record answered.
+    /** @type {(callsign: string) => Promise<{ key: string | null, record: import('../callsign.js').CallsignRecord | null, viaRendering: boolean }>} */
+    const recordOf = async (callsign) => {
+      const own = await callsignsIn(shardNameFor(callsign, shardNames));
+      if (Object.hasOwn(own, callsign)) return { key: callsign, record: own[callsign], viaRendering: false };
+      const core = canonicalCallsign(callsign);
+      if (core !== null && core !== callsign) {
+        const others = await callsignsIn(shardNameFor(core, shardNames));
+        if (Object.hasOwn(others, core)) return { key: core, record: others[core], viaRendering: true };
       }
-    }
-    const res = { key, record, cleaned, typed, viaRendering, input };
+      return { key: null, record: null, viaRendering: false };
+    };
+    const { key, record, viaRendering } = await recordOf(cleaned);
+
+    // On a miss, the callsigns the entry could be with a letter O for the number
+    // 0, and the like: only those that are held, since any word can look like
+    // one. Not being able to tell costs the offer, never the answer.
+    const lookalikes = record !== null ? [] : (await Promise.all(lookalikesOf(cleaned, callsignParts).map(async (like) => {
+      if (contestListingFor(callsignParts(like.callsign), manifest) !== null) return [like];
+      try {
+        return (await recordOf(like.callsign)).record === null ? [] : [like];
+      } catch {
+        return [];
+      }
+    }))).flat();
+    const res = { key, record, cleaned, typed, viaRendering, input, lookalikes };
 
     // The event dates, of the callsign that answered. Undefined where a file
     // they need could not be read: the page is then drawn as if it had none.
