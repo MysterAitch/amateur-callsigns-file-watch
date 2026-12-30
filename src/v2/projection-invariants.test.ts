@@ -5,6 +5,7 @@ import * as path from 'path';
 import { DatabaseSync } from 'node:sqlite';
 import { buildProjectionDbs } from './build-projection-db.ts';
 import { listArchiveKeys } from '../shared/archive.ts';
+import { cleanedCallsign } from '../sources/ofcom-amateur/components.ts';
 import { placeholderOf, buildPredicate, matchingCountSql, setDiffSql, COLUMNS } from '../../site/browser-query.js';
 import { assertNonEmpty } from '../testing/non-vacuity.ts';
 
@@ -164,19 +165,19 @@ describe('Ledger projection invariants - lookup database', { tags: ['data-validi
   it('Lookup_SuffixAvailabilityMatrix_ReturnsRowsAllBearingTheQueriedSuffix', () => {
     // The suffix matrix's register-state query (site/app.js suffixMatrix), for
     // the commonest real suffix and a withheld one.
-    const suffixes = [
-      String(all(lookup, "SELECT suffix FROM components WHERE parse_status = 'parsed' AND suffix != '' GROUP BY suffix ORDER BY COUNT(*) DESC LIMIT 1")[0].suffix),
-      String(all(lookup, 'SELECT suffix FROM ref_forbidden_suffixes ORDER BY suffix LIMIT 1')[0].suffix),
-    ];
-    for (const suffix of suffixes) {
+    const commonest = String(all(lookup, "SELECT suffix FROM components WHERE parse_status = 'parsed' AND suffix != '' GROUP BY suffix ORDER BY COUNT(*) DESC LIMIT 1")[0].suffix);
+    const withheld = String(all(lookup, 'SELECT suffix FROM ref_forbidden_suffixes ORDER BY suffix LIMIT 1')[0].suffix);
+    for (const suffix of [commonest, withheld]) {
       const sql = `SELECT c.prefix_series, c.placeholder_form, c.flags, n.callsign, n.status, n.product,
               COALESCE(NULLIF(n.last_modified_date, ''), n.licence_version_last_modified_date) AS modified
        FROM components c JOIN normalised n ON n.callsign = c.callsign
        WHERE c.suffix = ? AND c.parse_status = 'parsed' ORDER BY n.callsign`;
-      // The commonest suffix necessarily returns rows; a withheld suffix may not
-      // currently be allocated, so only assert the shape holds where rows exist.
-      for (const row of all(lookup, sql, [suffix])) {
-        expect(row.callsign, suffix).not.toBeNull();
+      const rows = all(lookup, sql, [suffix]);
+      // Nobody need hold a callsign with a withheld suffix, so that one may
+      // return no rows.
+      if (suffix === commonest) assertNonEmpty(rows, `rows for the commonest suffix, ${suffix}`);
+      for (const row of rows) {
+        expect(cleanedCallsign(String(row.callsign)).endsWith(suffix), `${String(row.callsign)} under ${suffix}`).toBe(true);
       }
     }
   });
