@@ -1178,6 +1178,7 @@ export function buildCallsignModel(deps) {
  * @typedef {object} FileRun
  * @property {string} marker  the history character the files share: a status letter, or '.', '?', '-', '!'
  * @property {number} count
+ * @property {number} inferred  how many of them give a date in the callsign's place
  * @property {string | null} from  the first file's date
  * @property {string | null} to    the last file's date
  * @property {{ title: string, rows: number, ref?: import('./file-ref.js').FileRef | null } | null} lone the file's name and row count, for one file alone that does not list the callsign: a reader can then judge whether it was ever going to
@@ -1229,10 +1230,11 @@ export function fileListing(h, manifest, inferred = new Map()) {
     const run = runs[runs.length - 1];
     if (run !== undefined && run.marker === marker) {
       run.count += 1;
+      if (inferred.has(i)) run.inferred += 1;
       run.to = dataset.vintage;
       run.lone = null;
     } else {
-      runs.push({ marker, count: 1, from: dataset.vintage, to: dataset.vintage, lone: marker === '.' ? { title: dataset.title, rows: dataset.rows, ref: fileRefOf(dataset) } : null });
+      runs.push({ marker, count: 1, inferred: inferred.has(i) ? 1 : 0, from: dataset.vintage, to: dataset.vintage, lone: marker === '.' ? { title: dataset.title, rows: dataset.rows, ref: fileRefOf(dataset) } : null });
     }
   }
   const others = datasets.filter((_, i) => h[i] === '.').map((dataset) => ({ vintage: dataset.vintage, title: dataset.title, rows: dataset.rows, ref: fileRefOf(dataset) }));
@@ -2969,6 +2971,10 @@ function mountFileListing(host, model) {
     const said = el('td', { class: 'says', role: 'cell' });
     if (run.lone !== null) said.append(...fillTemplateNodes(c.notListedIn, { title: fileRefNode(run.lone.title, run.lone.ref), rows: inFigures(run.lone.rows) }));
     else said.append(says(run.marker));
+    if (run.inferred > 0) {
+      const which = run.inferred < run.count ? c.inferredSome : run.count === 1 ? c.inferredOnly : c.inferredAll;
+      said.append(' ', el('span', { class: 'inferred' }, fillTemplate(which, { count: inFigures(run.inferred) })));
+    }
     tr.appendChild(said);
     body.appendChild(tr);
   }

@@ -908,6 +908,19 @@ describe('A callsign the files write in another way', { tags: ['ui'] }, () => {
     expect(marked).toEqual([true, false]);
   });
 
+  it('CallsignPage_WhereSomeFilesGiveTheCallsignAsADate_CountsThemInTheTableOfFiles', () => {
+    const lists = (count: number) => manifestOf(Array.from({ length: count }, (_, i) => dataset(i, `202${i}-10-01`, ['register-snapshot'])));
+    const says = (h: string, inferred: number[]) => {
+      const record: CallsignRecord = { ...CURRENT_RECORD(), h, l: { d: h.lastIndexOf('O'), s: ['O'] }, ...(inferred.length === 0 ? {} : { i: inferred.map((at): [number, string] => [at, '20-Apr']) }) };
+      return [...render(record, lists(h.length), '20APR').querySelectorAll('.listing-table .says')].map((cell) => cell.textContent);
+    };
+    expect(says('OOO', [])).toEqual(['Allocated.']);
+    expect(says('OOO', [1])).toEqual(['Allocated. callsign inferred from a date in 1 of them']);
+    expect(says('OOO', [0, 1, 2])).toEqual(['Allocated. callsign inferred from a date in all of them']);
+    // Each row counts its own files only.
+    expect(says('O.O', [2])).toEqual(['Allocated.', expect.stringContaining('Not listed'), 'Allocated. callsign inferred from a date']);
+  });
+
   it('CallsignPage_ForADateGivenByAReleaseOfSeveralSheets_IsMarkedInferredOnlyWhereEverySheetListingItIs', () => {
     // The event data names a release and not its sheet, so where one sheet
     // gives the callsign itself, which one gave the date is not known.
