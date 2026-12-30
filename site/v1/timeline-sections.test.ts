@@ -126,7 +126,7 @@ describe('v1 timeline — start dates for one series', { tags: ['ui'] }, () => {
   it('SeriesStartsChart_WithNoScript_SaysWhoIsCountedAndWhatTheDatesAreNot', () => {
     const fig = serveStatic(withSeries()).querySelector('#starts-M9');
     expect(norm(fig?.querySelector('figcaption')?.textContent)).toBe('M9 start dates, by year12 callsigns with a start date');
-    expect(norm(fig?.querySelector('.hx-def')?.textContent)).toBe('Each callsign is counted once, at the earliest start or issue date in the Ofcom files we hold. The M9 series opened in October 2025, and 5 of these dates are from before then. We read those as the start of an earlier licence, not the day the callsign was issued.');
+    expect(norm(fig?.querySelector('.hx-def')?.textContent)).toBe('Each callsign is counted once, at the earliest start or issue date in the Ofcom files we hold. The M9 series opened in October 2025, and 5 of these dates are from before then. We read those as the start of an earlier licence, not the day the callsign was issued. Licences that had already ended are not here, so the earlier columns do not show how many licences started in those years.');
     expect(fig?.querySelector('svg')?.getAttribute('aria-label')).toBe('M9 start dates, by year, from 2023 to 2026: 5 from before October 2025, and 7 from then on. (Figures are in the table below.)');
   });
 
