@@ -179,9 +179,12 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
     // as many of those as it has rows leaves something out, and has to say so:
     // three released on request in 2023 and 2024 were each some 44,700 short,
     // and every page showed those callsigns as simply not listed.
-    // The second sheet of this release is of licences, beside a first sheet
-    // that lists every callsign, so its release leaves nothing out.
-    const NOT_A_LIST_OF_CALLSIGNS = 'foi--wdtk-1180568--licence-breakdown-duration-age/normalised--foi-1900117-radio-amateur-licence-breakdown-by-duration-held-and-age-sheet-2.csv';
+    //
+    // One such file is let through. The second sheet of this release lists live
+    // licences only, so it lacks every Reserved callsign and its pages do not
+    // say so. What is recorded is recorded for a release, and this one's first
+    // sheet lists them all.
+    const NOT_A_LIST_OF_CALLSIGNS ='foi--wdtk-1180568--licence-breakdown-duration-age/normalised--foi-1900117-radio-amateur-licence-breakdown-by-duration-held-and-age-sheet-2.csv';
     expect(manifest.datasets.map(d => d.key)).toContain(NOT_A_LIST_OF_CALLSIGNS);
     const whole = manifest.datasets.map((d, i) => ({ d, i }))
       .filter(({ d }) => d.classes.includes('register-snapshot') && d.key !== NOT_A_LIST_OF_CALLSIGNS && d.intendedComplete !== false && d.coverageNote === '');
@@ -193,7 +196,7 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
       return { key: d.key, away, rows: d.rows, missing: histories.filter(h => h[i] === '.' && h[before] !== '.' && h[before] === h[after]).length };
     }));
     expect(between.length).toBeGreaterThan(30);
-    expect(between.filter(({ rows, missing }) => missing > rows / 100)).toEqual([]);
+    expect(between.filter(({ rows, missing }) => missing > rows / 100).map(({ key, missing }) => `${key} lacks ${missing} callsigns that the whole lists around it agree on: find out which, and record it in its meta.json as a qualityObservation with coverageAffecting and leavesOut, or as intendedCoverage where it was only ever a part`)).toEqual([]);
   });
 
   it('Manifest_AReleaseOnRequestOfPartOfTheRegister_SaysItIsAPart', () => {

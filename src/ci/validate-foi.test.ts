@@ -222,7 +222,8 @@ describe('validateFoiEntry - dataVintage and datasetRecovery', { tags: ['unit'] 
   });
 
   it('FoiEntry_ListOfPartOfTheRegister_FailsWhenItDoesNotSayWhichPart', () => {
-    for (const scopeNotes of [undefined, '', '  ', 7]) {
+    // The pages end a sentence of their own with it, so a full stop would be doubled.
+    for (const scopeNotes of [undefined, '', '  ', 7, 'Allocated callsigns only.', ' Allocated callsigns only']) {
       writeFoiEntry(undefined, meta => { Object.assign(meta, { intendedCoverage: { complete: false, scopeNotes } }); });
       expect(validateFoiEntry(foiDir, 'wdtk-123456--test-entry').map(p => p.problem), String(scopeNotes))
         .toEqual([expect.stringContaining('scopeNotes must say what a partial list covers')]);

@@ -14,6 +14,9 @@ export function recordedGap(observations: readonly Pick<QualityObservation, 'sta
   return { coverageNote: omissions.map(o => o.statement).join(' '), ...(leavesOut === undefined ? {} : { leavesOut }) };
 }
 
+/** Whether a recorded value can be set inside a sentence that brings its own full stop. */
+export const isPhrase = (value: unknown): value is string => typeof value === 'string' && /^\S(.*[^\s.])?$/.test(value);
+
 /**
  * Verified-quality observations are hand-curated and cited, so every one must
  * carry the date, a non-empty statement, and non-empty evidence (an observation
@@ -46,7 +49,7 @@ export function qualityObservationProblems(value: unknown, metaPath: string): Va
       continue;
     }
     const leavesOut: { what?: unknown; letter?: unknown } = observation.leavesOut;
-    if (typeof leavesOut.what !== 'string' || !/^\S(.*[^\s.])?$/.test(leavesOut.what)) {
+    if (!isPhrase(leavesOut.what)) {
       problems.push({ path: metaPath, problem: `${at}.leavesOut.what must be a phrase that completes "leaves out ...", with no full stop` });
     }
     if (leavesOut.letter !== undefined && (typeof leavesOut.letter !== 'string' || !/^[A-Z]$/.test(leavesOut.letter))) {
