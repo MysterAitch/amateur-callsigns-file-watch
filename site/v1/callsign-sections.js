@@ -2669,7 +2669,7 @@ function mountEventTimeline(host, model) {
   }
   const { series, seriesIntro } = model;
   if (series !== null && seriesIntro !== null && startsBeforeSeries(model)) {
-    caveats.appendChild(el('p', { class: 'dates-before-series' }, fillTemplate(c.beforeSeries, { series, month: formatSeriesIntroMonth(seriesIntro) })));
+    caveats.appendChild(el('p', { class: 'dates-before-series' }, ...withLink(fillTemplate(c.beforeSeries, { series, month: formatSeriesIntroMonth(seriesIntro) }), c.seriesTable, seriesHref(series))));
   }
   if (caveats.childElementCount > 0) surface.appendChild(caveats);
 
@@ -2709,7 +2709,7 @@ function mountEventTimeline(host, model) {
   // asked for, and the box would speak of one the reader cannot see.
   if (issuedNote !== null && series !== null && seriesIntro !== null
     && model.dial.bookkeeping.some((bk) => bk.kindId === LICENCE_VERSION_ISSUED && bk.day.slice(0, 7) < seriesIntro)) {
-    issuedNote.append(' ', fillTemplate(c.issuedBeforeSeries, { series, month: formatSeriesIntroMonth(seriesIntro) }));
+    issuedNote.append(' ', ...withLink(fillTemplate(c.issuedBeforeSeries, { series, month: formatSeriesIntroMonth(seriesIntro) }), c.seriesTable, seriesHref(series)));
   }
   /** @param {boolean} withKept @returns {HTMLElement | null} */
   const lineWith = (withKept) => {

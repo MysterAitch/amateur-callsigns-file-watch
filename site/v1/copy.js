@@ -195,7 +195,7 @@ export const V1_COPY = {
     leavesOut: 'This list leaves out {what}, so some counts here are too low.',
     uncounted: {
       lead: 'Not counted: {listed}.',
-      otherStatus: { one: '{count} entry shown as available or with no status', many: '{count} entries shown as available or with no status' },
+      otherStatus: { one: '{count} more entry in these series, shown as available or with no status', many: '{count} more entries in these series, shown as available or with no status' },
       visitors: { one: '{count} visitor’s callsign (M/…)', many: '{count} visitors’ callsigns (M/…)' },
       unread: { one: '{count} entry that we cannot read as a callsign', many: '{count} entries that we cannot read as a callsign' },
     },
@@ -412,6 +412,8 @@ export const V1_COPY = {
       },
       startCaveat: 'A start date is the earliest one that survives in the file that gives it. It may not be the original.',
       pre1977: 'A start date before 1977 may be wrong. The register’s start dates from before 1977 are reported to be unreliable; we have not confirmed that with Ofcom. The date is shown as the files give it.',
+      // In the two sentences on a series' opening month, the words that link to it.
+      seriesTable: 'our table of prefixes',
       beforeSeries: 'A start date here is before this callsign’s series: our table of prefixes has {series} opening in {month}. It may be carried over from an earlier callsign. The Ofcom files do not name one.',
       keptShowOne: 'Show the {count} record-keeping date – when Ofcom’s system created or changed the record, not licensing events',
       keptShowMany: 'Show the {count} record-keeping dates – when Ofcom’s system created or changed the record, not licensing events',

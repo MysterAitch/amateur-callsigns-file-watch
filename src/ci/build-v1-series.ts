@@ -2,7 +2,8 @@
 
 /**
  * The page of the callsign series: each one under its level of licence, with how
- * many of its callsigns the newest whole list shows as allocated and as reserved.
+ * many of its callsigns the newest whole list that Ofcom published shows as
+ * allocated and as reserved.
  *
  * The level, the opening month, and whether a series is still issued come from
  * our table of prefixes (reference-data/prefix-formats.csv), whose source is
@@ -69,11 +70,12 @@ export function readOpenDataRows(entry: string): SeriesList['rows'] {
 }
 
 function newestList(siteRoot: string): SeriesList {
-  const datasets = readDatasets(siteRoot);
-  const newest = newestWholeRegister(datasets);
-  const found = datasets.find((d) => d === newest);
-  if (found === undefined || found.vintage === null) throw new Error('build-v1-series: the dataset list names no whole list of callsigns');
-  if (found.lane !== 'open-data') throw new Error(`build-v1-series: the newest whole list is ${found.entry}, released on request - this page reads only the lists Ofcom publishes`);
+  // Of the lists Ofcom publishes: one released on request has other columns, and
+  // a newer one must not stop the build.
+  const published = readDatasets(siteRoot).filter((d) => d.lane === 'open-data');
+  const newest = newestWholeRegister(published);
+  const found = published.find((d) => d === newest);
+  if (found === undefined || found.vintage === null) throw new Error('build-v1-series: the dataset list has no whole list that Ofcom published');
   const omits = (found.coverageNote ?? '') === '' ? null : found.leavesOut?.what ?? 'some callsigns';
   return { entry: found.entry, date: found.vintage, leavesOut: omits, rows: readOpenDataRows(found.entry) };
 }

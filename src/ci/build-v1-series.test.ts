@@ -29,7 +29,7 @@ function made(over: Partial<SeriesList> = {}): SeriesList {
       { callsign: '20ABC', status: 'Reserved' },
       { callsign: '2E0ABD', status: 'Allocated' },
       { callsign: 'G2AB', status: 'Allocated' },
-      { callsign: 'M2IBX', status: 'Reserved' },
+      { callsign: 'M2AAA', status: 'Reserved' },
       { callsign: 'G0AAA', status: 'Available' },
       { callsign: 'G0AAB', status: '' },
       { callsign: 'M/K1ABC', status: 'Reserved' },
@@ -81,7 +81,7 @@ describe('build-v1-series - the page of callsign series', { tags: ['unit'] }, ()
     const doc = build();
     expect(norm(doc.querySelector('.files-count')?.textContent)).toBe('20 series, counted in Ofcom’s list of 2 November 2026.');
     expect(doc.querySelector('.files-count a')?.getAttribute('href')).toBe(NEWEST);
-    expect(norm(doc.querySelector('.files-side')?.textContent)).toContain('Not counted: 2 entries shown as available or with no status, 1 visitor’s callsign (M/…), and 1 entry that we cannot read as a callsign.');
+    expect(norm(doc.querySelector('.files-side')?.textContent)).toContain('Not counted: 2 more entries in these series, shown as available or with no status, 1 visitor’s callsign (M/…), and 1 entry that we cannot read as a callsign.');
   });
 
   it('SeriesPage_WhenEveryCallsignIsInASeriesTheTableHas_HasNoGroupOfOthers', () => {
@@ -132,5 +132,32 @@ describe('build-v1-series - a list in the archive', { tags: ['data-validity'] },
     expect(rowOf(doc, 'series-G3').slice(1)).toEqual(['4,605', '4,319']);
     expect(rowOf(doc, 'series-M2').slice(1)).toEqual(['0', '1']);
     expect(loadReferenceData().prefixSeries.size).toBe(19);
+  });
+
+  const list = (lane: string, entry: string, rows: number, over: Record<string, unknown> = {}) => ({ lane, entry, vintage: entry, title: entry, classes: ['register-snapshot'], rows, ...over });
+  function siteHolding(datasets: Record<string, unknown>[], files: string[]): string {
+    const dir = scaffold(committedPage(), files);
+    fs.mkdirSync(path.join(dir, 'callsign', 'data'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'callsign', 'data', 'datasets.json'), JSON.stringify({ datasets }));
+    return dir;
+  }
+
+  it('SeriesPage_ForASiteWithSeveralLists_CountsTheNewestWholeOneThatOfcomPublished', () => {
+    // A list released on request is newer, and so is a published part list.
+    const dir = siteHolding([
+      list('open-data', '2026-09-22', 163342),
+      list('open-data', '2026-12-24', 159654, { coverageNote: 'leaves some out' }),
+      list('open-data', '2027-01-10', 900, { intendedComplete: false }),
+      list('foi', '2027-02-01', 170000),
+    ], ['file-open-data-2026-12-24.html']);
+    buildV1Series(dir);
+    const doc = served(dir);
+    expect(norm(doc.querySelector('.files-count')?.textContent)).toBe('20 series, counted in Ofcom’s list of 24 December 2026.');
+    // What it leaves out was noted with no words for a reader.
+    expect(norm(doc.querySelector('.files-side')?.textContent)).toContain('This list leaves out some callsigns, so some counts here are too low.');
+  });
+
+  it('SeriesPage_ForASiteWithNoWholePublishedList_IsRefused', () => {
+    expect(() => buildV1Series(siteHolding([list('foi', '2027-02-01', 170000)], []))).toThrow(/no whole list/);
   });
 });
