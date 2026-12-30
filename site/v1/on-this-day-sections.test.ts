@@ -239,13 +239,9 @@ describe('v1 on-this-day — calendar render', { tags: ['unit'] }, () => {
     expect(text).toContain('Neither has a place on this calendar');
   });
 
-  it('Explainer_Always_CarriesTheFullWorkingSubstanceAndLinksOffTheSiteOnlyToOfcomsLetter', () => {
-    // The v0 explainer linked out to the committed reports; those are not a v1
-    // surface, so the substance is carried inline (issue #921 self-containment).
+  it('Explainer_Always_LinksOffTheSiteOnlyToOfcomsLetter', () => {
     // The letter is the source of what the explainer says, so it is linked.
     const explainer = serveStatic(makeData()).querySelector('#reading-these-dates');
-    const text = norm(explainer?.textContent);
-    expect(text).toContain('the project’s reports');
     const away = [...(explainer?.querySelectorAll('a[href^="http"]') ?? [])];
     expect(away.map((a) => a.textContent)).toEqual(['letter of 22 December 2017']);
     expect(away[0]?.getAttribute('href')).toMatch(/foi-re-issue-amateur-radio-call-signs\.pdf$/);

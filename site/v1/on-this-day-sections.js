@@ -230,7 +230,7 @@ export function renderStatic(data) {
   surface.appendChild(todaySlot);
 
   const reading = explainer(EXPLAINER_ID, copy.explainerLabel, copy.explainerLead, data.caveats,
-    [withLink(copy.explainerCarriedHistory, OFCOM_LETTERS.reissued.named, OFCOM_LETTERS.reissued.href),copy.explainerUnparsedSeries, copy.explainerFurtherWorking]);
+    [withLink(copy.explainerCarriedHistory, OFCOM_LETTERS.reissued.named, OFCOM_LETTERS.reissued.href), copy.explainerUnparsedSeries]);
   // What the script adds is about the page, not about any entry, so it stands
   // after the list of notes an entry can carry rather than inside it.
   reading.appendChild(el('p', { class: 'note otd-script-note' }, copy.enhanceNote));

@@ -1783,7 +1783,7 @@ export function renderStatic(data) {
   // and last, with every caveat still in it and still linked from the figures.
   surface.appendChild(el('p', { class: 'lede' }, copy.lede));
   const reading = explainer(EXPLAINER_ID, copy.explainerLabel, copy.explainerLead, data.caveats,
-    [copy.histogramsNote, copy.enhanceNote, withLink(copy.explainerCarriedHistory, OFCOM_LETTERS.reissued.named, OFCOM_LETTERS.reissued.href), copy.explainerIssuedDate,copy.explainerUnparsedSeries, copy.explainerFurtherWorking]);
+    [copy.histogramsNote, copy.enhanceNote, withLink(copy.explainerCarriedHistory, OFCOM_LETTERS.reissued.named, OFCOM_LETTERS.reissued.href), copy.explainerIssuedDate, copy.explainerUnparsedSeries]);
 
   if (data.kinds.length === 0 || data.buckets.length === 0) {
     surface.appendChild(el('p', { class: 'note' }, copy.empty));

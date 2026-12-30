@@ -1139,10 +1139,10 @@ export const V1_COPY = {
       carriedOnlyOne: 'No other {series} callsign has a start date from before then.',
       next: 'Next:',
       // The folded mechanism explainer; each caveat’s full gloss rides beside it
-      // from the manifest legend, so a caveat id never renders bare. Three
+      // from the manifest legend, so a caveat id never renders bare. Two
       // further bullets carry always-applicable background that no caveat id
       // covers, appended after the legend (see explainerCarriedHistory /
-      // explainerUnparsedSeries / explainerFurtherWorking below).
+      // explainerUnparsedSeries below).
       explainerLabel: 'How to read these dates',
       explainerLead: 'Every entry is worked out from the dates in the Ofcom files we hold, and names those files. What to bear in mind:',
       // What a start date here is, and why it can be from before its series
@@ -1152,9 +1152,6 @@ export const V1_COPY = {
       // visitor's form. It does read one, GB, from a special event's, but no
       // file held gives any GB callsign a start or a cancellation date.
       explainerUnparsedSeries: 'A visitor’s M/… form has no series that we can read from it. Special event callsigns (GB…) have no licence start or cancellation date in these files. Neither has a place on this calendar, but each still has its own page. A few entries that we cannot read as a callsign are left out too.',
-      // The reports (reports/state-at-t.md, reports/event-time-coherency.md)
-      // are not a v1 surface, so they are named here rather than linked.
-      explainerFurtherWorking: 'The full working is in the project’s reports, not on this page: how a start is read from the dates, and where the files give different ones.',
       countFoot: '{count} entries across {days} days of the year. A day not listed is one on which no series has its earliest start or cancellation. Other dated starts and cancellations in these lists are not shown here.',
       empty: 'No entries. These lists hold no dated start or cancellation to place on a calendar.',
       loadError: 'Could not load the on-this-day calendar. The framing and reading notes above are the complete record; the timeline offers the same event time by year.',
@@ -1267,13 +1264,12 @@ export const V1_COPY = {
       readoutAssertedNone: 'No Ofcom file we hold gives a licence or reservation date in {year}. The figures above carry over from earlier years.',
       readoutCaveats: 'Caveats: ',
       // The folded mechanism explainer; see the on-this-day copy above for the
-      // rationale for the three non-caveat background bullets below.
+      // rationale for the non-caveat background bullets below.
       explainerLabel: 'How to read this page',
       explainerLead: 'Every figure is worked out from the dates in the Ofcom files we hold, and the figures for a chosen year name the files that its dates come from. The date of a file is kept apart from the dates in it. What to bear in mind:',
       explainerCarriedHistory: 'Carried licence history – an original start date is not always the day the callsign was issued. A letter of 22 December 2017 from Ofcom says of one list of re-issued callsigns that it is the start date of the licence each was re-issued under. We hold an opening month for three series – M7 from October 2018, M8 and M9 from October 2025 – and each has some callsigns with a date before it. Other series may have them too. The counts of callsigns with a licence start include them.',
       explainerIssuedDate: 'Left out – Ofcom’s lists from September 2026 also give an issued date for each licence version. Ofcom has not said what this date is, so nothing here counts it. A callsign’s own page can show it.',
       explainerUnparsedSeries: 'A visitor’s M/… form has no series that we can read from it. Special event callsigns (GB…) have no licence start or cancellation date in these files. Neither has a place in the figures by series, but each still has its own page. A few entries that we cannot read as a callsign are left out too.',
-      explainerFurtherWorking: 'The full working is in the project’s reports, not on this page: how a start is read from the dates, and where the files give different ones.',
       empty: 'No entries. The Ofcom files we hold give no dated licensing events to place on a timeline – a statement about these holdings, not about history.',
       loadError: 'Could not load the timeline data. The framing and reading notes above are the complete record; the on-this-day calendar offers the same event time by calendar day.',
     },
