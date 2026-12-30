@@ -159,7 +159,7 @@ Imperial War Museum and the Abbey Mills pumping station as its own examples)
 not just the paperwork half.
 
 This five-year term is not the five-yearly check that applies to every
-amateur licence. Under sections 3.2 and 3.2.1 of the same guidance, each
+amateur licence. Under sections 3.2 and 3.2.1 of [the same guidance](https://www.ofcom.org.uk/siteassets/resources/documents/manage-your-licence/amateur/amateur_radio_licence_guidance_for_licensees.pdf), each
 licensee must confirm their details to Ofcom every five years. That is a
 check on a lifetime licence, not a new application.
 
@@ -219,7 +219,7 @@ scope was widened).
 **[observed]** A separate source survey ([issue #109](https://github.com/MysterAitch/amateur-callsigns-file-watch/issues/109))
 prompted directly by these seven callsigns asked a wider question: who
 actually administers a Permanent SES grant, and does anyone besides Ofcom
-publish a register of them? Citing Ofcom's own guidance sections 6.1–6.5
+publish a register of them? Citing sections 6.1–6.5 of [Ofcom's own guidance](https://www.ofcom.org.uk/siteassets/resources/documents/manage-your-licence/amateur/amateur_radio_licence_guidance_for_licensees.pdf)
 directly:
 
 - **Ordinary and Permanent SES (s6.2, s6.3)** — applications go **directly to
