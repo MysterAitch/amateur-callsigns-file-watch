@@ -180,6 +180,8 @@ export const V1_COPY = {
     series: 'Series',
     allocated: 'Allocated',
     reserved: 'Reserved',
+    // The last row of a level's table.
+    total: 'All {level}',
     // Our own sum, so the heading says what was counted and not "available".
     notTaken: 'Not taken',
     notTakenNote: {
@@ -189,6 +191,9 @@ export const V1_COPY = {
       withheldLink: 'Ofcom withholds',
       gap: 'The list is missing some with a {letter}, so none of those is counted.',
       limits: 'Some of these may not be available: Ofcom holds a callsign back for five years after its last use, and the list may not show that.',
+      kept: 'An M8 or M9 counts as taken if someone holds the matching 2#0 or 2#1, because Ofcom keeps it for them.',
+      keptLink: 'Ofcom keeps it for them',
+      keptHref: 'https://www.ofcom.org.uk/spectrum/radio-equipment/licensing-updates',
       limitsLink: 'available',
     },
     // Beneath the series' name.

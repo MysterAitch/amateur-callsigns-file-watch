@@ -53,6 +53,8 @@ function notTakenSection({ count, without, withheld }) {
   return sideSection(V1_COPY.seriesPage.notTaken,
     ...withLink(fill(copy.lead, { of, withheld: inFigures(withheld) }), copy.withheldLink, 'withheld-suffixes.html'),
     ` ${without === null ? '' : `${fill(copy.gap, { letter: without })} `}`,
+    ...withLink(copy.kept, copy.keptLink, copy.keptHref),
+    ' ',
     ...withLink(copy.limits, copy.limitsLink, 'glossary.html#def-status-available'));
 }
 
@@ -68,6 +70,22 @@ function row(s, withNotTaken) {
     inFigures(s.reserved),
     ...(withNotTaken ? [s.notTaken === null ? '–' : inFigures(s.notTaken)] : []),
   ];
+}
+
+/**
+ * The last row of a level's table. Its count of what is not taken is of the
+ * series that have one, which are those somebody can now be given.
+ * @param {string} level @param {Series[]} series @param {boolean} withNotTaken @returns {HTMLElement[]}
+ */
+function totalRow(level, series, withNotTaken) {
+  /** @param {(s: Series) => number} of @returns {string} */
+  const sum = (of) => inFigures(series.reduce((n, s) => n + of(s), 0));
+  return [
+    fill(V1_COPY.seriesPage.total, { level }),
+    sum((s) => s.allocated),
+    sum((s) => s.reserved),
+    ...(withNotTaken ? [sum((s) => s.notTaken ?? 0)] : []),
+  ].map((text) => el('b', null, text));
 }
 
 /** @param {SeriesModel['uncounted']} uncounted @returns {string} */
@@ -101,10 +119,12 @@ export function renderStatic(model) {
   const named = fill(copy.listNamed, { date: dayInWords(model.list.date) });
   const count = model.levels.reduce((n, level) => n + level.series.length, 0);
   lists.appendChild(el('p', { class: 'files-count' }, ...withLink(fill(copy.count, { count: String(count), list: named }), named, model.list.page)));
+  const withNotTaken = model.endings !== null;
   for (const { level, series } of model.levels) {
+    const rows = series.map((s) => row(s, withNotTaken));
     lists.appendChild(el('section', { class: 'files-list series-list' },
       el('h2', null, level ?? copy.unlisted),
-      table([copy.series, copy.allocated, copy.reserved, ...(model.endings === null ? [] : [copy.notTaken])], series.map((s) => row(s, model.endings !== null)))));
+      table([copy.series, copy.allocated, copy.reserved, ...(withNotTaken ? [copy.notTaken] : [])], level === null ? rows : [...rows, totalRow(level, series, withNotTaken)])));
   }
   lists.appendChild(formsSection(model));
   body.appendChild(lists);
