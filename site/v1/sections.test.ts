@@ -1771,6 +1771,9 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     const note = datesFor('1976-12-31', 'licence-original-start').querySelector('.dates-pre1977');
     expect(note?.textContent).toContain('before 1977');
     expect(note?.textContent).toContain('shown as the files give it');
+    // The report is somebody else's, so the reader is told whose and can go and read it.
+    expect(note?.querySelector('a')?.textContent).toContain('OARC community wiki');
+    expect(note?.querySelector('a')?.getAttribute('href')).toBe('https://wiki.oarc.uk/uk-callsigns');
     expect(datesFor('1964-05', 'licence-version-original-start').querySelector('.dates-pre1977')).not.toBeNull();
     expect(datesFor('1970-03-02', 'licence-issued').querySelector('.dates-pre1977')).not.toBeNull();
   });

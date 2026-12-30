@@ -411,7 +411,7 @@ export const V1_COPY = {
         'licence-version-last-modified': 'Licence version record last changed',
       },
       startCaveat: 'A start date is the earliest one that survives in the file that gives it. It may not be the original.',
-      pre1977: 'A start date before 1977 may be wrong. The register’s start dates from before 1977 are reported to be unreliable; we have not confirmed that with Ofcom. The date is shown as the files give it.',
+      pre1977: 'A start date before 1977 may be wrong. The OARC community wiki reports that the register’s start dates from before 1977 are unreliable; we have not confirmed that with Ofcom. The date is shown as the files give it.',
       // In the two sentences on a series' opening month, the words that link to it.
       seriesTable: 'our table of prefixes',
       beforeSeries: 'A start date here is before this callsign’s series: our table of prefixes has {series} opening in {month}. It may be carried over from an earlier callsign. The Ofcom files do not name one.',
