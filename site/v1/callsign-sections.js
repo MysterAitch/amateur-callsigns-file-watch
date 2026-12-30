@@ -31,7 +31,7 @@ import { el } from './el.js';
 import { carryCallsign, fileRefFinder, fileRefNode, fileRefOf } from './file-ref.js';
 import { markInWords } from './file-entry.js';
 import { inlineTerm, provenanceChip, termCue } from './glossary.js';
-import { callsignHref, callsignLink, fill as fillTemplate, inFigures, link, withLink } from './page-parts.js';
+import { callsignHref, callsignLink, fill as fillTemplate, inFigures, link, seriesHref, seriesName, withLink } from './page-parts.js';
 import { citedPublication, publicationName } from './publication-name.js';
 
 // A section's title, a level-two heading beneath the callsign's level-one
@@ -137,6 +137,7 @@ const sectionLabel = (text) => el('h2', { class: 'lbl' }, text);
  * @property {string | null} [seriesNote]  that the table of prefixes does not list this callsign's series, where that was noted
  * @property {FormNote[]} [formNotes]  what kind of thing this is, where the page can tell: on a miss, from the typed text; on a held record, for a visitor's callsign, a GB one, or one with the form of a contest callsign
  * @property {{ series: string, level: string, status: string } | null} [typedSeries]  on a miss, what the table of prefixes says of the typed callsign's series, when it lists it
+ * @property {string | null} [listedSeries]  this callsign's series, where the table of prefixes lists it
  * @property {TypedPieces} [typedPieces]  on a miss, what the typed text is made of
  * @property {NonNullable<LetterMeaning['more']>[]} [letterAsides]  on a miss, what is recorded of the second letter of each callsign in a longer text; where the text is the callsign alone, its parts say it
  * @property {ContestListing | null} [contestListing]  on a miss, what the contest table says of a contest-shaped callsign it lists
@@ -922,7 +923,7 @@ export function buildCallsignModel(deps) {
       return more === undefined ? [] : [more];
     });
     const currency = { known: registerIndices.length > 0, asOf: null, newest: registerIndices.length > 0 ? (deps.newestRegister?.vintage ?? null) : null, inNewest: false, statusFromNewest: false };
-    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: onTypedParts.anatomy, typedLetter, noted: notedFromText, seriesNote: onTypedParts.seriesNote, typedSeries, formNotes: formNotesFor(res.cleaned, typedPieces, manifest, deps.callsignParts, deps.prefixHolder ?? null), dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input, typedPieces, letterAsides, contestListing: contestListingFor(typedParts, manifest), contestDates: contestDatesFor(typedParts, manifest) ?? contestLicenseeDatesFor(typedParts, manifest, deps.callsignParts) };
+    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: onTypedParts.anatomy, typedLetter, noted: notedFromText, seriesNote: onTypedParts.seriesNote, typedSeries, listedSeries: typedSeries?.series ?? null, formNotes: formNotesFor(res.cleaned, typedPieces, manifest, deps.callsignParts, deps.prefixHolder ?? null), dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input, typedPieces, letterAsides, contestListing: contestListingFor(typedParts, manifest), contestDates: contestDatesFor(typedParts, manifest) ?? contestLicenseeDatesFor(typedParts, manifest, deps.callsignParts) };
   }
 
   const latest = deps.latestSummary(record, manifest);
@@ -1085,7 +1086,7 @@ export function buildCallsignModel(deps) {
     filesProblem = err instanceof Error ? err.message : String(err);
   }
 
-  return { key, cleaned: res.cleaned, found: true, viaRendering, formNotes: [...visitorNotesFor(record, deps.prefixHolder ?? null), ...heldKindNotesFor(key, manifest, deps.callsignParts)], latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem, noted: [...writtenDifferently(record.v, record.w, key), ...notedThings(onParts.rest, deps.flagNotes, deps.segmentsText)], seriesNote: onParts.seriesNote, damaged: damagedEntry(key, record), answerCaveats, typedLetter, contestLicensee: contestLicenseeDatesFor(ownParts, manifest, deps.callsignParts), contestCopies: isContestShape(ownParts) ? 0 : manifest.contestCallsigns?.history?.tables.length ?? 0 };
+  return { key, cleaned: res.cleaned, found: true, viaRendering, listedSeries: listedSeries === null ? null : ownSeries, formNotes: [...visitorNotesFor(record, deps.prefixHolder ?? null), ...heldKindNotesFor(key, manifest, deps.callsignParts)], latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem, noted: [...writtenDifferently(record.v, record.w, key), ...notedThings(onParts.rest, deps.flagNotes, deps.segmentsText)], seriesNote: onParts.seriesNote, damaged: damagedEntry(key, record), answerCaveats, typedLetter, contestLicensee: contestLicenseeDatesFor(ownParts, manifest, deps.callsignParts), contestCopies: isContestShape(ownParts) ? 0 : manifest.contestCallsigns?.history?.tables.length ?? 0 };
 }
 
 /**
@@ -2668,7 +2669,7 @@ function mountEventTimeline(host, model) {
   }
   const { series, seriesIntro } = model;
   if (series !== null && seriesIntro !== null && startsBeforeSeries(model)) {
-    caveats.appendChild(el('p', { class: 'dates-before-series' }, fillTemplate(c.beforeSeries, { series, month: formatSeriesIntroMonth(seriesIntro) })));
+    caveats.appendChild(el('p', { class: 'dates-before-series' }, ...withLink(fillTemplate(c.beforeSeries, { series, month: formatSeriesIntroMonth(seriesIntro) }), c.seriesTable, seriesHref(series))));
   }
   if (caveats.childElementCount > 0) surface.appendChild(caveats);
 
@@ -2708,7 +2709,7 @@ function mountEventTimeline(host, model) {
   // asked for, and the box would speak of one the reader cannot see.
   if (issuedNote !== null && series !== null && seriesIntro !== null
     && model.dial.bookkeeping.some((bk) => bk.kindId === LICENCE_VERSION_ISSUED && bk.day.slice(0, 7) < seriesIntro)) {
-    issuedNote.append(' ', fillTemplate(c.issuedBeforeSeries, { series, month: formatSeriesIntroMonth(seriesIntro) }));
+    issuedNote.append(' ', ...withLink(fillTemplate(c.issuedBeforeSeries, { series, month: formatSeriesIntroMonth(seriesIntro) }), c.seriesTable, seriesHref(series)));
   }
   /** @param {boolean} withKept @returns {HTMLElement | null} */
   const lineWith = (withKept) => {
@@ -2789,9 +2790,13 @@ function mountEventTimeline(host, model) {
 // grid above answers "what are THIS callsign's parts"; the anatomy page answers
 // "what the parts mean, with every fact sourced". Appended to the surface in
 // both branches (a decomposed record and an unparsed one) so the explainer is
-// reachable from the section whether or not a diagram was drawn.
-/** @param {HTMLElement} surface */
-function appendAnatomyLinkOut(surface) {
+// reachable from the section whether or not a diagram was drawn. Before it, a
+// link to the callsign's series, where our table of prefixes lists it.
+/** @param {HTMLElement} surface @param {string | null} [series] */
+function appendAnatomyLinkOut(surface, series = null) {
+  if (series !== null) {
+    surface.appendChild(el('p', { class: 'note anat-more' }, link(seriesHref(series), fillTemplate(V1_COPY.callsign.seriesLinkOut, { series: seriesName(series) }))));
+  }
   const p = el('p', { class: 'note anat-more' });
   p.appendChild(link('anatomy.html', V1_COPY.callsign.anatomyLinkOut));
   surface.appendChild(p);
@@ -2951,7 +2956,7 @@ function mountAnatomy(host, model) {
   }
   if (notes.childElementCount > 0) surface.appendChild(notes);
   for (const part of model.anatomy) if (part.more !== undefined) surface.appendChild(letterAside(part.more));
-  appendAnatomyLinkOut(surface);
+  appendAnatomyLinkOut(surface, model.listedSeries);
   host.appendChild(surface);
 }
 

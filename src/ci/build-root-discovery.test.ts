@@ -88,6 +88,7 @@ describe('root discovery files', { tags: ['unit'] }, () => {
       'https://example.test/mirror/how-to-get-the-raw-data.html',
       'https://example.test/mirror/glossary.html',
       'https://example.test/mirror/anatomy.html',
+      'https://example.test/mirror/callsign-series.html',
     ]);
     const sitemap = renderRootSitemap(BASE);
     for (const url of urls) expect(sitemap).toContain(`<loc>${url}</loc>`);

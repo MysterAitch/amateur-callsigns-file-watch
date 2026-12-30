@@ -16,6 +16,9 @@ export const ASSERTION_TIME_GLOSS = 'Assertion time — when each publication sa
 
 const OARC_WIKI = 'https://wiki.oarc.uk/uk-callsigns';
 
+// Ofcom's guidance for licensees, which gives each series its level of licence.
+export const OFCOM_GUIDANCE = 'https://www.ofcom.org.uk/siteassets/resources/documents/manage-your-licence/amateur/amateur_radio_licence_guidance_for_licensees.pdf';
+
 // Ofcom's letters that the wording rests on. `named` is how a sentence that
 // cites one names it, and is the part of the sentence that becomes the link.
 export const OFCOM_LETTERS = {
@@ -168,6 +171,37 @@ export const V1_COPY = {
     source: 'Ofcom released each list under freedom of information. The two of 2019 come from one response. A letter of 29 September 2016 (ZIP, 2 MB) came with the earliest. It says Ofcom has no formal policy, but by convention does not issue callsigns that might spell offensive words or lead to bullying on the air, and that the list changes over time.',
     datesLabel: 'Reading the files',
     dates: 'Each list’s CSV has every suffix once. The one file of every suffix says which lists each is in, and the earliest date we have for it. For most, that is when Ofcom’s entry for it was last changed, as the list of December 2024 gives it. For the others, it is the date of the earliest list they are in. Neither tells us when Ofcom first withheld it.',
+  },
+  // The page of the callsign series, with a count of each in one of Ofcom's lists.
+  seriesPage: {
+    title: 'Callsign series',
+    count: '{count} series, counted in {list}.',
+    listNamed: 'Ofcom’s list of {date}',
+    series: 'Series',
+    allocated: 'Allocated',
+    reserved: 'Reserved',
+    // Beneath the series' name.
+    opened: 'Opened in {month}',
+    former: 'Formerly issued',
+    // Over the series that a list has and our table of prefixes does not.
+    unlisted: 'Not in Ofcom’s guidance',
+    whatLabel: 'What a series is',
+    whatLead: 'All the callsigns that start the same way, not counting any regional letter: M7TEE and MM7TEE are both M7. In 2#0 and 2#1, the # is where the regional letter goes. The level of each comes from ',
+    whatLink: 'Ofcom’s guidance',
+    whatRest: ' of October 2025, which also says which are formerly issued. It has G2 as both, and says that a G2 callsign is only for someone who held it before.',
+    readingLabel: 'Reading the counts',
+    reading: 'Each entry in the list is counted, so a callsign with two entries counts twice.',
+    // {what} is the list's own phrase (leavesOut in its meta.json).
+    leavesOut: 'This list leaves out {what}, so some counts here are too low.',
+    uncounted: {
+      lead: 'Not counted: {listed}.',
+      otherStatus: { one: '{count} more entry in these series, shown as available or with no status', many: '{count} more entries in these series, shown as available or with no status' },
+      visitors: { one: '{count} visitor’s callsign (M/…)', many: '{count} visitors’ callsigns (M/…)' },
+      unread: { one: '{count} entry that we cannot read as a callsign', many: '{count} entries that we cannot read as a callsign' },
+    },
+    openedLabel: 'When a series opened',
+    openedNote: 'We give the month only where an Ofcom document fixes it, so most have none. A callsign’s licence can have a start date from before its series opened: see carried origin.',
+    openedLink: 'carried origin',
   },
   // The page of every held copy of the contest callsign table.
   contestTablesPage: {
@@ -378,6 +412,8 @@ export const V1_COPY = {
       },
       startCaveat: 'A start date is the earliest one that survives in the file that gives it. It may not be the original.',
       pre1977: 'A start date before 1977 may be wrong. The register’s start dates from before 1977 are reported to be unreliable; we have not confirmed that with Ofcom. The date is shown as the files give it.',
+      // In the two sentences on a series' opening month, the words that link to it.
+      seriesTable: 'our table of prefixes',
       beforeSeries: 'A start date here is before this callsign’s series: our table of prefixes has {series} opening in {month}. It may be carried over from an earlier callsign. The Ofcom files do not name one.',
       keptShowOne: 'Show the {count} record-keeping date – when Ofcom’s system created or changed the record, not licensing events',
       keptShowMany: 'Show the {count} record-keeping dates – when Ofcom’s system created or changed the record, not licensing events',
@@ -660,6 +696,7 @@ export const V1_COPY = {
     // structure-reference page (issue #931): the grid answers "what are this
     // callsign's parts", the page answers "what the parts mean, sourced".
     anatomyLinkOut: 'The parts of a UK callsign, explained – the labelled diagram and the sourced facts',
+    seriesLinkOut: 'The {series} series, and how many callsigns are in it',
     recordFidelityLabel: 'More than one row for this callsign',
     extrasLabel: 'Where this comes from',
     // Follows the "Get the raw data" link on the callsign page. It must promise

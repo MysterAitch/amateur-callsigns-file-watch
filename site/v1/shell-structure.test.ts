@@ -200,8 +200,9 @@ describe('v1 shell - the same header and footer on every page', { tags: ['ui'] }
       // reached through the header's form, not a link.
       // The page of one release (file.html is its template) is not in the
       // header; it sits under Files, which is the link it marks. So do the
-      // pages of contest callsign tables and of withheld suffixes.
-      const marks = ['file.html', 'contest-callsigns.html', 'withheld-suffixes.html'].includes(page) ? 'files.html' : page;
+      // pages of contest callsign tables and of withheld suffixes. The page of
+      // callsign series sits under Anatomy.
+      const marks = ['file.html', 'contest-callsigns.html', 'withheld-suffixes.html'].includes(page) ? 'files.html' : page === 'callsign-series.html' ? 'anatomy.html' : page;
       if (page !== '404.html' && page !== 'callsign.html') expect(current.map((a) => a.getAttribute('href')), page).toEqual([marks]);
       if (page === 'callsign.html') expect(current, page).toEqual([]);
     }

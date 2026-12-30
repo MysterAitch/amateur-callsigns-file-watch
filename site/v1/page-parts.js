@@ -55,6 +55,19 @@ export function withLink(sentence, phrase, href) {
   return [before, link(href, phrase), after];
 }
 
+/** @param {string} series @returns {string} the id of its row on the page of callsign series */
+export const seriesAnchor = (series) => `series-${series}`;
+
+/**
+ * A series as Ofcom's guidance writes it. Those starting with 2 always have a
+ * regional letter, whose place the # marks.
+ * @param {string} series @returns {string}
+ */
+export const seriesName = (series) => series.replace(/^2(?=\d$)/, '2#');
+
+/** @param {string} series  as our table of prefixes has it (M7, 20) @returns {string} */
+export const seriesHref = (series) => `callsign-series.html#${encodeURIComponent(seriesAnchor(series))}`;
+
 /** @param {string} callsign @returns {string} the address of what the site says about it */
 export const callsignHref = (callsign) => `callsign.html?c=${encodeURIComponent(callsign)}`;
 

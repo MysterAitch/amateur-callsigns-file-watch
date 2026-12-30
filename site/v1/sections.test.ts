@@ -1807,6 +1807,18 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(m7DatesFor('2018-09', 'licence-issued')).toBe(said);
   });
 
+  it('Dates_WhereASentenceNamesTheSeriesOpeningMonth_LinksToThatSeries', () => {
+    const root = document.createElement('div');
+    CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, cm({ series: 'M7', seriesIntro: '2018-10', dial: { hasEvents: true, events: [{ day: '2010-06-21', label: 'x', kindId: 'licence-original-start', state: false, assertedBy: [] }] } }));
+    const start = root.querySelector('.dates-before-series a');
+    expect([start?.textContent, start?.getAttribute('href')]).toEqual(['our table of prefixes', 'callsign-series.html#series-M7']);
+
+    const issued = mountDates({ ...keptModel([{ day: '2019-07-09', label: 'licence start' }], [ISSUED]), series: 'M8', seriesIntro: '2025-10' });
+    setKept(issued, true);
+    const note = issued.querySelector('.dates-issued-note a');
+    expect([note?.textContent, note?.getAttribute('href')]).toEqual(['our table of prefixes', 'callsign-series.html#series-M8']);
+  });
+
   it('Dates_WhenAStartDateIsBothBefore1977AndBeforeTheSeries_SaysBothInOneBox', () => {
     const root = document.createElement('div');
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, cm({ series: 'M7', seriesIntro: '2018-10', dial: { hasEvents: true, events: [{ day: '1964-05-01', label: 'x', kindId: 'licence-issued', state: false, assertedBy: [] }] } }));
