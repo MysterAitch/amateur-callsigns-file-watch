@@ -8,7 +8,8 @@
 // fetched and the content stays exactly as served.
 
 import { SHARED_MODULE_BASE } from './shell.js';
-import { ENTRY_CALLSIGN_MAX, entriesFor, renderEntry } from './file-entry.js';
+import { ENTRY_CALLSIGN_MAX, datesFor, entriesFor, renderEntry } from './file-entry.js';
+import { releasePageFinder } from './file-page-name.js';
 import { carryCallsign } from './file-ref.js';
 
 // The prefix-sharded static data, deployed at the root beside this page.
@@ -25,23 +26,51 @@ async function fetchDataJson(rel) {
 /**
  * @typedef {object} SharedModules
  * @property {Pick<typeof import('../callsign.js'), 'shardNameFor'>} sharedCallsign
+ * @property {Pick<typeof import('../callsign-events.js'), 'stripModel'>} sharedEvents
  * @property {Pick<typeof import('../ledger-query.js'), 'cleanCallsign'>} sharedLedger
  * @property {Pick<typeof import('../browser-query.js'), 'canonicalCallsign'>} sharedQuery
  */
+/** @typedef {import('../callsign-events.js').EventsMeta} EventsMeta */
+/** @typedef {import('../callsign-events.js').EventRecord} EventRecord */
+/** @typedef {import('./file-entry.js').EntryDate} EntryDate */
 
 /**
  * The shared pure modules, imported from the site root as the callsign page
- * imports them (see callsign-page.js for why each line is re-typed).
+ * imports them (see callsign-page.js for why each is given its type).
  * @returns {Promise<SharedModules>}
  */
 async function loadSharedModules() {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- non-literal import() specifier types as any; re-typed by the JSDoc cast on this line
-  const sharedCallsign = /** @type {typeof import('../callsign.js')} */ (await import(`./${SHARED_MODULE_BASE}callsign.js`));
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- non-literal import() specifier types as any; re-typed by the JSDoc cast on this line
-  const sharedLedger = /** @type {typeof import('../ledger-query.js')} */ (await import(`./${SHARED_MODULE_BASE}ledger-query.js`));
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- non-literal import() specifier types as any; re-typed by the JSDoc cast on this line
-  const sharedQuery = /** @type {typeof import('../browser-query.js')} */ (await import(`./${SHARED_MODULE_BASE}browser-query.js`));
-  return { sharedCallsign, sharedLedger, sharedQuery };
+  const [sharedCallsign, sharedEvents, sharedLedger, sharedQuery] = await Promise.all([
+    /** @type {Promise<typeof import('../callsign.js')>} */ (import(`./${SHARED_MODULE_BASE}callsign.js`)),
+    /** @type {Promise<typeof import('../callsign-events.js')>} */ (import(`./${SHARED_MODULE_BASE}callsign-events.js`)),
+    /** @type {Promise<typeof import('../ledger-query.js')>} */ (import(`./${SHARED_MODULE_BASE}ledger-query.js`)),
+    /** @type {Promise<typeof import('../browser-query.js')>} */ (import(`./${SHARED_MODULE_BASE}browser-query.js`)),
+  ]);
+  return { sharedCallsign, sharedEvents, sharedLedger, sharedQuery };
+}
+
+/**
+ * The dates the release gives for a callsign it lists: none, without asking
+ * for the callsign's dates, where the release gives none for any callsign;
+ * and null where they could not be read, which is not the same.
+ * @param {string} callsign  the one the callsign's record is held under
+ * @param {string} pageName
+ * @param {EventsMeta | null} meta  null when it could not be fetched
+ * @param {Parameters<typeof releasePageFinder>[0]} held  the list of files held
+ * @param {SharedModules} shared
+ * @returns {Promise<EntryDate[] | null>}
+ */
+async function releaseDates(callsign, pageName, meta, held, shared) {
+  if (meta === null) return null;
+  const pageOf = releasePageFinder(held);
+  try {
+    if (!meta.datasets.some((file) => pageOf(file) === pageName)) return [];
+    const shard = /** @type {{ callsigns: Record<string, EventRecord> }} */ (await fetchDataJson(`events/${shared.sharedCallsign.shardNameFor(callsign, new Set(meta.shards))}.json`));
+    if (!Object.hasOwn(shard.callsigns, callsign)) return [];
+    return datesFor(pageName, shared.sharedEvents.stripModel(shard.callsigns[callsign], meta), pageOf);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -54,6 +83,9 @@ async function loadSharedModules() {
  */
 async function entrySection(callsign, pageName, shared) {
   try {
+    // Asked for with the list of files, and allowed to fail by itself: what
+    // the release records can be said without its dates.
+    const metaPending = fetchDataJson('events/meta.json').then((json) => /** @type {EventsMeta} */ (json), () => null);
     const manifest = /** @type {{ datasets: Parameters<typeof entriesFor>[1], shards: string[], legend: { statuses: Record<string, string> } }} */ (await fetchDataJson('datasets.json'));
     const shardNames = new Set(manifest.shards);
     /** @param {string} key @returns {Promise<{ h: string, i?: [number, string][] } | null>} the record held under exactly this key */
@@ -72,7 +104,10 @@ async function entrySection(callsign, pageName, shared) {
         if (coreRecord !== null) { found = core; record = coreRecord; }
       }
     }
-    return { section: renderEntry(found, entriesFor(pageName, manifest.datasets, record === null ? null : record.h, record?.i), manifest.legend.statuses), named: found };
+    const entries = entriesFor(pageName, manifest.datasets, record === null ? null : record.h, record?.i);
+    const listed = entries !== null && entries.some((entry) => entry.marker !== '.');
+    const dates = listed ? await releaseDates(found, pageName, await metaPending, manifest.datasets, shared) : [];
+    return { section: renderEntry(found, entries, manifest.legend.statuses, dates), named: found };
   } catch {
     // Data that cannot be fetched or is not the expected shape: say that it
     // could not be checked, and never that the callsign is not listed.

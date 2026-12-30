@@ -13,10 +13,11 @@ import { renderStatic } from './file-sections.js';
 import { ENTRY_CALLSIGN_MAX, entriesFor, renderEntry } from './file-entry.js';
 import { QUERY_DISPLAY_MAX } from './callsign-sections.js';
 import * as sharedCallsign from '../callsign.js';
+import * as sharedEvents from '../callsign-events.js';
 import * as sharedLedger from '../ledger-query.js';
 import * as sharedQuery from '../browser-query.js';
 
-const loadShared = () => Promise.resolve({ sharedCallsign, sharedLedger, sharedQuery });
+const loadShared = () => Promise.resolve({ sharedCallsign, sharedEvents, sharedLedger, sharedQuery });
 
 const PAGE = fs.readFileSync(path.join('site', 'v1', 'file.html'), 'utf8');
 
@@ -60,6 +61,43 @@ const DATA: Record<string, unknown> = {
     },
   },
   'callsign/data/irregular.json': { callsigns: { 'M/9A2PIZ': { h: '?.....' } } },
+  // The dates the files give, which are kept by release and not by file. Two
+  // releases have any: the whole list (e0) and the first release on request
+  // (r1). Its shards are its own: M7, where the callsigns above are in M7T.
+  'callsign/data/events/meta.json': {
+    schemaVersion: 1,
+    shards: ['M7'],
+    episodes: [],
+    rules: [],
+    caveats: [],
+    datasets: [
+      { lane: 'foi', key: 'r1', vintage: '2026-06-23', title: 'R1', href: '#' },
+      { lane: 'opendata', key: 'e0', vintage: '2026-06-23', title: 'E0', href: '#' },
+    ],
+    kinds: [
+      { id: 'record-last-modified', label: 'a label for the older pages', contribution: 'system-presence' },
+      { id: 'licence-version-original-start', label: 'a label for the older pages', contribution: 'licence-start' },
+      { id: 'licence-original-start', label: 'a label for the older pages', contribution: 'licence-start' },
+      { id: 'licence-version-issued', label: 'a label for the older pages', contribution: 'stated-only' },
+      { id: 'licence-cancelled', label: 'a label for the older pages', contribution: 'licence-end' },
+    ],
+  },
+  'callsign/data/events/M7.json': {
+    callsigns: {
+      M7TEE: {
+        e: [
+          // Both releases give the first day; each of the rest is one release's.
+          [1, '2018-10-18', [[0, 1], [1, 1]]],
+          [4, '2020-02-03', [[0, 1]]],
+          [0, '2022-10-26', [[1, 1]]],
+          [3, '2024-06-18', [[1, 1]]],
+        ],
+        f: [],
+      },
+      // Given by the other release only.
+      M7TAP: { e: [[2, '2019-01-02', [[0, 1]]]], f: [] },
+    },
+  },
 };
 
 let failing: string[] = [];
@@ -155,6 +193,84 @@ describe('the callsign a release page was reached from', { tags: ['ui'] }, () =>
     // Two workbooks, each with a first sheet; and a file that is no sheet.
     expect(names('normalised--north-sheet-1.csv', 'normalised--south-sheet-1.csv')).toEqual(['north sheet 1', 'south sheet 1']);
     expect(names('normalised--sheet-1-foundation.csv', 'normalised--annex.csv')).toEqual(['sheet 1 foundation', 'annex']);
+  });
+
+  it('FilePage_WhereTheReleaseGivesDatesForTheCallsign_ListsItsOwnAndNoOtherReleases', async () => {
+    // Licensing dates first, then the one Ofcom has not explained, then the
+    // record's own.
+    const main = await openPage('/file-open-data-e0.html?c=M7TEE');
+    expect(text(main, '.file-entry-says')).toBe('Allocated.');
+    expect(text(main, '.file-entry-dates-label')).toBe('Dates this release gives:');
+    expect(texts(main, '.file-entry-dates li')).toEqual([
+      'Original start date: 18 October 2018',
+      'Issued date for the licence version, as Ofcom’s list gives it: 18 June 2024',
+      'Register record last changed: 26 October 2022',
+    ]);
+  });
+
+  it('FilePage_WhereAReleaseOfSeveralFilesGivesDates_ListsThemOnceForTheRelease', async () => {
+    // Which of its files gives a date is not known, so none is named.
+    const main = await openPage('/file-foi-r1.html?c=M7TEE');
+    expect(texts(main, '.file-entry-files li')).toHaveLength(2);
+    expect(texts(main, '.file-entry-dates li')).toEqual(['Original start date: 18 October 2018', 'Licence cancelled: 3 February 2020']);
+  });
+
+  it('FilePage_ForAStartDate_DoesNotSayOfWhatBecauseTheFileMayNot', async () => {
+    // Two lists of 2021 head the column "Original Start Date" and no more.
+    // The callsign's own page says which reading we make of it.
+    const main = await openPage('/file-foi-r1.html?c=M7TAP');
+    expect(texts(main, '.file-entry-dates li')).toEqual(['Original start date: 2 January 2019']);
+  });
+
+  it('FilePage_WhenReachedWithARegionalForm_GivesTheDatesOfTheCallsignHeld', async () => {
+    const main = await openPage('/file-foi-r1.html?c=MW7TEE');
+    expect(texts(main, '.file-entry-dates li')).toEqual(['Original start date: 18 October 2018', 'Licence cancelled: 3 February 2020']);
+  });
+
+  it('FilePage_WhenAReleaseWithDatesListsTheCallsignWithoutOne_SaysNothingOfDates', async () => {
+    // M7TAP's row in e0 has a spreadsheet's date in the callsign's place, so
+    // "it gives none" is more than we know.
+    const main = await openPage('/file-open-data-e0.html?c=M7TAP');
+    expect(text(main, '.file-entry-says')).toContain('Allocated.');
+    expect(main.querySelector('.file-entry-dates, .file-entry-dates-label')).toBeNull();
+  });
+
+  it('FilePage_WhenTheReleaseHasNoDatesOrDoesNotListTheCallsign_DoesNotAskForThem', async () => {
+    // r2 lists it and has no dates for anything; e3 does not list it; M7TZZ
+    // is in no file.
+    for (const address of ['/file-foi-r2.html?c=M7TEE', '/file-open-data-e3.html?c=M7TEE', '/file-open-data-e0.html?c=M7TZZ']) {
+      requested = [];
+      const main = await openPage(address);
+      expect(main.querySelector('.file-entry h2'), address).toBeTruthy();
+      expect(main.querySelector('.file-entry-dates, .file-entry-dates-label'), address).toBeNull();
+      expect(requested.filter((asked) => asked.includes('/events/M')), address).toEqual([]);
+    }
+  });
+
+  it('FilePage_WhenTheDatesCannotBeRead_StillGivesTheStatusAndSaysTheDatesWereNotChecked', async () => {
+    const shard = DATA['callsign/data/events/M7.json'] as { callsigns: Record<string, unknown> };
+    const whole = shard.callsigns.M7TEE;
+    const table = DATA['callsign/data/events/meta.json'];
+    const broken: [string, () => void][] = [
+      ['the table of files', () => { failing = ['events/meta.json']; }],
+      ['the table of files, in another shape', () => { DATA['callsign/data/events/meta.json'] = { datasets: null }; }],
+      ['the dates', () => { DATA['callsign/data/events/meta.json'] = table; failing = ['events/M7.json']; }],
+      // A date of a kind the table does not have: unreadable, not dateless.
+      ['a kind', () => { shard.callsigns.M7TEE = { e: [[99, '2018-10-18', [[1, 1]]]], f: [] }; }],
+    ];
+    try {
+      for (const [what, breakIt] of broken) {
+        failing = [];
+        breakIt();
+        const main = await openPage('/file-open-data-e0.html?c=M7TEE');
+        expect(text(main, '.file-entry-says'), what).toBe('Allocated.');
+        expect(text(main, '.file-entry-dates-label'), what).toBe('Any dates this release gives could not be checked.');
+        expect(main.querySelector('.file-entry-dates'), what).toBeNull();
+      }
+    } finally {
+      DATA['callsign/data/events/meta.json'] = table;
+      shard.callsigns.M7TEE = whole;
+    }
   });
 
   it('FilePage_WhenTheFileDoesNotListTheCallsignAndIsIncomplete_SaysBoth', async () => {
