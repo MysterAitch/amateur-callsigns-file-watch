@@ -487,6 +487,16 @@ jobs:
       - name: Write comparison baseline
         if: ${{ !cancelled() }}
         run: node --experimental-strip-types src/ci/ci-summary.ts --write-baseline baseline.json || echo "no baseline written (merged results unavailable)"
+      # The same figures from main over the past weeks (#705), read-only with the
+      # default token. Printed to the log as well as the summary, which has no API.
+      - name: Write the trend
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+          A_JOB_FAILED: ${{ contains(needs.*.result, 'failure') }}
+        run: node --experimental-strip-types src/ci/ci-trend.ts baseline.json "$RUNNER_TEMP/ci-trend" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:

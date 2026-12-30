@@ -606,6 +606,20 @@ describe('cicd.yaml structure', { tags: ['unit'] }, () => {
     }
   });
 
+  it('SummaryTrend_IsWrittenAfterThisRunsOwnRecord_AndCanNeverFailTheJob', () => {
+    const doc = yaml.load(fs.readFileSync(WORKFLOW, 'utf8')) as {
+      jobs?: Record<string, { steps?: { run?: string; 'continue-on-error'?: unknown; 'timeout-minutes'?: unknown }[] }>;
+    };
+    const steps = doc.jobs?.coverage?.steps ?? [];
+    const record = steps.findIndex(step => step.run?.includes('--write-baseline baseline.json') === true);
+    const trend = steps.findIndex(step => step.run?.includes('src/ci/ci-trend.ts baseline.json') === true);
+    expect(record, 'the step that writes this run\'s record is missing').toBeGreaterThan(-1);
+    expect(trend, 'the trend reads the record, so it runs after it').toBeGreaterThan(record);
+    expect(steps[trend]['continue-on-error']).toBe(true);
+    // It waits on the network, and a required check waits on this job.
+    expect(steps[trend]['timeout-minutes']).toBeLessThanOrEqual(3);
+  });
+
   it('GoldenMasterClosurePaths_CoverTheReportSweepImportGraph_SoNarrowingCannotSilentlyOvercache', () => {
     // The golden cache key hashes the report sweep's DECLARED input closure. That
     // closure was narrowed off the whole src/ci directory to report-sweep.ts's
