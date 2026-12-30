@@ -74,8 +74,26 @@ export interface OnThisDayEntry {
   // its own earliest. Shorter where the series has no more dates.
   next: { day: string; callsigns: string[] }[];
   // Of the series' callsigns with a start date, how many have one from before
-  // the month it opened. Null unless predatesSeriesIntroduction.
-  fromBeforeItOpened: { count: number; dated: number } | null;
+  // the month it opened; and the same by year, from the first to the last with
+  // none left out. A series opens part of the way through a year, so that year
+  // can have some on each side. Null unless predatesSeriesIntroduction.
+  fromBeforeItOpened: { count: number; dated: number; years: StartYear[] } | null;
+}
+
+export interface StartYear {
+  year: string;
+  // Dated before the month the series opened, and in or after it.
+  before: number;
+  after: number;
+}
+
+function startYears(days: readonly string[], opened: string): StartYear[] {
+  const all = days.map(day => Number(day.slice(0, 4)));
+  const first = all.reduce((a, b) => Math.min(a, b));
+  const last = all.reduce((a, b) => Math.max(a, b));
+  const years = Array.from({ length: last - first + 1 }, (_, i): StartYear => ({ year: String(first + i), before: 0, after: 0 }));
+  days.forEach((day, i) => { years[all[i] - first][day.slice(0, 7) < opened ? 'before' : 'after'] += 1; });
+  return years;
 }
 
 const NEXT_DATES = 2;
@@ -175,7 +193,7 @@ export function computeOnThisDayEntries(projection: EventTimeProjection, ref: Re
       predatesSeriesIntroduction,
       next: nextDays.map(day => ({ day, callsigns: [...acc.earliestOf].filter(([, own]) => own === day).map(([callsign]) => callsign).sort() })),
       fromBeforeItOpened: predatesSeriesIntroduction
-        ? { count: days.filter(day => day.slice(0, 7) < seriesIntroduced).length, dated: days.length }
+        ? { count: days.filter(day => day.slice(0, 7) < seriesIntroduced).length, dated: days.length, years: startYears(days, seriesIntroduced) }
         : null,
     });
   }

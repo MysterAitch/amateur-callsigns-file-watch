@@ -215,7 +215,14 @@ describe('on-this-day entries (issue #726)', { tags: ['unit'] }, () => {
       ],
     });
     const entry = computeOnThisDayEntries(projection).find(e => e.series === 'M9');
-    expect(entry?.fromBeforeItOpened).toEqual({ count: 2, dated: 4 });
+    expect(entry?.fromBeforeItOpened).toMatchObject({ count: 2, dated: 4 });
+    // By year. It opened in October, so 2025 has some on each side, and a year
+    // with none is still in the run.
+    const years = entry?.fromBeforeItOpened?.years ?? [];
+    expect(years).toHaveLength(35);
+    expect(years[0]).toEqual({ year: '1991', before: 1, after: 0 });
+    expect(years[1]).toEqual({ year: '1992', before: 0, after: 0 });
+    expect(years[34]).toEqual({ year: '2025', before: 1, after: 2 });
     // Not a question for a series with no opening month, or none from before it.
     expect(computeOnThisDayEntries(fixtureProjection()).map(e => e.fromBeforeItOpened)).toEqual([null, null, null]);
   });

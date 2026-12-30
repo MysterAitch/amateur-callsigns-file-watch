@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   onThisDayManifest,
+  startsBySeries,
   timelineManifest,
   historyDatasets,
   historyCaveatLegend,
@@ -37,7 +38,7 @@ const ENTRY_START: OnThisDayEntry = {
   seriesIntroduced: '2018-10',
   predatesSeriesIntroduction: false,
   next: [{ day: '2018-10-19', callsigns: ['M7AAB'] }],
-  fromBeforeItOpened: { count: 1, dated: 3 },
+  fromBeforeItOpened: { count: 1, dated: 3, years: [{ year: '2017', before: 1, after: 0 }, { year: '2018', before: 0, after: 2 }] },
 };
 
 const ENTRY_CANCEL: OnThisDayEntry = {
@@ -106,6 +107,7 @@ describe('build-v1-history — on-this-day manifest', { tags: ['unit'] }, () => 
     expect(start.datasetIdxs).toEqual([0]);
     expect(start.callsigns).toEqual(['M7ABC', 'M7XYZ']);
     expect(start.next).toEqual([{ day: '2018-10-19', callsigns: ['M7AAB'] }]);
+    // Without the years, which only the timeline draws.
     expect(start.fromBeforeItOpened).toEqual({ count: 1, dated: 3 });
     // Nothing to say, so neither is there.
     expect(Object.keys(m.entries[1])).not.toContain('next');
@@ -113,6 +115,14 @@ describe('build-v1-history — on-this-day manifest', { tags: ['unit'] }, () => 
     // Every referenced caveat resolves in the legend.
     const legendIds = new Set(m.caveats.map(c => c.id));
     for (const e of m.entries) for (const id of e.caveatIds) expect(legendIds.has(id)).toBe(true);
+  });
+
+  it('StartsBySeries_ForSeriesWithStartsFromBeforeTheyOpened_GivesEachByYearInOrder', () => {
+    const later: OnThisDayEntry = { ...ENTRY_START, series: 'M9', seriesIntroduced: '2025-10', fromBeforeItOpened: { count: 1, dated: 1, years: [{ year: '2024', before: 1, after: 0 }] } };
+    expect(startsBySeries([later, ENTRY_CANCEL, ENTRY_START])).toEqual([
+      { series: 'M7', opened: '2018-10', count: 1, dated: 3, years: [{ year: '2017', before: 1, after: 0 }, { year: '2018', before: 0, after: 2 }] },
+      { series: 'M9', opened: '2025-10', count: 1, dated: 1, years: [{ year: '2024', before: 1, after: 0 }] },
+    ]);
   });
 
   it('OnThisDayManifest_WhenNoEntriesFold_ReportsAnHonestEmptyCalendarNotAFabricatedDay', () => {

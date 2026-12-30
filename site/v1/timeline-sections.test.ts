@@ -119,6 +119,46 @@ describe('v1 timeline — pure helpers', { tags: ['unit'] }, () => {
   });
 });
 
+describe('v1 timeline — start dates for one series', { tags: ['ui'] }, () => {
+  const M9 = { series: 'M9', opened: '2025-10', count: 5, dated: 12, years: [{ year: '2023', before: 1, after: 0 }, { year: '2024', before: 0, after: 0 }, { year: '2025', before: 4, after: 1 }, { year: '2026', before: 0, after: 6 }] };
+  const withSeries = (): ReturnType<typeof makeData> => makeData({ startsBySeries: [M9] });
+
+  it('SeriesStartsChart_WithNoScript_SaysWhoIsCountedAndWhatTheDatesAreNot', () => {
+    const fig = serveStatic(withSeries()).querySelector('#starts-M9');
+    expect(norm(fig?.querySelector('figcaption')?.textContent)).toBe('M9 start dates, by year12 callsigns with a start date');
+    expect(norm(fig?.querySelector('.hx-def')?.textContent)).toBe('Each callsign is counted once, at the earliest start or issue date in the Ofcom files we hold. The M9 series opened in October 2025, and 5 of these dates are from before then. We read those as the start of an earlier licence, not the day the callsign was issued.');
+    expect(fig?.querySelector('svg')?.getAttribute('aria-label')).toBe('M9 start dates, by year, from 2023 to 2026: 5 from before October 2025, and 7 from then on. (Figures are in the table below.)');
+  });
+
+  it('SeriesStartsChart_InTheYearTheSeriesOpened_DrawsAndCountsEachSideApart', () => {
+    const fig = serveStatic(withSeries()).querySelector('#starts-M9');
+    expect([...(fig?.querySelectorAll('.hx-legend li') ?? [])].map((li) => norm(li.textContent))).toEqual(['before October 2025', 'October 2025 or later']);
+    expect([...(fig?.querySelectorAll('.hx-data tr') ?? [])].map((r) => [...r.children].map((c) => norm(c.textContent)))).toEqual([
+      ['Year', 'before October 2025', 'October 2025 or later'], ['2023', '1', '0'], ['2025', '4', '1'], ['2026', '0', '6'],
+    ]);
+    // A column for each year holds both counts. Over it, from the foot, is the
+    // part from before the series opened: four of the five in 2025.
+    const heights = (cls: string): number[] => [...(fig?.querySelectorAll(cls) ?? [])].map((r) => Number(r.getAttribute('height')));
+    const [, , all2025] = heights('.hx-col');
+    expect(heights('.hx-col')).toHaveLength(4);
+    expect(heights('.hx-early')).toHaveLength(2);
+    expect(heights('.hx-early')[1] / all2025).toBeCloseTo(4 / 5, 2);
+  });
+
+  it('SeriesStartsChart_WhenAYearIsPointedAt_ReadsOutBothCounts', () => {
+    const fig = serveEnhanced(withSeries()).querySelector('#starts-M9');
+    const row = [...(fig?.querySelectorAll<HTMLElement>('.hx-data tbody tr') ?? [])][1];
+    row.querySelector('button')?.click();
+    expect([...(fig?.querySelectorAll('.hx-point > *') ?? [])].map((s) => norm(s.textContent))).toEqual(['2025', 'before October 2025: 4', 'October 2025 or later: 1']);
+  });
+
+  it('Timeline_WithNoSuchSeries_HasNoSectionForThem', () => {
+    const surface = serveStatic(makeData({ startsBySeries: [] }));
+    expect([...surface.querySelectorAll('h2')].map((h) => norm(h.textContent))).not.toContain(V1_COPY.history.timeline.bySeriesLabel);
+    expect(surface.querySelector('.hx-by-series')).toBeNull();
+  });
+});
+
 describe('v1 timeline — histogram + surface render', { tags: ['unit'] }, () => {
   it('Histogram_ForAKind_DrawsOneBarPerYearAndACompleteDataTable', () => {
     const fig = renderHistogram('licence issued', [['2018', 2], ['2019', 0], ['2020', 5]], 7);

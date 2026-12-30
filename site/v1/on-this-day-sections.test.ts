@@ -130,6 +130,9 @@ describe('v1 on-this-day — the no-JS baseline', { tags: ['ui'] }, () => {
     const early = { ...entry, year: '1991', day: '1991-07-26', series: 'M9', callsigns: ['M9ABC'], seriesIntroduced: '2025-10', predatesSeriesIntroduction: true };
     const carried = (fromBeforeItOpened: unknown): string => norm(serveStatic(makeData({ entries: [{ ...early, fromBeforeItOpened }] })).querySelector('.hx-carried')?.textContent);
     expect(carried({ count: 1430, dated: 1802 })).toMatch(/ 1,430 of the 1,802 M9 callsigns with a start date have one from before then\.$/);
+    // To the chart of them.
+    const [chart] = [...document.querySelectorAll('.hx-carried a')];
+    expect([chart.textContent, chart.getAttribute('href')]).toEqual(['1,430 of the 1,802', 'timeline.html#starts-M9']);
     // It is the only one.
     expect(carried({ count: 1, dated: 1802 })).toMatch(/ No other M9 callsign has a start date from before then\.$/);
   });

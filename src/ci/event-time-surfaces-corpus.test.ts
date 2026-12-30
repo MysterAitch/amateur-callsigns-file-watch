@@ -5,6 +5,7 @@ import * as path from 'path';
 import { foldEventTimeProjection, type EventTimeProjection } from './event-time-projection.ts';
 import { buildCallsignEventShards, type EventShardBuildSummary } from './build-callsign-event-shards.ts';
 import { computeOnThisDayEntries, type OnThisDayEntry } from './build-on-this-day.ts';
+import { startsBySeries } from './build-v1-history.ts';
 import { computeTimeline, timelineJson, type Timeline } from './build-timeline.ts';
 import { foldSubjectEvents, foldSubjectUniverse, type SubjectEventRow } from './state-at-t.ts';
 import { cleanedCallsign } from '../sources/ofcom-amateur/components.ts';
@@ -153,6 +154,19 @@ describe('event-time surfaces over the real corpus (issue #726)', { tags: ['data
       expect(entry.callsigns.length).toBeGreaterThan(0);
       expect(entry.datasetIdxs.length, `${entry.series}/${entry.event} must cite its asserting datasets`).toBeGreaterThan(0);
     }
+  });
+
+  it('StartsBySeries_RealCorpus_AddUpToTheCountsGivenInWordsAndToTheTimelinesOwn', () => {
+    const charts = startsBySeries(entries);
+    expect(charts.map(c => c.series)).toEqual(expect.arrayContaining(['M7', 'M8', 'M9']));
+    const toDate = new Map(timeline.buckets.at(-1)?.topSeries.map(s => [s.series, s.startsToDate]));
+    for (const { series, count, dated, years } of charts) {
+      expect(years.reduce((sum, { before }) => sum + before, 0), series).toBe(count);
+      expect(years.reduce((sum, { before, after }) => sum + before + after, 0), series).toBe(dated);
+      // The timeline counts each series apart, and names only the largest few.
+      if (toDate.has(series)) expect(toDate.get(series), series).toBe(dated);
+    }
+    expect(toDate.has('M7')).toBe(true);
   });
 
   it('Timeline_RealCorpus_HasHistogramsAndMonotonicCumulativeStarts', () => {

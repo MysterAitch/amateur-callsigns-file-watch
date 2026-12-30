@@ -1094,6 +1094,11 @@ main[data-page="glossary"] #sections + .note{margin-top:2rem}
 .hx-axis span,.hx-part-axis span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
 .hx-axis .hx-axis-start,.hx-part-axis .hx-axis-start{left:0;transform:none}
 .hx-axis .hx-axis-end,.hx-part-axis .hx-axis-end{right:0;transform:none}
+/* On a phone at twice the size the labels ran into each other. The two ends say
+   where the chart runs, and the table under it has every year. */
+@media (max-width:280px){
+  .hx-axis span:not(.hx-axis-start,.hx-axis-end),.hx-part-axis span:not(.hx-axis-start,.hx-axis-end){display:none}
+}
 .hx-summary,.hx-beyond,.hx-limit{margin:.35rem 0 0;font-size:14px}
 /* Drawn charts. A drawing carries geometry only, so every colour, line width
    and dash is set here by class. Lines keep their width however the drawing is
@@ -1106,13 +1111,17 @@ main[data-page="glossary"] #sections + .note{margin-top:2rem}
 .hx-plot.named .hx-col{fill:var(--line)}
 .hx-plot.named .hx-col.key{fill:var(--ink)}
 .hx-compare .hx-col{fill:var(--line)}
+/* Dates from before a series opened, in full ink over a paler column. Half ink
+   is over 3:1 on the page and against full ink, in light and in dark. */
+.hx-by-series .hx-col{fill-opacity:.5}
+.hx-early{fill:var(--ink);shape-rendering:crispEdges}
 .hx-grid line{stroke:var(--bg-2);stroke-width:1;vector-effect:non-scaling-stroke}
 .hx-line{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .hx-line.b{stroke-dasharray:5 4}
 /* The value scale sits in a gutter of its own, left of the plot: laid over the
    plot it covered the first columns. Everything placed by year - the axis and
    the named years - stays inside the wrapper, so it still lines up. */
-.hx-starts .hx-bars-wrap,.hx-compare .hx-bars-wrap{margin-left:48px}
+.hx-starts .hx-bars-wrap,.hx-compare .hx-bars-wrap,.hx-by-series .hx-bars-wrap{margin-left:48px}
 .hx-scale span{position:absolute;left:-48px;width:42px;text-align:right;transform:translateY(-50%);font-size:14px;
   line-height:1.2;color:var(--muted);font-variant-numeric:tabular-nums}
 /* The year under the pointer: a band over its column with a cap above the
@@ -1147,6 +1156,8 @@ main[data-page="glossary"] #sections + .note{margin-top:2rem}
 .hx-legend{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 24px;font-size:14px;color:var(--muted)}
 .hx-key{display:inline-block;vertical-align:middle;margin-right:8px}
 .hx-key.col{width:16px;height:10px;background:var(--line)}
+.hx-key.early,.hx-key.later{width:16px;height:10px;background:var(--ink)}
+.hx-key.later{opacity:.5}
 .hx-key.line{width:24px;height:0;border-top:2px solid var(--ink)}
 .hx-key.line.b{border-top-style:dashed}
 .hx-ahead .tl-rows{max-width:560px}

@@ -1101,6 +1101,8 @@ export const V1_COPY = {
       carriedHistory: 'This start is earlier than the {series} series itself ({month}), so it is not the day this callsign was issued. We read it as the start of an earlier licence, carried over (carried licence history).',
       // One odd date, or the front of many: which it is changes the reading.
       carriedMany: '{count} of the {dated} {series} callsigns with a start date have one from before then.',
+      // This much of it leads to the chart.
+      carriedManyLink: '{count} of the {dated}',
       carriedOnlyOne: 'No other {series} callsign has a start date from before then.',
       next: 'Next:',
       // The folded mechanism explainer; each caveat’s full gloss rides beside it
@@ -1170,6 +1172,16 @@ export const V1_COPY = {
       rowPickTotals: 'Show the totals up to the end of {year}',
       compareName: '{label}, from {first} to {last}.',
       compareTable: 'Data table (all of these fields, every year with events)',
+      // A chart for each series with start dates from before it opened.
+      bySeriesLabel: 'Start dates from before a series opened',
+      bySeriesNote: 'We know the opening month of only a few series. These are the ones with callsigns that have a start date from before it.',
+      seriesStartsLabel: '{series} start dates, by year',
+      seriesStartsTotal: '{count} callsigns with a start date',
+      seriesStartsNote: 'Each callsign is counted once, at the earliest start or issue date in the Ofcom files we hold. The {series} series opened in {month}, and {count} of these dates are from before then. We read those as the start of an earlier licence, not the day the callsign was issued.',
+      seriesStartsName: '{label}, from {first} to {last}: {count} from before {month}, and {rest} from then on.',
+      seriesStartsBefore: 'before {month}',
+      seriesStartsAfter: '{month} or later',
+      seriesStartsTable: 'Data table (every year with a start date)',
       rowsToCome: '{year} (to come)',
       rowsLater: 'Also stated, further ahead: {list}.',
       // The title over a kind's own chart, and the one-line note under it. A

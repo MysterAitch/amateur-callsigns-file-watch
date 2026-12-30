@@ -35,7 +35,8 @@
 import { OFCOM_LETTERS, V1_COPY } from './copy.js';
 import { el, svgEl } from './el.js';
 import { caveatLinks, explainer, wireFoldLinks } from './history-common.js';
-import { fill, link, withLink } from './page-parts.js';
+import { formatSeriesIntroMonth } from './day-in-words.js';
+import { fill, inFigures, link, withLink } from './page-parts.js';
 import { inlineTerm, wireTermPopovers } from './glossary.js';
 import { bracketedDate } from './publication-name.js';
 
@@ -70,9 +71,19 @@ const EMBEDDED_ATTRIBUTE = 'data-readout';
  * @property {HistoryDataset[]} datasets
  * @property {{ id: string, label: string }[]} kinds
  * @property {HistoryCaveat[]} caveats
+ * @property {SeriesStarts[]} [startsBySeries]
  * @property {Record<string, Array<[string, number]>>} histograms
  * @property {Record<string, number>} totals
  * @property {TimelineBucket[]} buckets
+ */
+
+/**
+ * @typedef {object} SeriesStarts  a series with start dates from before it opened
+ * @property {string} series
+ * @property {string} opened  the month, as yyyy-mm
+ * @property {number} count   callsigns dated before that month
+ * @property {number} dated   callsigns with a start date
+ * @property {{ year: string, before: number, after: number }[]} years  how many are dated before that month, and how many in it or after
  */
 
 /**
@@ -1614,6 +1625,51 @@ function pickableRows(details, labelTemplate, onPick, state = 'aria-pressed') {
   };
 }
 
+/**
+ * One series' callsigns by the year of their earliest start, with the part from
+ * before the series opened marked. The two parts of a year are one column, so
+ * the pointer readout and the axis count years as they do on every other chart.
+ * @param {SeriesStarts} starts
+ * @returns {HTMLElement}
+ */
+function renderSeriesStarts({ series, opened, count, dated, years }) {
+  const copy = V1_COPY.history.timeline;
+  const month = formatSeriesIntroMonth(opened);
+  const label = fill(copy.seriesStartsLabel, { series });
+  const fig = el('figure', { class: 'hx-chart hx-by-series', id: `starts-${series}` });
+  fig.appendChild(el('figcaption', null, label, el('span', { class: 'hx-total' }, fill(copy.seriesStartsTotal, { count: inFigures(dated) }))));
+  fig.appendChild(el('p', { class: 'note hx-def' }, fill(copy.seriesStartsNote, { series, month, count: inFigures(count) })));
+
+  /** @type {Array<[string, number]>} */
+  const both = years.map(({ year, before, after }) => [year, before + after]);
+  const scale = chartScale(both.reduce((most, [, n]) => Math.max(most, n), 0));
+  // A year too small to see is drawn at the least height, as its column is.
+  const early = years.flatMap(({ before }, i) => {
+    if (before === 0) return [];
+    const height = Math.max(coord((before / scale.max) * 100), MIN_COLUMN_SHARE);
+    return [svgEl('rect', { class: 'hx-early', x: coord(i + 0.1), y: coord(100 - height), width: 0.8, height })];
+  });
+  const name = fill(copy.seriesStartsName, {
+    label, month, first: years[0].year, last: years[years.length - 1].year, count: inFigures(count), rest: inFigures(dated - count),
+  });
+  const wrap = el('div', { class: 'hx-bars-wrap' });
+  wrap.appendChild(columnPlot(both, scale, `${name} ${copy.histogramFiguresBelow}`, new Set(), early));
+  const axis = renderAxis(years.map(({ year }) => year));
+  if (axis !== null) wrap.appendChild(axis);
+  fig.appendChild(wrap);
+
+  const earlier = fill(copy.seriesStartsBefore, { month });
+  const later = fill(copy.seriesStartsAfter, { month });
+  fig.appendChild(el('ul', { class: 'hx-legend' },
+    el('li', null, el('i', { class: 'hx-key early' }), earlier),
+    el('li', null, el('i', { class: 'hx-key later' }), later)));
+  fig.appendChild(dataTable(copy.seriesStartsTable, [earlier, later], [
+    years.map(({ year, before }) => [year, before]),
+    years.map(({ year, after }) => [year, after]),
+  ]));
+  return fig;
+}
+
 // The kinds the charts treat by name. Every other kind - one the record gains
 // later included - is drawn as a plain chart, so nothing here can hide a kind.
 const STARTS_KIND = 'licence-version-original-start';
@@ -1743,6 +1799,12 @@ export function renderStatic(data) {
 
   surface.appendChild(el('h2', { class: 'lbl' }, copy.histogramsLabel));
   for (const chart of renderCharts(data, lastYear)) surface.appendChild(chart);
+
+  if (data.startsBySeries !== undefined && data.startsBySeries.length > 0) {
+    surface.appendChild(el('h2', { class: 'lbl' }, copy.bySeriesLabel));
+    surface.appendChild(el('p', { class: 'note hx-def' }, copy.bySeriesNote));
+    for (const starts of data.startsBySeries) surface.appendChild(renderSeriesStarts(starts));
+  }
 
   // ONE region holds everything the year slider governs: its heading, the
   // slider itself (added by the page's script, above the readout), the readout
