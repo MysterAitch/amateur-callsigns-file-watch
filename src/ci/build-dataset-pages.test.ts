@@ -968,6 +968,8 @@ describe('Dataset pages build', () => {
     expect(m7).toMatch(/index\.html\?c=[A-Z0-9]/); // examples deep-link into the lookup
     // Status-breakdown counts link to the filtered lookup ("which N?").
     expect(m7).toContain('../index.html?series=M7&status=Allocated');
+    // The opening month rests on one held list, which the page links to.
+    expect(m7).toContain('<a href="../datasets/foi/ofcom-2020-10-23--reserved-callsigns/index.html">the callsigns reserved on 23 October 2020</a>');
     // Observed-but-unreferenced series are flagged, not passed off as
     // established (M2 exists in the register, not in reference data).
     const m2 = fs.readFileSync(path.join(outputDir, 'series', 'M2.html'), 'utf8');

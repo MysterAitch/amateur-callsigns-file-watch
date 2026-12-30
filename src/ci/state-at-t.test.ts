@@ -650,6 +650,8 @@ describe('state-at-t rendering', { tags: ['unit'] }, () => {
     expect(md).toContain('# State-at-t reconstruction (bi-temporal)');
     for (const gloss of RULE_GLOSSES.keys()) expect(md).toContain(`**${gloss}**`);
     for (const caveat of CAVEAT_GLOSSES.keys()) expect(md).toContain(`**${caveat}**`);
+    // A caveat that rests on somebody else's word links to where they said it.
+    expect(md).toMatch(/\*\*pre-1977\*\* — .*\(source: \[OARC community wiki\]\(https:\/\/wiki\.oarc\.uk\/uk-callsigns\)\)$/m);
     for (const kind of EVENT_DATE_KINDS) expect(md).toContain(`\`${kind}\``);
     expect(md).toContain('| `licence-issued` | licence-start | 2 | 103,901 | 207,802 | 1920-01-01 → 2019-09-12 | 2019-08, 2019-09-12 |');
     expect(md).toContain('- Cleaned subjects in the ledger: 200,000');

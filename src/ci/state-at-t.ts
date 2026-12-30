@@ -77,6 +77,20 @@ import {
 } from './event-time-coherency.ts';
 import { time, perfReport } from '../shared/perf.ts';
 import { explained } from './explainer-links.ts';
+import { CAVEAT_SOURCES } from '../../site/v1/copy.js';
+
+/** The outside source a caveat rests on. Asking for one that names none is a mistake in the caller. */
+export function caveatSourceOf(caveat: StateCaveat): { named: string; href: string } {
+  const source = CAVEAT_SOURCES[caveat];
+  if (source === undefined) throw new Error(`the caveat "${caveat}" names no source`);
+  return source;
+}
+
+function caveatSourceNote(caveat: StateCaveat): string {
+  if (CAVEAT_SOURCES[caveat] === undefined) return '';
+  const { named, href } = caveatSourceOf(caveat);
+  return ` (source: [${named}](${href}))`;
+}
 
 // --- Authored state contributions ------------------------------------------
 //
@@ -1009,7 +1023,7 @@ export function renderStateAtTReport(report: StateAtTReport): string {
     '',
     'Findings carry caveats by id (each used only with this meaning):',
     '',
-    ...[...CAVEAT_GLOSSES.entries()].map(([caveat, gloss]) => `- **${caveat}** — ${gloss}`),
+    ...[...CAVEAT_GLOSSES.entries()].map(([caveat, gloss]) => `- **${caveat}** — ${gloss}${caveatSourceNote(caveat)}`),
     '',
     '## How each event kind contributes',
     '',

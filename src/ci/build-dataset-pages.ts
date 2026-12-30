@@ -1875,6 +1875,9 @@ function buildSeriesPages(outputDir: string, baseUrl: string): { urls: string[];
         `<tr><th scope="row">issuing status</th><td>${escapeHtml(ref.issuing_status)}</td></tr>`,
         `<tr><th scope="row">${glossaryTerm('rsl', 1, { label: 'RSL' })} required</th><td>${escapeHtml(ref.rsl_required)}</td></tr>`,
         ...(ref.notes ? [`<tr><th scope="row">notes</th><td>${escapeHtml(ref.notes)}</td></tr>`] : []),
+        // The table's own notes are plain text, so the list behind the M7 date
+        // is linked from here.
+        ...(series === 'M7' ? ['<tr><th scope="row">source of the opening month</th><td><a href="../datasets/foi/ofcom-2020-10-23--reserved-callsigns/index.html">the callsigns reserved on 23 October 2020</a></td></tr>'] : []),
         '</tbody>',
         '</table>',
       );

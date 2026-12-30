@@ -210,6 +210,13 @@ describe('on-this-day page render (issue #726)', { tags: ['unit'] }, () => {
     expect(html).toMatch(/earliest surviving date, not “the true original”/);
   });
 
+  it('OnThisDayPage_WhereItNamesAnOutsideSource_LinksToThatSource', () => {
+    const projection = fixtureProjection();
+    const html = renderOnThisDayPage(computeOnThisDayEntries(projection), projection);
+    expect(html).toMatch(/<a href="https:\/\/wiki\.oarc\.uk\/uk-callsigns"[^>]*>OARC community wiki /);
+    expect(html).toMatch(/<a href="https:\/\/webarchive\.nationalarchives\.gov\.uk\/[^"]*foi-re-issue-amateur-radio-call-signs\.pdf"[^>]*>letter of 22 December 2017 /);
+  });
+
   it('OnThisDayPage_CarriedHistoryEntry_NamesTheSeriesIntroductionInline', () => {
     const projection = foldEventTimeProjection({
       sources: [
@@ -234,7 +241,7 @@ describe('on-this-day page render (issue #726)', { tags: ['unit'] }, () => {
     const projection = fixtureProjection();
     const html = renderOnThisDayPage(computeOnThisDayEntries(projection), projection);
     expect(html).not.toContain('field dictionary');
-    expect(html).toContain('A letter of 22 December 2017 from Ofcom says of one list of re-issued callsigns');
+    expect(html).toMatch(/A <a [^>]*>letter of 22 December 2017 .*?<\/a> from Ofcom says of one list of re-issued callsigns/);
     // GB is read as a series. What those callsigns lack is a date.
     expect(html).toContain('Special event callsigns (<code>GB…</code>) have no licence start or cancellation date in these files');
   });

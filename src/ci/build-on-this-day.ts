@@ -34,7 +34,8 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { contributionOf, EARLIEST_SURVIVING_KINDS, isMonthPrecisionVintage, type StateCaveat } from './state-at-t.ts';
+import { OFCOM_LETTERS } from '../../site/v1/copy.js';
+import { caveatSourceOf, contributionOf, EARLIEST_SURVIVING_KINDS, isMonthPrecisionVintage, type StateCaveat } from './state-at-t.ts';
 import { CAVEAT_LABELS, caveatLabelOf, kindLabelOf } from './build-callsign-event-shards.ts';
 import { datasetIndexOf, type EventDatasetRef, type EventTimeProjection } from './event-time-projection.ts';
 import { parseCallsign, loadReferenceData, type ReferenceData } from '../sources/ofcom-amateur/components.ts';
@@ -260,9 +261,10 @@ export function renderOnThisDayPage(entries: readonly OnThisDayEntry[], projecti
     + 'starts may have existed and left no surviving trace; a later vintage can even carry <em>less</em> early '
     + 'history than an earlier one.</li>',
     `<li><b>${escapeHtml(caveatLabelOf('pre-1977'))}</b> — original start dates before 1977 are attested-unreliable `
-    + '(OARC, citing an administrative glitch by the then regulator).</li>',
+    + `(the ${externalLink(caveatSourceOf('pre-1977').href, caveatSourceOf('pre-1977').named)}, citing an administrative glitch by the then regulator).</li>`,
     '<li><b>carried licence history</b> — an original start date is not always the day the callsign was issued. '
-    + 'A letter of 22 December 2017 from Ofcom says of one list of re-issued callsigns that it is the start date '
+    + `A ${externalLink(OFCOM_LETTERS.reissued.href, OFCOM_LETTERS.reissued.named)} from Ofcom `
+    + 'says of one list of re-issued callsigns that it is the start date '
     + 'of the licence each was re-issued under. We hold an opening month for three series (M7 from October 2018, '
     + 'M8 and M9 from October 2025), and each has some callsigns with a date before it. Where the earliest start '
     + 'in one of those three is such a date, the entry says so.</li>',
