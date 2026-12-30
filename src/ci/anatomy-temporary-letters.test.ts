@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
-import { temporaryLetterRows, temporarySuffixRows } from './build-callsign-shards.ts';
+import { regionalLetterTable, temporaryLetterRows, temporarySuffixRows } from './build-callsign-shards.ts';
 
 // The Anatomy page's table of temporary RSLs is written into the page, so it
 // is read without script. It was once written by hand from two documents
@@ -44,6 +44,23 @@ const suffixPageRows = () => [...(suffixTable()?.querySelectorAll('tbody tr') ??
 const NOTICE: Record<string, string> = { required: 'Required', 'not-required': 'Not required', 'not-stated': 'Not stated' };
 // A sentence part as a table cell: its first letter in capitals.
 const cell = (s: string): string => (s === '' ? '' : s[0].toUpperCase() + s.slice(1));
+
+describe('v1 anatomy page - the table of regional letters is the reference data', { tags: ['unit'] }, () => {
+  it('AnatomyPage_RegionalLetterTable_GivesEachLetterTheAreaAndLicencesTheCallsignPageDoes', () => {
+    // Found by what its columns are, so a reworded caption does not lose it.
+    const found = [...page().querySelectorAll('table')].filter((t) => /All licences.*Club/.test(norm(t.querySelector('thead')?.textContent)));
+    expect(found).toHaveLength(1);
+    const onPage = [...found[0].querySelectorAll('tbody tr')].flatMap((tr) => {
+      const [region, ...columns] = [...tr.querySelectorAll('th, td')];
+      return ['all', 'full-club-only'].flatMap((scope, column) => [...(columns[column]?.querySelectorAll('code') ?? [])]
+        .map((letter) => `${norm(letter.textContent)}: ${norm(region?.textContent)}, ${scope}`));
+    });
+    const inData = Object.entries(regionalLetterTable()).map(([letter, { region, scope }]) => `${letter}: ${region}, ${scope}`);
+    expect(inData.length).toBeGreaterThan(0);
+    expect(onPage).toHaveLength(inData.length);
+    expect(new Set(onPage)).toEqual(new Set(inData));
+  });
+});
 
 describe('v1 anatomy page - the table of temporary RSLs is the reference data', { tags: ['unit'] }, () => {
   it('AnatomyPage_TemporaryRslTable_HasOneRowForEachRowOfTheReferenceDataInItsOrder', () => {
