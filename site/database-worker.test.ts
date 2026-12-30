@@ -186,6 +186,28 @@ describe('reading a database that sometimes does not answer (issue #1233)', { ta
     expect(worker.warnings[0]).toMatch(READ_SENT_AGAIN);
   });
 
+  // The library asks for several pages at once, and does not stop at the end of
+  // a chunk file. The host then gives what is left of that file, and the library
+  // asks the next file for the rest.
+  it('DatabaseRead_WhenItRunsPastTheEndOfTheFile_TakesWhatIsLeftOfTheFile', () => {
+    const worker = openWorker([{ status: 206, bytes: 1024, range: 'bytes 0-1023/1024' }]);
+    expect(worker.read()).toBe(206);
+    expect(worker.sent).toHaveLength(1);
+    expect(worker.warnings).toEqual([]);
+  });
+
+  const notTheRestOfTheFile: [string, Part][] = [
+    ['StopsBeforeTheEndOfTheFile', { status: 206, bytes: 1024, range: 'bytes 0-1023/1025' }],
+    ['HasFewerBytesThanItSays', { status: 206, bytes: 1000, range: 'bytes 0-1023/1024' }],
+    ['StartsLaterThanAsked', { status: 206, bytes: 1024, range: 'bytes 1024-2047/2048' }],
+    ['IsOfACompressedCopy', { status: 206, bytes: 1024, range: 'bytes 0-1023/1024', encoding: 'gzip' }],
+  ];
+  it.each(notTheRestOfTheFile)('DatabaseRead_WhenAShortAnswer%s_IsSentAgain', (_, wrong) => {
+    const worker = openWorker([wrong, 'answers']);
+    expect(worker.read()).toBe(206);
+    expect(worker.sent).toHaveLength(2);
+  });
+
   it('DatabaseRead_WhenEveryAnswerIsWrong_FailsInsteadOfHandingThemOver', () => {
     const cutShort: Part = { status: 206, bytes: 512, range: 'bytes 0-4095/125000' };
     const worker = openWorker([cutShort, cutShort, cutShort, 'answers']);
