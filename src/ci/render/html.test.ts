@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import * as fs from 'fs';
+import { codepointCompare } from '../../shared/normalise.ts';
 import { escapeHtml, passesSchemeAllowlist, neutraliseDisallowedScheme, externalLink } from './html.ts';
 import { passesSchemeAllowlist as shippedPassesSchemeAllowlist } from '../../../site/v1/safe-url.js';
 import { escapeHtml as shippedEscapeHtml } from '../../../site/callsign-pill.js';
@@ -28,6 +30,14 @@ describe('escapeHtml', { tags: ['unit'] }, () => {
     // its comment said the two were the same.
     const everyAsciiCharacter = Array.from({ length: 128 }, (_, code) => String.fromCharCode(code)).join('');
     for (const text of [everyAsciiCharacter, '&amp;', "O'Brien & Co", '']) expect(shippedEscapeHtml(text)).toBe(escapeHtml(text));
+  });
+
+  it('Escaping_AcrossTheSourceFiles_IsWrittenOutOnlyWhereACopyIsExplained', () => {
+    // It looks for the usual spelling, so a copy written another way gets past.
+    const files = ['src', 'site'].flatMap((root) => fs.readdirSync(root, { recursive: true, encoding: 'utf8' }).map((name) => `${root}/${name.replaceAll('\\', '/')}`))
+      .filter((name) => /\.(?:ts|js)$/.test(name) && !/\.test\.ts$/.test(name));
+    const writtenOut = files.filter((name) => /\.replace(?:All)?\((?:\/&\/g|['"]&['"]), ['"]&amp;['"]\)/.test(fs.readFileSync(name, 'utf8')));
+    expect(writtenOut.sort(codepointCompare)).toEqual(['site/callsign-pill.js', 'src/ci/render/html.ts', 'src/shared/render-markdown.ts']);
   });
 
   it('EscapeHtml_WhenValueSitsInADoubleQuotedAttribute_CannotBreakOut', () => {

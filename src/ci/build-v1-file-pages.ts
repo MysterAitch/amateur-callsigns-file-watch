@@ -46,6 +46,7 @@ import { serialise, setBuildDocument } from '../../site/v1/el.js';
 import { filePageName, pageTitle, renderStatic } from '../../site/v1/file-sections.js';
 import { V1_COPY } from '../../site/v1/copy.js';
 import { filesModel, readDatasets, type FilesDataset } from './build-v1-files.ts';
+import { escapeHtml } from './render/html.ts';
 import { assertBalancedRegions, assertReparsesIdentically, stampMarkedRegion } from './static-region.ts';
 
 setBuildDocument(new JSDOM('').window.document);
@@ -284,8 +285,6 @@ export function archiveReader(archiveDir: string): ReadArchive {
   };
 }
 
-const escapeText = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
 export function buildV1FilePages(siteRoot: string, archiveDir: string = 'archive'): number {
   const template = path.join(siteRoot, 'file.html');
   if (!fs.existsSync(template)) {
@@ -311,7 +310,7 @@ export function buildV1FilePages(siteRoot: string, archiveDir: string = 'archive
     // A function, not a string: a replacement string is read for patterns, so a
     // title holding a dollar sign and an ampersand would pull the template's
     // own title, or the rest of the page, into the new one.
-    const title = `<title>${escapeText(pageTitle(model))}</title>`;
+    const title = `<title>${escapeHtml(pageTitle(model))}</title>`;
     return { page, html: stamped.html.replace(templateTitle, () => title) };
   });
 
