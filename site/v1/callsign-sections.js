@@ -139,6 +139,9 @@ const sectionLabel = (text) => el('h2', { class: 'lbl' }, text);
  * @property {{ series: string, level: string, status: string } | null} [typedSeries]  on a miss, what the table of prefixes says of the typed callsign's series, when it lists it
  * @property {string | null} [listedSeries]  this callsign's series, where the table of prefixes lists it
  * @property {TypedPieces} [typedPieces]  on a miss, what the typed text is made of
+ * @property {string[]} [amongWords]  on a miss, the callsigns entered among other words
+ * @property {LookalikeCallsign[]} [lookalikes]  on a miss, the callsigns held that look like what was entered
+ * @property {string | null} [startOf]  on a miss, the series whose callsigns start with what was entered
  * @property {NonNullable<LetterMeaning['more']>[]} [letterAsides]  on a miss, what is recorded of the second letter of each callsign in a longer text; where the text is the callsign alone, its parts say it
  * @property {ContestListing | null} [contestListing]  on a miss, what the contest table says of a contest-shaped callsign it lists
  * @property {DatedEntry[] | null} [contestDates]  on a miss, what the held copies of the contest table date of a contest-shaped callsign, or of the contest callsigns listed against any other
@@ -348,6 +351,72 @@ export function typedPiecesOf(cleaned, temporarySuffixes, callsignParts) {
   return { additions, callsigns, visitorHome: null, visitorRest: null, prefix, slashed: callsigns.length === 1, onward: callsigns.length > 0 ? callsigns : additions.length > 0 ? [rest] : [] };
 }
 
+/** The most callsigns offered from one entry: a pasted list can hold thousands. */
+const OFFERED_MAX = 8;
+
+/**
+ * The callsigns in an entry of more than one word, in the order entered. The
+ * cleaning rule takes spaces out before anything is looked up, so only the
+ * entry itself still shows where one callsign ended and the next began.
+ * @param {string} entered
+ * @param {import('../callsign.js').ShardManifest['temporarySuffixes']} temporarySuffixes
+ * @param {((value: string) => { pre: string, rsl: string, sfx: string } | null) | undefined} callsignParts
+ * @returns {string[]}
+ */
+function callsignsAmongWords(entered, temporarySuffixes, callsignParts) {
+  const words = entered.toUpperCase().split(/[\s,;&+|]+/).map((word) => word.replace(/^[^A-Z0-9]+|[^A-Z0-9]+$/g, '')).filter((word) => word !== '');
+  if (words.length < 2) return [];
+  // GB and a number alone is the start of a callsign and not one.
+  return [...new Set(words.flatMap((word) => typedPiecesOf(word, temporarySuffixes, callsignParts).callsigns))].filter((callsign) => !/^GB\d+$/.test(callsign));
+}
+
+/** @typedef {{ callsign: string, swaps: { from: Lookalike, to: Lookalike }[] }} LookalikeCallsign  a callsign, and how it differs from what was entered */
+/** @typedef {'0' | '1' | 'I' | 'O'} Lookalike */
+
+/**
+ * The callsigns that differ from a text only in having the number a callsign
+ * has in one place, or the letters it has after it, where the text has the
+ * letter or number that looks the same. Read by place, since a callsign can
+ * have a letter O or I of its own. Whether anything holds them is for the
+ * caller to find: a word such as GOLD reads as one too.
+ * @param {string} cleaned
+ * @param {(value: string) => { pre: string, rsl: string, sfx: string } | null} callsignParts
+ * @returns {LookalikeCallsign[]}
+ */
+export function lookalikesOf(cleaned, callsignParts) {
+  /** @type {LookalikeCallsign[]} */
+  const found = [];
+  // The text read with no letter between the first character and the number,
+  // and read with one.
+  for (const shape of [/^([GM2])([0-9IO])([A-Z01]+)$/, /^([GM2][A-Z])([0-9IO])([A-Z01]+)$/]) {
+    const m = shape.exec(cleaned);
+    if (m === null) continue;
+    const callsign = `${m[1]}${m[2].replace('O', '0').replace('I', '1')}${m[3].replaceAll('0', 'O').replaceAll('1', 'I')}`;
+    if (callsign === cleaned || callsignParts(callsign) === null) continue;
+    /** @type {LookalikeCallsign['swaps']} */
+    const swaps = [];
+    [...callsign].forEach((to, i) => {
+      if (to !== cleaned[i] && !swaps.some((s) => s.to === to)) swaps.push({ from: /** @type {Lookalike} */ (cleaned[i]), to: /** @type {Lookalike} */ (to) });
+    });
+    found.push({ callsign, swaps });
+  }
+  return found;
+}
+
+/**
+ * The series a text is the start of, with nothing after it (M7, 2W0), where our
+ * table lists the series and any letter in it.
+ * @param {string} cleaned
+ * @param {import('../callsign.js').ShardManifest} manifest
+ * @returns {string | null}
+ */
+function seriesStartedBy(cleaned, manifest) {
+  const m = /^([GM2])([A-Z])?(\d)$/.exec(cleaned);
+  if (m === null || (m[2] !== undefined && !Object.hasOwn(manifest.regionalLetters ?? {}, m[2]))) return null;
+  const series = `${m[1]}${m[3]}`;
+  return Object.hasOwn(manifest.prefixSeries ?? {}, series) ? series : null;
+}
+
 /**
  * The home callsign of a held visitor's callsign: what the record carries
  * after the UK prefix and slash, where the build read the row as that form.
@@ -407,7 +476,7 @@ function isContestShape(parts) {
  * @param {import('../callsign.js').ShardManifest} manifest
  * @returns {ContestListing | null}  null where the table does not list it
  */
-function contestListingFor(parts, manifest) {
+export function contestListingFor(parts, manifest) {
   const table = manifest.contestCallsigns;
   if (!isContestShape(parts) || table === undefined) return null;
   const code = `${parts.pre}${parts.sfx}`;
@@ -877,7 +946,7 @@ function twinLabel(conflict) {
 
 /**
  * @param {object} deps
- * @param {{ key: string | null, record: CallsignRecord | null, cleaned: string, typed: string, viaRendering?: boolean, input?: LookupInput }} deps.res
+ * @param {{ key: string | null, record: CallsignRecord | null, cleaned: string, typed: string, viaRendering?: boolean, input?: LookupInput, lookalikes?: LookalikeCallsign[] }} deps.res
  * @param {ShardManifest} deps.manifest
  * @param {import('../callsign-events.js').EventRecord | null} deps.eventRecord
  * @param {import('../callsign-events.js').EventsMeta | null} deps.eventMeta
@@ -923,7 +992,7 @@ export function buildCallsignModel(deps) {
       return more === undefined ? [] : [more];
     });
     const currency = { known: registerIndices.length > 0, asOf: null, newest: registerIndices.length > 0 ? (deps.newestRegister?.vintage ?? null) : null, inNewest: false, statusFromNewest: false };
-    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: onTypedParts.anatomy, typedLetter, noted: notedFromText, seriesNote: onTypedParts.seriesNote, typedSeries, listedSeries: typedSeries?.series ?? null, formNotes: formNotesFor(res.cleaned, typedPieces, manifest, deps.callsignParts, deps.prefixHolder ?? null), dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input, typedPieces, letterAsides, contestListing: contestListingFor(typedParts, manifest), contestDates: contestDatesFor(typedParts, manifest) ?? contestLicenseeDatesFor(typedParts, manifest, deps.callsignParts) };
+    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: onTypedParts.anatomy, typedLetter, noted: notedFromText, seriesNote: onTypedParts.seriesNote, typedSeries, listedSeries: typedSeries?.series ?? null, formNotes: formNotesFor(res.cleaned, typedPieces, manifest, deps.callsignParts, deps.prefixHolder ?? null), dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input, typedPieces, amongWords: callsignsAmongWords(input?.entered ?? '', manifest.temporarySuffixes, deps.callsignParts), lookalikes: res.lookalikes ?? [], startOf: seriesStartedBy(res.cleaned, manifest), letterAsides,contestListing: contestListingFor(typedParts, manifest), contestDates: contestDatesFor(typedParts, manifest) ?? contestLicenseeDatesFor(typedParts, manifest, deps.callsignParts) };
   }
 
   const latest = deps.latestSummary(record, manifest);
@@ -1762,8 +1831,25 @@ function appendMiss(head, model) {
   callout.append(fillTemplate(c.noRecord, { lookedUp }));
   head.appendChild(callout);
   // Every way onward, then an aside for each thing worth knowing: none stands
-  // in for another.
-  for (const way of model.typedPieces?.onward ?? []) callout.appendChild(wayOnward(way));
+  // in for another. The callsigns among words are offered in place of those in
+  // the text with its spaces out, which runs one callsign into the next.
+  const amongWords = model.amongWords ?? [];
+  if (amongWords.length > 1) {
+    callout.appendChild(el('p', { class: 'callout-lead' }, amongWords.length > OFFERED_MAX
+      ? `${c.oneAtATime} ${fillTemplate(c.firstOfSeveral, { shown: String(OFFERED_MAX), count: String(amongWords.length) })}`
+      : c.oneAtATime));
+  }
+  const ways = amongWords.length > 0 ? amongWords.slice(0, OFFERED_MAX) : model.typedPieces?.onward ?? [];
+  for (const way of ways) callout.appendChild(wayOnward(way));
+  for (const { callsign, swaps } of model.lookalikes ?? []) {
+    const said = swaps.map((s) => fillTemplate(c.lookalikeSwap, { from: c.characters[s.from], to: c.characters[s.to] })).join(' and ');
+    callout.appendChild(el('p', { class: 'callout-lead' }, fillTemplate(c.lookalike, { callsign, swaps: said })));
+    callout.appendChild(wayOnward(callsign));
+  }
+  if (model.startOf != null) {
+    callout.appendChild(el('p', { class: 'callout-lead' }, fillTemplate(c.startOfSeries, { lookedUp })));
+    callout.appendChild(el('p', { class: 'callout-action' }, link(seriesHref(model.startOf), fillTemplate(V1_COPY.callsign.seriesLinkOut, { series: seriesName(model.startOf) }))));
+  }
   for (const more of model.letterAsides ?? []) head.appendChild(letterAside(more));
   for (const addition of model.typedPieces?.additions ?? []) head.appendChild(goodToKnow(additionBody(addition)));
 }

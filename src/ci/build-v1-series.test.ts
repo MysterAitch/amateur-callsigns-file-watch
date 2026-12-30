@@ -5,7 +5,9 @@ import * as path from 'path';
 import { JSDOM } from 'jsdom';
 import { loadReferenceData } from '../sources/ofcom-amateur/components.ts';
 import { buildV1Series, SERIES_REGION_END, SERIES_REGION_START, type SeriesList } from './build-v1-series.ts';
+import { lookupTables } from './build-callsign-shards.ts';
 import { readOpenDataRows } from './published-list.ts';
+import { seriesHref } from '../../site/v1/page-parts.js';
 
 // The page of the callsign series. The list is made up, and what the page must
 // say of it is written out here; the table of prefixes is the committed one.
@@ -82,6 +84,19 @@ describe('build-v1-series - the page of callsign series', { tags: ['unit'] }, ()
     expect(under('Intermediate')).toEqual(['M8', 'M9', '2#0', '2#1']);
     expect(under('Full')).toEqual(['G0', 'G1', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'M0', 'M1', 'M5', 'G2']);
     expect(under('Not in Ofcom’s guidance')).toEqual(['M2']);
+  });
+
+  it('SeriesPage_ForEverySeriesTheLookUpCanLinkTo_HasARowAtThatAddress', () => {
+    // The look-up writes these links in the browser, from its own copy of the
+    // table, where the check of the built site's links cannot see them.
+    const doc = build();
+    const series = Object.keys(lookupTables(loadReferenceData()).prefixSeries);
+    expect(series.length).toBeGreaterThan(15);
+    for (const key of series) {
+      const [page, id] = seriesHref(key).split('#');
+      expect(page).toBe(PAGE);
+      expect(rowOf(doc, decodeURIComponent(id)).length, key).toBeGreaterThan(0);
+    }
   });
 
   it('SeriesPage_WhereEntriesHaveNoPlaceInTheTables_SaysHowManyAndWhy', () => {
