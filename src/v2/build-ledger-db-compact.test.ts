@@ -395,6 +395,26 @@ describe('the emits_edges gate re-presents exactly what the ledger emitted (issu
     }
   });
 
+  it('CompactBuild_WhenASourceStatesTheSameFactTwiceForOneRow_NamesTheSource', () => {
+    const observationSet: SourceObservationSet = {
+      sourceFile: 'synthetic/said-twice.csv',
+      vintage: '2020-01-01',
+      columns: ['callsign', 'status'],
+      subjectColumn: 'callsign',
+      rows: [{ callsign: 'M0AAA', status: 'Allocated' }],
+    };
+    const full = emitLedger(observationSet, REF);
+    const statusClaims = full.filter(claim => claim.layer === 'raw' && claim.object === 'Allocated');
+    expect(statusClaims).toHaveLength(1);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'compact-said-twice-'));
+    try {
+      fs.writeFileSync(path.join(dir, 'said-twice.jsonl'), serialiseClaimsJsonl([...full, ...statusClaims]));
+      expect(() => buildCompactLedgerSqlite(dir, path.join(dir, 'out.sqlite'))).toThrow(/said-twice\.jsonl.*same fact twice/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('BuildInfo_WhenBuilt_StampsTheCompactSchemaVersion', () => {
     // The source table gained a column and the VIEW a gate: a reader of the
     // deployed artefact can tell the post-gate schema ('2') from an unstamped
@@ -470,6 +490,19 @@ describe('point lookups still plan onto their indexes after ANALYZE', { tags: ['
         expect(plan.some(d => d.includes(`USING INDEX ${index}`) || (column === 'raw_subject' && d.includes('USING INDEX idx_obs_cleaned')))).toBe(true);
         expect(plan.some(d => /\bSCAN observation\b/.test(d))).toBe(false);
       }
+    } finally {
+      db.close();
+    }
+  });
+
+  it('AttributeTables_WhenACallsignIsLookedUp_AreReadInTheirOwnOrderWithNoSecondIndex', () => {
+    const db = openDb(compactPath);
+    try {
+      const plan = (db.prepare('EXPLAIN QUERY PLAN SELECT * FROM claims WHERE entity = ?').all('G0TQK') as { detail: string }[]).map(r => r.detail);
+      expect(plan).toContain('SEARCH a USING PRIMARY KEY (obs_id=?)');
+      expect(plan).toContain('SEARCH d USING PRIMARY KEY (obs_id=?)');
+      const indexes = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name IN ('attr', 'derived_attr') AND sql IS NOT NULL").all() as { name: string }[]).map(r => r.name);
+      expect(indexes).toEqual(['idx_attr_predicate']);
     } finally {
       db.close();
     }
