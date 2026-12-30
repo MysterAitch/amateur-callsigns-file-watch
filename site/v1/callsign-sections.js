@@ -141,6 +141,8 @@ const sectionLabel = (text) => el('h2', { class: 'lbl' }, text);
  * @property {TypedPieces} [typedPieces]  on a miss, what the typed text is made of
  * @property {string[]} [amongWords]  on a miss, the callsigns entered among other words
  * @property {LookalikeCallsign[]} [lookalikes]  on a miss, the callsigns held that look like what was entered
+ * @property {string[] | null} [withSuffix]  on a miss, the callsigns held with what was entered as their suffix; null where it is not one, or that could not be read
+ * @property {boolean} [suffixWithheld]  on a miss, what was entered is a suffix on the list of withheld ones
  * @property {string | null} [startOf]  on a miss, the series whose callsigns start with what was entered
  * @property {NonNullable<LetterMeaning['more']>[]} [letterAsides]  on a miss, what is recorded of the second letter of each callsign in a longer text; where the text is the callsign alone, its parts say it
  * @property {ContestListing | null} [contestListing]  on a miss, what the contest table says of a contest-shaped callsign it lists
@@ -959,7 +961,7 @@ function twinLabel(conflict) {
 
 /**
  * @param {object} deps
- * @param {{ key: string | null, record: CallsignRecord | null, cleaned: string, typed: string, viaRendering?: boolean, input?: LookupInput, lookalikes?: LookalikeCallsign[] }} deps.res
+ * @param {{ key: string | null, record: CallsignRecord | null, cleaned: string, typed: string, viaRendering?: boolean, input?: LookupInput, lookalikes?: LookalikeCallsign[], withSuffix?: string[] | null }} deps.res
  * @param {ShardManifest} deps.manifest
  * @param {import('../callsign-events.js').EventRecord | null} deps.eventRecord
  * @param {import('../callsign-events.js').EventsMeta | null} deps.eventMeta
@@ -1005,7 +1007,7 @@ export function buildCallsignModel(deps) {
       return more === undefined ? [] : [more];
     });
     const currency = { known: registerIndices.length > 0, asOf: null, newest: registerIndices.length > 0 ? (deps.newestRegister?.vintage ?? null) : null, inNewest: false, statusFromNewest: false };
-    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: onTypedParts.anatomy, typedLetter, noted: notedFromText, seriesNote: onTypedParts.seriesNote, typedSeries, listedSeries: typedSeries?.series ?? null, formNotes: formNotesFor(res.cleaned, typedPieces, manifest, deps.callsignParts, deps.prefixHolder ?? null), dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input, typedPieces, amongWords: callsignsAmongWords(input?.entered ?? '', manifest.temporarySuffixes, deps.callsignParts), lookalikes: res.lookalikes ?? [], startOf: seriesStartedBy(res.cleaned, manifest), letterAsides,contestListing: contestListingFor(typedParts, manifest), contestDates: contestDatesFor(typedParts, manifest) ?? contestLicenseeDatesFor(typedParts, manifest, deps.callsignParts) };
+    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: onTypedParts.anatomy, typedLetter, noted: notedFromText, seriesNote: onTypedParts.seriesNote, typedSeries, listedSeries: typedSeries?.series ?? null, formNotes: formNotesFor(res.cleaned, typedPieces, manifest, deps.callsignParts, deps.prefixHolder ?? null), dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input, typedPieces, amongWords: callsignsAmongWords(input?.entered ?? '', manifest.temporarySuffixes, deps.callsignParts), lookalikes: res.lookalikes ?? [], withSuffix: res.withSuffix ?? null, suffixWithheld: (manifest.withheldSuffixes ?? []).includes(res.cleaned), startOf: seriesStartedBy(res.cleaned, manifest), letterAsides, contestListing:contestListingFor(typedParts, manifest), contestDates: contestDatesFor(typedParts, manifest) ?? contestLicenseeDatesFor(typedParts, manifest, deps.callsignParts) };
   }
 
   const latest = deps.latestSummary(record, manifest);
@@ -1840,8 +1842,23 @@ function appendMiss(head, model) {
     head.appendChild(callout);
     return;
   }
-  if (shape === 'unrecognised') callout.append(`${fillTemplate(c.unrecognisedShape, { lookedUp })} `);
-  callout.append(fillTemplate(c.noRecord, { lookedUp }));
+  const withSuffix = model.withSuffix ?? null;
+  if (withSuffix !== null && withSuffix.length > 0) {
+    // In place of saying there is no record: a suffix was asked about, and
+    // this answers that.
+    callout.append(fillTemplate(withSuffix.length === 1 ? c.withSuffixOne : c.withSuffix, { suffix: lookedUp, count: String(withSuffix.length) }));
+    const list = el('ul', { class: 'with-suffix' });
+    for (const callsign of withSuffix) {
+      const item = el('li');
+      item.appendChild(callsignLink(callsign));
+      list.appendChild(item);
+    }
+    callout.appendChild(list);
+  } else {
+    if (shape === 'unrecognised') callout.append(`${fillTemplate(c.unrecognisedShape, { lookedUp })} `);
+    callout.append(fillTemplate(c.noRecord, { lookedUp }));
+    if (withSuffix !== null) callout.append(` ${fillTemplate(c.withSuffixNone, { suffix: lookedUp })}`);
+  }
   head.appendChild(callout);
   // Every way onward, then an aside for each thing worth knowing: none stands
   // in for another. The callsigns among words are offered in place of those in
@@ -1862,6 +1879,12 @@ function appendMiss(head, model) {
   if (model.startOf != null) {
     callout.appendChild(el('p', { class: 'callout-lead' }, fillTemplate(c.startOfSeries, { lookedUp })));
     callout.appendChild(el('p', { class: 'callout-action' }, link(seriesHref(model.startOf), fillTemplate(V1_COPY.callsign.seriesLinkOut, { series: seriesName(model.startOf) }))));
+  }
+  if (model.suffixWithheld === true) {
+    const notes = V1_COPY.callsign.partNotes;
+    const body = el('p', null, `${fillTemplate(notes.suffixWithheld, { suffix: lookedUp })} `);
+    body.appendChild(link('withheld-suffixes.html', notes.suffixWithheldMore));
+    head.appendChild(goodToKnow(body));
   }
   for (const more of model.letterAsides ?? []) head.appendChild(letterAside(more));
   for (const addition of model.typedPieces?.additions ?? []) head.appendChild(goodToKnow(additionBody(addition)));

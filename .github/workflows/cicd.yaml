@@ -1142,6 +1142,11 @@ jobs:
         run: |
           mkdir -p _site/callsign/data
           cp -al _site/v0/callsign/data/. _site/callsign/data/
+      # The callsigns held with each suffix, in one small file for each first
+      # letter, for a look-up given a suffix alone. Reads the callsign data just
+      # placed at the root, so it follows it.
+      - name: Index the callsigns by suffix
+        run: node src/ci/build-v1-suffix-index.ts _site
       # Home span-dial holdings manifest (issue #921): the per-publication marks
       # and the cited register-history milestones, DERIVED from the just-deployed
       # root callsign manifest and the committed reference data, written to

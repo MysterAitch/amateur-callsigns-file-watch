@@ -955,6 +955,10 @@ export const V1_COPY = {
       lookalikeSwap: 'the {to} where the {from} was entered',
       characters: { 0: 'number 0', 1: 'number 1', I: 'letter I', O: 'letter O' },
       startOfSeries: '{lookedUp} is the start of a callsign, not a whole one.',
+      // Two to four letters alone, which are read as a suffix.
+      withSuffixOne: '{suffix} is not a whole callsign. We hold a record of 1 callsign with the suffix {suffix}:',
+      withSuffix: '{suffix} is not a whole callsign. We hold a record of {count} callsigns with the suffix {suffix}:',
+      withSuffixNone: 'We hold no record of a callsign with the suffix {suffix} either.',
       // In place of the hint above when the suffix is one the data's table of
       // suffixes used for a time names: what a named body records of it, once
       // for each occasion, then the same closing sentence as for a letter

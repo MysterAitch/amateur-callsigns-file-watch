@@ -84,6 +84,10 @@ const DATA: Record<string, unknown> = {
   'callsign/data/GR3.json': {
     callsigns: { GR3UO: { h: 'O.', l: { d: 0, s: ['O'] }, a: { pre: 'G3', rsl: 'R', sfx: 'UO', ph: 'G#3UO' }, f: ['rsl-in-register', 'unknown-rsl'] } },
   },
+  // The callsigns held with each suffix, in the files the build writes: one
+  // for every first letter.
+  'callsign/data/suffixes/T.json': { suffixes: { TEE: ['M7TEE'], TQQQ: ['20TQQQ', 'G3TQQQ', 'M7TQQQ'] } },
+  'callsign/data/suffixes/C.json': { suffixes: {} },
   // A slice of the international table, in the rows' own form: a whole first
   // letter with one holder, a two-character block, a block split on its
   // third letter, and a block that opens with a digit.
@@ -1114,6 +1118,54 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
       await openPage(`?c=${typed}`);
       expect(answerText(), typed).toContain('No record');
       expect(onward(), typed).toEqual([]);
+    }
+  });
+
+  const suffixLinks = () => [...document.querySelectorAll('.callout .with-suffix a')].map((a) => `${a.textContent ?? ''} -> ${a.getAttribute('href') ?? ''}`);
+  const callsignPages = (...callsigns: string[]) => callsigns.map((c) => `${c} -> callsign.html?c=${c}`);
+
+  it('CallsignPage_ForASuffixAlone_ListsTheCallsignsHeldWithIt', async () => {
+    // With a wildcard before it too, as it is searched for elsewhere.
+    for (const typed of ['TQQQ', 'tqqq', '*TQQQ']) {
+      await openPage(`?c=${encodeURIComponent(typed)}`);
+      expect(document.querySelector('.callout')?.textContent, typed).toContain('TQQQ is not a whole callsign. We hold a record of 3 callsigns with the suffix TQQQ:');
+      expect(answerText(), typed).not.toContain('No record');
+      expect(suffixLinks(), typed).toEqual(callsignPages('20TQQQ', 'G3TQQQ', 'M7TQQQ'));
+      expect(requested.filter((r) => r.includes('/suffixes/')), typed).toEqual(['/callsign/data/suffixes/T.json']);
+      requested.length = 0;
+    }
+    await openPage('?c=TEE');
+    expect(document.querySelector('.callout')?.textContent).toContain('TEE is not a whole callsign. We hold a record of 1 callsign with the suffix TEE:');
+    expect(suffixLinks()).toEqual(callsignPages('M7TEE'));
+  });
+
+  it('CallsignPage_ForASuffixThatNoCallsignHeldHas_SaysSo', async () => {
+    await openPage('?c=TQQ');
+    expect(answerText()).toContain('No record for TQQ');
+    expect(answerText()).toContain('We hold no record of a callsign with the suffix TQQ either.');
+    expect(suffixLinks()).toEqual([]);
+  });
+
+  it('CallsignPage_WhenTheListOfSuffixesCannotBeRead_SaysNothingOfThem', async () => {
+    failing = ['/suffixes/T.json'];
+    await openPage('?c=TEE');
+    expect(page().alert).toBeNull();
+    expect(answerText()).toContain('No record for TEE');
+    expect(answerText()).not.toContain('suffix');
+  });
+
+  it('CallsignPage_ForAWithheldSuffixAlone_SaysThatItIsWithheld', async () => {
+    await openPage('?c=CFM');
+    expect(answerText()).toContain(WITHHELD('CFM'));
+    expect(document.querySelector('.good-to-know a')?.getAttribute('href')).toBe('withheld-suffixes.html');
+    await openPage('?c=TEE');
+    expect(answerText()).not.toContain('withheld');
+  });
+
+  it('CallsignPage_ForWhatIsNotASuffixAlone_AsksForNoListOfSuffixes', async () => {
+    for (const typed of ['M7TEE', 'M7TQQQ', 'T', 'HELLO', 'M7', '123', 'TEE/P', 'FOUNDATION']) {
+      await openPage(`?c=${encodeURIComponent(typed)}`);
+      expect(requested.filter((r) => r.includes('/suffixes/')), typed).toEqual([]);
     }
   });
 
