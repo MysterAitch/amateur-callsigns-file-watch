@@ -16,7 +16,7 @@
 // The claim table it hits is the one build-ledger-db.ts ships:
 //   claims(layer, raw_subject, cleaned, entity, predicate, object, rule,
 //          source_file, ordinal, vintage)
-// indexed on entity / cleaned / raw_subject / predicate. `cleaned` is the
+// indexed on entity / cleaned / raw_subject. `cleaned` is the
 // human-readable direct-lookup key (a typed literal callsign matches it in one
 // indexed hop); `entity` is the RSL-less placeholder unification key every
 // regional rendering collapses to. Everything here is a SELECT; the database is
