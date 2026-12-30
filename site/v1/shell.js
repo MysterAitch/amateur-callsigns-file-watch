@@ -131,6 +131,8 @@ export function renderSiteBar(currentJourney, facts = RECORD_FACTS) {
 // ---------------------------------------------------------------------------
 // renderFooter — the white full-width footer bar.
 
+const REPORT_FORM = 'https://github.com/MysterAitch/amateur-callsigns-file-watch/issues/new?template=data-report.yml';
+
 /** @returns {HTMLElement} */
 export function renderFooter() {
   const foot = el('footer', { class: 'sitefoot' });
@@ -141,6 +143,7 @@ export function renderFooter() {
   const owner = el('p', { class: 'foot-prov' }, `${V1_COPY.footer.owner} `);
   owner.appendChild(el('a', { href: 'how-to-get-the-raw-data.html#reuse' }, V1_COPY.footer.reuse));
   wrap.appendChild(owner);
+  wrap.appendChild(el('p', { class: 'foot-prov' }, el('a', { href: REPORT_FORM }, V1_COPY.footer.report)));
   foot.appendChild(wrap);
   return foot;
 }

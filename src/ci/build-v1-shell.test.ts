@@ -100,7 +100,7 @@ describe('the header and footer of one page', { tags: ['unit'] }, () => {
   it('Page_WhateverItsPlace_EndsWithTheFooterAndKeepsItsOwnContent', () => {
     const doc = read(shellPage(PAGE('home'), FACTS, 'a page'));
     expect(norm(doc.querySelector('#sitefooter footer')?.textContent))
-      .toBe(`${V1_COPY.footer.line}${V1_COPY.footer.owner} ${V1_COPY.footer.reuse}`);
+      .toBe(`${V1_COPY.footer.line}${V1_COPY.footer.owner} ${V1_COPY.footer.reuse}${V1_COPY.footer.report}`);
     expect(doc.querySelector('main')?.textContent).toBe('the page');
   });
 
