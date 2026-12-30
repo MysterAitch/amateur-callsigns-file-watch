@@ -36,6 +36,8 @@ const ENTRY_START: OnThisDayEntry = {
   caveats: ['earliest-surviving', 'availability-trap'],
   seriesIntroduced: '2018-10',
   predatesSeriesIntroduction: false,
+  next: [{ day: '2018-10-19', callsigns: ['M7AAB'] }],
+  fromBeforeItOpened: { count: 1, dated: 3 },
 };
 
 const ENTRY_CANCEL: OnThisDayEntry = {
@@ -50,6 +52,8 @@ const ENTRY_CANCEL: OnThisDayEntry = {
   caveats: ['cancellation-sparsity', 'month-precision-vintage'],
   seriesIntroduced: '',
   predatesSeriesIntroduction: false,
+  next: [],
+  fromBeforeItOpened: null,
 };
 
 describe('build-v1-history — dataset table + caveat legend', { tags: ['unit'] }, () => {
@@ -101,6 +105,11 @@ describe('build-v1-history — on-this-day manifest', { tags: ['unit'] }, () => 
     expect(start.kindLabels).toEqual(['Original start date (licence version)']);
     expect(start.datasetIdxs).toEqual([0]);
     expect(start.callsigns).toEqual(['M7ABC', 'M7XYZ']);
+    expect(start.next).toEqual([{ day: '2018-10-19', callsigns: ['M7AAB'] }]);
+    expect(start.fromBeforeItOpened).toEqual({ count: 1, dated: 3 });
+    // Nothing to say, so neither is there.
+    expect(Object.keys(m.entries[1])).not.toContain('next');
+    expect(Object.keys(m.entries[1])).not.toContain('fromBeforeItOpened');
     // Every referenced caveat resolves in the legend.
     const legendIds = new Set(m.caveats.map(c => c.id));
     for (const e of m.entries) for (const id of e.caveatIds) expect(legendIds.has(id)).toBe(true);
