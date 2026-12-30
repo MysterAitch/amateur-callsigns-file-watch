@@ -146,11 +146,15 @@ CREATE TABLE observation (
   pos_kind TEXT,
   pos_line INTEGER
 );
+-- attr and derived_attr are read by obs_id, and their rows arrive in that order.
+-- As WITHOUT ROWID tables they are their own index on it; a rowid table needs a
+-- second copy of the key to be read that way (issue #995).
 CREATE TABLE attr (
   obs_id INTEGER NOT NULL,
   predicate_id INTEGER NOT NULL,
-  object_id INTEGER NOT NULL
-);
+  object_id INTEGER NOT NULL,
+  PRIMARY KEY (obs_id, predicate_id, object_id)
+) WITHOUT ROWID;
 -- The placeholder-form edge's object is normally the observation's resolved
 -- entity, so the VIEW synthesises it for free. It diverges only in the rare
 -- case where two raw tokens share a cleaned form yet parse to DIFFERENT
@@ -185,8 +189,9 @@ CREATE TABLE derived_attr (
   obs_id INTEGER NOT NULL,
   predicate_id INTEGER NOT NULL,
   object_id INTEGER NOT NULL,
-  rule_id INTEGER NOT NULL
-);
+  rule_id INTEGER NOT NULL,
+  PRIMARY KEY (obs_id, predicate_id, object_id, rule_id)
+) WITHOUT ROWID;
 -- The FILE-LEVEL manifest (issue #434/#455, ADR 0016): the verbatim header
 -- columns (@column/<index>), the subject column (@subject) and the curated
 -- furniture (@ignored) that describe the source FILE rather than any row. These
@@ -556,9 +561,14 @@ function loadCompactLedgerInto(db: DatabaseSync, ledgerDir: string): CompactLedg
       for (const value of predicates.drainPending()) insertPredicate.run(predicates.intern(value), value);
       for (const value of objects.drainPending()) insertObject.run(objects.intern(value), value);
       for (const value of rules.drainPending()) insertRule.run(rules.intern(value), value);
-      insertBatched(db, 'attr', 3, attrRows);
+      try {
+        insertBatched(db, 'attr', 3, attrRows);
+        insertBatched(db, 'derived_attr', 4, derivedAttrRows);
+      } catch (error) {
+        if (!String(error).includes('UNIQUE constraint failed')) throw error;
+        throw new Error(`${file}: a row states the same fact twice (one column name, one value), and this schema holds it once`, { cause: error });
+      }
       totalAttrClaims += attrRows.length;
-      insertBatched(db, 'derived_attr', 4, derivedAttrRows);
       totalDerivedAttrClaims += derivedAttrRows.length;
     }, attrRows.length + derivedAttrRows.length);
   });
@@ -569,15 +579,14 @@ function loadCompactLedgerInto(db: DatabaseSync, ledgerDir: string): CompactLedg
   // Point-lookup indexes live on the observation table (2.9M rows corpus-wide),
   // not on the ~18M synthesised claims - the win that shrinks the indexes. The
   // raw_subject / cleaned / entity indexes back the three fat-schema point
-  // lookups verbatim through the VIEW; the attr(obs_id) index backs the
-  // per-entity join; the predicate index backs the corpus-aggregate GROUP BY.
+  // lookups verbatim through the VIEW; the per-entity join reads the attribute
+  // tables by primary key; the predicate index backs the corpus-aggregate
+  // GROUP BY.
   time('sqlite:ledger-indexes', () => {
     db.exec('CREATE INDEX idx_obs_entity ON observation(entity)');
     db.exec('CREATE INDEX idx_obs_cleaned ON observation(cleaned)');
     db.exec('CREATE INDEX idx_obs_raw ON observation(raw_subject)');
-    db.exec('CREATE INDEX idx_attr_obs ON attr(obs_id)');
     db.exec('CREATE INDEX idx_attr_predicate ON attr(predicate_id)');
-    db.exec('CREATE INDEX idx_derived_attr_obs ON derived_attr(obs_id)');
   });
 
   // Same load-bearing step as the fat build: without statistics the planner
