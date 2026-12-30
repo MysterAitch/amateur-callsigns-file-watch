@@ -37,12 +37,13 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { computeOnThisDayEntries, type OnThisDayEntry } from './build-on-this-day.ts';
+import { computeOnThisDayEntries, type OnThisDayEntry, type StartYear } from './build-on-this-day.ts';
 import { computeTimeline, type Timeline } from './build-timeline.ts';
 import { kindLabelOf } from './build-callsign-event-shards.ts';
 import { CAVEAT_GLOSSES, type StateCaveat } from './state-at-t.ts';
 import { foldEventTimeProjection, type EventDatasetRef, type EventTimeProjection } from './event-time-projection.ts';
 import { loadReferenceData, type ReferenceData } from '../sources/ofcom-amateur/components.ts';
+import { codepointCompare } from '../shared/normalise.ts';
 import { V1_COPY } from '../../site/v1/copy.js';
 
 const GENERATOR = 'src/ci/build-v1-history.ts (issue #932)';
@@ -107,7 +108,7 @@ export interface HistoryOnThisDayEntry {
   predatesSeriesIntroduction: boolean;
   // Both left out where there is nothing to say.
   next?: OnThisDayEntry['next'];
-  fromBeforeItOpened?: NonNullable<OnThisDayEntry['fromBeforeItOpened']>;
+  fromBeforeItOpened?: { count: number; dated: number };
 }
 
 export interface HistoryOnThisDay {
@@ -144,7 +145,7 @@ export function onThisDayManifest(entries: readonly OnThisDayEntry[], projection
     seriesIntroduced: e.seriesIntroduced,
     predatesSeriesIntroduction: e.predatesSeriesIntroduction,
     ...(e.next.length === 0 ? {} : { next: e.next }),
-    ...(e.fromBeforeItOpened === null ? {} : { fromBeforeItOpened: e.fromBeforeItOpened }),
+    ...(e.fromBeforeItOpened === null ? {} : { fromBeforeItOpened: { count: e.fromBeforeItOpened.count, dated: e.fromBeforeItOpened.dated } }),
   }));
   return {
     schemaVersion: 1,
@@ -183,6 +184,29 @@ export interface HistoryTimeline {
   histograms: Record<string, [string, number][]>;
   totals: Record<string, number>;
   buckets: HistoryTimelineBucket[];
+  startsBySeries?: HistorySeriesStarts[];
+}
+
+// A series with start dates from before the month it opened, by year. Its counts
+// are the ones that the on-this-day calendar gives in words.
+export interface HistorySeriesStarts {
+  series: string;
+  opened: string;
+  count: number;
+  dated: number;
+  years: StartYear[];
+}
+
+export function startsBySeries(entries: readonly OnThisDayEntry[]): HistorySeriesStarts[] {
+  return entries
+    .flatMap(({ series, seriesIntroduced, fromBeforeItOpened: starts }): HistorySeriesStarts[] => (starts === null ? [] : [{
+      series,
+      opened: seriesIntroduced,
+      count: starts.count,
+      dated: starts.dated,
+      years: starts.years,
+    }]))
+    .sort((a, b) => codepointCompare(a.series, b.series));
 }
 
 export function timelineManifest(timeline: Timeline, projection: Pick<EventTimeProjection, 'datasets' | 'asAt'>): HistoryTimeline {
@@ -225,7 +249,7 @@ export function buildV1History(siteRoot: string, projection: EventTimeProjection
   const entries = computeOnThisDayEntries(projection, ref);
   const timeline = computeTimeline(projection, ref);
   const onThisDay = onThisDayManifest(entries, projection);
-  const tl = timelineManifest(timeline, projection);
+  const tl: HistoryTimeline = { ...timelineManifest(timeline, projection), startsBySeries: startsBySeries(entries) };
 
   fs.mkdirSync(siteRoot, { recursive: true });
   const onThisDayPath = path.join(siteRoot, 'on-this-day.json');

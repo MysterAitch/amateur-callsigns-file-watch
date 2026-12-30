@@ -157,8 +157,10 @@ function entryLine(entry, data, legend) {
   if (entry.predatesSeriesIntroduction && entry.seriesIntroduced !== '') {
     const carried = el('p', { class: 'dsc hx-carried' }, fill(copy.carriedHistory, { series: entry.series, month: introductionLabel(entry.seriesIntroduced) }));
     if (entry.fromBeforeItOpened !== undefined) {
-      const { count, dated } = entry.fromBeforeItOpened;
-      carried.append(` ${fill(count === 1 ? copy.carriedOnlyOne : copy.carriedMany, { series: entry.series, count: inFigures(count), dated: inFigures(dated) })}`);
+      const figures = { series: entry.series, count: inFigures(entry.fromBeforeItOpened.count), dated: inFigures(entry.fromBeforeItOpened.dated) };
+      carried.append(' ', ...(entry.fromBeforeItOpened.count === 1
+        ? [fill(copy.carriedOnlyOne, figures)]
+        : withLink(fill(copy.carriedMany, figures), fill(copy.carriedManyLink, figures), `timeline.html#starts-${entry.series}`)));
     }
     evt.appendChild(carried);
   }
