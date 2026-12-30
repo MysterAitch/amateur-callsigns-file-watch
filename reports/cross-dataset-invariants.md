@@ -62,6 +62,9 @@ available list may have included re-issuable callsigns, or the date
 may not be the callsign’s own issue date: H8 in the hypothesis
 register).
 
+The start dates are those in the register of `2026-12-24`. Another
+register can give other counts for the same snapshot.
+
 | available-pool snapshot | vintage | allocated with date | dated before vintage | share |
 |---|---|---:|---:|---:|
 | `wdtk-174341--available-callsigns-list` | 2013-09-06 | 14,803 | 21 | 0.1% |
