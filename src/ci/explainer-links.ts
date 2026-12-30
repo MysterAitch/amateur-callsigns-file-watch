@@ -24,6 +24,15 @@ export const EXPLAINER_ANCHORS = {
   carriedOrigin: 'def-carried-origin',
 } as const;
 
+/**
+ * The wiki that reports start dates before 1977 to be unreliable. Written here
+ * as well as in the site's wording file (site/v1/copy.js) because a report's
+ * cache is keyed on every file its code imports: reading it from there would
+ * rebuild the reports at each change of wording. explainer-links.test.ts holds
+ * the two the same.
+ */
+export const OARC_WIKI = { named: 'OARC community wiki', href: 'https://wiki.oarc.uk/uk-callsigns' } as const;
+
 /** A markdown link to the glossary's explanation of a concept. */
 export function explained(text: string, concept: keyof typeof EXPLAINER_ANCHORS): string {
   return `[${text}](${GLOSSARY_URL}#${EXPLAINER_ANCHORS[concept]})`;

@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { glossaryPage } from './build-v1-glossary.ts';
-import { EXPLAINER_ANCHORS, explained } from './explainer-links.ts';
+import { EXPLAINER_ANCHORS, OARC_WIKI, explained } from './explainer-links.ts';
+import { CAVEAT_SOURCES } from '../../site/v1/copy.js';
 import { assertNonEmpty } from '../testing/non-vacuity.ts';
 
 // A reader of a committed report must be able to reach an explanation of the
@@ -30,6 +31,10 @@ describe('reports explain the concepts they lean on', { tags: ['unit'] }, () => 
       expect(glossary(), `no glossary term "${anchor}"`).toContain(`<dt id="${anchor}">`);
     }
     expect(explained('flags', 'flag')).toBe(`[flags](${SITE}glossary.html#def-flag)`);
+  });
+
+  it('ReportSource_ForDatesBefore1977_IsTheOneTheSiteLinksTo', () => {
+    expect(OARC_WIKI).toEqual(CAVEAT_SOURCES['pre-1977']);
   });
 
   it('CommittedReport_SiteGlossaryLinks_AllResolveOnTheRootGlossary', () => {

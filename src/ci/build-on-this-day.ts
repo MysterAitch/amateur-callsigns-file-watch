@@ -35,7 +35,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { OFCOM_LETTERS } from '../../site/v1/copy.js';
-import { caveatSourceOf, contributionOf, EARLIEST_SURVIVING_KINDS, isMonthPrecisionVintage, type StateCaveat } from './state-at-t.ts';
+import { OARC_WIKI } from './explainer-links.ts';
+import { contributionOf, EARLIEST_SURVIVING_KINDS, isMonthPrecisionVintage, type StateCaveat } from './state-at-t.ts';
 import { CAVEAT_LABELS, caveatLabelOf, kindLabelOf } from './build-callsign-event-shards.ts';
 import { datasetIndexOf, type EventDatasetRef, type EventTimeProjection } from './event-time-projection.ts';
 import { parseCallsign, loadReferenceData, type ReferenceData } from '../sources/ofcom-amateur/components.ts';
@@ -261,7 +262,7 @@ export function renderOnThisDayPage(entries: readonly OnThisDayEntry[], projecti
     + 'starts may have existed and left no surviving trace; a later vintage can even carry <em>less</em> early '
     + 'history than an earlier one.</li>',
     `<li><b>${escapeHtml(caveatLabelOf('pre-1977'))}</b> — original start dates before 1977 are attested-unreliable `
-    + `(the ${externalLink(caveatSourceOf('pre-1977').href, caveatSourceOf('pre-1977').named)}, citing an administrative glitch by the then regulator).</li>`,
+    + `(the ${externalLink(OARC_WIKI.href, OARC_WIKI.named)}, citing an administrative glitch by the then regulator).</li>`,
     '<li><b>carried licence history</b> — an original start date is not always the day the callsign was issued. '
     + `A ${externalLink(OFCOM_LETTERS.reissued.href, OFCOM_LETTERS.reissued.named)} from Ofcom `
     + 'says of one list of re-issued callsigns that it is the start date '
