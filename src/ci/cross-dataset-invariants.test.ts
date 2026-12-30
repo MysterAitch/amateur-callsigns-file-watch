@@ -74,6 +74,16 @@ describe('cross-dataset invariants — renderers', { tags: ['unit'] }, () => {
     expect(md).toContain('| `wdtk-174341--available-callsigns-list` | 2013-09-06 | 14,966 | 25 | 0.2% |');
   });
 
+  it('StartDatesRender_ForAnyRegister_NamesTheOneTheDatesAreFrom', () => {
+    // The 2013 list gives 25 such callsigns against the register of June 2026
+    // and 21 against December's, so a count with no list named cannot be
+    // checked against another.
+    for (const register of ['2026-06-23', '2026-12-24']) {
+      const section = renderCrossDatasetInvariants({ ...ONE_POOL, register }).split('\n## ').find((part) => part.startsWith('Original start dates')) ?? '';
+      expect(section).toContain(`The start dates are those in the register of \`${register}\``);
+    }
+  });
+
   it('OverlapRender_SyntheticMatrix_ShowsSectionHeaderAndCellPercentages', () => {
     const md = renderCrossDatasetInvariants(
       NO_POOLS,

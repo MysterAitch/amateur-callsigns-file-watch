@@ -634,6 +634,9 @@ export function renderCrossDatasetInvariants(d: CrossDataset, overlap?: OverlapM
   out.push('may not be the callsign’s own issue date: H8 in the hypothesis');
   out.push('register).');
   out.push('');
+  out.push(`The start dates are those in the register of \`${d.register}\`. Another`);
+  out.push('register can give other counts for the same snapshot.');
+  out.push('');
   out.push('| available-pool snapshot | vintage | allocated with date | dated before vintage | share |');
   out.push('|---|---|---:|---:|---:|');
   for (const r of d.rows) {
