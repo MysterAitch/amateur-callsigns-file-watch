@@ -69,10 +69,11 @@
       </script>
       <form id="sql-form">
         <label for="db-select">Database</label>
-        <select id="db-select">
+        <select id="db-select" aria-describedby="latest-list">
           <option value="latest">latest — current publication + reference data ([[db-size:lookup]])</option>
           <option value="combined">combined — every publication + FOI observations ([[db-size:history]])</option>
         </select>
+        <p id="latest-list" class="muted">[[latest-list]]</p>
         <label for="sql-input">SQL query</label>
         <textarea id="sql-input" rows="6" spellcheck="false" placeholder="SELECT … (read-only; results capped at 500 rows)"></textarea>
         <button type="submit">Run</button>
