@@ -139,12 +139,22 @@ describe('the callsign a release page was reached from', { tags: ['ui'] }, () =>
     ]);
   });
 
-  it('FilePage_WhenTheFilesOfAReleaseShareItsTitle_TellsThemApartByTheirFileNamesInWords', async () => {
+  it('FilePage_WhenTheFilesOfAReleaseShareItsTitle_NamesEachByItsSheet', async () => {
     const main = await openPage('/file-foi-r2.html?c=M7TEE');
     expect(texts(main, '.file-entry-files li')).toEqual([
-      'sheet 1 foundation: Not listed.',
-      'sheet 2 intermediate: Available.',
+      'Sheet 1 (Foundation): Not listed.',
+      'Sheet 2 (Intermediate): Available.',
     ]);
+  });
+
+  it('FilePage_WhenTheFilesOfAReleaseShareItsTitle_NamesThemSoThatNoTwoAreAlike', () => {
+    const names = (...files: string[]) => entriesFor('file-foi-r.html', files.map((file) => ds('foi', 'r', 'One title', { file })), null)?.map((entry) => entry.title);
+    // A long file name whose sheet has none of its own.
+    expect(names('normalised--foi-19-breakdown-by-age-sheet-1.csv', 'normalised--foi-19-breakdown-by-age-sheet-2.csv')).toEqual(['Sheet 1', 'Sheet 2']);
+    expect(names('normalised--sheet-1-amateur-full.csv', 'normalised--sheet-10-notes.csv')).toEqual(['Sheet 1 (Amateur full)', 'Sheet 10 (Notes)']);
+    // Two workbooks, each with a first sheet; and a file that is no sheet.
+    expect(names('normalised--north-sheet-1.csv', 'normalised--south-sheet-1.csv')).toEqual(['north sheet 1', 'south sheet 1']);
+    expect(names('normalised--sheet-1-foundation.csv', 'normalised--annex.csv')).toEqual(['sheet 1 foundation', 'annex']);
   });
 
   it('FilePage_WhenTheFileDoesNotListTheCallsignAndIsIncomplete_SaysBoth', async () => {

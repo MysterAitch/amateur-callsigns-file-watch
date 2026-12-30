@@ -314,6 +314,9 @@ export const V1_COPY = {
     next: 'Next: {label}',
     entryHeading: 'What this release records for {callsign}',
     entryLine: '{title}: {says}',
+    // The title of a file that is one sheet of a release, in the line above.
+    sheet: 'Sheet {number}',
+    namedSheet: 'Sheet {number} ({name})',
     entryInferred: 'We read a date in its place, “{form}”, and take it as this callsign.',
     entryReading: 'This is how this site reads the release. It is not a line copied from a file.',
     entryBack: 'Everything held for {callsign}',
