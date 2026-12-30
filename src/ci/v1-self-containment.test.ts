@@ -43,7 +43,7 @@ function sharedDeployedFiles(): string[] {
   return sharedModuleClosure(SITE_DIR).map(f => path.join(SITE_DIR, f));
 }
 
-// SELF-ACCOUNTING (#1017). This file is ~87 s, effectively ALL of it inside the
+// SELF-ACCOUNTING (#1017). Effectively ALL of this file's time is inside the
 // single href test below, which drives four whole-corpus derivations. The spans
 // attribute that cost so the "should this file be split?" question is answered
 // with numbers rather than by counting tests. Inert unless PERF is set.
@@ -75,7 +75,9 @@ describe('v1 self-containment', { tags: ['unit'] }, () => {
       expect(names.has(page), `${page} is missing from site/v1`).toBe(true);
     }
   });
+});
 
+describe('v1 self-containment of the data built from the archive', { tags: ['data-validity'] }, () => {
   it('RootServedCallsignData_HrefFields_CarryNoLegacyPrefix', () => {
     // The walk above covers html/js/css, but the callsign page also fetches
     // JSON that the workflow hard-links to the root (_site/callsign/data). A

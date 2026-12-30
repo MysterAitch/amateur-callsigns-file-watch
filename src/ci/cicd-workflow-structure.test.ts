@@ -564,6 +564,26 @@ describe('cicd.yaml structure', { tags: ['unit'] }, () => {
     ).toEqual([]);
   });
 
+  it('FastJobs_TakeTheirTotalFromTheNumberOfJobs_SoNoShareOfTheTestsGoesUnrun', () => {
+    // Three jobs each told they are one of four would leave a quarter of the
+    // tests unrun, with every job green.
+    const doc = yaml.load(fs.readFileSync(WORKFLOW, 'utf8')) as {
+      jobs?: Record<string, { strategy?: { matrix?: Record<string, unknown> }; steps?: { run?: string; env?: Record<string, unknown> }[] }>;
+    };
+    const fast = doc.jobs?.fast;
+    // Any second dimension would multiply the jobs, and so the total.
+    expect(Object.keys(fast?.strategy?.matrix ?? {})).toEqual(['shard']);
+    const shards = fast?.strategy?.matrix?.shard as number[];
+    expect(shards.length).toBeGreaterThan(1);
+    expect(shards).toEqual(shards.map((_, i) => i + 1));
+    const runs = assertNonEmpty((fast?.steps ?? []).filter(step => step.run?.includes('--project fast') === true), 'fast steps that run the tests');
+    for (const step of runs) {
+      expect(step.run).toContain('--shard="${SHARD}/${SHARDS}"');
+      expect(step.env?.SHARD).toBe('${{ matrix.shard }}');
+      expect(step.env?.SHARDS).toBe('${{ strategy.job-total }}');
+    }
+  });
+
   it('HeavyShardReports_EachCarryTheirShardInTheBlobLabel_SoTheMergeKeepsEveryShard', () => {
     // #1188: an unlabelled shard report is merged over its sibling shards, and
     // the merged report then shows one shard as the whole file. Why, and what
