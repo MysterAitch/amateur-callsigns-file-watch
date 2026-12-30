@@ -60,9 +60,17 @@ const HELD_FILES = 'https://github.com/MysterAitch/amateur-callsigns-file-watch/
 
 // What the archive records of one file: its size, and the file it was made
 // from where it was made from another.
-export interface ArchiveFile { bytes: number; extractOf?: string; normalisedFrom?: string }
+export interface ArchiveFile { bytes: number; extractOf?: string; normalisedFrom?: string; witnesses?: { url?: string }[] }
 export type ArchiveFiles = Record<string, ArchiveFile>;
-export type ReadArchiveFiles = (lane: 'open-data' | 'foi', entry: string) => ArchiveFiles;
+/** What the archive records of a release: its files, and the web addresses it was found at. */
+export interface ArchiveRecord {
+  files: ArchiveFiles;
+  requestUrl?: string | null;
+  publicationUrl?: string | null;
+  sourceUrl?: string | null;
+  witnesses?: { url?: string }[];
+}
+export type ReadArchive = (lane: 'open-data' | 'foi', entry: string) => ArchiveRecord;
 
 // The dataset list's `file` names the listed file of a release on request; a
 // published list has none, and is one raw file.
@@ -145,11 +153,58 @@ function originalsOf(release: readonly FilePagesDataset[], files: ArchiveFiles):
   return names.sort().map(name => original(lane, entry, name, files));
 }
 
+type Elsewhere = FilePageModel['elsewhere'][number];
+
+// Which place an address leads to, or undefined where it is not to be linked.
+function placeOf(address: string, lane: string, where: string): Exclude<Elsewhere['place'], 'request'> | undefined {
+  if (!URL.canParse(address) || new URL(address).protocol !== 'https:') throw new Error(`build-v1-file-pages: ${where}: an address recorded for a copy is not a secure web address`);
+  const { host, pathname } = new URL(address);
+  if (host === 'webarchive.nationalarchives.gov.uk') return 'nationalArchives';
+  if (host === 'web.archive.org') return 'internetArchive';
+  // Ofcom replaces its published list, and its address for an older one can give
+  // a newer. Its old addresses, all under /__data/, no longer answer. An
+  // attachment on WhatDoTheyKnow can have the name of the person who asked in
+  // its own name, so the request's page is linked instead.
+  if (host === 'www.ofcom.org.uk' && lane === 'foi' && pathname.startsWith('/siteassets/')) return 'ofcom';
+  return undefined;
+}
+
+/** Where else a reader can find a release, from the addresses its record holds. */
+export function elsewhereOf(lane: 'open-data' | 'foi', entry: string, record: ArchiveRecord, originals: readonly string[]): Elsewhere[] {
+  const where = `${lane}/${entry}`;
+  const found: Elsewhere[] = [];
+  if (typeof record.requestUrl === 'string') {
+    if (!/^https:\/\/www\.whatdotheyknow\.com\/request\/[a-z0-9_]+$/.test(record.requestUrl)) throw new Error(`build-v1-file-pages: ${where}: its requestUrl is not the page of a request on WhatDoTheyKnow`);
+    found.push({ place: 'request', href: record.requestUrl, file: null });
+  }
+  // A file taken out of a zip is recorded as found at the zip's address, which
+  // gives another kind of file and so no copy of this one.
+  const kindOf = (name: string): string => path.extname(name).toLowerCase();
+  const isKindOf = (url: string, files: readonly string[]): boolean => files.some(file => kindOf(file) === kindOf(new URL(url).pathname));
+  const recorded = [
+    ...originals.flatMap(file => (record.files[file].witnesses ?? []).map(({ url }) => ({ url, file: originals.length > 1 ? file : null }))),
+    // These are of the release, so they are not said to be of one of its files.
+    ...(record.witnesses ?? []).map(({ url }) => ({ url, file: null })),
+    ...[record.publicationUrl, record.sourceUrl].map(url => ({ url, file: null })),
+  ];
+  for (const place of ['nationalArchives', 'internetArchive', 'ofcom'] as const) {
+    for (const { url, file } of recorded) {
+      if (typeof url !== 'string' || placeOf(url, lane, where) !== place || !isKindOf(url, file === null ? originals : [file])) continue;
+      // One link for each file at each place. An address of the whole release adds
+      // nothing where one of its files is linked there already.
+      // The web archives open a page around a capture unless its time ends in id_.
+      const href = place === 'ofcom' ? url : url.replace(/^(https:\/\/[^/]+\/(?:ukgwa|web)\/\d+)\//, '$1id_/');
+      if (!found.some(other => other.place === place && (file === null || other.file === file))) found.push({ place, href, file });
+    }
+  }
+  return found;
+}
+
 /**
  * The page of every release, with what it says. Pure: the archive is read
  * through `read`, so a test states the archive it means.
  */
-export function filePageModels(datasets: readonly FilePagesDataset[], read: ReadArchiveFiles): { page: string; model: FilePageModel }[] {
+export function filePageModels(datasets: readonly FilePagesDataset[], read: ReadArchive): { page: string; model: FilePageModel }[] {
   const byRelease = new Map<string, FilePagesDataset[]>();
   for (const d of datasets) {
     const key = releaseKey(d);
@@ -163,6 +218,12 @@ export function filePageModels(datasets: readonly FilePagesDataset[], read: Read
   const neighbour = <T extends { entry: string }>(rows: readonly T[], i: number, lane: string, label: (row: T) => string) =>
     (i < 0 || i >= rows.length ? null : { page: filePageName(lane, rows[i].entry), label: label(rows[i]) });
 
+  const filesAt = (lane: 'open-data' | 'foi', entry: string, release: readonly FilePagesDataset[]) => {
+    const record = read(lane, entry);
+    const originals = originalsOf(release, record.files);
+    return { originals, elsewhere: elsewhereOf(lane, entry, record, originals.map(({ name }) => name)) };
+  };
+
   // Both lists are newest first, so the row after a release is the one before it in time.
   lists.published.forEach((row, i) => {
     const release = byRelease.get(`open-data|${row.entry}`) ?? [];
@@ -170,7 +231,7 @@ export function filePageModels(datasets: readonly FilePagesDataset[], read: Read
       page: filePageName('open-data', row.entry),
       model: {
         kind: 'published', heading: row.date ?? V1_COPY.filesPage.noDate, date: row.date, records: row.records, latest: row.latest, note: row.note, files: release.length,
-        originals: originalsOf(release, read('open-data', row.entry)),
+        ...filesAt('open-data', row.entry, release),
         previous: neighbour(lists.published, i + 1, 'open-data', r => r.date ?? V1_COPY.filesPage.noDate),
         next: neighbour(lists.published, i - 1, 'open-data', r => r.date ?? V1_COPY.filesPage.noDate),
       },
@@ -182,7 +243,7 @@ export function filePageModels(datasets: readonly FilePagesDataset[], read: Read
       page: filePageName('foi', row.entry),
       model: {
         kind: 'onRequest', heading: row.title, date: row.date, records: null, latest: false, note: null, files: row.files,
-        originals: originalsOf(release, read('foi', row.entry)),
+        ...filesAt('foi', row.entry, release),
         previous: neighbour(lists.onRequest, i + 1, 'foi', r => r.title),
         next: neighbour(lists.onRequest, i - 1, 'foi', r => r.title),
       },
@@ -208,17 +269,18 @@ function isArchiveFiles(v: unknown): v is ArchiveFiles {
   });
 }
 
-function archiveReader(archiveDir: string): ReadArchiveFiles {
+export function archiveReader(archiveDir: string): ReadArchive {
   return (lane, entry) => {
     const metaPath = lane === 'foi' ? path.join(archiveDir, 'foi', entry, 'meta.json') : path.join(archiveDir, entry, 'meta.json');
     if (!fs.existsSync(metaPath)) {
       throw new Error(`build-v1-file-pages: ${lane}/${entry}: no archive record at ${metaPath} - a page cannot offer a file the archive does not record`);
     }
-    const meta = parseJsonObject(fs.readFileSync(metaPath, 'utf8'), metaPath) as { files?: unknown };
-    if (!isArchiveFiles(meta.files)) {
+    const meta = parseJsonObject(fs.readFileSync(metaPath, 'utf8'), metaPath) as Omit<ArchiveRecord, 'files'> & { files?: unknown };
+    const { files } = meta;
+    if (!isArchiveFiles(files)) {
       throw new Error(`build-v1-file-pages: ${metaPath} does not list its files with their sizes - refusing to build a page from it`);
     }
-    return meta.files;
+    return { ...meta, files };
   };
 }
 
