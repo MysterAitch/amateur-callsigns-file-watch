@@ -156,7 +156,7 @@ function enumerateRegisters(foiDir: string): RegisterSource[] {
       key: entry,
       vintage: meta.dataVintage ?? '—',
       kind: 'foi',
-      partial: meta.datasetRecovery === 'partial' || meta.datasetRecovery === 'unrecovered',
+      partial: meta.intendedCoverage?.complete === false || meta.datasetRecovery !== undefined,
       files: normalisedSheets(path.join(foiDir, entry)),
     });
   }
@@ -308,10 +308,10 @@ ORDER BY p.pidx`;
 // register (Allocated, Reserved or still Available), not that it is allocated.
 
 export interface OverlapPool { entry: string; vintage: string; size: number }
-// `partial` flags a register archived as published-but-incomplete (an open-data
-// intendedCoverage.complete === false, or an FOI snapshot only partly
-// recovered): its column cannot overlap much by construction, so it is marked
-// rather than read as low take-up.
+// `partial` flags a register that lists only part (intendedCoverage.complete
+// === false), or an FOI snapshot whose bytes are not all held: its column
+// cannot overlap much by construction, so it is marked rather than read as low
+// take-up.
 export interface OverlapRegister { key: string; vintage: string; kind: 'open-data' | 'foi'; size: number; partial: boolean }
 // present[poolIndex][registerIndex] = |pool ∩ register|, a count of distinct
 // cleaned keys in common. Pools index the rows, registers the columns.

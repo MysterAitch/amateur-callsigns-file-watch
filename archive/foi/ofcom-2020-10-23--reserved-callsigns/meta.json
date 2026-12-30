@@ -15,8 +15,10 @@
   "outcome": "successful",
   "dataVintage": "2020-10-23",
   "dataVintageNote": "declared by the worksheet title 'Reserved Callsigns 23-10-2020' and independently corroborated by the data: the Call Sign MMSI Created Date and Last Modified Date columns top out at exactly 2020-10-23. Pairs with the March-2020 allocated companion captured in the same UK Government Web Archive crawl.",
-  "datasetRecovery": "partial",
-  "datasetRecoveryNote": "the FOI response was fully recovered - all disclosed bytes are held and hash-verified. 'partial' records that this disclosure is a STATUS-FILTERED subset of the register (reserved-only, with 264 stray Available rows): it is an incomplete capture of the full register that existed at the vintage, not a complete register snapshot. This is a COVERAGE statement, not a claim that bytes are missing; it also flags the entry to the cross-dataset overlap probe so its by-construction-limited overlap is marked partial rather than read as low take-up. See the modelling note carried to reviewers.",
+  "intendedCoverage": {
+    "complete": false,
+    "scopeNotes": "Reserved callsigns only, apart from 264 rows marked Available"
+  },
   "datasetClasses": ["register-snapshot"],
   "converter": { "script": "src/shared/foi-normalise.ts", "variant": "ofcom-2020-10-23-reserved" },
   "relatedEntries": [

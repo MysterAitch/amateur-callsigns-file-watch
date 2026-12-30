@@ -162,13 +162,11 @@ export interface Holding {
   // multi-sheet FOI workbook several). Used to caveat the scale as the largest
   // of k tables rather than pretending it is one figure.
   tableCount?: number;
-  // Declared coverage — the publisher's INTENDED scope. Present only on the
-  // open-data lane, which carries the field; a `false` complete means declared
-  // partial. FOI entries have no such field and render as "not declared".
+  // Declared coverage — the publisher's INTENDED scope; a `false` complete means
+  // declared partial. Most FOI entries record none.
   coverage?: { complete: boolean; scopeNotes?: string };
-  // True when the lane carries an intendedCoverage field at all (open-data). The
-  // FOI lane does not, so its absence is "not declared", never "declared
-  // partial".
+  // True when the entry can say: every open-data one, and an FOI one that
+  // records it. Otherwise "not declared", never "declared partial".
   hasCoverageField?: boolean;
   // Verified-quality observations recorded against the publication (open-data
   // lane). A count so several fold into one flag; coverageAffecting is surfaced
@@ -361,7 +359,8 @@ export function collectHoldings(
       vintage: meta.dataVintage ?? undefined,
       recordCount: tableCounts.length > 0 ? Math.max(...tableCounts) : undefined,
       tableCount: normalisedNames.length,
-      hasCoverageField: false,
+      coverage: meta.intendedCoverage,
+      hasCoverageField: meta.intendedCoverage !== undefined,
       qualityCount: 0,
       coverageAffecting: false,
       recoveredChannels: recoveredChannelsOf(channels),
@@ -727,8 +726,7 @@ function scaleCell(h: Holding): string {
   ].join('');
 }
 
-// The declared-coverage cell: glyph + words, never colour alone. Only the
-// open-data lane carries the field; FOI has none and reads "not declared".
+// The declared-coverage cell: glyph + words, never colour alone.
 function coverageCell(h: Holding): string {
   if (h.hasCoverageField !== true || h.coverage === undefined) {
     return '<span class="hold-col hold-cov hold-cov--none"><span class="hold-cov-glyph" aria-hidden="true">–</span> not declared</span>';

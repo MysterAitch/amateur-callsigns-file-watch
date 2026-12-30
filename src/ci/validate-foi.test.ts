@@ -216,6 +216,27 @@ describe('validateFoiEntry - dataVintage and datasetRecovery', { tags: ['unit'] 
     expect(validateFoiEntry(foiDir, 'wdtk-123456--test-entry').map(p => p.problem).join()).toMatch(/contradicts the declared data files/);
   });
 
+  it('FoiEntry_ListOfPartOfTheRegister_PassesWhenItSaysWhichPart', () => {
+    writeFoiEntry(undefined, meta => { meta.intendedCoverage = { complete: false, scopeNotes: 'Allocated callsigns only' }; });
+    expect(validateFoiEntry(foiDir, 'wdtk-123456--test-entry')).toEqual([]);
+  });
+
+  it('FoiEntry_ListOfPartOfTheRegister_FailsWhenItDoesNotSayWhichPart', () => {
+    for (const scopeNotes of [undefined, '', '  ', 7]) {
+      writeFoiEntry(undefined, meta => { Object.assign(meta, { intendedCoverage: { complete: false, scopeNotes } }); });
+      expect(validateFoiEntry(foiDir, 'wdtk-123456--test-entry').map(p => p.problem), String(scopeNotes))
+        .toEqual([expect.stringContaining('scopeNotes must say what a partial list covers')]);
+    }
+  });
+
+  it('FoiEntry_CoverageThatIsNotYesOrNo_Fails', () => {
+    for (const intendedCoverage of [null, 'partial', {}, { complete: 'false' }]) {
+      writeFoiEntry(undefined, meta => { Object.assign(meta, { intendedCoverage }); });
+      expect(validateFoiEntry(foiDir, 'wdtk-123456--test-entry').map(p => p.problem), JSON.stringify(intendedCoverage))
+        .toEqual([expect.stringContaining('intendedCoverage.complete must be a boolean')]);
+    }
+  });
+
   // #812: dataVintage must parse as an ISO year/year-month/year-month-day.
   // The downstream year-grouping (build-publisher-pages.ts / build-front-door.ts
   // vintageYear) silently produced NaN for a free-text value, which then

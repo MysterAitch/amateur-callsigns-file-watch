@@ -215,8 +215,7 @@ describe('publisherPage composite — the scan strip signals (#637)', { tags: ['
     expect(compositeHtml).toContain('title="allocated licences only"');
   });
 
-  it('Coverage_FoiEntry_ReadsNotDeclaredBecauseTheLaneHasNoSuchField', () => {
-    // FOI carries no intendedCoverage field, so it can honestly say no more.
+  it('Coverage_FoiEntryThatRecordsNone_ReadsNotDeclared', () => {
     expect(compositeHtml).toContain('not declared');
   });
 
@@ -568,6 +567,19 @@ describe('the committed publisher pages built from the real archive', { tags: ['
     // A known open-data entry and a known FOI entry are listed and deep-linked.
     expect(html).toContain('href="../../datasets/open-data/2026-06-23/index.html"');
     expect(html).toContain('href="../../datasets/foi/wdtk-174341--available-callsigns-list/index.html"');
+  });
+
+  it('OfcomPage_FoiListOfOneStatusOnly_IsPartialInCoverageAndNotInRecovery', () => {
+    const partial = holdings.filter(h => h.lane === 'foi' && h.coverage?.complete === false).map(h => h.key);
+    expect(partial).toEqual(['ofcom-2020-03-26--allocated-callsigns', 'ofcom-2020-10-23--reserved-callsigns']);
+    const html = read('publishers', 'ofcom', 'index.html');
+    // The row's sentence ends with the same words, so they are a phrase.
+    expect(html).toContain('title="Allocated callsigns only"');
+    expect(html).toContain('as at March 2020, Allocated callsigns only.');
+    expect(html).not.toContain('partial recovery');
+    // Every other FOI entry says nothing of its coverage, and is not made to.
+    const silent = holdings.filter(h => h.lane === 'foi' && h.hasCoverageField !== true);
+    expect(silent.length).toBe(holdings.filter(h => h.lane === 'foi').length - partial.length);
   });
 
   it('InternetArchivePage_RealArchive_IsWitnessOnlyWithAProvisionalReferenceCeiling', () => {

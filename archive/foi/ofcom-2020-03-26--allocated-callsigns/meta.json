@@ -15,8 +15,10 @@
   "outcome": "successful",
   "dataVintage": "2020-03-26",
   "dataVintageNote": "declared from the worksheet title 'Allocated CallSign as at 260320' (260320 = 26/03/2020). This export carries no date columns, so the vintage rests on the declared title and cannot be cross-checked against the data itself; it is bracketed by the September-2019 and March-2022 full FOI register snapshots and pairs with the October-2020 reserved companion captured in the same UK Government Web Archive crawl.",
-  "datasetRecovery": "partial",
-  "datasetRecoveryNote": "the FOI response was fully recovered - all disclosed bytes are held and hash-verified. 'partial' records that this disclosure is a STATUS-FILTERED subset of the register (allocated-only): it is an incomplete capture of the full register that existed at the vintage, not a complete register snapshot. This is a COVERAGE statement, not a claim that bytes are missing; it also flags the entry to the cross-dataset overlap probe so its by-construction-limited overlap is marked partial rather than read as low take-up. See the modelling note carried to reviewers.",
+  "intendedCoverage": {
+    "complete": false,
+    "scopeNotes": "Allocated callsigns only"
+  },
   "datasetClasses": ["register-snapshot"],
   "converter": { "script": "src/shared/foi-normalise.ts", "variant": "ofcom-2020-03-26-allocated" },
   "relatedEntries": [

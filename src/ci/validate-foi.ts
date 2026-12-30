@@ -173,6 +173,19 @@ export function validateFoiEntry(foiDir: string, key: string): ValidationProblem
     problems.push({ path: metaPath, problem: 'datasetRecovery declared but nothing is attested (no data files, null dataVintage)' });
   }
 
+  // 8a: intendedCoverage - the validator reads files nobody has checked, so the
+  // shape is not taken from the type. A partial list says which part it is,
+  // because its page repeats those words.
+  const coverage: unknown = meta.intendedCoverage;
+  if (coverage !== undefined) {
+    const { complete, scopeNotes } = (coverage ?? {}) as { complete?: unknown; scopeNotes?: unknown };
+    if (typeof complete !== 'boolean') {
+      problems.push({ path: metaPath, problem: 'intendedCoverage.complete must be a boolean when intendedCoverage is declared' });
+    } else if (!complete && (typeof scopeNotes !== 'string' || scopeNotes.trim() === '')) {
+      problems.push({ path: metaPath, problem: 'intendedCoverage.scopeNotes must say what a partial list covers' });
+    }
+  }
+
   // 8b: dataVintage format - null/absent stays allowed (checked above); a
   // defined value must parse as an ISO year, year-month or year-month-day.
   if (meta.dataVintage !== null && meta.dataVintage !== undefined) {
