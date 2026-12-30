@@ -509,7 +509,7 @@ const MIN_PLAUSIBLE_YEAR = 1900;
 // One non-empty date cell, read in the format its variant gives dates in.
 // Throws where the cell is not a date in that format, or names a day that does
 // not exist.
-function parseOpenDataDate(rawValue: string, variant: string): ParsedUkDateTime {
+export function parseOpenDataDate(rawValue: string, variant: string): ParsedUkDateTime {
   if (!ISO_DATE_VARIANTS.has(variant)) return parseUkDateTimeDetailed(rawValue);
   // Workbook-extract dates arrive ISO (typed at source, rendered by the
   // mechanical extract) and are carried verbatim, with no day-first ordering

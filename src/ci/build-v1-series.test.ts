@@ -4,7 +4,8 @@ import * as os from 'os';
 import * as path from 'path';
 import { JSDOM } from 'jsdom';
 import { loadReferenceData } from '../sources/ofcom-amateur/components.ts';
-import { buildV1Series, readOpenDataRows, SERIES_REGION_END, SERIES_REGION_START, type SeriesList } from './build-v1-series.ts';
+import { buildV1Series, SERIES_REGION_END, SERIES_REGION_START, type SeriesList } from './build-v1-series.ts';
+import { readOpenDataRows } from './published-list.ts';
 
 // The page of the callsign series. The list is made up, and what the page must
 // say of it is written out here; the table of prefixes is the committed one.

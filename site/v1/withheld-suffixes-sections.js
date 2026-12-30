@@ -1,15 +1,16 @@
 // @ts-check
 // v1 WITHHELD SUFFIXES PAGE: the suffixes Ofcom withholds from new callsigns,
 // the lists they come from, each with its original and our CSV of it, and a CSV
-// of them all. Rendered once, at deploy, by src/ci/build-v1-withheld-suffixes.ts,
-// which also writes the CSV files; nothing here runs in the browser.
+// of them all; and the callsigns that end in one of them all the same. Rendered
+// once, at deploy, by src/ci/build-v1-withheld-suffixes.ts, which also writes
+// the CSV files; nothing here runs in the browser.
 
 import { OFCOM_LETTERS, V1_COPY } from './copy.js';
 import { dayInWords } from './day-in-words.js';
 import { el } from './el.js';
 import { sizeInWords } from './file-sections.js';
 import { table } from './files-sections.js';
-import { fill, inFigures, link, pageHead, sideSection, withLink } from './page-parts.js';
+import { callsignLink, fill, inFigures, link, pageHead, sideSection, withLink } from './page-parts.js';
 
 /**
  * @typedef {object} WithheldList
@@ -31,6 +32,15 @@ import { fill, inFigures, link, pageHead, sideSection, withLink } from './page-p
  * @property {string[]} signals
  * @property {string[]} abbreviations
  * @property {string[]} others        those no source gives a reason for
+ * @property {Endings} endings
+ */
+/**
+ * The callsigns that end in one of the suffixes and are Allocated in one list.
+ * @typedef {object} Endings
+ * @property {{ date: string, page: string, leavesOut: string | null }} list
+ * @property {number} count
+ * @property {{ href: string, bytes: number }} file
+ * @property {{ callsign: string, start: string, suffixDate: string, inLast: boolean }[]} later  those whose start date is in a later month than their suffix's
  */
 
 // Q and any two letters after it.
@@ -81,6 +91,32 @@ function byFirstLetter(suffixes) {
   return [...letters.values()].map(run);
 }
 
+/** @param {Endings} endings @param {string} last  the date of the newest list of suffixes */
+function endingsSection({ list, count, file, later }, last) {
+  const copy = V1_COPY.withheldPage.endings;
+  const named = fill(copy.listNamed, { date: dayInWords(list.date) });
+  const counted = count === 0 ? copy.none : count === 1 ? copy.one : copy.many;
+  const starts = later.length === 0 ? copy.laterNone : later.length === 1 ? copy.laterOne : copy.laterMany;
+  const section = el('section', { class: 'files-list withheld-endings' },
+    el('h2', null, copy.label),
+    el('p', null,
+      ...withLink(fill(counted, { list: named, count: inFigures(count) }), named, list.page),
+      list.leavesOut === null ? '' : ` ${fill(copy.leavesOut, { what: list.leavesOut })}`));
+  if (count === 0) return section;
+  section.append(
+    el('p', null, link(file.href, fill(copy.file, { size: sizeInWords(file.bytes) }))),
+    el('p', null, fill(starts, { count: inFigures(later.length) })));
+  if (later.length > 0) {
+    const rows = later.map(({ callsign, start, suffixDate, inLast }) => [
+      callsignLink(callsign),
+      dayInWords(start),
+      inLast ? dayInWords(suffixDate) : el('span', null, dayInWords(suffixDate), ' ', el('span', { class: 'whose-day' }, fill(copy.notInLast, { date: dayInWords(last) }))),
+    ]);
+    section.appendChild(el('details', { class: 'files-more' }, el('summary', null, copy.show), table([copy.callsign, copy.start, copy.suffixDate], rows)));
+  }
+  return section;
+}
+
 /**
  * The page's content below the site header.
  * @param {WithheldModel} model
@@ -127,6 +163,7 @@ export function renderStatic(model) {
       el('details', { class: 'files-more' }, el('summary', null, headed(copy.othersShow, model.others)), ...byFirstLetter(model.others))));
   }
   main.appendChild(kinds);
+  main.appendChild(endingsSection(model.endings, lists[0].date));
   body.appendChild(main);
 
   const side = el('aside', { class: 'files-side' });

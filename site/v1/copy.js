@@ -33,6 +33,10 @@ export const OFCOM_LETTERS = {
   },
 };
 
+// Why a start date later than the withholding of a suffix settles nothing. The
+// sentence is finished by whichever callsign it is about.
+const START_IS_OF_A_LICENCE = 'We draw no conclusion from that: the date is the start of a licence, which need not be when';
+
 export const V1_COPY = {
   brand: {
     // The site's name as the header shows it, linked to the front page.
@@ -165,6 +169,25 @@ export const V1_COPY = {
     others: 'All others ({count})',
     othersWhy: 'Ofcom gives no reason for any one of these.',
     othersShow: 'Show all {count} (includes offensive words)',
+    // The callsigns that do end in one, from Ofcom's newest whole list.
+    endings: {
+      label: 'Callsigns that end in one of these',
+      many: 'In {list}, {count} callsigns that end in one of these suffixes are Allocated.',
+      one: 'In {list}, 1 callsign that ends in one of these suffixes is Allocated.',
+      none: 'In {list}, no callsign that ends in one of these suffixes is Allocated.',
+      listNamed: 'Ofcom’s list of {date}',
+      // {what} is the list's own phrase (leavesOut in its meta.json).
+      leavesOut: 'The list leaves out {what}.',
+      file: 'Get these callsigns (CSV, {size})',
+      laterMany: `{count} of them have a start date in a later month than the earliest date we have for the suffix. ${START_IS_OF_A_LICENCE} the callsign was issued.`,
+      laterOne: `1 of them has a start date in a later month than the earliest date we have for the suffix. ${START_IS_OF_A_LICENCE} the callsign was issued.`,
+      laterNone: 'None of them has a start date in a later month than the earliest date we have for the suffix.',
+      show: 'Show those that start later (may include offensive words)',
+      callsign: 'Callsign',
+      start: 'Start date',
+      suffixDate: 'Earliest date for the suffix',
+      notInLast: 'Not in the list of {date}.',
+    },
     aboutLabel: 'What these are',
     about: 'The letters at the end of a callsign are its suffix. Ofcom’s files call these ones “forbidden”. Some callsigns in the Ofcom files do end in one of them. A suffix that is not listed here is not necessarily available.',
     sourceLabel: 'Where these come from',
@@ -663,7 +686,7 @@ export const V1_COPY = {
       suffixWithheld: '{suffix} is on our list of suffixes Ofcom has withheld from new licences. That is about new issues, not about a callsign already held.',
       // In place of the line above where the start of the licence was noted
       // as later than the withholding: a thing to look at, not a finding.
-      suffixWithheldStartLater: '{suffix} is on our list of suffixes Ofcom has withheld from new licences. The start date recorded for this licence is later than the earliest date we have for {suffix} as a withheld suffix. We draw no conclusion from that: the date is the start of a licence, which need not be when this callsign was issued.',
+      suffixWithheldStartLater: `{suffix} is on our list of suffixes Ofcom has withheld from new licences. The start date recorded for this licence is later than the earliest date we have for {suffix} as a withheld suffix. ${START_IS_OF_A_LICENCE} this callsign was issued.`,
       suffixWithheldMore: 'See the withheld suffixes',
       suffixLength: '{suffix} has {count} characters, outside the usual two or three.',
       suffixLengthOne: '{suffix} has {count} character, outside the usual two or three.',

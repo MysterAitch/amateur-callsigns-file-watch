@@ -205,9 +205,9 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 /* Narrower still, the short tables of links break between words, and give the
    date a line of its own above its two links. */
 @media(max-width:280px){
-  .files-list:not([id],.form-list)>.files-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  :is(.files-list:not([id],.form-list)>.files-table,.withheld-endings .files-table) tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .files-list.series-list:not([id],.form-list)>.files-table tr{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .files-list:not([id],.form-list)>.files-table tr>:first-child{grid-column:1/-1;border-bottom:0}
+  :is(.files-list:not([id],.form-list)>.files-table,.withheld-endings .files-table) tr>:first-child{grid-column:1/-1;border-bottom:0}
   .files-table th,.files-table td,.files-list .files-table td:first-child,.files-table td:last-child{white-space:normal}
   .files-table thead th,.files-table tbody td{padding-right:8px;font-size:14px}}
 .files-table .whose-day{display:block;font-size:14px;color:var(--muted)}
@@ -229,6 +229,7 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .suffix-kind{margin-top:24px}
 .suffix-kind h3{margin:0;font-size:16px;font-weight:600;color:var(--ink)}
 .suffix-kind p{margin:6px 0 0;max-width:44rem}
+.withheld-endings p{max-width:44rem}
 .suffix-kind .suffix-run{margin-top:12px;max-width:none;word-spacing:.5em;line-height:1.7}
 
 /* ---- the line under the lookup that says what the values are ---- */
