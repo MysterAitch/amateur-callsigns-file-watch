@@ -166,6 +166,9 @@ async function loadSharedModules() {
  * @param {() => Promise<SharedModules>} [loadShared]
  */
 export async function initCallsignPageV1(loadShared = loadSharedModules) {
+  // This script is running, so the page need not say that it is not. From here
+  // on a failure is said by the lookup itself.
+  document.getElementById('not-started')?.remove();
   // The page's own title, as served; a lookup prefixes the callsign to it.
   const baseTitle = document.title;
   const typed = paramCallsign();

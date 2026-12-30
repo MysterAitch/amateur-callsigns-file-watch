@@ -9,7 +9,7 @@
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="shell.css">
-<noscript><style>#lookup-prompt { display: none }</style></noscript>
+<noscript><style>#lookup-prompt { display: none } #not-started { display: none }</style></noscript>
 <!-- callsign-page.js loads these five on demand, and every lookup needs them. -->
 <link rel="modulepreload" href="callsign.js">
 <link rel="modulepreload" href="callsign-events.js">
@@ -48,6 +48,8 @@
 
     <p class="status-line" id="lookup-status" role="status" aria-live="polite"></p>
     <p class="alert" id="lookup-alert" role="alert" hidden></p>
+    <!-- Shown by shell.css after ten seconds, unless callsign-page.js has run and removed it. -->
+    <p class="alert" id="not-started">The look-up has not started. Part of this page may be missing or still loading. Reloading the page may help. The <a href="files.html">files themselves</a> can still be downloaded.</p>
     <noscript><p class="alert">Looking up a callsign needs JavaScript, which is off or blocked here. The <a href="files.html">files themselves</a> can be downloaded without it.</p></noscript>
 
     <!-- The page heading lives inside #sections: a lookup replaces it with the

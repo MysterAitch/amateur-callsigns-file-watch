@@ -1720,6 +1720,26 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     expect(page().status).toBe('');
   });
 
+  it('CallsignPage_WhoseScriptNeverRuns_SaysSoAfterAWhile', () => {
+    const doc = new DOMParser().parseFromString(PAGE, 'text/html');
+    const said = doc.getElementById('not-started');
+    expect(said?.textContent).toBe('The look-up has not started. Part of this page may be missing or still loading. Reloading the page may help. The files themselves can still be downloaded.');
+    expect([...(said?.querySelectorAll('a') ?? [])].map(a => a.getAttribute('href'))).toEqual(['files.html']);
+    // It shows by the stylesheet alone: no script is there to show it.
+    const css = fs.readFileSync(path.join(import.meta.dirname, 'shell.css'), 'utf8').replace(/\s+/g, ' ');
+    expect(css).toMatch(/#not-started\{[^}]*visibility:hidden[^}]*animation:not-started 0s 10s forwards\}/);
+    expect(css).toMatch(/@keyframes not-started\{to\{[^}]*visibility:visible/);
+    // With JavaScript off, the page says that instead.
+    expect(doc.querySelector('head noscript style')?.textContent).toContain('#not-started { display: none }');
+  });
+
+  it('CallsignPage_OnceItsScriptRuns_DropsTheNoteThatItHasNot', async () => {
+    for (const query of ['', '?c=M7TEE', '?c=TQQQ']) {
+      await openPage(query);
+      expect(document.getElementById('not-started'), query).toBeNull();
+    }
+  });
+
   it('CallsignPage_WithJavaScriptOff_SaysTheLookUpNeedsItAndWhereTheFilesAre', () => {
     const doc = new DOMParser().parseFromString(PAGE, 'text/html');
     const said = doc.querySelector('main noscript');
