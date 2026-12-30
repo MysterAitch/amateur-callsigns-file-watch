@@ -93,7 +93,7 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
    each breaks anywhere rather than overflow. A step of the breadcrumb is a box
    of its own, so that one which does not fit moves to the next line before any
    word of it is split. */
-.crumbs{font-size:14px;color:var(--muted);padding:16px 0 0;overflow-wrap:anywhere}
+.crumbs{font-size:14px;line-height:24px;color:var(--muted);padding:16px 0 0;overflow-wrap:anywhere}
 .crumbs a,.crumbs b{display:inline-block;max-width:100%}
 .crumbs a{color:var(--muted)}.crumbs a:hover{color:var(--ink)}
 .crumbs b{color:var(--muted);font-weight:400}
@@ -932,6 +932,7 @@ details.fold .b p:last-child{margin-bottom:0}
 
 /* ---- the footer's one line ---- */
 .sitefoot .foot-prov{margin:0;font-size:14px;color:var(--muted)}
+.sitefoot .foot-prov+.foot-prov{margin-top:8px}
 
 /* ---- lookup status / alerts ---- */
 .status-line{margin:.9rem 0 0;font-size:.92rem;color:var(--ink);overflow-wrap:anywhere}
@@ -988,6 +989,7 @@ main[data-page="glossary"] #sections + .note{margin-top:2rem}
 .gloss dt:first-child{margin-top:0}
 .gloss dd{margin:.3rem 0 0;padding-left:.6rem;color:var(--ink-2);font-size:.95rem;line-height:1.5}
 .gloss-sources ul{margin:0;padding-left:1.1rem}
+.gloss-sources li+li{margin-top:4px}
 .gloss-sources a{overflow-wrap:anywhere}
 .gloss dt:target{border-left-color:var(--signal)}
 .gloss dt:target,.gloss dt:target+dd{background:var(--signal-tint)}
@@ -1041,6 +1043,8 @@ main[data-page="glossary"] #sections + .note{margin-top:2rem}
 .otd-more{display:inline}
 .otd-more>summary{display:inline;cursor:pointer;color:var(--muted);text-decoration:underline;list-style:none}
 .otd-more>summary::-webkit-details-marker{display:none}
+/* Each callsign is a link, and they fill several lines. */
+.otd-calendar .evt .dsc{line-height:26px}
 .otd-calendar .evt-assert{margin-top:4px}
 .otd-calendar .evt-assert>summary{color:var(--muted);font-size:14px}
 .otd-fields{margin:8px 0 0;font-size:14px;color:var(--muted)}
@@ -1225,6 +1229,7 @@ main[data-page="glossary"] #sections + .note{margin-top:2rem}
 .tl-row-n{font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
 .tl-sources{border-top:1px solid var(--line)}
 .tl-sources>summary{cursor:pointer;padding:12px 0;font-size:14px;text-decoration:underline}
+.tl-sources .tl-assert{line-height:24px}
 .tl-readout .tl-figure{margin:.35rem 0;font-size:14px}
 .tl-readout .tl-figure .tb{margin-right:.25rem}
 @media (max-width:560px){

@@ -15,7 +15,9 @@
      It says so and lists the pages that do exist. It never redirects. No
      script: the page is complete as served. The <base> element resolves the
      relative links and stylesheets against the site root, because a 404 is
-     served under the originally-requested (arbitrary) URL. -->
+     served under the originally-requested (arbitrary) URL. It is also why this
+     page alone has no "Skip to content" link: with a <base>, that link would
+     leave for the front page. -->
 <body>
 
 <div id="sitebar">
