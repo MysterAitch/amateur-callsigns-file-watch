@@ -1177,7 +1177,7 @@ export const V1_COPY = {
       bySeriesNote: 'We know the opening month of only a few series. These are the ones with callsigns that have a start date from before it.',
       seriesStartsLabel: '{series} start dates, by year',
       seriesStartsTotal: '{count} callsigns with a start date',
-      seriesStartsNote: 'Each callsign is counted once, at the earliest start or issue date in the Ofcom files we hold. The {series} series opened in {month}, and {count} of these dates are from before then. We read those as the start of an earlier licence, not the day the callsign was issued.',
+      seriesStartsNote: 'Each callsign is counted once, at the earliest start or issue date in the Ofcom files we hold. The {series} series opened in {month}, and {count} of these dates are from before then. We read those as the start of an earlier licence, not the day the callsign was issued. Licences that had already ended are not here, so the earlier columns do not show how many licences started in those years.',
       seriesStartsName: '{label}, from {first} to {last}: {count} from before {month}, and {rest} from then on.',
       seriesStartsBefore: 'before {month}',
       seriesStartsAfter: '{month} or later',
