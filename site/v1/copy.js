@@ -630,13 +630,17 @@ export const V1_COPY = {
         whitespace: { label: 'A space or unseen character', text: 'At least one file has a space, or a character that cannot be seen, in this entry. We leave it out.' },
       },
     },
-    // An entry a spreadsheet put where a callsign should be: said under the
-    // heading, which carries the warning mark. The table of which callsign
-    // each was, and why, is reference-data/spreadsheet-cells.csv.
+    // An entry that is no callsign: said under the heading, which carries the
+    // warning mark. For one a spreadsheet put there, the table of which
+    // callsign each was, and why, is reference-data/spreadsheet-cells.csv.
+    // Nothing held says what one with no digit or no letter was meant to be.
     damaged: {
       mark: 'Not a callsign',
       date: 'This is a date, not a callsign. A spreadsheet can turn a callsign that ends in the letters of a month into a date. The file shows only the day and month, and we write the date in full.',
       errorCode: 'This is not a callsign. At least one file has {forms} here, which a spreadsheet shows when a formula breaks.',
+      noDigit: 'As written, this is not a callsign. It has no digit, and a callsign has letters and at least one digit.',
+      noLetter: 'As written, this is not a callsign. It has no letter, and a callsign has letters and at least one digit.',
+      noGuess: ' We do not guess what was meant.',
       joined: ' We read it as {callsign}, whose page counts this entry too, with any dates it gives.',
       unknown: ' We do not know which callsign was here.',
     },

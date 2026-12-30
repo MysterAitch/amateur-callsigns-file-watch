@@ -584,7 +584,7 @@ describe('Callsign page: a status against the newest Ofcom register list we hold
     const pool = manifestOf([dataset(0, '2015-04-16', ['available-pool'], 'pool', 9000), dataset(1, '2026-09-22', ['register-snapshot'], 'r', 163342)]);
     const said = ['Not in the newest Ofcom register list we hold, dated 22 September 2026. Being missing from one list does not show that a callsign is not on Ofcom’s register.'];
     expect(caveats(render({ h: '-..', l: { d: 0 } }, ARCHIVE, 'G1BWQ'))).toEqual(said);
-    expect(caveats(render({ h: 'A.' }, pool, 'C'))).toEqual(said);
+    expect(caveats(render({ h: 'A.' }, pool, 'M7TEE'))).toEqual(said);
   });
 
   it('FastAnswer_WhichListIsNewestIsNotKnown_DoesNotClaimTheCallsignIsMissingFromIt', () => {
@@ -604,8 +604,9 @@ describe('Callsign page: a status against the newest Ofcom register list we hold
   it('FastAnswer_ManyRowsWrittenTheSameWithTheSameStatus_AreCountedNotRepeated', () => {
     // REF's live shape: a spreadsheet error code on 14 rows of one corrupt file.
     const rows = [...Array.from({ length: 12 }, () => ({ r: '#REF!', s: 'O' })), { r: '#REF!', s: 'A' }, { r: '#REF!', s: 'A' }, { r: 'REF', s: 'A' }];
-    const root = render({ h: '.!.', l: { d: 1, s: ['O', 'A'] }, tw: rows }, ARCHIVE, 'REF');
+    const root = render({ h: '.!.', l: { d: 1, s: ['O', 'A'] }, v: ['#REF!'], w: ['spreadsheet-error-token'], tw: rows }, ARCHIVE, 'REF');
     expect(caveats(root)).toEqual([
+      expect.stringMatching(/^This is not a callsign\. At least one file has “#REF!” here/),
       'The file this comes from lists the callsign more than once, and the rows give different statuses: “REF” (Available); “#REF!” (Allocated, 12 rows); “#REF!” (Available, 2 rows). We do not say which is right.',
     ]);
   });
@@ -895,6 +896,25 @@ describe('A callsign the files write in another way', { tags: ['ui'] }, () => {
       expect(warnings(root)).toEqual([]);
       expect(said(root)).toBeUndefined();
     }
+  });
+
+  it('CallsignPage_ForAnEntryWithNoDigitOrNoLetter_SaysThatAsWrittenItIsNoCallsignAndDoesNotGuess', () => {
+    const entry: CallsignRecord = { h: 'O..', l: { d: 0, s: ['O'] }, a: { ps: 'unparseable' } };
+    const noDigit = 'As written, this is not a callsign. It has no digit, and a callsign has letters and at least one digit. We do not guess what was meant.';
+    for (const key of ['MTQQQ', 'M/TQQQ', 'QQQQ']) {
+      const root = render(entry, ARCHIVE, key);
+      expect(warnings(root), key).toEqual(['Not a callsign']);
+      expect(said(root), key).toBe(noDigit);
+    }
+    const digits = render(entry, ARCHIVE, '99999999');
+    expect(warnings(digits)).toEqual(['Not a callsign']);
+    expect(said(digits)).toBe('As written, this is not a callsign. It has no letter, and a callsign has letters and at least one digit. We do not guess what was meant.');
+  });
+
+  it('CallsignPage_ForAnEntryThatCannotBeReadButHasLettersAndADigit_HasNoWarning', () => {
+    const root = render({ h: 'O..', l: { d: 0, s: ['O'] }, a: { ps: 'unparseable' } }, ARCHIVE, 'QQ99');
+    expect(warnings(root)).toEqual([]);
+    expect(said(root)).toBeUndefined();
   });
 
   it('CallsignPage_WhereSomeFilesGiveTheCallsignAsADate_MarksThoseFilesAsInferredAndNoOthers', () => {
