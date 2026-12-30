@@ -3,7 +3,8 @@
 /**
  * The page of the callsign series: each one under its level of licence, with how
  * many of its callsigns the newest whole list that Ofcom published shows as
- * allocated and as reserved.
+ * allocated and as reserved; and then every entry of that list again, by how its
+ * callsign is written.
  *
  * The level, the opening month, and whether a series is still issued come from
  * our table of prefixes (reference-data/prefix-formats.csv), whose source is
@@ -32,6 +33,7 @@ import type { ArchiveMeta } from '../shared/utils.ts';
 import { loadReferenceData, parseCallsign } from '../sources/ofcom-amateur/components.ts';
 import { observeEntryHeader } from '../sources/ofcom-amateur/detect-variant.ts';
 import { mappingForVariant, rawColumnForCanonical } from '../sources/ofcom-amateur/normalise.ts';
+import { regionalLetterTable } from './build-callsign-shards.ts';
 import { newestWholeRegister } from './build-home-holdings.ts';
 import { readDatasets } from './build-v1-files.ts';
 import { assertBalancedRegions, assertReparsesIdentically, stampMarkedRegion } from './static-region.ts';
@@ -80,13 +82,28 @@ function newestList(siteRoot: string): SeriesList {
   return { entry: found.entry, date: found.vintage, leavesOut: omits, rows: readOpenDataRows(found.entry) };
 }
 
+/** How a callsign is written. The parser decides, so this and the counts by series agree on what can be read. */
+function formOf(parts: ReturnType<typeof parseCallsign>, letters: ReturnType<typeof regionalLetterTable>): keyof Model['forms'] {
+  if (parts.parseStatus === 'visitor') return 'visitor';
+  if (parts.parseStatus === 'special-event') return 'special';
+  if (parts.parseStatus !== 'parsed') return 'unread';
+  if (parts.rsl !== '') {
+    if (!Object.hasOwn(letters, parts.rsl)) return 'other';
+    return letters[parts.rsl].scope === 'full-club-only' ? 'club' : 'regional';
+  }
+  return parts.suffix.length === 3 ? 'three' : parts.suffix.length === 2 ? 'two' : 'other';
+}
+
 function modelOf(list: SeriesList, page: string): Model {
   const ref = loadReferenceData();
+  const letters = regionalLetterTable();
+  const forms: Model['forms'] = { three: 0, two: 0, regional: 0, club: 0, special: 0, visitor: 0, other: 0, unread: 0 };
   const counts = new Map<string, { allocated: number; reserved: number }>([...ref.prefixSeries.keys()].map((key) => [key, { allocated: 0, reserved: 0 }]));
   const uncounted = { otherStatus: 0, visitors: 0, unread: 0 };
   for (const { callsign, status } of list.rows) {
     if (!['Allocated', 'Reserved', 'Available', ''].includes(status)) throw new Error(`build-v1-series: ${list.entry} gives ${callsign} the status "${status}", which this page has no word for`);
     const parts = parseCallsign(callsign, '', ref);
+    forms[formOf(parts, letters)] += 1;
     if (parts.parseStatus === 'visitor') uncounted.visitors += 1;
     else if (parts.parseStatus !== 'parsed' || parts.prefixSeries === '') uncounted.unread += 1;
     else {
@@ -107,7 +124,7 @@ function modelOf(list: SeriesList, page: string): Model {
   const levels = [...LEVELS, null]
     .map((level) => ({ level, series: series.filter((s) => s.level === level).map((s) => s.of) }))
     .filter((group) => group.series.length > 0);
-  return { list: { date: list.date, page, leavesOut: list.leavesOut }, levels, uncounted };
+  return { list: { date: list.date, page, leavesOut: list.leavesOut }, levels, uncounted, forms, clubLetters: Object.keys(letters).filter((letter) => letters[letter].scope === 'full-club-only') };
 }
 
 export function buildV1Series(siteRoot: string, list: SeriesList = newestList(siteRoot)): { series: number } {

@@ -58,6 +58,8 @@ function build(list: SeriesList = made()): Document {
 
 const rowOf = (doc: Document, id: string): string[] => [...(doc.getElementById(id)?.closest('tr')?.children ?? [])].map((c) => norm(c.textContent));
 
+const formsOf = (doc: Document): string[][] => [...doc.querySelectorAll('.form-list tbody tr')].map((r) => [...r.children].map((c) => norm(c.textContent)));
+
 describe('build-v1-series - the page of callsign series', { tags: ['unit'] }, () => {
   it('SeriesPage_FromAListWithAKnownAnswer_CountsEachSeriesByStatusUnderItsLevel', () => {
     const doc = build();
@@ -82,6 +84,40 @@ describe('build-v1-series - the page of callsign series', { tags: ['unit'] }, ()
     expect(norm(doc.querySelector('.files-count')?.textContent)).toBe('20 series, counted in Ofcom’s list of 2 November 2026.');
     expect(doc.querySelector('.files-count a')?.getAttribute('href')).toBe(NEWEST);
     expect(norm(doc.querySelector('.files-side')?.textContent)).toContain('Not counted: 2 more entries in these series, shown as available or with no status, 1 visitor’s callsign (M/…), and 1 entry that we cannot read as a callsign.');
+  });
+
+  it('SeriesPage_FromAListWithEveryFormOfCallsign_CountsEachFormOnce', () => {
+    const rows = [
+      // A small letter or a stray space does not make another form.
+      'M7AAA', 'm7aab', 'M7AAC ', '20AAA',
+      'G2AA', '20AA',
+      'MM7AAD', '2E0AAA', 'GM0AA',
+      'GX0AAA', 'MS0AB',
+      'GB1AAA', 'GB100AA',
+      'M/K1ABC', 'MM/K1ABC', 'M/TEST',
+      'G0A',
+      // No table has Q as a regional letter.
+      'MQ0AAA',
+      'EDUCATIONAL', '', '2#0AAA',
+    ].map((callsign) => ({ callsign, status: 'Reserved' }));
+    const doc = build(made({ rows }));
+    expect(formsOf(doc)).toEqual([
+      ['Three letters at the end As in M7TEE', '4'],
+      ['Two letters at the end One fewer than most', '2'],
+      ['With a regional letter As in MM7TEE, which is M7TEE in Scotland', '3'],
+      ['With a club’s regional letter C, H, N, P, S, T, or X, for a club with a Full licence', '2'],
+      ['Special event Starts with GB', '2'],
+      ['Visitor Starts with M/, or with M, a regional letter, and /', '3'],
+      ['Anything else that we can read', '2'],
+      ['Not readable as a callsign', '3'],
+    ]);
+    expect(formsOf(doc).reduce((n, [, count]) => n + Number(count), 0)).toBe(rows.length);
+  });
+
+  it('SeriesPage_WhenAListHasNoneOfAForm_SaysNoneAndLeavesOutTheLeftovers', () => {
+    const forms = formsOf(build(made({ rows: times(3, 'M7', 'Allocated') })));
+    expect(forms.map(([, count]) => count)).toEqual(['3', '0', '0', '0', '0', '0']);
+    expect(forms.map(([name]) => name).join(' ')).not.toContain('Anything else');
   });
 
   it('SeriesPage_WhenEveryCallsignIsInASeriesTheTableHas_HasNoGroupOfOthers', () => {
@@ -132,6 +168,9 @@ describe('build-v1-series - a list in the archive', { tags: ['data-validity'] },
     expect(rowOf(doc, 'series-G3').slice(1)).toEqual(['4,605', '4,319']);
     expect(rowOf(doc, 'series-M2').slice(1)).toEqual(['0', '1']);
     expect(loadReferenceData().prefixSeries.size).toBe(19);
+    // Counted apart from the page, on 30 December 2026, from the shape of each
+    // callsign.
+    expect(formsOf(doc).map(([, count]) => count)).toEqual(['159,033', '476', '22', '0', '0', '101', '22']);
   });
 
   const list = (lane: string, entry: string, rows: number, over: Record<string, unknown> = {}) => ({ lane, entry, vintage: entry, title: entry, classes: ['register-snapshot'], rows, ...over });
