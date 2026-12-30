@@ -1475,21 +1475,108 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     expect(p.h1s).toEqual(['Nothing to look up']);
     expect(p.title).toBe(`Nothing to look up · ${BASE_TITLE}`);
     expect(p.crumb).toEqual(['Home', 'Look up', 'Nothing to look up']);
-    expect(requested.filter((r) => /\/callsign\/data\/(?!datasets)/.test(r))).toEqual([]);
+    // The two lists of what is held are asked for before the page can tell.
+    expect(requested.filter((r) => /\/callsign\/data\/(?!datasets|events\/meta)/.test(r))).toEqual([]);
   });
 
   for (const file of ['datasets.json', 'M7T.json']) {
     it(`CallsignPage_${file.replace('.json', '')}CannotBeFetched_KeepsOneHeadingAndNamesNoCallsignItDidNotResolve`, async () => {
       failing = [file];
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       await openPage('?c=M7TEE');
       const p = page();
       expect(p.h1s).toEqual(['Look up a callsign']);
       expect(p.title).toBe(BASE_TITLE);
       expect(p.crumb).toEqual(['Home', 'Look up']);
-      expect(p.status).toBe('Could not look this up.');
-      expect(p.alert).toContain('Could not resolve this callsign');
+      // Said once, by the alert, and without the browser's own wording.
+      expect(p.status).toBe('');
+      expect(p.alert).toBe('M7TEE could not be looked up, so this page cannot say whether it is held. Check your connection, then press Look up to try again.');
+      expect(document.getElementById('sections')?.textContent).not.toContain('Enter a callsign above');
+      expect(logged).toHaveBeenCalledOnce();
       // The entered callsign is still there to retry.
       expect((document.getElementById('csq') as HTMLInputElement).value).toBe('M7TEE');
     });
   }
+
+  it('CallsignPage_WithNothingAskedFor_KeepsItsInstruction', async () => {
+    await openPage('');
+    expect(document.getElementById('sections')?.textContent).toContain('Enter a callsign above');
+    expect(page().status).toBe('');
+  });
+
+  it('CallsignPage_WithJavaScriptOff_SaysTheLookUpNeedsItAndWhereTheFilesAre', () => {
+    const doc = new DOMParser().parseFromString(PAGE, 'text/html');
+    const said = doc.querySelector('main noscript');
+    expect(said?.textContent).toContain('needs JavaScript');
+    // And it does not go on to ask for a callsign it cannot look up.
+    expect(doc.querySelector('head noscript style')?.textContent).toContain('#lookup-prompt { display: none }');
+    expect(doc.getElementById('lookup-prompt')?.textContent).toContain('Enter a callsign above');
+    expect([...(said?.querySelectorAll('a') ?? [])].map(a => a.getAttribute('href'))).toEqual(['files.html']);
+  });
+});
+
+describe('Callsign page on a slow connection', { tags: ['ui'] }, () => {
+  // Data files answer only when told to, so a test can look at the page while
+  // it waits, and see what was asked for before anything had come back.
+  let waiting: { file: string, answer: () => void }[] = [];
+  beforeEach(() => {
+    waiting = [];
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn((url: string) => new Promise<Response>((resolve) => {
+      const file = new URL(url).pathname.replace(/^\//, '');
+      waiting.push({ file, answer: () => {
+        resolve(file in SLOW ? new Response(JSON.stringify(SLOW[file]), { status: 200 }) : new Response('not found', { status: 404 }));
+      } });
+    })));
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  const SLOW: Record<string, unknown> = {
+    ...DATA,
+    'callsign/data/events/meta.json': { shards: ['M7T'], datasets: [], caveats: {} },
+    'callsign/data/events/M7T.json': { callsigns: {} },
+  };
+  /** Answer everything asked for so far, let the page go on, and say what that was. */
+  const answerAll = async (): Promise<string[]> => {
+    const now = waiting.splice(0);
+    for (const { answer } of now) answer();
+    await vi.advanceTimersByTimeAsync(1);
+    return now.map(({ file }) => file.replace('callsign/data/', '')).sort();
+  };
+
+  it('CallsignPage_WhileLookingUp_NamesTheCallsignAndDoesNotAskForOne', async () => {
+    const opened = openPage('?c=m7tee');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(page().status).toBe('Looking up M7TEE...');
+    expect(page().h1s).toEqual(['Look up a callsign']);
+    expect(document.getElementById('sections')?.textContent).not.toContain('Enter a callsign above');
+    await answerAll(); await answerAll(); await answerAll();
+    await opened;
+    expect(page().status).toBe('');
+    expect(page().h1s).toEqual(['M7TEE']);
+  });
+
+  it('CallsignPage_AfterEightSecondsWithNoAnswer_SaysItIsStillLookingUntilItAnswers', async () => {
+    const opened = openPage('?c=M7TEE');
+    await vi.advanceTimersByTimeAsync(7_900);
+    expect(page().status).toBe('Looking up M7TEE...');
+    await vi.advanceTimersByTimeAsync(200);
+    expect(page().status).toBe('Still looking up M7TEE. The connection may be slow.');
+    await answerAll(); await answerAll(); await answerAll();
+    await opened;
+    expect(page().status).toBe('');
+    // And nothing speaks up once the answer is there.
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(page().status).toBe('');
+  });
+
+  it('CallsignPage_LookingUpAHeldCallsign_WaitsForTwoAnswersInTurnAndNoMore', async () => {
+    const opened = openPage('?c=M7TEE');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await answerAll()).toEqual(['datasets.json', 'events/meta.json', 'holdings.json']);
+    expect(await answerAll()).toEqual(['M7T.json', 'events/M7T.json']);
+    await opened;
+    expect(page().h1s).toEqual(['M7TEE']);
+    expect(waiting).toEqual([]);
+  });
 });
