@@ -81,6 +81,18 @@ const LEDGER_TRANSITION_TIMEOUT_MS = 90_000;
 
 const CHECKS: Check[] = [
   {
+    // The site's main use: a callsign typed on the front page, answered on the
+    // callsign page. The new site is one level up from the address given. The
+    // answer's section is on no page until a look-up has worked, and a failed
+    // one says so in the console, which fails the check too.
+    page: '../index.html',
+    interact: async page => {
+      await page.fill('#csq', 'M7TEE');
+      await page.click('form.lookup button[type="submit"]');
+    },
+    resultSelector: '[data-section="fast-answer"]',
+  },
+  {
     page: 'index.html',
     interact: async page => {
       await page.fill('#callsign', 'M7TEE');
