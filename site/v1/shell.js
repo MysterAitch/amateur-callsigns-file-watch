@@ -109,7 +109,8 @@ export function renderSiteBar(currentJourney, facts = RECORD_FACTS) {
   // other pages. The nav holds links and nothing else, so nothing decorative is
   // read out between them.
   const nav = el('nav', { class: 'journeys' });
-  nav.setAttribute('aria-label', 'Journeys');
+  // Read out as "Main navigation".
+  nav.setAttribute('aria-label', 'Main');
   for (const jr of journeys()) {
     const a = el('a', jr.id === 'home' ? { class: 'brand' } : null, jr.label);
     a.setAttribute('href', neutraliseDisallowedScheme(jr.href));

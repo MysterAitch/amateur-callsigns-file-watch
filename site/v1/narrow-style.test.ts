@@ -20,6 +20,35 @@ function rulesUpTo(width: string): string {
   }).join('\n');
 }
 
+// A link too small to be 24px each way needs its neighbours 24px off, centre to
+// centre (WCAG 2.2, 2.5.8). Links on lines above one another are as far apart as
+// their lines, and those lines were 20 to 23px. A browser measured the result.
+describe('Links on lines above one another', { tags: ['ui'] }, () => {
+  /** What a property is set to by the last rule with exactly this selector. */
+  const setTo = (selector: string, property: string): number => {
+    const rules = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m => m[1].trim() === selector).map(m => m[2]);
+    const values = rules.flatMap(body => [...body.matchAll(new RegExp(`(?:^|;)\\s*${property}:([\\d.]+)px`, 'g'))].map(m => Number(m[1])));
+    return values.at(-1) ?? 0;
+  };
+
+  it('CallsignsOnThisDay_WhenTheyRunOntoMoreLines_HaveLinesFarEnoughApartToTap', () => {
+    expect(setTo('.otd-calendar .evt .dsc', 'line-height')).toBeGreaterThanOrEqual(24);
+  });
+
+  it('Breadcrumb_WhenItRunsOntoASecondLine_HasLinesFarEnoughApartToTap', () => {
+    expect(setTo('.crumbs', 'line-height')).toBeGreaterThanOrEqual(24);
+  });
+
+  it('ListedSources_OnTheGlossaryAndTimeline_AreFarEnoughApartToTap', () => {
+    expect(setTo('.gloss-sources li+li', 'margin-top')).toBeGreaterThanOrEqual(4);
+    expect(setTo('.tl-sources .tl-assert', 'line-height')).toBeGreaterThanOrEqual(24);
+  });
+
+  it('FooterLines_WhenALinkInOneWraps_LeaveRoomBeforeTheLinkBelow', () => {
+    expect(setTo('.sitefoot .foot-prov+.foot-prov', 'margin-top')).toBeGreaterThanOrEqual(8);
+  });
+});
+
 describe('Pages on the narrowest screens', { tags: ['ui'] }, () => {
   it('Header_OnAPhoneZoomedToTwiceTheSize_LetsTheSiteNameWrapAndTheSearchBoxShrink', () => {
     const narrow = rulesUpTo('280px');
