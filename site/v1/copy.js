@@ -180,6 +180,17 @@ export const V1_COPY = {
     series: 'Series',
     allocated: 'Allocated',
     reserved: 'Reserved',
+    // Our own sum, so the heading says what was counted and not "available".
+    notTaken: 'Not taken',
+    notTakenNote: {
+      of: '{count} three-letter endings',
+      ofWithout: '{count} three-letter endings with no {letter}',
+      lead: 'Our own sum, not Ofcom’s: of the {of}, those not in the list, or there as available, less any of the {withheld} that Ofcom withholds. Each is counted once.',
+      withheldLink: 'Ofcom withholds',
+      gap: 'The list is missing some with a {letter}, so none of those is counted.',
+      limits: 'Some of these may not be available: Ofcom holds a callsign back for five years after its last use, and the list may not show that.',
+      limitsLink: 'available',
+    },
     // Beneath the series' name.
     opened: 'Opened in {month}',
     former: 'Formerly issued',

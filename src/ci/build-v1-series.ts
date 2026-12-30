@@ -51,6 +51,8 @@ export interface SeriesList {
   date: string;
   /** What the list is known to leave out, in words, or null. */
   leavesOut: string | null;
+  /** The letter in every callsign it leaves out, where they have one in common. */
+  leavesOutLetter: string | null;
   rows: { callsign: string; status: string }[];
 }
 
@@ -79,7 +81,20 @@ function newestList(siteRoot: string): SeriesList {
   const found = published.find((d) => d === newest);
   if (found === undefined || found.vintage === null) throw new Error('build-v1-series: the dataset list has no whole list that Ofcom published');
   const omits = (found.coverageNote ?? '') === '' ? null : found.leavesOut?.what ?? 'some callsigns';
-  return { entry: found.entry, date: found.vintage, leavesOut: omits, rows: readOpenDataRows(found.entry) };
+  return { entry: found.entry, date: found.vintage, leavesOut: omits, leavesOutLetter: omits === null ? null : found.leavesOut?.letter ?? null, rows: readOpenDataRows(found.entry) };
+}
+
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+
+/**
+ * Every three-letter ending that a list can be asked about, or null where it
+ * leaves callsigns out and nobody knows which: each one missing would be counted
+ * as not taken, and the figure would be too high.
+ */
+function endingsToCount(list: SeriesList): string[] | null {
+  if (list.leavesOut !== null && list.leavesOutLetter === null) return null;
+  const letters = LETTERS.filter((letter) => letter !== list.leavesOutLetter);
+  return letters.flatMap((a) => letters.flatMap((b) => letters.map((c) => a + b + c)));
 }
 
 /** How a callsign is written. The parser decides, so this and the counts by series agree on what can be read. */
@@ -99,6 +114,9 @@ function modelOf(list: SeriesList, page: string): Model {
   const letters = regionalLetterTable();
   const forms: Model['forms'] = { three: 0, two: 0, regional: 0, club: 0, special: 0, visitor: 0, other: 0, unread: 0 };
   const counts = new Map<string, { allocated: number; reserved: number }>([...ref.prefixSeries.keys()].map((key) => [key, { allocated: 0, reserved: 0 }]));
+  // The endings in each series that the list gives any status but Available. One
+  // with no status is among them: that is not a sign that anybody can have it.
+  const taken = new Map<string, Set<string>>();
   const uncounted = { otherStatus: 0, visitors: 0, unread: 0 };
   for (const { callsign, status } of list.rows) {
     if (!['Allocated', 'Reserved', 'Available', ''].includes(status)) throw new Error(`build-v1-series: ${list.entry} gives ${callsign} the status "${status}", which this page has no word for`);
@@ -109,22 +127,28 @@ function modelOf(list: SeriesList, page: string): Model {
     else {
       const count = counts.get(parts.prefixSeries) ?? { allocated: 0, reserved: 0 };
       counts.set(parts.prefixSeries, count);
+      if (status !== 'Available') taken.set(parts.prefixSeries, (taken.get(parts.prefixSeries) ?? new Set()).add(parts.suffix));
       if (status === 'Allocated') count.allocated += 1;
       else if (status === 'Reserved') count.reserved += 1;
       else uncounted.otherStatus += 1;
     }
   }
 
+  const endings = endingsToCount(list);
+  const notWithheld = endings?.filter((ending) => !ref.forbiddenSuffixes.has(ending)) ?? [];
+  const notTaken = (key: string): number => notWithheld.filter((ending) => taken.get(key)?.has(ending) !== true).length;
+
   const series = [...counts].map(([key, count]): { level: string | null; of: Series } => {
     const info = ref.prefixSeries.get(key);
     if (info !== undefined && !LEVELS.some((level) => level === info.stationLevel)) throw new Error(`build-v1-series: our table of prefixes gives ${key} the level "${info.stationLevel}", which this page has no place for`);
-    return { level: info?.stationLevel ?? null, of: { key, opened: info?.introduced ?? '', former: info?.issuingStatus === 'formerly-issued', ...count } };
+    const issued = info?.issuingStatus === 'currently-issuing';
+    return { level: info?.stationLevel ?? null, of: { key, opened: info?.introduced ?? '', former: info?.issuingStatus === 'formerly-issued', notTaken: issued ? notTaken(key) : null, ...count } };
   }).sort(({ of: a }, { of: b }) => Number(a.former) - Number(b.former) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 
   const levels = [...LEVELS, null]
     .map((level) => ({ level, series: series.filter((s) => s.level === level).map((s) => s.of) }))
     .filter((group) => group.series.length > 0);
-  return { list: { date: list.date, page, leavesOut: list.leavesOut }, levels, uncounted, forms, clubLetters: Object.keys(letters).filter((letter) => letters[letter].scope === 'full-club-only') };
+  return { list: { date: list.date, page, leavesOut: list.leavesOut }, endings: endings === null ? null : { count: endings.length, without: list.leavesOutLetter, withheld: ref.forbiddenSuffixes.size }, levels, uncounted, forms, clubLetters: Object.keys(letters).filter((letter) => letters[letter].scope === 'full-club-only') };
 }
 
 export function buildV1Series(siteRoot: string, list: SeriesList = newestList(siteRoot)): { series: number } {

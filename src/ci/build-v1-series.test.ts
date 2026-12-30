@@ -22,6 +22,7 @@ function made(over: Partial<SeriesList> = {}): SeriesList {
     entry: '2026-11-02',
     date: '2026-11-02',
     leavesOut: null,
+    leavesOutLetter: null,
     rows: [
       ...times(30, 'M7', 'Allocated'),
       ...times(2, 'M9', 'Allocated'),
@@ -63,13 +64,16 @@ const formsOf = (doc: Document): string[][] => [...doc.querySelectorAll('.form-l
 describe('build-v1-series - the page of callsign series', { tags: ['unit'] }, () => {
   it('SeriesPage_FromAListWithAKnownAnswer_CountsEachSeriesByStatusUnderItsLevel', () => {
     const doc = build();
-    expect(rowOf(doc, 'series-M7')).toEqual(['M7 Opened in October 2018', '30', '1']);
-    expect(rowOf(doc, 'series-M9')).toEqual(['M9 Opened in October 2025', '2', '0']);
-    // With and without a regional letter, a callsign is in the one series.
-    expect(rowOf(doc, 'series-20')).toEqual(['2#0 Formerly issued', '1', '1']);
-    expect(rowOf(doc, 'series-G2')).toEqual(['G2 Formerly issued', '1', '0']);
-    // A series in our table and not in the list still has its row.
-    expect(rowOf(doc, 'series-G3')).toEqual(['G3', '0', '0']);
+    expect(rowOf(doc, 'series-M7')).toEqual(['M7 Opened in October 2018', '30', '1', '16,079']);
+    expect(rowOf(doc, 'series-M9')).toEqual(['M9 Opened in October 2025', '2', '0', '16,108']);
+    // With and without a regional letter, a callsign is in the one series. One
+    // nobody can now be given has no count of what is left.
+    expect(rowOf(doc, 'series-20')).toEqual(['2#0 Formerly issued', '1', '1', '–']);
+    expect(rowOf(doc, 'series-G2')).toEqual(['G2 Formerly issued', '1', '0', '–']);
+    expect(rowOf(doc, 'series-M2')).toEqual(['M2', '0', '1', '–']);
+    // A series in our table and not in the list still has its row: of 17,576
+    // endings, 1,466 are withheld.
+    expect(rowOf(doc, 'series-G3')).toEqual(['G3', '0', '0', '16,110']);
     expect([...doc.querySelectorAll('.series-list h2')].map((h) => norm(h.textContent))).toEqual(['Foundation', 'Intermediate', 'Full', 'Not in Ofcom’s guidance']);
     const under = (heading: string): string[] => [...([...doc.querySelectorAll('.series-list')].find((s) => norm(s.querySelector('h2')?.textContent) === heading)?.querySelectorAll('[id^="series-"]') ?? [])].map((e) => norm(e.textContent));
     expect(under('Foundation')).toEqual(['M3', 'M6', 'M7']);
@@ -84,6 +88,42 @@ describe('build-v1-series - the page of callsign series', { tags: ['unit'] }, ()
     expect(norm(doc.querySelector('.files-count')?.textContent)).toBe('20 series, counted in Ofcom’s list of 2 November 2026.');
     expect(doc.querySelector('.files-count a')?.getAttribute('href')).toBe(NEWEST);
     expect(norm(doc.querySelector('.files-side')?.textContent)).toContain('Not counted: 2 more entries in these series, shown as available or with no status, 1 visitor’s callsign (M/…), and 1 entry that we cannot read as a callsign.');
+  });
+
+  it('SeriesPage_ForWhatIsNotTaken_CountsEachEndingOnceAndOnlyThoseThatNothingRulesOut', () => {
+    const doc = build(made({ rows: [
+      // Taken once, however often and however it is written.
+      { callsign: 'M7AAB', status: 'Allocated' },
+      { callsign: 'M7AAB', status: 'Reserved' },
+      { callsign: 'MM7AAB', status: 'Allocated' },
+      // No status is not a sign that anybody can have it.
+      { callsign: 'M7AAC', status: '' },
+      // Not taken, by the list's own word.
+      { callsign: 'M7AAD', status: 'Available' },
+      // Withheld already, so not taken away twice.
+      { callsign: 'M7SOS', status: 'Allocated' },
+      // Not one of the three-letter endings.
+      { callsign: 'M7AA', status: 'Allocated' },
+    ] }));
+    expect(rowOf(doc, 'series-M7')[3]).toBe('16,108');
+    const side = norm(doc.querySelector('.files-side')?.textContent);
+    expect(side).toContain('17,576');
+    expect(side).toContain('1,466');
+    expect([...doc.querySelectorAll('.files-side a')].map((a) => a.getAttribute('href'))).toEqual(expect.arrayContaining(['withheld-suffixes.html', 'glossary.html#def-status-available']));
+  });
+
+  it('SeriesPage_WhenTheListLeavesOutCallsignsWithOneLetter_CountsNoEndingWithThatLetter', () => {
+    const doc = build(made({ leavesOut: 'callsigns with a Z in them', leavesOutLetter: 'Z', rows: [{ callsign: 'M7AAB', status: 'Allocated' }, { callsign: 'M7AAZ', status: 'Allocated' }] }));
+    // 15,625 endings have no Z, and 737 of those are withheld.
+    expect(rowOf(doc, 'series-M7')[3]).toBe('14,887');
+    expect(norm(doc.querySelector('.files-side')?.textContent)).toContain('15,625 three-letter endings with no Z');
+  });
+
+  it('SeriesPage_WhenTheListLeavesOutCallsignsWithNothingInCommon_GivesNoCountOfWhatIsNotTaken', () => {
+    // The count would be too high by a number nobody knows.
+    const doc = build(made({ leavesOut: 'some callsigns' }));
+    expect(rowOf(doc, 'series-M7')).toEqual(['M7 Opened in October 2018', '30', '1']);
+    expect(norm(doc.body.textContent)).not.toContain('Not taken');
   });
 
   it('SeriesPage_FromAListWithEveryFormOfCallsign_CountsEachFormOnce', () => {
@@ -163,10 +203,13 @@ describe('build-v1-series - a list in the archive', { tags: ['data-validity'] },
     // Counted apart from the page, on 29 December 2026.
     const rows = readOpenDataRows('2026-12-24');
     expect(rows).toHaveLength(159654);
-    const doc = build(made({ rows }));
-    expect(rowOf(doc, 'series-M9').slice(1)).toEqual(['1,106', '0']);
-    expect(rowOf(doc, 'series-G3').slice(1)).toEqual(['4,605', '4,319']);
-    expect(rowOf(doc, 'series-M2').slice(1)).toEqual(['0', '1']);
+    const doc = build(made({ rows, leavesOut: 'callsigns with a Z in them, except Allocated ones', leavesOutLetter: 'Z' }));
+    expect(rowOf(doc, 'series-M9').slice(1)).toEqual(['1,106', '0', '13,835']);
+    expect(rowOf(doc, 'series-G3').slice(1)).toEqual(['4,605', '4,319', '6,707']);
+    expect(rowOf(doc, 'series-M2').slice(1)).toEqual(['0', '1', '–']);
+    // Counted apart from the page, on 30 December 2026.
+    expect(rowOf(doc, 'series-M3')[3]).toBe('6');
+    expect(rowOf(doc, 'series-M7')[3]).toBe('1,266');
     expect(loadReferenceData().prefixSeries.size).toBe(19);
     // Counted apart from the page, on 30 December 2026, from the shape of each
     // callsign.
@@ -194,6 +237,15 @@ describe('build-v1-series - a list in the archive', { tags: ['data-validity'] },
     expect(norm(doc.querySelector('.files-count')?.textContent)).toBe('20 series, counted in Ofcom’s list of 24 December 2026.');
     // What it leaves out was noted with no words for a reader.
     expect(norm(doc.querySelector('.files-side')?.textContent)).toContain('This list leaves out some callsigns, so some counts here are too low.');
+  });
+
+  it('SeriesPage_ForASiteWhoseListLeavesOutCallsignsWithOneLetter_TakesTheLetterFromTheListsOwnRecord', () => {
+    const dir = siteHolding([
+      list('open-data', '2026-09-22', 163342),
+      list('open-data', '2026-12-24', 159654, { coverageNote: 'no reserved Z', leavesOut: { what: 'callsigns with a Z in them, except Allocated ones', letter: 'Z' } }),
+    ], ['file-open-data-2026-12-24.html']);
+    buildV1Series(dir);
+    expect(rowOf(served(dir), 'series-M3')[3]).toBe('6');
   });
 
   it('SeriesPage_ForASiteWithNoWholePublishedList_IsRefused', () => {

@@ -205,16 +205,18 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 /* Narrower still, the short tables of links break between words, and give the
    date a line of its own above its two links. */
 @media(max-width:280px){
-  .files-list:not([id])>.files-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-  .files-list:not([id])>.files-table tr>:first-child{grid-column:1/-1;border-bottom:0}
+  .files-list:not([id],.form-list)>.files-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .files-list.series-list:not([id],.form-list)>.files-table tr{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .files-list:not([id],.form-list)>.files-table tr>:first-child{grid-column:1/-1;border-bottom:0}
   .files-table th,.files-table td,.files-list .files-table td:first-child,.files-table td:last-child{white-space:normal}
   .files-table thead th,.files-table tbody td{padding-right:8px;font-size:14px}}
 .files-table .whose-day{display:block;font-size:14px;color:var(--muted)}
 /* The page of callsign series has a table for each level, one under another, so
    their columns are held to the same widths and their figures to one edge. */
 .series-list .files-table{table-layout:fixed}
-.series-list .files-table th:first-child{width:51%}
+.series-list .files-table th:first-child{width:34%}
 .series-list .files-table :is(th,td):not(:last-child){padding-right:12px}
+@media(max-width:280px){.series-list .files-table thead th:not(:first-child){font-size:12px;padding-right:0}}
 :is(.series-list,.form-list) .files-table td:first-child{white-space:normal}
 :is(.series-list,.form-list) .files-table :is(th,td):not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
 .files-more{margin-top:12px}
