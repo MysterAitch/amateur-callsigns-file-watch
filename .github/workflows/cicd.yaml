@@ -997,7 +997,7 @@ jobs:
           # persistent CDN cache MISS, stalling the in-browser open ~30s. Chunked
           # mode takes the length from a manifest (no HEAD) and range-reads WITHIN
           # fixed-size chunk files. 90 MiB keeps each part under the Pages 100 MB
-          # per-file limit (~16 parts; a `cat …png.* > db` reassembles it).
+          # per-file limit (a `cat …png.* > db` reassembles it).
           # The parts are named by the database's own content, and the manifest
           # gives the name. The CDN ignores a ?cb= query, so under one fixed name
           # a page could be answered from the parts of two builds.

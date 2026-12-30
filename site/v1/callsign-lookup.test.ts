@@ -266,7 +266,14 @@ describe('Callsign page: input that is not a held callsign', { tags: ['ui'] }, (
     const text = root.textContent ?? '';
     expect(root.querySelector('h1')?.textContent).toBe('M7TE');
     expect(text).toContain('You entered "M7TÉE". This page looked up M7TE.');
-    expect(text).toContain('Left out: É');
+    expect(text).toContain('Left out: "É", because');
+  });
+
+  it('FastAnswer_PunctuationLeftOut_IsSetApartFromTheSentence', () => {
+    // Unquoted, a comma read "Left out: ,, because".
+    expect(render(null, ARCHIVE, 'M7TEE,*').textContent).toContain('Left out: ",", "*", because a lookup matches');
+    // A character with nothing to see is named by its number, without quotes.
+    expect(render(null, ARCHIVE, 'M7\u202ETEE').textContent).toContain('Left out: U+202E, because');
   });
 
   it('FastAnswer_DotlessIInAHeldCallsign_SaysTheLetterWasReadAsI', () => {

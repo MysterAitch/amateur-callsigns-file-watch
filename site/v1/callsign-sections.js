@@ -1779,7 +1779,7 @@ function lookupInputNote(input) {
     note.append(...fillTemplateNodes(c.entered, { entered: enteredNode(input), lookedUp: shown.text }));
     if (input.spacesRemoved) note.append(` ${c.spacesIgnored}`);
     if (input.changed.length > 0) note.append(` ${fillTemplate(c.changed, { pairs: boundedList(input.changed.map((p) => fillTemplate(c.changedPair, p))) })}`);
-    if (input.removed.length > 0) note.append(` ${fillTemplate(c.leftOut, { chars: boundedList(input.removed) })}`);
+    if (input.removed.length > 0) note.append(` ${fillTemplate(c.leftOut, { chars: boundedList(input.removed.map((char) => (char.startsWith('U+') ? char : `"${char}"`))) })}`);
   }
   if (shown.truncated) note.append(`${differs ? ' ' : ''}${fillTemplate(c.truncated, { length: String(shown.length), shown: String(QUERY_DISPLAY_MAX) })}`);
   return note;

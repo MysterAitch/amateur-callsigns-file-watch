@@ -490,7 +490,7 @@ function coverageNotices(meta: {
     out.push(reconstructionNotice(meta.provenance, meta.reconstructionNotes, meta.gitCommitSha));
   }
   if (meta.intendedCoverage?.complete === false) {
-    out.push(noticeStrip(true, `<b>Declared-partial publication:</b> ${escapeHtml(meta.intendedCoverage.scopeNotes ?? 'the publisher presented this as a partial dataset')}. Absence of a callsign from this publication is not evidence of anything.`));
+    out.push(noticeStrip(true, `<b>Declared-partial publication:</b> ${escapeHtml((meta.intendedCoverage.scopeNotes ?? 'the publisher presented this as a partial dataset').replace(/\.$/, ''))}. Absence of a callsign from this publication is not evidence of anything.`));
   } else if (meta.intendedCoverage?.complete === true) {
     out.push(noticeStrip(false, `Declared <b>complete</b> — the publisher's stated intent, not a verified guarantee. <a href="../../docs/normalised-schema.html">How we read coverage →</a>`));
   }

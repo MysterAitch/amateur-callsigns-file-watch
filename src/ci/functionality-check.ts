@@ -18,7 +18,7 @@
  * default to SETTLE, snapshots the result region, then asserts a NON-default
  * sample click CHANGES it - accepting either a found (#entity) or a missed
  * (#miss) outcome, both of which prove the handler ran and produced output. The
- * budgets are database-sized: it is the 1.44 GB claim ledger, whose cold open
+ * budgets are database-sized: the claim ledger is over 1 GB, and its cold open
  * and fresh queries stream for tens of seconds over range requests.
  *
  * Usage: node src/ci/functionality-check.ts <base-url>
@@ -65,7 +65,7 @@ interface Check {
   changeDetection?: { settleTimeoutMs: number; transitionTimeoutMs: number };
 }
 
-// The claim ledger is the 1.44 GB raw-keyed database (issue #361). Its cold
+// The claim ledger is the raw-keyed database (issue #361). Its cold
 // in-browser open plus the first streamed query legitimately runs for tens of
 // seconds over range requests, so the default-sample SETTLE budget is well
 // beyond the 60s the lighter pages use. The check primes the CDN edge before
@@ -238,7 +238,7 @@ async function verifyAcknowledgeThenResult(page: Page, check: Check): Promise<vo
 // (#entity) and a missed (#miss) outcome are accepted via the combined selector.
 async function verifyTransition(page: Page, check: Check, budgets: { settleTimeoutMs: number; transitionTimeoutMs: number }): Promise<void> {
   // 1. The auto-loaded default sample settles. This is the ledger's heaviest
-  //    wait - a cold open of the 1.44 GB database plus its first streamed query.
+  //    wait - a cold open of the database plus its first streamed query.
   try {
     await expect.poll(() => regionText(page, check.resultSelector), { timeout: budgets.settleTimeoutMs }).not.toBe('');
     console.log(`  ok   ${check.page} default sample settled (${check.resultSelector})`);

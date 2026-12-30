@@ -520,7 +520,7 @@ describe('Dataset pages build', () => {
     const page = fs.readFileSync(path.join(outputDir, 'datasets', 'open-data', '2025-06-08', 'index.html'), 'utf8');
     expect(page).toContain('Declared-partial publication');
     expect(page).toContain('truncated dataset');
-    expect(page).toContain('not evidence of anything');
+    expect(page).toContain('archived faithfully as published. Absence of a callsign from this publication is not evidence of anything');
   });
 
   it('DatasetPages_FoiEntryPage_ShowsDatasetClassesAndSheetShapes', () => {

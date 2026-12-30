@@ -39,6 +39,7 @@ import {
   type Holding,
 } from './build-publisher-pages.ts';
 import { humaniseClassKey } from './dataset-class-overviews.ts';
+import { fillPlaceholder } from './render/fill-placeholder.ts';
 import { humanDate, monthYear, dateTimeDisplay, escapeHtml, linkTargetAttribute } from './site-render.ts';
 import { type EntryStats } from '../shared/stats.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
@@ -254,10 +255,7 @@ export function injectFrontDoor(indexPath: string): void {
   const fig = homeFigures(holdings);
   let html = fs.readFileSync(indexPath, 'utf8');
   for (const [placeholder, replacement] of frontDoorReplacements(holdings, fig)) {
-    if (!html.includes(placeholder)) {
-      throw new Error(`build-front-door: placeholder not found in ${indexPath}: ${placeholder}`);
-    }
-    html = html.split(placeholder).join(replacement);
+    html = fillPlaceholder(html, placeholder, replacement, indexPath);
   }
   fs.writeFileSync(indexPath, html);
 }

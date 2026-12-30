@@ -32,6 +32,7 @@ import {
 import { humanDate, monthYear, humaniseLabel, tableCaption, callsignField, callsignDisplay, prefixSeriesField, absentMarker, notAssessableMarker, escapeHtml, linkTargetAttribute } from './site-render.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
 import { wholeOpenDataRegisterAmong } from './cross-dataset-invariants.ts';
+import { fillPlaceholder } from './render/fill-placeholder.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
 const REFERENCE_DATA_DIR = path.join(REPO_ROOT, 'reference-data');
@@ -507,8 +508,7 @@ export function injectHomeAggregates(statisticsPath: string): void {
     [`<div id="flags-table">${PLACEHOLDER_TEXT}</div>`, `<div id="flags-table" data-prerendered>${renderFlagsTableHtml()}</div>`],
   ];
   for (const [placeholder, replacement] of replacements) {
-    if (!html.includes(placeholder)) throw new Error(`placeholder not found in ${statisticsPath}: ${placeholder}`);
-    html = html.replace(placeholder, replacement);
+    html = fillPlaceholder(html, placeholder, replacement, statisticsPath);
   }
   // Footer build stamp (same convention as the generated dataset pages).
   const sha = (process.env.GITHUB_SHA ?? 'dev').slice(0, 9);

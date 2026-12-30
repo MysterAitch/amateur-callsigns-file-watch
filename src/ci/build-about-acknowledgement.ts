@@ -24,6 +24,7 @@ import * as fs from 'fs';
 import { readPublisherRegister, type PublisherEntry } from '../shared/publishers.ts';
 import { escapeHtml } from './site-render.ts';
 import { publisherHref, LICENCE_BASIS_LABELS } from './build-publisher-pages.ts';
+import { fillPlaceholder } from './render/fill-placeholder.ts';
 
 // about.html sits at the site root; publisher pages are one level down.
 const ABOUT_PAGE_DEPTH = 0;
@@ -63,11 +64,8 @@ const PLACEHOLDER = '<div id="publisher-acknowledgement">generated at deploy tim
 // placeholder text instead of the acknowledgement, misleadingly.
 export function injectAboutAcknowledgement(aboutPath: string): void {
   const html = fs.readFileSync(aboutPath, 'utf8');
-  if (!html.includes(PLACEHOLDER)) {
-    throw new Error(`placeholder not found in ${aboutPath}: ${PLACEHOLDER}`);
-  }
-  const replacement = `<div id="publisher-acknowledgement" data-prerendered>${renderAcknowledgementHtml()}</div>`;
-  fs.writeFileSync(aboutPath, html.replace(PLACEHOLDER, replacement));
+  const block = `<div id="publisher-acknowledgement" data-prerendered>${renderAcknowledgementHtml()}</div>`;
+  fs.writeFileSync(aboutPath, fillPlaceholder(html, PLACEHOLDER, block, aboutPath));
 }
 
 function main(): void {
