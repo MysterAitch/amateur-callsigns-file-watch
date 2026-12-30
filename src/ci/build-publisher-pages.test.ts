@@ -582,6 +582,15 @@ describe('the committed publisher pages built from the real archive', { tags: ['
     expect(silent.length).toBe(holdings.filter(h => h.lane === 'foi').length - partial.length);
   });
 
+  it('OfcomPage_FoiListsThatLeaveCallsignsOut_AreFlaggedAsAPublishedListIs', () => {
+    const flagged = holdings.filter(h => h.lane === 'foi' && h.coverageAffecting === true);
+    expect(flagged.map(h => [h.key, h.qualityCount])).toEqual([
+      ['ofcom-2023-11-24--call-sign-list--all-callsigns', 1],
+      ['ofcom-2023-12-07--open-data-call-sign-list--all-callsigns', 1],
+      ['wdtk-1141667--issued-callsigns', 1],
+    ]);
+  });
+
   it('InternetArchivePage_RealArchive_IsWitnessOnlyWithAProvisionalReferenceCeiling', () => {
     const html = read('publishers', 'internet-archive', 'index.html');
     // Authored nothing (it is not an originator); hosts exactly the one wayback

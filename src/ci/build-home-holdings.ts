@@ -101,6 +101,7 @@ export interface ManifestDataset {
   // verified observation that the file omits records it claims to hold. Both
   // feed the whole-register test (isWholeRegister).
   intendedComplete?: boolean | null;
+  scopeNotes?: string;
   coverageNote?: string;
   leavesOut?: LeavesOut;
 }

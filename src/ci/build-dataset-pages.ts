@@ -494,11 +494,15 @@ function coverageNotices(meta: {
   } else if (meta.intendedCoverage?.complete === true) {
     out.push(noticeStrip(false, `Declared <b>complete</b> — the publisher's stated intent, not a verified guarantee. <a href="../../docs/normalised-schema.html">How we read coverage →</a>`));
   }
-  for (const o of meta.qualityObservations ?? []) {
-    const lead = o.coverageAffecting === true ? '<b>Data-quality caveat (affects coverage):</b> ' : '<b>Data-quality note:</b> ';
-    out.push(noticeStrip(o.coverageAffecting === true, `${lead}${escapeHtml(o.statement)} <small>(${escapeHtml(o.evidence)})</small>`));
-  }
+  out.push(...qualityNotices(meta.qualityObservations));
   return out;
+}
+
+function qualityNotices(observations: readonly { statement: string; evidence: string; coverageAffecting?: boolean }[] = []): string[] {
+  return observations.map((o) => {
+    const lead = o.coverageAffecting === true ? '<b>Data-quality caveat (affects coverage):</b> ' : '<b>Data-quality note:</b> ';
+    return noticeStrip(o.coverageAffecting === true, `${lead}${escapeHtml(o.statement)} <small>(${escapeHtml(o.evidence)})</small>`);
+  });
 }
 
 interface InspectTab { id: string; label: string; panel: string }
@@ -1244,6 +1248,7 @@ function buildFoiEntry(outputDir: string, foiDir: string, key: string, summaries
   if (meta.intendedCoverage?.complete === false) {
     recoveryNotice.push(noticeStrip(true, `<b>Part of the register:</b> ${escapeHtml(meta.intendedCoverage.scopeNotes ?? '')}. A callsign missing from it was not necessarily missing from the register.`));
   }
+  recoveryNotice.push(...qualityNotices(meta.qualityObservations));
 
   // A calm divergence notice (issue #618 increment 4 / #619): where another copy
   // of this disclosure differs from the faithful one held here. Flag, never

@@ -164,4 +164,26 @@ describe('FOI dataset titles: malformed meta.json (issue #954)', { tags: ['unit'
     expect(sources).toHaveLength(1);
     expect(sources[0].dataset.title).toBe('A test entry');
   });
+
+  it('FoiSources_EntryRecordedAsPartOfTheRegister_CarriesWhichPart', () => {
+    const [{ dataset }] = foiSources(makeEntry({ title: 'A test entry', intendedCoverage: { complete: false, scopeNotes: 'Allocated callsigns only' } }));
+    expect(dataset).toMatchObject({ intendedComplete: false, scopeNotes: 'Allocated callsigns only', coverageNote: '' });
+  });
+
+  it('FoiSources_EntryRecordedAsLeavingCallsignsOut_CarriesWhatIsLeftOut', () => {
+    const [{ dataset }] = foiSources(makeEntry({
+      title: 'A test entry',
+      qualityObservations: [
+        { observedAt: '2026-12-30', statement: 'A column is misnamed.', evidence: 'Read.' },
+        { observedAt: '2026-12-30', statement: 'Some are missing.', evidence: 'Counted.', coverageAffecting: true, leavesOut: { what: 'callsigns with no licence type recorded' } },
+      ],
+    }));
+    expect(dataset).toMatchObject({ intendedComplete: null, coverageNote: 'Some are missing.', leavesOut: { what: 'callsigns with no licence type recorded' } });
+  });
+
+  it('FoiSources_EntryWithNothingRecorded_SaysNothingOfItsCoverage', () => {
+    const [{ dataset }] = foiSources(makeEntry({ title: 'A test entry' }));
+    expect(dataset).toMatchObject({ intendedComplete: null, scopeNotes: '', coverageNote: '' });
+    expect(dataset).not.toHaveProperty('leavesOut');
+  });
 });

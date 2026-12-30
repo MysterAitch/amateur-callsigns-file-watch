@@ -65,14 +65,12 @@ export function sizeInWords(bytes) {
 /** @param {FilePageModel} model */
 function summaryLine(model) {
   const copy = V1_COPY.filePage;
+  const note = model.note === null ? '' : ` ${model.note}`;
   if (model.kind === 'published') {
-    let line = fill(copy.callsigns, { count: inFigures(model.records ?? 0) });
-    if (model.latest) line += ` ${copy.latest}`;
-    if (model.note !== null) line += ` ${model.note}`;
-    return line;
+    return `${fill(copy.callsigns, { count: inFigures(model.records ?? 0) })}${model.latest ? ` ${copy.latest}` : ''}${note}`;
   }
   const dated = model.date === null ? copy.releasedUndated : fill(copy.released, { date: dayInWords(model.date) });
-  return `${dated} ${model.files === 1 ? copy.filesOne : fill(copy.filesMany, { count: inFigures(model.files) })}`;
+  return `${dated} ${model.files === 1 ? copy.filesOne : fill(copy.filesMany, { count: inFigures(model.files) })}${note}`;
 }
 
 /**

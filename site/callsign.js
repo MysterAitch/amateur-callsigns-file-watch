@@ -166,7 +166,7 @@ export function describeCell(ch, dataset, manifest) {
   const isPool = dataset.classes.includes('available-pool');
   if (ch === '.') {
     if (dataset.coverageNote !== '') {
-      return { kind: 'absent', text: 'not in this publication', detail: `Declared complete, but a verified observation says it omits records it claims to hold — absence is not evidence. ${dataset.coverageNote}` };
+      return { kind: 'absent', text: 'not in this publication', detail: `${dataset.intendedComplete === true ? 'Declared complete, but a verified observation says it omits records it claims to hold' : 'A verified observation says it omits records'} — absence is not evidence. ${dataset.coverageNote}` };
     }
     if (dataset.intendedComplete === true) {
       return { kind: 'absent', text: 'not in this publication', detail: 'Declared complete by the publisher — so absence is a lead, though a declaration is intent, not verified fact.' };

@@ -233,6 +233,14 @@ describe('build-v1-file-pages - what a page says of its release', { tags: ['unit
     expect(norm(page(site, 'file-open-data-2026-11-02.html').querySelector('.file-summary')?.textContent)).toBe('4,000 callsigns. Incomplete: leaves out a block.');
   });
 
+  it('FilePage_ForAReleaseOnRequestThatLeavesSomeOut_SaysWhat', () => {
+    const short = SIX_FILES.map((d) => (d.entry === 'r-one' ? { ...d, coverageNote: 'omits a block', leavesOut: { what: 'a block' } } : d));
+    const { site, archiveDir } = scaffold(short, ARCHIVE);
+    buildV1FilePages(site, archiveDir);
+    expect(norm(page(site, 'file-foi-r-one.html').querySelector('.file-summary')?.textContent))
+      .toBe('Released by Ofcom on request, dated 6 September 2011. 2 files are listed from it. Incomplete: leaves out a block.');
+  });
+
   it('FilePageModel_ForAReleaseOfTwoSheetsOfOneWorkbook_OffersThatWorkbookOnceWithItsNameEncoded', () => {
     const model = models().get('file-foi-r-one.html');
     expect(model).toMatchObject({ kind: 'onRequest', heading: 'Available callsigns', date: '2011-09-06', records: null, files: 2 });

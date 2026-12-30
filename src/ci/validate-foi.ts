@@ -29,6 +29,7 @@ import {
   FOI_RELATION_TYPES,
 } from '../shared/foi-archive.ts';
 import { FOI_ENTRY_CONVERSIONS } from '../shared/foi-normalise.ts';
+import { isPhrase, qualityObservationProblems } from '../shared/quality-observations.ts';
 import {
   heldHashSet,
   normaliseWitnessHash,
@@ -181,10 +182,11 @@ export function validateFoiEntry(foiDir: string, key: string): ValidationProblem
     const { complete, scopeNotes } = (coverage ?? {}) as { complete?: unknown; scopeNotes?: unknown };
     if (typeof complete !== 'boolean') {
       problems.push({ path: metaPath, problem: 'intendedCoverage.complete must be a boolean when intendedCoverage is declared' });
-    } else if (!complete && (typeof scopeNotes !== 'string' || scopeNotes.trim() === '')) {
-      problems.push({ path: metaPath, problem: 'intendedCoverage.scopeNotes must say what a partial list covers' });
+    } else if (!complete && !isPhrase(scopeNotes)) {
+      problems.push({ path: metaPath, problem: 'intendedCoverage.scopeNotes must say what a partial list covers, as a phrase with no full stop' });
     }
   }
+  problems.push(...qualityObservationProblems(meta.qualityObservations, metaPath));
 
   // 8b: dataVintage format - null/absent stays allowed (checked above); a
   // defined value must parse as an ISO year, year-month or year-month-day.

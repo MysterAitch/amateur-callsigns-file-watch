@@ -29,6 +29,7 @@ import { fill, inFigures, link, sideSection } from './page-parts.js';
  * @property {string | null} date
  * @property {string} title           the title the dataset list gives the release
  * @property {number} files
+ * @property {string | null} note     how the release is known to be incomplete, in words
  */
 /**
  * @typedef {object} FilesModel
@@ -88,7 +89,13 @@ const releaseLink = (lane, entry, label) => link(filePageName(lane, entry), labe
 /** @param {RequestedRelease} release */
 function requestedRow(release) {
   const copy = V1_COPY.filesPage;
-  return [releaseLink('foi', release.entry, `${copy.foiPrefix}${release.date ?? copy.noDate}`), release.title, inFigures(release.files)];
+  const { title, note } = release;
+  return [
+    releaseLink('foi', release.entry, `${copy.foiPrefix}${release.date ?? copy.noDate}`),
+    // Few releases have a note, so it goes under the title and not in a column.
+    note === null ? title : el('span', null, title, ' ', el('span', { class: 'files-note' }, note)),
+    inFigures(release.files),
+  ];
 }
 
 /**

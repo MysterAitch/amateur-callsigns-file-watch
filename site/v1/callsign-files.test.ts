@@ -202,7 +202,7 @@ describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, ()
   it('FilesSection_WhenTheFileThatDoesNotListTheCallsignWasPublishedAsAPart_WarnsBesideItAndSaysWhy', () => {
     // Not being listed in a file known to be a part says little: the reader
     // is told so where the file is named.
-    const part = { ...file('2025-05-27', REGISTER, 1074), intendedComplete: false, scopeNotes: 'Published with 1,074 rows of about 150,000.' };
+    const part = { ...file('2025-05-27', REGISTER, 1074), lane: 'open-data' as const, intendedComplete: false, scopeNotes: 'Published with 1,074 rows of about 150,000.' };
     const root = mounted('O.O', holdings([file('2025-04-08'), part, file('2025-06-04')]));
     const row = root.querySelectorAll('.listing-table tbody tr')[1];
     expect(row?.querySelector('.fileref-warn')?.getAttribute('aria-label')).toBe('Known to be incomplete');

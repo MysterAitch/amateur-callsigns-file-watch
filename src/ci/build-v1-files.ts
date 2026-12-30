@@ -78,17 +78,21 @@ export function filesModel(datasets: readonly FilesDataset[]): FilesModel {
     }))
     .sort(byDateNewestFirst);
 
-  const releases = new Map<string, { entry: string; date: string | null; title: string; files: number }>();
+  const releases = new Map<string, { entry: string; date: string | null; title: string; files: number; note: string | null }>();
   for (const d of datasets.filter(x => x.lane === 'foi')) {
     const date = isDated(d) ? d.vintage : null;
+    const note = incompleteNote(d);
     const seen = releases.get(d.entry);
     if (seen === undefined) {
-      releases.set(d.entry, { entry: d.entry, date, title: d.title, files: 1 });
+      releases.set(d.entry, { entry: d.entry, date, title: d.title, files: 1, note });
     } else {
       // A release is one row under one name. Files of one release named
       // differently would have one sheet's name stand for the whole release.
       if (seen.title !== d.title) {
         throw new Error(`build-v1-files: the files of release ${d.entry} carry different titles ("${seen.title}" and "${d.title}") - the list names a release once, so it cannot say which`);
+      }
+      if (seen.note !== note) {
+        throw new Error(`build-v1-files: the files of release ${d.entry} are not all incomplete in the same way ("${seen.note ?? 'not known to be'}" and "${note ?? 'not known to be'}") - the list says it once for a release, so it cannot say of which`);
       }
       seen.files += 1;
       // A release is dated by the newest date any of its files carries.
@@ -123,6 +127,7 @@ function isFilesDataset(v: unknown): v is FilesDataset {
     && typeof o.rows === 'number' && Number.isInteger(o.rows) && o.rows >= 0
     && (o.unkeyable === undefined || (typeof o.unkeyable === 'number' && Number.isInteger(o.unkeyable) && o.unkeyable >= 0))
     && (o.intendedComplete === undefined || o.intendedComplete === null || typeof o.intendedComplete === 'boolean')
+    && (o.scopeNotes === undefined || typeof o.scopeNotes === 'string')
     && (o.coverageNote === undefined || typeof o.coverageNote === 'string');
 }
 

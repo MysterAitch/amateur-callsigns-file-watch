@@ -222,7 +222,8 @@ describe('validateFoiEntry - dataVintage and datasetRecovery', { tags: ['unit'] 
   });
 
   it('FoiEntry_ListOfPartOfTheRegister_FailsWhenItDoesNotSayWhichPart', () => {
-    for (const scopeNotes of [undefined, '', '  ', 7]) {
+    // The pages end a sentence of their own with it, so a full stop would be doubled.
+    for (const scopeNotes of [undefined, '', '  ', 7, 'Allocated callsigns only.', ' Allocated callsigns only']) {
       writeFoiEntry(undefined, meta => { Object.assign(meta, { intendedCoverage: { complete: false, scopeNotes } }); });
       expect(validateFoiEntry(foiDir, 'wdtk-123456--test-entry').map(p => p.problem), String(scopeNotes))
         .toEqual([expect.stringContaining('scopeNotes must say what a partial list covers')]);
@@ -235,6 +236,16 @@ describe('validateFoiEntry - dataVintage and datasetRecovery', { tags: ['unit'] 
       expect(validateFoiEntry(foiDir, 'wdtk-123456--test-entry').map(p => p.problem), JSON.stringify(intendedCoverage))
         .toEqual([expect.stringContaining('intendedCoverage.complete must be a boolean')]);
     }
+  });
+
+  it('FoiEntry_RecordedAsLeavingCallsignsOut_IsHeldToTheRulesOfAPublishedList', () => {
+    const problemsWith = (observation: Record<string, unknown>): string[] => {
+      writeFoiEntry(undefined, meta => { Object.assign(meta, { qualityObservations: [{ observedAt: '2026-12-30', statement: 'Some are missing.', evidence: 'Counted.', coverageAffecting: true, ...observation }] }); });
+      return validateFoiEntry(foiDir, 'wdtk-123456--test-entry').map(p => p.problem);
+    };
+    expect(problemsWith({ leavesOut: { what: 'callsigns with no licence type recorded' } })).toEqual([]);
+    expect(problemsWith({ evidence: '' })).toEqual([expect.stringContaining('evidence is missing or empty')]);
+    expect(problemsWith({ leavesOut: { what: 'some.' } })).toEqual([expect.stringContaining('leavesOut.what')]);
   });
 
   // #812: dataVintage must parse as an ISO year/year-month/year-month-day.

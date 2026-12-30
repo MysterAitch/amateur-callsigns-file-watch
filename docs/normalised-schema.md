@@ -256,7 +256,10 @@ publication silently omits records it claims to hold — the first confirmed cas
 that publication's absences exactly like a declared-partial's: **not
 evidence.** The published `combined.sqlite`'s `history_datasets` table carries
 this so the register-history timeline demotes such publications
-automatically, and entry pages surface the observation under their heading.
+automatically, and entry pages surface the observation under their heading. A
+release on request takes the same field, and three of them have it: Ofcom gave the
+lists of 24 November 2023, 7 December 2023, and 22 July 2024 with the same rows
+filtered out.
 
 The statement is written for whoever keeps the archive. `leavesOut` says the same
 to a reader: `what` completes "leaves out ...", and `letter`, where every callsign

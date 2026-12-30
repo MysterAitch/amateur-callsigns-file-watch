@@ -99,6 +99,14 @@ describe('describeCell (scope-aware sighting phrasing)', { tags: ['ui'] }, () =>
     const cell = describeCell('.', m.datasets[2], m);
     expect(cell.detail).toMatch(/omits records/i);
     expect(cell.detail).toContain('Rows with a blank product field were omitted.');
+    expect(cell.detail).toMatch(/^Declared complete/);
+  });
+
+  it('Absence_WhereRecordsWereOmittedAndNoCompletenessWasDeclared_NamesTheOmissionAndNoDeclaration', () => {
+    const cell = describeCell('.', dataset({ coverageNote: 'Some rows were omitted.' }), m);
+    expect(cell.detail).toContain('Some rows were omitted.');
+    expect(cell.detail).toMatch(/not evidence/i);
+    expect(cell.detail).not.toMatch(/declared complete/i);
   });
 
   it('Presence_InAnAvailabilityList_ReadsAsAvailableNotLicensed', () => {

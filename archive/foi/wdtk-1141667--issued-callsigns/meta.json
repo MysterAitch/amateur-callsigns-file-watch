@@ -11,6 +11,15 @@
   "outcome": "successful",
   "dataVintage": "2024-07-22",
   "dataVintageNote": "declared and well-supported by the data: the covering FOI letter (reference 01842686) states the list is of callsigns held 'as of 22 July 2024, which is the date a report was generated from our systems', and the maximum LastModifiedDate in the workbook is exactly 2024-07-22 - the letter and the data agree. Dates run from 2016-07-23 to 2024-07-22.",
+  "qualityObservations": [
+    {
+      "observedAt": "2026-12-30",
+      "statement": "This list leaves out every callsign with no licence type recorded: some 44,900, among them some 2,500 that the lists before and after it both show as Allocated. The covering letter calls it a list of all the amateur radio callsigns Ofcom held.",
+      "evidence": "It has no row with a blank product. 44,923 callsigns have the same status in the lists of July 2024 and September 2024 and are not in this one (42,205 Reserved, 2,510 Allocated, 207 Available, and 1 with a blank status); all of them have a blank product in the list of September 2024.",
+      "coverageAffecting": true,
+      "leavesOut": { "what": "callsigns with no licence type recorded" }
+    }
+  ],
   "datasetClasses": ["register-snapshot"],
   "converter": { "script": "src/shared/foi-normalise.ts", "variant": "wdtk-1141667-issued-callsigns" },
   "relatedEntries": [

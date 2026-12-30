@@ -18,7 +18,7 @@
 import { V1_COPY } from './copy.js';
 import { el } from './el.js';
 import { releasePage } from './file-page-name.js';
-import { withoutHyphens } from './page-parts.js';
+import { fill, withoutHyphens } from './page-parts.js';
 import { neutraliseDisallowedScheme } from './safe-url.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -40,16 +40,23 @@ export function shortDate(date) {
 
 /**
  * How a file is known to be incomplete, in words, or null where it is not
- * known to be: published as a part of the list, or leaving out records it
- * should hold, and which ones where that is recorded. One answer a file: a
- * list published as a part is not then also faulted for what a part leaves
- * out. Every page's note and warning asks here, so they cannot disagree.
- * @param {{ intendedComplete?: unknown, coverageNote?: unknown, leavesOut?: unknown }} file  as the list of files held gives it
+ * known to be: published or released as a part of the list, or leaving out
+ * records it should hold, and which ones where that is recorded. One answer a
+ * file: a part is not then also faulted for what a part leaves out. Every
+ * page's note and warning asks here, so they cannot disagree.
+ *
+ * Which part is said only of a release on request, whose scopeNotes the
+ * archive holds to a phrase; a published list's may run to sentences.
+ * @param {{ lane?: unknown, intendedComplete?: unknown, scopeNotes?: unknown, coverageNote?: unknown, leavesOut?: unknown }} file  as the list of files held gives it
  * @returns {string | null}
  */
 export function incompleteNote(file) {
   const c = V1_COPY.filesPage;
-  if (file.intendedComplete === false) return c.notePartial;
+  if (file.intendedComplete === false) {
+    if (file.lane !== 'foi') return c.notePartial;
+    const part = words(file.scopeNotes);
+    return part === '' ? c.noteReleasedPartial : fill(c.noteReleasedPart, { what: part });
+  }
   if (typeof file.coverageNote !== 'string' || file.coverageNote === '') return null;
   const { leavesOut } = file;
   const what = typeof leavesOut === 'object' && leavesOut !== null && 'what' in leavesOut ? leavesOut.what : null;
@@ -72,7 +79,7 @@ const words = (value) => (typeof value === 'string' ? value.trim() : '');
 /**
  * What a reference to one release shows, from the release as the list of
  * files held gives it. Null where the release has no page here.
- * @param {{ lane?: unknown, entry?: unknown, title?: unknown, vintage?: unknown, intendedComplete?: unknown, coverageNote?: unknown, leavesOut?: unknown }} release
+ * @param {{ lane?: unknown, entry?: unknown, title?: unknown, vintage?: unknown, intendedComplete?: unknown, scopeNotes?: unknown, coverageNote?: unknown, leavesOut?: unknown }} release
  * @returns {FileRef | null}
  */
 export function fileRefOf(release) {
