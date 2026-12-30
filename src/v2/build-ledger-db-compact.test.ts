@@ -502,7 +502,7 @@ describe('point lookups still plan onto their indexes after ANALYZE', { tags: ['
       expect(plan).toContain('SEARCH a USING PRIMARY KEY (obs_id=?)');
       expect(plan).toContain('SEARCH d USING PRIMARY KEY (obs_id=?)');
       const indexes = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name IN ('attr', 'derived_attr') AND sql IS NOT NULL").all() as { name: string }[]).map(r => r.name);
-      expect(indexes).toEqual(['idx_attr_predicate']);
+      expect(indexes).toEqual([]);
     } finally {
       db.close();
     }

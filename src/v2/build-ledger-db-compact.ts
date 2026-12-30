@@ -580,13 +580,12 @@ function loadCompactLedgerInto(db: DatabaseSync, ledgerDir: string): CompactLedg
   // not on the ~18M synthesised claims - the win that shrinks the indexes. The
   // raw_subject / cleaned / entity indexes back the three fat-schema point
   // lookups verbatim through the VIEW; the per-entity join reads the attribute
-  // tables by primary key; the predicate index backs the corpus-aggregate
-  // GROUP BY.
+  // tables by primary key. There is no index on predicate: it took about 180 MB
+  // of the served file, and only whole-corpus queries would use it.
   time('sqlite:ledger-indexes', () => {
     db.exec('CREATE INDEX idx_obs_entity ON observation(entity)');
     db.exec('CREATE INDEX idx_obs_cleaned ON observation(cleaned)');
     db.exec('CREATE INDEX idx_obs_raw ON observation(raw_subject)');
-    db.exec('CREATE INDEX idx_attr_predicate ON attr(predicate_id)');
   });
 
   // Same load-bearing step as the fat build: without statistics the planner
