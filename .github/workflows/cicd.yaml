@@ -1121,7 +1121,7 @@ jobs:
       # - the v1-self-containment test enforces that. The site-deploy-coverage
       # test guards that this glob ships every deployable v1 file.
       - name: Copy the v1 shell to the deploy root
-        run: cp site/v1/*.html site/v1/*.js site/v1/*.css _site/
+        run: cp site/v1/*.html site/v1/*.js site/v1/*.css _site/ && cp site/v1/icon.svg _site/
       # Deploy the shared pure data modules at the root too, so the v1 callsign
       # page resolves entirely from the root and never reaches into _site/v0.
       # The builder computes the full import closure of the modules the page
@@ -1318,8 +1318,8 @@ jobs:
       # data/version.txt and the generated-page footer.
       - run: node src/ci/smoke-test.ts "$PAGES_URL"
         env:
-          # The site serves under /v0/ (issue #921); the root URLs are redirect
-          # stubs, so the post-deploy checks target the live /v0/ tree directly.
+          # The older pages are under /v0/ (issue #921). All three post-deploy
+          # checks are given that address, and reach the new site from it as ../.
           PAGES_URL: ${{ needs.deploy.outputs.page_url }}v0/
 
   # Post-deploy browser-console check (issue #497 follow-up): loads a selection of
@@ -1356,8 +1356,7 @@ jobs:
         timeout-minutes: 5
       - run: node src/ci/console-check.ts "$PAGES_URL"
         env:
-          # The site serves under /v0/ (issue #921); the root URLs are redirect
-          # stubs, so the post-deploy checks target the live /v0/ tree directly.
+          # Why this address: see the smoke job.
           PAGES_URL: ${{ needs.deploy.outputs.page_url }}v0/
 
   # Post-deploy functionality check (issue #497 follow-up): drives the PRIMARY
@@ -1385,6 +1384,5 @@ jobs:
         timeout-minutes: 5
       - run: node src/ci/functionality-check.ts "$PAGES_URL"
         env:
-          # The site serves under /v0/ (issue #921); the root URLs are redirect
-          # stubs, so the post-deploy checks target the live /v0/ tree directly.
+          # Why this address: see the smoke job.
           PAGES_URL: ${{ needs.deploy.outputs.page_url }}v0/

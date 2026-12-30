@@ -12,29 +12,15 @@
  * output" rather than guessing what is benign. Set CONSOLE_CHECK_VERBOSE=1 to
  * print every captured message (used to (re)calibrate the allow list).
  *
+ * The pages are listed in live-pages.ts. One that the host failed to send a file
+ * for is opened once more, with a `note` line, and judged on that alone.
+ *
  * Usage: node src/ci/console-check.ts <base-url>
  */
 
-import { chromium, type ConsoleMessage } from '@playwright/test';
-import { consoleMessageText } from './console-message.ts';
-
-// Pages worth loading in a browser: the hand-authored and generated pages that
-// carry scripts. The data pages (ledger, explore, playground) exercise the
-// sql.js-httpvfs range-request load path - the richest source of runtime faults.
-const PAGES = [
-  'index.html',
-  'statistics.html',
-  'explore.html',
-  'compare.html',
-  'ledger.html',
-  'callsign.html',
-  'playground.html',
-  'data-status.html',
-  'glossary.html',
-  'about.html',
-  'callsign-structure.html',
-  'invisible-characters.html',
-];
+import { chromium, type Browser, type ConsoleMessage } from '@playwright/test';
+import { consoleMessageText, hostFailed } from './console-message.ts';
+import { LIVE_PAGES } from './live-pages.ts';
 
 // Benign, expected console output (calibrated against the live site). Keep this
 // list tight and documented - each entry is a deliberate exception, not a mute.
@@ -74,47 +60,55 @@ interface Issue { page: string; kind: string; text: string; }
 
 const allowed = (text: string): boolean => ALLOW.some(a => a.pattern.test(text));
 
+// Open one page in a browser with nothing kept from the last, and report every
+// message that is not expected, with how long the page took to settle.
+async function open(browser: Browser, pageRel: string): Promise<{ real: Issue[]; settleMs: number }> {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const captured: Issue[] = [];
+  const record = (kind: string, text: string): void => {
+    if (VERBOSE) console.log(`  [${pageRel}] ${kind}: ${text}`);
+    captured.push({ page: pageRel, kind, text });
+  };
+  page.on('console', (msg: ConsoleMessage) => {
+    const type = msg.type();
+    if (type === 'error' || type === 'warning') record(`console.${type}`, consoleMessageText(msg.text(), msg.location().url));
+  });
+  page.on('pageerror', err => record('pageerror', err.message));
+  // We watch the browser CONSOLE (console.error/warning + uncaught pageerror),
+  // which is the ask - and which already includes Chrome's own "Failed to load
+  // resource" errors for genuinely failed requests. Raw requestfailed events
+  // are deliberately NOT watched: a cancelled request (ERR_ABORTED, e.g. an
+  // in-flight database range-read when we move on) is not a console message
+  // and not a fault, so watching them would just mean filtering that noise.
+
+  const started = Date.now();
+  try {
+    await page.goto(new URL(pageRel, baseUrl).toString(), { waitUntil: 'load', timeout: NAV_TIMEOUT_MS });
+  } catch (e) {
+    record('navigation', String(e));
+  }
+  // Soft settle: give async output time to appear; a still-streaming database
+  // page simply gets judged mid-stream (see the SETTLE_TIMEOUT_MS note).
+  await page.waitForLoadState('networkidle', { timeout: SETTLE_TIMEOUT_MS }).catch(() => undefined);
+  const settleMs = Date.now() - started;
+  await context.close();
+  return { real: captured.filter(i => !allowed(i.text)), settleMs };
+}
+
 async function main(): Promise<void> {
   console.log(`console-check against ${baseUrl}${VERBOSE ? ' (verbose)' : ''}`);
   const browser = await chromium.launch();
   const issues: Issue[] = [];
   try {
-    for (const pageRel of PAGES) {
-      const context = await browser.newContext();
-      const page = await context.newPage();
-      const captured: Issue[] = [];
-      const record = (kind: string, text: string): void => {
-        if (VERBOSE) console.log(`  [${pageRel}] ${kind}: ${text}`);
-        captured.push({ page: pageRel, kind, text });
-      };
-      page.on('console', (msg: ConsoleMessage) => {
-        const type = msg.type();
-        if (type === 'error' || type === 'warning') record(`console.${type}`, consoleMessageText(msg.text(), msg.location().url));
-      });
-      page.on('pageerror', err => record('pageerror', err.message));
-      // We watch the browser CONSOLE (console.error/warning + uncaught pageerror),
-      // which is the ask - and which already includes Chrome's own "Failed to load
-      // resource" errors for genuinely failed requests. Raw requestfailed events
-      // are deliberately NOT watched: a cancelled request (ERR_ABORTED, e.g. an
-      // in-flight database range-read when we move on) is not a console message
-      // and not a fault, so watching them would just mean filtering that noise.
-
-      const started = Date.now();
-      try {
-        await page.goto(new URL(pageRel, baseUrl).toString(), { waitUntil: 'load', timeout: NAV_TIMEOUT_MS });
-      } catch (e) {
-        record('navigation', String(e));
+    for (const pageRel of LIVE_PAGES) {
+      let { real, settleMs } = await open(browser, pageRel);
+      if (hostFailed(real.map(i => i.text))) {
+        for (const i of real) console.log(`  note ${pageRel} opened again after ${i.kind}: ${i.text}`);
+        ({ real, settleMs } = await open(browser, pageRel));
       }
-      // Soft settle: give async output time to appear; a still-streaming database
-      // page simply gets judged mid-stream (see the SETTLE_TIMEOUT_MS note).
-      await page.waitForLoadState('networkidle', { timeout: SETTLE_TIMEOUT_MS }).catch(() => undefined);
-      const settleMs = Date.now() - started;
-
-      const real = captured.filter(i => !allowed(i.text));
       if (real.length === 0) console.log(`  ok   ${pageRel} (${settleMs}ms)`);
       else { for (const i of real) console.error(`  FAIL ${pageRel} (${settleMs}ms) ${i.kind}: ${i.text}`); issues.push(...real); }
-
-      await context.close();
     }
   } finally {
     await browser.close();
@@ -125,7 +119,7 @@ async function main(): Promise<void> {
     console.error(`console-check FAILED: ${issues.length} unexpected message(s) across ${new Set(issues.map(i => i.page)).size} page(s)`);
     process.exit(1);
   }
-  console.log(`console-check passed (${PAGES.length} pages clean)`);
+  console.log(`console-check passed (${LIVE_PAGES.length} pages clean)`);
 }
 
 if (import.meta.main) {
