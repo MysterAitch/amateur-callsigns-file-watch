@@ -114,8 +114,6 @@ export async function fetchTimings(gh: RunGh, now: Date, dir: string, windows: r
   return byRecord.flat();
 }
 
-const compact = new Intl.NumberFormat('en-GB', { notation: 'compact', maximumFractionDigits: 1 });
-
 function whenOf(at: string, now: Date): string {
   const age = Math.round((now.getTime() - Date.parse(at)) / DAY_MS);
   const day = new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -142,7 +140,7 @@ export function renderTimings(all: readonly BuildTimings[], now: Date): string {
         const then = report.rows.find(({ label }) => label === step);
         if (then === undefined) return 'no such step';
         const latest = newest.report.rows.find(({ label }) => label === step);
-        const amount = then.size > 0 ? `, ${compact.format(then.size)} items` : '';
+        const amount = then.size > 0 ? `, ${then.size.toLocaleString('en-GB')} items` : '';
         const since = report === newest.report || latest === undefined ? '' : ` (${durationDelta(latest.totalMs, then.totalMs)} since)`;
         return `${formatDuration(then.totalMs)}${amount}${since}`;
       });

@@ -27,8 +27,8 @@ describe('the build timings on a CI run summary', { tags: ['unit'] }, () => {
     const markdown = renderTimings(pages([newest, older]), NOW);
     expect(markdown).toContain('| run on main | `pages:entries` | `pages:index` |');
     expect(rowsOf(markdown)).toEqual([
-      '| 30 December, today (`aaaaaaaa`) | 30.0s | 4.0s, 12.3M items |',
-      '| 16 December, 14 days ago (`bbbbbbbb`) | 45.0s (−15.0s since) | 3.0s, 9M items (+1.0s since) |',
+      '| 30 December, today (`aaaaaaaa`) | 30.0s | 4.0s, 12,300,000 items |',
+      '| 16 December, 14 days ago (`bbbbbbbb`) | 45.0s (−15.0s since) | 3.0s, 9,000,000 items (+1.0s since) |',
     ]);
   });
 
