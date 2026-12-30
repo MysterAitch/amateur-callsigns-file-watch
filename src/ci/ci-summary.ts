@@ -98,7 +98,7 @@ type DirectoryCoverage = Record<(typeof METRICS)[number], CoveragePair>;
 // Malformed JSON and a malformed top-level shape (a string, an array) both
 // degrade to "unavailable" here, matching this module's rule that a
 // summary-rendering problem never fails the job (see module doc comment).
-function readJson<T>(file: string): T | undefined {
+export function readJson<T>(file: string): T | undefined {
   try {
     return parseJsonObject(fs.readFileSync(file, 'utf8'), file) as T;
   } catch {
@@ -151,7 +151,7 @@ const MAX_FAILURES_LISTED = 20;
 
 // A signed count delta: "+3", "−2", or "±0" — always shown so an unchanged
 // figure reads as deliberately unchanged rather than unreported.
-function countDelta(current: number, previous: number): string {
+export function countDelta(current: number, previous: number): string {
   const d = current - previous;
   if (d > 0) return `+${d}`;
   if (d < 0) return `−${-d}`;
@@ -159,7 +159,7 @@ function countDelta(current: number, previous: number): string {
 }
 
 // A signed percentage-point delta with a direction marker, e.g. "▲ +0.6pp".
-function pctDelta(current: number, previous: number): string {
+export function pctDelta(current: number, previous: number): string {
   const d = Math.round((current - previous) * 100) / 100;
   if (d > 0) return `▲ +${d}pp`;
   if (d < 0) return `▼ −${-d}pp`;
@@ -195,7 +195,7 @@ function fileDurations(results: MergedResults): { totalMs: number; byFile: Recor
 }
 
 // The report tools name files by absolute path; strip the repository root.
-function repoRelative(file: string, root: string): string {
+export function repoRelative(file: string, root: string): string {
   const normalisedRoot = root.replace(/\\/g, '/').replace(/\/$/, '') + '/';
   return file.replace(/\\/g, '/').replace(normalisedRoot, '');
 }
@@ -564,7 +564,7 @@ const SLOWEST_FILES_LISTED = 10;
 
 // "43.9s" below a minute, "4m 1s" from there up. The switch happens where
 // one-decimal rounding would otherwise print "60.0s".
-function formatDuration(ms: number): string {
+export function formatDuration(ms: number): string {
   if (ms < 50) return 'under 0.1s';
   if (ms < 59_950) return `${(ms / 1000).toFixed(1)}s`;
   const seconds = Math.round(ms / 1000);
@@ -573,7 +573,7 @@ function formatDuration(ms: number): string {
 
 // A signed time delta. "±0" is reserved for exactly equal; a change too small
 // to show at this precision reads "≈0s".
-function durationDelta(current: number, previous: number): string {
+export function durationDelta(current: number, previous: number): string {
   const d = current - previous;
   if (d === 0) return '±0';
   if (Math.abs(d) < 50) return '≈0s';
