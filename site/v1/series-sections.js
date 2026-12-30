@@ -23,7 +23,26 @@ import { fill, inFigures, link, pageHead, seriesAnchor, seriesName, sideSection,
  * @property {{ date: string, page: string, leavesOut: string | null }} list
  * @property {{ level: 'Foundation' | 'Intermediate' | 'Full' | null, series: Series[] }[]} levels  null for series our table does not have
  * @property {{ otherStatus: number, visitors: number, unread: number }} uncounted  the list's other entries
+ * @property {Record<Form, number>} forms  every entry of the list, by how its callsign is written
+ * @property {string[]} clubLetters        the regional letters that only a club uses
  */
+/** @typedef {keyof typeof V1_COPY.seriesPage.forms} Form */
+
+/** Shown only where the list has some: a none here would tell a reader nothing. */
+const LEFTOVERS = new Set(['other', 'unread']);
+
+/** @param {SeriesModel} model @returns {HTMLElement} */
+function formsSection({ forms, clubLetters }) {
+  const copy = V1_COPY.seriesPage;
+  const letters = `${clubLetters.slice(0, -1).join(', ')}, or ${clubLetters[clubLetters.length - 1]}`;
+  const rows = /** @type {[Form, { name: string, note: string }][]} */ (Object.entries(copy.forms))
+    .filter(([form]) => forms[form] > 0 || !LEFTOVERS.has(form))
+    .map(([form, { name, note }]) => [
+      note === '' ? name : el('span', null, name, ' ', el('span', { class: 'whose-day' }, fill(note, { letters }))),
+      inFigures(forms[form]),
+    ]);
+  return el('section', { class: 'files-list form-list' }, el('h2', null, copy.formsTitle), table([copy.form, copy.entries], rows));
+}
 
 /** @param {Series} s @returns {(string | HTMLElement)[]} */
 function row(s) {
@@ -74,12 +93,14 @@ export function renderStatic(model) {
       el('h2', null, level ?? copy.unlisted),
       table([copy.series, copy.allocated, copy.reserved], series.map(row))));
   }
+  lists.appendChild(formsSection(model));
   body.appendChild(lists);
 
   const side = el('aside', { class: 'files-side' });
   side.appendChild(sideSection(copy.whatLabel, copy.whatLead, link(OFCOM_GUIDANCE, copy.whatLink), copy.whatRest));
   side.appendChild(sideSection(copy.readingLabel,
     `${copy.reading}${model.list.leavesOut === null ? '' : ` ${fill(copy.leavesOut, { what: model.list.leavesOut })}`}${uncountedLine(model.uncounted)}`));
+  side.appendChild(sideSection(copy.formsLabel, copy.formsNote));
   side.appendChild(sideSection(copy.openedLabel, ...withLink(copy.openedNote, copy.openedLink, 'glossary.html#def-carried-origin')));
   body.appendChild(side);
   page.appendChild(body);

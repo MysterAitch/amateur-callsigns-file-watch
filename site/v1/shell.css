@@ -215,8 +215,8 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .series-list .files-table{table-layout:fixed}
 .series-list .files-table th:first-child{width:51%}
 .series-list .files-table :is(th,td):not(:last-child){padding-right:12px}
-.series-list .files-table td:first-child{white-space:normal}
-.series-list .files-table :is(th,td):not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+:is(.series-list,.form-list) .files-table td:first-child{white-space:normal}
+:is(.series-list,.form-list) .files-table :is(th,td):not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
 .files-more{margin-top:12px}
 .files-more>summary{cursor:pointer}
 .files-more>table{margin-top:8px}

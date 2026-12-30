@@ -185,6 +185,23 @@ export const V1_COPY = {
     former: 'Formerly issued',
     // Over the series that a list has and our table of prefixes does not.
     unlisted: 'Not in Ofcom’s guidance',
+    // The same list's entries again, by how each callsign is written.
+    formsTitle: 'How the callsigns are written',
+    form: 'Form',
+    entries: 'Entries',
+    forms: {
+      three: { name: 'Three letters at the end', note: 'As in M7TEE' },
+      two: { name: 'Two letters at the end', note: 'One fewer than most' },
+      regional: { name: 'With a regional letter', note: 'As in MM7TEE, which is M7TEE in Scotland' },
+      club: { name: 'With a club’s regional letter', note: '{letters}, for a club with a Full licence' },
+      special: { name: 'Special event', note: 'Starts with GB' },
+      visitor: { name: 'Visitor', note: 'Starts with M/, or with M, a regional letter, and /' },
+      // Shown only where the list has some.
+      other: { name: 'Anything else that we can read', note: '' },
+      unread: { name: 'Not readable as a callsign', note: '' },
+    },
+    formsLabel: 'Reading the forms',
+    formsNote: 'Ofcom’s lists nearly always leave the regional letter out, so most club callsigns look like any other. Every entry in the list is counted once. One with a regional letter is counted there, however many letters it ends in. Small letters and stray spaces make no difference.',
     whatLabel: 'What a series is',
     whatLead: 'All the callsigns that start the same way, not counting any regional letter: M7TEE and MM7TEE are both M7. In 2#0 and 2#1, the # is where the regional letter goes. The level of each comes from ',
     whatLink: 'Ofcom’s guidance',
