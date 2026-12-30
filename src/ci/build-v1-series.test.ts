@@ -69,7 +69,9 @@ const overTimeOf = (doc: Document): string[][] => [...doc.querySelectorAll('.ove
 
 const rowOf = (doc: Document, id: string): string[] => [...(doc.getElementById(id)?.closest('tr')?.children ?? [])].map((c) => norm(c.textContent));
 
-const formsOf = (doc: Document): string[][] => [...doc.querySelectorAll('.form-list tbody tr')].map((r) => [...r.children].map((c) => norm(c.textContent)));
+const formsOf = (doc: Document): string[][] => [...doc.querySelectorAll('.form-list:not(.visitor-list) tbody tr')].map((r) => [...r.children].map((c) => norm(c.textContent)));
+
+const countriesOf = (doc: Document): string[][] => [...doc.querySelectorAll('.visitor-list tbody tr')].map((r) => [...r.children].map((c) => norm(c.textContent)));
 
 describe('build-v1-series - the page of callsign series', { tags: ['unit'] }, () => {
   it('SeriesPage_FromAListWithAKnownAnswer_CountsEachSeriesByStatusUnderItsLevel', () => {
@@ -214,6 +216,41 @@ describe('build-v1-series - the page of callsign series', { tags: ['unit'] }, ()
     const forms = formsOf(build(made({ rows: times(3, 'M7', 'Allocated') })));
     expect(forms.map(([, count]) => count)).toEqual(['3', '0', '0', '0', '0', '0']);
     expect(forms.map(([name]) => name).join(' ')).not.toContain('Anything else');
+  });
+
+  it('SeriesPage_FromAListWithVisitorsCallsigns_CountsThemByTheCountryTheyStartLike', () => {
+    const rows = [
+      // K, and any that starts KA to KZ, are the United States'.
+      ['M/K1ABC', 'Allocated'], ['MM/KC1ABC', 'Reserved'], ['M/#W1ABC', 'Reserved'],
+      ['M/F1ABC', 'Reserved'], ['m/f1abd ', 'Allocated'], ['M/JA1ABC', 'Reserved'],
+      // 3DA is one country's and 3DZ another's, so 3D is nobody's alone.
+      ['M/3D2ABC', 'Reserved'],
+      // Neither is a callsign after the slash, though the second starts like one.
+      ['M/1234', 'Reserved'], ['M/EI-1-AB', 'Reserved'],
+      ['M7TEE', 'Allocated'],
+    ].map(([callsign, status]) => ({ callsign, status }));
+    const doc = build(made({ rows }));
+    expect(countriesOf(doc)).toEqual([
+      ['United States of America', '3'],
+      ['France', '2'],
+      ['Japan', '1'],
+      ['No one country Not readable as a callsign, or its start is not one country’s alone', '3'],
+    ]);
+    expect(formsOf(doc).find(([name]) => name.startsWith('Visitor'))?.[1]).toBe('9');
+    expect(norm(doc.querySelector('.files-side')?.textContent)).toContain('It shows 2 of the 9 as allocated.');
+  });
+
+  it('SeriesPage_WhenVisitorsAreFromManyCountries_FoldsAwayAllButTen', () => {
+    const doc = build(made({ rows: ['K', 'F', 'JA', 'I', 'EA', 'EI', 'SP', 'OK', 'VK', 'PY', 'OZ', 'LA'].map((prefix) => ({ callsign: `M/${prefix}1ABC`, status: 'Reserved' })) }));
+    expect(countriesOf(doc)).toHaveLength(12);
+    expect(doc.querySelectorAll('.visitor-list details tbody tr')).toHaveLength(2);
+    expect(norm(doc.querySelector('.visitor-list summary')?.textContent)).toBe('and 2 more');
+  });
+
+  it('SeriesPage_WhenAListHasNoVisitorsCallsigns_SaysNothingOfCountries', () => {
+    const doc = build(made({ rows: times(3, 'M7', 'Allocated') }));
+    expect(doc.querySelector('.visitor-list')).toBeNull();
+    expect(norm(doc.body.textContent)).not.toContain('countr');
   });
 
   it('SeriesPage_WhenEveryCallsignIsInASeriesTheTableHas_HasNoGroupOfOthers', () => {
@@ -369,6 +406,21 @@ describe('build-v1-series - a list in the archive', { tags: ['data-validity'] },
     // Counted apart from the page, on 30 December 2026, from the shape of each
     // callsign.
     expect(formsOf(doc).map(([, count]) => count)).toEqual(['159,033', '476', '22', '0', '0', '101', '22']);
+    // Counted apart from the page, on 30 December 2026, from the table of series.
+    const countries = countriesOf(doc);
+    expect(countries.slice(0, 7)).toEqual([
+      ['United States of America', '28'],
+      ['United Kingdom of Great Britain and Northern Ireland', '12'],
+      ['Australia', '11'],
+      ['Japan', '11'],
+      ['Brazil (Federative Republic of)', '4'],
+      ['Poland (Republic of)', '4'],
+      ['Thailand', '3'],
+    ]);
+    expect(countries.at(-1)?.[1]).toBe('7');
+    expect(countries).toHaveLength(26);
+    expect(countries.reduce((n, [, count]) => n + Number(count), 0)).toBe(101);
+    expect(norm(doc.querySelector('.files-side')?.textContent)).toContain('It shows 4 of the 101 as allocated.');
   });
 
   const list = (lane: string, entry: string, rows: number, over: Record<string, unknown> = {}) => ({ lane, entry, vintage: entry, title: entry, classes: ['register-snapshot'], rows, ...over });

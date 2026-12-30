@@ -4,8 +4,9 @@
  * The page of the callsign series: each one under its level of licence, with how
  * many of its callsigns the newest whole list that Ofcom published shows as
  * allocated and as reserved; then every entry of that list again, by how its
- * callsign is written; and then how many were allocated at each level in every
- * list held, with a file of the same for each series.
+ * callsign is written; its visitors' callsigns by country; and then how many were
+ * allocated at each level in every list held, with a file of the same for each
+ * series.
  *
  * The level, the opening month, and whether a series is still issued come from
  * our table of prefixes (reference-data/prefix-formats.csv), whose source is
@@ -26,12 +27,14 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { stringify } from 'csv-stringify/sync';
 import { JSDOM } from 'jsdom';
+import { holderOfPrefix } from '../../site/prefix-country.js';
 import { serialise, setBuildDocument } from '../../site/v1/el.js';
 import { filePageName } from '../../site/v1/file-page-name.js';
 import { renderStatic } from '../../site/v1/series-sections.js';
+import { codepointCompare } from '../shared/normalise.ts';
 import { loadReferenceData, parseCallsign } from '../sources/ofcom-amateur/components.ts';
 import { allocatedOverTime, type AllocatedList } from './allocated-over-time.ts';
-import { regionalLetterTable } from './build-callsign-shards.ts';
+import { internationalSeriesTable, regionalLetterTable } from './build-callsign-shards.ts';
 import { readDatasets } from './build-v1-files.ts';
 import { newestPublishedList, type PublishedList, type PublishedRow } from './published-list.ts';
 import { assertBalancedRegions, assertReparsesIdentically, stampMarkedRegion } from './static-region.ts';
@@ -133,6 +136,16 @@ function overTimeOf(overTime: readonly AllocatedList[], siteRoot: string): { mod
   return { model: model.length === 0 ? null : { levels: LEVELS, lists: model, inNoSeries: Math.max(...kept.map((list) => list.inNoSeries)), file: { href: OVER_TIME_FILE, bytes: Buffer.byteLength(csv) } }, csv };
 }
 
+/**
+ * The country whose callsigns start like a visitor's own one, or null where that
+ * is not a callsign or no one country has it. Read by its first two characters
+ * at most, as the callsign's own page does (site/v1/callsign-page.js), so that
+ * the two never name different countries.
+ */
+function visitorsCountry({ homeCallsign, flags }: ReturnType<typeof parseCallsign>, table: ReturnType<typeof internationalSeriesTable>): string | null {
+  return flags.includes('malformed-home-callsign') ? null : holderOfPrefix(homeCallsign.slice(0, 2), table)?.holder ?? null;
+}
+
 function modelOf(list: SeriesList, page: string): { model: Omit<Model, 'overTime'>; held: Map<string, Set<string>> } {
   const ref = loadReferenceData();
   const letters = regionalLetterTable();
@@ -143,12 +156,20 @@ function modelOf(list: SeriesList, page: string): { model: Omit<Model, 'overTime
   const taken = new Map<string, Set<string>>();
   const held = new Map<string, Set<string>>();
   const uncounted = { otherStatus: 0, visitors: 0, unread: 0 };
+  const table = internationalSeriesTable();
+  const countries = new Map<string, number>();
+  const visitors = { unplaced: 0, allocated: 0 };
   for (const { callsign, status } of list.rows) {
     if (!['Allocated', 'Reserved', 'Available', ''].includes(status)) throw new Error(`build-v1-series: ${list.entry} gives ${callsign} the status "${status}", which this page has no word for`);
     const parts = parseCallsign(callsign, '', ref);
     forms[formOf(parts, letters)] += 1;
-    if (parts.parseStatus === 'visitor') uncounted.visitors += 1;
-    else if (parts.parseStatus !== 'parsed' || parts.prefixSeries === '') uncounted.unread += 1;
+    if (parts.parseStatus === 'visitor') {
+      uncounted.visitors += 1;
+      if (status === 'Allocated') visitors.allocated += 1;
+      const country = visitorsCountry(parts, table);
+      if (country === null) visitors.unplaced += 1;
+      else countries.set(country, (countries.get(country) ?? 0) + 1);
+    } else if (parts.parseStatus !== 'parsed' || parts.prefixSeries === '') uncounted.unread += 1;
     else {
       const count = counts.get(parts.prefixSeries) ?? { allocated: 0, reserved: 0 };
       counts.set(parts.prefixSeries, count);
@@ -177,7 +198,9 @@ function modelOf(list: SeriesList, page: string): { model: Omit<Model, 'overTime
   const levels = [...LEVELS, null]
     .map((level) => ({ level, series: series.filter((s) => s.level === level).map((s) => s.of) }))
     .filter((group) => group.series.length > 0);
-  const model = { list: { date: list.date, page, leavesOut: list.leavesOut }, endings: endings === null ? null : { count: endings.length, without: list.leavesOutLetter, withheld: ref.forbiddenSuffixes.size }, levels, uncounted, forms, clubLetters: Object.keys(letters).filter((letter) => letters[letter].scope === 'full-club-only') };
+  const byCountry = [...countries].map(([country, entries]) => ({ country, entries }))
+    .sort((a, b) => b.entries - a.entries || codepointCompare(a.country, b.country));
+  const model = { list: { date: list.date, page, leavesOut: list.leavesOut }, endings: endings === null ? null : { count: endings.length, without: list.leavesOutLetter, withheld: ref.forbiddenSuffixes.size }, levels, uncounted, forms, visitors: { ...visitors, countries: byCountry }, clubLetters: Object.keys(letters).filter((letter) => letters[letter].scope === 'full-club-only') };
   return { model, held };
 }
 
