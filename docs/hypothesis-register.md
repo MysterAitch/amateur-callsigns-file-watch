@@ -421,6 +421,16 @@ date; the sole later FOI export renders a licence-scoped last-modified). That
 schema evolution is a finding of its own, tracked on #911, and the report is
 honestly bounded at the signal rather than the corpus.
 
+The licence's last-modified date cannot stand in for it, because the two are
+different facts that often share a day. The list of 2025-09-11 gives 99,611
+callsigns a licence date no later than 2025-06-04 that also have a record date
+in that day's list. 94,399 of those pairs share a day (94.8%) and 5,212 do not.
+For 2,285 callsigns September's date is the earlier, and one date that only
+moves forward could not do that. Nor can September's dates be checked against
+the next list: by 2025-11-11 every one of the 103,449 callsigns dated in both had
+a later date, and two days, 11 and 30 October 2025, hold 98,639 of that list's
+105,499 dates.
+
 **Flags, never verdicts.** Candidate mechanisms — a run scoped to a licence
 class or renewal cohort, a phased migration touching record eras in turn, a
 data-quality campaign confined to particular series — are offered and none is
