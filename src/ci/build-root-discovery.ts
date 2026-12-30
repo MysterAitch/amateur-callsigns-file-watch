@@ -61,6 +61,8 @@ const PAGE_INDEXABILITY: ReadonlyMap<string, IndexabilityIntent> = new Map([
   ['how-to-get-the-raw-data.html', 'withheld-pre-launch'],
   ['glossary.html', 'withheld-pre-launch'],
   ['anatomy.html', 'withheld-pre-launch'],
+  // A placeholder as committed, stamped by build-v1-series.ts.
+  ['callsign-series.html', 'withheld-pre-launch'],
   ['404.html', 'always-noindex'],
 ]);
 
