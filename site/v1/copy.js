@@ -120,6 +120,9 @@ export const V1_COPY = {
     foiPrefix: 'FOI / ',
     noDate: 'date not known',
     notePartial: 'Incomplete: published as a partial list.',
+    noteReleasedPartial: 'Incomplete: released as a partial list.',
+    // {what} is the list's own phrase (scopeNotes in its meta.json).
+    noteReleasedPart: 'Incomplete: {what}.',
     noteOmits: 'Incomplete: leaves out records it should hold.',
     // {what} is the list's own phrase (leavesOut in its meta.json).
     noteLeavesOut: 'Incomplete: leaves out {what}.',

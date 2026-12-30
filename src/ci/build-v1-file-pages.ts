@@ -243,7 +243,7 @@ export function filePageModels(datasets: readonly FilePagesDataset[], read: Read
     out.push({
       page: filePageName('foi', row.entry),
       model: {
-        kind: 'onRequest', heading: row.title, date: row.date, records: null, latest: false, note: null, files: row.files,
+        kind: 'onRequest', heading: row.title, date: row.date, records: null, latest: false, note: row.note, files: row.files,
         ...filesAt('foi', row.entry, release),
         previous: neighbour(lists.onRequest, i + 1, 'foi', r => r.title),
         next: neighbour(lists.onRequest, i - 1, 'foi', r => r.title),

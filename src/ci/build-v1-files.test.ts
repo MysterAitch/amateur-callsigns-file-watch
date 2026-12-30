@@ -76,9 +76,26 @@ describe('build-v1-files - what the list says of the files held', { tags: ['unit
 
   it('FilesModel_ReleasesOnRequest_AreOnePerReleaseHoweverManyFilesEachHolds', () => {
     expect(filesModel(SIX_FILES).onRequest).toEqual([
-      { entry: 'r-two', date: '2019-05', title: 'Register', files: 1 },
-      { entry: 'r-one', date: '2011-09-06', title: 'Available callsigns', files: 2 },
+      { entry: 'r-two', date: '2019-05', title: 'Register', files: 1, note: null },
+      { entry: 'r-one', date: '2011-09-06', title: 'Available callsigns', files: 2, note: null },
     ]);
+  });
+
+  it('FilesPage_WhenAReleaseOnRequestIsKnownToBeIncomplete_SaysSoUnderItsTitle', () => {
+    // One leaves a block out, and one is a part of the register.
+    const short = SIX_FILES.map((d) => (d.entry === 'r-two' ? { ...d, coverageNote: 'omits a block', leavesOut: { what: 'a block' } }
+      : d.entry === 'r-one' ? { ...d, intendedComplete: false, scopeNotes: 'Allocated callsigns only' } : d));
+    const dir = scaffold(short);
+    buildV1Files(dir);
+    expect(rowsOf(served(dir), 'on-request')).toEqual([
+      ['FOI / 2019-05', 'Register Incomplete: leaves out a block.', '1'],
+      ['FOI / 2011-09-06', 'Available callsigns Incomplete: Allocated callsigns only.', '2'],
+    ]);
+  });
+
+  it('FilesModel_WhenOnlyOneFileOfAReleaseIsIncomplete_RefusesToSayItOfTheWholeRelease', () => {
+    const split = SIX_FILES.map((d, i) => (i === 1 ? { ...d, coverageNote: 'omits a block', leavesOut: { what: 'a block' } } : d));
+    expect(() => filesModel(split)).toThrow(/r-one.*incomplete/is);
   });
 
   it('FilesModel_WhenAFileIsBothPartialAndLeavesRecordsOut_SaysPartial', () => {
@@ -96,7 +113,7 @@ describe('build-v1-files - what the list says of the files held', { tags: ['unit
     const model = filesModel([...SIX_FILES, { ...base, lane: 'foi', entry: 'r-undated', vintage: null, title: 'Undated letter', rows: 3 }]);
     expect(model.files).toBe(6);
     expect(model.undated).toBe(1);
-    expect(model.onRequest.at(-1)).toEqual({ entry: 'r-undated', date: null, title: 'Undated letter', files: 1 });
+    expect(model.onRequest.at(-1)).toEqual({ entry: 'r-undated', date: null, title: 'Undated letter', files: 1, note: null });
     expect(model.releases).toBe(5);
   });
 

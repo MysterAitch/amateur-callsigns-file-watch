@@ -84,6 +84,17 @@ describe('a reference to a file held', { tags: ['ui'] }, () => {
     expect(incompleteNote({})).toBeNull();
   });
 
+  it('IncompleteNote_ForAPartOfTheRegisterReleasedOnRequest_SaysWhichPart', () => {
+    // Nobody published it, and the archive gives the part as a phrase for the pages.
+    expect(incompleteNote({ lane: 'foi', intendedComplete: false, scopeNotes: 'Allocated callsigns only' })).toBe('Incomplete: Allocated callsigns only.');
+    // With no phrase, or one that is not text, it is still said to be a part.
+    for (const scopeNotes of [undefined, '', 7]) expect(incompleteNote({ lane: 'foi', intendedComplete: false, scopeNotes })).toBe('Incomplete: released as a partial list.');
+    // A published list's own notes are for whoever keeps the archive.
+    expect(incompleteNote({ lane: 'open-data', intendedComplete: false, scopeNotes: 'A long note.' })).toBe('Incomplete: published as a partial list.');
+    // Covering all it set out to is not a shortfall, whatever is noted.
+    expect(incompleteNote({ lane: 'foi', intendedComplete: true, scopeNotes: 'Everything' })).toBeNull();
+  });
+
   it('IncompleteNote_WhereWhatIsLeftOutIsRecorded_SaysWhat', () => {
     const list = { ...published, coverageNote: 'For the archive.', leavesOut: { what: 'callsigns with a Z in them, except Allocated ones', letter: 'Z' } };
     expect(incompleteNote(list)).toBe('Incomplete: leaves out callsigns with a Z in them, except Allocated ones.');
