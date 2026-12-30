@@ -599,6 +599,11 @@ describe('Dataset pages build', () => {
     }
   });
 
+  it('DatasetPages_FoiEntryThatLeavesCallsignsOut_SaysSoWithTheEvidence', () => {
+    const page = fs.readFileSync(path.join(outputDir, 'datasets', 'foi', 'wdtk-1141667--issued-callsigns', 'index.html'), 'utf8');
+    expect(page).toContain('<b>Data-quality caveat (affects coverage):</b> This list leaves out every callsign with no licence type recorded');
+  });
+
   it('DatasetPages_MarkdownFiles_RenderedByDefaultWithRawOneClickAway', () => {
     const entryDir = path.join(outputDir, 'datasets', 'foi', 'wdtk-251507--reissue-policy');
     // The rendered sibling exists and carries the correspondence content

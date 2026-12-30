@@ -14,6 +14,15 @@
   "outcome": "successful",
   "dataVintage": "2023-12-07",
   "dataVintageNote": "high confidence: the filename's '07-12-23' reads as 7 December 2023 and the latest 'Call Sign MMSI: Last Modified Date' in the data is exactly 2023-12-07, so the two independent signals agree",
+  "qualityObservations": [
+    {
+      "observedAt": "2026-12-30",
+      "statement": "This list leaves out every callsign with no licence type recorded: some 44,700, among them some 2,200 that the lists before and after it both show as Allocated.",
+      "evidence": "It has no row with a blank product. 44,732 callsigns have the same status in the lists of 18 August 2023 and January 2024 and are not in this one (42,304 Reserved, 2,221 Allocated, 206 Available, and 1 with a blank status); 44,729 of them have a blank product in the list of January 2024.",
+      "coverageAffecting": true,
+      "leavesOut": { "what": "callsigns with no licence type recorded" }
+    }
+  ],
   "datasetClasses": ["register-snapshot"],
   "converter": { "script": "src/shared/foi-normalise.ts", "variant": "ofcom-2023-12-07-register" },
   "relatedEntries": [

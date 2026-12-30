@@ -29,6 +29,7 @@ import {
   FOI_RELATION_TYPES,
 } from '../shared/foi-archive.ts';
 import { FOI_ENTRY_CONVERSIONS } from '../shared/foi-normalise.ts';
+import { qualityObservationProblems } from '../shared/quality-observations.ts';
 import {
   heldHashSet,
   normaliseWitnessHash,
@@ -185,6 +186,7 @@ export function validateFoiEntry(foiDir: string, key: string): ValidationProblem
       problems.push({ path: metaPath, problem: 'intendedCoverage.scopeNotes must say what a partial list covers' });
     }
   }
+  problems.push(...qualityObservationProblems(meta.qualityObservations, metaPath));
 
   // 8b: dataVintage format - null/absent stays allowed (checked above); a
   // defined value must parse as an ISO year, year-month or year-month-day.

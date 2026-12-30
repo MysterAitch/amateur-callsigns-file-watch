@@ -173,6 +173,36 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
     expect(manifest.datasets.filter(d => d.coverageNote === '' && d.leavesOut !== undefined)).toEqual([]);
   });
 
+  it('Manifest_AListThatLacksWhatTheListsAroundItAgreeOn_SaysItIsIncomplete', () => {
+    // A callsign that the whole lists on either side both give one status was
+    // very probably in Ofcom's records in between. A list without more than 1%
+    // as many of those as it has rows leaves something out, and has to say so:
+    // three released on request in 2023 and 2024 were each some 44,700 short,
+    // and every page showed those callsigns as simply not listed.
+    // The second sheet of this release is of licences, beside a first sheet
+    // that lists every callsign, so its release leaves nothing out.
+    const NOT_A_LIST_OF_CALLSIGNS = 'foi--wdtk-1180568--licence-breakdown-duration-age/normalised--foi-1900117-radio-amateur-licence-breakdown-by-duration-held-and-age-sheet-2.csv';
+    expect(manifest.datasets.map(d => d.key)).toContain(NOT_A_LIST_OF_CALLSIGNS);
+    const whole = manifest.datasets.map((d, i) => ({ d, i }))
+      .filter(({ d }) => d.classes.includes('register-snapshot') && d.key !== NOT_A_LIST_OF_CALLSIGNS && d.intendedComplete !== false && d.coverageNote === '');
+    const histories = [...shardRecords.values()].flatMap(records => Object.values(records).map(r => r.h));
+    // Two lists away as well as one: a pair of short lists in a row, as in 2023,
+    // would each have the other beside it and look whole.
+    const between = [1, 2].flatMap(away => whole.slice(away, -away).map(({ d, i }, n) => {
+      const [before, after] = [whole[n].i, whole[n + 2 * away].i];
+      return { key: d.key, away, rows: d.rows, missing: histories.filter(h => h[i] === '.' && h[before] !== '.' && h[before] === h[after]).length };
+    }));
+    expect(between.length).toBeGreaterThan(30);
+    expect(between.filter(({ rows, missing }) => missing > rows / 100)).toEqual([]);
+  });
+
+  it('Manifest_AReleaseOnRequestOfPartOfTheRegister_SaysItIsAPart', () => {
+    expect(manifest.datasets.filter(d => d.lane === 'foi' && d.intendedComplete === false).map(d => [d.entry, d.scopeNotes])).toEqual([
+      ['ofcom-2020-03-26--allocated-callsigns', 'Allocated callsigns only'],
+      ['ofcom-2020-10-23--reserved-callsigns', 'Reserved callsigns only, apart from 264 rows marked Available'],
+    ]);
+  });
+
   it('Manifest_DatasetList_IsVintageOrderedAndAccountsForEveryRow', () => {
     expect(manifest.datasets.length).toBe(manifest.counts.datasets);
     for (let i = 1; i < manifest.datasets.length; i += 1) {

@@ -14,6 +14,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { DIRS } from './constants.ts';
+import type { QualityObservation } from './utils.ts';
 import type { DivergenceRecord } from './witness-agreement.ts';
 
 // Default FOI lane location, cwd-relative (matching validate-data's
@@ -122,6 +123,9 @@ export interface FoiEntryMeta {
   // scopeNotes is required where complete is false. Pages put it at the end of
   // a sentence of their own, so it is a phrase with no full stop.
   intendedCoverage?: { complete: boolean; scopeNotes?: string };
+  // What we have since found wrong with the data, as for a published list. One
+  // that says callsigns are left out is taken to be true of every list here.
+  qualityObservations?: QualityObservation[];
   datasetClasses: string[];
   converter: { script?: string; variant?: string } | null;
   relatedEntries?: FoiRelatedEntry[];

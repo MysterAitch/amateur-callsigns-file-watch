@@ -107,7 +107,8 @@ import { parseCsvCached } from '../shared/parse-cache.ts';
 import { cleanedCallsign, parseCallsign, loadReferenceData, type ReferenceData } from '../sources/ofcom-amateur/components.ts';
 import { inferredFrom, spreadsheetCellReader } from '../sources/ofcom-amateur/spreadsheet-cells.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
-import type { LeavesOut } from '../shared/utils.ts';
+import { recordedGap } from '../shared/quality-observations.ts';
+import type { LeavesOut, QualityObservation } from '../shared/utils.ts';
 import { parseHistoryCsv, parseHistoryMeta, statusMeaning, type HistoryRow, type SccHistory } from '../sources/rsgb-scc/history.ts';
 
 // A two-character bucket larger than this is subdivided by third character so
@@ -158,15 +159,14 @@ export interface ShardDataset {
   // ",," token) - unaddressable by callsign, so they cannot join a shard.
   // Counted here rather than silently dropped.
   unkeyable: number;
-  // Coverage intent as published (open-data meta.json); null = undeclared
-  // (every FOI dataset - the disclosures declare no completeness intent).
-  // Absence is only ever evidence in a declared-complete dataset, and even
-  // then only as a lead (see coverageNote).
+  // Coverage intent as published (intendedCoverage in meta.json); null =
+  // undeclared, as for most releases on request. Absence is only ever evidence
+  // in a declared-complete dataset, and even then only as a lead (see
+  // coverageNote).
   intendedComplete: boolean | null;
   scopeNotes: string;
-  // Verified-quality observations that mean the publication omits records it
-  // claims to hold - absence there is NOT evidence even though intent said
-  // complete.
+  // Verified-quality observations that mean the list omits records it should
+  // hold - absence there is NOT evidence, even where intent said complete.
   coverageNote: string;
   // The same in a reader's words, where the observation gives them.
   leavesOut?: LeavesOut;
@@ -179,7 +179,7 @@ interface DatasetSource {
 
 interface OpenDataMeta {
   intendedCoverage?: { complete: boolean; scopeNotes?: string };
-  qualityObservations?: { statement: string; coverageAffecting?: boolean; leavesOut?: LeavesOut }[];
+  qualityObservations?: QualityObservation[];
 }
 
 // Latest register-snapshot observation for one entity (arrays: one snapshot
@@ -252,9 +252,6 @@ function openDataSources(archiveDir: string): DatasetSource[] {
     const meta: OpenDataMeta = fs.existsSync(metaPath)
       ? parseJsonObject(fs.readFileSync(metaPath, 'utf8'), metaPath) as OpenDataMeta
       : {};
-    const omissions = (meta.qualityObservations ?? []).filter(o => o.coverageAffecting === true);
-    const coverageNote = omissions.map(o => o.statement).join(' ');
-    const leavesOut = omissions.find(o => o.leavesOut !== undefined)?.leavesOut;
     const dataset: ShardDataset = {
       key: `open-data--${key}`,
       lane: 'open-data',
@@ -268,8 +265,7 @@ function openDataSources(archiveDir: string): DatasetSource[] {
       unkeyable: 0,
       intendedComplete: meta.intendedCoverage === undefined ? null : meta.intendedCoverage.complete,
       scopeNotes: meta.intendedCoverage?.scopeNotes ?? '',
-      coverageNote,
-      ...(leavesOut === undefined ? {} : { leavesOut }),
+      ...recordedGap(meta.qualityObservations),
     };
     return {
       dataset,
@@ -330,6 +326,7 @@ export function foiSources(foiDir: string): DatasetSource[] {
   const sources: DatasetSource[] = [];
   for (const [groupKey, group] of [...groups.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
     const first = group[0];
+    const { intendedCoverage, qualityObservations } = readFoiEntryMeta(foiDir, first.entry);
     const dataset: ShardDataset = {
       key: `foi--${groupKey}`,
       lane: 'foi',
@@ -341,9 +338,9 @@ export function foiSources(foiDir: string): DatasetSource[] {
       href: `datasets/foi/${first.entry}/index.html`,
       rows: 0,
       unkeyable: 0,
-      intendedComplete: null,
-      scopeNotes: '',
-      coverageNote: '',
+      intendedComplete: intendedCoverage?.complete ?? null,
+      scopeNotes: intendedCoverage?.scopeNotes ?? '',
+      ...recordedGap(qualityObservations),
     };
     sources.push({
       dataset,

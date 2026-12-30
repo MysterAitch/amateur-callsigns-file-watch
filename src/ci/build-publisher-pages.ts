@@ -168,8 +168,8 @@ export interface Holding {
   // True when the entry can say: every open-data one, and an FOI one that
   // records it. Otherwise "not declared", never "declared partial".
   hasCoverageField?: boolean;
-  // Verified-quality observations recorded against the publication (open-data
-  // lane). A count so several fold into one flag; coverageAffecting is surfaced
+  // Verified-quality observations recorded against the entry, in either lane.
+  // A count so several fold into one flag; coverageAffecting is surfaced
   // distinctly because such absences are not evidence.
   qualityCount?: number;
   coverageAffecting?: boolean;
@@ -361,8 +361,8 @@ export function collectHoldings(
       tableCount: normalisedNames.length,
       coverage: meta.intendedCoverage,
       hasCoverageField: meta.intendedCoverage !== undefined,
-      qualityCount: 0,
-      coverageAffecting: false,
+      qualityCount: (meta.qualityObservations ?? []).length,
+      coverageAffecting: (meta.qualityObservations ?? []).some(o => o.coverageAffecting === true),
       recoveredChannels: recoveredChannelsOf(channels),
       datasetRecovery: meta.datasetRecovery,
       outcome: meta.outcome,
