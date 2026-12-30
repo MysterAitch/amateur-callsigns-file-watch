@@ -149,7 +149,7 @@ export function renderTimings(all: readonly BuildTimings[], now: Date): string {
     lines.push('');
     const absent = absentDays.filter(days => days > 0).map(String);
     if (absent.length > 0) {
-      lines.push(`No timing found from at least ${new Intl.ListFormat('en-GB', { type: 'disjunction' }).format(absent)} days ago.`, '');
+      lines.push(`Nothing to show for ${new Intl.ListFormat('en-GB').format(absent)} days: of the runs at least that old, the newest ${RUNS_READ} were looked at.`, '');
     }
   }
   lines.push(`_The ${STEPS_SHOWN} longest steps of each build's newest timing on main; this run is not in the tables. A build is timed only when it is done again, so a run without one is left out. A step may lie inside another, so they are not added up. A step takes longer with more to do, slower code, or a slower runner._`, '');

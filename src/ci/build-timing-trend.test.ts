@@ -42,8 +42,9 @@ describe('the build timings on a CI run summary', { tags: ['unit'] }, () => {
     expect(renderTimings(pages([many]), NOW)).toContain('| run on main | `b` | `c` | `d` | `e` | `f` |');
   });
 
-  it('Timings_WhenNoneIsFoundThatFarBack_NameTheAges', () => {
-    expect(renderTimings(pages([newest], [56, 84]), NOW)).toContain('No timing found from at least 56 or 84 days ago.');
+  // An older timing can still be in the table: each age looks at a few runs only.
+  it('Timings_WhenNoneIsFoundForAnAge_NameTheAgeAndHowManyRunsWereLookedAt', () => {
+    expect(renderTimings(pages([newest], [3, 84]), NOW)).toContain('Nothing to show for 3 and 84 days: of the runs at least that old, the newest 8 were looked at.');
   });
 
   it('Timings_WhenNothingCouldBeRead_SaySoAndDrawNoTable', () => {
