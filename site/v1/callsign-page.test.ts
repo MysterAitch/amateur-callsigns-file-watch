@@ -96,6 +96,8 @@ const DATA: Record<string, unknown> = {
       { series: '3DA - 3DM', allocated_to: 'Eswatini (Kingdom of)' },
       { series: '3DN - 3DZ', allocated_to: 'Fiji (Republic of)' },
       { series: '9AA - 9AZ', allocated_to: 'Croatia (Republic of)' },
+      { series: 'GAA - GAZ', allocated_to: 'United Kingdom of Great Britain and Northern Ireland' },
+      { series: 'ZBA - ZBZ', allocated_to: 'United Kingdom of Great Britain and Northern Ireland' },
     ],
   },
   'holdings.json': { latestRegister: { vintage: '2026-09-22', records: 163342 } },
@@ -1152,6 +1154,40 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
       await openPage(`?c=${typed}`);
       expect(callout(), typed).toBe(`${typed} is the start of a callsign, not a whole one.The ${named} series, and how many callsigns are in it`);
       expect(document.querySelector('.callout-action > a')?.getAttribute('href'), typed).toBe(`callsign-series.html#series-${anchor}`);
+    }
+  });
+
+  it('CallsignPage_ForACallsignFromAnotherCountry_SaysItIsNotAUkOneAndWhoseSeriesItIsIn', async () => {
+    const NOT_UK = (callsign: string) => `UK amateur callsigns begin with G, M, or 2, and ${callsign} does not.`;
+    const HELD_BY = (covered: string, holder: string) => ` In the international table of call-sign series, every series beginning ${covered} is allocated to ${holder}.`;
+    const PARTS = 'The parts of a callsign -> anatomy.html#parts';
+    const WHO = 'Who decides what is allowed -> anatomy.html#who';
+    const cases: [string, string, string, string[]][] = [
+      ['F99ZZZ', 'F99ZZZ', HELD_BY('F', 'France'), [PARTS, WHO]],
+      ['EI99ZZ', 'EI99ZZ', HELD_BY('EI', 'Ireland'), [PARTS, WHO]],
+      ['9A99ZZ', '9A99ZZ', HELD_BY('9A', 'Croatia (Republic of)'), [PARTS, WHO]],
+      // What follows a slash is not part of it.
+      ['F99ZZZ/P', 'F99ZZZ', HELD_BY('F', 'France'), [PARTS, WHO]],
+      // Two holders share 3D, and no series in the table begins with Q.
+      ['3D99ZZ', '3D99ZZ', '', [PARTS]],
+      ['Q1ZZ', 'Q1ZZ', '', [PARTS]],
+      // The UK holds ZB as well as G: to say so here would read as a
+      // contradiction of the sentence before.
+      ['ZB99ZZ', 'ZB99ZZ', '', [PARTS]],
+    ];
+    for (const [typed, callsign, holder, links] of cases) {
+      await openPage(`?c=${typed}`);
+      expect(answerText(), typed).toContain('No record');
+      expect(formItems(), typed).toEqual([{ text: NOT_UK(callsign) + holder, links }]);
+    }
+  });
+
+  it('CallsignPage_ForTextThatIsNoCallsignFromAnotherCountry_SaysNothingOfOne', async () => {
+    // Words, codes, a UK callsign with a letter too many, and one run into another.
+    for (const typed of ['FRANCE', 'FOUNDATION2', 'F1', 'F123', 'M7TEEE', 'FM7TEEF99ZZZ', '12345']) {
+      await openPage(`?c=${typed}`);
+      expect(form()?.textContent ?? '', typed).not.toContain('UK amateur callsigns begin');
+      expect(requested.some((r) => r.endsWith('/itu-series.json')), typed).toBe(false);
     }
   });
 

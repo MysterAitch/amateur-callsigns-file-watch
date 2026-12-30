@@ -315,7 +315,13 @@ function letterAside(more) {
  * @property {string | null} prefix  what is written before the one callsign and its slash (the F of F/M7TEE)
  * @property {boolean} slashed  something other than such a suffix is across a slash from the callsign
  * @property {string[]} onward  what to look up in place of the text
+ * @property {string | null} abroad  the callsign, where it has the form of one that is not from the UK (F99ZZZ)
  */
+
+// A prefix as other countries' callsigns have it - one or two letters, or a
+// number and one or two letters, or a letter and a number - then a number of any
+// length, and then letters. Not one that opens as UK callsigns do.
+const ABROAD = /^(?![GM2])(?:[A-Z]{1,2}|[0-9][A-Z]{1,2}|[A-Z][0-9])[0-9]+[A-Z]+$/;
 
 /**
  * @param {string} cleaned
@@ -338,17 +344,17 @@ export function typedPiecesOf(cleaned, temporarySuffixes, callsignParts) {
   // GB callsigns are UK ones outside the letter, digit, and suffix shape.
   const isCallsign = (/** @type {string} */ piece) => /^GB\d[A-Z0-9]*$/.test(piece) || (callsignParts !== undefined && callsignParts(piece) !== null);
   const pieces = rest.split('/');
-  if (pieces.length === 1) return { additions, callsigns: isCallsign(rest) ? [rest] : [], visitorHome: null, visitorRest: null, prefix: null, slashed: false, onward: additions.length > 0 ? [rest] : [] };
+  if (pieces.length === 1) return { additions, callsigns: isCallsign(rest) ? [rest] : [], visitorHome: null, visitorRest: null, prefix: null, slashed: false, onward: additions.length > 0 ? [rest] : [], abroad: ABROAD.test(rest) ? rest : null };
   const callsigns = [...new Set(pieces.filter(isCallsign))];
   if (/^M[A-Z]?$/.test(pieces[0]) && (pieces.length === 2 || callsigns.length === 0)) {
     // The build's own test of a home callsign, as a held one is read by it.
     const home = pieces.slice(1).join('/');
     const usual = /^[A-Z0-9]{3,}$/.test(home) && lookupShape(home) === 'callsign' && !/^[01]/.test(home);
     // The files hold such callsigns whole, so what is left is offered as one.
-    return { additions, callsigns, visitorHome: usual ? home : null, visitorRest: usual || home === '' ? null : home, prefix: null, slashed: false, onward: additions.length > 0 ? [rest, ...callsigns] : callsigns };
+    return { additions, callsigns, visitorHome: usual ? home : null, visitorRest: usual || home === '' ? null : home, prefix: null, slashed: false, onward: additions.length > 0 ? [rest, ...callsigns] : callsigns, abroad: null };
   }
   const prefix = pieces.length === 2 && callsigns.length === 1 && pieces[1] === callsigns[0] && /^[A-Z0-9]{1,3}$/.test(pieces[0]) ? pieces[0] : null;
-  return { additions, callsigns, visitorHome: null, visitorRest: null, prefix, slashed: callsigns.length === 1, onward: callsigns.length > 0 ? callsigns : additions.length > 0 ? [rest] : [] };
+  return { additions, callsigns, visitorHome: null, visitorRest: null, prefix, slashed: callsigns.length === 1, onward: callsigns.length > 0 ? callsigns : additions.length > 0 ? [rest] : [], abroad: null };
 }
 
 /** The most callsigns offered from one entry: a pasted list can hold thousands. */
@@ -627,6 +633,13 @@ function formNotesFor(cleaned, typed, manifest, callsignParts, prefixHolder) {
     notes.push(prefixHolder === null
       ? { text: acrossSlash, links }
       : { text: acrossSlash + fillTemplate(c.prefixHolder, prefixHolder), links: [...links, { label: c.whoLink, href: 'anatomy.html#who' }] });
+  }
+  if (typed.abroad !== null) {
+    const text = fillTemplate(c.abroad, { base: shown(typed.abroad) });
+    const links = [{ label: c.partsLink, href: 'anatomy.html#parts' }];
+    notes.push(prefixHolder === null
+      ? { text, links }
+      : { text: text + fillTemplate(c.prefixHolder, prefixHolder), links: [...links, { label: c.whoLink, href: 'anatomy.html#who' }] });
   }
   for (const callsign of typed.callsigns) {
     // The same thing is said once of two callsigns it is true of.

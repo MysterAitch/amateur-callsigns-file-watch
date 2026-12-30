@@ -279,14 +279,15 @@ export async function initCallsignPageV1(loadShared = loadSharedModules) {
 
     // The international table is asked for only when there is a prefix to
     // place: the one before a slash where there is no record, or the opening
-    // of a visitor's home callsign, held or typed. Failing to fetch it
-    // costs the one sentence it would have added, never the answer.
+    // of a visitor's home callsign, held or typed, or of a callsign that is
+    // not from the UK. Failing to fetch it costs the one sentence it would
+    // have added, never the answer.
     /** @type {{ holder: string, covered: string } | null} */
     let prefixHolder = null;
     const visitor = visitorHomeCallsign(record);
     const held = visitor !== null && !visitor.unusual ? visitor.home : null;
     const typedPieces = typedPiecesOf(cleaned, manifest.temporarySuffixes, callsignParts);
-    const foreignPrefix = record === null ? typedPieces.prefix ?? typedPieces.visitorHome : held;
+    const foreignPrefix = record === null ? typedPieces.prefix ?? typedPieces.visitorHome ?? typedPieces.abroad : held;
     if (foreignPrefix !== null) {
       try {
         const table = /** @type {{ series: { series: string, allocated_to: string }[] }} */ ((await fetchDataJson('itu-series.json')).json);
@@ -294,6 +295,10 @@ export async function initCallsignPageV1(loadShared = loadSharedModules) {
         // says "every series beginning ...", which is true of one or two
         // characters and not of three (a series contains EAB; none begins so).
         prefixHolder = sharedPrefix.holderOfPrefix(foreignPrefix.slice(0, 2), table.series);
+        // The holder of G also holds series such as ZB. Named straight after
+        // "UK amateur callsigns begin with ...", it would read as a
+        // contradiction.
+        if (record === null && typedPieces.abroad !== null && prefixHolder?.holder === sharedPrefix.holderOfPrefix('G', table.series)?.holder) prefixHolder = null;
       } catch {
         prefixHolder = null;
       }
