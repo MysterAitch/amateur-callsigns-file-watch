@@ -166,6 +166,60 @@ describe('on-this-day entries (issue #726)', { tags: ['unit'] }, () => {
     expect(entry?.seriesIntroduced).toBe('2025-10');
   });
 
+  it('OnThisDay_ForEachSeries_GivesTheNextTwoDatesAfterTheEarliest', () => {
+    const rows = [
+      { callsign: 'M9AAA', start: '26/07/1991' },
+      { callsign: 'M9AAE', start: '03/04/1995' },
+      // Two on one day, given out of order.
+      { callsign: 'M9AAC', start: '16/08/1991' },
+      { callsign: 'M9AAB', start: '16/08/1991' },
+      { callsign: 'M9AAD', start: '06/02/1992' },
+    ];
+    const projection = foldEventTimeProjection({
+      sources: [
+        fixtureSource({ sourceFile: 'foi/entry-d/reg.csv', vintage: '2026-06-23', rows }),
+        // A second file dates M9AAA later. It has one place, at its earliest.
+        fixtureSource({ sourceFile: 'foi/entry-e/reg.csv', vintage: '2026-07-23', rows: [{ callsign: 'M9AAA', start: '01/01/1992' }] }),
+      ],
+    });
+    const entry = computeOnThisDayEntries(projection).find(e => e.series === 'M9' && e.event === 'first-start');
+    expect(entry?.callsigns).toEqual(['M9AAA']);
+    expect(entry?.next).toEqual([
+      { day: '1991-08-16', callsigns: ['M9AAB', 'M9AAC'] },
+      { day: '1992-02-06', callsigns: ['M9AAD'] },
+    ]);
+  });
+
+  it('OnThisDay_WhereEveryCallsignSharesTheEarliestDate_GivesNoNextDate', () => {
+    const entries = computeOnThisDayEntries(fixtureProjection());
+    expect(entries.find(e => e.series === 'G2')?.next).toEqual([]);
+    expect(entries.find(e => e.series === 'M7')?.next).toEqual([{ day: '2019-01-05', callsigns: ['M7AAC'] }]);
+  });
+
+  it('OnThisDay_WhereTheEarliestStartIsFromBeforeTheSeriesOpened_CountsHowManyAre', () => {
+    const projection = foldEventTimeProjection({
+      sources: [
+        fixtureSource({
+          sourceFile: 'foi/entry-f/reg.csv',
+          vintage: '2026-06-23',
+          rows: [
+            { callsign: 'M9AAA', start: '26/07/1991' },
+            { callsign: 'M9AAB', start: '30/09/2025' },
+            // The month it opened is not before it.
+            { callsign: 'M9AAC', start: '01/10/2025' },
+            { callsign: 'M9AAD', start: '20/11/2025' },
+            // No start date, so not one of those counted.
+            { callsign: 'M9AAE' },
+          ],
+        }),
+      ],
+    });
+    const entry = computeOnThisDayEntries(projection).find(e => e.series === 'M9');
+    expect(entry?.fromBeforeItOpened).toEqual({ count: 2, dated: 4 });
+    // Not a question for a series with no opening month, or none from before it.
+    expect(computeOnThisDayEntries(fixtureProjection()).map(e => e.fromBeforeItOpened)).toEqual([null, null, null]);
+  });
+
   it('OnThisDay_SeriesWithNoRecordedIntroduction_IsNeverFlaggedAsCarried', () => {
     // G3 carries no introduction month in the reference data, so its earliest
     // held start is never asserted to predate an introduction (no false flag).

@@ -22,7 +22,8 @@
 import { OFCOM_LETTERS, V1_COPY } from './copy.js';
 import { el } from './el.js';
 import { assertedByFold, caveatLinks, explainer, wireFoldLinks } from './history-common.js';
-import { callsignLink, fill, link, withLink } from './page-parts.js';
+import { dayInWords } from './day-in-words.js';
+import { callsignLink, fill, inFigures, link, withLink } from './page-parts.js';
 import { wireTermPopovers } from './glossary.js';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
@@ -58,6 +59,8 @@ export const COMPONENT = 'on-this-day';
  * @property {string[]} caveatIds
  * @property {string} seriesIntroduced
  * @property {boolean} predatesSeriesIntroduction
+ * @property {{ day: string, callsigns: string[] }[]} [next]  the next dates in the series, where it has any
+ * @property {{ count: number, dated: number }} [fromBeforeItOpened]  how many of the series start before it opened
  */
 
 /**
@@ -152,7 +155,24 @@ function entryLine(entry, data, legend) {
   // Carried licence history (issues #915/#918): the more interesting reading,
   // never a hedge on the date.
   if (entry.predatesSeriesIntroduction && entry.seriesIntroduced !== '') {
-    evt.appendChild(el('p', { class: 'dsc hx-carried' }, fill(copy.carriedHistory, { series: entry.series, month: introductionLabel(entry.seriesIntroduced) })));
+    const carried = el('p', { class: 'dsc hx-carried' }, fill(copy.carriedHistory, { series: entry.series, month: introductionLabel(entry.seriesIntroduced) }));
+    if (entry.fromBeforeItOpened !== undefined) {
+      const { count, dated } = entry.fromBeforeItOpened;
+      carried.append(` ${fill(count === 1 ? copy.carriedOnlyOne : copy.carriedMany, { series: entry.series, count: inFigures(count), dated: inFigures(dated) })}`);
+    }
+    evt.appendChild(carried);
+  }
+
+  if (entry.next !== undefined) {
+    const next = el('p', { class: 'dsc otd-next' }, copy.next);
+    entry.next.forEach(({ day, callsigns: [first, ...others] }, i) => {
+      if (i > 0) next.append(';');
+      next.append(' ');
+      next.appendChild(callsignLink(first));
+      if (others.length > 0) next.append(` ${fill(copy.moreCallsigns, { count: inFigures(others.length) })}`);
+      next.append(`, ${dayInWords(day)}`);
+    });
+    evt.appendChild(next);
   }
 
   // Where the date comes from, one affordance away: the publications that

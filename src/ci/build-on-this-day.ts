@@ -69,10 +69,21 @@ export interface OnThisDayEntry {
   // #915/#918). A superlative rendered without this reads as "the series had a
   // start that year", which is false at callsign level.
   predatesSeriesIntroduction: boolean;
+  // The next two dates in the series after the earliest, so that a reader can
+  // tell one odd date from the front of many. Every callsign has one place, at
+  // its own earliest. Shorter where the series has no more dates.
+  next: { day: string; callsigns: string[] }[];
+  // Of the series' callsigns with a start date, how many have one from before
+  // the month it opened. Null unless predatesSeriesIntroduction.
+  fromBeforeItOpened: { count: number; dated: number } | null;
 }
+
+const NEXT_DATES = 2;
 
 interface SeriesAcc {
   day: string;
+  // Each callsign's own earliest day.
+  earliestOf: Map<string, string>;
   callsigns: Set<string>;
   kinds: Set<string>;
   datasetIdxs: Set<number>;
@@ -106,9 +117,10 @@ export function computeOnThisDayEntries(projection: EventTimeProjection, ref: Re
       const key = `${event}\n${components.prefixSeries}`;
       let acc = accs.get(key);
       if (acc === undefined || minDay < acc.day) {
-        acc = { day: minDay, callsigns: new Set(), kinds: new Set(), datasetIdxs: new Set() };
+        acc = { day: minDay, earliestOf: acc?.earliestOf ?? new Map<string, string>(), callsigns: new Set(), kinds: new Set(), datasetIdxs: new Set() };
         accs.set(key, acc);
       }
+      acc.earliestOf.set(subject, minDay);
       if (minDay > acc.day) continue;
       acc.callsigns.add(subject);
       for (const row of atMin) {
@@ -147,6 +159,8 @@ export function computeOnThisDayEntries(projection: EventTimeProjection, ref: Re
     const predatesSeriesIntroduction = event === 'first-start'
       && seriesIntroduced !== ''
       && acc.day.slice(0, 7) < seriesIntroduced;
+    const days = [...acc.earliestOf.values()];
+    const nextDays = [...new Set(days)].sort().slice(1, 1 + NEXT_DATES);
     entries.push({
       monthDay: acc.day.slice(5),
       year: acc.day.slice(0, 4),
@@ -159,6 +173,10 @@ export function computeOnThisDayEntries(projection: EventTimeProjection, ref: Re
       caveats,
       seriesIntroduced,
       predatesSeriesIntroduction,
+      next: nextDays.map(day => ({ day, callsigns: [...acc.earliestOf].filter(([, own]) => own === day).map(([callsign]) => callsign).sort() })),
+      fromBeforeItOpened: predatesSeriesIntroduction
+        ? { count: days.filter(day => day.slice(0, 7) < seriesIntroduced).length, dated: days.length }
+        : null,
     });
   }
   return entries.sort((a, b) =>

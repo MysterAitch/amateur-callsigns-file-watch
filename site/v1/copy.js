@@ -1099,6 +1099,10 @@ export const V1_COPY = {
       sourcesNotes: ', with {count} {note}',
       fieldsLine: 'Date fields: {list}.',
       carriedHistory: 'This start is earlier than the {series} series itself ({month}), so it is not the day this callsign was issued. We read it as the start of an earlier licence, carried over (carried licence history).',
+      // One odd date, or the front of many: which it is changes the reading.
+      carriedMany: '{count} of the {dated} {series} callsigns with a start date have one from before then.',
+      carriedOnlyOne: 'No other {series} callsign has a start date from before then.',
+      next: 'Next:',
       // The folded mechanism explainer; each caveat’s full gloss rides beside it
       // from the manifest legend, so a caveat id never renders bare. Three
       // further bullets carry always-applicable background that no caveat id

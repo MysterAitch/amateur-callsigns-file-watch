@@ -105,6 +105,9 @@ export interface HistoryOnThisDayEntry {
   caveatIds: StateCaveat[];
   seriesIntroduced: string;
   predatesSeriesIntroduction: boolean;
+  // Both left out where there is nothing to say.
+  next?: OnThisDayEntry['next'];
+  fromBeforeItOpened?: NonNullable<OnThisDayEntry['fromBeforeItOpened']>;
 }
 
 export interface HistoryOnThisDay {
@@ -140,6 +143,8 @@ export function onThisDayManifest(entries: readonly OnThisDayEntry[], projection
     caveatIds: e.caveats,
     seriesIntroduced: e.seriesIntroduced,
     predatesSeriesIntroduction: e.predatesSeriesIntroduction,
+    ...(e.next.length === 0 ? {} : { next: e.next }),
+    ...(e.fromBeforeItOpened === null ? {} : { fromBeforeItOpened: e.fromBeforeItOpened }),
   }));
   return {
     schemaVersion: 1,

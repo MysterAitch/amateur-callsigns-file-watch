@@ -113,6 +113,27 @@ describe('v1 on-this-day — the no-JS baseline', { tags: ['ui'] }, () => {
     expect(norm(slot?.textContent)).toBe('');
   });
 
+  it('OnThisDayEntry_WithDatesAfterTheEarliest_NamesTheNextTwoAndLinksThem', () => {
+    const [entry] = makeData().entries;
+    const root = serveStatic(makeData({ entries: [{ ...entry, next: [{ day: '2018-10-19', callsigns: ['M7AAB', 'M7AAC', 'M7AAD'] }, { day: '2018-11-02', callsigns: ['M7TEE'] }] }] }));
+    const next = root.querySelector('.otd-next');
+    expect(norm(next?.textContent)).toBe('Next: M7AAB and 2 more, 19 October 2018; M7TEE, 2 November 2018');
+    expect([...(next?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href'))).toEqual(['callsign.html?c=M7AAB', 'callsign.html?c=M7TEE']);
+  });
+
+  it('OnThisDayEntry_WithNoDateAfterTheEarliest_SaysNothingOfOne', () => {
+    expect(serveStatic(makeData()).querySelector('.otd-next')).toBeNull();
+  });
+
+  it('OnThisDayEntry_StartingBeforeItsSeriesOpened_SaysHowManyOthersDo', () => {
+    const [entry] = makeData().entries;
+    const early = { ...entry, year: '1991', day: '1991-07-26', series: 'M9', callsigns: ['M9ABC'], seriesIntroduced: '2025-10', predatesSeriesIntroduction: true };
+    const carried = (fromBeforeItOpened: unknown): string => norm(serveStatic(makeData({ entries: [{ ...early, fromBeforeItOpened }] })).querySelector('.hx-carried')?.textContent);
+    expect(carried({ count: 1430, dated: 1802 })).toMatch(/ 1,430 of the 1,802 M9 callsigns with a start date have one from before then\.$/);
+    // It is the only one.
+    expect(carried({ count: 1, dated: 1802 })).toMatch(/ No other M9 callsign has a start date from before then\.$/);
+  });
+
   it('OnThisDayCalendar_AsServed_IsByteForByteItsPinnedMarkup', () => {
     expectPinnedMarkup('on-this-day-served', serveStatic(makeData()).outerHTML);
   });
