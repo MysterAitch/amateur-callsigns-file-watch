@@ -586,6 +586,10 @@ export const V1_COPY = {
       // The file comes last: on a phone its reference can fill the line, and
       // anything after it, even a full stop, would start the next one.
       notListedIn: 'Not listed. The file has {rows} rows: {title}',
+      // Of a row's files, those with a date in the callsign's place.
+      inferredOnly: 'callsign inferred from a date',
+      inferredAll: 'callsign inferred from a date in all of them',
+      inferredSome: 'callsign inferred from a date in {count} of them',
       showAll: 'Show all {listed} files, one by one',
       showOne: 'Show the file',
       fileLine: { plain: '{date} – {title}: {says}', ref: '{title}: {says}' },
