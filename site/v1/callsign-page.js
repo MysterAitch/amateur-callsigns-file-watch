@@ -14,13 +14,14 @@
 // module's own page-init is inert here: the v1 page marks itself
 // main[data-page="callsign-v1"], which the legacy init guard never matches.
 //
-// Fetch order: the instant shard + datasets.json first (the fast answer and the
-// assertion axis), then the event shard + meta.json behind it (the event axis
-// and the findings) — so the instant answer is never blocked on the lazier
-// event fetch.
+// Fetch order: everything that does not depend on an earlier answer is asked for
+// at once, since each wait costs a phone on a slow network about half a second.
+// So the shared modules, datasets.json, events/meta.json, and holdings.json go
+// first, then the two shards they name. The page is drawn once, when all have
+// answered; without the event files it is drawn with no event dates.
 
 import { mountInto, SHARED_MODULE_BASE } from './shell.js';
-import { renderBreadcrumb } from './page-parts.js';
+import { fill, renderBreadcrumb } from './page-parts.js';
 import { V1_COPY } from './copy.js';
 import { buildCallsignModel, renderCallsignSections, typedPiecesOf, visitorHomeCallsign, describeLookupInput, callsignPageTitle, boundedQuery, lookupShape, lookupLabel, syncScrollerFocus, holdStateInView } from './callsign-sections.js';
 import { wireTermPopovers } from './glossary.js';
@@ -35,6 +36,22 @@ async function fetchDataJson(rel) {
   const text = await res.text();
   return { json: JSON.parse(text), bytes: text.length };
 }
+
+/**
+ * A data file the page can do without: null where it cannot be read.
+ * @param {string} rel
+ * @returns {Promise<unknown>}
+ */
+async function fetchOptionalJson(rel) {
+  try {
+    return (await fetchDataJson(rel)).json;
+  } catch {
+    return null;
+  }
+}
+
+// How long a lookup may take before the page says that it is still going.
+const SLOW_LOOKUP_MS = 8000;
 
 /** The ?c= (or ?q=/?callsign=) parameter, matching the deep-link convention. */
 function paramCallsign() {
@@ -126,24 +143,19 @@ function syncDialFocus(doc) {
 
 /**
  * The shared pure modules, dynamically imported from the site root (see the
- * header). A non-literal import() specifier resolves to `any` - a TypeScript
- * limitation, not a value we can narrow - so each result is asserted to its known
- * static type on the same line, which restores full type-checking at every call
- * site. The unsafe-assignment rule is disabled per line for exactly that
- * any-to-typed bridge, and never wider.
+ * header), all at once. A non-literal import() specifier resolves to `any` - a
+ * TypeScript limitation, not a value we can narrow - so each is asserted to its
+ * known static type, which restores full type-checking at every call site.
  * @returns {Promise<SharedModules>}
  */
 async function loadSharedModules() {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- non-literal import() specifier types as any; re-typed by the JSDoc cast on this line
-  const sharedCallsign = /** @type {typeof import('../callsign.js')} */ (await import(`./${SHARED_MODULE_BASE}callsign.js`));
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- non-literal import() specifier types as any; re-typed by the JSDoc cast on this line
-  const sharedEvents = /** @type {typeof import('../callsign-events.js')} */ (await import(`./${SHARED_MODULE_BASE}callsign-events.js`));
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- non-literal import() specifier types as any; re-typed by the JSDoc cast on this line
-  const sharedQuery = /** @type {typeof import('../browser-query.js')} */ (await import(`./${SHARED_MODULE_BASE}browser-query.js`));
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- non-literal import() specifier types as any; re-typed by the JSDoc cast on this line
-  const sharedLedger = /** @type {typeof import('../ledger-query.js')} */ (await import(`./${SHARED_MODULE_BASE}ledger-query.js`));
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- non-literal import() specifier types as any; re-typed by the JSDoc cast on this line
-  const sharedPrefix = /** @type {typeof import('../prefix-country.js')} */ (await import(`./${SHARED_MODULE_BASE}prefix-country.js`));
+  const [sharedCallsign, sharedEvents, sharedQuery, sharedLedger, sharedPrefix] = await Promise.all([
+    /** @type {Promise<typeof import('../callsign.js')>} */ (import(`./${SHARED_MODULE_BASE}callsign.js`)),
+    /** @type {Promise<typeof import('../callsign-events.js')>} */ (import(`./${SHARED_MODULE_BASE}callsign-events.js`)),
+    /** @type {Promise<typeof import('../browser-query.js')>} */ (import(`./${SHARED_MODULE_BASE}browser-query.js`)),
+    /** @type {Promise<typeof import('../ledger-query.js')>} */ (import(`./${SHARED_MODULE_BASE}ledger-query.js`)),
+    /** @type {Promise<typeof import('../prefix-country.js')>} */ (import(`./${SHARED_MODULE_BASE}prefix-country.js`)),
+  ]);
   return { sharedCallsign, sharedEvents, sharedQuery, sharedLedger, sharedPrefix };
 }
 
@@ -169,10 +181,20 @@ export async function initCallsignPageV1(loadShared = loadSharedModules) {
   // An empty query keeps the page's static instruction; nothing is repeated in
   // the status line.
   if (typed.trim() === '') return;
-  if (status !== null) status.textContent = V1_COPY.callsign.lookup.statusLookingUp;
+  // From here the reader has asked, so the page no longer tells them to.
+  document.getElementById('lookup-prompt')?.remove();
+  const entered = boundedQuery(typed.trim().toUpperCase()).text;
+  /** @param {string} sentence */
+  const say = (sentence) => { if (status !== null) status.textContent = fill(sentence, { entered }); };
+  say(V1_COPY.callsign.lookup.statusLookingUp);
+  const stillGoing = setTimeout(() => { say(V1_COPY.callsign.lookup.statusStillLookingUp); }, SLOW_LOOKUP_MS);
 
   try {
-    const { sharedCallsign, sharedEvents, sharedQuery, sharedLedger, sharedPrefix } = await loadShared();
+    const newestRegisterPending = fetchNewestRegister();
+    const eventMetaPending = fetchOptionalJson('events/meta.json');
+    const [shared, manifestFile] = await Promise.all([loadShared(), fetchDataJson('datasets.json')]);
+    const manifest = /** @type {import('../callsign.js').ShardManifest} */ (manifestFile.json);
+    const { sharedCallsign, sharedEvents, sharedQuery, sharedLedger, sharedPrefix } = shared;
     const { shardNameFor, latestSummary, seenSummary, anatomyFigureParts, twinConflict } = sharedCallsign;
     const { stripModel } = sharedEvents;
     const { canonicalCallsign, callsignParts, callsignTextFlags } = sharedQuery;
@@ -190,10 +212,6 @@ export async function initCallsignPageV1(loadShared = loadSharedModules) {
       mountInto('breadcrumb', renderBreadcrumb(lookupBreadcrumb(label)));
     };
 
-    // Instant axis first: manifest + the one shard the prefix picks, with the
-    // newest register the site names (holdings.json) fetched alongside.
-    const newestRegisterPending = fetchNewestRegister();
-    const manifest = /** @type {import('../callsign.js').ShardManifest} */ ((await fetchDataJson('datasets.json')).json);
     if (lookupShape(cleaned) === 'empty') {
       // Nothing survives the cleaning rule but perhaps a "/", so there is no key
       // to look up and no shard to ask: say so rather than report a miss.
@@ -206,6 +224,20 @@ export async function initCallsignPageV1(loadShared = loadSharedModules) {
     }
     const shardNames = new Set(manifest.shards);
     const shardName = shardNameFor(cleaned, shardNames);
+    const eventMeta = /** @type {import('../callsign-events.js').EventsMeta | null} */ (await eventMetaPending);
+    /** @type {(callsign: string) => Promise<import('../callsign-events.js').EventRecord | null | undefined>} */
+    const eventRecordOf = async (callsign) => {
+      if (eventMeta === null) return undefined;
+      try {
+        const file = /** @type {{ callsigns: Record<string, import('../callsign-events.js').EventRecord> }} */ ((await fetchDataJson(`events/${shardNameFor(callsign, new Set(eventMeta.shards))}.json`)).json);
+        return Object.hasOwn(file.callsigns, callsign) ? file.callsigns[callsign] : null;
+      } catch {
+        return undefined;
+      }
+    };
+    // Asked for before it is known whether the callsign is held: nearly every
+    // lookup that is held needs it, and waiting to be sure costs those a turn.
+    const eventRecordPending = eventRecordOf(cleaned);
     const shard = /** @type {{ callsigns: Record<string, import('../callsign.js').CallsignRecord> }} */ ((await fetchDataJson(`${shardName}.json`)).json);
 
     /** @type {string | null} */
@@ -225,24 +257,9 @@ export async function initCallsignPageV1(loadShared = loadSharedModules) {
     }
     const res = { key, record, cleaned, typed, viaRendering, input };
 
-    // Event axis behind it: meta + the event shard the same prefix picks. A
-    // failure here degrades the dial to its assertion axis; it never blocks the
-    // instant answer already resolved above.
-    /** @type {import('../callsign-events.js').EventRecord | null} */
-    let eventRecord = null;
-    /** @type {import('../callsign-events.js').EventsMeta | null} */
-    let eventMeta = null;
-    if (key !== null) {
-      try {
-        eventMeta = /** @type {import('../callsign-events.js').EventsMeta} */ ((await fetchDataJson('events/meta.json')).json);
-        const evShardName = shardNameFor(key, new Set(eventMeta.shards));
-        const evShard = /** @type {{ callsigns: Record<string, import('../callsign-events.js').EventRecord> }} */ ((await fetchDataJson(`events/${evShardName}.json`)).json);
-        eventRecord = Object.hasOwn(evShard.callsigns, key) ? evShard.callsigns[key] : null;
-      } catch {
-        eventRecord = null;
-        eventMeta = null;
-      }
-    }
+    // The event dates, of the callsign that answered. Undefined where a file
+    // they need could not be read: the page is then drawn as if it had none.
+    const eventRecord = key === null ? undefined : await (key === cleaned ? eventRecordPending : eventRecordOf(key));
 
     // The international table is asked for only when there is a prefix to
     // place: the one before a slash where there is no record, or the opening
@@ -267,7 +284,7 @@ export async function initCallsignPageV1(loadShared = loadSharedModules) {
     }
 
     const newestRegister = await newestRegisterPending;
-    const model = buildCallsignModel({ res, manifest, eventRecord, eventMeta, latestSummary, seenSummary, anatomyFigureParts, twinConflict, stripModel, newestRegister, callsignParts, callsignTextFlags, prefixHolder, flagNotes, segmentsText: /** @type {(segments: never[]) => string} */ (segmentsText) });
+    const model = buildCallsignModel({ res, manifest, eventRecord: eventRecord ?? null, eventMeta: eventRecord === undefined ? null : eventMeta, latestSummary, seenSummary, anatomyFigureParts, twinConflict, stripModel, newestRegister, callsignParts, callsignTextFlags, prefixHolder, flagNotes, segmentsText: /** @type {(segments: never[]) => string} */ (segmentsText) });
     root.textContent = '';
     renderCallsignSections(/** @type {HTMLElement} */ (root), model);
     // A regional rendering resolves to its core record: name the record shown.
@@ -283,14 +300,17 @@ export async function initCallsignPageV1(loadShared = loadSharedModules) {
     if (status !== null) status.textContent = '';
   } catch (err) {
     // Nothing was resolved, so the title and breadcrumb keep naming the page,
-    // not a callsign the page could not look up.
-    if (status !== null) status.textContent = V1_COPY.callsign.lookup.statusCouldNotLookUp;
+    // not a callsign the page could not look up. The alert says it once, in
+    // words for the reader; the cause is for whoever opens the console.
+    console.error('lookup failed:', err);
+    if (status !== null) status.textContent = '';
     const alert = document.getElementById('lookup-alert');
     if (alert !== null) {
-      alert.textContent = `Could not resolve this callsign (${err instanceof Error ? err.message : String(err)}). `
-        + 'This page resolves from its own small static data files; please try again.';
+      alert.textContent = fill(V1_COPY.callsign.lookup.couldNotLookUp, { entered });
       alert.hidden = false;
     }
+  } finally {
+    clearTimeout(stillGoing);
   }
 }
 

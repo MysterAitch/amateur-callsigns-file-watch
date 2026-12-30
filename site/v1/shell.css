@@ -934,7 +934,7 @@ details.fold .b p:last-child{margin-bottom:0}
 .sitefoot .foot-prov{margin:0;font-size:14px;color:var(--muted)}
 
 /* ---- lookup status / alerts ---- */
-.status-line{margin:.9rem 0 0;font-family:var(--mono);font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.status-line{margin:.9rem 0 0;font-size:.92rem;color:var(--ink);overflow-wrap:anywhere}
 .alert{margin:.9rem 0 0;border:1px solid var(--warn-line);border-left:3px solid var(--warn);background:var(--warn-tint);
   padding:.7rem .9rem;font-size:.92rem;color:var(--ink)}
 .callout{border:1px solid var(--warn-line);border-left:3px solid var(--warn);background:var(--warn-tint);

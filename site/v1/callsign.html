@@ -8,11 +8,12 @@
 <meta name="description" content="Look up one UK amateur callsign: its latest held register state, its parts, and every sighting across the archived publications, with sources.">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="shell.css">
+<noscript><style>#lookup-prompt { display: none }</style></noscript>
 <script type="module" src="callsign-page.js"></script>
 </head>
 <!-- One static template, resolved client-side from ?c=<value>. The header, nav
-     and footer read with JavaScript off; the lookup form below is a plain GET
-     form, so a JavaScript-off visitor can still submit a callsign.
+     and footer read with JavaScript off. The lookup does not work without it, and
+     the page says so.
      callsign-page.js resolves the value in-browser and mounts the config-array
      sections. -->
 <body>
@@ -40,6 +41,7 @@
 
     <p class="status-line" id="lookup-status" role="status" aria-live="polite"></p>
     <p class="alert" id="lookup-alert" role="alert" hidden></p>
+    <noscript><p class="alert">Looking up a callsign needs JavaScript, which is off or blocked here. The <a href="files.html">files themselves</a> can be downloaded without it.</p></noscript>
 
     <!-- The page heading lives inside #sections: a lookup replaces it with the
          callsign's own heading, so the page has exactly one h1 in every state. -->
@@ -47,7 +49,7 @@
       <header class="head">
         <h1>Look up a callsign</h1>
       </header>
-      <p class="note muted">Enter a callsign above, or open a link like <a class="cs" href="callsign.html?c=M7TEE">callsign.html?c=M7TEE</a>, to resolve it in-browser.</p>
+      <p class="note muted" id="lookup-prompt">Enter a callsign above, such as <a class="cs" href="callsign.html?c=M7TEE">M7TEE</a>.</p>
     </div>
   </div>
 </main>
