@@ -39,7 +39,8 @@ async function newestRunBefore(gh: RunGh, now: Date, days: number): Promise<numb
   return listed[0]?.databaseId;
 }
 
-async function recordOf(gh: RunGh, run: number, dir: string): Promise<Baseline | undefined> {
+/** The record one run left; rejects if it has none to download. */
+export async function recordOf(gh: RunGh, run: number, dir: string): Promise<Baseline | undefined> {
   const into = path.join(dir, String(run));
   fs.mkdirSync(into, { recursive: true });
   await gh(['run', 'download', String(run), '--name', 'ci-summary-baseline', '--dir', into]);
