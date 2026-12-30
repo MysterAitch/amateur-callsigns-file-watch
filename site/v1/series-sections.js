@@ -17,12 +17,14 @@ import { fill, inFigures, link, pageHead, seriesAnchor, seriesName, sideSection,
  * @property {boolean} former   listed as formerly issued
  * @property {number} allocated
  * @property {number} reserved
+ * @property {number | null} notTaken  three-letter endings neither in use nor withheld; null for a series not issued now
  */
 /**
  * @typedef {object} SeriesModel
  * @property {{ date: string, page: string, leavesOut: string | null }} list
  * @property {{ level: 'Foundation' | 'Intermediate' | 'Full' | null, series: Series[] }[]} levels  null for series our table does not have
  * @property {{ otherStatus: number, visitors: number, unread: number }} uncounted  the list's other entries
+ * @property {{ count: number, without: string | null, withheld: number } | null} endings  what notTaken is counted from: how many, and the letter none of them has; null where it cannot be counted
  * @property {Record<Form, number>} forms  every entry of the list, by how its callsign is written
  * @property {string[]} clubLetters        the regional letters that only a club uses
  */
@@ -44,8 +46,18 @@ function formsSection({ forms, clubLetters }) {
   return el('section', { class: 'files-list form-list' }, el('h2', null, copy.formsTitle), table([copy.form, copy.entries], rows));
 }
 
-/** @param {Series} s @returns {(string | HTMLElement)[]} */
-function row(s) {
+/** @param {NonNullable<SeriesModel['endings']>} endings @returns {HTMLElement} */
+function notTakenSection({ count, without, withheld }) {
+  const copy = V1_COPY.seriesPage.notTakenNote;
+  const of = without === null ? fill(copy.of, { count: inFigures(count) }) : fill(copy.ofWithout, { count: inFigures(count), letter: without });
+  return sideSection(V1_COPY.seriesPage.notTaken,
+    ...withLink(fill(copy.lead, { of, withheld: inFigures(withheld) }), copy.withheldLink, 'withheld-suffixes.html'),
+    ` ${without === null ? '' : `${fill(copy.gap, { letter: without })} `}`,
+    ...withLink(copy.limits, copy.limitsLink, 'glossary.html#def-status-available'));
+}
+
+/** @param {Series} s @param {boolean} withNotTaken @returns {(string | HTMLElement)[]} */
+function row(s, withNotTaken) {
   const copy = V1_COPY.seriesPage;
   const name = el('span', null, seriesName(s.key));
   name.id = seriesAnchor(s.key);
@@ -54,6 +66,7 @@ function row(s) {
     note === null ? name : el('span', null, name, ' ', el('span', { class: 'whose-day' }, note)),
     inFigures(s.allocated),
     inFigures(s.reserved),
+    ...(withNotTaken ? [s.notTaken === null ? '–' : inFigures(s.notTaken)] : []),
   ];
 }
 
@@ -91,7 +104,7 @@ export function renderStatic(model) {
   for (const { level, series } of model.levels) {
     lists.appendChild(el('section', { class: 'files-list series-list' },
       el('h2', null, level ?? copy.unlisted),
-      table([copy.series, copy.allocated, copy.reserved], series.map(row))));
+      table([copy.series, copy.allocated, copy.reserved, ...(model.endings === null ? [] : [copy.notTaken])], series.map((s) => row(s, model.endings !== null)))));
   }
   lists.appendChild(formsSection(model));
   body.appendChild(lists);
@@ -100,6 +113,7 @@ export function renderStatic(model) {
   side.appendChild(sideSection(copy.whatLabel, copy.whatLead, link(OFCOM_GUIDANCE, copy.whatLink), copy.whatRest));
   side.appendChild(sideSection(copy.readingLabel,
     `${copy.reading}${model.list.leavesOut === null ? '' : ` ${fill(copy.leavesOut, { what: model.list.leavesOut })}`}${uncountedLine(model.uncounted)}`));
+  if (model.endings !== null) side.appendChild(notTakenSection(model.endings));
   side.appendChild(sideSection(copy.formsLabel, copy.formsNote));
   side.appendChild(sideSection(copy.openedLabel, ...withLink(copy.openedNote, copy.openedLink, 'glossary.html#def-carried-origin')));
   body.appendChild(side);
