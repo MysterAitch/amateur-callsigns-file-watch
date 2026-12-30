@@ -44,7 +44,7 @@ Every finding names exactly one rule (used only with these meanings):
 Findings carry caveats by id (each used only with this meaning):
 
 - **earliest-surviving** — a version-scoped start date is the earliest start SURVIVING in the asserting vintage, not "the true original": rolling retention and reissues drop or replace older rows, so earlier starts may have existed and left no surviving trace
-- **pre-1977** — original start dates before 1977 are attested-unreliable (OARC, citing an administrative glitch by the then regulator)
+- **pre-1977** — original start dates before 1977 are attested-unreliable (OARC, citing an administrative glitch by the then regulator) (source: [OARC community wiki](https://wiki.oarc.uk/uk-callsigns))
 - **availability-trap** — absence of evidence is non-observation, never "was available" or "did not exist": event-time coverage is only as complete as what sources attested
 - **cancellation-sparsity** — cancellation dates are attested by very few held vintages (see the per-kind coverage table), so "no cancellation evidence" is weak: a cancellation may simply be unrecorded in what is held
 - **reserved-cohort-ambiguity** — the reserved-until column carries three meanings by cohort (a planned close on Reserved rows, a retrospective termination record on Available rows, and an undecidable anomaly) — the engine reads only the stated window bound, never a status

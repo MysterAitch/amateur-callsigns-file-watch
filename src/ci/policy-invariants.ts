@@ -591,7 +591,7 @@ export function renderPolicyInvariantsReport(report: PolicyInvariantsReport): st
     lines.push(
       '#### Cross-reference: reserved beyond five years',
       '',
-      'The OARC community wiki observes (followed up on issue #568) that callsigns',
+      'The [OARC community wiki](https://wiki.oarc.uk/uk-callsigns) observes (followed up on issue #568) that callsigns',
       'Reserved for more than five years are, in practice, available again — a',
       'specific instance of a reservation outliving the stated two-year window.',
       'This invariant generalises it: the beyond-five-years observations below are',

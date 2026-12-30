@@ -44,6 +44,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { OARC_WIKI } from './explainer-links.ts';
 import {
   contributionOf,
   EARLIEST_SURVIVING_KINDS,
@@ -511,7 +512,7 @@ export function renderTimelinePage(timeline: Timeline, projection: EventTimeProj
     + 'whose earliest <em>surviving</em> licence-version start is dated by the instant. Rolling retention and '
     + 'reissues drop or replace older rows (issue #800), so earlier starts may have existed and left no trace.</li>',
     `<li><b>${escapeHtml(caveatLabelOf('pre-1977'))}</b> — original start dates before 1977 are attested-unreliable `
-    + '(OARC, citing an administrative glitch by the then regulator).</li>',
+    + `(the ${externalLink(OARC_WIKI.href, OARC_WIKI.named)}, citing an administrative glitch by the then regulator).</li>`,
     `<li><b>${escapeHtml(caveatLabelOf('cancellation-sparsity'))}</b> — cancellation dates are attested by very few `
     + 'held vintages, so a cancellation histogram is an especially weakly-bounded floor.</li>',
     `<li><b>${escapeHtml(caveatLabelOf('reserved-cohort-ambiguity'))}</b> — a reservation end date “still to come” goes by `

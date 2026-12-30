@@ -25,7 +25,7 @@
 // (resolved nowhere, #467), and bookkeeping-only records keep the event/
 // bookkeeping distinction rather than reading as no evidence at all.
 
-import { OFCOM_LETTERS, V1_COPY } from './copy.js';
+import { CAVEAT_SOURCES, OFCOM_LETTERS, V1_COPY } from './copy.js';
 import { dayInWords, formatSeriesIntroMonth } from './day-in-words.js';
 import { el } from './el.js';
 import { carryCallsign, fileRefFinder, fileRefNode, fileRefOf } from './file-ref.js';
@@ -2665,7 +2665,8 @@ function mountEventTimeline(host, model) {
   // A start date before 1977 is shown as held. A 1960s date in a plain table
   // reads as settled without this.
   if (starts.some((day) => /^\d{4}(-|$)/.test(day) && day.slice(0, 4) < '1977')) {
-    caveats.appendChild(el('p', { class: 'dates-pre1977' }, c.pre1977));
+    const source = CAVEAT_SOURCES['pre-1977'];
+    caveats.appendChild(el('p', { class: 'dates-pre1977' }, ...(source === undefined ? [c.pre1977] : withLink(c.pre1977, source.named, source.href))));
   }
   const { series, seriesIntro } = model;
   if (series !== null && seriesIntro !== null && startsBeforeSeries(model)) {

@@ -93,7 +93,8 @@ all — and that produces a genuine ULS entry, but against a US mailing
 address, with no nationality field recorded anywhere in ULS; it surfaces as
 an ordinary US licensee, invisible as UK-origin in the data itself.
 
-Ofcom's *Amateur Radio Guidance* (updated 14 October 2025), §2.1.4, states
+Ofcom's [*Amateur Radio Guidance*](https://www.ofcom.org.uk/siteassets/resources/documents/manage-your-licence/amateur/amateur_radio_licence_guidance_for_licensees.pdf)
+(updated 14 October 2025), §2.1.4, states
 plainly that CEPT T/R 61-01 short stays (under three months) are
 licence-exempt and leave no Ofcom record, exactly like the US case above, and
 that the UK's reciprocal-visitor licence is itself scheduled for phase-out.

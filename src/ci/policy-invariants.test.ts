@@ -323,6 +323,7 @@ describe('policy-invariants report rendering', { tags: ['unit'] }, () => {
     const md = renderPolicyInvariantsReport(syntheticReport());
     expect(md).toContain('#568');
     expect(md).toContain('reserved beyond five years');
+    expect(md).toContain('[OARC community wiki](https://wiki.oarc.uk/uk-callsigns)');
     // The permanent-reservation instance surfaces, marked beyond 5y.
     expect(md).toContain('`GB2RS`');
     expect(md).toContain('(beyond 5y)');

@@ -76,7 +76,11 @@ import {
   type EpisodeParams,
 } from './event-time-coherency.ts';
 import { time, perfReport } from '../shared/perf.ts';
-import { explained } from './explainer-links.ts';
+import { OARC_WIKI, explained } from './explainer-links.ts';
+
+function caveatSourceNote(caveat: StateCaveat): string {
+  return caveat === 'pre-1977' ? ` (source: [${OARC_WIKI.named}](${OARC_WIKI.href}))` : '';
+}
 
 // --- Authored state contributions ------------------------------------------
 //
@@ -1009,7 +1013,7 @@ export function renderStateAtTReport(report: StateAtTReport): string {
     '',
     'Findings carry caveats by id (each used only with this meaning):',
     '',
-    ...[...CAVEAT_GLOSSES.entries()].map(([caveat, gloss]) => `- **${caveat}** — ${gloss}`),
+    ...[...CAVEAT_GLOSSES.entries()].map(([caveat, gloss]) => `- **${caveat}** — ${gloss}${caveatSourceNote(caveat)}`),
     '',
     '## How each event kind contributes',
     '',

@@ -367,6 +367,12 @@ describe('timeline page render (issue #726)', { tags: ['unit'] }, () => {
     expect(html).toMatch(/earliest <em>surviving<\/em>/);
   });
 
+  it('TimelinePage_WhereItNamesAnOutsideSource_LinksToThatSource', () => {
+    const projection = fixtureProjection();
+    const html = renderTimelinePage(computeTimeline(projection), projection);
+    expect(html).toMatch(/<a href="https:\/\/wiki\.oarc\.uk\/uk-callsigns"[^>]*>OARC community wiki /);
+  });
+
   it('TimelinePage_TwoTimeAxes_AreNamedNeverMerged', () => {
     const projection = fixtureProjection();
     const html = renderTimelinePage(computeTimeline(projection), projection);
