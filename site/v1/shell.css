@@ -225,9 +225,10 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 /* Its last table is headed by the levels, whose names are the widest thing in
    their columns on a phone. Some of its rows are folded away, one table deeper. */
 @media(max-width:560px){.over-time .files-table thead th{font-size:12px}}
-@media(max-width:280px){
+@media(max-width:350px){
   .files-list.over-time.series-list:not([id],.form-list) .files-table tr{display:grid;grid-template-columns:minmax(0,1.27fr) minmax(0,1.39fr) minmax(0,1fr)}
-  .files-list.over-time .files-table tr>:first-child{grid-column:1/-1;border-bottom:0;padding-bottom:0}
+  .files-list.over-time .files-table tr>:first-child{grid-column:1/-1;border-bottom:0;padding-bottom:0}}
+@media(max-width:280px){
   .files-list.over-time .files-table tr>:not(:first-child){padding-right:0;font-size:13px}
   .files-list.over-time .files-table thead tr>:not(:first-child){font-size:10px}}
 :is(.series-list,.form-list) .files-table td:first-child{white-space:normal}
