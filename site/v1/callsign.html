@@ -9,6 +9,12 @@
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="shell.css">
 <noscript><style>#lookup-prompt { display: none }</style></noscript>
+<!-- callsign-page.js loads these five on demand, and every lookup needs them. -->
+<link rel="modulepreload" href="callsign.js">
+<link rel="modulepreload" href="callsign-events.js">
+<link rel="modulepreload" href="browser-query.js">
+<link rel="modulepreload" href="ledger-query.js">
+<link rel="modulepreload" href="prefix-country.js">
 <script type="module" src="callsign-page.js"></script>
 </head>
 <!-- One static template, resolved client-side from ?c=<value>. The header, nav

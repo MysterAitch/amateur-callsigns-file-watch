@@ -27,7 +27,42 @@ describe('every script of a page comes from one build (issue #1236)', { tags: ['
     smallSite();
     const { build } = stampOneBuild(root);
     expect(build).toMatch(/^[0-9a-f]{10}$/);
-    expect(read('index.html')).toBe(`<!doctype html><link rel="stylesheet" href="shell.css?build=${build}"><script type="module" src="home.js?build=${build}"></script><p>src="home.js"</p>`);
+    expect(read('index.html')).toBe(`<!doctype html><link rel="stylesheet" href="shell.css?build=${build}">${preloads(build, 'copy.js', 'el.js')}<script type="module" src="home.js?build=${build}"></script><p>src="home.js"</p>`);
+  });
+
+  // Left to find them for itself, a browser asks for a script only once it has
+  // read the one that imports it, and waits its turn for each.
+  const preloads = (build: string, ...files: string[]): string => files.map(file => `<link rel="modulepreload" href="${file}?build=${build}">\n`).join('');
+
+  it('Page_WhenItsScriptImportsOthersInTurn_NamesThemAllOnceSoTheyAreAskedForTogether', () => {
+    smallSite();
+    // Three deep, with one reached twice and a loop back to the start.
+    write('copy.js', "import './el.js';\nimport './words.js';\nexport const COPY = 1;\n");
+    write('words.js', "import './home.js';\nexport { el } from './el.js';\n");
+    const { build } = stampOneBuild(root);
+    expect(read('index.html')).toContain(`${preloads(build, 'copy.js', 'el.js', 'words.js')}<script type="module"`);
+    expect(read('index.html').match(/modulepreload/g)).toHaveLength(3);
+  });
+
+  it('Page_WhenAScriptIsLoadedOnlyOnDemand_DoesNotAskForItUnlessThePageItselfNamesIt', () => {
+    smallSite();
+    write('late.js', "import './deep.js';\n");
+    write('deep.js', 'export const deep = 1;\n');
+    expect(stampOneBuild(root).build).toBeTruthy();
+    expect(read('index.html')).not.toMatch(/late\.js|deep\.js/);
+
+    smallSite();
+    write('late.js', "import './deep.js';\n");
+    write('index.html', read('index.html').replace('<script', '<link rel="modulepreload" href="late.js"><script'));
+    const { build } = stampOneBuild(root);
+    expect(read('index.html')).toContain(`<link rel="modulepreload" href="late.js?build=${build}">${preloads(build, 'deep.js', 'copy.js', 'el.js')}<script`);
+  });
+
+  it('Page_WithNoScriptOfItsOwn_IsGivenNoneToAskFor', () => {
+    smallSite();
+    write('plain.html', '<!doctype html><link rel="stylesheet" href="shell.css"><p>Words.</p>');
+    const { build } = stampOneBuild(root);
+    expect(read('plain.html')).toBe(`<!doctype html><link rel="stylesheet" href="shell.css?build=${build}"><p>Words.</p>`);
   });
 
   it('Script_WhenStamped_ImportsEveryOtherScriptFromTheSameBuild_AndNothingElseInItChanges', () => {
@@ -107,6 +142,17 @@ describe('every script of a page comes from one build (issue #1236)', { tags: ['
       const left = [...code.matchAll(/(?:from|import)\s*\(?\s*['"`]([^'"`]*\.js)['"`]/g)].map(m => m[1]);
       expect(left, script).toEqual([]);
     }
-    expect(read('callsign-page.js').match(new RegExp(`import\\(\`[^\`]+\\?build=${build}\`\\)`, 'g'))).toHaveLength(5);
+    const onDemand = [...read('callsign-page.js').matchAll(new RegExp(`import\\(\`\\./\\$\\{SHARED_MODULE_BASE\\}([^\`]+\\?build=${build})\`\\)`, 'g'))].map(m => m[1]);
+    expect(onDemand).toHaveLength(5);
+    // A lookup always needs those five, so its page asks for them at the start,
+    // and for each script once.
+    const asked = [...read('callsign.html').matchAll(/<link rel="modulepreload" href="([^"]+)"/g)].map(m => m[1]);
+    expect(asked).toEqual(expect.arrayContaining(onDemand));
+    expect(new Set(asked).size).toBe(asked.length);
+    // Everything a listed script imports outright is listed too: nothing is left to find.
+    for (const file of asked) {
+      const imports = [...read(file.replace(/\?.*/, '')).matchAll(/^(?:import|export)\b[^;]*?from '\.\/([^']+)'/gm)].map(m => m[1]);
+      expect([...asked, `callsign-page.js?build=${build}`], file).toEqual(expect.arrayContaining(imports));
+    }
   });
 });
