@@ -15,7 +15,7 @@ import { parseJsonObject } from '../shared/json-shape.ts';
 import { readSourceText } from '../shared/source-text.ts';
 import { errorMessage, type ArchiveMeta } from '../shared/utils.ts';
 import { observeEntryHeader } from '../sources/ofcom-amateur/detect-variant.ts';
-import { mappingForVariant, parseOpenDataDate, rawColumnForCanonical } from '../sources/ofcom-amateur/normalise.ts';
+import { mappingForVariant, parseOpenDataDate, rawColumnForCanonical, type CanonicalColumn } from '../sources/ofcom-amateur/normalise.ts';
 import { newestWholeRegister } from './build-home-holdings.ts';
 import { readDatasets } from './build-v1-files.ts';
 
@@ -36,19 +36,37 @@ export interface PublishedList<Row = PublishedRow> {
   rows: Row[];
 }
 
-/** Every row of one of Ofcom's published lists, with its callsign as the file has it. */
-export function readOpenDataRows(entry: string, archive = 'archive'): PublishedRow[] {
+/** One of Ofcom's published lists as it is in the file, and how to find a column in it by the name we use. */
+function openList(entry: string, archive: string): { variant: string; column: (canonical: CanonicalColumn) => string | undefined; records: Record<string, string>[] } {
   const dir = path.join(archive, entry);
   const metaPath = path.join(dir, 'meta.json');
   const meta = parseJsonObject(fs.readFileSync(metaPath, 'utf8'), metaPath) as ArchiveMeta;
   const { variant } = observeEntryHeader(dir, { files: meta.files });
   const mapping = variant === undefined ? undefined : mappingForVariant(variant);
   if (variant === undefined || mapping === undefined) throw new Error(`published-list: ${entry} has columns that we do not know`);
-  const callsign = rawColumnForCanonical(mapping, 'callsign');
-  const status = rawColumnForCanonical(mapping, 'status');
-  const start = rawColumnForCanonical(mapping, 'licence_version_original_start_date');
+  return {
+    variant,
+    column: (canonical) => rawColumnForCanonical(mapping, canonical),
+    records: parse(readSourceText(path.join(dir, parseSourceFileName(meta))), { columns: true, skip_empty_lines: true, bom: true }) as Record<string, string>[],
+  };
+}
+
+/** The callsign and status of every row, for a list that may be too old to give a start date. */
+export function readOpenDataStatuses(entry: string, archive = 'archive'): Pick<PublishedRow, 'callsign' | 'status'>[] {
+  const { column, records } = openList(entry, archive);
+  const callsign = column('callsign');
+  const status = column('status');
+  if (callsign === undefined || status === undefined) throw new Error(`published-list: ${entry} has no callsign or status column that we can name`);
+  return records.map((r) => ({ callsign: r[callsign], status: r[status].trim() }));
+}
+
+/** Every row of one of Ofcom's published lists, with its callsign as the file has it. */
+export function readOpenDataRows(entry: string, archive = 'archive'): PublishedRow[] {
+  const { variant, column, records } = openList(entry, archive);
+  const callsign = column('callsign');
+  const status = column('status');
+  const start = column('licence_version_original_start_date');
   if (callsign === undefined || status === undefined || start === undefined) throw new Error(`published-list: ${entry} has no callsign, status, or start date column that we can name`);
-  const records = parse(readSourceText(path.join(dir, parseSourceFileName(meta))), { columns: true, skip_empty_lines: true, bom: true }) as Record<string, string>[];
   return records.map((r) => {
     try {
       const day = r[start].trim() === '' ? '' : parseOpenDataDate(r[start], variant).iso.slice(0, 10);

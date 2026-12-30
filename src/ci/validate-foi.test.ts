@@ -221,6 +221,15 @@ describe('validateFoiEntry - dataVintage and datasetRecovery', { tags: ['unit'] 
     expect(validateFoiEntry(foiDir, 'wdtk-123456--test-entry')).toEqual([]);
   });
 
+  it('FoiEntry_ListOfPartOfTheRegister_MaySayThatItHasEveryAllocatedCallsignAndNothingElseThere', () => {
+    const problemsWith = (coverage: Record<string, unknown>): string[] => {
+      writeFoiEntry(undefined, meta => { Object.assign(meta, { intendedCoverage: { complete: false, scopeNotes: 'Allocated callsigns only', ...coverage } }); });
+      return validateFoiEntry(foiDir, 'wdtk-123456--test-entry').map(p => p.problem);
+    };
+    expect(problemsWith({ everyAllocated: true })).toEqual([]);
+    for (const everyAllocated of [false, 'yes', 1]) expect(problemsWith({ everyAllocated }), String(everyAllocated)).toEqual([expect.stringContaining('intendedCoverage.everyAllocated')]);
+  });
+
   it('FoiEntry_ListOfPartOfTheRegister_FailsWhenItDoesNotSayWhichPart', () => {
     // The pages end a sentence of their own with it, so a full stop would be doubled.
     for (const scopeNotes of [undefined, '', '  ', 7, 'Allocated callsigns only.', ' Allocated callsigns only']) {

@@ -48,12 +48,15 @@ export function qualityObservationProblems(value: unknown, metaPath: string): Va
       problems.push({ path: metaPath, problem: `${at}.leavesOut must be an object, got ${describeShape(observation.leavesOut)}` });
       continue;
     }
-    const leavesOut: { what?: unknown; letter?: unknown } = observation.leavesOut;
+    const leavesOut: { what?: unknown; letter?: unknown; everyAllocated?: unknown } = observation.leavesOut;
     if (!isPhrase(leavesOut.what)) {
       problems.push({ path: metaPath, problem: `${at}.leavesOut.what must be a phrase that completes "leaves out ...", with no full stop` });
     }
     if (leavesOut.letter !== undefined && (typeof leavesOut.letter !== 'string' || !/^[A-Z]$/.test(leavesOut.letter))) {
       problems.push({ path: metaPath, problem: `${at}.leavesOut.letter must be one capital letter when present` });
+    }
+    if (leavesOut.everyAllocated !== undefined && leavesOut.everyAllocated !== true) {
+      problems.push({ path: metaPath, problem: `${at}.leavesOut.everyAllocated must be true, or left out` });
     }
     if (observation.coverageAffecting !== true) {
       problems.push({ path: metaPath, problem: `${at}.leavesOut needs coverageAffecting to be true, or no page shows it` });

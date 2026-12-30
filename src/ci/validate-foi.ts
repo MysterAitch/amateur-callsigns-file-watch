@@ -179,7 +179,10 @@ export function validateFoiEntry(foiDir: string, key: string): ValidationProblem
   // because its page repeats those words.
   const coverage: unknown = meta.intendedCoverage;
   if (coverage !== undefined) {
-    const { complete, scopeNotes } = (coverage ?? {}) as { complete?: unknown; scopeNotes?: unknown };
+    const { complete, scopeNotes, everyAllocated } = (coverage ?? {}) as { complete?: unknown; scopeNotes?: unknown; everyAllocated?: unknown };
+    if (everyAllocated !== undefined && everyAllocated !== true) {
+      problems.push({ path: metaPath, problem: 'intendedCoverage.everyAllocated must be true, or left out' });
+    }
     if (typeof complete !== 'boolean') {
       problems.push({ path: metaPath, problem: 'intendedCoverage.complete must be a boolean when intendedCoverage is declared' });
     } else if (!complete && !isPhrase(scopeNotes)) {

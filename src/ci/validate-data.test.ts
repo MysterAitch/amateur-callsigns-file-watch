@@ -114,6 +114,9 @@ describe('validateArchiveEntry', { tags: ['unit'] }, () => {
     // It is set inside a sentence that brings its own full stop.
     for (const what of ['', 'callsigns with a Z.', ' callsigns', 7]) expect(problemsWith({ what }), String(what)).toContain('leavesOut.what');
     for (const letter of ['z', 'ZZ', '', 7]) expect(problemsWith({ what: 'some', letter }), String(letter)).toContain('leavesOut.letter');
+    // Said only where it is so: a list that lacks some just does not say it.
+    expect(problemsWith({ what: 'some', everyAllocated: true })).toBe('');
+    for (const everyAllocated of [false, 'yes', 1]) expect(problemsWith({ what: 'some', everyAllocated }), String(everyAllocated)).toContain('leavesOut.everyAllocated');
     expect(problemsWith('callsigns with a Z')).toContain('leavesOut must be an object');
     // It would never be shown.
     expect(problemsWith({ what: 'some' }, false)).toContain('leavesOut needs coverageAffecting');

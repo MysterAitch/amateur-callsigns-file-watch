@@ -264,6 +264,9 @@ filtered out.
 The statement is written for whoever keeps the archive. `leavesOut` says the same
 to a reader: `what` completes "leaves out ...", and `letter`, where every callsign
 left out has one letter in it, lets a callsign's own page say why it is missing.
+`everyAllocated: true`, here or in `intendedCoverage`, says that no Allocated
+callsign is known to be missing. Without it, a list with a gap is left out of the
+counts of what was allocated in each list, on the page of callsign series.
 
 ## Evolving the schema
 
