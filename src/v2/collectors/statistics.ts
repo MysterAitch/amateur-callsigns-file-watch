@@ -169,6 +169,5 @@ export function collectStatisticsSources(foiDir: string = defaultFoiDir()): Reso
 
 export const statisticsCollector: LedgerCollector = {
   family: 'statistics-aggregate',
-  subjectKind: 'aggregate',
   collect: roots => collectStatisticsSources(roots.foiDir),
 };

@@ -70,7 +70,7 @@ const INSERT_BATCH_ROWS = 500;
 // trailing-NBSP twin so the variants-of-entity lookup has real raw variance to
 // resolve; PLUS one entry per non-callsign subjectKind in the corpus (a
 // forbidden-suffix list, a statistics aggregate, an available-pool disclosure,
-// the pre-war annex's raw-only token sheets), so the fat-vs-compact parity
+// the pre-war annex's database-field sheet), so the fat-vs-compact parity
 // oracle structurally covers the raw-only families whose observations must NOT
 // gain normalisation edges (issue #824 - the compact VIEW once fabricated them,
 // and a callsign-only fixture never saw it).
@@ -85,9 +85,10 @@ export const SUBSET_ENTRIES: readonly string[] = [
   'wdtk-184767--annual-licence-counts',
   // subjectKind 'pool-slot': a 2014 available-suffix-lists disclosure
   'wdtk-197896--available-callsigns-list',
-  // subjectKind 'token': the pre-war annex (issue #813 Stage B), whose sheet 2
+  // subjectKind 'token': sheet 2 of the pre-war annex (issue #813 Stage B), which
   // additionally carries an EMPTY-STRING first header - the round-trip hazard
-  // the parity fixture must keep exercising.
+  // the parity fixture must keep exercising. Its sheet 1 is 'callsign', so this
+  // one entry holds a source with edges beside a source without.
   'wdtk-238892--out-of-sequence-callsigns',
 ];
 

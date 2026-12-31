@@ -18,8 +18,8 @@ import { foiVerbatimCsvCollector } from './foi-verbatim-csv.ts';
 // register, then the attribute addenda, then the bespoke non-callsign families
 // (forbidden-suffix lists, statistics aggregates, then available-pool
 // disclosures), then the issuance-events family (callsign-subject dated
-// licensing events), then the verbatim-CSV family (the pre-war annex's raw-only
-// token sheets, issue #813 Stage B) - the order buildLedger folds and emits in,
+// licensing events), then the verbatim-CSV family (the pre-war annex's two
+// sheets, issue #813 Stage B) - the order buildLedger folds and emits in,
 // so the corpus order and the JSONL bytes are preserved.
 export const COLLECTORS: readonly LedgerCollector[] = [
   foiRegisterCollector,

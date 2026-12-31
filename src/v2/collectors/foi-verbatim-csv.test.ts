@@ -4,21 +4,18 @@ import * as os from 'os';
 import * as path from 'path';
 import { DatabaseSync } from 'node:sqlite';
 import {
-  emitClaims,
   emitFileManifestClaims,
   LISTED_PREDICATE,
   NORMALISES_TO_PREDICATE,
-  LICENCE_CATEGORY_PREDICATE,
   SUBJECT_PREDICATE,
   columnPredicate,
 } from '../claim.ts';
-import { buildLedger } from '../build-ledger.ts';
+import { buildLedger, emitSourceLedgerClaims } from '../build-ledger.ts';
 import { buildCompactLedgerSqlite } from '../build-ledger-db-compact.ts';
-import { collectFoiVerbatimCsvSources, verbatimCsvSourcesFor, loadFoiVerbatimCsvSource } from './foi-verbatim-csv.ts';
+import { collectFoiVerbatimCsvSources, verbatimCsvSourcesFor, loadFoiVerbatimCsvSource, subjectKindFor } from './foi-verbatim-csv.ts';
 import { attributeAddendumEntries } from './attribute-addendum.ts';
 import { registerSourcesFor, qualifyingRegisterEntries, ATTRIBUTE_ADDENDUM_CLASS } from './foi-register.ts';
 import { listFoiEntryKeys, readFoiEntryMeta, defaultFoiDir, type FoiEntryMeta } from '../../shared/foi-archive.ts';
-import { assertNonEmpty } from '../../testing/non-vacuity.ts';
 import type { FoiSourceConversion } from '../../shared/foi-normalise.ts';
 import { loadReferenceData } from '../../sources/ofcom-amateur/components.ts';
 
@@ -28,12 +25,10 @@ import { loadReferenceData } from '../../sources/ofcom-amateur/components.ts';
 // structure-preserving loader, scoped since Stage A to exactly the 2015 pre-war
 // annex (wdtk-238892) - is now REGISTERED in the collector registry, so the two
 // annex sheets ride the canonical persisted ledger through the one emit path.
-// Its subject kind is the explicitly raw-only 'token': a pre-war G-callsign is
-// not a pool slot, and the family makes NO analytical claim about its subjects
-// (deliberately no callsign tiers - promoting sheet 1 is the Stage D rider, a
-// separate decision, not a Stage B side effect). The fragile complement that
-// keeps the attribute-addendum family off these sheets (the preamble skip in
-// registerSourcesFor) is asserted here BY SOURCEFILE, not by prose.
+// Which of the two sheets is read as callsigns is subjectKindFor's rule. The
+// fragile complement that keeps the attribute-addendum family off these sheets
+// (the preamble skip in registerSourcesFor) is asserted here BY SOURCEFILE, not
+// by prose.
 
 const REF = loadReferenceData();
 const FOI_DIR = defaultFoiDir();
@@ -56,17 +51,17 @@ function committedRecordCount(rawExtractFile: string): number {
 }
 
 describe('foi-verbatim-csv family registration (issue #813 Stage B)', { tags: ['data-validity'] }, () => {
-  it('VerbatimCsvFamily_WhenCollected_ResolvesExactlyThePrewarAnnexSheetsAsRawOnlyTokens', () => {
+  it('VerbatimCsvFamily_WhenCollected_ResolvesExactlyThePrewarAnnexSheetsEachWithItsOwnKind', () => {
     const sources = collectFoiVerbatimCsvSources();
     expect(sources).toHaveLength(2);
     for (const source of sources) {
       expect(source.family).toBe('foi-verbatim-csv');
-      // The Stage B subject-kind correction: 'token' (explicitly raw-only), not
-      // the pool-slot label the module carried while unregistered - a pre-war
-      // G-callsign is not a pool slot.
-      expect(source.subjectKind).toBe('token');
       expect(source.entry).toBe(ANNEX_ENTRY);
     }
+    expect(Object.fromEntries(sources.map(source => [source.sourceFile, source.subjectKind]))).toEqual({
+      [SHEET_1]: 'callsign',
+      [SHEET_2]: 'token',
+    });
 
     const loaded = sources.map(source => source.load());
     expect(loaded.map(s => s.sourceFile).sort()).toEqual([SHEET_1, SHEET_2]);
@@ -135,20 +130,40 @@ describe('foi-verbatim-csv family registration (issue #813 Stage B)', { tags: ['
     }
   });
 
-  it('AnnexTokenSubjects_WhenEmitted_AcquireNoNormalisationEdgeOrDerivedTier', () => {
-    // The epistemic guard behind the 'token' kind: sheet 1's subjects ARE
-    // G-series callsign tokens, yet the family deliberately asserts nothing
-    // about them beyond the published bytes - no normalises_to edge, no
-    // licence-category tier, nothing derived at all. (Promotion to callsign
-    // tiers would move the committed value-catalogue goldens; it is the Stage D
-    // rider, a decision to be taken deliberately, not a side effect here.)
-    for (const source of assertNonEmpty(collectFoiVerbatimCsvSources(), 'foi-verbatim-csv sources')) {
-      const claims = emitClaims(source.load());
-      expect(claims.length).toBeGreaterThan(0);
-      expect(claims.every(c => c.layer === 'raw')).toBe(true);
-      expect(claims.some(c => c.predicate === NORMALISES_TO_PREDICATE)).toBe(false);
-      expect(claims.some(c => c.predicate === LICENCE_CATEGORY_PREDICATE)).toBe(false);
+  // What the canonical emit path derives from one annex sheet: how many claims
+  // each rule makes. Read through emitSourceLedgerClaims with the kind the
+  // source declares - emitClaims alone never reads the kind, so a check made
+  // through it passes whatever the kind is.
+  function derivedByRule(sourceFile: string): Record<string, number> {
+    const source = collectFoiVerbatimCsvSources().find(s => s.sourceFile === sourceFile);
+    if (source === undefined) throw new Error(`${sourceFile} was not resolved`);
+    const counts: Record<string, number> = {};
+    for (const claim of emitSourceLedgerClaims(source.load(), source.subjectKind, REF)) {
+      if (claim.layer !== 'derived') continue;
+      const key = `${claim.predicate} (${claim.rule ?? 'no rule'})`;
+      counts[key] = (counts[key] ?? 0) + 1;
     }
+    return counts;
+  }
+
+  it('AnnexCallsignSheet_WhenEmitted_IsReadAsCallsignsOncePerRow', () => {
+    // Issue #843. Every row is a letter, a digit, and two letters, so each one
+    // parses. The sheet names no licence product, so no licence category may be
+    // derived from it.
+    expect(derivedByRule(SHEET_1)).toEqual({
+      'normalises_to (cleaned-callsign)': 419,
+      'normalises_to (placeholder-form)': 419,
+      'parse_status (parse-callsign)': 419,
+      'prefix_series (parse-callsign)': 419,
+      'implied_class (parse-callsign)': 419,
+      'callsign-pattern (callsign-pattern)': 419,
+    });
+  });
+
+  it('AnnexDatabaseFieldSheet_WhenEmitted_IsNeverReadAsCallsigns', () => {
+    // Sheet 2's subjects are database view names. Reading them as callsigns
+    // would raise no error: the build only checks that every subject has an edge.
+    expect(derivedByRule(SHEET_2)).toEqual({});
   });
 
   it('EmptyFirstHeader_WhenEmittedAsManifest_SurvivesAsAnEmptyColumnZeroAndSubjectObject', () => {
@@ -227,41 +242,82 @@ describe('foi-verbatim-csv subject resolved by binding, not physical position (i
   });
 });
 
+describe('which verbatim-CSV sheets are read as callsigns (issue #843)', { tags: ['unit'] }, () => {
+  function sheet(subjectColumn: string | undefined, columns: FoiSourceConversion['columns']): FoiSourceConversion {
+    return {
+      sourceFile: 'fixture.csv',
+      encoding: 'utf8',
+      preamble: [],
+      subjectColumn,
+      columns,
+      ignoredColumns: [],
+      rowOrder: 'source-order',
+      orderRationale: 'test fixture',
+    };
+  }
+
+  it('Sheet_WhenItsSubjectColumnHoldsWholeCallsigns_IsReadAsCallsigns', () => {
+    expect(subjectKindFor(sheet('Call Sign', [{ source: 'Call Sign', output: 'callsign', kind: 'verbatim' }]))).toBe('callsign');
+  });
+
+  it('Sheet_WhenItsSubjectColumnHoldsSomethingElse_IsNotReadAsCallsigns', () => {
+    expect(subjectKindFor(sheet('', [
+      { source: '', output: 'view', kind: 'verbatim' },
+      { source: 'Field Name', output: 'field_name', kind: 'verbatim' },
+    ]))).toBe('token');
+  });
+
+  it('Sheet_WhenTheCallsignsAreInAnotherColumn_IsNotReadAsCallsigns', () => {
+    expect(subjectKindFor(sheet('Serial', [
+      { source: 'Serial', output: 'serial', kind: 'verbatim' },
+      { source: 'Call Sign', output: 'callsign', kind: 'verbatim' },
+    ]))).toBe('token');
+  });
+
+  it('Sheet_WhenItsCellsHoldOnlyTheEndOfACallsign_IsNotReadAsCallsigns', () => {
+    // A 'prefixed' column holds a suffix; the converter adds the front. The
+    // stored subject is the suffix, which is not a callsign.
+    expect(subjectKindFor(sheet('Suffix', [{ source: 'Suffix', output: 'callsign', kind: 'prefixed', prefix: 'M6' }]))).toBe('token');
+  });
+
+  it('Sheet_WhenNoSubjectColumnIsNamed_IsNotReadAsCallsigns', () => {
+    expect(subjectKindFor(sheet(undefined, [{ source: 'Call Sign', output: 'callsign', kind: 'verbatim' }]))).toBe('token');
+  });
+});
+
 describe('the annex family through the registered build pipeline (issue #813 Stage B)', { tags: ['data-validity'] }, () => {
-  it('AnnexLedger_WhenBuiltAndCompacted_StaysRawOnlyEdgeFreeAndRoundTripsTheEmptyHeader', () => {
+  it('AnnexLedger_WhenBuiltAndCompacted_GivesOnlyTheCallsignSheetEdgesAndRoundTripsTheEmptyHeader', () => {
     // End to end through the REGISTERED path: buildLedger persists the annex
     // JSONL through the one canonical emit, and the compact database re-presents
-    // it - with the #824 edge gate recording emits_edges = 0 for both sheets,
-    // ZERO derived rows in the claims VIEW (no fabricated edges), the @listed
-    // count per sheet equal to the committed record counts, and sheet 2's
-    // EMPTY-STRING first header surviving the file_claim dictionary.
+    // it - with the #824 edge gate set for the callsign sheet alone, although
+    // both sheets come from one family and one entry, the @listed count per
+    // sheet equal to the committed record counts, and sheet 2's EMPTY-STRING
+    // first header surviving the file_claim dictionary.
     const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'annex-stage-b-'));
     try {
       const summary = buildLedger(workDir, FOI_DIR, REF, entry => entry === ANNEX_ENTRY);
       expect(summary.sourcesProcessed).toBe(2);
       expect(summary.sourcesByFamily['foi-verbatim-csv']).toBe(2);
-      expect(summary.totalDerivedClaims).toBe(0);
-      expect(summary.perSource.map(s => ({ sourceFile: s.sourceFile, observations: s.observations }))).toEqual([
-        { sourceFile: SHEET_1, observations: 419 },
-        { sourceFile: SHEET_2, observations: 41 },
+      expect(summary.perSource.map(s => ({ sourceFile: s.sourceFile, observations: s.observations, derivedClaims: s.derivedClaims }))).toEqual([
+        { sourceFile: SHEET_1, observations: 419, derivedClaims: 419 * 6 },
+        { sourceFile: SHEET_2, observations: 41, derivedClaims: 0 },
       ]);
 
       const dbPath = path.join(workDir, 'annex-compact.sqlite');
       buildCompactLedgerSqlite(path.join(workDir, 'ledger'), dbPath);
       const db = new DatabaseSync(dbPath, { readOnly: true });
       try {
-        // The #824 gate: the new family lands edge-less from its first build.
         const flags = db.prepare('SELECT source_file, emits_edges FROM source ORDER BY source_file').all() as { source_file: string; emits_edges: number }[];
         expect(flags).toEqual([
-          { source_file: SHEET_1, emits_edges: 0 },
+          { source_file: SHEET_1, emits_edges: 1 },
           { source_file: SHEET_2, emits_edges: 0 },
         ]);
-        // No fabricated derived rows in the compact VIEW - it must agree with
-        // the raw-only persisted ledger exactly.
-        const derived = Number((db.prepare("SELECT COUNT(*) c FROM claims WHERE layer = 'derived'").get() as { c: number | bigint }).c);
-        expect(derived).toBe(0);
+        // Every derived row in the VIEW is the callsign sheet's: the field
+        // names gain none, and each callsign keeps both of its edges.
+        const derived = db.prepare("SELECT source_file, COUNT(*) c FROM claims WHERE layer = 'derived' GROUP BY source_file").all() as { source_file: string; c: number | bigint }[];
+        expect(derived.map(row => ({ source_file: row.source_file, c: Number(row.c) }))).toEqual([{ source_file: SHEET_1, c: 419 * 6 }]);
         const edges = Number((db.prepare(`SELECT COUNT(*) c FROM claims WHERE predicate = '${NORMALISES_TO_PREDICATE}'`).get() as { c: number | bigint }).c);
-        expect(edges).toBe(0);
+        expect(edges).toBe(419 * 2);
         // @listed per sheet equals the committed record counts.
         const listed = db.prepare(`SELECT source_file, COUNT(*) c FROM claims WHERE predicate = '${LISTED_PREDICATE}' GROUP BY source_file ORDER BY source_file`).all() as { source_file: string; c: number | bigint }[];
         expect(listed.map(row => ({ source_file: row.source_file, c: Number(row.c) }))).toEqual([

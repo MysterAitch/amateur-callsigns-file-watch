@@ -283,6 +283,5 @@ export function collectIssuanceEventsSources(foiDir: string = defaultFoiDir()): 
 
 export const issuanceEventsCollector: LedgerCollector = {
   family: 'issuance-events',
-  subjectKind: 'callsign',
   collect: roots => collectIssuanceEventsSources(roots.foiDir),
 };

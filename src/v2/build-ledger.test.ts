@@ -413,15 +413,17 @@ describe('corpus scale sanity', { tags: ['data-validity'] }, () => {
       expect(summary.entriesProcessed).toBeGreaterThanOrEqual(foiEntries + openDataSources + addendumEntries);
       expect(summary.sourcesProcessed).toBeGreaterThanOrEqual(19 + OPEN_DATA_ROUND_TRIP_ENTRIES.length + ATTRIBUTE_ADDENDUM_ROUND_TRIP_ENTRIES.length);
 
-      // Which families run the full emit path (callsign normalisation), read
-      // from the registry so a newly-registered family is judged by its own
-      // declared subjectKind rather than a hard-coded list.
-      const callsignFamilies = new Set(COLLECTORS.filter(c => c.subjectKind === 'callsign').map(c => c.family));
+      // Which sources run the full emit path (callsign normalisation), read
+      // from each source's own declared subjectKind rather than a hard-coded
+      // list, so a newly-registered family is judged by what it declares.
+      const callsignSources = new Set(collectLedgerSources({ foiDir: FOI_DIR, archiveDir: defaultArchiveDir() })
+        .filter(s => s.subjectKind === 'callsign').map(s => s.sourceFile));
+      expect(callsignSources.size).toBeGreaterThan(0);
       const registeredFamilies = COLLECTORS.map(c => c.family);
 
       // No source is silently empty (an empty source would be a converter/
-      // filter defect); each carries a registered family tag. A callsign family
-      // always derives normalisation edges; a non-callsign family (suffix /
+      // filter defect); each carries a registered family tag. A callsign source
+      // always derives normalisation edges; a non-callsign source (suffix /
       // aggregate / pool-slot / token) derives NO callsign tier - the
       // available-pool family alone carries a derived layer, the
       // authored-binding-role vocabulary (issue #813 Stage D), which its own
@@ -429,7 +431,7 @@ describe('corpus scale sanity', { tags: ['data-validity'] }, () => {
       for (const s of summary.perSource) {
         expect(s.observations).toBeGreaterThan(0);
         expect(s.rawClaims).toBeGreaterThan(0);
-        if (callsignFamilies.has(s.family) || s.family === 'available-pool') {
+        if (callsignSources.has(s.sourceFile) || s.family === 'available-pool') {
           expect(s.derivedClaims).toBeGreaterThan(0);
         } else {
           expect(s.derivedClaims).toBe(0);
@@ -484,15 +486,15 @@ describe('corpus scale sanity', { tags: ['data-validity'] }, () => {
 
     // Stage B registration (issue #813): the foi-verbatim-csv family is a real
     // registered emitter now - the pre-war annex entry's two sheets, 419 + 41
-    // observations, raw-only (zero derived claims - deliberately NO callsign
-    // tiers; promotion is the Stage D rider, not a Stage B side effect).
+    // observations. The callsign sheet carries six derived claims a row (issue
+    // #843); the sheet of database field names carries none.
     expect(summary.entriesByFamily['foi-verbatim-csv']).toBe(1);
     expect(summary.sourcesByFamily['foi-verbatim-csv']).toBe(2);
     const annex = summary.perSource
       .filter(s => s.family === 'foi-verbatim-csv')
       .map(s => ({ sourceFile: s.sourceFile, observations: s.observations, derivedClaims: s.derivedClaims }));
     expect(annex).toEqual([
-      { sourceFile: 'foi/wdtk-238892--out-of-sequence-callsigns/raw-extract-sheet-1-callsigns.csv', observations: 419, derivedClaims: 0 },
+      { sourceFile: 'foi/wdtk-238892--out-of-sequence-callsigns/raw-extract-sheet-1-callsigns.csv', observations: 419, derivedClaims: 419 * 6 },
       { sourceFile: 'foi/wdtk-238892--out-of-sequence-callsigns/raw-extract-sheet-2-database-fields.csv', observations: 41, derivedClaims: 0 },
     ]);
   });

@@ -101,11 +101,18 @@ describe('claim-ledger SQLite artefact', { tags: ['data-validity'] }, () => {
         Number((db.prepare("SELECT COUNT(*) AS c FROM claims WHERE predicate = 'normalises_to' AND source_file LIKE ?").get(pattern) as { c: number | bigint }).c);
       const rawFor = (pattern: string): number =>
         Number((db.prepare("SELECT COUNT(*) AS c FROM claims WHERE layer = 'raw' AND source_file LIKE ?").get(pattern) as { c: number | bigint }).c);
-      for (const entry of ['ofcom-2024-12--forbidden-suffixes', 'wdtk-184767--annual-licence-counts', 'wdtk-197896--available-callsigns-list', 'wdtk-238892--out-of-sequence-callsigns']) {
-        const pattern = `foi/${entry}/%`;
+      for (const source of [
+        'ofcom-2024-12--forbidden-suffixes/%',
+        'wdtk-184767--annual-licence-counts/%',
+        'wdtk-197896--available-callsigns-list/%',
+        'wdtk-238892--out-of-sequence-callsigns/raw-extract-sheet-2-%',
+      ]) {
+        const pattern = `foi/${source}`;
         expect(rawFor(pattern)).toBeGreaterThan(0);
         expect(edgesFor(pattern)).toBe(0);
       }
+      // The same entry's other sheet lists callsigns (issue #843): two edges a row.
+      expect(edgesFor('foi/wdtk-238892--out-of-sequence-callsigns/raw-extract-sheet-1-%')).toBe(419 * 2);
       expect(edgesFor('foi/ofcom-2016-09-20--callsign-database--all-callsigns/%')).toBeGreaterThan(0);
     } finally {
       db.close();
