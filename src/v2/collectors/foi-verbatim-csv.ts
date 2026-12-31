@@ -27,12 +27,9 @@
  * the annex sheets ride the canonical persisted ledger through the ONE emit path
  * (emitSourceLedgerClaims) and the reconstruction oracle rebuilds them from the
  * ledger a build actually writes - not from a parallel oracle-only projection.
- * The subject kind is 'token' (explicitly raw-only): a pre-war G-callsign is not
- * a pool slot, and the family deliberately makes NO analytical claim about its
- * subjects - no normalisation edges, no tiers (promoting sheet 1 to callsign
- * tiers is a separate deliberate decision, the #813 Stage D rider). The
- * sole-emitter invariant (exactly one family emits per sourceFile) is asserted
- * corpus-wide in build-ledger.test.ts.
+ * The subject kind is each sheet's own, not the family's: see subjectKindFor.
+ * The sole-emitter invariant (exactly one family emits per sourceFile) is
+ * asserted corpus-wide in build-ledger.test.ts.
  */
 
 import * as path from 'path';
@@ -42,7 +39,7 @@ import { type SourceObservationSet } from '../claim.ts';
 import { listFoiEntryKeys, readFoiEntryMeta, defaultFoiDir, type FoiEntryMeta } from '../../shared/foi-archive.ts';
 import { FOI_ENTRY_CONVERSIONS, type FoiSourceConversion } from '../../shared/foi-normalise.ts';
 import { readSourceText } from '../../shared/source-text.ts';
-import type { LedgerCollector, ResolvedLedgerSource } from './types.ts';
+import type { LedgerCollector, ResolvedLedgerSource, SubjectKind } from './types.ts';
 import { jsonlStem, AVAILABLE_POOL_CLASS } from './util.ts';
 
 // The normalised output whose bound kind distinguishes a synthesised (prefixed)
@@ -86,6 +83,19 @@ export function verbatimCsvSourcesFor(meta: FoiEntryMeta): FoiSourceConversion[]
   const conversions = FOI_ENTRY_CONVERSIONS[variant];
   if (conversions === undefined) return [];
   return conversions.filter(isVerbatimCsvReconstructionSource);
+}
+
+// What one sheet's subjects are, read from its authored binding (issue #843). A
+// sheet is read as callsigns only where its subject column holds whole callsigns
+// as published. A 'prefixed' column holds only the end of one, and any other
+// column holds something that is not a callsign (the annex's second sheet lists
+// database view names), so those stay 'token': carried as published, with
+// nothing derived. The kind is per sheet because one release can hold both, and
+// reading a view name as a callsign raises no error further on.
+export function subjectKindFor(conversion: FoiSourceConversion): SubjectKind {
+  const holdsCallsigns = conversion.columns.some(column =>
+    column.output === CALLSIGN_OUTPUT && column.kind === 'verbatim' && column.source !== null && column.source === conversion.subjectColumn);
+  return holdsCallsigns ? 'callsign' : 'token';
 }
 
 // Resolve the row SUBJECT column by the authored binding rather than by physical
@@ -200,12 +210,7 @@ export function collectFoiVerbatimCsvSources(foiDir: string = defaultFoiDir()): 
     for (const conversion of verbatimCsvSourcesFor(meta)) {
       resolved.push({
         family: 'foi-verbatim-csv',
-        // Explicitly raw-only (issue #813 Stage B): the registered emit path
-        // routes 'token' through emitClaims alone, so the subject cell travels
-        // purely as the published token - never mis-normalised as a callsign,
-        // never mislabelled a pool slot (a pre-war G-callsign is neither), and
-        // acquiring no derived tier of any kind.
-        subjectKind: 'token',
+        subjectKind: subjectKindFor(conversion),
         entry,
         sourceFile: `foi/${entry}/${conversion.sourceFile}`,
         jsonlStem: jsonlStem('recon-csv', entry, conversion.sourceFile),
@@ -221,6 +226,5 @@ export function collectFoiVerbatimCsvSources(foiDir: string = defaultFoiDir()): 
 // parallel oracle-only projection - is canonical for them.
 export const foiVerbatimCsvCollector: LedgerCollector = {
   family: 'foi-verbatim-csv',
-  subjectKind: 'token',
   collect: roots => collectFoiVerbatimCsvSources(roots.foiDir),
 };

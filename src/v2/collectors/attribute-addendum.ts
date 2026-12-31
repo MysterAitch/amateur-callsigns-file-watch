@@ -62,6 +62,5 @@ export function collectAttributeAddendumSources(foiDir: string = defaultFoiDir()
 
 export const attributeAddendumCollector: LedgerCollector = {
   family: 'attribute-addendum',
-  subjectKind: 'callsign',
   collect: roots => collectAttributeAddendumSources(roots.foiDir),
 };

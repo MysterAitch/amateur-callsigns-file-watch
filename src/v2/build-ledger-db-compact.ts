@@ -475,8 +475,8 @@ function loadCompactLedgerInto(db: DatabaseSync, ledgerDir: string): CompactLedg
     }, claims.length);
 
     // The per-source edge flag (issue #824). Edge emission is a per-SOURCE fact
-    // in the data model (a collector declares its subjectKind once, and
-    // emitSourceLedgerClaims branches per source), so one flag per source is
+    // in the data model (each resolved source declares its subjectKind, and
+    // emitSourceLedgerClaims branches on it), so one flag per source is
     // exact - but it is still VERIFIED against the ledger's actual contents:
     // a callsign-subject emit gives EVERY subject-bearing observation its
     // cleaned edge (identity included), so a partial count is a ledger this

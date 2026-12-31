@@ -191,6 +191,5 @@ export function collectAvailablePoolSources(foiDir: string = defaultFoiDir()): R
 
 export const availablePoolCollector: LedgerCollector = {
   family: 'available-pool',
-  subjectKind: 'pool-slot',
   collect: roots => collectAvailablePoolSources(roots.foiDir),
 };

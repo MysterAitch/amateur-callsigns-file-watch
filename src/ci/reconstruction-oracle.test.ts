@@ -336,9 +336,10 @@ describe('a source reconstructs from the ledger a build actually persists', { ta
           .find(claims => claims[0]?.provenance.sourceFile === source.sourceFile);
         expect(persisted, `no persisted ledger for ${source.sourceFile}`).toBeDefined();
         if (persisted === undefined) continue;
-        // The registered emit is raw-only for a 'token' subject: the persisted
-        // stream carries NO derived claims of any kind.
-        expect(persisted.every(c => c.layer === 'raw')).toBe(true);
+        // The callsign sheet's stream also carries derived claims, and the
+        // file must rebuild from it all the same; the database-field sheet's
+        // carries none.
+        expect(persisted.some(c => c.layer === 'derived')).toBe(source.sourceFile.endsWith('raw-extract-sheet-1-callsigns.csv'));
         // The manifest rode the persisted ledger - sheet 2's first header is
         // the EMPTY STRING and must read back as exactly that, not a dropped
         // or undefined key.

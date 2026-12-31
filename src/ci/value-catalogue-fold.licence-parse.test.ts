@@ -376,7 +376,7 @@ describe.skipIf(!duckDbAvailable())('licence-category fold — real-archive reti
 // does not invent an attribute of a non-token — and (b) it counts fewer
 // records/callsigns/sources than the legacy tally, which also folds the
 // available-pool "available callsigns" lists (modelled as pool-slots, never parsed
-// AS callsigns) and the out-of-sequence list. The fold is therefore <= legacy on
+// AS callsigns). The fold is therefore <= legacy on
 // every retained value, and the only values it omits are the classified
 // synthesised buckets. Any OTHER divergence — a folded value absent from legacy, a
 // folded figure exceeding legacy, or an unexpected omission — trips CI.
@@ -400,7 +400,7 @@ const PARSE_FIELD_CLASSIFICATION: Record<string, { legacyOnly: string[]; reason:
   },
 };
 
-const PARSE_FIELD_DIRECTION_REASON = 'a T1 fold counts only converter-bound callsign observations and distinct cleaned keys, whereas the legacy tally also folds the available-pool "available callsigns" lists (pool-slots, never parsed as callsigns) and the out-of-sequence list, and unions raw-trimmed spellings — so the fold is never larger';
+const PARSE_FIELD_DIRECTION_REASON = 'a T1 fold counts only converter-bound callsign observations and distinct cleaned keys, whereas the legacy tally also folds the available-pool "available callsigns" lists (pool-slots, never parsed as callsigns), and unions raw-trimmed spellings — so the fold is never larger';
 
 // Parse one field table ("## `<field>` — N distinct") of a rendered catalogue
 // back into figures per value: the committed report by default, or the

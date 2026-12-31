@@ -29,7 +29,7 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
 // the rare placeholder-object divergence the override table exists for - the
 // M/EI8DJ observation) PLUS one entry per non-callsign subjectKind (a
 // forbidden-suffix list, a statistics aggregate, an available-pool disclosure,
-// the pre-war annex's raw-only token sheets - issue #813 Stage B), so parity
+// the pre-war annex's database-field sheet - issue #813 Stage B), so parity
 // structurally covers the raw-only families whose observations must NOT gain
 // normalisation edges (issue #824).
 
@@ -267,24 +267,23 @@ describe('parity with the fat one-row-per-claim schema', { tags: ['data-validity
 describe('the emits_edges gate re-presents exactly what the ledger emitted (issue #824)', { tags: ['data-validity'] }, () => {
   it('EmitsEdgesFlag_WhenBuiltAcrossSubjectKinds_RecordsWhichSourcesCarryEdgesInTheLedger', () => {
     // The per-source flag is read from the persisted JSONL, never re-derived
-    // from subject kinds: the two callsign register snapshots carry a cleaned
-    // edge per observation (flag 1); the forbidden-suffix, statistics,
-    // available-pool and pre-war annex sources carry none (flag 0) - the fat
-    // side's stated invariant, "a non-callsign token is never mis-normalised AS
-    // a callsign". The annex family (issue #813 Stage B) lands with
-    // emits_edges = 0 from its first registered build.
+    // from subject kinds: the two callsign register snapshots and the pre-war
+    // annex's callsign sheet carry a cleaned edge per observation (flag 1); the
+    // forbidden-suffix, statistics, and available-pool sources, and the annex's
+    // database-field sheet, carry none (flag 0) - the fat side's stated
+    // invariant, "a non-callsign token is never mis-normalised AS a callsign".
     const db = openDb(compactPath);
     try {
       const flags = db.prepare('SELECT source_file, emits_edges FROM source ORDER BY source_file').all() as { source_file: string; emits_edges: number }[];
       const edgeless = flags.filter(f => f.emits_edges === 0).map(f => f.source_file);
       const edgeful = flags.filter(f => f.emits_edges === 1).map(f => f.source_file);
-      expect(edgeful).toHaveLength(2);
-      expect(edgeful.every(f => f.includes('all-callsigns') || f.includes('allocated-reserved'))).toBe(true);
-      expect(edgeless).toHaveLength(7);
+      expect(edgeful).toHaveLength(3);
+      expect(edgeful.every(f => f.includes('all-callsigns') || f.includes('allocated-reserved') || f.endsWith('out-of-sequence-callsigns/raw-extract-sheet-1-callsigns.csv'))).toBe(true);
+      expect(edgeless).toHaveLength(6);
       expect(edgeless.some(f => f.includes('forbidden'))).toBe(true);
       expect(edgeless.some(f => f.includes('annual-licence-counts'))).toBe(true);
       expect(edgeless.filter(f => f.includes('available-callsigns-list'))).toHaveLength(3);
-      expect(edgeless.filter(f => f.includes('out-of-sequence-callsigns'))).toHaveLength(2);
+      expect(edgeless.filter(f => f.includes('out-of-sequence-callsigns')).map(f => f.split('/').at(-1))).toEqual(['raw-extract-sheet-2-database-fields.csv']);
     } finally {
       db.close();
     }
@@ -370,8 +369,8 @@ describe('the emits_edges gate re-presents exactly what the ledger emitted (issu
 
   it('CompactBuild_WhenLedgerHoldsPartialEdgeCoverage_FailsLoudRatherThanFabricateOrDrop', () => {
     // The per-source flag is exact for every ledger the emit path can produce
-    // (edge emission is a per-source fact: a collector declares its subjectKind
-    // once). A ledger with edges for only SOME observations of a source is one
+    // (edge emission is a per-source fact: each source declares one
+    // subjectKind). A ledger with edges for only SOME observations of a source is one
     // this schema cannot faithfully re-present - integrity doubt, so the build
     // must fail loud, never fabricate the missing edges or drop the present ones.
     const observationSet: SourceObservationSet = {

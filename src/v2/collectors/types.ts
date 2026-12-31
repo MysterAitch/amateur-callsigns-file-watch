@@ -20,8 +20,8 @@ export interface LedgerRoots {
 // forbidden-suffix list is 'suffix'; a statistics aggregate has no per-row
 // subject ('aggregate'); an available-pool slot is 'pool-slot'; a 'token' is the
 // explicitly raw-only kind for a source whose subject cell is carried purely as
-// the published token (the pre-war annex, issue #813 Stage B) - it makes no
-// analytical assertion at all, so it acquires no derived tier of any kind.
+// the published token (issue #813 Stage B) - it makes no analytical assertion at
+// all, so it acquires no derived tier of any kind.
 // Extend the union as bespoke families land - the point is the emit path never
 // mis-normalises a non-callsign token AS a callsign.
 export type SubjectKind = 'callsign' | 'suffix' | 'pool-slot' | 'aggregate' | 'token';
@@ -29,9 +29,9 @@ export type SubjectKind = 'callsign' | 'suffix' | 'pool-slot' | 'aggregate' | 't
 // One published source resolved to everything buildLedger needs: how to load
 // its rows, and a filesystem-safe unique stem for its JSONL. `entry` is the
 // family's natural key (an FOI entry key, or an open-data archive-date key) so
-// an EntrySelector reads the same across families. `subjectKind` is copied from
-// the collector so the emit path can branch per source without re-looking-up
-// the collector.
+// an EntrySelector reads the same across families. `subjectKind` belongs to the
+// source and not to its family, because one family can hold both callsigns and
+// other subjects (foi-verbatim-csv.ts subjectKindFor).
 export interface ResolvedLedgerSource {
   family: string;
   subjectKind: SubjectKind;
@@ -48,10 +48,9 @@ export interface ResolvedLedgerSource {
   load(): SourceObservationSet;
 }
 
-// One source family: its provenance tag, the kind of subject its rows carry,
-// and how to resolve its published sources against the shared roots.
+// One source family: its provenance tag, and how to resolve its published
+// sources against the shared roots.
 export interface LedgerCollector {
   family: string;
-  subjectKind: SubjectKind;
   collect(roots: LedgerRoots): ResolvedLedgerSource[];
 }

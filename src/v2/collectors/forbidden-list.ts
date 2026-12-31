@@ -214,6 +214,5 @@ export function collectForbiddenListSources(foiDir: string = defaultFoiDir()): R
 
 export const forbiddenListCollector: LedgerCollector = {
   family: 'forbidden-list',
-  subjectKind: 'suffix',
   collect: roots => collectForbiddenListSources(roots.foiDir),
 };

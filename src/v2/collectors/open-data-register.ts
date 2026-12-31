@@ -161,6 +161,5 @@ export function collectOpenDataRegisterSources(archiveDir: string = defaultArchi
 
 export const openDataRegisterCollector: LedgerCollector = {
   family: 'open-data-register',
-  subjectKind: 'callsign',
   collect: roots => collectOpenDataRegisterSources(roots.archiveDir),
 };

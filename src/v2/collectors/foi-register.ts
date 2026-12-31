@@ -240,6 +240,5 @@ export function collectFoiRegisterSources(foiDir: string = defaultFoiDir()): Res
 
 export const foiRegisterCollector: LedgerCollector = {
   family: 'foi-register',
-  subjectKind: 'callsign',
   collect: roots => collectFoiRegisterSources(roots.foiDir),
 };
