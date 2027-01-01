@@ -241,7 +241,7 @@ describe.skipIf(!duckDbAvailable())('status field — ledger vs legacy classifie
     // distinct-ever-declared count and than the records corpus-coverage sum.
     expect(pool?.latestSnapshotSize ?? 0).toBeLessThan(pool?.distinctCallsigns ?? 0);
     expect(pool?.latestSnapshotSize ?? 0).toBeLessThan(pool?.records ?? 0);
-    expect(pool?.sources).toBe(10);
+    expect(pool?.sources).toBe(11);
 
     const forbidden = membershipCuriosities.get('forbidden-list/Forbidden');
     expect(forbidden?.distinctCallsigns ?? 0).toBeGreaterThan(0);

@@ -103,8 +103,8 @@ describe('The table of damaged entries against the files', { tags: ['data-validi
   const cellsOf = (row: { entry: string; file: string }) =>
     parseCsvCached(path.join(foi, row.entry, row.file), { columns: true, skip_empty_lines: true });
 
-  it('Table_AsHeld_HasFortyOneJoinedAndTwoLeftAlone', () => {
-    expect(rows.filter((row) => row.callsign !== '')).toHaveLength(41);
+  it('Table_AsHeld_HasFortySixJoinedAndTwoLeftAlone', () => {
+    expect(rows.filter((row) => row.callsign !== '')).toHaveLength(46);
     expect(rows.filter((row) => row.callsign === '').map((row) => row.asRead).sort()).toEqual(['#REF!', '2020-02-20']);
   });
 
@@ -142,7 +142,7 @@ describe('The table of damaged entries against the files', { tags: ['data-validi
       expect(cell.status, row.asRead).not.toBe('');
       expect([other.status, other.last_modified_date], `${row.entry} ${row.asRead}`).toEqual([cell.status, cell.last_modified_date]);
     }
-    expect(byBasis).toEqual({ 'suffix-column': 24, 'same-row-elsewhere': 17 });
+    expect(byBasis).toEqual({ 'suffix-column': 29, 'same-row-elsewhere': 17 });
   });
 
   it('DateLeftAlone_InTheReservedList_FitsOneCallsignByItsDateAndAnotherByItsRow', () => {
