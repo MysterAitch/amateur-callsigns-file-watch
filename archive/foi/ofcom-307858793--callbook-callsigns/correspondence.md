@@ -26,9 +26,10 @@
   are otherwise as they were: regional letters, four callsigns begun in small
   letters, and repeats are kept. `src/shared/callsigns-only-extract.ts` makes the
   same file again from the same workbook.
-- **What was left out**, besides the names and addresses: a column headed
-  `Call-Book Publish`, which is `Y` on the 61,549 rows with a name and `N` on
-  the other 21,641.
+- **Details Ofcom withheld**: the other 21,641 rows have "Details witheld at
+  Licensee's request by Ofcom" (its spelling) in place of a name and address,
+  and `N` in a column headed `Call-Book Publish`. That column is left out here
+  too. Their callsigns are in what Ofcom published, and so are in this list.
 - **The callsigns**: 83,112 as they are written, or 83,099 once a regional
   letter is left out. 77 are on more than one row.
 - **Against the full list of September 2016**
@@ -43,8 +44,9 @@
 - **One row is odd**: its prefix and its characters each begin with a 9, and
   together they are not a callsign. It is kept as it was.
 - **Significance**: it is eleven months older than the earliest full list held.
-  It shows which callsigns were in Ofcom's callbook then, where the lists of
-  available callsigns from the same time show which were free.
+  It shows which callsigns were in Ofcom's callbook data then, where the lists
+  of available callsigns from the same time show which were free. Ofcom does not
+  say whether every licence holder's callsign is in it.
 
 ## Exchange
 

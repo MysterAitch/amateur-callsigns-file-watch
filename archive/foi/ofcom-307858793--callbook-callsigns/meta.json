@@ -5,7 +5,7 @@
   "ofcomReference": "1-307858793",
   "requestUrl": null,
   "publicationUrl": "https://webarchive.nationalarchives.gov.uk/ukgwa/20160707120000/http://stakeholders.ofcom.org.uk/freedom-of-information/foi-responses/2015/October2015/1-307858793/",
-  "title": "Amateur callbook: callsigns only",
+  "title": "Amateur callsign database",
   "requester": null,
   "requestedAt": null,
   "requestedAtNote": "neither the letter nor Ofcom's page says when the request was made",
@@ -16,7 +16,7 @@
   "dataVintageNote": "the date in the workbook's name, and the day it was last saved",
   "intendedCoverage": {
     "complete": false,
-    "scopeNotes": "Callbook entries only"
+    "scopeNotes": "Callsigns in Ofcom callbook data only"
   },
   "datasetClasses": ["register-snapshot"],
   "converter": { "script": "src/shared/foi-normalise.ts", "variant": "ofcom-307858793-callbook-callsigns" },
@@ -71,8 +71,8 @@
       "extractOf": "1-307858793_Amateur_callsign_database.pdf"
     },
     "correspondence.md": {
-      "bytes": 2961,
-      "sha256": "02d086ac085873273eb55e23d1bcd05168a007c82a0eb466a12120daf85eaaf2",
+      "bytes": 3176,
+      "sha256": "255a5537b4567d4ec332bfdc94247bf62eba5e3e64a2eb8c5f3bd633e7a7d5b4",
       "role": "transcript"
     }
   }

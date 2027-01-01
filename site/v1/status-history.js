@@ -15,7 +15,7 @@ import { publicationsOf } from './publications.js';
  * @property {string | null} from  the date of the first list in the run
  * @property {number} lists        the lists in it that give the status
  * @property {number} incomplete   the lists among them that lack the callsign, and are known to be incomplete
- * @property {boolean} earliest    the run starts at the earliest list we hold that gives statuses
+ * @property {boolean} earliest    no older list could have said otherwise: there is none, or none that could be expected to have the callsign
  */
 
 /**
@@ -68,7 +68,8 @@ export function statusHistory(h, manifest, newest, suffix) {
       from: held[from].vintage,
       lists: inRun.filter(({ listed, status }) => listed && status !== NO_STATUS).length,
       incomplete: inRun.filter(({ listed }) => !listed).length,
-      earliest: held.slice(0, from).every(({ isRegister }) => !isRegister),
+      // An older part of a list that lacks the callsign could not have said.
+      earliest: held.slice(0, from).every(({ isRegister, isIncomplete, listed }) => !isRegister || (isIncomplete && !listed)),
     },
     before: [...counts].sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1)),
     listed: outside.length,
