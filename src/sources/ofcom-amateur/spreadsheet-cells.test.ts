@@ -6,6 +6,7 @@ import { inferredFrom, spreadsheetCellReader, spreadsheetCellRows } from './spre
 import { loadReferenceData, parseCallsign } from './components.ts';
 import { defaultFoiDir } from '../../shared/foi-archive.ts';
 import { DIRS } from '../../shared/constants.ts';
+import { codepointCompare } from '../../shared/normalise.ts';
 import { parseCsvCached } from '../../shared/parse-cache.ts';
 
 // Entries a spreadsheet damaged, and the reviewed table that says which
@@ -84,6 +85,7 @@ describe('Entries a spreadsheet turned into something else', { tags: ['unit'] },
     ['a callsign the date does not name', 'a,normalised--f.csv,2023-04-20,20MAY,suffix-column,,', /20MAY/],
     ['a basis with no meaning here', 'a,normalised--f.csv,2023-04-20,20APR,looks-right,,', /looks-right/],
     ['a comparison naming no file', 'a,normalised--f.csv,2023-04-20,20APR,same-row-elsewhere,,', /compared_with/],
+    ['a place in order that also names a file', 'a,normalised--f.csv,2023-04-20,20APR,place-in-order,2023-02-20,', /compared_with/],
     ['a cell left alone with no reason', 'a,normalised--f.csv,2023-04-20,,not-joined,,', /reason/],
     ['a cell left alone that also names a callsign', 'a,normalised--f.csv,2023-04-20,20APR,not-joined,,Why.', /not-joined/],
     ['an error code read as a callsign', 'a,normalised--f.csv,#REF!,20APR,suffix-column,,', /#REF!/],
@@ -103,8 +105,8 @@ describe('The table of damaged entries against the files', { tags: ['data-validi
   const cellsOf = (row: { entry: string; file: string }) =>
     parseCsvCached(path.join(foi, row.entry, row.file), { columns: true, skip_empty_lines: true });
 
-  it('Table_AsHeld_HasFortySixJoinedAndTwoLeftAlone', () => {
-    expect(rows.filter((row) => row.callsign !== '')).toHaveLength(46);
+  it('Table_AsHeld_HasFiftyEightJoinedAndTwoLeftAlone', () => {
+    expect(rows.filter((row) => row.callsign !== '')).toHaveLength(58);
     expect(rows.filter((row) => row.callsign === '').map((row) => row.asRead).sort()).toEqual(['#REF!', '2020-02-20']);
   });
 
@@ -126,13 +128,23 @@ describe('The table of damaged entries against the files', { tags: ['data-validi
   });
 
   it('JoinedRow_WhateverItsBasis_HasThatEvidenceInTheFiles', () => {
-    const byBasis = { 'suffix-column': 0, 'same-row-elsewhere': 0 };
+    const byBasis = { 'suffix-column': 0, 'same-row-elsewhere': 0, 'place-in-order': 0 };
     for (const row of rows) {
       if (row.basis === 'not-joined') continue;
       byBasis[row.basis] += 1;
       const cell = cellsOf(row).find((c) => c.callsign === row.asRead) ?? {};
       if (row.basis === 'suffix-column') {
         expect(cell.suffix, `${row.entry} ${row.asRead}`).toBe(row.callsign.slice(2));
+        continue;
+      }
+      if (row.basis === 'place-in-order') {
+        // The list has nothing but callsigns, in order: this one fits between
+        // the two that the date is between.
+        const list = cellsOf(row).map((c) => c.callsign ?? '');
+        const at = list.indexOf(row.asRead);
+        const [before = '', after = ''] = [list[at - 1], list[at + 1]];
+        expect([before, row.callsign, after], `${row.entry} ${row.asRead}`).toEqual([before, row.callsign, after].sort(codepointCompare));
+        for (const neighbour of [before, after]) expect(neighbour, `${row.entry} ${row.asRead}`).toMatch(/^2[01][A-Z]{3}$/);
         continue;
       }
       // The row for the callsign in the file compared with: the same status,
@@ -142,7 +154,19 @@ describe('The table of damaged entries against the files', { tags: ['data-validi
       expect(cell.status, row.asRead).not.toBe('');
       expect([other.status, other.last_modified_date], `${row.entry} ${row.asRead}`).toEqual([cell.status, cell.last_modified_date]);
     }
-    expect(byBasis).toEqual({ 'suffix-column': 29, 'same-row-elsewhere': 17 });
+    expect(byBasis).toEqual({ 'suffix-column': 29, 'same-row-elsewhere': 17, 'place-in-order': 12 });
+  });
+
+  it('CallsignReadFromItsPlaceInOrder_InTheListsEitherSideOfIt_IsAllocatedInBoth', () => {
+    // A second witness, from other files: the list is of issued callsigns, so
+    // each was one in January and in April 2021. The months it has no date for
+    // are the callsigns that were not.
+    const placed = rows.filter((row) => row.basis === 'place-in-order').map((row) => row.callsign).sort(codepointCompare);
+    for (const entry of ['ofcom-2021-01--all-callsigns', 'ofcom-2021-04--all-callsigns']) {
+      const [file = ''] = fs.readdirSync(path.join(foi, entry)).filter((name) => name.startsWith('normalised--'));
+      const allocated = cellsOf({ entry, file }).filter((c) => c.status === 'Allocated').map((c) => c.callsign ?? '');
+      expect(allocated.filter((c) => /^2[01](?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)$/.test(c)).sort(codepointCompare), entry).toEqual(placed);
+    }
   });
 
   it('DateLeftAlone_InTheReservedList_FitsOneCallsignByItsDateAndAnotherByItsRow', () => {

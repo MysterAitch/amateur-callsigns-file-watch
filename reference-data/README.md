@@ -223,6 +223,8 @@ test holds each row to it:
 - `suffix-column`: the same row has a `suffix` column, which gives the letters.
 - `same-row-elsewhere`: the open data named in `compared_with` lists the
   callsign with the same status, last changed on the same day.
+- `place-in-order`: the list has no other column and is in order of callsign,
+  and this callsign fits between the two that the date is between.
 - `not-joined`: no callsign is named, and `reason` says why. The lookup page
   shows the reason.
 

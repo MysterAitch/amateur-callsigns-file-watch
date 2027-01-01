@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "sourceKey": "wdtk-foi",
+  "requestId": 718728,
+  "ofcomReference": "01100888",
+  "ofcomReferenceNote": "the list came with the internal review, reference 01224257",
+  "requestUrl": "https://www.whatdotheyknow.com/request/list_of_available_amateur_radio_6",
+  "title": "List of issued Amateur Radio callsigns",
+  "requester": null,
+  "requestedAt": "2021-01-18",
+  "requestedAtNote": "the date the internal review's letter gives; the first letter says the request was received on 1 February",
+  "respondedAt": "2021-04-20",
+  "respondedAtNote": "the internal review, which sent the list; the first answer, of 19 February, was that Ofcom holds no list of available callsigns",
+  "outcome": "successful",
+  "dataVintage": "2021-03-29",
+  "dataVintageNote": "found by comparison, and stated nowhere. The list of April 2021 gives each callsign's start date: all 16 that it has as Allocated from 29 March are in this list, and none of those from 30 March or later is. The workbook itself was made on 20 April.",
+  "intendedCoverage": {
+    "complete": false,
+    "scopeNotes": "Issued callsigns only"
+  },
+  "qualityObservations": [
+    {
+      "observedAt": "2027-01-01",
+      "statement": "79 callsigns that were Allocated both before and after this list are not in it, 36 of them visitors' callsigns.",
+      "evidence": "Each is Allocated in the lists of January 2021 and April 2021 and has no row here. The 36 have a slash and the product Amateur Temporary Reciprocal Radio Licence in April's. The letter calls the list one of all the callsigns Ofcom had issued.",
+      "coverageAffecting": true,
+      "leavesOut": { "what": "79 callsigns that were Allocated before and after it" }
+    }
+  ],
+  "datasetClasses": ["register-snapshot"],
+  "converter": { "script": "src/shared/foi-normalise.ts", "variant": "wdtk-718728-issued-callsigns" },
+  "relatedEntries": [
+    { "entry": "ofcom-2021-01--all-callsigns", "relation": "the full list before this one, with statuses" },
+    { "entry": "ofcom-2021-04--all-callsigns", "relation": "the full list after this one, with statuses and start dates; the date of this list comes from it" }
+  ],
+  "files": {
+    "List of issued Amateur callsigns.xlsx": {
+      "bytes": 1111722,
+      "sha256": "458fae8703d58e9f046ee3ed5a744dfeab7401a8823b3cbbe700ce442fbf6d9a",
+      "role": "data",
+      "datasetClasses": ["register-snapshot"],
+      "contentsIndicative": "one sheet with one column, Callsigns, of 96,776 rows",
+      "witnesses": [
+        {
+          "channel": "wdtk",
+          "url": "https://www.whatdotheyknow.com/request/list_of_available_amateur_radio_6/response/1773383/attach/10/List%20of%20issued%20Amateur%20callsigns.xlsx",
+          "sha256": "458fae8703d58e9f046ee3ed5a744dfeab7401a8823b3cbbe700ce442fbf6d9a",
+          "originalFilename": "List of issued Amateur callsigns.xlsx",
+          "fetchedAt": "2026-12-31"
+        }
+      ]
+    },
+    "raw-extract-sheet-1-sheet1.csv": {
+      "bytes": 580360,
+      "sha256": "0e8787ae5a196087e657b5fb078523bfe4b1711884d64c654a54422736ec7568",
+      "role": "extract",
+      "extractOf": "List of issued Amateur callsigns.xlsx",
+      "extractedBy": "src/shared/xlsx-extract.ts"
+    },
+    "normalised--sheet-1-sheet1.csv": {
+      "bytes": 580353,
+      "sha256": "ad9904973a49b8d2f6d247a3f690e949008d2b05223bf5fdd330ccda4d5323c7",
+      "role": "normalised",
+      "normalisedFrom": "raw-extract-sheet-1-sheet1.csv",
+      "contentsIndicative": "header callsign; 96,776 rows in the order of the sheet, twelve of them with a date in the callsign's place; three trailing non-breaking spaces trimmed",
+      "recordCount": 96776
+    },
+    "IR List of available Amateur Radio Callsigns.pdf": {
+      "bytes": 185306,
+      "sha256": "9b20afcd4a5ec8c6a9a73ee01b5635048a96b03af43b31f289113b208d7993be",
+      "role": "response-letter",
+      "witnesses": [
+        {
+          "channel": "wdtk",
+          "url": "https://www.whatdotheyknow.com/request/list_of_available_amateur_radio_6/response/1773383/attach/9/IR%20List%20of%20available%20Amateur%20Radio%20Callsigns.pdf",
+          "sha256": "9b20afcd4a5ec8c6a9a73ee01b5635048a96b03af43b31f289113b208d7993be",
+          "fetchedAt": "2026-12-31"
+        }
+      ]
+    },
+    "Available Amateur Radio callsigns.pdf": {
+      "bytes": 199860,
+      "sha256": "c4949124585a1d18d048b1c47dc0d01d749224cc27967bfdf9100f6575da6da0",
+      "role": "response-letter",
+      "witnesses": [
+        {
+          "channel": "wdtk",
+          "url": "https://www.whatdotheyknow.com/request/list_of_available_amateur_radio_6/response/1729762/attach/9/Available%20Amateur%20Radio%20callsigns.pdf",
+          "sha256": "c4949124585a1d18d048b1c47dc0d01d749224cc27967bfdf9100f6575da6da0",
+          "fetchedAt": "2026-12-31"
+        }
+      ]
+    },
+    "correspondence.md": {
+      "bytes": 2630,
+      "sha256": "55f87a0c5b214eea018e800299f2cc299c96cc3d76e83f3b48172a9883798393",
+      "role": "transcript"
+    }
+  }
+}

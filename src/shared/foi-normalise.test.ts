@@ -2212,6 +2212,16 @@ describe('FOI archive golden master', { tags: ['data-validity'] }, () => {
     expect(results[0].csv).toContain(',1903-05-03\n');
   });
 
+  it('FoiArchive_Wdtk718728IssuedEntry_GivesCallsignsInTheirOwnOrderAndNoStatus', { timeout: GOLDEN_MASTER_TIMEOUT_MS }, () => {
+    const results = expectEntryReproduced('wdtk-718728--issued-callsigns', 'wdtk-718728-issued-callsigns', [96776]);
+    // Ofcom gives no status here, so there is no column for one: an empty
+    // column would be counted as 96,776 callsigns Ofcom left blank.
+    expect(results[0].csv.split('\n', 1)[0]).toBe('callsign');
+    expect(results[0].notes.nbspCellCount).toBe(3);
+    // The order is the evidence for what each date was.
+    expect(results[0].csv).toContain('\n20APN\n2021-04-20\n20APT\n');
+  });
+
   it('FoiArchive_Ofcom20200326AllocatedEntry_ReproducesCommittedNormalisedFilesByteForByte', { timeout: GOLDEN_MASTER_TIMEOUT_MS }, () => {
     const results = expectEntryReproduced('ofcom-2020-03-26--allocated-callsigns', 'ofcom-2020-03-26-allocated', [92318]);
     // The minimal Value,Status shape: status carried verbatim ('Allocated' on

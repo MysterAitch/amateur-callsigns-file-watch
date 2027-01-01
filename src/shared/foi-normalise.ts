@@ -720,6 +720,20 @@ export const FOI_ENTRY_CONVERSIONS: Record<string, readonly FoiSourceConversion[
     datedRegisterConversion('raw-extract-sheet-1-sheet1.csv', 'Original start date', 'Licence type', '2021-04-21'),
   ],
 
+  // wdtk-718728: the callsigns "that have been issued by Ofcom", in one column
+  // and with no status. None is put there for it, empty or otherwise: a blank
+  // status counts as one that Ofcom left blank, and Allocated is not its word.
+  'wdtk-718728-issued-callsigns': [
+    {
+      sourceFile: 'raw-extract-sheet-1-sheet1.csv',
+      encoding: 'utf8',
+      columns: [{ source: 'Callsigns', output: 'callsign', kind: 'verbatim' }],
+      ignoredColumns: [],
+      rowOrder: 'source-order',
+      orderRationale: 'twelve callsigns had been turned into dates, and their place in the list is what says which they were',
+    },
+  ],
+
   // ofcom-210648 (UK Government Web Archive capture of the ~early-2021 Ofcom
   // asset 210648, 'annex-list-of-uk-amateur-radio-callsigns.xlsx'): a full
   // register snapshot in the minimal 'Value, Status, Type' three-column shape -
@@ -1375,7 +1389,7 @@ export const FOI_ROW_SCHEMA_FAMILIES: readonly FoiRowSchemaFamily[] = [
   {
     name: 'callsign-attributes',
     coreColumns: ['callsign'],
-    description: 'one row per callsign (or per callsign-assignment) carrying attributes for downstream joins, without a status assertion (e.g. the Pre-War annex)',
+    description: 'one row per callsign (or per callsign-assignment) without a status assertion: attributes for downstream joins (e.g. the Pre-War annex), or the callsigns alone',
   },
   {
     name: 'database-fields',
