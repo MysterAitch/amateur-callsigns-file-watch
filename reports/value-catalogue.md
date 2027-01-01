@@ -236,5 +236,5 @@ archive grows, not when availability/forbiddenness changes).
 
 | row | vintage | distinct callsigns | latest snapshot | records (corpus coverage) |
 |---|---|---:|---:|---|
-| `Available` — available-pool membership | 9 pool snapshots, 2013–2016 (pre-M7/M8/M9 - the namespace these snapshots describe no longer exists in that shape) | 35,210 | 20,737 (2016-01-21) | 207,783 rows across 9 held snapshots — grows with ingestion, not with availability |
+| `Available` — available-pool membership | 10 pool snapshots, 2013–2016 (pre-M7/M8/M9 - the namespace these snapshots describe no longer exists in that shape) | 35,397 | 20,737 (2016-01-21) | 215,242 rows across 10 held snapshots — grows with ingestion, not with availability |
 | `Forbidden` — forbidden-list membership | 4 forbidden-suffix disclosures, 2016–2024 | 1,466 | 1,464 (2024-12) | 5,860 rows across 4 held snapshots — grows with ingestion, not with forbiddenness |

@@ -431,7 +431,7 @@ describe('available-pool sources reconstruct from their REGISTERED claims (issue
     const poolRepoPaths = new Set(
       collectAvailablePoolSources().map(resolved => resolved.load().repoPath ?? ''),
     );
-    expect(poolRepoPaths.size).toBe(25);
+    expect(poolRepoPaths.size).toBe(26);
     for (const resolved of assertNonEmpty(collectFoiVerbatimCsvSources(), 'foi-verbatim-csv sources')) {
       const mirrored = resolved.load().repoPath ?? '';
       expect(poolRepoPaths.has(mirrored), `${mirrored} mirrored twice`).toBe(false);

@@ -156,7 +156,7 @@ const EXACT_MATCH = 'no availability-list class for this category; equal but for
 
 const EXPECTED_CATEGORIES: Record<string, CategoryExpectation> = {
   Full: {
-    legacy: { records: 1_538_212, callsigns: 98_746, allocated: 59_512 },
+    legacy: { records: 1_545_671, callsigns: 98_747, allocated: 59_512 },
     folded: { records: 1_472_505, callsigns: 94_766, allocated: 59_511 },
     variants: ['Amateur Full Radio Licence', 'Full'],
     reason: AVAILABLE_POOL_CLASS,

@@ -5,7 +5,9 @@
  * counterpart to the workbook extractor (src/shared/xlsx-extract.ts) for a
  * disclosure that arrived as a spreadsheet Save-As-PDF rather than a workbook.
  *
- * It currently handles ONE shape: the Ofcom FOI 00896085 club-callsigns list
+ * It handles two shapes: the eight-column available-callsigns sheet (see
+ * extractAvailableCallsignTable), and the one the rest of this note describes,
+ * the Ofcom FOI 00896085 club-callsigns list
  * ("Copy of Club Call Signs 23 04 20.pdf"), an Excel-for-Office-365 Save-As-PDF
  * export of a two-column table ("Call sign / T-number" | "Status"). Rather than
  * pattern-match the bytes, it runs a full content-stream interpreter so any
@@ -499,14 +501,107 @@ export function extractClubCallsignTable(pdfBytes: Buffer): ClubCallsignExtracti
 }
 
 // ---------------------------------------------------------------------------
+// The available-callsigns sheet (FOI 1-268766677, September 2014)
+// ---------------------------------------------------------------------------
+
+// Acrobat's "PDFMaker for Excel" writes each cell as one piece of text at its
+// own position, and keeps the page tree in compressed object streams.
+const AVAILABLE_HEADING = ['Country', 'Current Series', 'Reference', 'Value', 'Type', 'Product', 'Status', 'Allocated Flag'] as const;
+// Cells of one row can sit at very slightly different heights; rows are about
+// 14.5 units apart.
+const SAME_ROW_WITHIN = 2;
+
+// The page objects in reading order, from page trees held in object streams.
+function pageOrderFromObjectStreams(pdf: Buffer, latin1: string, offsets: Record<number, number>): number[] {
+  const trees = new Map<number, string>();
+  for (const offset of Object.values(offsets)) {
+    const dict = latin1.slice(offset, latin1.indexOf('stream', offset));
+    if (!/^\d+\s+0\s+obj\s*<<[^]*\/Type\s*\/ObjStm/.test(dict) || dict.includes('endobj')) continue;
+    const first = Number(/\/First\s+(\d+)/.exec(dict)?.[1] ?? NaN);
+    const body = inflateStreamAt(pdf, latin1, offset).toString('latin1');
+    const numbers = body.slice(0, first).trim().split(/\s+/).map(Number);
+    for (let i = 0; i + 1 < numbers.length; i += 2) {
+      const text = body.slice(first + numbers[i + 1], i + 3 < numbers.length ? first + numbers[i + 3] : undefined);
+      if (/\/Type\s*\/Pages\b/.test(text)) trees.set(numbers[i], text);
+    }
+  }
+  const roots = [...trees].filter(([, text]) => !/\/Parent\b/.test(text));
+  if (roots.length !== 1) throw new Error(`expected one page tree, found ${roots.length}`);
+
+  const pages: number[] = [];
+  const walk = (node: number): void => {
+    const tree = trees.get(node);
+    if (tree === undefined) { pages.push(node); return; }
+    const kids = /\/Kids\s*\[([^\]]*)\]/.exec(tree)?.[1] ?? '';
+    for (const kid of kids.matchAll(/(\d+)\s+0\s+R/g)) walk(Number(kid[1]));
+  };
+  walk(roots[0][0]);
+  const stated = Number(/\/Count\s+(\d+)/.exec(roots[0][1])?.[1] ?? NaN);
+  if (pages.length !== stated) throw new Error(`the page tree states ${stated} pages and lists ${pages.length}`);
+  return pages;
+}
+
+// A page's content is one stream or a list of them, read as if joined.
+function contentStreamsOfPage(latin1: string, offsets: Record<number, number>, page: number): number[] {
+  const dict = latin1.slice(offsets[page], latin1.indexOf('endobj', offsets[page]));
+  const list = /\/Contents\s*\[([^\]]*)\]/.exec(dict);
+  if (list === null) return [contentsRefOfPage(latin1, offsets, page)];
+  return [...list[1].matchAll(/(\d+)\s+0\s+R/g)].map(m => Number(m[1]));
+}
+
+export interface AvailableCallsignExtraction {
+  // The committed extract: heading and rows, LF line endings.
+  csv: string;
+  rows: string[][];
+  pages: number;
+}
+
+// Every cell of the sheet, verbatim. A row that is not exactly eight pieces of
+// text is refused: with a cell missing there is no telling which column the
+// others belong to.
+export function extractAvailableCallsignTable(pdfBytes: Buffer): AvailableCallsignExtraction {
+  const latin1 = pdfBytes.toString('latin1');
+  const offsets = buildOffsetMap(latin1);
+  const pages = pageOrderFromObjectStreams(pdfBytes, latin1, offsets);
+  const table: string[][] = [];
+  pages.forEach((pageObj, index) => {
+    const content = contentStreamsOfPage(latin1, offsets, pageObj)
+      .map(ref => inflateStreamAt(pdfBytes, latin1, offsets[ref]).toString('latin1')).join('\n');
+    const lines: Fragment[][] = [];
+    let previousY = Infinity;
+    for (const fragment of interpret(content).sort((a, b) => b.y - a.y)) {
+      if (previousY - fragment.y > SAME_ROW_WITHIN) lines.push([]);
+      lines[lines.length - 1].push(fragment);
+      previousY = fragment.y;
+    }
+    lines.forEach((line, rowIndex) => {
+      const cells = line.sort((a, b) => a.x - b.x).map(f => f.text);
+      if (cells.length !== AVAILABLE_HEADING.length) {
+        throw new Error(`page ${index + 1}, row ${rowIndex + 1}: ${cells.length} cells where ${AVAILABLE_HEADING.length} were expected`);
+      }
+      table.push(cells);
+    });
+  });
+  const [heading, ...rows] = table;
+  if (heading.join('|') !== AVAILABLE_HEADING.join('|')) throw new Error(`unexpected heading: ${heading.join(' | ')}`);
+  return { csv: `${table.map(cells => cells.map(csvField).join(',')).join('\n')}\n`, rows, pages: pages.length };
+}
+
+// ---------------------------------------------------------------------------
 // CLI
 // ---------------------------------------------------------------------------
 
 function main(): void {
-  const [src, out] = process.argv.slice(2);
+  const [src, out, shape] = process.argv.slice(2);
   if (src === undefined) {
-    process.stderr.write('usage: node src/shared/pdf-table-extract.ts <source.pdf> [out.csv]\n');
+    process.stderr.write('usage: node src/shared/pdf-table-extract.ts <source.pdf> [out.csv] [available]\n');
     process.exitCode = 1;
+    return;
+  }
+  if (shape === 'available') {
+    const { csv, rows, pages } = extractAvailableCallsignTable(fs.readFileSync(src));
+    fs.writeFileSync(out, csv);
+    process.stderr.write(`wrote ${out}\n  rows: ${rows.length}; pages: ${pages}\n`);
     return;
   }
   const extraction = extractClubCallsignTable(fs.readFileSync(src));
