@@ -63,14 +63,14 @@ describe('a suffix in every series: how long each status has been given', { tags
   };
 
   it('SuffixInSeries_WhenTheStatusHasNotChanged_SaysSinceWhenAndInHowManyLists', () => {
-    expect(notes('.OO.O')).toEqual(['Allocated in every list since our earliest, September 2016 (3), apart from 1 incomplete list']);
-    expect(notes('.OOOO')).toEqual(['Allocated in every list since our earliest, September 2016 (4)']);
-    expect(notes('?OOOO')).toEqual(['Allocated in every list since September 2016 (4)', 'Before that, Available in 1']);
+    expect(notes('.OO.O')).toEqual(['Allocated in every list since our earliest, September 2016 (3 lists), apart from 1 incomplete list']);
+    expect(notes('.OOOO')).toEqual(['Allocated in every list since our earliest, September 2016 (4 lists)']);
+    expect(notes('?OOOO')).toEqual(['Allocated in every list since September 2016 (4 lists)', 'Before that, Available in 1']);
   });
 
   it('SuffixInSeries_WhenTheStatusChanged_SaysWhatCameBefore', () => {
-    expect(notes('?ROOO')).toEqual(['Allocated in every list since 12 August 2019 (3)', 'Before that, Available in 1 and Reserved in 1']);
-    expect(notes('..OOO')).toEqual(['Allocated in every list since 12 August 2019 (3)', 'In no earlier list']);
+    expect(notes('?ROOO')).toEqual(['Allocated in every list since 12 August 2019 (3 lists)', 'Before that, Available in 1 and Reserved in 1']);
+    expect(notes('..OOO')).toEqual(['Allocated in every list since 12 August 2019 (3 lists)', 'In no earlier list']);
   });
 
   it('SuffixInSeries_WhenOnlyTheNewestListGivesTheStatus_SaysSoWithoutCountingToOne', () => {
@@ -79,15 +79,15 @@ describe('a suffix in every series: how long each status has been given', { tags
   });
 
   it('SuffixInSeries_WhenAListHasItWithNoStatus_LeavesThatListOutOfTheCount', () => {
-    expect(notes('.O-OO')[0]).toBe('Allocated in every list since our earliest, September 2016 (3)');
-    expect(notes('.-O.O')[0]).toBe('Allocated in every list since 12 August 2019 (2), apart from 1 incomplete list');
+    expect(notes('.O-OO')).toEqual(['Allocated in every list since our earliest, September 2016 (3 lists)']);
+    expect(notes('.-O.O')).toEqual(['Allocated in every list since 12 August 2019 (2 lists), apart from 1 incomplete list', 'Before that, listed with no status in 1']);
   });
 
   it('SuffixInSeries_ForACallsignOnlyInOtherPublications_SaysHowManyAndWhatTheySaid', () => {
-    expect(notes('?RO..')).toEqual(['In 3 of our other 4 publications, the last of 12 August 2019: Available in 1, Allocated in 1, and Reserved in 1']);
-    expect(notes('.RR..')).toEqual(['Reserved in 2 of our other 4 publications, the last of 12 August 2019']);
-    expect(notes('.R...')).toEqual(['Reserved in 1 of our other 4 publications, of September 2016']);
-    expect(notes('.-...')).toEqual(['Listed with no status in 1 of our other 4 publications, of September 2016']);
+    expect(notes('?RO..')).toEqual(['In 3 of the other 4 Ofcom publications we hold, the last of 12 August 2019: Available in 1, Allocated in 1, and Reserved in 1']);
+    expect(notes('.RR..')).toEqual(['Reserved in 2 of the other 4 Ofcom publications we hold, the last of 12 August 2019']);
+    expect(notes('.R...')).toEqual(['Reserved in 1 of the other 4 Ofcom publications we hold, of September 2016']);
+    expect(notes('.-...')).toEqual(['Listed with no status in 1 of the other 4 Ofcom publications we hold, of September 2016']);
   });
 
   it('SuffixInSeries_WhenANoteSaysEveryList_SaysWhichListsThoseAre', () => {
@@ -101,7 +101,7 @@ describe('a suffix in every series: how long each status has been given', { tags
   });
 
   it('SuffixInSeries_ForACallsignInNoPublication_SaysThat', () => {
-    expect(notes('.....')).toEqual(['In none of our publications']);
+    expect(notes('.....')).toEqual(['In no Ofcom publication we hold']);
   });
 
   it('SuffixInSeries_ForAnIndexFromBeforeHistoriesWereKept_SaysOnlyWhatItKnows', () => {
