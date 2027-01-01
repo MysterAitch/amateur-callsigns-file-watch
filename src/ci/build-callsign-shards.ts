@@ -88,6 +88,9 @@
  *   n  on such an entry left alone, why no callsign is named.
  *   i  on a callsign, the files that give a date in its place:
  *      [[dataset index, the date as read]]; omitted when none.
+ *   o  the files that do not list this callsign and do list it with, without,
+ *      or with another regional letter (listedOtherwise): each other form, with
+ *      the dataset indices of those files; omitted when none.
  *
  * Like the SQLite artefacts this is BUILT AT DEPLOY, never committed - though
  * unlike them it IS byte-deterministic, which is what the self-check asserts.
@@ -98,6 +101,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as zlib from 'zlib';
+import { canonicalCallsign } from '../../site/browser-query.js';
+import { codepointCompare } from '../shared/normalise.ts';
 import { DIRS } from '../shared/constants.ts';
 import { listArchiveKeys } from '../shared/archive.ts';
 import { derivedEntryFile } from '../shared/derived-entries.ts';
@@ -829,6 +834,36 @@ export function writtenFlags(forms: Iterable<string>, parseFlags: (form: string)
   return [...found].sort();
 }
 
+/**
+ * For each callsign, the files that do not list it and do list the same one
+ * with, without, or with another regional letter: by that other form, the
+ * positions of those files. From each form's history string, all of one length.
+ * A file with both forms is not here, as it lists the callsign.
+ */
+export function listedOtherwise(histories: ReadonlyMap<string, string>): Map<string, Record<string, number[]>> {
+  const sameCallsign = new Map<string, string[]>();
+  for (const key of histories.keys()) {
+    const core = canonicalCallsign(key);
+    if (core === null) continue;
+    const forms = sameCallsign.get(core);
+    if (forms === undefined) sameCallsign.set(core, [key]);
+    else forms.push(key);
+  }
+  const out = new Map<string, Record<string, number[]>>();
+  for (const forms of sameCallsign.values()) {
+    if (forms.length < 2) continue;
+    for (const key of forms) {
+      const own = histories.get(key) ?? '';
+      const found = forms.filter((form) => form !== key).sort(codepointCompare).flatMap((form): [string, number[]][] => {
+        const at = [...(histories.get(form) ?? '')].flatMap((mark, i) => (mark !== '.' && own[i] === '.' ? [i] : []));
+        return at.length === 0 ? [] : [[form, at]];
+      });
+      if (found.length > 0) out.set(key, Object.fromEntries(found));
+    }
+  }
+  return out;
+}
+
 export function buildCallsignShards(
   outputDir: string,
   options: { archiveDir?: string; foiDir?: string; ref?: ReferenceData } = {},
@@ -938,6 +973,7 @@ export function buildCallsignShards(
   // Pad every history string to the full dataset count.
   const datasetCount = sources.length;
   for (const entity of entities.values()) entity.h = entity.h.padEnd(datasetCount, '.');
+  const otherwise = listedOtherwise(new Map([...entities].map(([cleaned, { h }]) => [cleaned, h])));
 
   // Parse the cleaned form once per entity with the same build-time parser the
   // archive derivatives use, anchored on the latest register product and the
@@ -1018,6 +1054,8 @@ export function buildCallsignShards(
     if (entity.joinedTo !== null) record.j = entity.joinedTo;
     if (entity.leftAlone !== null) record.n = entity.leftAlone;
     if (entity.inferred.length > 0) record.i = entity.inferred;
+    const forms = otherwise.get(cleaned);
+    if (forms !== undefined) record.o = forms;
     return record;
   };
 

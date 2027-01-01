@@ -384,6 +384,12 @@ describe('Callsign page: a status against the newest Ofcom register list we hold
     expect(section?.querySelector('.files-rest')?.textContent).toBe('The earliest Ofcom file we hold is from September 2016.');
   });
 
+  it('CallsignPage_WhenTheDatesFileGivesNoStartDate_TakesTheRecordsOwnToExplainAnEarlierFile', () => {
+    // The dates are a separate file, which may not load or may not have the callsign.
+    const root = render({ ...CURRENT, d: { o: '2020-02-10' } }, ARCHIVE, 'M0TQQQ');
+    expect([...root.querySelectorAll('.files-others h3')].map((h3) => h3.textContent)).toEqual(['From before 10 February 2020, the earliest start date the files give for it', 'No reason known']);
+  });
+
   it('CallsignPage_WhenTheRecordAndTheListOfFilesAreFromDifferentBuilds_SaysTheFilesCouldNotBeListedAndStillAnswers', () => {
     const root = render({ h: 'O.', l: { d: 0, s: ['O'] } }, ARCHIVE, 'G3UO');
     expect(root.querySelector('[data-section="file-listing"] .callout')?.textContent).toContain('the record speaks of 2 files and the list of files held has 3');

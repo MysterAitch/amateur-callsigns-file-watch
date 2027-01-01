@@ -597,7 +597,19 @@ export const V1_COPY = {
       unnamedStatus: 'Listed, with a status this page has no name for: {marker}.',
       // The file comes last: on a phone its reference can fill the line, and
       // anything after it, even a full stop, would start the next one.
-      notListedIn: 'Not listed. The file has {rows} rows: {title}',
+      notListedIn: 'Not listed. {why}The file has {rows} rows: {title}',
+      notListedGaps: 'Not listed. Each of these files is known to be incomplete.',
+      listedAs: 'Listed as {form}.',
+      // Why a file does not list the callsign, as a heading over those files.
+      why: {
+        otherForm: 'Listed there as {form}',
+        beforeSeries: 'From before the {series} series opened, in {month}',
+        beforeStart: 'From before {date}, the earliest start date the files give for it',
+        gap: 'Known not to have every callsign',
+        available: 'Lists only of callsigns then available',
+        part: 'Lists of only some callsigns',
+        none: 'No reason known',
+      },
       // Of a row's files, those with a date in the callsign's place.
       inferredOnly: 'callsign inferred from a date',
       inferredAll: 'callsign inferred from a date in all of them',
