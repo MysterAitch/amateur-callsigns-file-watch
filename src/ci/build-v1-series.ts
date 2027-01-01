@@ -56,26 +56,6 @@ export type SeriesList = PublishedList<Pick<PublishedRow, 'callsign' | 'status'>
 type Model = Parameters<typeof renderStatic>[0];
 type Series = Model['levels'][number]['series'][number];
 
-/**
- * The series whose callsigns Ofcom keeps for whoever holds the matching one in
- * another: M8 for a 2#0, and M9 for a 2#1 ("Implementing Phase 2 and 3 of the
- * Amateur Review", 14 October 2025). The list does not show them as reserved.
- */
-const KEPT_FOR_HOLDERS_OF: Readonly<Record<string, string>> = { M8: '20', M9: '21' };
-
-const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
-
-/**
- * Every three-letter ending that a list can be asked about, or null where it
- * leaves callsigns out and nobody knows which: each one missing would be counted
- * as not taken, and the figure would be too high.
- */
-function endingsToCount(list: SeriesList): string[] | null {
-  if (list.leavesOut !== null && list.leavesOutLetter === null) return null;
-  const letters = LETTERS.filter((letter) => letter !== list.leavesOutLetter);
-  return letters.flatMap((a) => letters.flatMap((b) => letters.map((c) => a + b + c)));
-}
-
 /** How a callsign is written. The parser decides, so this and the counts by series agree on what can be read. */
 function formOf(parts: ReturnType<typeof parseCallsign>, letters: ReturnType<typeof regionalLetterTable>): keyof Model['forms'] {
   if (parts.parseStatus === 'visitor') return 'visitor';
@@ -97,8 +77,7 @@ function pageOf(siteRoot: string, lane: string, entry: string): string {
 
 /**
  * Throws where the newest list has one number of callsigns by the reading behind
- * the tables by level and another beside the older lists. The figures shown can
- * differ: those tables count a repeated callsign each time.
+ * the tables by level and another beside the older lists.
  */
 function assertAgree(list: SeriesList, held: ReadonlyMap<string, ReadonlySet<string>>, overTime: readonly AllocatedList[]): void {
   const again = overTime.find(({ lane, entry }) => lane === 'open-data' && entry === list.entry);
@@ -150,12 +129,10 @@ function modelOf(list: SeriesList, page: string): { model: Omit<Model, 'overTime
   const ref = loadReferenceData();
   const letters = regionalLetterTable();
   const forms: Model['forms'] = { three: 0, two: 0, regional: 0, club: 0, special: 0, visitor: 0, other: 0, unread: 0 };
-  const counts = new Map<string, { allocated: number; reserved: number }>([...ref.prefixSeries.keys()].map((key) => [key, { allocated: 0, reserved: 0 }]));
-  // The endings in each series that the list gives any status but Available. One
-  // with no status is among them: that is not a sign that anybody can have it.
-  const taken = new Map<string, Set<string>>();
-  const held = new Map<string, Set<string>>();
-  const uncounted = { otherStatus: 0, visitors: 0, unread: 0 };
+  // The suffixes with each status in each series. A list can have a callsign
+  // twice, or with and without its regional letter, and it counts once.
+  const held = new Map<string, Set<string>>([...ref.prefixSeries.keys()].map((key) => [key, new Set()]));
+  const reserved = new Map<string, Set<string>>();
   const table = internationalSeriesTable();
   const countries = new Map<string, number>();
   let unplaced = 0;
@@ -164,42 +141,38 @@ function modelOf(list: SeriesList, page: string): { model: Omit<Model, 'overTime
     const parts = parseCallsign(callsign, '', ref);
     forms[formOf(parts, letters)] += 1;
     if (parts.parseStatus === 'visitor') {
-      uncounted.visitors += 1;
       const country = visitorsCountry(parts, table);
       if (country === null) unplaced += 1;
       else countries.set(country, (countries.get(country) ?? 0) + 1);
-    } else if (parts.parseStatus !== 'parsed' || parts.prefixSeries === '') uncounted.unread += 1;
-    else {
-      const count = counts.get(parts.prefixSeries) ?? { allocated: 0, reserved: 0 };
-      counts.set(parts.prefixSeries, count);
-      if (status !== 'Available') taken.set(parts.prefixSeries, (taken.get(parts.prefixSeries) ?? new Set()).add(parts.suffix));
-      if (status === 'Allocated') held.set(parts.prefixSeries, (held.get(parts.prefixSeries) ?? new Set()).add(parts.suffix));
-      if (status === 'Allocated') count.allocated += 1;
-      else if (status === 'Reserved') count.reserved += 1;
-      else uncounted.otherStatus += 1;
+    } else if (parts.parseStatus === 'parsed' && parts.prefixSeries !== '') {
+      const allocated = held.get(parts.prefixSeries) ?? new Set();
+      held.set(parts.prefixSeries, allocated);
+      if (status === 'Allocated') allocated.add(parts.suffix);
+      else if (status === 'Reserved') reserved.set(parts.prefixSeries, (reserved.get(parts.prefixSeries) ?? new Set()).add(parts.suffix));
     }
   }
 
-  const endings = endingsToCount(list);
-  const notWithheld = endings?.filter((ending) => !ref.forbiddenSuffixes.has(ending)) ?? [];
-  const notTaken = (key: string): number => {
-    const kept = held.get(KEPT_FOR_HOLDERS_OF[key] ?? '');
-    return notWithheld.filter((ending) => taken.get(key)?.has(ending) !== true && kept?.has(ending) !== true).length;
-  };
-
-  const series = [...counts].map(([key, count]): { level: string | null; of: Series } => {
+  const series = [...held].map(([key, allocated]): { level: string | null; of: Series } => {
     const info = ref.prefixSeries.get(key);
     if (info !== undefined && !LEVELS.some((level) => level === info.stationLevel)) throw new Error(`build-v1-series: our table of prefixes gives ${key} the level "${info.stationLevel}", which this page has no place for`);
-    const issued = info?.issuingStatus === 'currently-issuing';
-    return { level: info?.stationLevel ?? null, of: { key, opened: info?.introduced ?? '', former: info?.issuingStatus === 'formerly-issued', notTaken: issued ? notTaken(key) : null, ...count } };
+    return { level: info?.stationLevel ?? null, of: { key, opened: info?.introduced ?? '', former: info?.issuingStatus === 'formerly-issued', allocated: allocated.size, reserved: reserved.get(key)?.size ?? 0 } };
   }).sort(({ of: a }, { of: b }) => Number(a.former) - Number(b.former) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+
+  const withheld = new Set([...ref.forbiddenSuffixes.keys()].filter((suffix) => suffix.length === 3));
+  const allocatedSuffixes = [...held.values()].flatMap((suffixes) => [...suffixes]);
+  const most = {
+    ways: 26 ** 3,
+    withheld: withheld.size,
+    allocatedWithheld: allocatedSuffixes.filter((suffix) => withheld.has(suffix)).length,
+    allocatedTwo: allocatedSuffixes.filter((suffix) => suffix.length === 2).length,
+  };
 
   const levels = [...LEVELS, null]
     .map((level) => ({ level, series: series.filter((s) => s.level === level).map((s) => s.of) }))
     .filter((group) => group.series.length > 0);
   const byCountry = [...countries].map(([country, entries]) => ({ country, entries }))
     .sort((a, b) => b.entries - a.entries || codepointCompare(a.country, b.country));
-  const model = { list: { date: list.date, page, leavesOut: list.leavesOut }, endings: endings === null ? null : { without: list.leavesOutLetter }, levels, uncounted, forms, visitors: { unplaced, countries: byCountry }, clubLetters: Object.keys(letters).filter((letter) => letters[letter].scope === 'full-club-only') };
+  const model = { list: { date: list.date, page, leavesOut: list.leavesOut, leavesOutLetter: list.leavesOutLetter }, levels, most, forms, visitors: { unplaced, countries: byCountry }, clubLetters: Object.keys(letters).filter((letter) => letters[letter].scope === 'full-club-only') };
   return { model, held };
 }
 
