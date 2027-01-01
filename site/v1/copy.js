@@ -202,27 +202,14 @@ export const V1_COPY = {
   // The page of the callsign series, with a count of each in one of Ofcom's lists.
   seriesPage: {
     title: 'Callsign series',
-    count: '{count} series, counted in {list}.',
+    count: 'Our count of {list}.',
     listNamed: 'Ofcom’s list of {date}',
+    ours: 'The list gives each callsign’s status, such as Allocated. It does not give series or totals: we work those out.',
     series: 'Series',
     allocated: 'Allocated',
     reserved: 'Reserved',
     // The last row of a level's table.
     total: 'All {level}',
-    // Our own sum, so the heading says what was counted and not "available".
-    notTaken: 'Not taken',
-    notTakenNote: {
-      of: '{count} three-letter endings',
-      ofWithout: '{count} three-letter endings with no {letter}',
-      lead: 'Our own sum, not Ofcom’s: of the {of}, those not in the list, or there as available, less any of the {withheld} that Ofcom withholds. Each is counted once.',
-      withheldLink: 'Ofcom withholds',
-      gap: 'The list is missing some with a {letter}, so none of those is counted.',
-      limits: 'Some of these may not be available: Ofcom holds a callsign back for five years after its last use, and the list may not show that.',
-      kept: 'An M8 or M9 counts as taken if someone holds the matching 2#0 or 2#1, because Ofcom keeps it for them.',
-      keptLink: 'Ofcom keeps it for them',
-      keptHref: 'https://www.ofcom.org.uk/spectrum/radio-equipment/licensing-updates',
-      limitsLink: 'available',
-    },
     // Beneath the series' name.
     opened: 'Opened in {month}',
     former: 'Formerly issued',
@@ -236,48 +223,44 @@ export const V1_COPY = {
       three: { name: 'Three letters at the end', note: 'As in M7TEE' },
       two: { name: 'Two letters at the end', note: 'One fewer than most' },
       regional: { name: 'With a regional letter', note: 'As in MM7TEE, which is M7TEE in Scotland' },
-      club: { name: 'With a club’s regional letter', note: '{letters}, for a club with a Full licence' },
+      club: { name: 'With a club’s regional letter', note: '{letters}, for a club with a Full licence. The lists nearly always leave it out' },
       special: { name: 'Special event', note: 'Starts with GB' },
       visitor: { name: 'Visitor', note: 'Starts with M/, or with M, a regional letter, and /' },
       // Shown only where the list has some.
       other: { name: 'Anything else that we can read', note: '' },
       unread: { name: 'Not readable as a callsign', note: '' },
     },
-    formsLabel: 'Reading the forms',
-    formsNote: 'Ofcom’s lists nearly always leave the regional letter out, so most club callsigns look like any other. Every entry in the list is counted once. One with a regional letter is counted there, however many letters it ends in. Small letters and stray spaces make no difference.',
     visitors: {
       title: 'Where visitors’ callsigns are from',
       country: 'Country',
       unplaced: 'No one country',
       unplacedNote: 'Not readable as a callsign, or its start is not one country’s alone',
-      label: 'Reading the countries',
-      note: 'The country whose callsigns start like the one after the slash, under the name that the ITU gives it. A callsign from one of the UK’s overseas territories counts as the UK’s. The list does not say where anybody lives. It shows {allocated} of the {count} as allocated.',
+      label: 'Visitors’ countries',
+      note: 'We work out the country from the start of the callsign after the slash. It is where the callsign is from, not where its holder lives. The UK’s count includes its overseas territories, because the international table gives their prefixes to the UK.',
     },
     // Every whole list held, published or released on request.
     overTime: {
       title: 'Allocated in each list',
       list: 'List',
       file: 'Get each series in each of these lists (CSV, {size})',
-      label: 'Comparing the lists',
-      note: 'Each allocated callsign is counted once, even if its list repeats it. A list known to be missing thousands of them is not here. The others may still lack a few dozen. Where two lists in a row have the same counts, only one is here. Every series is under the level it has now. Entries in no series, such as a visitor’s callsign, are not counted: at most {count} in any of these lists. The lists do not say why a count rose or fell.',
+      label: 'Lists left out',
+      note: 'A list known to be missing thousands of allocated callsigns is left out, because it would show a fall that did not happen. So is one with the same counts as the list before it.',
     },
-    whatLabel: 'What a series is',
-    whatLead: 'All the callsigns that start the same way, not counting any regional letter: M7TEE and MM7TEE are both M7. In 2#0 and 2#1, the # is where the regional letter goes. The level of each comes from ',
+    whatLabel: 'Series',
+    what: 'A callsign’s prefix, without any regional letter: M7TEE and MM7TEE are both M7. The # in 2#0 and 2#1 is where that letter goes. Levels are from Ofcom’s guidance.',
     whatLink: 'Ofcom’s guidance',
-    whatRest: ' of October 2025, which also says which are formerly issued. It has G2 as both, and says that a G2 callsign is only for someone who held it before.',
-    readingLabel: 'Reading the counts',
-    reading: 'Each entry in the list is counted, so a callsign with two entries counts twice.',
-    // {what} is the list's own phrase (leavesOut in its meta.json).
-    leavesOut: 'This list leaves out {what}, so some counts here are too low.',
-    uncounted: {
-      lead: 'Not counted: {listed}.',
-      otherStatus: { one: '{count} more entry in these series, shown as available or with no status', many: '{count} more entries in these series, shown as available or with no status' },
-      visitors: { one: '{count} visitor’s callsign (M/…)', many: '{count} visitors’ callsigns (M/…)' },
-      unread: { one: '{count} entry that we cannot read as a callsign', many: '{count} entries that we cannot read as a callsign' },
+    most: {
+      label: 'How many there can be',
+      note: 'Three letters can be put together in {ways} ways (26 × 26 × 26). Ofcom withholds {withheld} of them as suffixes, which leaves {left} for each series. Some Allocated callsigns in this list are outside that sum: {allocatedWithheld} with a withheld suffix, and {allocatedTwo} with only two letters.',
+      link: 'Ofcom withholds',
     },
-    openedLabel: 'When a series opened',
-    openedNote: 'We give the month only where an Ofcom document fixes it, so most have none. A callsign’s licence can have a start date from before its series opened: see carried origin.',
-    openedLink: 'carried origin',
+    // Shown only where the list counted is known to be missing some. {what} is
+    // the list's own phrase (leavesOut in its meta.json). A letter is recorded
+    // only where another list shows that the callsigns with it exist.
+    gapLabel: 'Gap in this list',
+    gap: 'Ofcom’s file is missing {what}.',
+    gapLetter: 'The {letter} can be anywhere in the suffix. Other Ofcom lists do have them, so this looks like a fault in the file.',
+    gapEffect: 'Some counts here are too low because of it.',
   },
   // The page of every held copy of the contest callsign table.
   contestTablesPage: {
@@ -701,7 +684,7 @@ export const V1_COPY = {
       // What the table says and no more: who its series are allocated to,
       // the holder named as the table spells it. It is not a statement about
       // where anybody operated.
-      prefixHolder: ' In the international table of call-sign series, every series beginning {covered} is allocated to {holder}.',
+      prefixHolder: 'In the international table of call-sign series, every series beginning {covered} is allocated to {holder}.',
       whoLink: 'Who decides what is allowed',
       visitor: 'This has the form of a visitor’s callsign: a UK prefix, a slash, and then a home callsign, here {home}.',
       // Where the part after the slash was noted as not looking like a

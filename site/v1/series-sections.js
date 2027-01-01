@@ -18,18 +18,16 @@ import { fill, inFigures, link, pageHead, seriesAnchor, seriesName, sideSection,
  * @property {boolean} former   listed as formerly issued
  * @property {number} allocated
  * @property {number} reserved
- * @property {number | null} notTaken  three-letter endings neither in use nor withheld; null for a series not issued now
  */
 /**
  * @typedef {object} SeriesModel
- * @property {{ date: string, page: string, leavesOut: string | null }} list
+ * @property {{ date: string, page: string, leavesOut: string | null, leavesOutLetter: string | null }} list
  * @property {{ level: 'Foundation' | 'Intermediate' | 'Full' | null, series: Series[] }[]} levels  null for series our table does not have
- * @property {{ otherStatus: number, visitors: number, unread: number }} uncounted  the list's other entries
- * @property {{ count: number, without: string | null, withheld: number } | null} endings  what notTaken is counted from: how many, and the letter none of them has; null where it cannot be counted
- * @property {Record<Form, number>} forms  every entry of the list, by how its callsign is written
- * @property {{ countries: { country: string, entries: number }[], unplaced: number, allocated: number }} visitors  the visitors' callsigns by country, most first; those that no one country can be given for; and how many of them all are allocated
+ * @property {{ ways: number, withheld: number, allocatedWithheld: number, allocatedTwo: number }} most  how many three-letter suffixes there are and how many Ofcom withholds; then the allocated callsigns outside that sum, with a withheld suffix and with two letters
+ * @property {Record<Form, number>} forms every entry of the list, by how its callsign is written
+ * @property {{ countries: { country: string, entries: number }[], unplaced: number }} visitors  the visitors' callsigns by country, most first; and those that no one country can be given for
  * @property {string[]} clubLetters       the regional letters that only a club uses
- * @property {{ levels: readonly string[], lists: { date: string, page: string, allocated: number[] }[], inNoSeries: number, file: { href: string, bytes: number } } | null} overTime  what was allocated at each level in every list counted, newest first, and the most allocated entries that any of them has in no series
+ * @property {{ levels: readonly string[], lists: { date: string, page: string, allocated: number[] }[], file: { href: string, bytes: number } } | null} overTime  what was allocated at each level in every list counted, newest first
  */
 /** @typedef {keyof typeof V1_COPY.seriesPage.forms} Form */
 
@@ -85,20 +83,28 @@ function overTimeSection({ levels, lists, file }) {
   return section;
 }
 
-/** @param {NonNullable<SeriesModel['endings']>} endings @returns {HTMLElement} */
-function notTakenSection({ count, without, withheld }) {
-  const copy = V1_COPY.seriesPage.notTakenNote;
-  const of = without === null ? fill(copy.of, { count: inFigures(count) }) : fill(copy.ofWithout, { count: inFigures(count), letter: without });
-  return sideSection(V1_COPY.seriesPage.notTaken,
-    ...withLink(fill(copy.lead, { of, withheld: inFigures(withheld) }), copy.withheldLink, 'withheld-suffixes.html'),
-    ` ${without === null ? '' : `${fill(copy.gap, { letter: without })} `}`,
-    ...withLink(copy.kept, copy.keptLink, copy.keptHref),
-    ' ',
-    ...withLink(copy.limits, copy.limitsLink, 'glossary.html#def-status-available'));
+/** @param {SeriesModel['most']} most @returns {HTMLElement} */
+function mostSection({ ways, withheld, allocatedWithheld, allocatedTwo }) {
+  const copy = V1_COPY.seriesPage.most;
+  const said = fill(copy.note, {
+    ways: inFigures(ways),
+    withheld: inFigures(withheld),
+    left: inFigures(ways - withheld),
+    allocatedWithheld: inFigures(allocatedWithheld),
+    allocatedTwo: inFigures(allocatedTwo),
+  });
+  return sideSection(copy.label, ...withLink(said, copy.link, 'withheld-suffixes.html'));
 }
 
-/** @param {Series} s @param {boolean} withNotTaken @returns {(string | HTMLElement)[]} */
-function row(s, withNotTaken) {
+/** @param {string} what @param {string | null} letter @returns {HTMLElement} */
+function gapSection(what, letter) {
+  const copy = V1_COPY.seriesPage;
+  const said = [fill(copy.gap, { what }), ...(letter === null ? [] : [fill(copy.gapLetter, { letter })]), copy.gapEffect];
+  return sideSection(copy.gapLabel, said.join(' '));
+}
+
+/** @param {Series} s @returns {(string | HTMLElement)[]} */
+function row(s) {
   const copy = V1_COPY.seriesPage;
   const name = el('span', null, seriesName(s.key));
   name.id = seriesAnchor(s.key);
@@ -107,36 +113,18 @@ function row(s, withNotTaken) {
     note === null ? name : el('span', null, name, ' ', el('span', { class: 'whose-day' }, note)),
     inFigures(s.allocated),
     inFigures(s.reserved),
-    ...(withNotTaken ? [s.notTaken === null ? '–' : inFigures(s.notTaken)] : []),
   ];
 }
 
-/**
- * The last row of a level's table. Its count of what is not taken is of the
- * series that have one, which are those somebody can now be given.
- * @param {string} level @param {Series[]} series @param {boolean} withNotTaken @returns {HTMLElement[]}
- */
-function totalRow(level, series, withNotTaken) {
+/** The last row of a level's table. @param {string} level @param {Series[]} series @returns {HTMLElement[]} */
+function totalRow(level, series) {
   /** @param {(s: Series) => number} of @returns {string} */
   const sum = (of) => inFigures(series.reduce((n, s) => n + of(s), 0));
   return [
     fill(V1_COPY.seriesPage.total, { level }),
     sum((s) => s.allocated),
     sum((s) => s.reserved),
-    ...(withNotTaken ? [sum((s) => s.notTaken ?? 0)] : []),
   ].map((text) => el('b', null, text));
-}
-
-/** @param {SeriesModel['uncounted']} uncounted @returns {string} */
-function uncountedLine({ otherStatus, visitors, unread }) {
-  const copy = V1_COPY.seriesPage.uncounted;
-  /** @type {[number, { one: string, many: string }][]} */
-  const kinds = [[otherStatus, copy.otherStatus], [visitors, copy.visitors], [unread, copy.unread]];
-  const said = kinds.filter(([n]) => n > 0).map(([n, words]) => fill(n === 1 ? words.one : words.many, { count: inFigures(n) }));
-  if (said.length === 0) return '';
-  const last = said[said.length - 1];
-  const listed = said.length === 1 ? last : `${said.slice(0, -1).join(', ')}${said.length > 2 ? ',' : ''} and ${last}`;
-  return ` ${fill(copy.lead, { listed })}`;
 }
 
 /**
@@ -156,14 +144,13 @@ export function renderStatic(model) {
   const body = el('div', { class: 'files-page' });
   const lists = el('div', { class: 'files-lists' });
   const named = fill(copy.listNamed, { date: dayInWords(model.list.date) });
-  const count = model.levels.reduce((n, level) => n + level.series.length, 0);
-  lists.appendChild(el('p', { class: 'files-count' }, ...withLink(fill(copy.count, { count: String(count), list: named }), named, model.list.page)));
-  const withNotTaken = model.endings !== null;
+  lists.appendChild(el('p', { class: 'files-count' }, ...withLink(fill(copy.count, { list: named }), named, model.list.page)));
+  lists.appendChild(el('p', { class: 'files-ours' }, copy.ours));
   for (const { level, series } of model.levels) {
-    const rows = series.map((s) => row(s, withNotTaken));
+    const rows = series.map(row);
     lists.appendChild(el('section', { class: 'files-list series-list' },
       el('h2', null, level ?? copy.unlisted),
-      table([copy.series, copy.allocated, copy.reserved, ...(withNotTaken ? [copy.notTaken] : [])], level === null ? rows : [...rows, totalRow(level, series, withNotTaken)])));
+      table([copy.series, copy.allocated, copy.reserved], level === null ? rows : [...rows, totalRow(level, series)])));
   }
   lists.appendChild(formsSection(model));
   if (model.forms.visitor > 0) lists.appendChild(visitorsSection(model.visitors));
@@ -171,14 +158,11 @@ export function renderStatic(model) {
   body.appendChild(lists);
 
   const side = el('aside', { class: 'files-side' });
-  side.appendChild(sideSection(copy.whatLabel, copy.whatLead, link(OFCOM_GUIDANCE, copy.whatLink), copy.whatRest));
-  side.appendChild(sideSection(copy.readingLabel,
-    `${copy.reading}${model.list.leavesOut === null ? '' : ` ${fill(copy.leavesOut, { what: model.list.leavesOut })}`}${uncountedLine(model.uncounted)}`));
-  if (model.endings !== null) side.appendChild(notTakenSection(model.endings));
-  side.appendChild(sideSection(copy.formsLabel, copy.formsNote));
-  if (model.forms.visitor > 0) side.appendChild(sideSection(copy.visitors.label, fill(copy.visitors.note, { allocated: inFigures(model.visitors.allocated), count: inFigures(model.forms.visitor) })));
-  if (model.overTime !== null) side.appendChild(sideSection(copy.overTime.label, fill(copy.overTime.note, { count: inFigures(model.overTime.inNoSeries) })));
-  side.appendChild(sideSection(copy.openedLabel, ...withLink(copy.openedNote, copy.openedLink, 'glossary.html#def-carried-origin')));
+  side.appendChild(sideSection(copy.whatLabel, ...withLink(copy.what, copy.whatLink, OFCOM_GUIDANCE)));
+  side.appendChild(mostSection(model.most));
+  if (model.list.leavesOut !== null) side.appendChild(gapSection(model.list.leavesOut, model.list.leavesOutLetter));
+  if (model.forms.visitor > 0) side.appendChild(sideSection(copy.visitors.label, copy.visitors.note));
+  if (model.overTime !== null) side.appendChild(sideSection(copy.overTime.label, copy.overTime.note));
   body.appendChild(side);
   page.appendChild(body);
   return page;

@@ -164,6 +164,7 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .files-side{flex:1 1 280px;min-width:0;margin-top:40px}
 .files-count{margin:8px 0 0;font-size:28px;line-height:1.3;color:var(--ink)}
 @media(max-width:560px){.files-count{font-size:20px}}
+.files-ours{margin:8px 0 0;max-width:640px;color:var(--ink-2)}
 .files-list{margin-top:40px}
 
 /* ---- the page of one release: its name, what it holds, the file, its neighbours ---- */
@@ -550,6 +551,7 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .noted-text{display:block;margin-top:4px;color:var(--muted)}
 .form-text{margin-top:0;color:inherit}
 .noted-label + .form-text{margin-top:4px}
+.form-holder{margin-top:.6rem}
 .form-links{display:block;margin-top:4px}
 .noted-text:empty{display:none}
 /* On a phone the rule moves to the left edge, and the day sits above what

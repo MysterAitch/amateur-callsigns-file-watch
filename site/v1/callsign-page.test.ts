@@ -400,7 +400,8 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
   const form = () => document.querySelector('[data-section="this-form"]');
   const formLeads = () => [...(form()?.querySelectorAll('.form-item > .noted-label') ?? [])].map((lead) => lead.textContent ?? '');
   const formItems = () => [...(form()?.querySelectorAll('.form-item') ?? [])].map((item) => ({
-    text: item.querySelector('.form-text')?.textContent ?? '',
+    // One line here for each paragraph on the page.
+    text: [...item.querySelectorAll('.form-text')].map((p) => p.textContent).join('\n'),
     links: [...item.querySelectorAll('a')].map((a) => `${a.textContent ?? ''} -> ${a.getAttribute('href') ?? ''}`),
   }));
 
@@ -861,7 +862,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     ] as const) {
       await openPage(query);
       expect(formItems(), query).toEqual([{
-        text: `${base} is the callsign here. What is written before or after a slash is added when operating, and is not part of the callsign in the Ofcom files. In the international table of call-sign series, every series beginning ${covered} is allocated to ${holder}.`,
+        text: `${base} is the callsign here. What is written before or after a slash is added when operating, and is not part of the callsign in the Ofcom files.\nIn the international table of call-sign series, every series beginning ${covered} is allocated to ${holder}.`,
         links: ['Operating away or abroad -> anatomy.html#slashes', 'Who decides what is allowed -> anatomy.html#who'],
       }]);
       expect(onward(), query).toEqual([`Look up ${base} instead -> callsign.html?c=${base}`]);
@@ -900,7 +901,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     await openPage('?c=M/9A2PIZ');
     expect(document.querySelector('h1')?.textContent).toBe('M/9A2PIZ');
     expect(formItems()).toEqual([{
-      text: 'This has the form of a visitor’s callsign: a UK prefix, a slash, and then a home callsign, here 9A2PIZ. In the international table of call-sign series, every series beginning 9A is allocated to Croatia (Republic of).',
+      text: 'This has the form of a visitor’s callsign: a UK prefix, a slash, and then a home callsign, here 9A2PIZ.\nIn the international table of call-sign series, every series beginning 9A is allocated to Croatia (Republic of).',
       links: ['Operating away or abroad -> anatomy.html#slashes', 'Who decides what is allowed -> anatomy.html#who'],
     }]);
     // It follows the answer, ahead of the dates and files.
@@ -1211,7 +1212,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
 
   it('CallsignPage_ForACallsignFromAnotherCountry_SaysItIsNotAUkOneAndWhoseSeriesItIsIn', async () => {
     const NOT_UK = (callsign: string) => `UK amateur callsigns begin with G, M, or 2, and ${callsign} does not.`;
-    const HELD_BY = (covered: string, holder: string) => ` In the international table of call-sign series, every series beginning ${covered} is allocated to ${holder}.`;
+    const HELD_BY = (covered: string, holder: string) => `\nIn the international table of call-sign series, every series beginning ${covered} is allocated to ${holder}.`;
     const PARTS = 'The parts of a callsign -> anatomy.html#parts';
     const WHO = 'Who decides what is allowed -> anatomy.html#who';
     const cases: [string, string, string, string[]][] = [
