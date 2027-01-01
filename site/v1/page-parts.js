@@ -72,8 +72,8 @@ export const seriesHref = (series) => `callsign-series.html#${encodeURIComponent
 export const callsignHref = (callsign) => `callsign.html?c=${encodeURIComponent(callsign)}`;
 
 /**
- * A callsign the record holds something about, as a link to its page. One made
- * up or quoted to explain something stays as plain text.
+ * A callsign as a link to its page, which says so where no file has it. One
+ * made up or quoted to explain something stays as plain text.
  * @param {string} callsign
  * @returns {HTMLElement}
  */
