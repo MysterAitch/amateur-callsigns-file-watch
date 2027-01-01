@@ -395,6 +395,18 @@ export const FOI_ENTRY_CONVERSIONS: Record<string, readonly FoiSourceConversion[
   'ofcom-268766677-available-m0': [
     typedExportConversion('raw-extract-list-of-available-m0-callsigns.csv', [constantColumn('Country', 'M'), constantColumn('Current Series', '0'), constantColumn('Type', 'Call Sign'), constantColumn('Allocated Flag', 'N')]),
   ],
+  // ofcom-274238031 (2014-11): the 8 columns again, in a workbook of the older
+  // format.
+  'ofcom-274238031-typed-lists': [
+    typedExportConversion('raw-extract-sheet-1-amateur-foundation.csv', [constantColumn('Country', 'M'), constantColumn('Current Series', '6'), constantColumn('Type', 'Call Sign'), constantColumn('Allocated Flag', 'N')]),
+    typedExportConversion('raw-extract-sheet-2-amateur-intermediate.csv', [constantColumn('Country', '2'), constantColumn('Current Series', '0'), constantColumn('Type', 'Call Sign'), constantColumn('Allocated Flag', 'N')]),
+    typedExportConversion('raw-extract-sheet-3-amateur-full.csv', [
+      contentBearingColumn('Country', "the callsign's own country decomposition - this combined sheet mixes a handful of non-M values in (five G and one GB)"),
+      contentBearingColumn('Current Series', "the callsign's own series decomposition - this combined sheet mixes a handful of non-0 values in, and 1 blank"),
+      constantColumn('Type', 'Call Sign'),
+      constantColumn('Allocated Flag', 'N'),
+    ]),
+  ],
   // wdtk-271469 (2015-06): same 8-column shape, differently named sheets.
   'wdtk-271469-typed-lists': [
     typedExportConversion('raw-extract-sheet-1-amateur-foundation.csv', [constantColumn('Country', 'M'), constantColumn('Current Series', '6'), constantColumn('Type', 'Call Sign'), constantColumn('Allocated Flag', 'N')]),

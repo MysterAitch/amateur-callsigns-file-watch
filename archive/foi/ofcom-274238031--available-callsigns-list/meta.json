@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "sourceKey": "ofcom-foi",
+  "requestId": null,
+  "ofcomReference": "1-274238031",
+  "requestUrl": null,
+  "publicationUrl": "http://stakeholders.ofcom.org.uk/freedom-of-information/foi-responses/2014/November2014/1-274238031/",
+  "title": "List of available Amateur Radio Call-signs",
+  "requester": null,
+  "requestedAt": "2014-11-18",
+  "requestedAtNote": "the day Ofcom received the request, as its letter states",
+  "respondedAt": "2014-11-27",
+  "outcome": "successful",
+  "dataVintage": "2014-11-26",
+  "dataVintageNote": "the date in the workbook's own name; the letter is dated the next day",
+  "datasetClasses": ["available-pool"],
+  "converter": { "script": "src/shared/foi-normalise.ts", "variant": "ofcom-274238031-typed-lists" },
+  "files": {
+    "Amateur_Call_signs_available_26-11-2014.xls": {
+      "bytes": 3443712,
+      "sha256": "79bf258f154b0fc2f94cf42d8464065fc3a09b21a39fde0e37ac3f9180da4a40",
+      "role": "data",
+      "datasetClasses": ["available-pool"],
+      "contentsIndicative": "a workbook in Excel's older format with three sheets of eight columns: Amateur Foundation (7,316 rows), Amateur Intermediate (8,906), and Amateur Full (7,427)",
+      "witnesses": [
+        {
+          "channel": "ukgwa",
+          "url": "https://webarchive.nationalarchives.gov.uk/ukgwa/20160707064224id_/http://stakeholders.ofcom.org.uk/binaries/foi/2015/january/Amateur_Call_signs_available_26-11-2014.xls",
+          "sha256": "79bf258f154b0fc2f94cf42d8464065fc3a09b21a39fde0e37ac3f9180da4a40",
+          "fetchedAt": "2027-01-01"
+        }
+      ]
+    },
+    "raw-extract-sheet-1-amateur-foundation.csv": {
+      "bytes": 504878,
+      "sha256": "8dcb03791aa545a2714e26379d8e1f34045896e365b8d4916bdebb4cb984beb0",
+      "role": "extract",
+      "extractOf": "Amateur_Call_signs_available_26-11-2014.xls",
+      "extractedBy": "src/shared/xls-extract.ts"
+    },
+    "raw-extract-sheet-2-amateur-intermediate.csv": {
+      "bytes": 632425,
+      "sha256": "dc6e1c47d092dea99cbaaa3f39f97b873b4f38410c54b4a521cd96fc12de73d5",
+      "role": "extract",
+      "extractOf": "Amateur_Call_signs_available_26-11-2014.xls",
+      "extractedBy": "src/shared/xls-extract.ts"
+    },
+    "raw-extract-sheet-3-amateur-full.csv": {
+      "bytes": 467961,
+      "sha256": "0e6cd9b95a29bcd8853769af73a535849b548c3a37de587a88298730d5724e6c",
+      "role": "extract",
+      "extractOf": "Amateur_Call_signs_available_26-11-2014.xls",
+      "extractedBy": "src/shared/xls-extract.ts"
+    },
+    "normalised--sheet-1-amateur-foundation.csv": {
+      "bytes": 387785,
+      "sha256": "18bb4a20f3a8b9bfa5f0a989dedbe8ec1722fe418149c7e608ea01488d0f5261",
+      "role": "normalised",
+      "normalisedFrom": "raw-extract-sheet-1-amateur-foundation.csv",
+      "contentsIndicative": "header callsign,status,licence_class,suffix; 7,316 rows sorted by callsign; Value/Status/Product/Reference carried verbatim; Country ('M')/Current Series ('6')/Type ('Call Sign')/Allocated Flag ('N') required-present, not carried",
+      "recordCount": 7316
+    },
+    "normalised--sheet-2-amateur-intermediate.csv": {
+      "bytes": 489892,
+      "sha256": "b696d105c7b3b51eddf122e32ff6fa52008228900d525b1e5caa303f4533e96a",
+      "role": "normalised",
+      "normalisedFrom": "raw-extract-sheet-2-amateur-intermediate.csv",
+      "contentsIndicative": "header callsign,status,licence_class,suffix; 8,906 rows sorted by callsign, five of them with a date in the callsign's place; Value/Status/Product/Reference carried verbatim; Country ('2')/Current Series ('0')/Type ('Call Sign')/Allocated Flag ('N') required-present, not carried",
+      "recordCount": 8906
+    },
+    "normalised--sheet-3-amateur-full.csv": {
+      "bytes": 349092,
+      "sha256": "cbd6e6a8e3fe87e38bde579de66ad83c5138566dbf88f39cd82994e0736a2177",
+      "role": "normalised",
+      "normalisedFrom": "raw-extract-sheet-3-amateur-full.csv",
+      "contentsIndicative": "header callsign,status,licence_class,suffix; 7,427 rows sorted by callsign; Value/Status/Product/Reference carried verbatim; Country/Current Series/Type/Allocated Flag not carried",
+      "recordCount": 7427
+    },
+    "1-274238031.pdf": {
+      "bytes": 44667,
+      "sha256": "dc4b735ea3fa59e81be59d71d6af7f80bc97112254b78c62a0987dc6dba97e65",
+      "role": "response-letter",
+      "witnesses": [
+        {
+          "channel": "ukgwa",
+          "url": "https://webarchive.nationalarchives.gov.uk/ukgwa/20160707064222id_/http://stakeholders.ofcom.org.uk/binaries/foi/2015/january/1-274238031.pdf",
+          "sha256": "dc4b735ea3fa59e81be59d71d6af7f80bc97112254b78c62a0987dc6dba97e65",
+          "fetchedAt": "2027-01-01"
+        }
+      ]
+    },
+    "raw-extract-1-274238031.md": {
+      "bytes": 1479,
+      "sha256": "ffd3efba0e58d2d15f027286fbad0679624a96064fac20f1dc3d87cb964dda0a",
+      "role": "extract",
+      "extractOf": "1-274238031.pdf"
+    },
+    "correspondence.md": {
+      "bytes": 2011,
+      "sha256": "a9a3bf0b1f35f2415bfb2c0dd9532d069de66955b5af15d2bb5d4ca95e0aceaf",
+      "role": "transcript"
+    }
+  }
+}

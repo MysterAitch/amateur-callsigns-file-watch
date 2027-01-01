@@ -32,9 +32,9 @@ file ([ADR 0021](https://github.com/MysterAitch/amateur-callsigns-file-watch/blo
 | 2026-09-22 | ✔ | ✔ | at build | at build |
 | 2026-12-24 | ✔ | ✔ | at build | at build |
 
-## FOI lane (54 entries)
+## FOI lane (55 entries)
 
-Extracts: `mech` = mechanically re-derivable (xlsx, via `src/shared/xlsx-extract.ts`);
+Extracts: `mech` = mechanically re-derivable (by the tool its `meta.json` names as `extractedBy`);
 `transcr` = attested transcription of a PDF (see the entry's raw-extract file).
 Entries with no data files are record-only responses (not-held, referrals, or
 datasets attested but not yet recovered - see each entry's meta and correspondence).
@@ -65,6 +65,7 @@ datasets attested but not yet recovered - see each entry's meta and corresponden
 | ofcom-2025-09-11--callsigns--all-callsigns | successful | register-snapshot | 2025-09-11 | ✔ 1 | 1 mech | `ofcom-2025-09-11-register` | ✔ 1 |
 | ofcom-210648--corrupt-annex-callsigns | successful | register-snapshot | 2021-01 | ✔ 1 | 1 mech | `ofcom-210648-corrupt-annex-register` | ✔ 1 |
 | ofcom-268766677--available-m0-callsigns | successful | available-pool | 2014-09-23 | ✔ 1 | 1 mech + 1 transcr | `ofcom-268766677-available-m0` | ✔ 1 |
+| ofcom-274238031--available-callsigns-list | successful | available-pool | 2014-11-26 | ✔ 1 | 3 mech + 1 transcr | `ofcom-274238031-typed-lists` | ✔ 3 |
 | ofcom-285990--available-list-jun-2016 | successful | reference-context | 2016-06-29 | — | 1 transcr | — | — |
 | ofcom-299351--available-list-referral | successful | reference-context | — | — | 1 transcr | — | — |
 | ofcom-337399--all-callsigns-published-copy | successful | register-snapshot, forbidden-list | 2016-09 | ✔ 1 | 1 transcr | — | — |

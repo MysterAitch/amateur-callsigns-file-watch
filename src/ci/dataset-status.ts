@@ -96,7 +96,7 @@ export function renderDatasetStatus(): string {
     '',
     `## FOI lane (${foi.length} entries)`,
     '',
-    'Extracts: `mech` = mechanically re-derivable (xlsx, via `src/shared/xlsx-extract.ts`);',
+    'Extracts: `mech` = mechanically re-derivable (by the tool its `meta.json` names as `extractedBy`);',
     '`transcr` = attested transcription of a PDF (see the entry\'s raw-extract file).',
     'Entries with no data files are record-only responses (not-held, referrals, or',
     'datasets attested but not yet recovered - see each entry\'s meta and correspondence).',

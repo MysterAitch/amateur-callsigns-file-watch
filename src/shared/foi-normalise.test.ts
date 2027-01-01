@@ -1903,6 +1903,10 @@ describe('FOI archive golden master', { tags: ['data-validity'] }, () => {
     expectEntryReproduced('ofcom-268766677--available-m0-callsigns', AVAILABLE_M0_VARIANT, [7459]);
   });
 
+  it('FoiArchive_AvailableListOfNovember2014_ReproducesCommittedNormalisedFilesByteForByte', () => {
+    expectEntryReproduced('ofcom-274238031--available-callsigns-list', 'ofcom-274238031-typed-lists', [7316, 8906, 7427]);
+  });
+
   it('FoiArchive_Wdtk261814Entry_ReproducesCommittedNormalisedFilesByteForByte', () => {
     expectEntryReproduced('wdtk-261814--available-callsigns-list', TYPED_8COL_VARIANT, [6711, 8645, 7229]);
   });

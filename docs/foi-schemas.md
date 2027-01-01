@@ -102,6 +102,7 @@ fail the conversion.
 | `ofcom-2025-09-11-register` | `ofcom-2025-09-11--callsigns--all-callsigns` |
 | `ofcom-210648-corrupt-annex-register` | `ofcom-210648--corrupt-annex-callsigns` |
 | `ofcom-268766677-available-m0` | `ofcom-268766677--available-m0-callsigns` |
+| `ofcom-274238031-typed-lists` | `ofcom-274238031--available-callsigns-list` |
 | `ofcom-498903-reissue-events` | `ofcom-498903--reissued-callsigns-since-2010` |
 | `ofcom-498906-reciprocal-events` | `ofcom-498906--reciprocal-licences-since-2010` |
 | `ofcom-756622-register-and-forbidden` | `ofcom-756622--published-register-csv` |
@@ -658,6 +659,62 @@ Required-present but not carried (issue #577 - VERIFIED against the actual raw v
 
 - `Country`: verified constant `M` on every row
 - `Current Series`: verified constant `0` on every row
+- `Type`: verified constant `Call Sign` on every row
+- `Allocated Flag`: verified constant `N` on every row
+
+Row order: **sorted-by-first-column** — source rows arrive in no meaningful order; sorted by callsign for diffability.
+
+### `ofcom-274238031-typed-lists`
+
+**`raw-extract-sheet-1-amateur-foundation.csv`** (csv, utf8)
+
+| output column | source | kind |
+|---|---|---|
+| `callsign` | `Value` | verbatim |
+| `status` | `Status` | verbatim |
+| `licence_class` | `Product` | verbatim |
+| `suffix` | `Reference` | verbatim |
+
+Required-present but not carried (issue #577 - VERIFIED against the actual raw values, not merely declared):
+
+- `Country`: verified constant `M` on every row
+- `Current Series`: verified constant `6` on every row
+- `Type`: verified constant `Call Sign` on every row
+- `Allocated Flag`: verified constant `N` on every row
+
+Row order: **sorted-by-first-column** — source rows arrive in no meaningful order; sorted by callsign for diffability.
+
+**`raw-extract-sheet-2-amateur-intermediate.csv`** (csv, utf8)
+
+| output column | source | kind |
+|---|---|---|
+| `callsign` | `Value` | verbatim |
+| `status` | `Status` | verbatim |
+| `licence_class` | `Product` | verbatim |
+| `suffix` | `Reference` | verbatim |
+
+Required-present but not carried (issue #577 - VERIFIED against the actual raw values, not merely declared):
+
+- `Country`: verified constant `2` on every row
+- `Current Series`: verified constant `0` on every row
+- `Type`: verified constant `Call Sign` on every row
+- `Allocated Flag`: verified constant `N` on every row
+
+Row order: **sorted-by-first-column** — source rows arrive in no meaningful order; sorted by callsign for diffability.
+
+**`raw-extract-sheet-3-amateur-full.csv`** (csv, utf8)
+
+| output column | source | kind |
+|---|---|---|
+| `callsign` | `Value` | verbatim |
+| `status` | `Status` | verbatim |
+| `licence_class` | `Product` | verbatim |
+| `suffix` | `Reference` | verbatim |
+
+Required-present but not carried (issue #577 - VERIFIED against the actual raw values, not merely declared):
+
+- `Country`: content-bearing, not value-verified - the callsign's own country decomposition - this combined sheet mixes a handful of non-M values in (five G and one GB)
+- `Current Series`: content-bearing, not value-verified - the callsign's own series decomposition - this combined sheet mixes a handful of non-0 values in, and 1 blank
 - `Type`: verified constant `Call Sign` on every row
 - `Allocated Flag`: verified constant `N` on every row
 

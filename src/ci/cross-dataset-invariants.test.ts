@@ -236,9 +236,9 @@ describe.skipIf(!duckDbAvailable())('cross-dataset invariants — real-archive f
     for (const r of d.rows) expect(r.issuedBeforeVintage).toBeLessThanOrEqual(r.allocatedWithDate);
   });
 
-  it('OverlapMatrix_RealArchive_HasTenPoolRowsAndVintageOrderedRegisterColumns', () => {
-    // Ten available-pool snapshots (2013–2016) as rows.
-    expect(m.pools.length).toBe(10);
+  it('OverlapMatrix_RealArchive_HasElevenPoolRowsAndVintageOrderedRegisterColumns', () => {
+    // Eleven available-pool snapshots (2013–2016) as rows.
+    expect(m.pools.length).toBe(11);
     // Thirty-four surviving register columns: nine open-data publications
     // (including the two web-archive-recovered vintages, 2025-11-11 and
     // 2026-01-14) plus twenty-five FOI register-snapshots (two FOI snapshots

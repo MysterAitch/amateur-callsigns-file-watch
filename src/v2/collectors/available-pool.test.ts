@@ -47,9 +47,10 @@ const SUFFIX_ENTRY = 'wdtk-174341--available-callsigns-list'; // sub-shape A (20
 const PREAMBLE_ENTRY = 'wdtk-224333--available-callsigns-list'; // sub-shape A with preamble (2014-08)
 const TYPED_ENTRY = 'wdtk-247308--available-callsigns-list'; // sub-shape B (2015-02)
 
-// The ten available-pool disclosures the family covers (2013-09..2016-01).
+// The eleven available-pool disclosures the family covers (2013-09..2016-01).
 const AVAILABLE_POOL_ENTRY_KEYS = [
   'ofcom-268766677--available-m0-callsigns',
+  'ofcom-274238031--available-callsigns-list',
   ...[
     'wdtk-174341', 'wdtk-197896', 'wdtk-224333', 'wdtk-247308', 'wdtk-261814',
     'wdtk-271469', 'wdtk-294011', 'wdtk-299321', 'wdtk-309076',
@@ -73,9 +74,9 @@ describe('available-pool family collection', { tags: ['data-validity'] }, () => 
     }
 
     const sources = collectAvailablePoolSources();
-    // Eight three-sheet disclosures, the combined-sheet 2016 export, and the
+    // Nine three-sheet disclosures, the combined-sheet 2016 export, and the
     // M0-only list of 2014.
-    expect(sources.length).toBe(26);
+    expect(sources.length).toBe(29);
     for (const source of sources) {
       expect(source.family).toBe('available-pool');
       expect(source.subjectKind).toBe('pool-slot');
