@@ -67,6 +67,42 @@ export function publicationLine(points, statuses) {
 }
 
 /**
+ * The line as stretches of one status each, so that a status is named once for
+ * as long as it goes on. A dotted part belongs to a stretch only where the same
+ * status is on both sides of it: before the first status, after the last, or
+ * between two that differ, nothing shows what the callsign had, and it is in a
+ * stretch with no status. So is a box, which ends the stretch before it.
+ * @param {LinePart[]} parts
+ * @returns {{ status: string | null, parts: LinePart[] }[]}  each with its status mark
+ */
+export function stretchesOf(parts) {
+  /** @type {{ status: string | null, parts: LinePart[] }[]} */
+  const stretches = [];
+  /** @type {LinePart[]} */
+  let waiting = [];
+  const settle = () => {
+    if (waiting.length > 0) stretches.push({ status: null, parts: waiting });
+    waiting = [];
+  };
+  for (const part of parts) {
+    if (part.drawn === 'dotted') {
+      waiting.push(part);
+      continue;
+    }
+    const last = stretches[stretches.length - 1];
+    if (part.drawn === 'solid' && last?.status === part.marker) {
+      last.parts.push(...waiting, part);
+      waiting = [];
+      continue;
+    }
+    settle();
+    stretches.push({ status: part.drawn === 'solid' ? part.marker : null, parts: [part] });
+  }
+  settle();
+  return stretches;
+}
+
+/**
  * The reasons that more than one publication on the line lacks the callsign
  * for, each with those publications. Said once, under the line; a reason only
  * one of them has is said beside it.

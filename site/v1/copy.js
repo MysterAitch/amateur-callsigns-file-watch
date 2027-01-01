@@ -649,7 +649,7 @@ export const V1_COPY = {
       notListed: 'Not listed',
       notListedIn: 'The publication has {rows} rows: {title}',
       notIn: 'Not in {title}',
-      noStatusIn: 'Listed in {title}, which gives no status',
+      noStatusIn: 'Listed, with no status, in {title}',
       // A reason that several publications share, under the line.
       reasonOnce: '{dates}. {reason}',
       // One publication with two lists in it that each give a status.

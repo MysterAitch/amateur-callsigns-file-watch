@@ -591,16 +591,26 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 /* What each publication says of the callsign, as parts of one line. The number
    is beside the line and not on it: on it, the line was cut at every number,
    and solid could not be told from dotted. */
-.publication-line{list-style:none;margin:16px 0 0;padding:0;font-size:16px}
-.publication-line>li{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr);column-gap:28px;align-items:center;margin:0;padding:10px 0}
+.publication-line{list-style:none;margin:0;padding:0;font-size:16px}
+.publication-line>li{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr);column-gap:28px;align-items:center;margin:0;padding:7px 0}
 .publication-line>li::before{content:"";position:absolute;left:44px;top:0;bottom:0;border-left:3px solid var(--ink)}
-/* Two solid parts meet only where the status changes. */
-.publication-line>.solid+.solid::before{top:7px}
 .publication-line>.dotted::before{border-left-style:dotted;border-left-color:var(--ink-2)}
 .publication-line>.boxed{border:1px solid var(--ink);margin:0 0 0 -1px;padding-right:14px}
 .publication-line>.boxed::before{display:none}
 .publication-line .count{text-align:right;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
-.publication-line .status{display:block;font-size:18px;font-weight:600}
+/* The status is what a reader comes for, so it has a column of its own. */
+.stretches{margin-top:14px;border-bottom:1px solid var(--line)}
+.stretch{display:grid;grid-template-columns:132px minmax(0,1fr);column-gap:14px;padding:10px 0;border-top:1px solid var(--line)}
+.stretch>.publication-line{grid-column:2}
+.stretch-name{margin:0;padding-top:7px;font-size:22px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+/* On a phone there is no room for the column, so the name is a shaded bar
+   above its stretch. A stretch with no status has no bar, and a rule keeps it
+   from reading as part of the one above. */
+@media(max-width:560px){
+  .stretches{border-bottom:0}
+  .stretch{display:block;padding:0 0 8px;border-top:0}
+  .stretch>.publication-line:first-child{border-top:1px solid var(--line)}
+  .stretch-name{margin-bottom:4px;padding:5px 12px;border-radius:4px;background:var(--bg-2);font-size:19px}}
 .publication-line .when{font-variant-numeric:tabular-nums}
 .publication-line>.dotted{color:var(--ink-2)}
 .publication-line>.dotted .count{font-size:14px;font-weight:400}

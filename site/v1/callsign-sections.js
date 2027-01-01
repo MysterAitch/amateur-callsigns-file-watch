@@ -33,7 +33,7 @@ import { markInWords } from './file-entry.js';
 import { inlineTerm, provenanceChip, termCue } from './glossary.js';
 import { callsignHref, callsignLink, fill as fillTemplate, inFigures, link, seriesHref, seriesName, withLink } from './page-parts.js';
 import { citedPublication, publicationName } from './publication-name.js';
-import { publicationLine, sharedReasons } from './publication-line.js';
+import { publicationLine, sharedReasons, stretchesOf } from './publication-line.js';
 import { publicationsOf } from './publications.js';
 import { mountSuffixSeries } from './suffix-series.js';
 
@@ -3029,70 +3029,84 @@ function othersByReason({ others, about }) {
 /** @param {{ vintage: string | null }} point @returns {string} */
 const datedAs = ({ vintage }) => (vintage === null ? V1_COPY.callsign.files.undated : dayInWords(vintage));
 
-// The line of what each publication says: each part with how many it covers
-// beside it. A status is shown where it starts, and again after a break; a
-// screen reader hears it at every solid part, and hears the numbers as counts.
-// No part rests on being solid or dotted alone: its words say the same.
+// The line of what each publication says, as stretches of one status with its
+// name beside them. Each part has how many publications it covers beside it,
+// which a screen reader hears as a count. No part rests on being solid or
+// dotted alone: its words say the same.
 /** @param {HTMLElement} surface @param {FileListing} listing @param {(marker: string) => string} says */
 function mountPublicationLine(surface, listing, says) {
   const c = V1_COPY.callsign.files;
   const shared = sharedReasons(listing.line);
   surface.appendChild(el('p', { class: 'note line-key' }, c.lineKey));
-  const line = el('ol', { class: 'publication-line', role: 'list' });
-  let shown = '';
-  for (const { drawn, marker, points } of listing.line) {
-    const [only] = points;
-    const count = points.length;
-    const from = datedAs(only);
-    const to = datedAs(points[count - 1]);
-    const dates = el('span', { class: 'when' }, from === to ? from : fillTemplate(c.dateRange, { from, to }));
-    /** @param {import('./publication-line.js').LinePoint} point */
-    const named = (point) => fileRefNode(`${datedAs(point)} – ${point.title}`, point.ref);
-    // One publication alone is named. Several are a range of dates.
-    const which = count === 1 ? named(only) : dates;
-    const said = el('div', { class: 'said' });
-    if (drawn === 'solid') {
-      const status = listing.statuses[marker];
-      said.append(el(shown === marker ? 'span' : 'b', { class: shown === marker ? 'visually-hidden' : 'status' }, status), ' ', dates);
-      shown = marker;
-    } else if (drawn === 'boxed') {
-      said.append(el('b', { class: 'status' }, c.notListed), ' ');
-      const none = points.every(({ why }) => why?.kind === 'none');
-      if (count > 1) said.append(dates, none ? `. ${c.why.none}.` : '');
-      else said.append(none ? `${c.why.none}. ` : '', ...fillTemplateNodes(c.notListedIn, { title: named(only), rows: inFigures(only.rows) }));
-      shown = '';
-    } else if (only.why?.form !== undefined) {
-      said.append(...fillTemplateNodes(c.listedAs, { form: callsignLink(only.why.form), which }));
-    } else if (marker === '.') {
-      for (const point of points) {
-        const note = point.why?.note ?? null;
-        const one = el('div');
-        one.append(...fillTemplateNodes(c.notIn, { title: named(point) }));
-        if (note !== null && !shared.has(note)) one.append(' ', el('span', { class: 'file-why' }, note));
-        said.appendChild(one);
-      }
-    } else if (count === 1 && (marker === '?' || marker === '-')) {
-      said.append(...fillTemplateNodes(c.noStatusIn, { title: which }));
-    } else {
-      said.append(says(marker), ' ', which);
-    }
-    const inferred = points.filter((point) => point.inferred !== undefined).length;
-    if (inferred > 0) {
-      const how = inferred < count ? c.inferredSome : count === 1 ? c.inferredOnly : c.inferredAll;
-      said.append(' ', el('span', { class: 'inferred' }, fillTemplate(how, { count: inFigures(inferred) })));
-    }
-    const number = el('span', { class: 'count' });
-    const times = el('span', null, fillTemplate(c.times, { count: inFigures(count) }));
-    times.setAttribute('aria-hidden', 'true');
-    number.append(times, el('span', { class: 'visually-hidden' }, fillTemplate(count === 1 ? c.timesSaidOne : c.timesSaid, { count: inFigures(count) })));
-    line.appendChild(el('li', { class: drawn }, number, said));
+  const stretches = el('div', { class: 'stretches' });
+  for (const { status, parts } of stretchesOf(listing.line)) {
+    const name = status !== null ? listing.statuses[status] : parts[0].drawn === 'boxed' ? c.notListed : null;
+    const stretch = el('div', { class: 'stretch' });
+    if (name !== null) stretch.appendChild(el('p', { class: 'stretch-name' }, name));
+    const line = el('ol', { class: 'publication-line', role: 'list' });
+    if (name !== null) line.setAttribute('aria-label', name);
+    for (const part of parts) line.appendChild(linePart(part, shared, says));
+    stretch.appendChild(line);
+    stretches.appendChild(stretch);
   }
-  surface.appendChild(line);
+  surface.appendChild(stretches);
   for (const [reason, points] of shared) {
     const warn = el('span', { class: 'fileref-warn' }, '!');
     warn.setAttribute('aria-hidden', 'true');
     surface.appendChild(el('p', { class: 'note line-reason' }, warn, fillTemplate(c.reasonOnce, { dates: inWordsList(points.map(datedAs)), reason })));
   }
+}
+
+/**
+ * One part of the line.
+ * @param {import('./publication-line.js').LinePart} part
+ * @param {ReadonlyMap<string, unknown>} shared  the reasons given once under the line
+ * @param {(marker: string) => string} says
+ * @returns {HTMLElement}
+ */
+function linePart({ drawn, marker, points }, shared, says) {
+  const c = V1_COPY.callsign.files;
+  const [only] = points;
+  const count = points.length;
+  const from = datedAs(only);
+  const to = datedAs(points[count - 1]);
+  const dates = el('span', { class: 'when' }, from === to ? from : fillTemplate(c.dateRange, { from, to }));
+  /** @param {import('./publication-line.js').LinePoint} point */
+  const named = (point) => fileRefNode(`${datedAs(point)} – ${point.title}`, point.ref);
+  // One publication alone is named. Several are a range of dates.
+  const which = count === 1 ? named(only) : dates;
+  const said = el('div', { class: 'said' });
+  if (drawn === 'solid') {
+    said.appendChild(dates);
+  } else if (drawn === 'boxed') {
+    const none = points.every(({ why }) => why?.kind === 'none');
+    if (count > 1) said.append(dates, none ? `. ${c.why.none}.` : '');
+    else said.append(none ? `${c.why.none}. ` : '', ...fillTemplateNodes(c.notListedIn, { title: named(only), rows: inFigures(only.rows) }));
+  } else if (only.why?.form !== undefined) {
+    said.append(...fillTemplateNodes(c.listedAs, { form: callsignLink(only.why.form), which }));
+  } else if (marker === '.') {
+    for (const point of points) {
+      const note = point.why?.note ?? null;
+      const one = el('div');
+      one.append(...fillTemplateNodes(c.notIn, { title: named(point) }));
+      if (note !== null && !shared.has(note)) one.append(' ', el('span', { class: 'file-why' }, note));
+      said.appendChild(one);
+    }
+  } else if (count === 1 && (marker === '?' || marker === '-')) {
+    said.append(...fillTemplateNodes(c.noStatusIn, { title: which }));
+  } else {
+    said.append(says(marker), ' ', which);
+  }
+  const inferred = points.filter((point) => point.inferred !== undefined).length;
+  if (inferred > 0) {
+    const how = inferred < count ? c.inferredSome : count === 1 ? c.inferredOnly : c.inferredAll;
+    said.append(' ', el('span', { class: 'inferred' }, fillTemplate(how, { count: inFigures(inferred) })));
+  }
+  const number = el('span', { class: 'count' });
+  const times = el('span', null, fillTemplate(c.times, { count: inFigures(count) }));
+  times.setAttribute('aria-hidden', 'true');
+  number.append(times, el('span', { class: 'visually-hidden' }, fillTemplate(count === 1 ? c.timesSaidOne : c.timesSaid, { count: inFigures(count) })));
+  return el('li', { class: drawn }, number, said);
 }
 
 /** @param {string[]} items @returns {string} */

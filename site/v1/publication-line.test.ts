@@ -40,9 +40,16 @@ function line(root: HTMLElement): string[] {
   return [...root.querySelectorAll('.publication-line > li')].map((li) => {
     const seen = li.cloneNode(true) as Element;
     for (const hidden of seen.querySelectorAll('.visually-hidden')) hidden.remove();
-    return `${li.className} ${readingText(seen.querySelector('.count'))} | ${withoutJune(readingText(seen.querySelector('.said')).trim())}`;
+    // A stretch's name is read where it starts.
+    const name = li.previousElementSibling === null ? li.closest('.stretch')?.querySelector('.stretch-name')?.textContent ?? '' : '';
+    return `${li.className} ${readingText(seen.querySelector('.count'))} | ${withoutJune(`${name} ${readingText(seen.querySelector('.said')).trim()}`.trim())}`;
   });
 }
+/** Each stretch: its name, and how each part of it is drawn. */
+const stretches = (root: HTMLElement): [string | null, string][] => [...root.querySelectorAll('.stretch')].map((stretch) => [
+  stretch.querySelector('.stretch-name')?.textContent ?? null,
+  [...stretch.querySelectorAll('.publication-line > li')].map((li) => li.className).join(' '),
+]);
 const withoutJune = (words: string): string => words.replace(/(?<!\b\d{1,2} )June? (?=\d{4})/g, '');
 const notes = (root: HTMLElement): string[] => [...root.querySelectorAll('.line-reason')].map((p) => withoutJune(readingText(p)));
 
@@ -58,6 +65,24 @@ describe('Callsign page: the line of what each publication says', { tags: ['ui']
       'solid 2x | Available 2006 to 2007',
       'solid 2x | Allocated 2008 to 2009',
     ]);
+  });
+
+  it('Stretches_WhereOneStatusGoesOnAcrossListsThatLackIt_AreOneStretchNamedOnce', () => {
+    expect(stretches(mounted('O.O.O', yearly({}, PARTIAL, {}, NO_TYPE, {})))).toEqual([['Allocated', 'solid dotted solid dotted solid']]);
+  });
+
+  it('Stretches_WhereAnIncompleteListIsBetweenTwoStatuses_GiveItToNeither', () => {
+    // Nothing shows which of the two it had then.
+    expect(stretches(mounted('O.R', yearly({}, PARTIAL, {})))).toEqual([['Allocated', 'solid'], [null, 'dotted'], ['Reserved', 'solid']]);
+  });
+
+  it('Stretches_BeforeTheFirstStatusAndAfterTheLast_HaveNoName', () => {
+    expect(stretches(mounted('?O.', yearly({}, {}, PARTIAL)))).toEqual([[null, 'dotted'], ['Allocated', 'solid'], [null, 'dotted']]);
+    expect(stretches(mounted('??', yearly({}, {})))).toEqual([[null, 'dotted']]);
+  });
+
+  it('Stretches_WhereAFullListLacksIt_AreBrokenThereByOneNamedNotListed', () => {
+    expect(stretches(mounted('O.O', yearly(...plain(3))))).toEqual([['Allocated', 'solid'], ['Not listed', 'boxed'], ['Allocated', 'solid']]);
   });
 
   it('Line_WhereAListOfAvailableCallsignsHasIt_CountsThatListAndOneThatDoesNotIsPassedOver', () => {
@@ -121,7 +146,7 @@ describe('Callsign page: the line of what each publication says', { tags: ['ui']
   });
 
   it('Line_WhereTheEarliestListGivesNoStatus_StartsDotted', () => {
-    expect(line(mounted('?OO', yearly({}, {}, {})))).toEqual(['dotted 1x | Listed in FOI List 2001 2001, which gives no status', 'solid 2x | Allocated 2002 to 2003']);
+    expect(line(mounted('?OO', yearly({}, {}, {})))).toEqual(['dotted 1x | Listed, with no status, in FOI List 2001 2001', 'solid 2x | Allocated 2002 to 2003']);
     expect(line(mounted('--O', yearly({}, {}, {})))[0]).toBe('dotted 2x | Listed, with no status. 2001 to 2002');
   });
 
@@ -151,11 +176,14 @@ describe('Callsign page: the line of what each publication says', { tags: ['ui']
       for (const silent of spoken.querySelectorAll('[aria-hidden="true"]')) silent.remove();
       return withoutJune(readingText(spoken).trim());
     });
-    expect(heard[0]).toBe('2 publications: Allocated 2001 to 2002');
+    expect(heard[0]).toBe('2 publications: 2001 to 2002');
     expect(heard[1]).toMatch(/^1 publication: Not in /);
-    // Said again where a reader sees only an unbroken status.
-    expect(heard[2]).toBe('1 publication: Allocated 2004');
-    expect(root.querySelector('.publication-line')?.getAttribute('role')).toBe('list');
+    expect(heard[2]).toBe('1 publication: 2004');
+    // The list is named by its status, and told to be one: a list drawn with
+    // no marks may not be taken for a list.
+    const list = root.querySelector('.publication-line');
+    expect([list?.getAttribute('role'), list?.getAttribute('aria-label')]).toEqual(['list', 'Allocated']);
+    expect(mounted('?', yearly({})).querySelector('.publication-line')?.hasAttribute('aria-label')).toBe(false);
   });
 
   it('Line_WhateverTheHistory_ItsListedPartsAddUpToTheCountInTheHeading', () => {
@@ -165,7 +193,7 @@ describe('Callsign page: the line of what each publication says', { tags: ['ui']
         const root = mounted(h, yearly(...[...kinds.slice(shift), ...kinds.slice(0, shift)]));
         const listed = [...h].filter((mark) => mark !== '.').length;
         const added = [...root.querySelectorAll('.publication-line > li')]
-          .filter((li) => !/Not (?:in|listed) /.test(li.textContent))
+          .filter((li) => li.className !== 'boxed' && !/Not in /.test(li.textContent))
           .reduce((sum, li) => sum + Number(li.querySelector('.count')?.textContent.match(/\d+/)?.[0]), 0);
         expect(added, `${h} ${shift}`).toBe(listed);
         expect(root.querySelector('h2')?.textContent).toContain(listed === 6 ? 'all 6' : `${listed} of the 6`);

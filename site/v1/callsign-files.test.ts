@@ -32,10 +32,10 @@ function mounted(h: string, manifest: ShardManifest, key = 'M7TEE', about: Param
   return root;
 }
 
-/** Each part of the line (publication-line.test.ts): how many publications it covers, and its words, the status it goes on with included. */
+/** Each part of the line (publication-line.test.ts): how many publications it covers, and the name of its stretch with its words. */
 const rows = (root: HTMLElement): string[][] => [...root.querySelectorAll('.publication-line > li')].map((li) => [
   li.querySelector('.count [aria-hidden]')?.textContent ?? '',
-  readingText(li.querySelector('.said')).trim(),
+  `${li.className === 'dotted' ? '' : li.closest('.stretch')?.querySelector('.stretch-name')?.textContent ?? ''} ${readingText(li.querySelector('.said')).trim()}`.trim(),
 ]);
 
 function others(root: HTMLElement): { summary: string; files: string[] } | null {
@@ -268,8 +268,8 @@ describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, ()
     const manifest = holdings([file('2016-09-20'), file('2017-01-01'), file('2018-01-01'), file('2019-01-01')]);
     const root = mounted('-?!Z', manifest);
     expect(rows(root).map((r) => r[1])).toEqual([
-      expect.stringMatching(/^Listed in .*, which gives no status$/),
-      expect.stringMatching(/^Listed in .*, which gives no status$/),
+      expect.stringMatching(/^Listed, with no status, in .*20 Sep 2016$/),
+      expect.stringMatching(/^Listed, with no status, in .*1 Jan 2017$/),
       // The mark covers a blank status beside a filled one as well as two
       // different statuses, so the words must be true of both.
       expect.stringMatching(/^Listed more than once, and the rows do not give the same status\. /),
