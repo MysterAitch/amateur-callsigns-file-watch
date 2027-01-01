@@ -153,7 +153,7 @@ describe.skipIf(!duckDbAvailable())('flags distribution — ledger vs legacy cla
   it('Flags_SpreadsheetDates_FoldedFallsShortOfLegacyByExactlyTheAvailabilityLists', () => {
     // Six lists of available callsigns each hold four date cells: June,
     // September, October, and November, five lists with 2015 dates and one with
-    // 2016. The ledger raises no flags on such lists; nothing else may be lost.
+    // 2016. A seventh has those and February, in 2014. The ledger raises no flags on such lists; nothing else may be lost.
     const f = baselineFlags.get('excel-date-shape');
     const l = legacyFlags.get('excel-date-shape');
     expect({
@@ -161,7 +161,7 @@ describe.skipIf(!duckDbAvailable())('flags distribution — ledger vs legacy cla
       callsigns: (l?.distinctCallsigns ?? 0) - (f?.callsigns ?? 0),
       allocated: (l?.allocated ?? 0) - (f?.allocated ?? 0),
       sources: (l?.sources ?? 0) - (f?.sources ?? 0),
-    }).toEqual({ records: 24, callsigns: 8, allocated: 0, sources: 6 });
+    }).toEqual({ records: 29, callsigns: 13, allocated: 0, sources: 7 });
   });
 
   it('Flags_FoldHigherClass_FoldedNeverFallsBelowLegacy_TheRawVerbatimGain', () => {
