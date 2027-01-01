@@ -11,7 +11,9 @@
  * look-up can then tell "none held" from "could not be read".
  *
  * For a suffix of three letters, each file also has what Ofcom's files say of
- * it in every series, from the newest whole list where that has the callsign.
+ * it in every series, from the newest whole list where that has the callsign,
+ * and its history: one mark for each dataset, as on its own page. Most
+ * histories are shared by many callsigns, so each is written once.
  *
  *   reads    <site-root>/callsign/data/datasets.json and the files it names
  *   writes   <site-root>/callsign/data/suffixes/<letter>.json
@@ -31,7 +33,7 @@ const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
 const WITH_SUFFIX = /\d([A-Z]{2,4})$/;
 
 interface Dataset { vintage: string | null; classes: string[]; intendedComplete: boolean | null }
-interface Held { h: string; l?: { d: number; s?: string[] } }
+interface Held { h: string; l?: { d: number; s?: string[] }; o?: Record<string, number[]> }
 
 /**
  * What the files say of one callsign: its status in the newest whole list, or,
@@ -59,6 +61,15 @@ function saidOf({ h, l }: Held, list: number): [string, number] {
   return [both !== '' ? both : h[at] ?? '-', at];
 }
 
+/** A callsign's history, with the mark of its other form in a file that lists only that. */
+function historyOf({ h, o = {} }: Held, held: ReadonlyMap<string, Held>): string {
+  const marks = [...h];
+  for (const [form, positions] of Object.entries(o)) {
+    for (const i of positions) if (marks[i] === '.') marks[i] = held.get(form)?.h[i] ?? '.';
+  }
+  return marks.join('');
+}
+
 export function buildV1SuffixIndex(siteRoot: string): { suffixes: number; callsigns: number } {
   const data = path.join(siteRoot, 'callsign', 'data');
   const read = (name: string): unknown => {
@@ -72,6 +83,7 @@ export function buildV1SuffixIndex(siteRoot: string): { suffixes: number; callsi
 
   const bySuffix = new Map<string, string[]>();
   const inSeries = new Map<string, Record<string, Said>>();
+  const history = new Map<string, Record<string, string>>();
   let callsigns = 0;
   for (const [callsign, record] of [...held].sort(([a], [b]) => codepointCompare(a, b))) {
     const suffix = WITH_SUFFIX.exec(callsign)?.[1];
@@ -86,6 +98,7 @@ export function buildV1SuffixIndex(siteRoot: string): { suffixes: number; callsi
     const [status, at] = saidOf(record, list);
     const said: Said = parts.rsl !== '' ? [status, at, callsign] : at === list ? status : [status, at];
     inSeries.set(suffix, { ...inSeries.get(suffix), [parts.pre]: said });
+    history.set(suffix, { ...history.get(suffix), [parts.pre]: historyOf(record, held) });
   }
   if (callsigns === 0) throw new Error(`build-v1-suffix-index: ${data} has no callsign with a suffix`);
 
@@ -94,7 +107,11 @@ export function buildV1SuffixIndex(siteRoot: string): { suffixes: number; callsi
   const ordered = [...bySuffix].sort(([a], [b]) => codepointCompare(a, b));
   for (const letter of LETTERS) {
     const own = <T>(entries: Iterable<[string, T]>) => Object.fromEntries([...entries].filter(([suffix]) => suffix.startsWith(letter)));
-    fs.writeFileSync(path.join(folder, `${letter}.json`), JSON.stringify({ suffixes: own(ordered), inSeries: { list, said: own(inSeries) } }));
+    const ownHistory = Object.entries(own(history));
+    const histories = [...new Set(ownHistory.flatMap(([, bySeries]) => Object.values(bySeries)))].sort(codepointCompare);
+    const position = new Map(histories.map((h, i) => [h, i]));
+    const byPosition = Object.fromEntries(ownHistory.map(([suffix, bySeries]) => [suffix, Object.fromEntries(Object.entries(bySeries).map(([series, h]) => [series, position.get(h)]))]));
+    fs.writeFileSync(path.join(folder, `${letter}.json`), JSON.stringify({ suffixes: own(ordered), inSeries: { list, said: own(inSeries), histories, history: byPosition } }));
   }
   return { suffixes: bySuffix.size, callsigns };
 }

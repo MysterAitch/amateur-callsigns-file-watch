@@ -28,7 +28,7 @@ describe('build-v1-suffix-index - the callsigns with each suffix', { tags: ['uni
   const records = (callsigns: Record<string, unknown>) => { manifest(['a']); fs.writeFileSync(path.join(data(), 'a.json'), JSON.stringify({ shard: 'a', callsigns })); };
   const inSeries = (letter: string) => {
     const file = path.join(data(), 'suffixes', `${letter}.json`);
-    return (parseJsonObject(fs.readFileSync(file, 'utf8'), file) as { inSeries: { list: number; said: Record<string, unknown> } }).inSeries;
+    return (parseJsonObject(fs.readFileSync(file, 'utf8'), file) as { inSeries: { list: number; said: Record<string, unknown>; histories: string[]; history: Record<string, Record<string, number>> } }).inSeries;
   };
   const suffixes = (letter: string) => {
     const file = path.join(data(), 'suffixes', `${letter}.json`);
@@ -85,9 +85,9 @@ describe('build-v1-suffix-index - the callsigns with each suffix', { tags: ['uni
       M3TQQ: { h: '.OOR', l: { d: 2, s: ['O'] } },
     });
     buildV1SuffixIndex(root);
-    expect(inSeries('T')).toEqual({ list: 3, said: { TQQ: { M7: 'O', 20: 'R', G3: 'OR', M3: 'R' } } });
+    expect(inSeries('T')).toMatchObject({ list: 3, said: { TQQ: { M7: 'O', 20: 'R', G3: 'OR', M3: 'R' } } });
     // A letter with nothing to say still names the list it was asked of.
-    expect(inSeries('Q')).toEqual({ list: 3, said: {} });
+    expect(inSeries('Q')).toMatchObject({ list: 3, said: {} });
   });
 
   it('SuffixIndex_WhenTheNewestListLacksACallsign_GivesTheLastFileThatHasIt', () => {
@@ -113,6 +113,23 @@ describe('build-v1-suffix-index - the callsigns with each suffix', { tags: ['uni
     });
     buildV1SuffixIndex(root);
     expect(inSeries('T').said).toEqual({ TQQ: { G3: ['O', 3, 'GM3TQQ'], M7: 'O' } });
+  });
+
+  it('SuffixIndex_ForEachSeries_GivesItsWholeHistoryAndWritesOneThatManyShareOnce', () => {
+    records({
+      M7TQQ: { h: '.O.O', l: { d: 3, s: ['O'] } },
+      '20TQQ': { h: '.O.O', l: { d: 3, s: ['O'] } },
+      M3TQQ: { h: '.R..', l: { d: 1, s: ['R'] } },
+      // Listed once with a regional letter, where the list lacks it without.
+      G3TQQ: { h: 'A..O', l: { d: 3, s: ['O'] }, o: { GM3TQQ: [1] } },
+      GM3TQQ: { h: '.R..', l: { d: 1, s: ['R'] }, o: { G3TQQ: [0, 3] } },
+    });
+    buildV1SuffixIndex(root);
+    const { histories, history } = inSeries('T');
+    const read = Object.fromEntries(Object.entries(history.TQQ).map(([series, i]) => [series, histories[i]]));
+    expect(read).toEqual({ M7: '.O.O', 20: '.O.O', M3: '.R..', G3: 'AR.O' });
+    expect(histories).toHaveLength(3);
+    expect(inSeries('Q')).toMatchObject({ histories: [], history: {} });
   });
 
   it('SuffixIndex_ForASuffixOfAnotherLengthOrASeriesNotInTheTable_GivesItNoStatusBySeries', () => {

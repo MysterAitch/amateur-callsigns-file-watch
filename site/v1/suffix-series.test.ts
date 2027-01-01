@@ -41,6 +41,76 @@ const textOf = (node: Element | null | undefined) => (node?.textContent ?? '').r
 const rows = (host: HTMLElement) => [...host.querySelectorAll('tbody tr')].filter((row) => row.querySelector('td') !== null).map((row) => [...row.querySelectorAll('td')].map(textOf));
 const rowOf = (host: HTMLElement, callsign: string) => rows(host).find(([first]) => first === callsign);
 
+describe('a suffix in every series: how long each status has been given', { tags: ['ui'] }, () => {
+  // In order: a list of available callsigns, two whole lists, a part of one,
+  // and the newest.
+  const DATASETS = [
+    { lane: 'foi', entry: 'pool', vintage: '2015-02-25', classes: ['available-pool'] },
+    { lane: 'foi', entry: 'a', vintage: '2016-09', classes: ['register-snapshot'] },
+    { lane: 'foi', entry: 'b', vintage: '2019-08-12', classes: ['register-snapshot'] },
+    { lane: 'foi', entry: 'part', vintage: '2020-10-23', classes: ['register-snapshot'], intendedComplete: false },
+    { lane: 'open-data', entry: '2026-12-24', vintage: '2026-12-24', classes: ['register-snapshot'] },
+  ];
+  /** The notes of M0TQQ, given its history. */
+  const notes = (h: string): string[] => {
+    const last = h.replace(/\.+$/, '').length - 1;
+    const said: Record<string, SaidOfSuffix> = last === -1 ? {} : { M0: last === 4 ? h[4] : [h[last], last] };
+    const host = document.createElement('section');
+    const all = { ...manifest(), datasets: DATASETS } as unknown as ShardManifest;
+    mountSuffixSeries(host, suffixInSeries('TQQ', { list: 4, said: { TQQ: said }, histories: [h], history: last === -1 ? {} : { TQQ: { M0: 0 } } }, all));
+    const row = [...host.querySelectorAll('tbody tr')].find((tr) => textOf(tr.querySelector('td')) === 'M0TQQ');
+    return [...(row?.querySelectorAll('.files-note') ?? [])].map(textOf);
+  };
+
+  it('SuffixInSeries_WhenTheStatusHasNotChanged_SaysSinceWhenAndInHowManyLists', () => {
+    expect(notes('.OO.O')).toEqual(['Allocated in every list since our earliest, September 2016 (3 lists), apart from 1 incomplete list']);
+    expect(notes('.OOOO')).toEqual(['Allocated in every list since our earliest, September 2016 (4 lists)']);
+    expect(notes('?OOOO')).toEqual(['Allocated in every list since September 2016 (4 lists)', 'Before that, Available in 1']);
+  });
+
+  it('SuffixInSeries_WhenTheStatusChanged_SaysWhatCameBefore', () => {
+    expect(notes('?ROOO')).toEqual(['Allocated in every list since 12 August 2019 (3 lists)', 'Before that, Available in 1 and Reserved in 1']);
+    expect(notes('..OOO')).toEqual(['Allocated in every list since 12 August 2019 (3 lists)', 'In no earlier list']);
+  });
+
+  it('SuffixInSeries_WhenOnlyTheNewestListGivesTheStatus_SaysSoWithoutCountingToOne', () => {
+    expect(notes('.RR.O')).toEqual(['Allocated in this list only', 'Before that, Reserved in 2']);
+    expect(notes('....O')).toEqual(['Allocated in this list only', 'In no earlier list']);
+  });
+
+  it('SuffixInSeries_WhenAListHasItWithNoStatus_LeavesThatListOutOfTheCount', () => {
+    expect(notes('.O-OO')).toEqual(['Allocated in every list since our earliest, September 2016 (3 lists)']);
+    expect(notes('.-O.O')).toEqual(['Allocated in every list since 12 August 2019 (2 lists), apart from 1 incomplete list', 'Before that, listed with no status in 1']);
+  });
+
+  it('SuffixInSeries_ForACallsignOnlyInOtherPublications_SaysHowManyAndWhatTheySaid', () => {
+    expect(notes('?RO..')).toEqual(['In 3 of the other 4 Ofcom publications we hold, the last of 12 August 2019: Available in 1, Allocated in 1, and Reserved in 1']);
+    expect(notes('.RR..')).toEqual(['Reserved in 2 of the other 4 Ofcom publications we hold, the last of 12 August 2019']);
+    expect(notes('.R...')).toEqual(['Reserved in 1 of the other 4 Ofcom publications we hold, of September 2016']);
+    expect(notes('.-...')).toEqual(['Listed with no status in 1 of the other 4 Ofcom publications we hold, of September 2016']);
+  });
+
+  it('SuffixInSeries_WhenANoteSaysEveryList_SaysWhichListsThoseAre', () => {
+    const drawnWith = (h: string) => {
+      const host = document.createElement('section');
+      mountSuffixSeries(host, suffixInSeries('TQQ', { list: 4, said: { TQQ: { M0: 'O' } }, histories: [h], history: { TQQ: { M0: 0 } } }, { ...manifest(), datasets: DATASETS } as unknown as ShardManifest));
+      return textOf(host);
+    };
+    expect(drawnWith('.OOOO')).toContain('“Every list” means each one we hold that gives a status.');
+    expect(drawnWith('....O')).not.toContain('“Every list”');
+  });
+
+  it('SuffixInSeries_ForACallsignInNoPublication_SaysThat', () => {
+    expect(notes('.....')).toEqual(['In no Ofcom publication we hold']);
+  });
+
+  it('SuffixInSeries_ForAnIndexFromBeforeHistoriesWereKept_SaysOnlyWhatItKnows', () => {
+    // A browser can hold the older file beside the newer page.
+    expect(rowOf(drawn('TQQ', { M7: ['R', 1], M0: 'O' }), 'M7TQQ')?.[2]).toBe('In an earlier file');
+    expect(rowOf(drawn('TQQ', { M7: ['R', 1], M0: 'O' }), 'M0TQQ')?.[2]).toBe('');
+  });
+});
+
 describe('a suffix in every series', { tags: ['ui'] }, () => {
   it('SuffixInSeries_ForAnySuffix_HasARowForEverySeriesUnderItsLevelOfLicence', () => {
     const host = drawn('TQQ', { M7: 'O' });
