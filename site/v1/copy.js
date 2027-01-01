@@ -573,6 +573,31 @@ export const V1_COPY = {
       sourceLink: 'the RSGB Contest Committee’s table',
       sourceHref: 'https://www.rsgbcc.org/hf/information/scc.shtml',
     },
+    // A suffix entered alone, in every series. "Available" is said only where
+    // a file says it: being in no file does not show it.
+    suffixSeries: {
+      heading: '{suffix} in every series',
+      from: 'Each status is from Ofcom’s list of {date}.',
+      leavesOut: 'That list is missing {what}.',
+      undated: 'an unknown date',
+      callsign: 'Callsign',
+      status: 'Status',
+      noStatus: 'Listed, with no status',
+      notListed: 'Not listed',
+      withheld: 'Not listed. Ofcom withholds this suffix.',
+      earlier: 'Not listed. {status} in the file of {date}.',
+      earlierNoStatus: 'Not listed. In the file of {date}, with no status.',
+      kept: 'Not listed. Kept for the holder of {callsign}.',
+      // Beneath the callsign.
+      opened: 'Opened in {month}',
+      former: 'Formerly issued',
+      formerHolder: 'Only for someone who held it before',
+      reading: 'Not listed does not mean available. Ofcom’s guidance lets you choose a prefix and suffix when you apply, but not a suffix it withholds, or a callsign that someone has held in the past five years.',
+      readingLink: 'Ofcom’s guidance',
+      keptWhy: 'Ofcom has reserved the matching M8 for each 2#0 holder, and the matching M9 for each 2#1. Its lists do not show this.',
+      keptLink: 'Ofcom has reserved',
+      keptHref: 'https://www.ofcom.org.uk/siteassets/resources/documents/manage-your-licence/amateur/amateur-radio-phase-2-and-3-review.pdf',
+    },
     // The table of which held files list the callsign, and what they say.
     files: {
       // The count is of Ofcom's files: the contest table is checked too, and
@@ -990,6 +1015,10 @@ export const V1_COPY = {
       // Two to four letters alone, which are read as a suffix.
       withSuffixOne: '{suffix} is not a whole callsign. We hold a record of 1 callsign with the suffix {suffix}:',
       withSuffix: '{suffix} is not a whole callsign. We hold a record of {count} callsigns with the suffix {suffix}:',
+      // Where a table of every series follows, and the callsigns outside it.
+      withSuffixTabledOne: '{suffix} is not a whole callsign. We hold a record of 1 callsign with the suffix {suffix}.',
+      withSuffixTabled: '{suffix} is not a whole callsign. We hold a record of {count} callsigns with the suffix {suffix}.',
+      withSuffixElsewhere: 'Not in the table below:',
       withSuffixNone: 'We hold no record of a callsign with the suffix {suffix} either.',
       // In place of the hint above when the suffix is one the data's table of
       // suffixes used for a time names: what a named body records of it, once

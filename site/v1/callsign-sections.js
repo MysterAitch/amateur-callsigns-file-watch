@@ -33,6 +33,7 @@ import { markInWords } from './file-entry.js';
 import { inlineTerm, provenanceChip, termCue } from './glossary.js';
 import { callsignHref, callsignLink, fill as fillTemplate, inFigures, link, seriesHref, seriesName, withLink } from './page-parts.js';
 import { citedPublication, publicationName } from './publication-name.js';
+import { mountSuffixSeries } from './suffix-series.js';
 
 // A section's title, a level-two heading beneath the callsign's level-one
 // heading (the shell's section-label rule, in shell.css).
@@ -142,6 +143,7 @@ const sectionLabel = (text) => el('h2', { class: 'lbl' }, text);
  * @property {string[]} [amongWords]  on a miss, the callsigns entered among other words
  * @property {LookalikeCallsign[]} [lookalikes]  on a miss, the callsigns held that look like what was entered
  * @property {string[] | null} [withSuffix]  on a miss, the callsigns held with what was entered as their suffix; null where it is not one, or that could not be read
+ * @property {import('./suffix-series.js').SuffixSeries | null} [suffixSeries]  on a miss, a suffix of three letters in every series; null where it is not one, or that could not be read
  * @property {boolean} [suffixWithheld]  on a miss, what was entered is a suffix on the list of withheld ones
  * @property {string | null} [startOf]  on a miss, the series whose callsigns start with what was entered
  * @property {NonNullable<LetterMeaning['more']>[]} [letterAsides]  on a miss, what is recorded of the second letter of each callsign in a longer text; where the text is the callsign alone, its parts say it
@@ -966,7 +968,7 @@ function twinLabel(conflict) {
 
 /**
  * @param {object} deps
- * @param {{ key: string | null, record: CallsignRecord | null, cleaned: string, typed: string, viaRendering?: boolean, input?: LookupInput, lookalikes?: LookalikeCallsign[], withSuffix?: string[] | null }} deps.res
+ * @param {{ key: string | null, record: CallsignRecord | null, cleaned: string, typed: string, viaRendering?: boolean, input?: LookupInput, lookalikes?: LookalikeCallsign[], withSuffix?: string[] | null, suffixSeries?: import('./suffix-series.js').SuffixSeries | null }} deps.res
  * @param {ShardManifest} deps.manifest
  * @param {import('../callsign-events.js').EventRecord | null} deps.eventRecord
  * @param {import('../callsign-events.js').EventsMeta | null} deps.eventMeta
@@ -1012,7 +1014,7 @@ export function buildCallsignModel(deps) {
       return more === undefined ? [] : [more];
     });
     const currency = { known: registerIndices.length > 0, asOf: null, newest: registerIndices.length > 0 ? (deps.newestRegister?.vintage ?? null) : null, inNewest: false, statusFromNewest: false };
-    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: onTypedParts.anatomy, typedLetter, noted: notedFromText, seriesNote: onTypedParts.seriesNote, typedSeries, listedSeries: typedSeries?.series ?? null, formNotes: formNotesFor(res.cleaned, typedPieces, manifest, deps.callsignParts, deps.prefixHolder ?? null), dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input, typedPieces, amongWords: callsignsAmongWords(input?.entered ?? '', manifest.temporarySuffixes, deps.callsignParts), lookalikes: res.lookalikes ?? [], withSuffix: res.withSuffix ?? null, suffixWithheld: (manifest.withheldSuffixes ?? []).includes(res.cleaned), startOf: seriesStartedBy(res.cleaned, manifest), letterAsides, contestListing:contestListingFor(typedParts, manifest), contestDates: contestDatesFor(typedParts, manifest) ?? contestLicenseeDatesFor(typedParts, manifest, deps.callsignParts) };
+    return { key: res.cleaned !== '' ? res.cleaned : res.typed.trim(), cleaned: res.cleaned, found: false, viaRendering, latest: null, seen: null, anatomy: onTypedParts.anatomy, typedLetter, noted: notedFromText, seriesNote: onTypedParts.seriesNote, typedSeries, listedSeries: typedSeries?.series ?? null, formNotes: formNotesFor(res.cleaned, typedPieces, manifest, deps.callsignParts, deps.prefixHolder ?? null), dial: { events: [], sightings: [], findings: [], bookkeeping: [], disagreements: [], hasEvents: false, hasBookkeeping: false }, twin: null, carriedOrigin: 'neutral', series: null, seriesIntro: null, seriesIntroSource: null, currency, input, typedPieces, amongWords: callsignsAmongWords(input?.entered ?? '', manifest.temporarySuffixes, deps.callsignParts), lookalikes: res.lookalikes ?? [], withSuffix: res.withSuffix ?? null, suffixSeries: res.suffixSeries ?? null, suffixWithheld: (manifest.withheldSuffixes ?? []).includes(res.cleaned), startOf: seriesStartedBy(res.cleaned, manifest), letterAsides, contestListing:contestListingFor(typedParts, manifest), contestDates: contestDatesFor(typedParts, manifest) ?? contestLicenseeDatesFor(typedParts, manifest, deps.callsignParts) };
   }
 
   const latest = deps.latestSummary(record, manifest);
@@ -1917,14 +1919,14 @@ function appendMiss(head, model) {
   if (withSuffix !== null && withSuffix.length > 0) {
     // In place of saying there is no record: a suffix was asked about, and
     // this answers that.
-    callout.append(fillTemplate(withSuffix.length === 1 ? c.withSuffixOne : c.withSuffix, { suffix: lookedUp, count: String(withSuffix.length) }));
-    const list = el('ul', { class: 'with-suffix' });
-    for (const callsign of withSuffix) {
-      const item = el('li');
-      item.appendChild(callsignLink(callsign));
-      list.appendChild(item);
-    }
-    callout.appendChild(list);
+    const tabled = model.suffixSeries?.levels.flatMap(({ rows }) => rows.map(({ callsign }) => callsign)) ?? null;
+    const one = withSuffix.length === 1;
+    const sentence = tabled === null ? (one ? c.withSuffixOne : c.withSuffix) : one ? c.withSuffixTabledOne : c.withSuffixTabled;
+    callout.append(fillTemplate(sentence, { suffix: lookedUp, count: String(withSuffix.length) }));
+    // The table of every series has the rest.
+    const listed = tabled === null ? withSuffix : withSuffix.filter((callsign) => !tabled.includes(callsign));
+    if (tabled !== null && listed.length > 0) callout.append(` ${c.withSuffixElsewhere}`);
+    if (listed.length > 0) callout.appendChild(el('ul', { class: 'with-suffix' }, listed.map((callsign) => el('li', null, callsignLink(callsign)))));
   } else {
     if (shape === 'unrecognised') callout.append(`${fillTemplate(c.unrecognisedShape, { lookedUp })} `);
     callout.append(fillTemplate(c.noRecord, { lookedUp }));
@@ -3350,6 +3352,7 @@ function mountExtras(host, model) {
 
 export const CALLSIGN_SECTION_ORDER = [
   'fast-answer',
+  'suffix-series',
   'this-form',
   'contest-dates',
   'noted',
@@ -3382,6 +3385,7 @@ export const RECORD_DEPENDENT_SECTIONS = new Set([
  */
 export const CALLSIGN_SECTION_REGISTRY = {
   'fast-answer': { id: 'fast-answer', mount: mountFastAnswer },
+  'suffix-series': { id: 'suffix-series', mount: (host, model) => { if (model.suffixSeries) mountSuffixSeries(host, model.suffixSeries); }, shown: (model) => (model.suffixSeries ?? null) !== null },
   // Most records have nothing noted, and a heading over nothing would read as
   // a finding in itself.
   'this-form': { id: 'this-form', mount: mountThisForm, shown: (model) => (model.formNotes ?? []).length > 0 },
