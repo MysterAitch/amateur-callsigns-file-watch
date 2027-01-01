@@ -2222,6 +2222,16 @@ describe('FOI archive golden master', { tags: ['data-validity'] }, () => {
     expect(results[0].csv).toContain('\n20APN\n2021-04-20\n20APT\n');
   });
 
+  it('FoiArchive_Ofcom307858793CallbookEntry_GivesCallsignsAsPublishedAndNothingElse', { timeout: GOLDEN_MASTER_TIMEOUT_MS }, () => {
+    const [{ csv }] = expectEntryReproduced('ofcom-307858793--callbook-callsigns', 'ofcom-307858793-callbook-callsigns', [83190]);
+    const [header, ...rows] = csv.trimEnd().split('\n');
+    expect(header).toBe('callsign');
+    // The workbook these came from has names and addresses beside them.
+    expect(rows.filter(row => !/^[0-9A-Za-z]{4,7}$/.test(row))).toEqual([]);
+    // Small letters are left as Ofcom gave them.
+    expect(rows.filter(row => row !== row.toUpperCase())).toHaveLength(4);
+  });
+
   it('FoiArchive_Ofcom20200326AllocatedEntry_ReproducesCommittedNormalisedFilesByteForByte', { timeout: GOLDEN_MASTER_TIMEOUT_MS }, () => {
     const results = expectEntryReproduced('ofcom-2020-03-26--allocated-callsigns', 'ofcom-2020-03-26-allocated', [92318]);
     // The minimal Value,Status shape: status carried verbatim ('Allocated' on

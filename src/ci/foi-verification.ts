@@ -136,6 +136,9 @@ function verifyEntry(archiveDir: string, entryKey: string): FoiEntryReport {
     const notes: string[] = [];
     if (extracts.verified > 0) notes.push(`${extracts.verified} extract(s) re-derived byte-identical`);
     if (transcriptions > 0) notes.push(`${transcriptions} transcription extract(s) (attested, not re-derivable)`);
+    const ofFilesNotKept = Object.values(files)
+      .filter(decl => decl.extractOf !== undefined && Object.hasOwn(meta.filesNotKept ?? {}, decl.extractOf)).length;
+    if (ofFilesNotKept > 0) notes.push(`${ofFilesNotKept} extract(s) not re-derived: made from a file the archive does not keep`);
 
     const variant = meta.converter?.variant;
     if (typeof variant === 'string') {
