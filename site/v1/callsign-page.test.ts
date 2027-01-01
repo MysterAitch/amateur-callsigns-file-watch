@@ -1517,6 +1517,20 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     expect(answerCaveats()).toEqual(['This is the record for M7TQQQ. You looked up MW7TQQQ, which is that callsign with a regional letter. The Ofcom files list it both with and without the letter, and give a status only for the form without. W is the regional letter for Wales.']);
   });
 
+  it('CallsignPage_WhereTheEarliestListHasTheCallsignOnlyInAnotherForm_CountsThatListAndNamesTheForm', async () => {
+    await openPage('?c=M7TQQQ');
+    const dates = [...document.querySelectorAll('.dates-day')].map((day) => day.textContent);
+    expect(dates).toHaveLength(2);
+    expect(dates[0]).toContain('20 September 2016');
+    expect(dates[0]).toContain('Earliest Ofcom file we hold that lists this callsign listed as MW7TQQQ');
+    expect(dates[1]).toContain('Newest Ofcom file we hold that lists this callsign');
+    expect(dates[1]).not.toContain('listed as');
+    // The line starts there too.
+    const line = [...document.querySelectorAll('.publication-line .said')].map((said) => said.textContent);
+    expect(line).toHaveLength(2);
+    expect(line[0]).toMatch(/^Listed as MW7TQQQ in /);
+  });
+
   it('CallsignPage_RegionalFormThatAListGivesAStatus_IsAnsweredWithItsOwnRecord', async () => {
     await openPage('?c=MW7TQQZ');
     expect(page().h1s).toEqual(['MW7TQQZ']);

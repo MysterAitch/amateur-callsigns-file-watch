@@ -54,6 +54,7 @@ const sectionLabel = (text) => el('h2', { class: 'lbl' }, text);
  * @property {string} [key]    the raw archive dataset key (issue #954): secondary detail carried in a tooltip, never the primary label
  * @property {import('./file-ref.js').FileRef | null} [ref]  the file as a reference shows it, where it has a page on this site (see file-ref.js); `href` is never linked
  * @property {string} [inferred]  the date this file gives in the callsign's place, where it does
+ * @property {string} [form]  the other form this file lists the callsign in, where it has only that
  */
 
 /**
@@ -97,6 +98,7 @@ const sectionLabel = (text) => el('h2', { class: 'lbl' }, text);
  *                            so each pip's tooltip can name it (issue #921, A2)
  * @property {import('./file-ref.js').FileRef | null} [ref]  the file as a reference shows it, where it has a page on this site
  * @property {string} [inferred]  the date this file gives in the callsign's place, where it does
+ * @property {string} [form]  the other form this file lists the callsign in, where it has only that
  */
 
 /**
@@ -1068,10 +1070,11 @@ export function buildCallsignModel(deps) {
   for (const page of givenAsItself) inferredByPage.delete(page);
   for (const { at } of publicationsOf(manifest.datasets)) {
     const listing = at.filter((i) => i < h.length && h[i] !== '.');
-    if (listing.length === 0) continue;
-    const dataset = manifest.datasets[listing[0]];
+    const form = listing.length === 0 ? otherFormIn(at, record.o) : undefined;
+    if (listing.length === 0 && form === undefined) continue;
+    const dataset = manifest.datasets[listing[0] ?? at[0]];
     if (dataset.vintage == null) continue;
-    sightings.push({ vintage: dataset.vintage, title: dataset.title, ref: fileRefOf(dataset), inferred: onlyAsADate(listing, inferred) });
+    sightings.push({ vintage: dataset.vintage, title: dataset.title, ref: fileRefOf(dataset), ...(form === undefined ? { inferred: onlyAsADate(listing, inferred) } : { form }) });
   }
 
   // Event axis, findings, bookkeeping and cross-vintage disagreements, from the
@@ -1223,6 +1226,14 @@ const WHY_ORDER = ['otherForm', 'before', 'gap', 'available', 'part', 'none'];
 const isFromBefore = (vintage, day) => day !== null && vintage !== null && vintage.slice(0, day.length) < day.slice(0, vintage.length);
 
 /**
+ * The other form of a callsign that a publication lists it in, if any.
+ * @param {number[]} at  the positions of the publication's datasets
+ * @param {Record<string, number[]>} [otherwise]  the callsign's other forms, each with the positions of the files that list only that one
+ * @returns {string | undefined}
+ */
+const otherFormIn = (at, otherwise = {}) => Object.keys(otherwise).filter((form) => otherwise[form].some((i) => at.includes(i))).sort()[0];
+
+/**
  * @param {ShardManifest['datasets'][number]} dataset
  * @param {number[]} at  the positions of its publication's datasets, in the manifest's own order
  * @param {boolean} listedBefore  an earlier register list has the callsign
@@ -1231,7 +1242,7 @@ const isFromBefore = (vintage, day) => day !== null && vintage !== null && vinta
  * @returns {WhyNotListed}
  */
 function whyNotListed(dataset, at, listedBefore, { key = '', start = null, opened = null, otherwise = {} }, statusless) {
-  const [form] = Object.keys(otherwise).filter((other) => otherwise[other].some((i) => at.includes(i))).sort();
+  const form = otherFormIn(at, otherwise);
   // A form with a regional letter is never shorter than any other form of the
   // callsign, and one that only these lists have is answered with this record.
   if (form !== undefined) return { kind: 'otherForm', form, answeredHere: form.length >= key.length && otherwise[form].every((i) => statusless.has(i)) };
@@ -1305,8 +1316,10 @@ export function fileListing(h, manifest, inferred = new Map(), about = {}) {
     rows: at.reduce((sum, i) => sum + datasets[i].rows, 0),
     inferred: onlyAsADate(at.filter((i) => h[i] !== '.'), inferred),
   }));
-  const first = held.findIndex(({ marker }) => marker !== '.');
-  const firstRegister = held.findIndex(({ marker, isRegister }) => marker !== '.' && isRegister);
+  // A register list that has the callsign in another form does list it, so the
+  // line can start there, and a later list's silence is not for being early.
+  const firstRegister = held.findIndex(({ at, marker, isRegister }) => isRegister && (marker !== '.' || otherFormIn(at, about.otherwise) !== undefined));
+  const first = held.findIndex(({ marker }, i) => marker !== '.' || i === firstRegister);
   const statusless = new Set(datasets.flatMap(({ noStatuses }, i) => (noStatuses === true ? [i] : [])));
   /** @param {number} i @returns {WhyNotListed} */
   const why = (i) => whyNotListed(held[i].dataset, held[i].at, firstRegister !== -1 && firstRegister < i, about, statusless);
@@ -2633,6 +2646,7 @@ function assertedByFold(assertedBy, summary) {
     li.append(fileRefNode(citedPublication(a), a.ref));
     if (a.nrows > 1) li.append(`, ${a.nrows} rows`);
     if (a.inferred !== undefined) li.append(' ', inferredMark(a.inferred));
+    if (a.form !== undefined) li.append(' ', formMark(a.form));
     ul.appendChild(li);
   }
   details.appendChild(ul);
@@ -2643,6 +2657,12 @@ function assertedByFold(assertedBy, summary) {
 /** @param {string} form @returns {HTMLElement} */
 function inferredMark(form) {
   return el('span', { class: 'inferred' }, fillTemplate(V1_COPY.callsign.inferred, { form }));
+}
+
+// The mark on a file that has the callsign only in another form.
+/** @param {string} form @returns {HTMLElement} */
+function formMark(form) {
+  return el('span', { class: 'inferred' }, fillTemplate(V1_COPY.callsign.listedInForm, { form }));
 }
 
 // The files that give a date: their count, with the list one click away. A
@@ -2685,7 +2705,7 @@ function fileDateEntries(sightings) {
     day,
     what,
     seen: true,
-    assertedBy: sorted.filter((s) => s.vintage === day && s.title !== undefined && s.title !== '').map((s) => ({ title: s.title ?? '', href: '', vintage: s.vintage, nrows: 1, ref: s.ref ?? null, inferred: s.inferred })),
+    assertedBy: sorted.filter((s) => s.vintage === day && s.title !== undefined && s.title !== '').map((s) => ({ title: s.title ?? '', href: '', vintage: s.vintage, nrows: 1, ref: s.ref ?? null, inferred: s.inferred, form: s.form })),
   });
   if (first === last) return [entry(first, sorted.length === 1 ? c.seenOnly : c.seenBoth)];
   return [entry(first, c.seenEarliest), entry(last, c.seenNewest)];
@@ -2802,6 +2822,8 @@ function datesLine(entries, covered = []) {
       // the list of files, which marks each, is closed until asked for.
       const [form] = entry.assertedBy.map((a) => a.inferred);
       if (form !== undefined && entry.assertedBy.every((a) => a.inferred !== undefined)) item.append(' ', inferredMark(form));
+      const [otherForm] = entry.assertedBy.map((a) => a.form);
+      if (otherForm !== undefined && entry.assertedBy.every((a) => a.form !== undefined)) item.append(' ', formMark(otherForm));
       item.appendChild(filesOfDate(entry.assertedBy, entry.seen === true));
       list.appendChild(item);
     }
