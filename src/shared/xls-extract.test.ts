@@ -157,6 +157,44 @@ describe('Old-format workbook reader', { tags: ['unit'] }, () => {
     expect(() => extractOldWorkbook(bytes)).toThrow(/loop/);
   });
 
+  // Each of these is small, and would otherwise cost far more to read than its
+  // size suggests.
+  it('OldWorkbook_WithALoneCellFarOut_IsRefusedBeforeTheGridIsMade', () => {
+    const far = (at: [number, number]) => constructedXls([{ name: 'S', cells: [{ at, text: 0 }] }], ['x']);
+    expect(() => extractOldWorkbook(far([0, 256]))).toThrow(/column 257.*past the last/);
+    expect(() => extractOldWorkbook(far([999, 9]), 9_999)).toThrow(/10000 cells/);
+    expect(extractOldWorkbook(far([999, 9]), 10_000)[0].rows).toHaveLength(1000);
+  });
+
+  it('OldWorkbook_WhoseSheetsTogetherAreTooLarge_IsRefusedThoughNoOneSheetIs', () => {
+    const cells: Cell[] = [{ at: [9, 9], text: 0 }];
+    const bytes = constructedXls([{ name: 'A', cells }, { name: 'B', cells }], ['x']);
+    expect(() => extractOldWorkbook(bytes, 199)).toThrow(/200 cells/);
+    expect(extractOldWorkbook(bytes, 200)).toHaveLength(2);
+  });
+
+  it('OldWorkbook_WithTwoSheetsReadFromOnePlace_IsRefused', () => {
+    const bytes = constructedXls([{ name: 'A', cells: [] }, { name: 'B', cells: [] }], []);
+    const first = bytes.indexOf(Buffer.from([0, 0, 1, 0, 65]));
+    const second = bytes.indexOf(Buffer.from([0, 0, 1, 0, 66]));
+    bytes.copy(bytes, second - 4, first - 4, first);
+    expect(() => extractOldWorkbook(bytes)).toThrow(/two sheets/);
+  });
+
+  it('OldWorkbook_WhoseTableOfSectorsNamesOneTwice_IsRefused', () => {
+    const bytes = constructedXls([{ name: 'S', cells: [] }], []);
+    bytes.writeUInt32LE(0, 80);
+    expect(() => extractOldWorkbook(bytes)).toThrow(/sector 0 twice/);
+  });
+
+  it('OldWorkbook_WithASectorSizeTheFormatDoesNotHave_IsRefused', () => {
+    for (const power of [0, 2, 31]) {
+      const bytes = constructedXls([{ name: 'S', cells: [] }], []);
+      bytes.writeUInt16LE(power, 30);
+      expect(() => extractOldWorkbook(bytes), String(power)).toThrow(/size of sector/);
+    }
+  });
+
   it('OldWorkbook_ThatIsAnotherKindOfFile_IsRefused', () => {
     expect(() => extractOldWorkbook(Buffer.from('PK\u0003\u0004 a newer workbook'.padEnd(600), 'latin1'))).toThrow(/not an old-format workbook/);
   });

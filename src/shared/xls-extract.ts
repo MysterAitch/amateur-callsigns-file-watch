@@ -18,13 +18,14 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { createHash } from 'crypto';
 import {
-  BUILTIN_DATE_FORMAT_IDS, excelSerialToIso, extractFileNameFor, isDateFormatCode, rowsOfGrid, toCsvBytes,
+  BUILTIN_DATE_FORMAT_IDS, DEFAULT_XLSX_LIMITS, excelSerialToIso, extractFileNameFor, isDateFormatCode, rowsOfGrid, toCsvBytes,
   type ExtractedSheet,
 } from './xlsx-extract.ts';
 
 const SIGNATURE = 'd0cf11e0a1b11ae1';
 // At or above this, a sector number marks an end or a gap and not a sector.
 const FIRST_MARKER = 0xfffffffa;
+const FORMAT_COLUMNS = 256;
 
 const RECORD = {
   formula: 0x06, end: 0x0a, epoch: 0x22, password: 0x2f, continued: 0x3c, sheet: 0x85,
@@ -38,7 +39,9 @@ interface BookRecord { id: number; at: number; body: Buffer }
 // The stream that holds the workbook, out of the file's sectors.
 function workbookStream(file: Buffer): Buffer {
   if (file.subarray(0, 8).toString('hex') !== SIGNATURE) throw new Error('not an old-format workbook');
-  const size = 1 << file.readUInt16LE(30);
+  const power = file.readUInt16LE(30);
+  if (power !== 9 && power !== 12) throw new Error(`2 to the ${power} is not a size of sector the format has`);
+  const size = 1 << power;
   const sector = (n: number): Buffer => {
     const start = (n + 1) * size;
     if (start + size > file.length) throw new Error(`sector ${n} is past the end of the file`);
@@ -49,16 +52,24 @@ function workbookStream(file: Buffer): Buffer {
 
   // Which sectors hold the table of what follows what: the first 109 are named
   // in the header, and any more in a chain of their own.
-  const tableSectors = numbersIn(file.subarray(76, 512)).filter(isSector);
+  // None is there twice, so the table is never larger than the file.
+  const tableSectors = new Set<number>();
+  const addTableSectors = (named: number[]): void => {
+    for (const n of named.filter(isSector)) {
+      if (tableSectors.has(n)) throw new Error(`the file's table names sector ${n} twice`);
+      tableSectors.add(n);
+    }
+  };
+  addTableSectors(numbersIn(file.subarray(76, 512)));
   const seen = new Set<number>();
   for (let n = file.readUInt32LE(68); isSector(n);) {
     if (seen.has(n)) throw new Error('the sectors of the file form a loop');
     seen.add(n);
     const block = numbersIn(sector(n));
-    tableSectors.push(...block.slice(0, -1).filter(isSector));
+    addTableSectors(block.slice(0, -1));
     n = block[block.length - 1];
   }
-  const next = tableSectors.flatMap(n => numbersIn(sector(n)));
+  const next = [...tableSectors].flatMap(n => numbersIn(sector(n)));
   const chain = (first: number): Buffer => {
     const parts: Buffer[] = [];
     const visited = new Set<number>();
@@ -181,7 +192,12 @@ function smallNumber(body: Buffer, at: number): number {
   return (stored & 1) === 1 ? value / 100 : value;
 }
 
-export function extractOldWorkbook(file: Buffer): ExtractedSheet[] {
+/**
+ * Every sheet of a workbook. `maxGridCells` bounds all its sheets together, blank
+ * cells included: each is written out in full, so one cell far out costs as much
+ * as a full sheet.
+ */
+export function extractOldWorkbook(file: Buffer, maxGridCells = DEFAULT_XLSX_LIMITS.maxGridCells): ExtractedSheet[] {
   const book = workbookStream(file);
   const globals = recordsFrom(book, 0);
   if (globals.some(r => r.id === RECORD.password)) throw new Error('the workbook is locked with a password');
@@ -190,6 +206,8 @@ export function extractOldWorkbook(file: Buffer): ExtractedSheet[] {
   const dates = dateStyles(globals);
   const sheets = globals.filter(r => r.id === RECORD.sheet);
   if (sheets.length === 0) throw new Error('workbook declares no sheets');
+  if (new Set(sheets.map(({ body }) => body.readUInt32LE(0))).size < sheets.length) throw new Error('two sheets are read from one place in the workbook');
+  let gridCells = 0;
 
   return sheets.map(({ body: sheet }, index) => {
     const title = textAt(sheet, 8, sheet[6], (sheet[7] & 1) === 1);
@@ -198,6 +216,7 @@ export function extractOldWorkbook(file: Buffer): ExtractedSheet[] {
     let maxRow = 0;
     let maxColumn = 0;
     const put = (row: number, column: number, value: string): void => {
+      if (column >= FORMAT_COLUMNS) throw new Error(`${where(row, column)}: past the last column the format has`);
       const cells = grid.get(row + 1) ?? new Map<number, string>();
       grid.set(row + 1, cells.set(column + 1, value));
       maxRow = Math.max(maxRow, row + 1);
@@ -225,6 +244,8 @@ export function extractOldWorkbook(file: Buffer): ExtractedSheet[] {
         }
       }
     }
+    gridCells += maxRow * maxColumn;
+    if (gridCells > maxGridCells) throw new Error(`the sheets come to ${gridCells} cells by the end of ${JSON.stringify(title)}, over the limit of ${maxGridCells}`);
     return { position: index + 1, title, rows: rowsOfGrid(grid, maxRow, maxColumn) };
   });
 }
