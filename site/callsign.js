@@ -76,6 +76,7 @@ import { renderEventStrip } from './callsign-events.js';
  * @property {string} [j]
  * @property {string} [n]
  * @property {[number, string][]} [i]
+ * @property {Record<string, number[]>} [o]
  */
 
 /**

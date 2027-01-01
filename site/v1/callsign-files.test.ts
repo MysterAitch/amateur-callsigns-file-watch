@@ -25,9 +25,9 @@ function holdings(datasets: ShardDataset[]): ShardManifest {
 
 const SIX = holdings([file('2013-09-06'), file('2019-08-12'), file('2019-09-12'), file('2020-03'), file('2024-10-01'), file('2026-12-24')]);
 
-function mounted(h: string, manifest: ShardManifest, key = 'M7TEE'): HTMLElement {
+function mounted(h: string, manifest: ShardManifest, key = 'M7TEE', about: Parameters<typeof fileListing>[3] = {}): HTMLElement {
   const root = document.createElement('div');
-  const model = { key, found: true, files: fileListing(h, manifest) } as unknown as CallsignModel;
+  const model = { key, found: true, files: fileListing(h, manifest, new Map(), { key, ...about }) } as unknown as CallsignModel;
   CALLSIGN_SECTION_REGISTRY['file-listing'].mount(root, model);
   return root;
 }
@@ -39,6 +39,93 @@ function others(root: HTMLElement): { summary: string; files: string[] } | null 
   if (fold === null) return null;
   return { summary: fold.querySelector('summary')?.textContent ?? '', files: [...fold.querySelectorAll('li')].map((li) => readingText(li)) };
 }
+
+/** Each reason given, with the dates of the files under it. */
+const reasons = (root: HTMLElement): [string, string[]][] => [...root.querySelectorAll('.files-others h3')].map((h3) => [
+  h3.textContent,
+  [...(h3.nextElementSibling?.querySelectorAll('li') ?? [])].map((li) => readingText(li).replace(/^.*File of (\S+).*$/, '$1')),
+]);
+
+describe('Callsign page: why a held file does not list a callsign', { tags: ['ui'] }, () => {
+  const POOL = ['available-pool'];
+  const gap = (vintage: string, leavesOut: { what: string; letter?: string }) => ({ ...file(vintage), coverageNote: 'A longer note.', leavesOut });
+  const NO_Z = { what: 'every callsign with a Z in it', letter: 'Z' };
+
+  it('FilesSection_ForFilesFromBeforeTheEarliestStartDate_SaysTheyAreEarlier', () => {
+    const root = mounted('...OO', holdings([file('2013-09-06', POOL), file('2016-09-20'), file('2018-09'), file('2018-10-20'), file('2019-08-12')]), 'M7TEE', { start: '2018-10-18' });
+    expect(reasons(root)).toEqual([['From before 18 October 2018, the earliest start date the files give for it', ['2013-09-06', '2016-09-20', '2018-09']]]);
+  });
+
+  it('FilesSection_ForFilesFromBeforeTheSeriesOpened_SaysThatRatherThanTheStartDate', () => {
+    // The start date of an M9 can be carried over from a callsign held before.
+    const root = mounted('..O', holdings([file('2013-09-06', POOL), file('2025-09-11'), file('2025-11-11')]), 'M9TQQQ', { start: '2012-09-11', opened: { series: 'M9', month: '2025-10' } });
+    expect(reasons(root)).toEqual([['From before the M9 series opened, in October 2025', ['2013-09-06', '2025-09-11']]]);
+  });
+
+  it('FilesSection_ForFilesEitherSideOfTheSeriesOpening_GivesTheStartDateThatIsTrueOfAll', () => {
+    const root = mounted('..O', holdings([file('2016-09-20'), file('2019-08-12'), file('2021-01')]), 'M7TQQQ', { start: '2020-05-01', opened: { series: 'M7', month: '2018-10' } });
+    expect(reasons(root)).toEqual([['From before 1 May 2020, the earliest start date the files give for it', ['2016-09-20', '2019-08-12']]]);
+  });
+
+  it('FilesSection_ForAFileOfTheSameMonthOrDayAsTheStart_DoesNotSayItIsEarlier', () => {
+    const root = mounted('..O', holdings([file('2018-10'), file('2018-10-18'), file('2019-08-12')]), 'M7TEE', { start: '2018-10-18' });
+    expect(reasons(root)).toEqual([['No reason known', ['2018-10', '2018-10-18']]]);
+  });
+
+  it('FilesSection_ForACallsignARegisterListedBeforeItsStartDate_DoesNotCallALaterFileEarlier', () => {
+    // Listed in 2016, so its absence in 2019 is not because it was yet to come.
+    const root = mounted('.O.O', holdings([file('2013-01-01'), file('2016-09-20'), file('2019-08-12'), file('2024-10-01')]), 'M7TEE', { start: '2023-05-01' });
+    expect(reasons(root)).toEqual([
+      ['From before 1 May 2023, the earliest start date the files give for it', ['2013-01-01']],
+      ['No reason known', ['2019-08-12']],
+    ]);
+  });
+
+  it('FilesSection_ForAFileKnownToLeaveCallsignsOut_SaysSoAndWhat', () => {
+    const files = holdings([file('2025-11-11'), gap('2026-01-14', NO_Z), gap('2026-02-01', { what: 'callsigns with no licence type recorded' }), { ...file('2026-03-01'), intendedComplete: false, scopeNotes: 'Allocated callsigns only' }, file('2026-09-22')]);
+    const root = mounted('O...O', files, 'M7TQZ');
+    expect(reasons(root)).toEqual([['Known not to have every callsign', ['2026-01-14', '2026-02-01', '2026-03-01']]]);
+    expect([...root.querySelectorAll('.files-others .file-why')].map((n) => n.textContent)).toEqual([
+      'Incomplete: leaves out every callsign with a Z in it.',
+      'Incomplete: leaves out callsigns with no licence type recorded.',
+      'Incomplete: Allocated callsigns only.',
+    ]);
+    // The table says it of the run, and the two fuller files around it are as before.
+    expect(rows(root).map((r) => r[2])).toEqual(['Allocated.', 'Not listed. Each of these files is known to be incomplete.', 'Allocated.']);
+  });
+
+  it('FilesSection_ForAFileMissingOnlyCallsignsWithALetterThisOneHasNot_DoesNotGiveThatAsTheReason', () => {
+    const root = mounted('O.O', holdings([file('2025-11-11'), gap('2026-01-14', NO_Z), file('2026-09-22')]), 'M7TEE');
+    expect(reasons(root)).toEqual([['No reason known', ['2026-01-14']]]);
+    expect(rows(root)[1]?.[2]).not.toContain('incomplete');
+  });
+
+  it('FilesSection_ForOneListOfAllocatedCallsignsBetweenTwoThatCallItReserved_SaysWhyInTheTable', () => {
+    const part = { ...file('2020-03-26', REGISTER, 92318), intendedComplete: false, scopeNotes: 'Allocated callsigns only' };
+    const said = rows(mounted('R.R', holdings([file('2019-09-12'), part, file('2021-01')])))[1]?.[2];
+    expect(said).toMatch(/^Not listed\. Incomplete: Allocated callsigns only\. The file has 92,318 rows: /);
+  });
+
+  it('FilesSection_ForAFileThatListsItWithARegionalLetter_SaysWhichAndLinksToIt', () => {
+    const root = mounted('OO..O', holdings([file('2013-09-06'), file('2016-09-20'), file('2020-03-26'), file('2020-04-23'), file('2021-01')]), 'M7TQQQ', { otherwise: { MM7TQQQ: [2] } });
+    expect(reasons(root)).toEqual([['Listed there as MM7TQQQ', ['2020-03-26']], ['No reason known', ['2020-04-23']]]);
+    expect(root.querySelector('.files-others h3 a')?.getAttribute('href')).toBe('callsign.html?c=MM7TQQQ');
+    // It does not end the run of files that list the callsign with a bare "Not listed."
+    expect(rows(root).map((r) => r[2])).toEqual(['Allocated.', 'Listed as MM7TQQQ.', expect.stringContaining('Not listed.'), 'Allocated.']);
+  });
+
+  it('FilesSection_ForListsOfOtherKinds_SaysWhatTheyAreListsOf', () => {
+    const root = mounted('O..', holdings([file('2013-01-01'), file('2014-03-14', POOL), file('2020-04-23', ADDENDUM)]));
+    expect(reasons(root)).toEqual([['Lists only of callsigns then available', ['2014-03-14']], ['Lists of only some callsigns', ['2020-04-23']]]);
+  });
+
+  it('FilesSection_WhateverTheReasons_NamesEachFileOnce', () => {
+    const files = [file('2013-09-06', POOL), gap('2014-01-01', NO_Z), file('2015-01-01'), file('2016-01-01', ADDENDUM), file('2017-01-01')];
+    for (const about of [{}, { start: '2014-06-01' }, { otherwise: { MM7TEE: [0, 1, 2, 3] } }]) {
+      expect(reasons(mounted('....O', holdings(files), 'M7TEE', about)).flatMap(([, named]) => named).sort()).toEqual(['2013-09-06', '2014-01-01', '2015-01-01', '2016-01-01']);
+    }
+  });
+});
 
 describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, () => {
   it('FileListing_GivenRunsOfOneStatus_GroupsNeighbouringFilesThatSayTheSame', () => {
@@ -169,11 +256,13 @@ describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, ()
     const root = mounted('.O..O.', holdings([file('2013-09-06'), file('2019-08-12'), file('2025-05-27', REGISTER, 1074), file('2025-06-08', REGISTER, 20), file('2025-11-11'), noPage]));
     expect(others(root)).toEqual({
       summary: 'Show the other 4 files, which do not list M7TEE',
+      // The list of only some callsigns comes first: the files with no known
+      // reason are last.
       files: [
+        '95 rows: 23 June 2026 – File of 2026-06-23',
         '1,000 rows: FOI File of 2013-09-06 6 Sep 2013',
         '1,074 rows: FOI File of 2025-05-27 27 May 2025',
         '20 rows: FOI File of 2025-06-08 8 Jun 2025',
-        '95 rows: 23 June 2026 – File of 2026-06-23',
       ],
     });
     expect(root.querySelector('details.files-others')?.hasAttribute('open')).toBe(false);

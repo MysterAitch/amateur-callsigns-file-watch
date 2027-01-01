@@ -28,7 +28,7 @@
 import { CAVEAT_SOURCES, OFCOM_LETTERS, V1_COPY } from './copy.js';
 import { dayInWords, formatSeriesIntroMonth } from './day-in-words.js';
 import { el } from './el.js';
-import { carryCallsign, fileRefFinder, fileRefNode, fileRefOf } from './file-ref.js';
+import { carryCallsign, fileRefFinder, fileRefNode, fileRefOf, incompleteNote } from './file-ref.js';
 import { markInWords } from './file-entry.js';
 import { inlineTerm, provenanceChip, termCue } from './glossary.js';
 import { callsignHref, callsignLink, fill as fillTemplate, inFigures, link, seriesHref, seriesName, withLink } from './page-parts.js';
@@ -1170,12 +1170,67 @@ export function buildCallsignModel(deps) {
   /** @type {string | null} */
   let filesProblem = null;
   try {
-    files = fileListing(h, manifest, inferred);
+    // The record has one start date of its own. The events are a separate file,
+    // which may not load or may not have the callsign.
+    const starts = [
+      ...expandDisputedEvents(events, disagreements).filter((e) => isOriginKind(e.kindId)).map((e) => e.day),
+      ...(originDate !== null && /^\d{4}-\d{2}/.test(originDate) ? [originDate] : []),
+    ].sort();
+    files = fileListing(h, manifest, inferred, { key, start: starts[0] ?? null, opened: series !== null && seriesIntro !== null ? { series, month: seriesIntro } : null, otherwise: record.o });
   } catch (err) {
     filesProblem = err instanceof Error ? err.message : String(err);
   }
 
   return { key, cleaned: res.cleaned, found: true, viaRendering, listedSeries: listedSeries === null ? null : ownSeries, formNotes: [...visitorNotesFor(record, deps.prefixHolder ?? null), ...heldKindNotesFor(key, manifest, deps.callsignParts)], latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem, noted: [...writtenDifferently(record.v, record.w, key), ...notedThings(onParts.rest, deps.flagNotes, deps.segmentsText)], seriesNote: onParts.seriesNote, damaged: damagedEntry(key, record), answerCaveats, typedLetter, contestLicensee: contestLicenseeDatesFor(ownParts, manifest, deps.callsignParts), contestCopies: isContestShape(ownParts) ? 0 : manifest.contestCallsigns?.history?.tables.length ?? 0 };
+}
+
+/**
+ * Why a file does not list a callsign, as far as the files themselves show it.
+ *   otherForm  it lists the callsign with, without, or with another regional letter
+ *   before     it is from before the callsign's series opened, or its earliest start date
+ *   gap        it is known to lack callsigns, and nothing shows that this one is not among them
+ *   available  it is a list of the callsigns then available
+ *   part       it was only ever a list of some callsigns
+ *   none       nothing held says why
+ * @typedef {object} WhyNotListed
+ * @property {'otherForm' | 'before' | 'gap' | 'available' | 'part' | 'none'} kind
+ * @property {string} [form]  the other form
+ * @property {string | null} [note]  how the file is known to be incomplete
+ */
+
+/**
+ * What is known of a callsign that can explain a file's silence.
+ * @typedef {object} AboutCallsign
+ * @property {string} [key]
+ * @property {string | null} [start]  the earliest start date that any file gives for it
+ * @property {{ series: string, month: string } | null} [opened]  when its series opened, where that is known
+ * @property {Record<string, number[]>} [otherwise]  its other forms, each with the positions of the files that list only that one
+ */
+
+/** @type {WhyNotListed['kind'][]} the order the reasons are given in */
+const WHY_ORDER = ['otherForm', 'before', 'gap', 'available', 'part', 'none'];
+
+// Whether a file is from before a day. Compared by as much of the day as both
+// give: a file of the same month is not shown to be earlier.
+/** @param {string | null} vintage @param {string | null} day @returns {boolean} */
+const isFromBefore = (vintage, day) => day !== null && vintage !== null && vintage.slice(0, day.length) < day.slice(0, vintage.length);
+
+/**
+ * @param {ShardManifest['datasets'][number]} dataset
+ * @param {number} position  the file's, in the manifest's own order
+ * @param {boolean} listedBefore  an earlier register list has the callsign
+ * @param {AboutCallsign} about
+ * @returns {WhyNotListed}
+ */
+function whyNotListed(dataset, position, listedBefore, { key = '', start = null, opened = null, otherwise = {} }) {
+  const [form] = Object.keys(otherwise).filter((other) => otherwise[other].includes(position)).sort();
+  if (form !== undefined) return { kind: 'otherForm', form };
+  const { vintage } = dataset;
+  if (!listedBefore && (isFromBefore(vintage, opened?.month ?? null) || isFromBefore(vintage, start))) return { kind: 'before' };
+  if (!dataset.classes.includes('register-snapshot')) return { kind: dataset.classes.includes('available-pool') ? 'available' : 'part' };
+  const letter = dataset.leavesOut?.letter;
+  const note = letter !== undefined && !key.includes(letter) ? null : incompleteNote(dataset);
+  return note === null ? { kind: 'none' } : { kind: 'gap', note };
 }
 
 /**
@@ -1186,6 +1241,7 @@ export function buildCallsignModel(deps) {
  * @property {number} inferred  how many of them give a date in the callsign's place
  * @property {string | null} from  the first file's date
  * @property {string | null} to    the last file's date
+ * @property {WhyNotListed | null} why  why the files do not list the callsign, where they do not and all for the one kind of reason; its note is the first file's
  * @property {{ title: string, rows: number, ref?: import('./file-ref.js').FileRef | null } | null} lone the file's name and row count, for one file alone that does not list the callsign: a reader can then judge whether it was ever going to
  */
 
@@ -1196,7 +1252,8 @@ export function buildCallsignModel(deps) {
  * @property {string | null} earliest  the date of the earliest file held
  * @property {FileRun[]} runs
  * @property {{ vintage: string | null, title: string, marker: string, ref?: import('./file-ref.js').FileRef | null, inferred?: string }[]} files every file that lists the callsign, oldest first
- * @property {{ vintage: string | null, title: string, rows: number, ref?: import('./file-ref.js').FileRef | null }[]} others every file that does not, whether or not it was ever going to, oldest first
+ * @property {{ vintage: string | null, title: string, rows: number, why: WhyNotListed, ref?: import('./file-ref.js').FileRef | null }[]} others every file that does not, whether or not it was ever going to, oldest first
+ * @property {AboutCallsign} about
  * @property {Record<string, string>} statuses  the manifest's name for each status letter
  */
 
@@ -1217,9 +1274,10 @@ export function buildCallsignModel(deps) {
  * @param {string} h  the record's history string, one character per held file
  * @param {ShardManifest} manifest
  * @param {ReadonlyMap<number, string>} [inferred]  the files that give a date in the callsign's place, by position, and that date
+ * @param {AboutCallsign} [about]
  * @returns {FileListing}
  */
-export function fileListing(h, manifest, inferred = new Map()) {
+export function fileListing(h, manifest, inferred = new Map(), about = {}) {
   const datasets = manifest.datasets;
   if (h.length !== datasets.length) throw new Error(`the record speaks of ${h.length} files and the list of files held has ${datasets.length}`);
   /** @type {FileRun[]} */
@@ -1227,23 +1285,29 @@ export function fileListing(h, manifest, inferred = new Map()) {
   /** @type {FileListing['files']} */
   const files = [];
   const first = [...h].findIndex((c) => c !== '.');
+  const firstRegister = [...h].findIndex((c, i) => c !== '.' && datasets[i].classes.includes('register-snapshot'));
+  /** @param {number} i @returns {WhyNotListed} */
+  const why = (i) => whyNotListed(datasets[i], i, firstRegister !== -1 && firstRegister < i, about);
   for (let i = first; first !== -1 && i < h.length; i += 1) {
     const marker = h[i];
     const dataset = datasets[i];
     if (marker !== '.') files.push({ vintage: dataset.vintage, title: dataset.title, marker, ref: fileRefOf(dataset), inferred: inferred.get(i) });
     else if (!dataset.classes.includes('register-snapshot')) continue;
+    const reason = marker === '.' ? why(i) : null;
     const run = runs[runs.length - 1];
-    if (run !== undefined && run.marker === marker) {
+    // Being listed in another form is not the same as not being listed.
+    if (run !== undefined && run.marker === marker && run.why?.form === reason?.form) {
+      if (run.why?.kind !== reason?.kind) run.why = null;
       run.count += 1;
       if (inferred.has(i)) run.inferred += 1;
       run.to = dataset.vintage;
       run.lone = null;
     } else {
-      runs.push({ marker, count: 1, inferred: inferred.has(i) ? 1 : 0, from: dataset.vintage, to: dataset.vintage, lone: marker === '.' ? { title: dataset.title, rows: dataset.rows, ref: fileRefOf(dataset) } : null });
+      runs.push({ marker, why: reason, count: 1, inferred: inferred.has(i) ? 1 : 0, from: dataset.vintage, to: dataset.vintage, lone: marker === '.' ? { title: dataset.title, rows: dataset.rows, ref: fileRefOf(dataset) } : null });
     }
   }
-  const others = datasets.filter((_, i) => h[i] === '.').map((dataset) => ({ vintage: dataset.vintage, title: dataset.title, rows: dataset.rows, ref: fileRefOf(dataset) }));
-  return { held: datasets.length, listed: files.length, earliest: datasets[0]?.vintage ?? null, runs, files, others, statuses: manifest.legend.statuses };
+  const others = datasets.flatMap((dataset, i) => (h[i] === '.' ? [{ vintage: dataset.vintage, title: dataset.title, rows: dataset.rows, why: why(i), ref: fileRefOf(dataset) }] : []));
+  return { held: datasets.length, listed: files.length, earliest: datasets[0]?.vintage ?? null, runs, files, others, about, statuses: manifest.legend.statuses };
 }
 
 // The manifest positions of the newest register list holdings.json names.
@@ -2934,6 +2998,29 @@ function appendAnatomyLinkOut(surface, series = null) {
   surface.appendChild(p);
 }
 
+// The files that do not list a callsign, under the reason each does not. Each
+// other form of the callsign is a reason of its own.
+/** @param {FileListing} listing @returns {{ heading: (string | Node)[], files: FileListing['others'] }[]} */
+function othersByReason({ others, about }) {
+  const c = V1_COPY.callsign.files.why;
+  const { start = null, opened = null } = about;
+  return WHY_ORDER.flatMap((kind) => {
+    const files = others.filter((f) => f.why.kind === kind);
+    if (files.length === 0) return [];
+    if (kind === 'otherForm') {
+      const forms = [...new Set(files.flatMap((f) => f.why.form ?? []))].sort();
+      return forms.map((form) => ({ heading: fillTemplateNodes(c.otherForm, { form: callsignLink(form) }), files: files.filter((f) => f.why.form === form) }));
+    }
+    if (kind !== 'before') return [{ heading: [c[kind]], files }];
+    // The opening of the series is the plainer reason, where it covers every
+    // file. Where it does not, the start date is the later of the two.
+    const heading = opened !== null && files.every((f) => isFromBefore(f.vintage, opened.month))
+      ? fillTemplate(c.beforeSeries, { series: seriesName(opened.series), month: formatSeriesIntroMonth(opened.month) })
+      : fillTemplate(c.beforeStart, { date: dayInWords(start ?? '') });
+    return [{ heading: [heading], files }];
+  });
+}
+
 /** @param {HTMLElement} host @param {CallsignModel} model */
 function mountFileListing(host, model) {
   const c = V1_COPY.callsign.files;
@@ -2974,8 +3061,10 @@ function mountFileListing(host, model) {
     tr.appendChild(el('td', { class: 'when', role: 'cell' }, from === to ? from : fillTemplate(c.dateRange, { from, to })));
     tr.appendChild(el('td', { class: 'n', role: 'cell' }, inFigures(run.count)));
     const said = el('td', { class: 'says', role: 'cell' });
-    if (run.lone !== null) said.append(...fillTemplateNodes(c.notListedIn, { title: fileRefNode(run.lone.title, run.lone.ref), rows: inFigures(run.lone.rows) }));
-    else said.append(says(run.marker));
+    const note = run.why?.note ?? null;
+    if (run.why?.form !== undefined) said.append(...fillTemplateNodes(c.listedAs, { form: callsignLink(run.why.form) }));
+    else if (run.lone !== null) said.append(...fillTemplateNodes(c.notListedIn, { why: note === null ? '' : `${note} `, title: fileRefNode(run.lone.title, run.lone.ref), rows: inFigures(run.lone.rows) }));
+    else said.append(note === null ? says(run.marker) : c.notListedGaps);
     if (run.inferred > 0) {
       const which = run.inferred < run.count ? c.inferredSome : run.count === 1 ? c.inferredOnly : c.inferredAll;
       said.append(' ', el('span', { class: 'inferred' }, fillTemplate(which, { count: inFigures(run.inferred) })));
@@ -2995,17 +3084,25 @@ function mountFileListing(host, model) {
       : fillTemplateNodes(line.ref, { title: fileRefNode(f.title, f.ref), says })));
     return li;
   };
-  /** @param {string} className @param {string} summary @param {HTMLElement[]} lines */
-  const fold = (className, summary, lines) => el('details', { class: `fold ${className}` }, el('summary', null, summary), el('ul', null, ...lines));
+  /** @param {string} className @param {string} summary @param {HTMLElement[]} content */
+  const fold = (className, summary, content) => el('details', { class: `fold ${className}` }, el('summary', null, summary), ...content);
 
-  surface.appendChild(fold('files-all', listing.listed === 1 ? c.showOne : fillTemplate(c.showAll, { listed: inFigures(listing.listed) }), listing.files.map((f) => {
+  surface.appendChild(fold('files-all', listing.listed === 1 ? c.showOne : fillTemplate(c.showAll, { listed: inFigures(listing.listed) }), [el('ul', null, ...listing.files.map((f) => {
     const line = fileLine(f, c.fileLine, says(f.marker));
     if (f.inferred !== undefined) line.append(' ', inferredMark(f.inferred));
     return line;
-  })));
+  }))]));
   if (others > 0) {
     surface.appendChild(fold('files-others', fillTemplate(others === 1 ? c.showOther : c.showOthers, { others: inFigures(others), callsign: model.key }),
-      listing.others.map((f) => fileLine(f, c.otherLine, inFigures(f.rows)))));
+      othersByReason(listing).flatMap(({ heading, files }) => {
+        const h3 = el('h3');
+        h3.append(...heading);
+        return [h3, el('ul', null, ...files.map((f) => {
+          const line = fileLine(f, c.otherLine, inFigures(f.rows));
+          if (typeof f.why.note === 'string') line.append(' ', el('span', { class: 'file-why' }, f.why.note));
+          return line;
+        }))];
+      })));
   }
 
   if (listing.earliest !== null) surface.appendChild(el('p', { class: 'note files-rest' }, fillTemplate(c.earliest, { month: formatSeriesIntroMonth(listing.earliest.slice(0, 7)) })));

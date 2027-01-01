@@ -592,6 +592,8 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .cs-files .files-others{margin-top:8px}
 .cs-files .fold ul{margin:8px 0 0;padding-left:18px;font-size:14px;color:var(--ink-2)}
 .cs-files .fold li{margin:3px 0}
+.cs-files .fold h3{margin:16px 0 0;font-size:15px;font-weight:600;line-height:1.4;color:var(--ink)}
+.cs-files .file-why{display:block}
 .cs-files .files-rest{margin-top:16px}
 /* A lookup that found nothing puts its explanation straight under the heading. */
 .cshead .callout{margin-top:16px}

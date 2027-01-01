@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { shardBucketOf, shardNameFor, partitionShards, MARKERS, SHARD_SPLIT_THRESHOLD, foiSources } from './build-callsign-shards.ts';
+import { shardBucketOf, shardNameFor, partitionShards, MARKERS, SHARD_SPLIT_THRESHOLD, foiSources, listedOtherwise } from './build-callsign-shards.ts';
 import { defaultFoiDir } from '../shared/foi-archive.ts';
 import { resetFoiObservationsCache } from '../shared/foi-observations.ts';
 import { assertNonEmpty } from '../testing/non-vacuity.ts';
@@ -81,6 +81,32 @@ describe('callsign shard partitioning', { tags: ['unit'] }, () => {
     // A guard against accidental order-of-magnitude regressions: the whole
     // point of the sharding is that one fetch stays small.
     expect(SHARD_SPLIT_THRESHOLD).toBeLessThanOrEqual(5000);
+  });
+});
+
+describe('files that list a callsign only with or without its regional letter', { tags: ['unit'] }, () => {
+  const otherwise = (histories: Record<string, string>) => Object.fromEntries(listedOtherwise(new Map(Object.entries(histories))));
+
+  it('ListedOtherwise_WhereAFileHasOnlyTheOtherForm_NamesTheFormAndTheFile', () => {
+    // The second file has only the Scottish form, and the third only the plain one.
+    expect(otherwise({ M7TQQQ: 'O.O.', MM7TQQQ: '.O..' })).toEqual({ M7TQQQ: { MM7TQQQ: [1] }, MM7TQQQ: { M7TQQQ: [0, 2] } });
+  });
+
+  it('ListedOtherwise_WhereAFileHasBothForms_SaysNothingOfThatFile', () => {
+    expect(otherwise({ M7TQQQ: 'OO', MM7TQQQ: 'OO' })).toEqual({});
+  });
+
+  it('ListedOtherwise_WithSeveralRegionalLetters_ComparesEachWithAllTheOthers', () => {
+    expect(otherwise({ '20TQQQ': '-..', '2E0TQQQ': '.R.', '2M0TQQQ': '..R' })).toEqual({
+      '20TQQQ': { '2E0TQQQ': [1], '2M0TQQQ': [2] },
+      '2E0TQQQ': { '20TQQQ': [0], '2M0TQQQ': [2] },
+      '2M0TQQQ': { '20TQQQ': [0], '2E0TQQQ': [1] },
+    });
+  });
+
+  it('ListedOtherwise_ForCallsignsThatOnlyLookAlike_JoinsNone', () => {
+    // Another series, another suffix, a visitor's callsign, and a GB one.
+    expect(otherwise({ M7TQQQ: 'O.', M6TQQQ: '.O', M7TQQ: '.O', 'M/M7TQQQ': '.O', GB7TQQQ: '.O', G7TQQQ: '.O' })).not.toHaveProperty('M7TQQQ');
   });
 });
 
