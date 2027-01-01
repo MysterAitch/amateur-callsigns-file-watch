@@ -136,7 +136,8 @@ Where each row comes from, all read through a fetch on 26 and 27 December
   25 January to 30 November 2014, with a notice of variation, for licensees
   whose main station address is in Scotland. It says Ofcom "will once again
   help", so there was an earlier use.
-- That earlier use, in 2009, has no Ofcom or RSGB page read for it. 425 DX
+- That earlier use, in 2009, has no RSGB page read for it, and the one Ofcom
+  paper that dates it (March 2016, below) gives only the year. 425 DX
   News (an Italian bulletin), magazine for August 2009: amateurs resident in
   Scotland may apply to use `A` "until 30 November", for Homecoming Scotland
   2009. It gives no start. The Horsham Amateur Radio Club's prefix list
@@ -155,6 +156,16 @@ Where each row comes from, all read through a fetch on 26 and 27 December
   says the two differ. §5.1 says use of a temporary RSL
   is authorised by varying the individual licence; that is the policy's
   general statement, so no row is marked `required` on its strength.
+- Ofcom, *Amateur Radio Call Signs – Types, Variants and Embellishments*
+  (March 2016), a paper for its forum with the RSGB, released on request and
+  read from a downloaded copy on 1 January 2027: `A`, for "Alba", for
+  stations with a main station address in Scotland, "to celebrate the
+  Homecoming Scotland and the Robert Burns 250th anniversary in 2009 and
+  again in 2014"; `V` for all, for the RSGB's centenary in 2013; and `O` for
+  all, for the 2012 Games. It gives years only and mentions no notice for
+  these, so the rows keep their dates and notices. It names no `Q`, `R`, or
+  `K`, and calls its list "examples". The link is to the request's page,
+  which has the paper among its attachments.
 - Ofcom, *Amateur radio guidance* (updated 14 October 2025), §5.7.1, read on
   27 December 2026: `Q` "to mark the period of national mourning in 2022".
   That section names no other letter and does not mention a notice of
