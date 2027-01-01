@@ -69,15 +69,18 @@ re-implemented.
   `M/…` renderings, one-character tokens). Real callsigns concentrate into a
   handful of hot two-character buckets (`M7`, `M0`, `G0`, …), each far too large
   for an instant fetch, so a bucket exceeding a fixed threshold
-  (`SHARD_SPLIT_THRESHOLD`, 2,000 callsigns) is subdivided by its third character;
-  the residue (two-character forms, or a non-alphanumeric third character) stays in
-  the parent shard. This keeps every fetch small without abandoning the decided
+  (`SHARD_SPLIT_THRESHOLD`, 2,000 callsigns) is subdivided by its third character,
+  and a child still over the threshold by its fourth. The fourth was added on
+  1 January 2027: the October 2015 callbook writes Intermediate callsigns with the
+  `E`, so 6,205 of them begin `2E0` and the third character does not divide them.
+  The residue (forms with no further character, or one that is not alphanumeric)
+  stays in the parent shard. This keeps every fetch small without abandoning the decided
   two-character rule.
 - **The client does a longest-prefix match against a once-fetched manifest.** A
   single `datasets.json` manifest carries the dataset list in vintage order, the
   status-letter legend, the product/type/implied-class vocabularies the records
   index into, and the shard list. To resolve a callsign the page tests its
-  three-character then two-character prefix against that shard list, then the
+  four-, three-, then two-character prefix against that shard list, then the
   fallback — so the sharding rule lives **once**, in the builder, and the page
   mirrors it as a pure longest-prefix match. The build emits the projection; the
   page fetches the manifest once and then exactly one shard.

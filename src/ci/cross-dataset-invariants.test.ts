@@ -130,7 +130,7 @@ describe('cross-dataset invariants — renderers', { tags: ['unit'] }, () => {
     expect(md).toContain('## Same-vintage complementarity (documented residual)');
     expect(md).toContain('should be **complementary**');
     expect(md).toContain('| `pool-a` | 2016-01-21 | `reg-2016-09` | 2016-09 | 224 |');
-    expect(md).toContain('No register snapshot shares a pool vintage');
+    expect(md).toContain('No complete register shares a pool vintage');
   });
 
   it('ComplementarityRender_MatchedVintage_SignalsProbeIsNowComputable', () => {
@@ -146,7 +146,7 @@ describe('cross-dataset invariants — renderers', { tags: ['unit'] }, () => {
     );
     expect(md).toContain('**A register snapshot now shares a pool vintage**');
     expect(md).toContain('| `pool-a` | 2016-09 | `reg-2016-09` | 2016-09 | 0 |');
-    expect(md).not.toContain('No register snapshot shares a pool vintage');
+    expect(md).not.toContain('No complete register shares a pool vintage');
   });
 
   it('ComplementarityRender_UnparseableVintage_RendersGapAsUnknown', () => {
@@ -239,13 +239,13 @@ describe.skipIf(!duckDbAvailable())('cross-dataset invariants — real-archive f
   it('OverlapMatrix_RealArchive_HasElevenPoolRowsAndVintageOrderedRegisterColumns', () => {
     // Eleven available-pool snapshots (2013–2016) as rows.
     expect(m.pools.length).toBe(11);
-    // Thirty-five surviving register columns: nine open-data publications
+    // Thirty-six surviving register columns: nine open-data publications
     // (including the two web-archive-recovered vintages, 2025-11-11 and
-    // 2026-01-14) plus twenty-six FOI register-snapshots (two FOI snapshots
+    // 2026-01-14) plus twenty-seven FOI register-snapshots (two FOI snapshots
     // that hold no callsign union are dropped, not shown as all-zero columns).
-    expect(m.registers.length).toBe(35);
+    expect(m.registers.length).toBe(36);
     expect(m.registers.filter(r => r.kind === 'open-data')).toHaveLength(9);
-    expect(m.registers.filter(r => r.kind === 'foi')).toHaveLength(26);
+    expect(m.registers.filter(r => r.kind === 'foi')).toHaveLength(27);
     // Every pool row carries exactly one cell per register column.
     expect(m.present.length).toBe(m.pools.length);
     for (const row of m.present) expect(row.length).toBe(m.registers.length);
@@ -254,11 +254,11 @@ describe.skipIf(!duckDbAvailable())('cross-dataset invariants — real-archive f
     const monotonic = (v: string[]): boolean => v.every((x, i) => i === 0 || v[i - 1].localeCompare(x) <= 0);
     expect(monotonic(m.registers.map(r => r.vintage))).toBe(true);
     expect(monotonic(m.pools.map(p => p.vintage))).toBe(true);
-    // Five partial-coverage columns are flagged, not read as low take-up: the
-    // two 2020 FOI exports are status-filtered slices (allocated-only and
+    // Six partial-coverage columns are flagged, not read as low take-up: that
+    // of October 2015 is of callbook entries only, the two 2020 FOI exports are status-filtered slices (allocated-only and
     // reserved-only), that of March 2021 is of issued callsigns only, and the
     // two 2025 open-data publications are truncated.
-    expect(m.registers.filter(r => r.partial).map(r => r.key)).toEqual(['ofcom-2020-03-26--allocated-callsigns', 'ofcom-2020-10-23--reserved-callsigns', 'wdtk-718728--issued-callsigns', '2025-05-27', '2025-06-08']);
+    expect(m.registers.filter(r => r.partial).map(r => r.key)).toEqual(['ofcom-307858793--callbook-callsigns', 'ofcom-2020-03-26--allocated-callsigns', 'ofcom-2020-10-23--reserved-callsigns', 'wdtk-718728--issued-callsigns', '2025-05-27', '2025-06-08']);
   });
 
   it('OverlapMatrix_2013PoolVsLatestRegister_PresentEqualsDepletionComplement', () => {
@@ -278,8 +278,10 @@ describe.skipIf(!duckDbAvailable())('cross-dataset invariants — real-archive f
     // in the newest register than in the oldest — the pool is taken up over
     // time. (Individual mid columns can dip where a publication holds fewer
     // rows, e.g. the smaller 2025-06-04 export, so the robust claim is the
-    // oldest→newest span, not step-by-step monotonicity.)
-    const earliest = 0;
+    // oldest→newest span, not step-by-step monotonicity.) The oldest is the
+    // oldest complete one: a partial list leaves callsigns out for reasons that
+    // are not age.
+    const earliest = m.registers.findIndex((register) => !register.partial);
     const latest = m.registers.length - 1;
     expect(m.registers[earliest].vintage).toBe('2016-09');
     expect(m.registers[latest].key).toBe('2026-06-23');
@@ -309,7 +311,9 @@ describe.skipIf(!fs.existsSync(path.join(DIRS.archive, 'foi')))('cross-dataset i
       expect(p.gapDays).toBeGreaterThan(0);
       expect(p.nearestRegisterKey).not.toBe('');
     }
-    // Every 2013–2016 available pool is nearest to the earliest register held.
+    // Every 2013–2016 available pool is nearest to the earliest complete
+    // register held. The October 2015 callbook is nearer to most, and is no
+    // match for any: it is partial, and gives no status.
     expect(new Set(c.pools.map(p => p.nearestRegisterVintage))).toEqual(new Set(['2016-09']));
   });
 });

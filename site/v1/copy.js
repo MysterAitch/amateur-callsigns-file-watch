@@ -306,10 +306,14 @@ export const V1_COPY = {
     getOne: 'Get the file ({format}, {size})',
     getNamed: 'Get {name} ({format}, {size})',
     held: 'The file is kept byte for byte as it was released. The link leads to our copy on GitHub.',
+    // A file with people's names and addresses in it: we have its callsigns only.
+    getCallsigns: 'Get our list of its callsigns ({format}, {size})',
+    notKept: 'We do not keep Ofcom’s own file ({format}, {size}). {reason}.',
     elsewhereHeading: 'On other sites',
     elsewhere: {
       request: 'The request, on WhatDoTheyKnow',
       nationalArchives: 'The UK Government Web Archive’s copy',
+      nationalArchivesPage: 'Ofcom’s page for it, in the UK Government Web Archive',
       internetArchive: 'The Internet Archive’s copy',
       ofcom: 'Ofcom’s copy',
     },

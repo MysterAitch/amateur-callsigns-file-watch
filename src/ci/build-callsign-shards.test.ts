@@ -44,6 +44,22 @@ describe('callsign shard partitioning', { tags: ['unit'] }, () => {
     expect(shards.get('M7C')).toEqual(['M7CAA']);
   });
 
+  it('Partition_WhereTheThirdCharacterIsTheSameForAll_SplitsByTheFourth', () => {
+    // 2E0 callsigns: a list that writes the E gives every one the same first
+    // three characters, so splitting by the third leaves them together.
+    const keys = ['2E0', '2E0AAA', '2E0AAB', '2E0BAA', '2E0BAB', '2E1AAA', '2EZ'].sort();
+    const shards = partitionShards(keys, 3);
+    expect(Object.fromEntries(shards)).toEqual({
+      '2E0': ['2E0'],
+      '2E0A': ['2E0AAA', '2E0AAB'],
+      '2E0B': ['2E0BAA', '2E0BAB'],
+      '2E1': ['2E1AAA'],
+      '2EZ': ['2EZ'],
+    });
+    const names = new Set(shards.keys());
+    for (const [shard, members] of shards) for (const key of members) expect(shardNameFor(key, names), key).toBe(shard);
+  });
+
   it('Partition_IrregularBucket_IsNeverSubdivided', () => {
     const keys = Array.from({ length: 10 }, (_, i) => `M/HOME${i}`).sort();
     const shards = partitionShards(keys, 3);

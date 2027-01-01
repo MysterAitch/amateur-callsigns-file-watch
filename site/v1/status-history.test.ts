@@ -69,6 +69,23 @@ describe('how long the lists have said the same of a callsign', { tags: ['unit']
     for (const mark of ['!', '-', '?']) expect(of(`.OO..OOO${mark}`)?.since).toBeNull();
   });
 
+  describe('when a part of a list that gives no status is older than every whole one', () => {
+    const [pool, ...rest] = DATASETS;
+    const callbook = { lane: 'foi', entry: 'callbook', vintage: '2015-10-21', classes: ['register-snapshot'], intendedComplete: false };
+    const withCallbook = { ...manifest, datasets: [pool, callbook, ...rest] } as unknown as ShardManifest;
+    const since = (h: string) => statusHistory(h, withCallbook, 9, 'TQQ');
+
+    it('StatusHistory_ForACallsignInIt_SaysItWasListedBeforeWithNoStatus', () => {
+      expect(since('.?OO..OLOO')).toMatchObject({ since: { from: '2016-09', lists: 5, incomplete: 1, earliest: false }, before: [['-', 1]] });
+    });
+
+    it('StatusHistory_ForACallsignNotInIt_IsStillFromTheEarliestListThatCouldSay', () => {
+      expect(since('..OO..OLOO')).toMatchObject({ since: { from: '2016-09', lists: 5, incomplete: 1, earliest: true }, before: [] });
+      // Missing from a whole list, it is not.
+      expect(since('...O..OLOO')).toMatchObject({ since: { from: '2019-08-12', lists: 4, earliest: false }, before: [] });
+    });
+  });
+
   it('StatusHistory_WhenTheHistoryIsOfAnotherBuild_SaysNothingRatherThanCountTheWrongLists', () => {
     expect(of('.OO')).toBeNull();
   });

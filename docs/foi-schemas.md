@@ -103,6 +103,7 @@ fail the conversion.
 | `ofcom-210648-corrupt-annex-register` | `ofcom-210648--corrupt-annex-callsigns` |
 | `ofcom-268766677-available-m0` | `ofcom-268766677--available-m0-callsigns` |
 | `ofcom-274238031-typed-lists` | `ofcom-274238031--available-callsigns-list` |
+| `ofcom-307858793-callbook-callsigns` | `ofcom-307858793--callbook-callsigns` |
 | `ofcom-498903-reissue-events` | `ofcom-498903--reissued-callsigns-since-2010` |
 | `ofcom-498906-reciprocal-events` | `ofcom-498906--reciprocal-licences-since-2010` |
 | `ofcom-756622-register-and-forbidden` | `ofcom-756622--published-register-csv` |
@@ -720,6 +721,16 @@ Required-present but not carried (issue #577 - VERIFIED against the actual raw v
 - `Allocated Flag`: verified constant `N` on every row
 
 Row order: **sorted-by-first-column** — source rows arrive in no meaningful order; sorted by callsign for diffability.
+
+### `ofcom-307858793-callbook-callsigns`
+
+**`raw-extract-sheet-1-sheet1.csv`** (csv, utf8)
+
+| output column | source | kind |
+|---|---|---|
+| `callsign` | `Prefix + Call-Sign Characters` | verbatim |
+
+Row order: **sorted-by-first-column** — the extract is in order of callsign, because the order of the workbook could be that of the names in it.
 
 ### `ofcom-498903-reissue-events`
 

@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { validateFoiEntry, validateFoiLaneAt } from './validate-foi.ts';
-import type { FoiEntryMeta } from '../shared/foi-archive.ts';
+import type { FileNotKept, FoiEntryMeta } from '../shared/foi-archive.ts';
 
 // Test names follow Subject_Scenario_Outcome per project convention.
 //
@@ -291,6 +291,81 @@ describe('validateFoiEntry - dataVintage and datasetRecovery', { tags: ['unit'] 
     // that the new format gate does not regress it.
     writeRecordOnlyEntry('wdtk-123456--test-entry');
     expect(validateFoiEntry(foiDir, 'wdtk-123456--test-entry')).toEqual([]);
+  });
+});
+
+// A released file with names and addresses in it is recorded and not kept. The
+// gate is what stops it, or a column of it, being committed beside its record.
+describe('validateFoiEntry - a file we do not keep', { tags: ['unit'] }, () => {
+  const KEY = 'ofcom-2015-10-21--a-callbook';
+  const EXTRACT = 'raw-extract-sheet-1-sheet1.csv';
+  const notKept = (): FileNotKept => ({
+    bytes: 5000, sha256: 'a'.repeat(64), reason: 'it holds names and home addresses', columns: ['Name', 'Prefix', 'Characters'], columnsTaken: ['Prefix', 'Characters'],
+  });
+  const problemsOf = (csv: string, mutate?: (meta: FoiEntryMeta, dir: string) => void): string => {
+    writeFoiEntry(KEY, meta => {
+      const dir = path.join(foiDir, KEY);
+      removeDataFile(dir, meta);
+      fs.writeFileSync(path.join(dir, EXTRACT), csv);
+      meta.filesNotKept = { 'callbook.xlsx': notKept() };
+      meta.files[EXTRACT] = { bytes: Buffer.byteLength(csv), sha256: sha256(csv), role: 'extract', extractOf: 'callbook.xlsx', extractedBy: 'src/shared/callsigns-only-extract.ts' };
+      mutate?.(meta, dir);
+    });
+    return validateFoiEntry(foiDir, KEY).map(p => p.problem).join('\n');
+  };
+  const CALLSIGNS = 'Prefix + Characters\nM7TEE\n';
+  const recordOf = (meta: FoiEntryMeta): FileNotKept => {
+    const record = meta.filesNotKept?.['callbook.xlsx'];
+    if (record === undefined) throw new Error('the fixture records a callbook');
+    return record;
+  };
+
+  it('FoiEntry_WithItsCallsignsAndWithoutTheFile_Passes', () => {
+    expect(problemsOf(CALLSIGNS)).toBe('');
+  });
+
+  it('FoiEntry_WhenTheFileIsThereAfterAll_Fails', () => {
+    expect(problemsOf(CALLSIGNS, (_meta, dir) => { fs.writeFileSync(path.join(dir, 'callbook.xlsx'), 'bytes'); })).toMatch(/callbook\.xlsx is in the archive, and is recorded as one we do not keep/);
+  });
+
+  it('FoiEntry_WhenTheFileIsThereUnderAnotherName_Fails', () => {
+    // The checksum is what it is, whatever it is called.
+    expect(problemsOf(CALLSIGNS, (meta, dir) => {
+      fs.writeFileSync(path.join(dir, 'list.xlsx'), 'bytes');
+      meta.files['list.xlsx'] = { bytes: 5, sha256: sha256('bytes'), role: 'data' };
+      recordOf(meta).sha256 = sha256('bytes');
+    })).toMatch(/list\.xlsx.* is callbook\.xlsx, which is recorded as one we do not keep/);
+  });
+
+  it('FoiEntry_WhenTheExtractHasAnotherColumn_Fails', () => {
+    expect(problemsOf('Name,Prefix + Characters\nA Person,M7TEE\n')).toMatch(/has something in it besides the callsigns/);
+    expect(problemsOf('Prefix + Characters\nM7TEE,A Person\n')).toMatch(/has something in it besides the callsigns/);
+    expect(problemsOf('Prefix + Characters\nA Person\n')).toMatch(/has something in it besides the callsigns/);
+  });
+
+  it('FoiEntry_WhenTheExtractWasMadeAnotherWay_Fails', () => {
+    for (const extractedBy of [undefined, 'src/shared/xlsx-extract.ts']) {
+      expect(problemsOf(CALLSIGNS, meta => {
+        const extract = meta.files[EXTRACT];
+        if (extractedBy === undefined) delete extract.extractedBy; else extract.extractedBy = extractedBy;
+      }), String(extractedBy)).toMatch(/must be made by src\/shared\/callsigns-only-extract\.ts/);
+    }
+  });
+
+  it('FoiEntry_WhenTheRecordDoesNotSayWhatOrWhy_Fails', () => {
+    expect(problemsOf(CALLSIGNS, meta => { recordOf(meta).reason = 'It holds names.'; })).toMatch(/reason must be a phrase/);
+    expect(problemsOf(CALLSIGNS, meta => { recordOf(meta).sha256 = 'TODO'; })).toMatch(/sha256/);
+    expect(problemsOf(CALLSIGNS, meta => { recordOf(meta).bytes = -1; })).toMatch(/bytes/);
+    expect(problemsOf(CALLSIGNS, meta => { recordOf(meta).columnsTaken = ['Callsign']; })).toMatch(/columnsTaken/);
+    expect(problemsOf(CALLSIGNS, meta => { (meta as { filesNotKept: unknown }).filesNotKept = { 'callbook.xlsx': null }; })).toMatch(/not a record/);
+  });
+
+  it('FoiEntry_WhenNothingWasTakenFromTheFile_Fails', () => {
+    expect(problemsOf(CALLSIGNS, (meta, dir) => { fs.rmSync(path.join(dir, EXTRACT)); delete meta.files[EXTRACT]; })).toMatch(/no extract was taken from it/);
+  });
+
+  it('FoiEntry_WhenItAlsoSaysTheDataWasNotRecovered_Fails', () => {
+    expect(problemsOf(CALLSIGNS, meta => { meta.datasetRecovery = 'unrecovered'; })).toMatch(/contradicts/);
   });
 });
 

@@ -66,6 +66,14 @@ describe('shardNameFor (client mirror of the builder rule)', { tags: ['ui'] }, (
     expect(shardNameFor('M7TEE', shards)).toBe('M7T');
   });
 
+  it('ShardResolution_WhenFourCharChildExists_PrefersItAndKeepsTheRestInTheParent', () => {
+    const split = new Set(['2E0', '2E0T', '2E1', 'irregular']);
+    expect(shardNameFor('2E0TEE', split)).toBe('2E0T');
+    expect(shardNameFor('2E0', split)).toBe('2E0');
+    expect(shardNameFor('2E0/A', split)).toBe('2E0');
+    expect(shardNameFor('2E1TEE', split)).toBe('2E1');
+  });
+
   it('ShardResolution_WhenOnlyTwoCharBucketExists_UsesIt', () => {
     expect(shardNameFor('M7AAA', shards)).toBe('M7');
     expect(shardNameFor('G0TQK', shards)).toBe('G0');

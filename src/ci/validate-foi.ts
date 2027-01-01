@@ -22,12 +22,14 @@ import {
   listFoiEntryKeys,
   type FoiEntryMeta,
   type FoiFileDeclaration,
+  type FileNotKept,
   FOI_FILE_ROLES,
   FOI_OUTCOMES,
   FOI_DATASET_CLASSES,
   FOI_DATASET_RECOVERY,
   FOI_RELATION_TYPES,
 } from '../shared/foi-archive.ts';
+import { CALLSIGNS_ONLY_EXTRACTOR, holdsOnlyCallsigns } from '../shared/callsigns-only-extract.ts';
 import { FOI_ENTRY_CONVERSIONS } from '../shared/foi-normalise.ts';
 import { isPhrase, qualityObservationProblems } from '../shared/quality-observations.ts';
 import {
@@ -68,6 +70,42 @@ function checkDateField(problems: ValidationProblem[], metaPath: string, field: 
   if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) {
     problems.push({ path: metaPath, problem: `${field} is not a parseable date: ${JSON.stringify(value)}` });
   }
+}
+
+// A released file with people's names and addresses in it is recorded and not
+// kept (filesNotKept). Two things are refused: the file itself being here, under
+// any name, and anything of it but its callsigns.
+function filesNotKeptProblems(dir: string, metaPath: string, notKept: Record<string, unknown>, files: Record<string, FoiFileDeclaration>): ValidationProblem[] {
+  const problems: ValidationProblem[] = [];
+  for (const [name, value] of Object.entries(notKept)) {
+    const label = `filesNotKept["${name}"]`;
+    const bad = (problem: string): void => { problems.push({ path: metaPath, problem: `${label}: ${problem}` }); };
+    if (!isPlainObject(value)) { bad(`not a record of a file, but ${describeShape(value)}`); continue; }
+    const { bytes, sha256, reason, columns, columnsTaken } = value as Partial<FileNotKept>;
+    if (!Number.isInteger(bytes) || (bytes ?? 0) <= 0) bad('bytes must be a positive integer');
+    if (typeof sha256 !== 'string' || !SHA256_RE.test(sha256)) bad('sha256 must be 64 lowercase hex characters');
+    if (!isPhrase(reason)) bad('reason must be a phrase with no full stop, saying why we do not keep it');
+    const taken = Array.isArray(columnsTaken) ? columnsTaken : [];
+    if (!Array.isArray(columns) || taken.length === 0 || taken.some(column => !columns.includes(column))) bad('columnsTaken must name at least one of its columns, and only those');
+
+    if (Object.hasOwn(files, name) || fs.existsSync(path.join(dir, name))) problems.push({ path: path.join(dir, name), problem: `${name} is in the archive, and is recorded as one we do not keep` });
+    for (const [other, declared] of Object.entries(files)) {
+      if (other !== name && declared.sha256 === sha256) problems.push({ path: path.join(dir, other), problem: `${other} is ${name}, which is recorded as one we do not keep` });
+    }
+
+    const extracts = Object.entries(files).filter(([, declared]) => declared.extractOf === name);
+    if (extracts.length === 0) bad('no extract was taken from it, so the entry has nothing of it');
+    for (const [extract, declared] of extracts) {
+      if (declared.role !== 'extract' || declared.extractedBy !== CALLSIGNS_ONLY_EXTRACTOR) {
+        problems.push({ path: metaPath, problem: `files["${extract}"] is taken from ${name}, which we do not keep, so it must be made by ${CALLSIGNS_ONLY_EXTRACTOR}` });
+      }
+      const extractPath = path.join(dir, extract);
+      if (fs.existsSync(extractPath) && !holdsOnlyCallsigns(fs.readFileSync(extractPath, 'utf8'), taken)) {
+        problems.push({ path: extractPath, problem: `${extract} has something in it besides the callsigns of ${name}, which we do not keep` });
+      }
+    }
+  }
+  return problems;
 }
 
 export function validateFoiEntry(foiDir: string, key: string): ValidationProblem[] {
@@ -145,7 +183,12 @@ export function validateFoiEntry(foiDir: string, key: string): ValidationProblem
     return problems;
   }
   const declaredNames = new Set(Object.keys(files));
-  const hasDataFiles = Object.values(files).some(f => f.role === 'data' || f.role === 'data-container');
+  const recorded: unknown = meta.filesNotKept;
+  const notKept = isPlainObject(recorded) ? recorded as Record<string, unknown> : {};
+  if (recorded !== undefined && !isPlainObject(recorded)) problems.push({ path: metaPath, problem: `filesNotKept is malformed (${describeShape(recorded)})` });
+  problems.push(...filesNotKeptProblems(dir, metaPath, notKept, files));
+  // A file seen and not kept is one we have had: the record of it stands for it.
+  const hasDataFiles = Object.keys(notKept).length > 0 || Object.values(files).some(f => f.role === 'data' || f.role === 'data-container');
 
   // 7-8: dataVintage vs data files, with datasetRecovery carrying the
   // attested-but-unrecovered case (an authored archive-side state, distinct
@@ -299,7 +342,7 @@ export function validateFoiEntry(foiDir: string, key: string): ValidationProblem
     }
     for (const refField of ['extractOf', 'extractedFrom', 'normalisedFrom', 'divergesFrom'] as const) {
       const ref = declared[refField];
-      if (ref !== undefined && !declaredNames.has(ref)) {
+      if (ref !== undefined && !declaredNames.has(ref) && !(refField === 'extractOf' && Object.hasOwn(notKept, ref))) {
         problems.push({ path: metaPath, problem: `${label}: ${refField} references "${ref}" which is not declared` });
       }
     }

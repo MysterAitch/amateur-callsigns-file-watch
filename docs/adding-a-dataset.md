@@ -220,6 +220,17 @@ the parse source. Three extract idioms are in use:
   cover (bound as the converter's `markdown-table` parse source — see the
   `wdtk-184767`/`wdtk-251507` variants in [`foi-schemas.md`](foi-schemas.md)).
 
+**When the file has people's details beside its callsigns**, it is not committed
+and only the callsigns are taken. Record it in `meta.json` under `filesNotKept`
+(size, sha256, every column, the `columnsTaken`, and a `reason` a reader can be
+shown), and make `publicationUrl` the page it was released on. Then run
+`node src/shared/callsigns-only-extract.ts archive/foi/{key} {path to the file}`,
+which reads only the file whose checksum is on record, and declare the result as
+an extract like any other. `npm run validate:data` refuses the entry if the file
+itself is in the folder under any name, or if the extract holds anything but
+callsigns. CI cannot make this extract again, because it has no copy of the
+file, and its report says so. Example: `archive/foi/ofcom-307858793--callbook-callsigns`.
+
 Generate the normalised file with
 `node src/shared/foi-normalise.ts archive/foi/{key}` and verify with
 `npx vitest run src/ci/foi-verification.test.ts` (it re-derives every

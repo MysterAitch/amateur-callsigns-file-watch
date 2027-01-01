@@ -1428,13 +1428,15 @@ interface FoiRecordTotal { total: number; exact: boolean }
 // undisclosed-purpose second sheet - see its sheetsIndicative note). `exact`
 // is true only when every contributing sheet was covered exactly, so the
 // caller knows whether the combined total may drop its leading ~.
-function foiRecordTotal(files: FoiEntryMeta['files']): FoiRecordTotal {
+export function foiRecordTotal(files: FoiEntryMeta['files']): FoiRecordTotal {
   let total = 0;
   let anyApprox = false;
   const normalisedFrom = (sourceName: string): number | undefined =>
     Object.values(files).find(d => d.role === 'normalised' && d.normalisedFrom === sourceName)?.recordCount;
 
   for (const [name, decl] of Object.entries(files)) {
+    // An extract of a file the archive does not keep stands in for that file.
+    if (decl.role === 'extract' && decl.extractOf !== undefined && !Object.hasOwn(files, decl.extractOf)) total += normalisedFrom(name) ?? 0;
     if (decl.role !== 'data' && decl.role !== 'data-container') continue;
     const indicative = asSheetsIndicative(decl.sheetsIndicative);
 

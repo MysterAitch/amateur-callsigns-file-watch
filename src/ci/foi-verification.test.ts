@@ -43,6 +43,15 @@ describe('FOI derivation verification', { tags: ['unit'] }, () => {
     expect(recordOnly).toContain('ofcom-612185--unallocated-callsigns-not-held');
   });
 
+  it('FoiVerification_ExtractOfAFileNotKept_SaysItWasNotMadeAgain', () => {
+    const entry = report.entries.find(e => e.entryKey === 'ofcom-307858793--callbook-callsigns');
+    expect(entry?.state).toBe('verified');
+    expect(entry?.note).toContain('1 normalised file(s) re-derived byte-identical');
+    expect(entry?.note).toContain('1 extract(s) not re-derived: made from a file the archive does not keep');
+    // Said of no entry whose files are all there.
+    expect(report.entries.filter(e => e.note.includes('does not keep'))).toHaveLength(1);
+  });
+
   it('FoiVerification_TamperedRecordCountDeclaration_ReportedAsDrift', () => {
     // The committed CSV re-derives byte-identical (so a naive byte check alone
     // would pass), but the persisted recordCount (#683) no longer matches the

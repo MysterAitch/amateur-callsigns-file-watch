@@ -67,6 +67,8 @@ export type ArchiveFiles = Record<string, ArchiveFile>;
 /** What the archive records of a release: its files, and the web addresses it was found at. */
 export interface ArchiveRecord {
   files: ArchiveFiles;
+  /** Files of the release that were seen and are not in the archive, and why. */
+  filesNotKept?: Record<string, { bytes: number; reason: string }>;
   requestUrl?: string | null;
   publicationUrl?: string | null;
   sourceUrl?: string | null;
@@ -88,8 +90,17 @@ export function expectedFilePages(datasets: readonly FilePagesDataset[]): string
   return [...new Set(datasets.map(d => filePageName(d.lane, d.entry)))].sort();
 }
 
-// Follow a file back to the one it was made from, until one made from nothing.
-export function originalOf(name: string, files: ArchiveFiles, where: string): string {
+type NotKept = NonNullable<ArchiveRecord['filesNotKept']>;
+
+// The file a held one was taken from, where that is one we do not keep.
+function notKeptBehind(name: string, files: ArchiveFiles, notKept: NotKept): [string, NotKept[string]] | undefined {
+  const from = files[name].extractOf;
+  return from !== undefined && Object.hasOwn(notKept, from) ? [from, notKept[from]] : undefined;
+}
+
+// Follow a file back to the one it was made from, until one made from nothing,
+// or from a file we do not keep.
+export function originalOf(name: string, files: ArchiveFiles, where: string, notKept: NotKept = {}): string {
   const seen: string[] = [];
   let current = name;
   for (;;) {
@@ -107,12 +118,14 @@ export function originalOf(name: string, files: ArchiveFiles, where: string): st
       throw new Error(`build-v1-file-pages: ${where}: "${current}" says it was made from both "${record.extractOf}" and "${record.normalisedFrom}" - there is one way back to an original, and this names two`);
     }
     const from = record.normalisedFrom ?? record.extractOf;
-    if (from === undefined) return current;
+    if (from === undefined || notKeptBehind(current, files, notKept) !== undefined) return current;
     current = from;
   }
 }
 
-function original(lane: string, entry: string, name: string, files: ArchiveFiles): Original {
+const formatOf = (name: string): string => path.extname(name).slice(1).toUpperCase();
+
+function original(lane: string, entry: string, name: string, files: ArchiveFiles, notKept: NotKept = {}): Original {
   const where = `${lane}/${entry}`;
   // The link is the release's folder plus this name, encoded whole. A name with
   // a path in it, or one that means a folder, would lead somewhere else.
@@ -125,18 +138,20 @@ function original(lane: string, entry: string, name: string, files: ArchiveFiles
     throw new Error(`build-v1-file-pages: ${where}: "${name}" has no extension - the page says what kind of file it offers, and this one does not say`);
   }
   const dir = lane === 'foi' ? `foi/${entry}` : entry;
+  const behind = notKeptBehind(name, files, notKept);
   return {
     name,
     format,
     bytes: files[name].bytes,
     href: `${HELD_FILES}/${dir}/${encodeURIComponent(name)}`,
+    ...(behind === undefined ? {} : { from: { format: formatOf(behind[0]), bytes: behind[1].bytes, reason: behind[1].reason } }),
   };
 }
 
 // The sheet each dataset of a release was, from the name of its file.
 const sheetsOf = (release: readonly FilePagesDataset[]): (string | null)[] => release.map(({ file }) => (typeof file === 'string' ? sheetName(file) : null));
 
-function originalsOf(release: readonly FilePagesDataset[], files: ArchiveFiles): Original[] {
+function originalsOf(release: readonly FilePagesDataset[], { files, filesNotKept }: ArchiveRecord): Original[] {
   const { lane, entry } = release[0];
   const where = `${lane}/${entry}`;
   if (lane === 'open-data') {
@@ -152,16 +167,16 @@ function originalsOf(release: readonly FilePagesDataset[], files: ArchiveFiles):
     if (typeof d.file !== 'string' || d.file === '') {
       throw new Error(`build-v1-file-pages: ${where}: the dataset list names no file for "${d.title}"`);
     }
-    const name = originalOf(d.file, files, where);
+    const name = originalOf(d.file, files, where, filesNotKept);
     if (!names.includes(name)) names.push(name);
   }
-  return names.sort().map(name => original(lane, entry, name, files));
+  return names.sort().map(name => original(lane, entry, name, files, filesNotKept));
 }
 
 type Elsewhere = FilePageModel['elsewhere'][number];
 
 // Which place an address leads to, or undefined where it is not to be linked.
-function placeOf(address: string, lane: string, where: string): Exclude<Elsewhere['place'], 'request'> | undefined {
+function placeOf(address: string, lane: string, where: string): Exclude<Elsewhere['place'], 'request' | 'nationalArchivesPage'> | undefined {
   if (!URL.canParse(address) || new URL(address).protocol !== 'https:') throw new Error(`build-v1-file-pages: ${where}: an address recorded for a copy is not a secure web address`);
   const { host, pathname } = new URL(address);
   if (host === 'webarchive.nationalarchives.gov.uk') return 'nationalArchives';
@@ -192,6 +207,16 @@ export function elsewhereOf(lane: 'open-data' | 'foi', entry: string, record: Ar
     ...(record.witnesses ?? []).map(({ url }) => ({ url, file: null })),
     ...[record.publicationUrl, record.sourceUrl].map(url => ({ url, file: null })),
   ];
+  // Where a file is not kept, the page it was released on is linked and the file
+  // is not: what is in it is why we do not keep it, and a reader should meet
+  // Ofcom's page for it first.
+  if (originals.some(name => notKeptBehind(name, record.files, record.filesNotKept ?? {}) !== undefined)) {
+    const { publicationUrl } = record;
+    if (typeof publicationUrl !== 'string' || placeOf(publicationUrl, lane, where) !== 'nationalArchives' || !publicationUrl.endsWith('/')) {
+      throw new Error(`build-v1-file-pages: ${where}: it has a file we do not keep, so its publicationUrl must be the page that file was released on, in the UK Government Web Archive`);
+    }
+    return [...found, { place: 'nationalArchivesPage', href: publicationUrl, file: null }];
+  }
   for (const place of ['nationalArchives', 'internetArchive', 'ofcom'] as const) {
     for (const { url, file } of recorded) {
       if (typeof url !== 'string' || placeOf(url, lane, where) !== place || !isKindOf(url, file === null ? originals : [file])) continue;
@@ -225,7 +250,7 @@ export function filePageModels(datasets: readonly FilePagesDataset[], read: Read
 
   const filesAt = (lane: 'open-data' | 'foi', entry: string, release: readonly FilePagesDataset[]) => {
     const record = read(lane, entry);
-    const originals = originalsOf(release, record.files);
+    const originals = originalsOf(release, record);
     return { originals, elsewhere: elsewhereOf(lane, entry, record, originals.map(({ name }) => name)) };
   };
 

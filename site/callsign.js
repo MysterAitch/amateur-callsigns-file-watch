@@ -118,18 +118,18 @@ import { renderEventStrip } from './callsign-events.js';
 // Pure helpers (exported for the jsdom unit tests).
 
 // The shard file for a cleaned form, mirroring the builder's longest-prefix
-// rule: the 3-character child shard when the manifest lists one, else the
-// 2-character bucket, else the irregular fallback.
+// rule: the 4-character child shard when the manifest lists one, else the
+// 3-character child, else the 2-character bucket, else the irregular fallback.
 /**
  * @param {string} cleaned
  * @param {ReadonlySet<string>} shardNames
  * @returns {string}
  */
 export function shardNameFor(cleaned, shardNames) {
-  const three = cleaned.slice(0, 3);
-  if (/^[A-Z0-9]{3}$/.test(three) && shardNames.has(three)) return three;
-  const two = cleaned.slice(0, 2);
-  if (/^[A-Z0-9]{2}$/.test(two) && shardNames.has(two)) return two;
+  for (const length of [4, 3, 2]) {
+    const prefix = cleaned.slice(0, length);
+    if (prefix.length === length && /^[A-Z0-9]+$/.test(prefix) && shardNames.has(prefix)) return prefix;
+  }
   return 'irregular';
 }
 
