@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "sourceKey": "ofcom-foi",
+  "requestId": null,
+  "ofcomReference": "1-307858793",
+  "requestUrl": null,
+  "publicationUrl": "https://webarchive.nationalarchives.gov.uk/ukgwa/20160707120000/http://stakeholders.ofcom.org.uk/freedom-of-information/foi-responses/2015/October2015/1-307858793/",
+  "title": "Amateur callbook: callsigns only",
+  "requester": null,
+  "requestedAt": null,
+  "requestedAtNote": "neither the letter nor Ofcom's page says when the request was made",
+  "respondedAt": "2015-10-22",
+  "respondedAtNote": "Ofcom's page says the request was closed on 22 October; the letter is undated",
+  "outcome": "successful",
+  "dataVintage": "2015-10-21",
+  "dataVintageNote": "the date in the workbook's name, and the day it was last saved",
+  "intendedCoverage": {
+    "complete": false,
+    "scopeNotes": "Callbook entries only"
+  },
+  "datasetClasses": ["register-snapshot"],
+  "converter": { "script": "src/shared/foi-normalise.ts", "variant": "ofcom-307858793-callbook-callsigns" },
+  "filesNotKept": {
+    "1-307858793_Amateur_Callbook_Data_21-10-2015.xlsx": {
+      "bytes": 5748872,
+      "sha256": "74c875b26c10ac7af98bb209c58c61cb97980a0a0bc3df5fd7413662d9d9fe33",
+      "reason": "It has the names and home addresses of licence holders in it",
+      "columns": ["Club Name", "Title", "First Name", "Last Name", "Address Line 1", "Address Line 2", "Post Town/City", "Post Code", "Country", "Call-Book Publish", "Prefix", "Call-Sign Characters"],
+      "columnsTaken": ["Prefix", "Call-Sign Characters"]
+    }
+  },
+  "relatedEntries": [
+    { "entry": "wdtk-299321--available-callsigns-list", "relation": "a list of available callsigns from the same month" },
+    { "entry": "ofcom-2016-09-20--callsign-database--all-callsigns", "relation": "the earliest full list held, eleven months later, with statuses" }
+  ],
+  "files": {
+    "raw-extract-sheet-1-sheet1.csv": {
+      "bytes": 518584,
+      "sha256": "38d6b02d3669045c54ccbdc11e9316c2944b68c0b0d91dfcb2db2e8a61f12da1",
+      "role": "extract",
+      "extractOf": "1-307858793_Amateur_Callbook_Data_21-10-2015.xlsx",
+      "extractedBy": "src/shared/callsigns-only-extract.ts",
+      "contentsIndicative": "two cells of each row, Prefix and Call-Sign Characters, written together; 83,190 rows in order of callsign"
+    },
+    "normalised--sheet-1-sheet1.csv": {
+      "bytes": 518563,
+      "sha256": "1c1cab6471f39fa9c43fd3d8cfa01fd5efb54c5d2d398278c97be66bfcdb5ba1",
+      "role": "normalised",
+      "normalisedFrom": "raw-extract-sheet-1-sheet1.csv",
+      "datasetClasses": ["register-snapshot"],
+      "contentsIndicative": "header callsign; 83,190 rows in order of callsign, 77 of the callsigns more than once",
+      "recordCount": 83190
+    },
+    "1-307858793_Amateur_callsign_database.pdf": {
+      "bytes": 77703,
+      "sha256": "6554b0c0eaece9e02bd6fcd705bc6b1dfa279ece84bcbe7a40693145fa64789b",
+      "role": "response-letter",
+      "witnesses": [
+        {
+          "channel": "ukgwa",
+          "url": "https://webarchive.nationalarchives.gov.uk/ukgwa/20160707065401id_/http://stakeholders.ofcom.org.uk/binaries/foi/2015/october/1-307858793_Amateur_callsign_database.pdf",
+          "sha256": "6554b0c0eaece9e02bd6fcd705bc6b1dfa279ece84bcbe7a40693145fa64789b",
+          "fetchedAt": "2026-12-31"
+        }
+      ]
+    },
+    "raw-extract-amateur-callsign-database-letter.md": {
+      "bytes": 537,
+      "sha256": "81571487a241f9514b12091d1d701e7a76de525299733a1e23f6a7b232206138",
+      "role": "extract",
+      "extractOf": "1-307858793_Amateur_callsign_database.pdf"
+    },
+    "correspondence.md": {
+      "bytes": 2961,
+      "sha256": "02d086ac085873273eb55e23d1bcd05168a007c82a0eb466a12120daf85eaaf2",
+      "role": "transcript"
+    }
+  }
+}

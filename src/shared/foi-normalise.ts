@@ -720,6 +720,20 @@ export const FOI_ENTRY_CONVERSIONS: Record<string, readonly FoiSourceConversion[
     datedRegisterConversion('raw-extract-sheet-1-sheet1.csv', 'Original start date', 'Licence type', '2021-04-21'),
   ],
 
+  // ofcom-307858793: the callsigns of Ofcom's callbook of October 2015, taken
+  // from a workbook of names and addresses that is not kept. It gives no status,
+  // so none is put there for it, as with the issued list below.
+  'ofcom-307858793-callbook-callsigns': [
+    {
+      sourceFile: 'raw-extract-sheet-1-sheet1.csv',
+      encoding: 'utf8',
+      columns: [{ source: 'Prefix + Call-Sign Characters', output: 'callsign', kind: 'verbatim' }],
+      ignoredColumns: [],
+      rowOrder: 'sorted-by-first-column',
+      orderRationale: 'the extract is in order of callsign, because the order of the workbook could be that of the names in it',
+    },
+  ],
+
   // wdtk-718728: the callsigns "that have been issued by Ofcom", in one column
   // and with no status. None is put there for it, empty or otherwise: a blank
   // status counts as one that Ofcom left blank, and Allocated is not its word.

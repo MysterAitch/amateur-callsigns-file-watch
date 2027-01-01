@@ -20,6 +20,7 @@ import { fill, inFigures, link, pageHead } from './page-parts.js';
  * @property {string} format   the file extension, in capitals
  * @property {number} bytes
  * @property {string} href     where the held bytes can be fetched
+ * @property {{ format: string, bytes: number, reason: string }} [from]  where this is our list of the callsigns in a file we do not keep: that file, and why
  */
 /**
  * A neighbouring release of the same kind.
@@ -28,7 +29,7 @@ import { fill, inFigures, link, pageHead } from './page-parts.js';
 /**
  * Another place that has the release, or the request it answered.
  * @typedef {object} Elsewhere
- * @property {'request' | 'nationalArchives' | 'internetArchive' | 'ofcom'} place
+ * @property {'request' | 'nationalArchives' | 'nationalArchivesPage' | 'internetArchive' | 'ofcom'} place
  * @property {string} href
  * @property {string | null} file   which file, where the release has more than one
  */
@@ -126,11 +127,13 @@ export function renderStatic(model) {
   for (const original of model.originals) {
     const values = { name: original.name, format: original.format, size: sizeInWords(original.bytes) };
     const li = el('li');
-    li.appendChild(link(original.href, fill(model.originals.length === 1 ? copy.getOne : copy.getNamed, values)));
+    li.appendChild(link(original.href, fill(original.from !== undefined ? copy.getCallsigns : model.originals.length === 1 ? copy.getOne : copy.getNamed, values)));
     get.appendChild(li);
   }
   page.appendChild(get);
-  page.appendChild(el('p', { class: 'note file-held' }, copy.held));
+  const notKept = model.originals.flatMap(({ from }) => (from === undefined ? [] : [from]));
+  for (const { format, bytes, reason } of notKept) page.appendChild(el('p', { class: 'note file-held' }, fill(copy.notKept, { format, size: sizeInWords(bytes), reason })));
+  if (notKept.length < model.originals.length || notKept.length === 0) page.appendChild(el('p', { class: 'note file-held' }, copy.held));
 
   if (model.elsewhere.length > 0) {
     const places = el('ul');

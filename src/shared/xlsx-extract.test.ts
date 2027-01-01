@@ -12,87 +12,17 @@ import {
   type XlsxLimits,
 } from './xlsx-extract.ts';
 import { parseJsonObject } from './json-shape.ts';
+import { storedZip, workbookOf } from '../testing/workbook-fixture.ts';
 
 // Test names follow Subject_Scenario_Outcome per project convention.
 //
 // The mechanical xlsx extractor (issue #139, tier 3): hand-rolled on Node
 // built-ins so the extraction arrow of ADR 0004's derivation chain is
-// repo-owned and CI-verifiable. Fixtures below build real (stored, i.e.
-// uncompressed) zip containers by hand; the golden test at the end
+// repo-owned and CI-verifiable. The fixtures are real workbooks, built by
+// src/testing/workbook-fixture.ts; the golden test at the end
 // re-derives every committed extract from the archived workbook bytes -
 // which is also the permanent differential test against the openpyxl
 // implementation that produced them originally.
-
-// --- Minimal xlsx builder for fixtures ----------------------------------
-
-function storedZip(files: Record<string, string>): Buffer {
-  const chunks: Buffer[] = [];
-  const central: Buffer[] = [];
-  let offset = 0;
-  for (const [name, content] of Object.entries(files)) {
-    const nameBytes = Buffer.from(name, 'utf8');
-    const data = Buffer.from(content, 'utf8');
-    const crc = zlib.crc32(data);
-    const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt32LE(crc, 14);
-    local.writeUInt32LE(data.length, 18);
-    local.writeUInt32LE(data.length, 22);
-    local.writeUInt16LE(nameBytes.length, 26);
-    chunks.push(local, nameBytes, data);
-
-    const dir = Buffer.alloc(46);
-    dir.writeUInt32LE(0x02014b50, 0);
-    dir.writeUInt32LE(crc, 16);
-    dir.writeUInt32LE(data.length, 20);
-    dir.writeUInt32LE(data.length, 24);
-    dir.writeUInt16LE(nameBytes.length, 28);
-    dir.writeUInt32LE(offset, 42);
-    central.push(dir, nameBytes);
-    offset += 30 + nameBytes.length + data.length;
-  }
-  const centralBytes = Buffer.concat(central);
-  const eocd = Buffer.alloc(22);
-  eocd.writeUInt32LE(0x06054b50, 0);
-  eocd.writeUInt16LE(Object.keys(files).length, 8);
-  eocd.writeUInt16LE(Object.keys(files).length, 10);
-  eocd.writeUInt32LE(centralBytes.length, 12);
-  eocd.writeUInt32LE(offset, 16);
-  return Buffer.concat([...chunks, centralBytes, eocd]);
-}
-
-interface FixtureSheet {
-  name: string;
-  cells: string;
-}
-
-// Assembles a workbook with the given sheets, optional shared strings and
-// one custom number format (id 164) applied by style index 1.
-function workbookOf(sheets: FixtureSheet[], options: { sharedStrings?: string[]; customFormat?: string; date1904?: boolean } = {}): Buffer {
-  const files: Record<string, string> = {
-    'xl/workbook.xml':
-      `<workbook>${options.date1904 === true ? '<workbookPr date1904="1"/>' : ''}<sheets>` +
-      sheets.map((s, i) => `<sheet name="${s.name}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('') +
-      '</sheets></workbook>',
-    'xl/_rels/workbook.xml.rels':
-      '<Relationships>' +
-      sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('') +
-      '</Relationships>',
-    'xl/styles.xml':
-      '<styleSheet>' +
-      (options.customFormat === undefined ? '' : `<numFmts count="1"><numFmt numFmtId="164" formatCode="${options.customFormat}"/></numFmts>`) +
-      '<cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="164"/></cellXfs>' +
-      '</styleSheet>',
-  };
-  if (options.sharedStrings !== undefined) {
-    files['xl/sharedStrings.xml'] =
-      '<sst>' + options.sharedStrings.map(s => `<si><t>${s}</t></si>`).join('') + '</sst>';
-  }
-  sheets.forEach((sheet, i) => {
-    files[`xl/worksheets/sheet${i + 1}.xml`] = `<worksheet><sheetData>${sheet.cells}</sheetData></worksheet>`;
-  });
-  return storedZip(files);
-}
 
 describe('xlsx extractor - cell rendering', { tags: ['unit'] }, () => {
   it('XlsxExtract_SharedAndInlineStrings_RenderVerbatim', () => {

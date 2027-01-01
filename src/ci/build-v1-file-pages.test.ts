@@ -257,6 +257,40 @@ describe('build-v1-file-pages - what a page says of its release', { tags: ['unit
   });
 });
 
+// Ofcom released a list of names and addresses. The archive has its callsigns,
+// and a record of the file they came from, which it does not keep.
+describe('build-v1-file-pages - a file we do not keep', { tags: ['unit'] }, () => {
+  const PEOPLE = 'People.xlsx';
+  const datasets: FilesDataset[] = [{ ...base, lane: 'foi', entry: 'r-people', file: 'normalised--people.csv', vintage: '2011-09-06', title: 'A callbook', rows: 3 }];
+  const files: ArchiveFiles = {
+    'extract-people.csv': { bytes: 2000, extractOf: PEOPLE },
+    'normalised--people.csv': { bytes: 1990, normalisedFrom: 'extract-people.csv' },
+    'correspondence.md': { bytes: 10 },
+  };
+  const PAGE = 'https://webarchive.nationalarchives.gov.uk/ukgwa/20160707120000/http://stakeholders.ofcom.org.uk/people/';
+  const record: ArchiveRecord = { files, publicationUrl: PAGE, filesNotKept: { [PEOPLE]: { bytes: 5_700_000, reason: 'It has names and home addresses in it' } } };
+  const drawn = (r: ArchiveRecord): HTMLElement => renderStatic(filePageModels(datasets, () => r)[0].model);
+
+  it('FilePage_WhenOfcomsFileIsNotKept_OffersItsCallsignsAndSaysWhyNotTheFile', () => {
+    const page = drawn(record);
+    expect([...page.querySelectorAll('.file-get a')].map(a => [norm(a.textContent), a.getAttribute('href')])).toEqual([
+      ['Get our list of its callsigns (CSV, 2 kB)', `${RAW}/foi/r-people/extract-people.csv`],
+    ]);
+    expect(norm(page.querySelector('.file-held')?.textContent)).toBe('We do not keep Ofcom’s own file (XLSX, 5.7 MB). It has names and home addresses in it.');
+    expect(page.textContent).not.toMatch(/byte for byte/);
+  });
+
+  it('FilePage_WhenOfcomsFileIsNotKept_LinksToItsPageAndNotToTheFile', () => {
+    expect([...drawn(record).querySelectorAll('.file-elsewhere a')].map(a => [norm(a.textContent), a.getAttribute('href')])).toEqual([
+      ['Ofcom’s page for it, in the UK Government Web Archive', PAGE],
+    ]);
+  });
+
+  it('FilePageModels_WhenAMissingFileIsNotOneWeSaidWeDoNotKeep_StillFails', () => {
+    expect(() => filePageModels(datasets, () => ({ files }))).toThrow(/People\.xlsx/);
+  });
+});
+
 describe('build-v1-file-pages - refusing to offer a file it cannot stand behind', { tags: ['unit'] }, () => {
   const withArchive = (key: string, files: ArchiveFiles) => () => filePageModels(SIX_FILES, reader({ ...ARCHIVE, [key]: files }));
 

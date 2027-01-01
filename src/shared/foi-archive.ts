@@ -97,6 +97,22 @@ export interface FoiFileDeclaration {
   divergesFrom?: string;
 }
 
+/**
+ * A released file that was seen and is deliberately not in the archive, because
+ * of what else is in it. Its callsigns are taken by callsigns-only-extract.ts,
+ * which the checksum here ties to these exact bytes.
+ */
+export interface FileNotKept {
+  bytes: number;
+  sha256: string;
+  // Why it is not kept. Pages put it at the end of a sentence of their own, so
+  // it is a phrase with no full stop.
+  reason: string;
+  // Every column heading, in order, and those whose cells make a callsign.
+  columns: string[];
+  columnsTaken: string[];
+}
+
 export interface FoiEntryMeta {
   schemaVersion: number;
   sourceKey: string;
@@ -134,6 +150,8 @@ export interface FoiEntryMeta {
   // sha256 matches no held copy) must be paired here, else validation fails.
   divergences?: DivergenceRecord[];
   files: Record<string, FoiFileDeclaration>;
+  // Released files we do not keep, by name. An extract may name one in extractOf.
+  filesNotKept?: Record<string, FileNotKept>;
 }
 
 // Every role a declared file may carry. Six are observed in the archive;
