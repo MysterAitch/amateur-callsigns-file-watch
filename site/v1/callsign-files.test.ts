@@ -165,6 +165,16 @@ describe('Callsign page: a publication that we split into several datasets', { t
     expect(rows(root).map((r) => r[2])).toEqual(['Listed. There is no status column. Allocated.']);
   });
 
+  it('FileListing_WhenOnlyOneDatasetGivesADateInItsPlace_TheOtherListsTheCallsignSoThePublicationDoes', () => {
+    const manifest = holdings([...sheets('2014-03-14', [10, 20], REGISTER), AFTER]);
+    const marked = (at: [number, string][]) => {
+      const listing = fileListing('OOO', manifest, new Map(at));
+      return [listing.runs[0].inferred, listing.files[0].inferred];
+    };
+    expect(marked([[1, '01-OCT']])).toEqual([0, undefined]);
+    expect(marked([[0, '01-OCT'], [1, '01-OCT']])).toEqual([1, '01-OCT']);
+  });
+
   it('FilesSection_WhenOneOfItsDatasetsListsAnotherForm_SaysThePublicationDoes', () => {
     const root = mounted('O...', holdings([BEFORE, ...sheets('2014-03-14', [10, 20, 30], REGISTER)]), 'M7TQQQ', { otherwise: { MM7TQQQ: [3] } });
     expect(rows(root).map((r) => r[2])).toEqual(['Allocated.', 'Listed as MM7TQQQ.']);

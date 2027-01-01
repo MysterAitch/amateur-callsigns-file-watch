@@ -1069,7 +1069,7 @@ export function buildCallsignModel(deps) {
     if (listing.length === 0) continue;
     const dataset = manifest.datasets[listing[0]];
     if (dataset.vintage == null) continue;
-    sightings.push({ vintage: dataset.vintage, title: dataset.title, ref: fileRefOf(dataset), inferred: listing.every((i) => inferred.has(i)) ? inferred.get(listing[0]) : undefined });
+    sightings.push({ vintage: dataset.vintage, title: dataset.title, ref: fileRefOf(dataset), inferred: onlyAsADate(listing, inferred) });
   }
 
   // Event axis, findings, bookkeeping and cross-vintage disagreements, from the
@@ -1238,6 +1238,15 @@ function whyNotListed(dataset, at, listedBefore, { key = '', start = null, opene
 }
 
 /**
+ * The date a publication gives in a callsign's place, where that is the only
+ * way it lists it: one dataset with the callsign itself is enough to list it.
+ * @param {number[]} listing  the positions of its datasets that list the callsign
+ * @param {ReadonlyMap<number, string>} inferred  the datasets that give a date in its place, by position, and that date
+ * @returns {string | undefined}
+ */
+const onlyAsADate = (listing, inferred) => (listing.every((i) => inferred.has(i)) ? inferred.get(listing[0]) : undefined);
+
+/**
  * Neighbouring publications that say the same thing about a callsign. From here
  * to fileListing, "file" in a name or a comment means a publication.
  * @typedef {object} FileRun
@@ -1300,7 +1309,7 @@ export function fileListing(h, manifest, inferred = new Map(), about = {}) {
     isRegister: at.some((i) => datasets[i].classes.includes('register-snapshot')),
     marker: [...new Set(at.map((i) => h[i]).filter((c) => c !== '.'))].join('') || '.',
     rows: at.reduce((sum, i) => sum + datasets[i].rows, 0),
-    inferred: at.map((i) => inferred.get(i)).find((date) => date !== undefined),
+    inferred: onlyAsADate(at.filter((i) => h[i] !== '.'), inferred),
   }));
   const first = held.findIndex(({ marker }) => marker !== '.');
   const firstRegister = held.findIndex(({ marker, isRegister }) => marker !== '.' && isRegister);
