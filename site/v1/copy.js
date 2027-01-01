@@ -577,20 +577,21 @@ export const V1_COPY = {
     // a file says it: being in no file does not show it.
     suffixSeries: {
       heading: '{suffix} in every series',
-      from: 'Each status is from Ofcom’s list of {date}.',
-      leavesOut: 'That list is missing {what}.',
-      undated: 'an unknown date',
+      list: 'Ofcom’s list of {date}',
+      listUndated: 'Ofcom’s newest list',
+      leavesOut: '{list} is missing {what}.',
       callsign: 'Callsign',
-      status: 'Status',
+      // The heading names the list, so that no status has to.
+      status: 'Status in ',
+      notes: 'Notes',
       noStatus: 'Listed, with no status',
       notListed: 'Not listed',
-      withheld: 'Not listed. Ofcom withholds this suffix.',
-      earlier: 'Not listed. {status} in the file of {date}.',
-      earlierNoStatus: 'Not listed. In the file of {date}, with no status.',
-      kept: 'Not listed. Kept for the holder of {callsign}.',
-      // Beneath the callsign.
-      opened: 'Opened in {month}',
-      former: 'Formerly issued',
+      // The notes: each a few words, with the rest on the callsign's own page.
+      twice: 'Listed more than once',
+      earlier: 'In an earlier file',
+      withheld: 'Ofcom withholds this suffix',
+      kept: 'Kept for the holder of {callsign}',
+      former: 'Series no longer issued',
       formerHolder: 'Only for someone who held it before',
       reading: 'Not listed does not mean available. Ofcom’s guidance lets you choose a prefix and suffix when you apply, but not a suffix it withholds, or a callsign that someone has held in the past five years.',
       readingLink: 'Ofcom’s guidance',

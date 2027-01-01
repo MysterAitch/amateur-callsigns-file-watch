@@ -1151,7 +1151,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
       };
     });
     afterEach(() => { DATA[FILE] = before; });
-    const tabled = () => [...document.querySelectorAll('.suffix-table .suffix-callsign')].map((c) => c.textContent);
+    const tabled = () => [...document.querySelectorAll('.suffix-table td:first-child')].map((c) => c.textContent);
 
     it('CallsignPage_ForAThreeLetterSuffix_TablesItInEverySeriesAndListsOnlyWhatTheTableLacks', async () => {
       await openPage('?c=TQQ');
