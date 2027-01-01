@@ -55,6 +55,7 @@ import { KIND_LETTER } from './build-publisher-pages.ts';
 import { OPEN_DATA_IMPLICIT_CLASS } from './build-class-pages.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
 import { newestWhole } from '../shared/newest-whole-register.ts';
+import { publicationsOf } from '../../site/v1/publications.js';
 import type { LeavesOut } from '../shared/utils.ts';
 
 // The FOI-lane fallback kind, matching build-publisher-pages.primaryClass: a FOI
@@ -89,6 +90,8 @@ export function loadPrefixIntroRows(referenceDataDir: string = REFERENCE_DATA_DI
 // record's shape.
 export interface ManifestDataset {
   lane: 'open-data' | 'foi';
+  // The publication the dataset came from (publicationsOf).
+  entry?: string;
   vintage: string | null;
   title: string;
   classes: string[];
@@ -138,9 +141,9 @@ export interface HoldingMilestone {
   series?: string;
 }
 
-// How many dated files came by one route, and the years they span. Both routes
-// are always present, in a fixed order, so a page can draw a row for each
-// without deciding what a missing one means; a route with no dated file says
+// How many dated publications came by one route, and the years they span. Both
+// routes are always present, in a fixed order, so a page can draw a row for each
+// without deciding what a missing one means; a route with no dated one says
 // zero and names no years.
 export interface HoldingLane {
   lane: 'open-data' | 'foi';
@@ -154,8 +157,8 @@ export interface HomeHoldings {
   generator: string;
   // Publications held — the derived figure that retires the hand-authored count.
   count: number;
-  // The same files by the route they came by. The counts add up to `count`:
-  // both are over the dated publications, so an undated file is in neither.
+  // The same publications by the route they came by. The counts add up to
+  // `count`: both are over the dated ones, so an undated one is in neither.
   lanes: HoldingLane[];
   // Span endpoints of the held run (the dense assertion-time axis), by year.
   heldStartYear: number | null;
@@ -221,16 +224,18 @@ export function holdingsPublications(datasets: readonly ManifestDataset[]): Hold
   // The ringed "latest" mark is the newest WHOLE register (newestWholeRegister),
   // the same file whose records the home page counts.
   const newestWhole = newestWholeRegister(datasets);
-  return dated
-    .map((d): HoldingPublication => {
+  return publicationsOf(dated)
+    .map(({ at }): HoldingPublication => {
+      const parts = at.map(i => dated[i]);
+      const [d] = parts;
       const kind = primaryKind(d);
       return {
         vintage: d.vintage,
         kind,
         letter: KIND_LETTER[kind] ?? kind.charAt(0).toUpperCase(),
         title: d.title,
-        rows: recordsInFile(d),
-        latest: d === newestWhole,
+        rows: parts.reduce((sum, part) => sum + recordsInFile(part), 0),
+        latest: parts.some(part => part === newestWhole),
       };
     })
     .sort((a, b) => (a.vintage < b.vintage ? -1 : a.vintage > b.vintage ? 1 : a.title < b.title ? -1 : a.title > b.title ? 1 : 0));
@@ -308,13 +313,11 @@ const LANES: ReadonlyArray<HoldingLane['lane']> = ['open-data', 'foi'];
 
 export function holdingsLanes(datasets: readonly ManifestDataset[]): HoldingLane[] {
   return LANES.map((lane): HoldingLane => {
-    const years = datasets
-      .filter(d => d.lane === lane && typeof d.vintage === 'string' && d.vintage !== '')
-      .map(d => yearOf(d.vintage));
-    const known = years.filter((y): y is number => y !== null);
+    const dated = datasets.filter(d => d.lane === lane && typeof d.vintage === 'string' && d.vintage !== '');
+    const known = dated.map(d => yearOf(d.vintage)).filter((y): y is number => y !== null);
     return {
       lane,
-      count: years.length,
+      count: publicationsOf(dated).length,
       firstYear: known.length > 0 ? Math.min(...known) : null,
       lastYear: known.length > 0 ? Math.max(...known) : null,
     };

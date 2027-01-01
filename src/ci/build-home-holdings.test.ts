@@ -97,23 +97,19 @@ describe('home holdings — publications (the down-markers)', { tags: ['unit'] }
 });
 
 describe('home holdings — real archive (deriving over the committed corpus)', { tags: ['unit'] }, () => {
-  it('HoldingsPublications_RealArchive_KeepsEverySameDateCollisionAsADistinctPublication', () => {
-    // Regression pin for the collision finding: the committed archive holds a
-    // six-way same-date collision on 2015-10-13 (and other multi-way dates).
-    // Every colliding publication must survive as its own manifest entry — the
-    // dial stacks them, so none may be folded away here. Built through the REAL
-    // builders over the committed corpus.
+  it('HoldingsPublications_RealArchive_KeepsTwoPublicationsOfOneDateApartAndCountsEachOnce', () => {
+    // The committed archive holds two releases dated 2015-10-13, each one
+    // workbook read as three datasets. They are two publications: neither six,
+    // nor one because they share a date. Built through the REAL builders over
+    // the committed corpus.
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'home-holdings-real-'));
     buildCallsignShards(path.join(root, 'callsign', 'data'));
     const holdings = buildHomeHoldings(root);
     const byDate = new Map<string, number>();
     for (const p of holdings.publications) byDate.set(p.vintage, (byDate.get(p.vintage) ?? 0) + 1);
-    expect(byDate.get('2015-10-13'), 'the 2015-10-13 six-way collision must keep all six publications').toBe(6);
-    // The count is the number of held (dated) publications — collisions included.
+    expect(byDate.get('2015-10-13')).toBe(2);
+    // The count is the number of held (dated) publications — shared dates included.
     expect(holdings.publications.length).toBe(holdings.count);
-    // The deepest stack is at least the six-way case, so the dial reserves room.
-    const maxStack = Math.max(...byDate.values());
-    expect(maxStack).toBeGreaterThanOrEqual(6);
   });
 });
 

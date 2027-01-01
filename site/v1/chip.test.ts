@@ -13,7 +13,7 @@ describe('v1 dated-fact chip component', { tags: ['ui'] }, () => {
   it('ChipRenderStatic_FromFacts_StatesTheDatedFactWithBoldCountAndHonestTooltip', () => {
     const node = chip.renderStatic({ date: '23 June 2026', count: 65 });
     expect(node.matches('span.chip.asof')).toBe(true);
-    expect(node.textContent).toBe('65 Ofcom files, up to 23 June 2026');
+    expect(node.textContent).toBe('65 Ofcom publications, up to 23 June 2026');
     expect(node.querySelector('b')?.textContent).toBe('65');
     const expectedTitle = V1_COPY.chip.title.replaceAll('{date}', '23 June 2026').replaceAll('{count}', '65');
     expect(node.getAttribute('title')).toBe(expectedTitle);
@@ -25,7 +25,7 @@ describe('v1 dated-fact chip component', { tags: ['ui'] }, () => {
     // 23 publications with a date containing "23": the split is on the
     // template's {count} placeholder, never on the rendered value.
     const node = chip.renderStatic({ date: '23 June 2026', count: 23 });
-    expect(node.textContent).toBe('23 Ofcom files, up to 23 June 2026');
+    expect(node.textContent).toBe('23 Ofcom publications, up to 23 June 2026');
     // Exactly one bolded run, and it is the COUNT slot rather than the "23"
     // inside the date: everything rendered after it holds the whole date clause.
     // Comparing the bolded text alone cannot show this — both candidates read
@@ -34,7 +34,7 @@ describe('v1 dated-fact chip component', { tags: ['ui'] }, () => {
     const boldIndex = children.findIndex(child => child.nodeName === 'B');
     expect(children.filter(child => child.nodeName === 'B')).toHaveLength(1);
     expect(children.slice(boldIndex + 1).map(child => child.textContent).join(''))
-      .toBe(' Ofcom files, up to 23 June 2026');
+      .toBe(' Ofcom publications, up to 23 June 2026');
     expect(children[boldIndex].textContent).toBe('23');
   });
 

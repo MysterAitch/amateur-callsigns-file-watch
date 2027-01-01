@@ -5,9 +5,10 @@
 // (src/ci/build-v1-suffix-index.ts).
 
 import { OFCOM_GUIDANCE, V1_COPY } from './copy.js';
-import { dayInWords, formatSeriesIntroMonth } from './day-in-words.js';
+import { dayInWords } from './day-in-words.js';
 import { el } from './el.js';
-import { callsignLink, fill, withLink } from './page-parts.js';
+import { releasePage } from './file-page-name.js';
+import { callsignLink, fill, link, withLink } from './page-parts.js';
 
 /**
  * What the files say of one callsign: its status letters in the newest whole
@@ -20,16 +21,16 @@ import { callsignLink, fill, withLink } from './page-parts.js';
 /**
  * @typedef {object} SeriesRow
  * @property {string} callsign
- * @property {boolean} held      it is in a file, so its page has something on it
  * @property {string[]} statuses  in the newest whole list; empty where that list does not have it
  * @property {string} [said]     in place of a status, in words
- * @property {string} [note]     about the series
+ * @property {string[]} notes    what else to know, each in a few words
  */
 
 /**
  * @typedef {object} SuffixSeries
  * @property {string} suffix
  * @property {string | null} vintage   the day of the newest whole list
+ * @property {string | null} page      that list's page on this site
  * @property {string | null} leavesOut what that list is missing, where it may matter to this suffix
  * @property {boolean} kept            a callsign is kept for the holder of another
  * @property {{ level: string, rows: SeriesRow[] }[]} levels
@@ -49,44 +50,33 @@ const FORMER = 'formerly-issued';
  * @param {string} suffix
  * @param {InSeries} inSeries
  * @param {import('../callsign.js').ShardManifest} manifest
- * @param {Record<string, string> | undefined} opened  each series' opening month (yyyy-mm), where known
  * @returns {SuffixSeries}
  */
-export function suffixInSeries(suffix, inSeries, manifest, opened) {
+export function suffixInSeries(suffix, inSeries, manifest) {
   const c = V1_COPY.callsign.suffixSeries;
   const said = Object.hasOwn(inSeries.said, suffix) ? inSeries.said[suffix] : {};
   const withheld = (manifest.withheldSuffixes ?? []).includes(suffix);
-  /** @param {string} letter @param {number} at @returns {string | null} */
-  const inWords = (letter, at) => {
-    if (Object.hasOwn(manifest.legend.statuses, letter)) return manifest.legend.statuses[letter];
-    // A list of those available says so by what it is, and has no statuses.
-    return letter === '?' && manifest.datasets[at]?.classes.includes('available-pool') === true ? manifest.legend.statuses.A ?? null : null;
-  };
+  const { statuses: names } = manifest.legend;
   let kept = false;
 
   /** @param {string} series @returns {SeriesRow} */
   const rowOf = (series) => {
     const entry = Object.hasOwn(said, series) ? said[series] : null;
     const [letters, at, as] = entry === null ? ['', -1] : typeof entry === 'string' ? [entry, inSeries.list] : entry;
-    const info = manifest.prefixSeries?.[series];
-    const month = opened !== undefined && Object.hasOwn(opened, series) ? opened[series] : null;
-    const note = series === 'G2' ? c.formerHolder : info?.status === FORMER ? c.former : month !== null ? fill(c.opened, { month: formatSeriesIntroMonth(month) }) : undefined;
-    const row = { callsign: as ?? `${series}${suffix}`, held: entry !== null, ...(note === undefined ? {} : { note }) };
-    const statuses = [...letters].flatMap((letter) => inWords(letter, at) ?? []);
-    if (entry !== null && at === inSeries.list) return { ...row, statuses, ...(statuses.length === 0 ? { said: c.noStatus } : {}) };
-    if (entry !== null) {
-      const day = manifest.datasets[at]?.vintage ?? null;
-      const date = day === null ? c.undated : dayInWords(day);
-      return { ...row, statuses: [], said: statuses.length === 0 ? fill(c.earlierNoStatus, { date }) : fill(c.earlier, { status: statuses.join(' and '), date }) };
+    const callsign = as ?? `${series}${suffix}`;
+    const ofSeries = series === 'G2' ? [c.formerHolder] : manifest.prefixSeries?.[series]?.status === FORMER ? [c.former] : [];
+    if (at === inSeries.list) {
+      const statuses = [...letters].flatMap((letter) => (Object.hasOwn(names, letter) ? names[letter] : []));
+      return { callsign, statuses, ...(statuses.length === 0 ? { said: c.noStatus } : {}), notes: [...(statuses.length > 1 ? [c.twice] : []), ...ofSeries] };
     }
-    if (withheld) return { ...row, statuses, said: c.withheld };
     const matching = Object.hasOwn(KEPT_FOR_HOLDERS_OF, series) ? KEPT_FOR_HOLDERS_OF[series] : null;
     const holder = matching !== null && Object.hasOwn(said, matching) ? said[matching] : null;
-    if (typeof holder === 'string' && holder.includes(ALLOCATED)) {
-      kept = true;
-      return { ...row, statuses, said: fill(c.kept, { callsign: `${matching}${suffix}` }) };
-    }
-    return { ...row, statuses, said: c.notListed };
+    const isKept = typeof holder === 'string' && holder.includes(ALLOCATED);
+    if (isKept) kept = true;
+    return {
+      callsign, statuses: [], said: c.notListed,
+      notes: [...(entry === null ? [] : [c.earlier]), ...(withheld ? [c.withheld] : []), ...(isKept ? [fill(c.kept, { callsign: `${matching}${suffix}` })] : []), ...ofSeries],
+    };
   };
 
   const table = Object.entries(manifest.prefixSeries ?? {});
@@ -100,25 +90,28 @@ export function suffixInSeries(suffix, inSeries, manifest, opened) {
   const list = manifest.datasets[inSeries.list];
   const gap = list?.leavesOut;
   const matters = gap !== undefined && (gap.letter === undefined || suffix.includes(gap.letter));
-  return { suffix, vintage: list?.vintage ?? null, leavesOut: matters ? gap.what : null, kept, levels };
+  return { suffix, vintage: list?.vintage ?? null, page: list === undefined ? null : releasePage(list), leavesOut: matters ? gap.what : null, kept, levels };
 }
 
 /** @param {HTMLElement} host @param {SuffixSeries} model */
 export function mountSuffixSeries(host, model) {
   const c = V1_COPY.callsign.suffixSeries;
-  const surface = el('section', { class: 'surface cs-suffix' });
-  surface.append(el('h2', { class: 'lbl' }, fill(c.heading, { suffix: model.suffix })),
-    el('p', null, fill(c.from, { date: model.vintage === null ? c.undated : dayInWords(model.vintage) }), model.leavesOut === null ? null : ` ${fill(c.leavesOut, { what: model.leavesOut })}`));
+  const list = model.vintage === null ? c.listUndated : fill(c.list, { date: dayInWords(model.vintage) });
+  const surface = el('section', { class: 'surface cs-suffix' }, el('h2', { class: 'lbl' }, fill(c.heading, { suffix: model.suffix })));
+  if (model.leavesOut !== null) surface.appendChild(el('p', null, fill(c.leavesOut, { list, what: model.leavesOut })));
 
   const table = el('table', { class: 'dd-table suffix-table' });
-  table.appendChild(el('thead', null, el('tr', null, el('th', { scope: 'col' }, c.callsign), el('th', { scope: 'col' }, c.status))));
+  table.appendChild(el('thead', null, el('tr', null,
+    el('th', { scope: 'col' }, c.callsign),
+    el('th', { scope: 'col' }, c.status, model.page === null ? list : link(model.page, list)),
+    el('th', { scope: 'col' }, c.notes))));
   for (const { level, rows } of model.levels) {
-    const body = el('tbody', null, el('tr', null, el('th', { scope: 'rowgroup', colspan: '2' }, level)));
-    for (const row of rows) {
-      const callsign = el('span', { class: 'suffix-callsign' }, row.held ? callsignLink(row.callsign) : row.callsign);
+    const body = el('tbody', null, el('tr', null, el('th', { scope: 'rowgroup', colspan: '3' }, level)));
+    for (const { callsign, statuses, said, notes } of rows) {
       body.appendChild(el('tr', null,
-        el('td', null, callsign, row.note === undefined ? null : [' ', el('span', { class: 'files-note' }, row.note)]),
-        el('td', null, row.said ?? row.statuses.flatMap((status) => [el('span', { class: 'status-pill' }, status), ' ']))));
+        el('td', null, callsignLink(callsign)),
+        el('td', null, said ?? statuses.flatMap((status) => [el('span', { class: 'status-pill' }, status), ' '])),
+        el('td', null, notes.flatMap((note) => [el('span', { class: 'files-note' }, note), ' ']))));
     }
     table.appendChild(body);
   }

@@ -96,7 +96,7 @@ export function entriesFor(pageName, datasets, history, inferred = []) {
  * @param {string} fileName
  * @returns {string | null}
  */
-function sheetName(fileName) {
+export function sheetName(fileName) {
   const [, number, name] = /\bsheet (\d+)(?: (.+))?$/.exec(fileNameInWords(fileName)) ?? [];
   if (number === undefined) return null;
   const { sheet, namedSheet } = V1_COPY.filePage;

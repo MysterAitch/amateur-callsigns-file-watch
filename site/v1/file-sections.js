@@ -40,7 +40,7 @@ import { fill, inFigures, link, pageHead } from './page-parts.js';
  * @property {number | null} records   every record in a published list; null for a release on request
  * @property {boolean} latest          the newest whole list held
  * @property {string | null} note      how the list is known to be incomplete, in words
- * @property {number} files            files listed on this site from the release
+ * @property {(string | null)[]} datasets  the datasets this site made from the release, each with the sheet it was, where it was one
  * @property {OriginalFile[]} originals
  * @property {Elsewhere[]} elsewhere
  * @property {Neighbour | null} previous   the release before this one, of the same kind
@@ -62,6 +62,26 @@ export function sizeInWords(bytes) {
   return fill(copy.sizeMegabytes, { n: (bytes / 1_000_000).toFixed(1) });
 }
 
+/**
+ * How the files a release came as became the datasets listed here. Nothing
+ * where one file is one dataset.
+ * @param {FilePageModel} model
+ * @returns {string}
+ */
+function splitLine({ datasets, originals }) {
+  const copy = V1_COPY.filePage;
+  const values = { files: inFigures(originals.length), datasets: inFigures(datasets.length) };
+  if (datasets.length === 1) return '';
+  if (originals.length > 1) return ` ${fill(originals.length === datasets.length ? copy.oneEach : copy.splitFiles, values)}`;
+  const named = datasets.every((name) => name !== null) && new Set(datasets).size === datasets.length;
+  const names = named ? fill(copy.datasetNames, { names: inAList(/** @type {string[]} */ (datasets)) }) : '';
+  const [{ format }] = originals;
+  return ` ${fill(/^XLS[XMB]?$/.test(format) ? copy.splitWorkbook : copy.splitFile, { ...values, format, names })}`;
+}
+
+/** @param {string[]} items @returns {string} */
+const inAList = (items) => (items.length < 3 ? items.join(' and ') : `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`);
+
 /** @param {FilePageModel} model */
 function summaryLine(model) {
   const copy = V1_COPY.filePage;
@@ -70,7 +90,7 @@ function summaryLine(model) {
     return `${fill(copy.callsigns, { count: inFigures(model.records ?? 0) })}${model.latest ? ` ${copy.latest}` : ''}${note}`;
   }
   const dated = model.date === null ? copy.releasedUndated : fill(copy.released, { date: dayInWords(model.date) });
-  return `${dated} ${model.files === 1 ? copy.filesOne : fill(copy.filesMany, { count: inFigures(model.files) })}${note}`;
+  return `${dated}${splitLine(model)}${note}`;
 }
 
 /**

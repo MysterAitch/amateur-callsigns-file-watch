@@ -51,12 +51,12 @@ describe('v1 history - shared helpers as served', { tags: ['ui'] }, () => {
 
   it('AssertedByFold_GivenOneSource_SaysFileInTheSingular', () => {
     const fold = assertedByFold(DATASETS.slice(1, 2), 'given in {count} {files}');
-    expect(fold.querySelector('summary')?.textContent).toBe('given in 1 Ofcom file');
+    expect(fold.querySelector('summary')?.textContent).toBe('given in 1 Ofcom publication');
   });
 
   it('AssertedByFold_GivenNoSources_IsAnEmptyListRatherThanAbsent', () => {
     expect(assertedByFold([], '{count} {files}').outerHTML)
-      .toBe('<details class="evt-assert"><summary>0 Ofcom files</summary><ul></ul></details>');
+      .toBe('<details class="evt-assert"><summary>0 Ofcom publications</summary><ul></ul></details>');
   });
 
   it('CaveatLinks_GivenAKnownAndAnUnknownCaveat_LinksBothAndFlagsTheGap', () => {

@@ -33,6 +33,7 @@ import { markInWords } from './file-entry.js';
 import { inlineTerm, provenanceChip, termCue } from './glossary.js';
 import { callsignHref, callsignLink, fill as fillTemplate, inFigures, link, seriesHref, seriesName, withLink } from './page-parts.js';
 import { citedPublication, publicationName } from './publication-name.js';
+import { publicationsOf } from './publications.js';
 import { mountSuffixSeries } from './suffix-series.js';
 
 // A section's title, a level-two heading beneath the callsign's level-one
@@ -1041,8 +1042,8 @@ export function buildCallsignModel(deps) {
   const onParts = notesOnParts(anatomyOf(key, record.a ?? {}, deps.anatomyFigureParts, manifest.regionalLetters, manifest.temporaryLetters), flags.filter((flag) => !saidElsewhere.includes(flag)), ownSeries);
   const anatomy = onParts.anatomy;
 
-  // Sightings (assertion axis): every dataset where the history string marks a
-  // presence, with that dataset's vintage. The lower calibration track.
+  // Sightings (assertion axis): every publication where the history string marks
+  // a presence, with its vintage. The lower calibration track.
   /** @type {DialSighting[]} */
   const sightings = [];
   const h = record.h ?? '';
@@ -1063,11 +1064,12 @@ export function buildCallsignModel(deps) {
     else inferredByPage.set(ref.page, form);
   }
   for (const page of givenAsItself) inferredByPage.delete(page);
-  for (let i = 0; i < h.length; i += 1) {
-    if (h[i] === '.') continue;
-    const dataset = manifest.datasets[i];
-    if (dataset === undefined || dataset.vintage == null) continue;
-    sightings.push({ vintage: dataset.vintage, title: dataset.title, ref: fileRefOf(dataset), inferred: inferred.get(i) });
+  for (const { at } of publicationsOf(manifest.datasets)) {
+    const listing = at.filter((i) => i < h.length && h[i] !== '.');
+    if (listing.length === 0) continue;
+    const dataset = manifest.datasets[listing[0]];
+    if (dataset.vintage == null) continue;
+    sightings.push({ vintage: dataset.vintage, title: dataset.title, ref: fileRefOf(dataset), inferred: onlyAsADate(listing, inferred) });
   }
 
   // Event axis, findings, bookkeeping and cross-vintage disagreements, from the
@@ -1219,13 +1221,13 @@ const isFromBefore = (vintage, day) => day !== null && vintage !== null && vinta
 
 /**
  * @param {ShardManifest['datasets'][number]} dataset
- * @param {number} position  the file's, in the manifest's own order
+ * @param {number[]} at  the positions of its publication's datasets, in the manifest's own order
  * @param {boolean} listedBefore  an earlier register list has the callsign
  * @param {AboutCallsign} about
  * @returns {WhyNotListed}
  */
-function whyNotListed(dataset, position, listedBefore, { key = '', start = null, opened = null, otherwise = {} }) {
-  const [form] = Object.keys(otherwise).filter((other) => otherwise[other].includes(position)).sort();
+function whyNotListed(dataset, at, listedBefore, { key = '', start = null, opened = null, otherwise = {} }) {
+  const [form] = Object.keys(otherwise).filter((other) => otherwise[other].some((i) => at.includes(i))).sort();
   if (form !== undefined) return { kind: 'otherForm', form };
   const { vintage } = dataset;
   if (!listedBefore && (isFromBefore(vintage, opened?.month ?? null) || isFromBefore(vintage, start))) return { kind: 'before' };
@@ -1236,9 +1238,19 @@ function whyNotListed(dataset, position, listedBefore, { key = '', start = null,
 }
 
 /**
- * Neighbouring files that say the same thing about a callsign.
+ * The date a publication gives in a callsign's place, where that is the only
+ * way it lists it: one dataset with the callsign itself is enough to list it.
+ * @param {number[]} listing  the positions of its datasets that list the callsign
+ * @param {ReadonlyMap<number, string>} inferred  the datasets that give a date in its place, by position, and that date
+ * @returns {string | undefined}
+ */
+const onlyAsADate = (listing, inferred) => (listing.every((i) => inferred.has(i)) ? inferred.get(listing[0]) : undefined);
+
+/**
+ * Neighbouring publications that say the same thing about a callsign. From here
+ * to fileListing, "file" in a name or a comment means a publication.
  * @typedef {object} FileRun
- * @property {string} marker  the history character the files share: a status letter, or '.', '?', '-', '!'
+ * @property {string} marker  the history character the files share: a status letter, or '.', '?', '-', '!'; several where the datasets of one publication differ
  * @property {number} count
  * @property {number} inferred  how many of them give a date in the callsign's place
  * @property {string | null} from  the first file's date
@@ -1270,12 +1282,17 @@ function whyNotListed(dataset, position, listedBefore, { key = '', start = null,
 // say) was never going to list it, so its silence neither gets a row nor
 // splits the run around it.
 //
+// A publication split into several datasets is counted once (publicationsOf),
+// and lists the callsign if any of them does. Where two of its datasets differ
+// it keeps both marks: one release has a list of callsigns, and a list of
+// licences that gives the licence's own status, and neither is wrong.
+//
 // A history string and a manifest of different lengths come from different
 // builds, and counting either would be a guess, so that throws.
 /**
- * @param {string} h  the record's history string, one character per held file
+ * @param {string} h  the record's history string, one character per dataset
  * @param {ShardManifest} manifest
- * @param {ReadonlyMap<number, string>} [inferred]  the files that give a date in the callsign's place, by position, and that date
+ * @param {ReadonlyMap<number, string>} [inferred]  the datasets that give a date in the callsign's place, by position, and that date
  * @param {AboutCallsign} [about]
  * @returns {FileListing}
  */
@@ -1286,30 +1303,37 @@ export function fileListing(h, manifest, inferred = new Map(), about = {}) {
   const runs = [];
   /** @type {FileListing['files']} */
   const files = [];
-  const first = [...h].findIndex((c) => c !== '.');
-  const firstRegister = [...h].findIndex((c, i) => c !== '.' && datasets[i].classes.includes('register-snapshot'));
+  const held = publicationsOf(datasets).map(({ at }) => ({
+    at,
+    dataset: datasets[at[0]],
+    isRegister: at.some((i) => datasets[i].classes.includes('register-snapshot')),
+    marker: [...new Set(at.map((i) => h[i]).filter((c) => c !== '.'))].join('') || '.',
+    rows: at.reduce((sum, i) => sum + datasets[i].rows, 0),
+    inferred: onlyAsADate(at.filter((i) => h[i] !== '.'), inferred),
+  }));
+  const first = held.findIndex(({ marker }) => marker !== '.');
+  const firstRegister = held.findIndex(({ marker, isRegister }) => marker !== '.' && isRegister);
   /** @param {number} i @returns {WhyNotListed} */
-  const why = (i) => whyNotListed(datasets[i], i, firstRegister !== -1 && firstRegister < i, about);
-  for (let i = first; first !== -1 && i < h.length; i += 1) {
-    const marker = h[i];
-    const dataset = datasets[i];
-    if (marker !== '.') files.push({ vintage: dataset.vintage, title: dataset.title, marker, ref: fileRefOf(dataset), inferred: inferred.get(i) });
-    else if (!dataset.classes.includes('register-snapshot')) continue;
+  const why = (i) => whyNotListed(held[i].dataset, held[i].at, firstRegister !== -1 && firstRegister < i, about);
+  for (let i = first; first !== -1 && i < held.length; i += 1) {
+    const { dataset, marker, rows, isRegister, inferred: date } = held[i];
+    if (marker !== '.') files.push({ vintage: dataset.vintage, title: dataset.title, marker, ref: fileRefOf(dataset), inferred: date });
+    else if (!isRegister) continue;
     const reason = marker === '.' ? why(i) : null;
     const run = runs[runs.length - 1];
     // Being listed in another form is not the same as not being listed.
     if (run !== undefined && run.marker === marker && run.why?.form === reason?.form) {
       if (run.why?.kind !== reason?.kind) run.why = null;
       run.count += 1;
-      if (inferred.has(i)) run.inferred += 1;
+      if (date !== undefined) run.inferred += 1;
       run.to = dataset.vintage;
       run.lone = null;
     } else {
-      runs.push({ marker, why: reason, count: 1, inferred: inferred.has(i) ? 1 : 0, from: dataset.vintage, to: dataset.vintage, lone: marker === '.' ? { title: dataset.title, rows: dataset.rows, ref: fileRefOf(dataset) } : null });
+      runs.push({ marker, why: reason, count: 1, inferred: date === undefined ? 0 : 1, from: dataset.vintage, to: dataset.vintage, lone: marker === '.' ? { title: dataset.title, rows, ref: fileRefOf(dataset) } : null });
     }
   }
-  const others = datasets.flatMap((dataset, i) => (h[i] === '.' ? [{ vintage: dataset.vintage, title: dataset.title, rows: dataset.rows, why: why(i), ref: fileRefOf(dataset) }] : []));
-  return { held: datasets.length, listed: files.length, earliest: datasets[0]?.vintage ?? null, runs, files, others, about, statuses: manifest.legend.statuses };
+  const others = held.flatMap(({ dataset, marker, rows }, i) => (marker === '.' ? [{ vintage: dataset.vintage, title: dataset.title, rows, why: why(i), ref: fileRefOf(dataset) }] : []));
+  return { held: held.length, listed: files.length, earliest: datasets[0]?.vintage ?? null, runs, files, others, about, statuses: manifest.legend.statuses };
 }
 
 // The manifest positions of the newest register list holdings.json names.
@@ -3037,7 +3061,11 @@ function mountFileListing(host, model) {
     return;
   }
   /** @param {string} marker @returns {string} */
-  const says = (marker) => markInWords(marker, listing.statuses);
+  const says = (marker) => {
+    const named = [...marker].flatMap((mark) => (Object.hasOwn(listing.statuses, mark) ? [listing.statuses[mark]] : []));
+    if (marker.length === 2 && named.length === 2) return fillTemplate(c.twoStatuses, { first: named[0], second: named[1] });
+    return [...marker].map((mark) => markInWords(mark, listing.statuses)).join(' ');
+  };
   const others = listing.held - listing.listed;
 
   surface.appendChild(sectionLabel(others === 0

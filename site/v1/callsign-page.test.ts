@@ -618,7 +618,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
       G0D: [{ t: 1, s: 'Issued', c: 'M7TEF' }],
     }, async () => {
       await openPage('?c=M7TEE');
-      expect(files()?.querySelector('h2')?.textContent).toBe('In 1 of the 2 Ofcom files we hold');
+      expect(files()?.querySelector('h2')?.textContent).toBe('In 1 of the 2 Ofcom publications we hold');
       // Each contest callsign once, however often it was listed.
       expect(also()).toBe('We also check the 4 copies we hold of the RSGB Contest Committee’s table of special contest callsigns. This callsign is given there as the licensee or club of G0A, G0B, and G0C.');
       expect([...(files()?.querySelectorAll('.files-also a') ?? [])].map((a) => a.getAttribute('href'))).toEqual(['contest-callsigns.html', 'callsign.html?c=G0A', 'callsign.html?c=G0B', 'callsign.html?c=G0C']);
@@ -1151,7 +1151,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
       };
     });
     afterEach(() => { DATA[FILE] = before; });
-    const tabled = () => [...document.querySelectorAll('.suffix-table .suffix-callsign')].map((c) => c.textContent);
+    const tabled = () => [...document.querySelectorAll('.suffix-table td:first-child')].map((c) => c.textContent);
 
     it('CallsignPage_ForAThreeLetterSuffix_TablesItInEverySeriesAndListsOnlyWhatTheTableLacks', async () => {
       await openPage('?c=TQQ');

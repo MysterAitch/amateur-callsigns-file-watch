@@ -281,7 +281,7 @@ export async function initCallsignPageV1(loadShared = loadSharedModules) {
       const { suffixes, inSeries: bySeries } = /** @type {{ suffixes: Record<string, string[]>, inSeries?: import('./suffix-series.js').InSeries }} */ (json);
       return { withSuffix: Object.hasOwn(suffixes, cleaned) ? suffixes[cleaned] : [], inSeries: cleaned.length === 3 ? bySeries ?? null : null };
     }, () => ({ withSuffix: null, inSeries: null }));
-    const res = { key, record, cleaned, typed, viaRendering, input, lookalikes, withSuffix, suffixSeries: inSeries === null ? null : suffixInSeries(cleaned, inSeries, manifest, eventMeta?.seriesIntro) };
+    const res = { key, record, cleaned, typed, viaRendering, input, lookalikes, withSuffix, suffixSeries: inSeries === null ? null : suffixInSeries(cleaned, inSeries, manifest) };
 
     // The event dates, of the callsign that answered. Undefined where a file
     // they need could not be read: the page is then drawn as if it had none.
