@@ -169,6 +169,13 @@ describe('Callsign page: the line of what each publication says', { tags: ['ui']
     expect(root.querySelector('.dotted a.cs')?.getAttribute('href')).toBe('callsign.html?c=MM7TEE');
   });
 
+  it('Line_WhereAnEarlierListHasItWithARegionalLetter_StartsThereAndNotAtAnyListBefore', () => {
+    const root = mounted('...O', yearly({}, {}, {}, {}), { otherwise: { MM7TEE: [1] } });
+    expect(line(root)).toEqual(['dotted 1x | Listed as MM7TEE in FOI List 2002 2002', expect.stringMatching(/^boxed 1x \| .*List 2003/), 'solid 1x | Allocated 2004']);
+    // A list that had it in 2002 rules out that it was yet to come in 2003.
+    expect(mounted('...O', yearly({}, {}, {}, {}), { otherwise: { MM7TEE: [1] }, start: '2004-01-01' }).querySelector('.files-others')?.textContent).toContain('No reason known');
+  });
+
   it('Line_ToAScreenReader_SaysWhatTheNumbersAndTheLineShow', () => {
     const root = mounted('OO.O', yearly({}, {}, PARTIAL, {}));
     const heard = [...root.querySelectorAll('.publication-line > li')].map((li) => {

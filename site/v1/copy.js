@@ -731,6 +731,8 @@ export const V1_COPY = {
     },
     // Beside a file that gives a date where this page says a callsign.
     inferred: 'inferred from “{form}”',
+    // Beside a file that has the callsign only with, or only without, a regional letter.
+    listedInForm: 'listed as {form}',
     // What kind of thing the typed text is, where the page can tell and no
     // record is held. Each is one sentence and a link to where the site says
     // more, with its sources: the facts live on that page, not here.
