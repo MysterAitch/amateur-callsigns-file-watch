@@ -571,7 +571,7 @@ describe('the committed publisher pages built from the real archive', { tags: ['
 
   it('OfcomPage_FoiListOfOneStatusOnly_IsPartialInCoverageAndNotInRecovery', () => {
     const partial = holdings.filter(h => h.lane === 'foi' && h.coverage?.complete === false).map(h => h.key);
-    expect(partial).toEqual(['ofcom-2020-03-26--allocated-callsigns', 'ofcom-2020-10-23--reserved-callsigns', 'ofcom-268766677--available-m0-callsigns']);
+    expect(partial).toEqual(['ofcom-2020-03-26--allocated-callsigns', 'ofcom-2020-10-23--reserved-callsigns', 'ofcom-268766677--available-m0-callsigns', 'wdtk-718728--issued-callsigns']);
     const html = read('publishers', 'ofcom', 'index.html');
     // The row's sentence ends with the same words, so they are a phrase.
     expect(html).toContain('title="Allocated callsigns only"');
@@ -588,6 +588,7 @@ describe('the committed publisher pages built from the real archive', { tags: ['
       ['ofcom-2023-11-24--call-sign-list--all-callsigns', 1],
       ['ofcom-2023-12-07--open-data-call-sign-list--all-callsigns', 1],
       ['wdtk-1141667--issued-callsigns', 1],
+      ['wdtk-718728--issued-callsigns', 1],
     ]);
   });
 

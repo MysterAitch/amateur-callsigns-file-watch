@@ -26,7 +26,7 @@ import { cleanedCallsign, SPREADSHEET_ERROR_TOKENS } from './components.ts';
 
 const SPREADSHEET_CELLS_FILE = path.resolve(import.meta.dirname, '..', '..', '..', 'reference-data', 'spreadsheet-cells.csv');
 
-const BASES = ['suffix-column', 'same-row-elsewhere', 'not-joined'] as const;
+const BASES = ['suffix-column', 'same-row-elsewhere', 'place-in-order', 'not-joined'] as const;
 type Basis = (typeof BASES)[number];
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
