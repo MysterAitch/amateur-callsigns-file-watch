@@ -11,8 +11,8 @@
  * FOI register-snapshots). The last #241 probe, same-vintage complementarity,
  * is un-computable from current holdings and is committed as a DOCUMENTED
  * RESIDUAL: it needs a register snapshot of the same vintage as an available
- * list, and none exists (available lists are 2013-2016; the earliest register
- * snapshot is 2016-09, and no register vintage coincides with any pool
+ * list, and none exists (available lists are 2013-2016; the earliest complete
+ * register snapshot is 2016-09, and no such vintage coincides with any pool
  * vintage). Rather than force it against a mismatched vintage, the section
  * commits the precise gap that blocks it (each pool's nearest register and how
  * far after it falls) and a self-check guards the block, so the probe unblocks
@@ -393,8 +393,8 @@ ORDER BY pidx, ridx`;
 // the SAME vintage.
 //
 // We hold no such pairing: the available-pool snapshots are 2013–2016, the
-// earliest register snapshot is later, and no register vintage coincides with
-// any pool vintage. So the probe is a DOCUMENTED RESIDUAL — un-computable from
+// earliest complete register snapshot is later, and no such vintage coincides
+// with any pool vintage. So the probe is a DOCUMENTED RESIDUAL — un-computable from
 // current holdings, never fabricated. What IS computable, and what this section
 // commits, is the precise size of the gap that blocks it: for each pool, the
 // nearest register snapshot held and how far after the pool it falls. The probe
@@ -437,9 +437,10 @@ function vintageToDayOrdinal(vintage: string): number | undefined {
 export function buildComplementarity(): Complementarity {
   const foiDir = path.join(DIRS.archive, 'foi');
   const pools = enumeratePools(foiDir);
-  // Only a register that actually carries callsign rows could serve as a
-  // comparison snapshot; an empty-file enumeration entry is not one.
-  const registers = enumerateRegisters(foiDir).filter(register => register.files.length > 0);
+  // Only a complete register that actually carries callsign rows could serve as
+  // a comparison snapshot. An empty-file enumeration entry is not one, and a
+  // partial list cannot show that a callsign missing from it was not taken.
+  const registers = enumerateRegisters(foiDir).filter(register => register.files.length > 0 && !register.partial);
 
   const gaps: ComplementarityGap[] = pools.map(pool => {
     const poolOrdinal = vintageToDayOrdinal(pool.vintage);
@@ -490,9 +491,9 @@ function renderOverlapMatrix(m: OverlapMatrix): string[] {
   out.push('Presence means the key carries any row in that register (Allocated,');
   out.push('Reserved or still Available), not that it is allocated.');
   out.push('');
-  out.push('Columns run oldest→newest left to right, and every register vintage');
-  out.push('here falls at or after every pool vintage (the pools are 2013–2016;');
-  out.push('the earliest register is 2016-09), so the row reads as an **age');
+  out.push('Columns run oldest→newest left to right, and every complete register');
+  out.push('here falls after every pool vintage (the pools are 2013–2016; the');
+  out.push('earliest complete register is 2016-09), so the row reads as an **age');
   out.push('gradient**: overlap climbs rightward as each pool is drawn down /');
   out.push('taken up into successively later registers. Declared, not verified;');
   out.push('`cleaned` is a join key, so a cell counts distinct keys in common,');
@@ -501,10 +502,9 @@ function renderOverlapMatrix(m: OverlapMatrix): string[] {
   if (anyPartial) {
     out.push('');
     out.push('Columns marked ⚠ are **partial publications** (archived as published');
-    out.push('but incomplete): a register holding a few thousand rows cannot');
-    out.push('overlap much of any pool, so those cells collapse to near-zero by');
-    out.push('construction and interrupt the gradient — read the trend across the');
-    out.push('complete columns.');
+    out.push('but incomplete): they leave callsigns out for reasons that are not');
+    out.push('age, and some hold a thousand rows, so those cells interrupt the');
+    out.push('gradient — read the trend across the complete columns.');
   }
   out.push('');
   out.push('Register snapshots (columns), by vintage:');
@@ -536,16 +536,16 @@ function renderComplementarity(c: Complementarity): string[] {
   out.push('leaving only a small complement (the ~14% #223 set out to check).');
   out.push('');
   out.push('This probe stays a **documented residual**: testing complementarity');
-  out.push('needs an available list AND a register snapshot of the *same* vintage,');
-  out.push('and we hold no such pairing. The available-pool snapshots are');
-  out.push('2013–2016; the earliest register snapshot we hold is later, and no');
-  out.push('register vintage coincides with any pool vintage. Rather than force it');
+  out.push('needs an available list AND a complete register snapshot of the *same*');
+  out.push('vintage, and we hold no such pairing. The available-pool snapshots are');
+  out.push('2013–2016; the earliest complete register we hold is later, and no');
+  out.push('such vintage coincides with any pool vintage. Rather than force it');
   out.push('against a mismatched vintage — which the overlap matrix above already');
   out.push('covers as a cross-vintage presence gradient — the gap that blocks it');
-  out.push('is committed here precisely: for each pool, the nearest register');
-  out.push('snapshot held and how far after the pool it falls.');
+  out.push('is committed here precisely: for each pool, the nearest complete');
+  out.push('register snapshot held and how far after the pool it falls.');
   out.push('');
-  out.push('The probe **unblocks automatically** if a register snapshot of a');
+  out.push('The probe **unblocks automatically** if a complete register of a');
   out.push('pool\'s vintage is ever added (the gap reaches zero); a self-check');
   out.push('guards that condition, so the residual cannot be silently assumed once');
   out.push('holdings change. Partial vintages are normalised to the first day of');
@@ -560,7 +560,7 @@ function renderComplementarity(c: Complementarity): string[] {
   out.push(c.matched
     ? '**A register snapshot now shares a pool vintage** — the complementarity '
       + 'check is computable, and this residual must be replaced by the real probe.'
-    : 'No register snapshot shares a pool vintage, so the complementarity check '
+    : 'No complete register shares a pool vintage, so the complementarity check '
       + 'remains un-computable from current holdings — a documented residual, not '
       + 'an omission.');
   out.push('');

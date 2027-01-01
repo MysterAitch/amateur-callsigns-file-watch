@@ -86,9 +86,9 @@ such as forbidden suffixes), an honest over-count preferred to an
 invented classifier — so the addressable shares are, if anything,
 understated.
 
-- Cleaned subjects in the ledger: 194,719
-- …with at least one event-time claim: 168,363 (86.5%)
-- …with at least one LICENSING-evidence claim (start / cancellation / reservation bound): 131,693 (67.6%)
+- Cleaned subjects in the ledger: 214,425
+- …with at least one event-time claim: 168,363 (78.5%)
+- …with at least one LICENSING-evidence claim (start / cancellation / reservation bound): 131,693 (61.4%)
 
 Per-kind coverage — the vintages that attest each kind at all, and the
 asserted-day span they cover. A kind absent from a period cannot support

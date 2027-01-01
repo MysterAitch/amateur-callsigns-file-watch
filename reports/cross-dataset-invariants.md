@@ -93,22 +93,22 @@ the FOI register-snapshots (the union of their `callsign` columns).
 Presence means the key carries any row in that register (Allocated,
 Reserved or still Available), not that it is allocated.
 
-Columns run oldest→newest left to right, and every register vintage
-here falls at or after every pool vintage (the pools are 2013–2016;
-the earliest register is 2016-09), so the row reads as an **age
+Columns run oldest→newest left to right, and every complete register
+here falls after every pool vintage (the pools are 2013–2016; the
+earliest complete register is 2016-09), so the row reads as an **age
 gradient**: overlap climbs rightward as each pool is drawn down /
 taken up into successively later registers. Declared, not verified;
 `cleaned` is a join key, so a cell counts distinct keys in common,
 never distinct stations, and absence is not evidence.
 
 Columns marked ⚠ are **partial publications** (archived as published
-but incomplete): a register holding a few thousand rows cannot
-overlap much of any pool, so those cells collapse to near-zero by
-construction and interrupt the gradient — read the trend across the
-complete columns.
+but incomplete): they leave callsigns out for reasons that are not
+age, and some hold a thousand rows, so those cells interrupt the
+gradient — read the trend across the complete columns.
 
 Register snapshots (columns), by vintage:
 
+- `2015-10-21` ⚠ — FOI `ofcom-307858793--callbook-callsigns` (83,112 keys, partial publication)
 - `2016-09` — FOI `wdtk-356636--all-callsigns-plus-forbidden` (139,745 keys)
 - `2016-09-20` — FOI `ofcom-2016-09-20--callsign-database--all-callsigns` (139,745 keys)
 - `2017-07-13` — FOI `ofcom-2017-07-13--all-callsigns` (135,864 keys)
@@ -147,19 +147,19 @@ Register snapshots (columns), by vintage:
 - `2026-09-22` — open-data `2026-09-22` (163,334 keys)
 - `2026-12-24` — open-data `2026-12-24` (159,647 keys)
 
-| available-pool snapshot | vintage | pool | 2016-09 | 2016-09-20 | 2017-07-13 | 2019-08-12 | 2019-09-12 | 2020-03-26 ⚠ | 2020-10-23 ⚠ | 2021-01 | 2021-01-29 | 2021-03-29 ⚠ | 2021-04-21 | 2022-03-07 | 2022-03-14 | 2022-05-30 | 2023-01-25 | 2023-02-20 | 2023-08-18 | 2023-11-24 | 2023-12-07 | 2024-01 | 2024-04-30 | 2024-07 | 2024-07-22 | 2024-09 | 2024-10 | 2024-10-21 | 2025-03-13 | 2025-04-08 | 2025-05-27 ⚠ | 2025-06-04 | 2025-06-08 ⚠ | 2025-09-11 | 2025-11-11 | 2026-01-14 | 2026-06-23 | 2026-09-22 | 2026-12-24 |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `wdtk-174341--available-callsigns-list` | 2013-09-06 | 26,646 | 32.8% | 32.8% | 35.0% | 49.6% | 49.6% | 49.5% | 2.2% | 55.0% | 55.3% | 54.0% | 56.6% | 59.2% | 59.3% | 60.3% | 61.2% | 61.2% | 62.5% | 62.3% | 62.4% | 63.1% | 63.8% | 64.2% | 63.8% | 64.8% | 64.9% | 65.0% | 65.8% | 65.9% | 1.3% | 65.6% | 1.3% | 66.8% | 65.8% | 59.1% | 66.6% | 67.8% | 67.0% |
-| `wdtk-197896--available-callsigns-list` | 2014-03-14 | 25,391 | 29.5% | 29.5% | 31.8% | 47.1% | 47.1% | 47.2% | 2.1% | 52.8% | 53.1% | 51.9% | 54.5% | 57.2% | 57.3% | 58.4% | 59.3% | 59.3% | 60.6% | 60.5% | 60.6% | 61.2% | 62.0% | 62.4% | 62.1% | 63.0% | 63.2% | 63.2% | 64.1% | 64.2% | 1.4% | 64.0% | 1.4% | 65.2% | 64.2% | 57.6% | 65.0% | 66.2% | 65.4% |
-| `wdtk-224333--available-callsigns-list` | 2014-08-18 | 24,200 | 26.0% | 26.0% | 28.5% | 44.5% | 44.5% | 44.9% | 1.9% | 50.5% | 50.8% | 49.8% | 52.2% | 55.1% | 55.1% | 56.3% | 57.3% | 57.3% | 58.7% | 58.6% | 58.7% | 59.3% | 60.1% | 60.6% | 60.3% | 61.2% | 61.4% | 61.4% | 62.3% | 62.4% | 1.5% | 62.3% | 1.5% | 63.5% | 62.4% | 56.0% | 63.3% | 64.5% | 63.8% |
-| `ofcom-268766677--available-m0-callsigns` | 2014-09-23 | 7,459 | 16.3% | 16.3% | 14.3% | 25.8% | 25.8% | 27.3% | 2.0% | 32.5% | 32.8% | 31.8% | 34.3% | 38.5% | 38.5% | 39.7% | 41.1% | 41.1% | 42.8% | 42.3% | 42.4% | 43.4% | 44.6% | 45.0% | 44.4% | 45.8% | 46.0% | 46.0% | 47.4% | 47.6% | 1.5% | 46.9% | 1.5% | 48.8% | 48.9% | 44.2% | 49.7% | 50.3% | 50.2% |
-| `ofcom-274238031--available-callsigns-list` | 2014-11-26 | 23,648 | 24.3% | 24.3% | 26.8% | 43.1% | 43.1% | 43.7% | 1.8% | 49.3% | 49.6% | 48.8% | 51.1% | 54.0% | 54.1% | 55.3% | 56.3% | 56.3% | 57.7% | 57.6% | 57.7% | 58.3% | 59.1% | 59.7% | 59.3% | 60.3% | 60.4% | 60.5% | 61.4% | 61.5% | 1.5% | 61.4% | 1.5% | 62.6% | 61.5% | 55.2% | 62.5% | 63.7% | 62.9% |
-| `wdtk-247308--available-callsigns-list` | 2015-02-25 | 23,032 | 22.3% | 22.3% | 24.8% | 41.6% | 41.6% | 42.3% | 1.8% | 48.0% | 48.3% | 47.5% | 49.8% | 52.8% | 52.8% | 54.1% | 55.1% | 55.1% | 56.5% | 56.5% | 56.6% | 57.2% | 58.1% | 58.6% | 58.3% | 59.2% | 59.4% | 59.4% | 60.4% | 60.5% | 1.5% | 60.4% | 1.5% | 61.6% | 60.5% | 54.3% | 61.5% | 62.7% | 62.0% |
-| `wdtk-261814--available-callsigns-list` | 2015-04-16 | 22,584 | 20.7% | 20.7% | 23.3% | 40.5% | 40.5% | 41.3% | 1.7% | 46.9% | 47.2% | 46.6% | 48.8% | 51.9% | 51.9% | 53.2% | 54.2% | 54.2% | 55.7% | 55.7% | 55.8% | 56.4% | 57.2% | 57.8% | 57.5% | 58.4% | 58.6% | 58.6% | 59.6% | 59.7% | 1.6% | 59.6% | 1.6% | 60.8% | 59.8% | 53.6% | 60.8% | 62.0% | 61.3% |
-| `wdtk-271469--available-callsigns-list` | 2015-06-11 | 22,218 | 19.4% | 19.4% | 22.1% | 39.5% | 39.5% | 40.4% | 1.6% | 46.0% | 46.4% | 45.8% | 47.9% | 51.1% | 51.1% | 52.4% | 53.4% | 53.4% | 54.9% | 55.0% | 55.1% | 55.7% | 56.5% | 57.1% | 56.8% | 57.7% | 57.9% | 57.9% | 58.9% | 59.1% | 1.6% | 59.0% | 1.6% | 60.2% | 59.1% | 53.0% | 60.1% | 61.3% | 60.6% |
-| `wdtk-294011--available-callsigns-list` | 2015-10-13 | 21,481 | 16.7% | 16.7% | 19.4% | 37.4% | 37.4% | 38.5% | 1.5% | 44.2% | 44.5% | 44.1% | 46.1% | 49.4% | 49.4% | 50.8% | 51.8% | 51.8% | 53.4% | 53.5% | 53.6% | 54.1% | 55.0% | 55.6% | 55.4% | 56.3% | 56.4% | 56.5% | 57.5% | 57.6% | 1.6% | 57.6% | 1.6% | 58.8% | 57.7% | 51.7% | 58.8% | 60.0% | 59.3% |
-| `wdtk-299321--available-callsigns-list` | 2015-10-13 | 21,481 | 16.7% | 16.7% | 19.4% | 37.4% | 37.4% | 38.5% | 1.5% | 44.2% | 44.5% | 44.1% | 46.1% | 49.4% | 49.4% | 50.8% | 51.8% | 51.8% | 53.4% | 53.5% | 53.6% | 54.1% | 55.0% | 55.6% | 55.4% | 56.3% | 56.4% | 56.5% | 57.5% | 57.6% | 1.6% | 57.6% | 1.6% | 58.8% | 57.7% | 51.7% | 58.8% | 60.0% | 59.3% |
-| `wdtk-309076--available-callsigns-list` | 2016-01-21 | 20,734 | 13.6% | 13.6% | 16.5% | 35.1% | 35.1% | 36.4% | 1.4% | 42.2% | 42.5% | 42.2% | 44.2% | 47.6% | 47.6% | 49.0% | 50.1% | 50.1% | 51.7% | 51.8% | 51.9% | 52.5% | 53.4% | 54.0% | 53.8% | 54.7% | 54.9% | 54.9% | 56.0% | 56.1% | 1.7% | 56.1% | 1.7% | 57.4% | 56.3% | 50.5% | 57.4% | 58.6% | 57.9% |
+| available-pool snapshot | vintage | pool | 2015-10-21 ⚠ | 2016-09 | 2016-09-20 | 2017-07-13 | 2019-08-12 | 2019-09-12 | 2020-03-26 ⚠ | 2020-10-23 ⚠ | 2021-01 | 2021-01-29 | 2021-03-29 ⚠ | 2021-04-21 | 2022-03-07 | 2022-03-14 | 2022-05-30 | 2023-01-25 | 2023-02-20 | 2023-08-18 | 2023-11-24 | 2023-12-07 | 2024-01 | 2024-04-30 | 2024-07 | 2024-07-22 | 2024-09 | 2024-10 | 2024-10-21 | 2025-03-13 | 2025-04-08 | 2025-05-27 ⚠ | 2025-06-04 | 2025-06-08 ⚠ | 2025-09-11 | 2025-11-11 | 2026-01-14 | 2026-06-23 | 2026-09-22 | 2026-12-24 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `wdtk-174341--available-callsigns-list` | 2013-09-06 | 26,646 | 12.3% | 32.8% | 32.8% | 35.0% | 49.6% | 49.6% | 49.5% | 2.2% | 55.0% | 55.3% | 54.0% | 56.6% | 59.2% | 59.3% | 60.3% | 61.2% | 61.2% | 62.5% | 62.3% | 62.4% | 63.1% | 63.8% | 64.2% | 63.8% | 64.8% | 64.9% | 65.0% | 65.8% | 65.9% | 1.3% | 65.6% | 1.3% | 66.8% | 65.8% | 59.1% | 66.6% | 67.8% | 67.0% |
+| `wdtk-197896--available-callsigns-list` | 2014-03-14 | 25,391 | 9.6% | 29.5% | 29.5% | 31.8% | 47.1% | 47.1% | 47.2% | 2.1% | 52.8% | 53.1% | 51.9% | 54.5% | 57.2% | 57.3% | 58.4% | 59.3% | 59.3% | 60.6% | 60.5% | 60.6% | 61.2% | 62.0% | 62.4% | 62.1% | 63.0% | 63.2% | 63.2% | 64.1% | 64.2% | 1.4% | 64.0% | 1.4% | 65.2% | 64.2% | 57.6% | 65.0% | 66.2% | 65.4% |
+| `wdtk-224333--available-callsigns-list` | 2014-08-18 | 24,200 | 7.2% | 26.0% | 26.0% | 28.5% | 44.5% | 44.5% | 44.9% | 1.9% | 50.5% | 50.8% | 49.8% | 52.2% | 55.1% | 55.1% | 56.3% | 57.3% | 57.3% | 58.7% | 58.6% | 58.7% | 59.3% | 60.1% | 60.6% | 60.3% | 61.2% | 61.4% | 61.4% | 62.3% | 62.4% | 1.5% | 62.3% | 1.5% | 63.5% | 62.4% | 56.0% | 63.3% | 64.5% | 63.8% |
+| `ofcom-268766677--available-m0-callsigns` | 2014-09-23 | 7,459 | 4.9% | 16.3% | 16.3% | 14.3% | 25.8% | 25.8% | 27.3% | 2.0% | 32.5% | 32.8% | 31.8% | 34.3% | 38.5% | 38.5% | 39.7% | 41.1% | 41.1% | 42.8% | 42.3% | 42.4% | 43.4% | 44.6% | 45.0% | 44.4% | 45.8% | 46.0% | 46.0% | 47.4% | 47.6% | 1.5% | 46.9% | 1.5% | 48.8% | 48.9% | 44.2% | 49.7% | 50.3% | 50.2% |
+| `ofcom-274238031--available-callsigns-list` | 2014-11-26 | 23,648 | 5.9% | 24.3% | 24.3% | 26.8% | 43.1% | 43.1% | 43.7% | 1.8% | 49.3% | 49.6% | 48.8% | 51.1% | 54.0% | 54.1% | 55.3% | 56.3% | 56.3% | 57.7% | 57.6% | 57.7% | 58.3% | 59.1% | 59.7% | 59.3% | 60.3% | 60.4% | 60.5% | 61.4% | 61.5% | 1.5% | 61.4% | 1.5% | 62.6% | 61.5% | 55.2% | 62.5% | 63.7% | 62.9% |
+| `wdtk-247308--available-callsigns-list` | 2015-02-25 | 23,032 | 4.3% | 22.3% | 22.3% | 24.8% | 41.6% | 41.6% | 42.3% | 1.8% | 48.0% | 48.3% | 47.5% | 49.8% | 52.8% | 52.8% | 54.1% | 55.1% | 55.1% | 56.5% | 56.5% | 56.6% | 57.2% | 58.1% | 58.6% | 58.3% | 59.2% | 59.4% | 59.4% | 60.4% | 60.5% | 1.5% | 60.4% | 1.5% | 61.6% | 60.5% | 54.3% | 61.5% | 62.7% | 62.0% |
+| `wdtk-261814--available-callsigns-list` | 2015-04-16 | 22,584 | 3.2% | 20.7% | 20.7% | 23.3% | 40.5% | 40.5% | 41.3% | 1.7% | 46.9% | 47.2% | 46.6% | 48.8% | 51.9% | 51.9% | 53.2% | 54.2% | 54.2% | 55.7% | 55.7% | 55.8% | 56.4% | 57.2% | 57.8% | 57.5% | 58.4% | 58.6% | 58.6% | 59.6% | 59.7% | 1.6% | 59.6% | 1.6% | 60.8% | 59.8% | 53.6% | 60.8% | 62.0% | 61.3% |
+| `wdtk-271469--available-callsigns-list` | 2015-06-11 | 22,218 | 2.3% | 19.4% | 19.4% | 22.1% | 39.5% | 39.5% | 40.4% | 1.6% | 46.0% | 46.4% | 45.8% | 47.9% | 51.1% | 51.1% | 52.4% | 53.4% | 53.4% | 54.9% | 55.0% | 55.1% | 55.7% | 56.5% | 57.1% | 56.8% | 57.7% | 57.9% | 57.9% | 58.9% | 59.1% | 1.6% | 59.0% | 1.6% | 60.2% | 59.1% | 53.0% | 60.1% | 61.3% | 60.6% |
+| `wdtk-294011--available-callsigns-list` | 2015-10-13 | 21,481 | 0.2% | 16.7% | 16.7% | 19.4% | 37.4% | 37.4% | 38.5% | 1.5% | 44.2% | 44.5% | 44.1% | 46.1% | 49.4% | 49.4% | 50.8% | 51.8% | 51.8% | 53.4% | 53.5% | 53.6% | 54.1% | 55.0% | 55.6% | 55.4% | 56.3% | 56.4% | 56.5% | 57.5% | 57.6% | 1.6% | 57.6% | 1.6% | 58.8% | 57.7% | 51.7% | 58.8% | 60.0% | 59.3% |
+| `wdtk-299321--available-callsigns-list` | 2015-10-13 | 21,481 | 0.2% | 16.7% | 16.7% | 19.4% | 37.4% | 37.4% | 38.5% | 1.5% | 44.2% | 44.5% | 44.1% | 46.1% | 49.4% | 49.4% | 50.8% | 51.8% | 51.8% | 53.4% | 53.5% | 53.6% | 54.1% | 55.0% | 55.6% | 55.4% | 56.3% | 56.4% | 56.5% | 57.5% | 57.6% | 1.6% | 57.6% | 1.6% | 58.8% | 57.7% | 51.7% | 58.8% | 60.0% | 59.3% |
+| `wdtk-309076--available-callsigns-list` | 2016-01-21 | 20,734 | 0.0% | 13.6% | 13.6% | 16.5% | 35.1% | 35.1% | 36.4% | 1.4% | 42.2% | 42.5% | 42.2% | 44.2% | 47.6% | 47.6% | 49.0% | 50.1% | 50.1% | 51.7% | 51.8% | 51.9% | 52.5% | 53.4% | 54.0% | 53.8% | 54.7% | 54.9% | 54.9% | 56.0% | 56.1% | 1.7% | 56.1% | 1.7% | 57.4% | 56.3% | 50.5% | 57.4% | 58.6% | 57.9% |
 
 ## Same-vintage complementarity (documented residual)
 
@@ -171,16 +171,16 @@ and the occupied register together account for the issuable space,
 leaving only a small complement (the ~14% #223 set out to check).
 
 This probe stays a **documented residual**: testing complementarity
-needs an available list AND a register snapshot of the *same* vintage,
-and we hold no such pairing. The available-pool snapshots are
-2013–2016; the earliest register snapshot we hold is later, and no
-register vintage coincides with any pool vintage. Rather than force it
+needs an available list AND a complete register snapshot of the *same*
+vintage, and we hold no such pairing. The available-pool snapshots are
+2013–2016; the earliest complete register we hold is later, and no
+such vintage coincides with any pool vintage. Rather than force it
 against a mismatched vintage — which the overlap matrix above already
 covers as a cross-vintage presence gradient — the gap that blocks it
-is committed here precisely: for each pool, the nearest register
-snapshot held and how far after the pool it falls.
+is committed here precisely: for each pool, the nearest complete
+register snapshot held and how far after the pool it falls.
 
-The probe **unblocks automatically** if a register snapshot of a
+The probe **unblocks automatically** if a complete register of a
 pool's vintage is ever added (the gap reaches zero); a self-check
 guards that condition, so the residual cannot be silently assumed once
 holdings change. Partial vintages are normalised to the first day of
@@ -200,4 +200,4 @@ their period for the day count.
 | `wdtk-299321--available-callsigns-list` | 2015-10-13 | `wdtk-356636--all-callsigns-plus-forbidden` | 2016-09 | 324 |
 | `wdtk-309076--available-callsigns-list` | 2016-01-21 | `wdtk-356636--all-callsigns-plus-forbidden` | 2016-09 | 224 |
 
-No register snapshot shares a pool vintage, so the complementarity check remains un-computable from current holdings — a documented residual, not an omission.
+No complete register shares a pool vintage, so the complementarity check remains un-computable from current holdings — a documented residual, not an omission.

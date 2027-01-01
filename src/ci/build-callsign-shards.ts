@@ -33,11 +33,13 @@
  * `M/...` renderings, one-character tokens). Real callsigns concentrate into a
  * handful of hot two-character buckets (M7, M0, G0, ...), each far too big for
  * an instant fetch, so a bucket exceeding SHARD_SPLIT_THRESHOLD callsigns is
- * subdivided by its third character ([A-Z0-9] only); the residue (two-character
- * forms, or a non-alphanumeric third character) stays in the parent shard. The
- * client resolves a callsign by testing its 3-char then 2-char prefix against
- * the manifest's shard list, then the fallback - so the rule lives here ONCE
- * and the page just does a longest-prefix match.
+ * subdivided by its third character ([A-Z0-9] only), and a child still over it
+ * by its fourth: the October 2015 callbook writes Intermediate callsigns with
+ * the E, so 6,205 of them begin 2E0. The residue (forms with no further
+ * character, or one that is not alphanumeric) stays in the parent shard. The
+ * client resolves a callsign by testing its 4-, 3-, then 2-character prefix
+ * against the manifest's shard list, then the fallback - so the rule lives here
+ * ONCE and the page just does a longest-prefix match.
  *
  * DETERMINISM. The output is a pure function of the archive bytes: datasets
  * are ordered by (vintage, key); callsigns are emitted in sorted order; the
@@ -426,21 +428,54 @@ export function shardBucketOf(cleaned: string): string {
   return /^[A-Z0-9]{2}$/.test(two) ? two : 'irregular';
 }
 
-// The shard file a cleaned form lands in, given the final shard-name set:
-// longest [A-Z0-9] prefix match (3-char child, then 2-char bucket), then the
-// fallback. The client mirrors this against the manifest's shard list.
+// The most characters a shard's name can have: see SHARDING above.
+const LONGEST_SHARD_NAME = 4;
+
+// The first `length` characters of a cleaned form, where all are [A-Z0-9].
+function plainPrefix(cleaned: string, length: number): string | null {
+  const prefix = cleaned.slice(0, length);
+  return prefix.length === length && /^[A-Z0-9]+$/.test(prefix) ? prefix : null;
+}
+
+// The shard file a cleaned form lands in, given the final shard-name set: the
+// longest [A-Z0-9] prefix among the names, then the fallback. The client
+// mirrors this against the manifest's shard list.
 export function shardNameFor(cleaned: string, shardNames: ReadonlySet<string>): string {
-  const three = cleaned.slice(0, 3);
-  if (/^[A-Z0-9]{3}$/.test(three) && shardNames.has(three)) return three;
-  const two = cleaned.slice(0, 2);
-  if (/^[A-Z0-9]{2}$/.test(two) && shardNames.has(two)) return two;
+  for (let length = LONGEST_SHARD_NAME; length >= 2; length -= 1) {
+    const prefix = plainPrefix(cleaned, length);
+    if (prefix !== null && shardNames.has(prefix)) return prefix;
+  }
   return 'irregular';
 }
 
+// Put one group of keys in the map: whole where it is small enough or its name
+// can grow no longer, else divided by its next character, the residue (keys
+// with no plain next character) keeping the group's own name.
+function addShards(shards: Map<string, string[]>, name: string, keys: string[], threshold: number): void {
+  if (name === 'irregular' || keys.length <= threshold || name.length >= LONGEST_SHARD_NAME) {
+    shards.set(name, keys);
+    return;
+  }
+  const residue: string[] = [];
+  const children = new Map<string, string[]>();
+  for (const key of keys) {
+    const longer = plainPrefix(key, name.length + 1);
+    if (longer === null) {
+      residue.push(key);
+      continue;
+    }
+    const child = children.get(longer);
+    if (child) child.push(key);
+    else children.set(longer, [key]);
+  }
+  if (residue.length > 0) shards.set(name, residue);
+  for (const [child, childKeys] of [...children.entries()].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    addShards(shards, child, childKeys, threshold);
+  }
+}
+
 // Partition sorted entity keys into the final shard map: two-character
-// buckets, with any bucket over the threshold subdivided by third character
-// (its residue - two-character forms, or a non-alphanumeric third character -
-// keeps the parent name).
+// buckets, any over the threshold divided as SHARDING above describes.
 export function partitionShards(sortedKeys: readonly string[], threshold: number = SHARD_SPLIT_THRESHOLD): Map<string, string[]> {
   const buckets = new Map<string, string[]>();
   for (const key of sortedKeys) {
@@ -451,26 +486,7 @@ export function partitionShards(sortedKeys: readonly string[], threshold: number
   }
   const shards = new Map<string, string[]>();
   for (const [bucket, keys] of [...buckets.entries()].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    if (bucket === 'irregular' || keys.length <= threshold) {
-      shards.set(bucket, keys);
-      continue;
-    }
-    const residue: string[] = [];
-    const children = new Map<string, string[]>();
-    for (const key of keys) {
-      const three = key.slice(0, 3);
-      if (/^[A-Z0-9]{3}$/.test(three)) {
-        const child = children.get(three);
-        if (child) child.push(key);
-        else children.set(three, [key]);
-      } else {
-        residue.push(key);
-      }
-    }
-    if (residue.length > 0) shards.set(bucket, residue);
-    for (const [child, childKeys] of [...children.entries()].sort(([a], [b]) => (a < b ? -1 : 1))) {
-      shards.set(child, childKeys);
-    }
+    addShards(shards, bucket, keys, threshold);
   }
   return shards;
 }
