@@ -697,7 +697,7 @@ exist** — issued, reserved, released — never an enumeration of availability,
 so its size must not be read as a count of what is in use or free.
 
 **A bound worth stating**: "not held" dates from the 2016 system change, not
-from always. Ten available-callsign lists spanning 2013-09 → 2016-01 *were*
+from always. Eleven available-callsign lists spanning 2013-09 → 2016-01 *were*
 served and are held (`archive/foi/wdtk-174341--available-callsigns-list`
 through `wdtk-309076--available-callsigns-list`), and the 337399 letter itself
 signposts a July 2016 list as historic. Any statement about availability must

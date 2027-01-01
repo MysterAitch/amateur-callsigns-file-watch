@@ -230,7 +230,7 @@ function textOf(itemXml: string, context: string): string {
 }
 
 // Built-in date/time number formats, plus locale variants (as openpyxl).
-const BUILTIN_DATE_FORMAT_IDS = new Set([
+export const BUILTIN_DATE_FORMAT_IDS: ReadonlySet<number> = new Set([
   14, 15, 16, 17, 18, 19, 20, 21, 22,
   27, 28, 29, 30, 31, 32, 33, 34, 35, 36,
   45, 46, 47,
@@ -452,25 +452,27 @@ export function extractWorkbook(bytes: Buffer, limits: XlsxLimits = DEFAULT_XLSX
       throw new Error(`sheet ${JSON.stringify(title)}: dense grid ${maxRow}x${maxColumn} exceeds the ${limits.maxGridCells}-cell grid cap (sparse-extent guard)`);
     }
 
-    const rows: string[][] = [];
-    for (let r = 1; r <= maxRow; r++) {
-      const row = grid.get(r);
-      rows.push(Array.from({ length: maxColumn }, (_, c) => row?.get(c + 1) ?? ''));
-    }
-    // Drop trailing all-empty rows, then trailing all-empty columns (Excel
-    // dimension noise); leading/interior blanks are structure and stay.
-    while (rows.length > 0 && rows[rows.length - 1].every(cell => cell === '')) {
-      rows.pop();
-    }
-    const width = rows.reduce((max, row) => {
-      const last = row.reduce((w, cell, i) => (cell === '' ? w : i + 1), 0);
-      return Math.max(max, last);
-    }, 0);
-    if (rows.length === 0 || width === 0) {
-      return { position: index + 1, title, rows: null };
-    }
-    return { position: index + 1, title, rows: rows.map(row => row.slice(0, width)) };
+    return { position: index + 1, title, rows: rowsOfGrid(grid, maxRow, maxColumn) };
   });
+}
+
+// A sheet's cells, keyed by 1-based row and column, as rows of equal width; null
+// where it has none. Trailing all-empty rows and columns are dropped (Excel
+// dimension noise); leading and interior blanks are structure and stay.
+export function rowsOfGrid(grid: ReadonlyMap<number, ReadonlyMap<number, string>>, maxRow: number, maxColumn: number): string[][] | null {
+  const rows: string[][] = [];
+  for (let r = 1; r <= maxRow; r++) {
+    const row = grid.get(r);
+    rows.push(Array.from({ length: maxColumn }, (_, c) => row?.get(c + 1) ?? ''));
+  }
+  while (rows.length > 0 && rows[rows.length - 1].every(cell => cell === '')) {
+    rows.pop();
+  }
+  const width = rows.reduce((max, row) => {
+    const last = row.reduce((w, cell, i) => (cell === '' ? w : i + 1), 0);
+    return Math.max(max, last);
+  }, 0);
+  return rows.length === 0 || width === 0 ? null : rows.map(row => row.slice(0, width));
 }
 
 // --- CSV rendering (matches the committed extracts' framing exactly) ----

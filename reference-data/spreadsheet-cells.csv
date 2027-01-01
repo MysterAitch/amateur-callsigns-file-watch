@@ -18,6 +18,11 @@ ofcom-2023-01-25--call-sign-list-with-status--all-callsigns,normalised--sheet-1-
 ofcom-2023-01-25--call-sign-list-with-status--all-callsigns,normalised--sheet-1-report1674642037414.csv,2023-11-20,20NOV,same-row-elsewhere,2023-02-20,
 ofcom-2023-01-25--call-sign-list-with-status--all-callsigns,normalised--sheet-1-report1674642037414.csv,2023-12-20,20DEC,same-row-elsewhere,2023-02-20,
 ofcom-210648--corrupt-annex-callsigns,normalised--sheet-1-sheet1.csv,#REF!,,not-joined,,Nothing is left of the callsign.
+ofcom-274238031--available-callsigns-list,normalised--sheet-2-amateur-intermediate.csv,2014-02-20,20FEB,suffix-column,,
+ofcom-274238031--available-callsigns-list,normalised--sheet-2-amateur-intermediate.csv,2014-06-20,20JUN,suffix-column,,
+ofcom-274238031--available-callsigns-list,normalised--sheet-2-amateur-intermediate.csv,2014-09-20,20SEP,suffix-column,,
+ofcom-274238031--available-callsigns-list,normalised--sheet-2-amateur-intermediate.csv,2014-10-20,20OCT,suffix-column,,
+ofcom-274238031--available-callsigns-list,normalised--sheet-2-amateur-intermediate.csv,2014-11-20,20NOV,suffix-column,,
 wdtk-247308--available-callsigns-list,normalised--sheet-2-intermediate.csv,2015-06-20,20JUN,suffix-column,,
 wdtk-247308--available-callsigns-list,normalised--sheet-2-intermediate.csv,2015-09-20,20SEP,suffix-column,,
 wdtk-247308--available-callsigns-list,normalised--sheet-2-intermediate.csv,2015-10-20,20OCT,suffix-column,,

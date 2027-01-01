@@ -194,7 +194,9 @@ open-data lane does (step 2, point 2): declare the extract in `files{}` with
 the parse source. Three extract idioms are in use:
 
 - a **workbook** → the shared extractor (`node src/shared/xlsx-extract.ts
-  archive/foi/{key}`), writing `raw-extract-sheet-N-{slug}.csv`;
+  archive/foi/{key}`), writing `raw-extract-sheet-N-{slug}.csv`; one in
+  Excel's older `.xls` format has its own, `src/shared/xls-extract.ts`, which is
+  run and declared the same way;
 - a **spreadsheet Save-As-PDF table** — the **PDF-disclosure class** (#668) —
   → the PDF-table extractor
   [`src/shared/pdf-table-extract.ts`](../src/shared/pdf-table-extract.ts): the

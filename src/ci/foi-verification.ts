@@ -4,8 +4,8 @@
  * derivation chain from the committed bytes and verifies it reproduces the
  * committed derivatives byte-for-byte:
  *
- *   - workbook extracts (declared `extractedBy: src/shared/xlsx-extract.ts`)
- *     are re-derived from their `extractOf` workbook;
+ *   - workbook extracts (those `extractedBy` a tool in WORKBOOK_EXTRACTORS) are
+ *     re-derived from their `extractOf` workbook;
  *   - normalised files are re-derived by the entry's authored converter
  *     binding ({script, variant} in meta.json).
  *
@@ -25,14 +25,19 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { convertFoiEntry } from '../shared/foi-normalise.ts';
-import { extractWorkbook, toCsvBytes, extractFileNameFor } from '../shared/xlsx-extract.ts';
+import { extractOldWorkbook } from '../shared/xls-extract.ts';
+import { extractWorkbook, toCsvBytes, extractFileNameFor, type ExtractedSheet } from '../shared/xlsx-extract.ts';
 import { errorMessage } from '../shared/utils.ts';
 import { type FoiFileDeclaration, readFoiEntryMeta } from '../shared/foi-archive.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
 export const FOI_ARCHIVE_DIR = path.join(REPO_ROOT, 'archive', 'foi');
 
-const XLSX_EXTRACTOR = 'src/shared/xlsx-extract.ts';
+// The tool an extract says made it, and how to run that tool again.
+const WORKBOOK_EXTRACTORS: ReadonlyMap<string, (workbook: Buffer) => ExtractedSheet[]> = new Map([
+  ['src/shared/xlsx-extract.ts', (workbook: Buffer) => extractWorkbook(workbook)],
+  ['src/shared/xls-extract.ts', extractOldWorkbook],
+]);
 
 export interface FoiEntryReport {
   entryKey: string;
@@ -50,21 +55,21 @@ export interface FoiVerificationReport {
 // Re-derives every mechanically-extracted file in the entry and returns the
 // list of drifted file names (committed bytes differ from re-derivation).
 function verifyExtracts(entryDir: string, files: Record<string, FoiFileDeclaration>): { drifted: string[]; verified: number } {
-  const mechanical = Object.entries(files)
-    .filter(([, decl]) => decl.role === 'extract' && decl.extractedBy === XLSX_EXTRACTOR);
-  const byWorkbook = new Map<string, Set<string>>();
-  for (const [name, decl] of mechanical) {
+  const byWorkbook = new Map<string, { names: Set<string>; extract: (workbook: Buffer) => ExtractedSheet[] }>();
+  for (const [name, decl] of Object.entries(files)) {
+    const extract = decl.role === 'extract' ? WORKBOOK_EXTRACTORS.get(decl.extractedBy ?? '') : undefined;
+    if (extract === undefined) continue;
     if (decl.extractOf === undefined) throw new Error(`${name}: mechanical extract with no extractOf`);
-    let names = byWorkbook.get(decl.extractOf);
-    if (names === undefined) byWorkbook.set(decl.extractOf, names = new Set());
-    names.add(name);
+    const workbook = byWorkbook.get(decl.extractOf) ?? { names: new Set<string>(), extract };
+    byWorkbook.set(decl.extractOf, workbook);
+    workbook.names.add(name);
   }
 
   const drifted: string[] = [];
   let verified = 0;
-  for (const [workbook, declaredNames] of byWorkbook) {
+  for (const [workbook, { names: declaredNames, extract }] of byWorkbook) {
     const produced = new Set<string>();
-    for (const sheet of extractWorkbook(fs.readFileSync(path.join(entryDir, workbook)))) {
+    for (const sheet of extract(fs.readFileSync(path.join(entryDir, workbook)))) {
       if (sheet.rows === null) continue;
       const name = extractFileNameFor(sheet);
       produced.add(name);

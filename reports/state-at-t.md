@@ -86,7 +86,7 @@ such as forbidden suffixes), an honest over-count preferred to an
 invented classifier — so the addressable shares are, if anything,
 understated.
 
-- Cleaned subjects in the ledger: 194,702
+- Cleaned subjects in the ledger: 194,707
 - …with at least one event-time claim: 168,363 (86.5%)
 - …with at least one LICENSING-evidence claim (start / cancellation / reservation bound): 131,693 (67.6%)
 

@@ -359,13 +359,13 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
   });
 
   it('Lookup_EntriesWrittenAsAFullSpreadsheetDate_AllSaySo', () => {
-    // Counted from the callsign cells of the workbooks themselves: 26 dates in
-    // the eight FOI files loaded, every one a real date cell.
+    // Counted from the callsign cells of the workbooks themselves: 31 dates in
+    // the nine FOI files loaded, every one a real date cell.
     const dates = [...shardRecords.values()].flatMap((records) => Object.entries(records))
       .filter(([, record]) => record.v?.some((form) => /^\d{4}-\d{2}-\d{2}$/.test(form)) === true);
     // Under their own digits, and again among the forms of the callsign each was.
     const own = dates.filter(([key]) => /^\d{8}$/.test(key));
-    expect(own).toHaveLength(26);
+    expect(own).toHaveLength(31);
     for (const [key, record] of own) {
       expect(record.w, key).toEqual(['excel-date-shape']);
       expect(record.a?.ps, key).toBe('unparseable');
@@ -391,7 +391,7 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
       // Not every eight digits are a spreadsheet's: 22032024 is text in the files.
       .filter(([key, record]) => /^\d{8}$/.test(key) && record.w?.includes('excel-date-shape') === true);
     const joined = own.filter(([, record]) => record.j !== undefined);
-    expect(joined).toHaveLength(25);
+    expect(joined).toHaveLength(30);
     for (const [key, record] of joined) {
       const callsign = findRecord(record.j ?? '');
       [...record.h].forEach((mark, i) => {

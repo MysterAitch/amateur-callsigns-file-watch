@@ -67,7 +67,7 @@ describe.skipIf(!duckDbAvailable())('state-at-t — real-corpus ground truth', {
 
   it('SubjectUniverse_OverTheCommittedArchive_StatesTheAddressableFractionExactly', () => {
     expect(report.universe).toEqual({
-      totalSubjects: 193_092,
+      totalSubjects: 193_097,
       eventSubjects: 166_683,
       licensingSubjects: 129_875,
     });

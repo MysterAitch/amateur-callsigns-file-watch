@@ -156,19 +156,19 @@ const EXACT_MATCH = 'no availability-list class for this category; equal but for
 
 const EXPECTED_CATEGORIES: Record<string, CategoryExpectation> = {
   Full: {
-    legacy: { records: 1_545_671, callsigns: 98_747, allocated: 59_512 },
+    legacy: { records: 1_553_098, callsigns: 98_747, allocated: 59_512 },
     folded: { records: 1_472_505, callsigns: 94_766, allocated: 59_511 },
     variants: ['Amateur Full Radio Licence', 'Full'],
     reason: AVAILABLE_POOL_CLASS,
   },
   Foundation: {
-    legacy: { records: 887_008, callsigns: 47_349, allocated: 37_980 },
+    legacy: { records: 894_324, callsigns: 47_349, allocated: 37_980 },
     folded: { records: 823_892, callsigns: 45_338, allocated: 37_979 },
     variants: ['Amateur Foundation Radio Licence', 'Foundation'],
     reason: AVAILABLE_POOL_CLASS,
   },
   Intermediate: {
-    legacy: { records: 416_738, callsigns: 24_109, allocated: 15_350 },
+    legacy: { records: 425_644, callsigns: 24_114, allocated: 15_350 },
     folded: { records: 337_775, callsigns: 21_190, allocated: 15_338 },
     variants: ['Amateur Intermediate Radio Licence', 'Intermediate'],
     reason: AVAILABLE_POOL_CLASS,
