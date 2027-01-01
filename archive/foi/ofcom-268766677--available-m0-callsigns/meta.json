@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "sourceKey": "ofcom-foi",
+  "requestId": null,
+  "ofcomReference": "1-268766677",
+  "requestUrl": null,
+  "publicationUrl": "http://stakeholders.ofcom.org.uk/freedom-of-information/foi-responses/2014/September2014/1-268766677/",
+  "title": "List of available M0 callsigns",
+  "requester": null,
+  "requestedAt": "2014-08-28",
+  "requestedAtNote": "the day Ofcom received the request, as its letter states",
+  "respondedAt": "2014-09-23",
+  "outcome": "successful",
+  "dataVintage": "2014-09-23",
+  "dataVintageNote": "the list is undated; this is the date of the letter that counts its rows. The PDF that Ofcom published was made on 29 October 2014",
+  "intendedCoverage": {
+    "complete": false,
+    "scopeNotes": "M0 callsigns marked Available only"
+  },
+  "datasetClasses": ["available-pool"],
+  "converter": { "script": "src/shared/foi-normalise.ts", "variant": "ofcom-268766677-available-m0" },
+  "files": {
+    "1-268766677_List_of_Available_M0_callsigns_spreadsheet.pdf": {
+      "bytes": 2323056,
+      "sha256": "ae506db127557a21b3a27c7c3ca7361d6e85488fc0ed0fa5347c8ff551c45f21",
+      "role": "data",
+      "datasetClasses": ["available-pool"],
+      "contentsIndicative": "a 93-page PDF of a spreadsheet: eight columns (Country, Current Series, Reference, Value, Type, Product, Status, Allocated Flag) and 7,459 rows",
+      "witnesses": [
+        {
+          "channel": "ukgwa",
+          "url": "https://webarchive.nationalarchives.gov.uk/ukgwa/20160707064018id_/http://stakeholders.ofcom.org.uk/binaries/foi/2014/september/1-268766677_List_of_Available_M0_callsigns_spreadsheet.pdf",
+          "sha256": "ae506db127557a21b3a27c7c3ca7361d6e85488fc0ed0fa5347c8ff551c45f21",
+          "fetchedAt": "2027-01-01"
+        }
+      ]
+    },
+    "raw-extract-list-of-available-m0-callsigns.csv": {
+      "bytes": 469987,
+      "sha256": "e47d99fedcb6ddf01a3f7cee4a52163783e121056701d25b3dd1b673d53dcece",
+      "role": "extract",
+      "extractOf": "1-268766677_List_of_Available_M0_callsigns_spreadsheet.pdf",
+      "extractedBy": "src/shared/pdf-table-extract.ts"
+    },
+    "normalised--list-of-available-m0-callsigns.csv": {
+      "bytes": 350606,
+      "sha256": "b8e2f90d2090f396b2db193fa1ecf8b576cef86628cfc839e1e4569c77a168c7",
+      "role": "normalised",
+      "normalisedFrom": "raw-extract-list-of-available-m0-callsigns.csv",
+      "contentsIndicative": "header callsign,status,licence_class,suffix; 7,459 rows sorted by callsign; Value/Status/Product/Reference carried verbatim; Country ('M')/Current Series ('0')/Type ('Call Sign')/Allocated Flag ('N') required-present, not carried",
+      "recordCount": 7459
+    },
+    "1-268766677_Available_M0_Callsigns.pdf": {
+      "bytes": 84987,
+      "sha256": "68ef86d754b3896b3111014fdc74233ed4a21c6dafe336477c564a0e18db216d",
+      "role": "response-letter",
+      "witnesses": [
+        {
+          "channel": "ukgwa",
+          "url": "https://webarchive.nationalarchives.gov.uk/ukgwa/20160707064016id_/http://stakeholders.ofcom.org.uk/binaries/foi/2014/september/1-268766677_Available_M0_Callsigns.pdf",
+          "sha256": "68ef86d754b3896b3111014fdc74233ed4a21c6dafe336477c564a0e18db216d",
+          "fetchedAt": "2027-01-01"
+        }
+      ]
+    },
+    "raw-extract-available-m0-callsigns-letter.md": {
+      "bytes": 1332,
+      "sha256": "3d059c939032fb9e570cb796daac6c25c41cb6297e2c5398f20d022c55be0690",
+      "role": "extract",
+      "extractOf": "1-268766677_Available_M0_Callsigns.pdf"
+    },
+    "correspondence.md": {
+      "bytes": 1956,
+      "sha256": "0de60b4d0f7e3f8f14e30de6ddfb15e6fcb3dace2dd36f668bd97d2740f4ba69",
+      "role": "transcript"
+    }
+  }
+}

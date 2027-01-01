@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { extractClubCallsignTable } from './pdf-table-extract.ts';
+import * as zlib from 'node:zlib';
+import { extractAvailableCallsignTable, extractClubCallsignTable } from './pdf-table-extract.ts';
 
 // Self-check for the PDF-table extractor (issue #109 club-callsigns intake).
 // Running the committed extractor over the committed disclosure PDF must
@@ -57,5 +58,74 @@ describe('pdf-table-extract — club-callsigns re-derivation gate', { tags: ['un
     // the real first records rather than a mis-parse or a dropped continuation.
     expect(extraction.anchorPass).toBe(true);
     expect(extraction.rows.slice(0, 3).map(r => `${r.callsign}/${r.status}`)).toEqual(['M0NUK/Live', 'G3SKY/Live', 'M0SCL/Live']);
+  });
+});
+
+// The September 2014 list of available M0 callsigns: a spreadsheet published as
+// a PDF, whose page order is held in compressed objects.
+describe('pdf-table-extract - available M0 callsigns', { tags: ['data-validity'] }, () => {
+  const entry = path.resolve(import.meta.dirname, '..', '..', 'archive', 'foi', 'ofcom-268766677--available-m0-callsigns');
+  const extraction = extractAvailableCallsignTable(
+    fs.readFileSync(path.join(entry, '1-268766677_List_of_Available_M0_callsigns_spreadsheet.pdf')));
+
+  it('AvailableCallsignTable_OverCommittedPdf_ReproducesTheCommittedCsvExactly', () => {
+    expect(extraction.csv).toBe(fs.readFileSync(path.join(entry, 'raw-extract-list-of-available-m0-callsigns.csv'), 'utf8'));
+  });
+
+  it('AvailableCallsignTable_RowCount_MatchesTheNumberInOfcomsLetter', () => {
+    expect(extraction.rows).toHaveLength(7459);
+    expect(extraction.pages).toBe(93);
+  });
+
+  it('AvailableCallsignTable_RowsWhoseCallsignIsNotM0PlusItsReference_AreExactlyTwo', () => {
+    const odd = extraction.rows.filter(([country, series, reference, value]) => value !== `${country}${series}${reference}`);
+    // One has a lone letter for its callsign, the other a G3 callsign.
+    expect(odd.map(([, , , value]) => value.replace(/[A-Z]{3}$/, '###'))).toEqual(['C', 'G3###']);
+  });
+});
+
+describe('pdf-table-extract - constructed available lists', { tags: ['unit'] }, () => {
+  const HEADING = ['Country', 'Current Series', 'Reference', 'Value', 'Type', 'Product', 'Status', 'Allocated Flag'];
+  const row = (suffix: string): string[] => ['M', '0', suffix, `M0${suffix}`, 'Call Sign', 'Amateur Full Radio Licence', 'Available', 'N'];
+
+  // A PDF holding each page's rows as text at a position, with its page tree in
+  // a compressed object, as Acrobat writes it. Pages are numbered from object 10
+  // and listed in `order`.
+  function constructedPdf(pages: string[][][], order = pages.map((_, i) => i)): Buffer {
+    const parts: Buffer[] = [Buffer.from('%PDF-1.5\n', 'latin1')];
+    const stream = (id: number, dict: string, body: string): void => {
+      parts.push(Buffer.from(`${id} 0 obj\n<<${dict}/Filter/FlateDecode>>stream\r\n`, 'latin1'),
+        zlib.deflateSync(Buffer.from(body, 'latin1')), Buffer.from('\r\nendstream\nendobj\n', 'latin1'));
+    };
+    pages.forEach((rows, p) => {
+      parts.push(Buffer.from(`${10 + p} 0 obj<</Contents ${100 + p} 0 R/Parent 2 0 R/Type/Page>>\nendobj\n`, 'latin1'));
+      stream(100 + p, '', rows.flatMap((cells, r) => cells.map((cell, c) =>
+        cell === '' ? '' : `BT\n11 0 0 11 ${50 + c * 90} ${1200 - r * 14} Tm\n(${cell})Tj\nET\n`)).join(''));
+    });
+    const inner = `<</Count ${pages.length}/Kids[${order.map(p => `${10 + p} 0 R`).join(' ')}]/Parent 2 0 R/Type/Pages>>`;
+    const outer = `<</Count ${pages.length}/Kids[3 0 R]/Type/Pages>>`;
+    const index = `2 0 3 ${outer.length + 1} `;
+    stream(4, `/Type/ObjStm/N 2/First ${index.length}`, `${index}${outer} ${inner}`);
+    return Buffer.concat(parts);
+  }
+
+  it('AvailableCallsignTable_OverTwoPages_ListsRowsInPageOrderNotStoredOrder', () => {
+    const pdf = constructedPdf([[row('QQZ')], [HEADING, row('QQQ')]], [1, 0]);
+    expect(extractAvailableCallsignTable(pdf).rows.map(r => r[3])).toEqual(['M0QQQ', 'M0QQZ']);
+  });
+
+  it('AvailableCallsignTable_WhenARowLacksACell_RefusesRatherThanShiftingTheRest', () => {
+    const short = row('QQQ');
+    short[2] = '';
+    expect(() => extractAvailableCallsignTable(constructedPdf([[HEADING, short]]))).toThrow(/page 1, row 2: 7 cells/);
+  });
+
+  it('AvailableCallsignTable_WhenTheHeadingHasChanged_Refuses', () => {
+    const changed = HEADING.map(h => (h === 'Status' ? 'State' : h));
+    expect(() => extractAvailableCallsignTable(constructedPdf([[changed, row('QQQ')]]))).toThrow(/heading/);
+  });
+
+  it('AvailableCallsignTable_WhenTheFileHasNoPageTree_Refuses', () => {
+    expect(() => extractAvailableCallsignTable(Buffer.from('%PDF-1.5\n', 'latin1'))).toThrow(/page tree/);
   });
 });

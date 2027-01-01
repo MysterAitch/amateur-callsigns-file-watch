@@ -390,6 +390,11 @@ export const FOI_ENTRY_CONVERSIONS: Record<string, readonly FoiSourceConversion[
       constantColumn('Allocated Flag', 'N'),
     ]),
   ],
+  // ofcom-268766677 (2014-09): the same 8 columns for M0 alone, released as a
+  // PDF of the sheet and transcribed from it.
+  'ofcom-268766677-available-m0': [
+    typedExportConversion('raw-extract-list-of-available-m0-callsigns.csv', [constantColumn('Country', 'M'), constantColumn('Current Series', '0'), constantColumn('Type', 'Call Sign'), constantColumn('Allocated Flag', 'N')]),
+  ],
   // wdtk-271469 (2015-06): same 8-column shape, differently named sheets.
   'wdtk-271469-typed-lists': [
     typedExportConversion('raw-extract-sheet-1-amateur-foundation.csv', [constantColumn('Country', 'M'), constantColumn('Current Series', '6'), constantColumn('Type', 'Call Sign'), constantColumn('Allocated Flag', 'N')]),

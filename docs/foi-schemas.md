@@ -101,6 +101,7 @@ fail the conversion.
 | `ofcom-2025-03-13-register` | `ofcom-2025-03-13--callsigns--all-callsigns` |
 | `ofcom-2025-09-11-register` | `ofcom-2025-09-11--callsigns--all-callsigns` |
 | `ofcom-210648-corrupt-annex-register` | `ofcom-210648--corrupt-annex-callsigns` |
+| `ofcom-268766677-available-m0` | `ofcom-268766677--available-m0-callsigns` |
 | `ofcom-498903-reissue-events` | `ofcom-498903--reissued-callsigns-since-2010` |
 | `ofcom-498906-reciprocal-events` | `ofcom-498906--reciprocal-licences-since-2010` |
 | `ofcom-756622-register-and-forbidden` | `ofcom-756622--published-register-csv` |
@@ -641,6 +642,26 @@ Required-present but not carried (issue #577 - VERIFIED against the actual raw v
 - `Type`: verified constant `Call Sign - Amateur` on every row
 
 Row order: **sorted-by-first-column** — source rows arrive in no meaningful order (not callsign-sorted, no dates); sorted by callsign for diffability and cross-snapshot comparability.
+
+### `ofcom-268766677-available-m0`
+
+**`raw-extract-list-of-available-m0-callsigns.csv`** (csv, utf8)
+
+| output column | source | kind |
+|---|---|---|
+| `callsign` | `Value` | verbatim |
+| `status` | `Status` | verbatim |
+| `licence_class` | `Product` | verbatim |
+| `suffix` | `Reference` | verbatim |
+
+Required-present but not carried (issue #577 - VERIFIED against the actual raw values, not merely declared):
+
+- `Country`: verified constant `M` on every row
+- `Current Series`: verified constant `0` on every row
+- `Type`: verified constant `Call Sign` on every row
+- `Allocated Flag`: verified constant `N` on every row
+
+Row order: **sorted-by-first-column** — source rows arrive in no meaningful order; sorted by callsign for diffability.
 
 ### `ofcom-498903-reissue-events`
 

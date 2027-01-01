@@ -1380,6 +1380,7 @@ describe('FOI markdown-table normaliser - transfers variant (wdtk-251507)', { ta
 const SUFFIX_2013_VARIANT = 'available-suffix-lists-2013-style';
 const PREFIX_HEADER_VARIANT = 'wdtk-224333-prefix-suffix-lists';
 const TYPED_8COL_VARIANT = 'available-typed-export-8col';
+const AVAILABLE_M0_VARIANT = 'ofcom-268766677-available-m0';
 const REGISTER_596532_VARIANT = 'wdtk-596532-register-and-forbidden';
 const PREWAR_VARIANT = 'wdtk-238892-prewar-annex';
 const REISSUE_VARIANT = 'ofcom-498903-reissue-events';
@@ -1387,6 +1388,7 @@ const REISSUE_VARIANT = 'ofcom-498903-reissue-events';
 const foundationSuffixes = conversionFor(SUFFIX_2013_VARIANT, 'raw-extract-sheet-1-foundation.csv');
 const prefixHeaderFoundation = conversionFor(PREFIX_HEADER_VARIANT, 'raw-extract-sheet-1-foundation.csv');
 const typedFoundation = conversionFor(TYPED_8COL_VARIANT, 'raw-extract-sheet-1-foundation.csv');
+const availableM0 = conversionFor(AVAILABLE_M0_VARIANT, 'raw-extract-list-of-available-m0-callsigns.csv');
 const typedIntermediate = conversionFor(TYPED_8COL_VARIANT, 'raw-extract-sheet-2-intermediate.csv');
 const register596532 = conversionFor(REGISTER_596532_VARIANT, 'raw-extract-sheet-1-all-callsigns-on-record.csv');
 const prewarCallsigns = conversionFor(PREWAR_VARIANT, 'raw-extract-sheet-1-callsigns.csv');
@@ -1467,6 +1469,24 @@ describe('FOI workbook-extract normaliser - typed exports', { tags: ['unit'] }, 
     ]);
     const result = convertFoiSource(input, typedIntermediate);
     expect(result.csv).toContain('2015-06-20,Available,Amateur Intermediate Radio Licence,JUN');
+  });
+
+  const m0List = (...rows: string[]): Buffer => extractCsv(['Country,Current Series,Reference,Value,Type,Product,Status,Allocated Flag', ...rows]);
+
+  it('AvailableM0List_WhenTheCallsignDisagreesWithTheColumnsBesideIt_KeepsBothAsListed', () => {
+    const input = m0List('M,0,QQZ,C,Call Sign,Amateur Full Radio Licence,Available,N', 'M,0,QQQ,M0QQQ,Call Sign,Amateur Full Radio Licence,Available,N');
+    expect(convertFoiSource(input, availableM0).csv).toBe(
+      'callsign,status,licence_class,suffix\n' +
+      'C,Available,Amateur Full Radio Licence,QQZ\n' +
+      'M0QQQ,Available,Amateur Full Radio Licence,QQQ\n');
+  });
+
+  it.each([
+    ['another country', '2,0,QQQ,20QQQ,Call Sign,Amateur Full Radio Licence,Available,N'],
+    ['another series', 'M,6,QQQ,M6QQQ,Call Sign,Amateur Full Radio Licence,Available,N'],
+    ['an allocated callsign', 'M,0,QQQ,M0QQQ,Call Sign,Amateur Full Radio Licence,Available,Y'],
+  ])('AvailableM0List_WhenARowIsFor%s_Refuses', (_what, row) => {
+    expect(() => convertFoiSource(m0List(row), availableM0)).toThrow(/constant/i);
   });
 });
 
@@ -1877,6 +1897,10 @@ describe('FOI archive golden master', { tags: ['data-validity'] }, () => {
 
   it('FoiArchive_Wdtk247308Entry_ReproducesCommittedNormalisedFilesByteForByte', () => {
     expectEntryReproduced('wdtk-247308--available-callsigns-list', TYPED_8COL_VARIANT, [7003, 8750, 7282]);
+  });
+
+  it('FoiArchive_AvailableM0Entry_ReproducesCommittedNormalisedFilesByteForByte', () => {
+    expectEntryReproduced('ofcom-268766677--available-m0-callsigns', AVAILABLE_M0_VARIANT, [7459]);
   });
 
   it('FoiArchive_Wdtk261814Entry_ReproducesCommittedNormalisedFilesByteForByte', () => {
