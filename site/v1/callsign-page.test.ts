@@ -893,9 +893,9 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
   it('CallsignPage_ForACallsignThatALaterFileDoesNotList_LinksTheFileThatDoesNotListItToo', async () => {
     await openPage('?c=G3UO');
     // G3UO is listed in the first file and not in the second.
-    expect(fileRefs('.cs-files table')).toEqual(['file-open-data-e1.html?c=G3UO']);
+    expect(fileRefs('.publication-line')).toEqual(['file-open-data-e1.html?c=G3UO']);
     expect(fileRefs('.files-all')).toEqual(['file-open-data-e0.html?c=G3UO']);
-    expect(document.querySelector('.cs-files table a.fileref')?.textContent).toBe('Ofcom open data 22 Sep 2026');
+    expect(document.querySelector('.publication-line a.fileref')?.textContent).toBe('Ofcom open data 22 Sep 2026');
   });
 
   it('CallsignPage_ForAHeldVisitorsCallsign_NamesTheHomeCallsignAndWhoItsSeriesAreAllocatedTo', async () => {

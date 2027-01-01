@@ -33,6 +33,7 @@ import { markInWords } from './file-entry.js';
 import { inlineTerm, provenanceChip, termCue } from './glossary.js';
 import { callsignHref, callsignLink, fill as fillTemplate, inFigures, link, seriesHref, seriesName, withLink } from './page-parts.js';
 import { citedPublication, publicationName } from './publication-name.js';
+import { publicationLine, sharedReasons, stretchesOf } from './publication-line.js';
 import { publicationsOf } from './publications.js';
 import { mountSuffixSeries } from './suffix-series.js';
 
@@ -1247,40 +1248,28 @@ function whyNotListed(dataset, at, listedBefore, { key = '', start = null, opene
 const onlyAsADate = (listing, inferred) => (listing.every((i) => inferred.has(i)) ? inferred.get(listing[0]) : undefined);
 
 /**
- * Neighbouring publications that say the same thing about a callsign. From here
- * to fileListing, "file" in a name or a comment means a publication.
- * @typedef {object} FileRun
- * @property {string} marker  the history character the files share: a status letter, or '.', '?', '-', '!'; several where the datasets of one publication differ
- * @property {number} count
- * @property {number} inferred  how many of them give a date in the callsign's place
- * @property {string | null} from  the first file's date
- * @property {string | null} to    the last file's date
- * @property {WhyNotListed | null} why  why the files do not list the callsign, where they do not and all for the one kind of reason; its note is the first file's
- * @property {{ title: string, rows: number, ref?: import('./file-ref.js').FileRef | null } | null} lone the file's name and row count, for one file alone that does not list the callsign: a reader can then judge whether it was ever going to
- */
-
-/**
+ * From here to fileListing, "file" in a name or a comment means a publication.
  * @typedef {object} FileListing
  * @property {number} held    files held in all
  * @property {number} listed  files that list the callsign
  * @property {string | null} earliest  the date of the earliest file held
- * @property {FileRun[]} runs
+ * @property {import('./publication-line.js').LinePart[]} line  what they say, grouped where neighbours say the same
  * @property {{ vintage: string | null, title: string, marker: string, ref?: import('./file-ref.js').FileRef | null, inferred?: string }[]} files every file that lists the callsign, oldest first
  * @property {{ vintage: string | null, title: string, rows: number, why: WhyNotListed, ref?: import('./file-ref.js').FileRef | null }[]} others every file that does not, whether or not it was ever going to, oldest first
  * @property {AboutCallsign} about
  * @property {Record<string, string>} statuses  the manifest's name for each status letter
  */
 
-// Which of the held files list a callsign, grouped into runs of neighbouring
-// files that say the same thing. Files are taken in the manifest's own order.
+// Which of the held files list a callsign, and the line of what they say
+// (publication-line.js). Files are taken in the manifest's own order.
 //
-// Grouping starts at the first file that lists the callsign and runs to the
+// The line starts at the first file that lists the callsign and runs to the
 // newest file held, so a callsign that has dropped out of the newest files
-// ends on a "not listed" row rather than on its last status. From the first
-// listing on, a file that does not list the callsign gets a row only when it
-// is a register list; any other kind of file (a list of club licences,
-// say) was never going to list it, so its silence neither gets a row nor
-// splits the run around it.
+// ends on "not listed" rather than on its last status. From the first listing
+// on, a file that does not list the callsign is on the line only when it is a
+// register list; any other kind of file (a list of club licences, say) was
+// never going to list it, so its silence is neither shown nor splits the part
+// around it.
 //
 // A publication split into several datasets is counted once (publicationsOf),
 // and lists the callsign if any of them does. Where two of its datasets differ
@@ -1299,8 +1288,8 @@ const onlyAsADate = (listing, inferred) => (listing.every((i) => inferred.has(i)
 export function fileListing(h, manifest, inferred = new Map(), about = {}) {
   const datasets = manifest.datasets;
   if (h.length !== datasets.length) throw new Error(`the record speaks of ${h.length} files and the list of files held has ${datasets.length}`);
-  /** @type {FileRun[]} */
-  const runs = [];
+  /** @type {import('./publication-line.js').LinePoint[]} */
+  const points = [];
   /** @type {FileListing['files']} */
   const files = [];
   const held = publicationsOf(datasets).map(({ at }) => ({
@@ -1317,23 +1306,13 @@ export function fileListing(h, manifest, inferred = new Map(), about = {}) {
   const why = (i) => whyNotListed(held[i].dataset, held[i].at, firstRegister !== -1 && firstRegister < i, about);
   for (let i = first; first !== -1 && i < held.length; i += 1) {
     const { dataset, marker, rows, isRegister, inferred: date } = held[i];
-    if (marker !== '.') files.push({ vintage: dataset.vintage, title: dataset.title, marker, ref: fileRefOf(dataset), inferred: date });
+    const ref = fileRefOf(dataset);
+    if (marker !== '.') files.push({ vintage: dataset.vintage, title: dataset.title, marker, ref, inferred: date });
     else if (!isRegister) continue;
-    const reason = marker === '.' ? why(i) : null;
-    const run = runs[runs.length - 1];
-    // Being listed in another form is not the same as not being listed.
-    if (run !== undefined && run.marker === marker && run.why?.form === reason?.form) {
-      if (run.why?.kind !== reason?.kind) run.why = null;
-      run.count += 1;
-      if (date !== undefined) run.inferred += 1;
-      run.to = dataset.vintage;
-      run.lone = null;
-    } else {
-      runs.push({ marker, why: reason, count: 1, inferred: date === undefined ? 0 : 1, from: dataset.vintage, to: dataset.vintage, lone: marker === '.' ? { title: dataset.title, rows, ref: fileRefOf(dataset) } : null });
-    }
+    points.push({ marker, why: marker === '.' ? why(i) : null, vintage: dataset.vintage, title: dataset.title, rows, ref, ...(date === undefined ? {} : { inferred: date }) });
   }
   const others = held.flatMap(({ dataset, marker, rows }, i) => (marker === '.' ? [{ vintage: dataset.vintage, title: dataset.title, rows, why: why(i), ref: fileRefOf(dataset) }] : []));
-  return { held: held.length, listed: files.length, earliest: datasets[0]?.vintage ?? null, runs, files, others, about, statuses: manifest.legend.statuses };
+  return { held: held.length, listed: files.length, earliest: datasets[0]?.vintage ?? null, line: publicationLine(points, manifest.legend.statuses), files, others, about, statuses: manifest.legend.statuses };
 }
 
 // The manifest positions of the newest register list holdings.json names.
@@ -3047,6 +3026,92 @@ function othersByReason({ others, about }) {
   });
 }
 
+/** @param {{ vintage: string | null }} point @returns {string} */
+const datedAs = ({ vintage }) => (vintage === null ? V1_COPY.callsign.files.undated : dayInWords(vintage));
+
+// The line of what each publication says, as stretches of one status with its
+// name beside them. Each part has how many publications it covers beside it,
+// which a screen reader hears as a count. No part rests on being solid or
+// dotted alone: its words say the same.
+/** @param {HTMLElement} surface @param {FileListing} listing @param {(marker: string) => string} says */
+function mountPublicationLine(surface, listing, says) {
+  const c = V1_COPY.callsign.files;
+  const shared = sharedReasons(listing.line);
+  surface.appendChild(el('p', { class: 'note line-key' }, c.lineKey));
+  const stretches = el('div', { class: 'stretches' });
+  for (const { status, parts } of stretchesOf(listing.line)) {
+    const name = status !== null ? listing.statuses[status] : parts[0].drawn === 'boxed' ? c.notListed : null;
+    const stretch = el('div', { class: 'stretch' });
+    if (name !== null) stretch.appendChild(el('p', { class: 'stretch-name' }, name));
+    const line = el('ol', { class: 'publication-line', role: 'list' });
+    if (name !== null) line.setAttribute('aria-label', name);
+    for (const part of parts) line.appendChild(linePart(part, shared, says));
+    stretch.appendChild(line);
+    stretches.appendChild(stretch);
+  }
+  surface.appendChild(stretches);
+  for (const [reason, points] of shared) {
+    const warn = el('span', { class: 'fileref-warn' }, '!');
+    warn.setAttribute('aria-hidden', 'true');
+    surface.appendChild(el('p', { class: 'note line-reason' }, warn, fillTemplate(c.reasonOnce, { dates: inWordsList(points.map(datedAs)), reason })));
+  }
+}
+
+/**
+ * One part of the line.
+ * @param {import('./publication-line.js').LinePart} part
+ * @param {ReadonlyMap<string, unknown>} shared  the reasons given once under the line
+ * @param {(marker: string) => string} says
+ * @returns {HTMLElement}
+ */
+function linePart({ drawn, marker, points }, shared, says) {
+  const c = V1_COPY.callsign.files;
+  const [only] = points;
+  const count = points.length;
+  const from = datedAs(only);
+  const to = datedAs(points[count - 1]);
+  const dates = el('span', { class: 'when' }, from === to ? from : fillTemplate(c.dateRange, { from, to }));
+  /** @param {import('./publication-line.js').LinePoint} point */
+  const named = (point) => fileRefNode(`${datedAs(point)} – ${point.title}`, point.ref);
+  // One publication alone is named. Several are a range of dates.
+  const which = count === 1 ? named(only) : dates;
+  const said = el('div', { class: 'said' });
+  if (drawn === 'solid') {
+    said.appendChild(dates);
+  } else if (drawn === 'boxed') {
+    const none = points.every(({ why }) => why?.kind === 'none');
+    if (count > 1) said.append(dates, none ? `. ${c.why.none}.` : '');
+    else said.append(none ? `${c.why.none}. ` : '', ...fillTemplateNodes(c.notListedIn, { title: named(only), rows: inFigures(only.rows) }));
+  } else if (only.why?.form !== undefined) {
+    said.append(...fillTemplateNodes(c.listedAs, { form: callsignLink(only.why.form), which }));
+  } else if (marker === '.') {
+    for (const point of points) {
+      const note = point.why?.note ?? null;
+      const one = el('div');
+      one.append(...fillTemplateNodes(c.notIn, { title: named(point) }));
+      if (note !== null && !shared.has(note)) one.append(' ', el('span', { class: 'file-why' }, note));
+      said.appendChild(one);
+    }
+  } else if (count === 1 && (marker === '?' || marker === '-')) {
+    said.append(...fillTemplateNodes(c.noStatusIn, { title: which }));
+  } else {
+    said.append(says(marker), ' ', which);
+  }
+  const inferred = points.filter((point) => point.inferred !== undefined).length;
+  if (inferred > 0) {
+    const how = inferred < count ? c.inferredSome : count === 1 ? c.inferredOnly : c.inferredAll;
+    said.append(' ', el('span', { class: 'inferred' }, fillTemplate(how, { count: inFigures(inferred) })));
+  }
+  const number = el('span', { class: 'count' });
+  const times = el('span', null, fillTemplate(c.times, { count: inFigures(count) }));
+  times.setAttribute('aria-hidden', 'true');
+  number.append(times, el('span', { class: 'visually-hidden' }, fillTemplate(count === 1 ? c.timesSaidOne : c.timesSaid, { count: inFigures(count) })));
+  return el('li', { class: drawn }, number, said);
+}
+
+/** @param {string[]} items @returns {string} */
+const inWordsList = (items) => items.map((item, i) => (i === 0 ? '' : i < items.length - 1 ? ', ' : items.length === 2 ? ' and ' : ', and ') + item).join('');
+
 /** @param {HTMLElement} host @param {CallsignModel} model */
 function mountFileListing(host, model) {
   const c = V1_COPY.callsign.files;
@@ -3072,38 +3137,7 @@ function mountFileListing(host, model) {
     ? fillTemplate(c.headingAll, { held: inFigures(listing.held) })
     : fillTemplate(c.heading, { listed: inFigures(listing.listed), held: inFigures(listing.held) })));
 
-  // The roles are the ones a table has anyway. They are spelled out because the
-  // phone layout turns each row into a grid, and a browser may then stop
-  // telling a screen reader that this is a table.
-  const table = el('table', { class: 'listing-table', role: 'table' });
-  const headRow = el('tr', { role: 'row' });
-  for (const heading of [c.colDated, c.colCount, c.colSays]) {
-    const th = el('th', { role: 'columnheader' }, heading);
-    th.setAttribute('scope', 'col');
-    headRow.appendChild(th);
-  }
-  table.appendChild(el('thead', { role: 'rowgroup' }, headRow));
-  const body = el('tbody', { role: 'rowgroup' });
-  for (const run of listing.runs) {
-    const from = run.from === null ? c.undated : dayInWords(run.from);
-    const to = run.to === null ? c.undated : dayInWords(run.to);
-    const tr = el('tr', { role: 'row' });
-    tr.appendChild(el('td', { class: 'when', role: 'cell' }, from === to ? from : fillTemplate(c.dateRange, { from, to })));
-    tr.appendChild(el('td', { class: 'n', role: 'cell' }, inFigures(run.count)));
-    const said = el('td', { class: 'says', role: 'cell' });
-    const note = run.why?.note ?? null;
-    if (run.why?.form !== undefined) said.append(...fillTemplateNodes(c.listedAs, { form: callsignLink(run.why.form) }));
-    else if (run.lone !== null) said.append(...fillTemplateNodes(c.notListedIn, { why: note === null ? '' : `${note} `, title: fileRefNode(run.lone.title, run.lone.ref), rows: inFigures(run.lone.rows) }));
-    else said.append(note === null ? says(run.marker) : c.notListedGaps);
-    if (run.inferred > 0) {
-      const which = run.inferred < run.count ? c.inferredSome : run.count === 1 ? c.inferredOnly : c.inferredAll;
-      said.append(' ', el('span', { class: 'inferred' }, fillTemplate(which, { count: inFigures(run.inferred) })));
-    }
-    tr.appendChild(said);
-    body.appendChild(tr);
-  }
-  table.appendChild(body);
-  surface.appendChild(table);
+  if (listing.line.length > 0) mountPublicationLine(surface, listing, says);
 
   // A reference carries the file's date; plain words for a file do not.
   /** @param {{ vintage: string | null, title: string, ref?: import('./file-ref.js').FileRef | null }} f @param {{ plain: string, ref: string }} line @param {string} says */

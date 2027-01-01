@@ -391,10 +391,10 @@ describe('Callsign page: a status against the newest Ofcom register list we hold
     const root = render(STALE, ARCHIVE, 'G3UO');
     const section = root.querySelector('[data-section="file-listing"]');
     expect(section?.querySelector('h2')?.textContent).toBe('In 1 of the 3 Ofcom publications we hold');
-    expect([...(section?.querySelectorAll('tbody td') ?? [])].map((c) => c.textContent)).toEqual([
-      '20 September 2016', '1', 'Allocated.',
+    expect([...(section?.querySelectorAll('.stretch') ?? [])].map((stretch) => stretch.textContent)).toEqual([
+      'Allocated1x1 publication: 20 September 2016',
       // Two files of one date read as that date, not as a range from it to itself.
-      '22 September 2026', '2', 'Not listed.',
+      'Not listed2x2 publications: 22 September 2026. No reason known.',
     ]);
     expect(section?.querySelector('.files-others summary')?.textContent).toBe('Show the other 2 publications, which do not list G3UO');
     expect(section?.querySelectorAll('.files-others li')).toHaveLength(2);
@@ -951,17 +951,18 @@ describe('A callsign the files write in another way', { tags: ['ui'] }, () => {
     expect(marked).toEqual([true, false]);
   });
 
-  it('CallsignPage_WhereSomeFilesGiveTheCallsignAsADate_CountsThemInTheTableOfFiles', () => {
+  it('CallsignPage_WhereSomeFilesGiveTheCallsignAsADate_CountsThemOnTheLine', () => {
     const lists = (count: number) => manifestOf(Array.from({ length: count }, (_, i) => dataset(i, `202${i}-10-01`, ['register-snapshot'])));
     const says = (h: string, inferred: number[]) => {
       const record: CallsignRecord = { ...CURRENT_RECORD(), h, l: { d: h.lastIndexOf('O'), s: ['O'] }, ...(inferred.length === 0 ? {} : { i: inferred.map((at): [number, string] => [at, '20-Apr']) }) };
-      return [...render(record, lists(h.length), '20APR').querySelectorAll('.listing-table .says')].map((cell) => cell.textContent);
+      return [...render(record, lists(h.length), '20APR').querySelectorAll('.publication-line .said')].map((part) => part.textContent);
     };
-    expect(says('OOO', [])).toEqual(['Allocated.']);
-    expect(says('OOO', [1])).toEqual(['Allocated. callsign inferred from a date in 1 of them']);
-    expect(says('OOO', [0, 1, 2])).toEqual(['Allocated. callsign inferred from a date in all of them']);
-    // Each row counts its own files only.
-    expect(says('O.O', [2])).toEqual(['Allocated.', expect.stringContaining('Not listed'), 'Allocated. callsign inferred from a date']);
+    const all = '1 October 2020 to 1 October 2022';
+    expect(says('OOO', [])).toEqual([all]);
+    expect(says('OOO', [1])).toEqual([`${all} callsign inferred from a date in 1 of them`]);
+    expect(says('OOO', [0, 1, 2])).toEqual([`${all} callsign inferred from a date in all of them`]);
+    // Each part counts its own files only.
+    expect(says('O.O', [2])).toEqual(['1 October 2020', expect.stringContaining('No reason known.'), '1 October 2022 callsign inferred from a date']);
   });
 
   it('CallsignPage_ForADateGivenByAReleaseOfSeveralSheets_IsMarkedInferredOnlyWhereEverySheetListingItIs', () => {
