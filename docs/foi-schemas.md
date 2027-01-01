@@ -36,7 +36,7 @@ canonical format; the vocabulary here remains the contract in the interim.
 | `issuance-events` | `callsign`, `event`, `event_date` | one row per dated per-callsign event; the event vocabulary is authored per converter from the source document's own wording (reissued, reallocated, reciprocal-licence-issued) |
 | `suffix-list` | `suffix` | one row per three-letter suffix (the forbidden lists) - suffixes, not callsigns, by design |
 | `counts-aggregate` | `period` | one row per reporting period carrying counts, not per-callsign data; the period label is carried verbatim from the source |
-| `callsign-attributes` | `callsign` | one row per callsign (or per callsign-assignment) carrying attributes for downstream joins, without a status assertion (e.g. the Pre-War annex) |
+| `callsign-attributes` | `callsign` | one row per callsign (or per callsign-assignment) without a status assertion: attributes for downstream joins (e.g. the Pre-War annex), or the callsigns alone |
 | `database-fields` | `view`, `field_name` | the disclosed licensing-database column headings, grouped by database view (wdtk-238892 Annex A sheet 2) |
 
 ## Registered extension columns
@@ -116,6 +116,7 @@ fail the conversion.
 | `wdtk-309076-combined-list` | `wdtk-309076--available-callsigns-list` |
 | `wdtk-356636-register-and-forbidden` | `wdtk-356636--all-callsigns-plus-forbidden` |
 | `wdtk-596532-register-and-forbidden` | `wdtk-596532--allocated-reserved-forbidden` |
+| `wdtk-718728-issued-callsigns` | `wdtk-718728--issued-callsigns` |
 
 ### `available-suffix-lists-2013-style`
 
@@ -1045,3 +1046,13 @@ Date plausibility bound: 2019-08-12.
 | `suffix` | `NAME` | verbatim |
 
 Row order: **sorted-by-first-column** — alphabetical source order carries no meaning; sorted by suffix (a no-op for the archived file, kept for rule consistency).
+
+### `wdtk-718728-issued-callsigns`
+
+**`raw-extract-sheet-1-sheet1.csv`** (csv, utf8)
+
+| output column | source | kind |
+|---|---|---|
+| `callsign` | `Callsigns` | verbatim |
+
+Row order: **source-order** — twelve callsigns had been turned into dates, and their place in the list is what says which they were.

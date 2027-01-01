@@ -263,6 +263,7 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
       ['ofcom-268766677--available-m0-callsigns', 'Available M0 callsigns only'],
       ['ofcom-2020-03-26--allocated-callsigns', 'Allocated callsigns only'],
       ['ofcom-2020-10-23--reserved-callsigns', 'Reserved callsigns only, apart from 264 rows marked Available'],
+      ['wdtk-718728--issued-callsigns', 'Issued callsigns only'],
     ]);
   });
 
@@ -359,13 +360,13 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
   });
 
   it('Lookup_EntriesWrittenAsAFullSpreadsheetDate_AllSaySo', () => {
-    // Counted from the callsign cells of the workbooks themselves: 31 dates in
-    // the nine FOI files loaded, every one a real date cell.
+    // Counted from the callsign cells of the workbooks themselves: 43 dates in
+    // the ten FOI files loaded, every one a real date cell.
     const dates = [...shardRecords.values()].flatMap((records) => Object.entries(records))
       .filter(([, record]) => record.v?.some((form) => /^\d{4}-\d{2}-\d{2}$/.test(form)) === true);
     // Under their own digits, and again among the forms of the callsign each was.
     const own = dates.filter(([key]) => /^\d{8}$/.test(key));
-    expect(own).toHaveLength(31);
+    expect(own).toHaveLength(43);
     for (const [key, record] of own) {
       expect(record.w, key).toEqual(['excel-date-shape']);
       expect(record.a?.ps, key).toBe('unparseable');
@@ -391,7 +392,7 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
       // Not every eight digits are a spreadsheet's: 22032024 is text in the files.
       .filter(([key, record]) => /^\d{8}$/.test(key) && record.w?.includes('excel-date-shape') === true);
     const joined = own.filter(([, record]) => record.j !== undefined);
-    expect(joined).toHaveLength(30);
+    expect(joined).toHaveLength(42);
     for (const [key, record] of joined) {
       const callsign = findRecord(record.j ?? '');
       [...record.h].forEach((mark, i) => {
