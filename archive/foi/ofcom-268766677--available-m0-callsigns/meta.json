@@ -15,7 +15,7 @@
   "dataVintageNote": "the list is undated; this is the date of the letter that counts its rows. The PDF that Ofcom published was made on 29 October 2014",
   "intendedCoverage": {
     "complete": false,
-    "scopeNotes": "M0 callsigns marked Available only"
+    "scopeNotes": "Available M0 callsigns only"
   },
   "datasetClasses": ["available-pool"],
   "converter": { "script": "src/shared/foi-normalise.ts", "variant": "ofcom-268766677-available-m0" },

@@ -260,6 +260,7 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
 
   it('Manifest_AReleaseOnRequestOfPartOfTheRegister_SaysItIsAPart', () => {
     expect(manifest.datasets.filter(d => d.lane === 'foi' && d.intendedComplete === false).map(d => [d.entry, d.scopeNotes])).toEqual([
+      ['ofcom-268766677--available-m0-callsigns', 'Available M0 callsigns only'],
       ['ofcom-2020-03-26--allocated-callsigns', 'Allocated callsigns only'],
       ['ofcom-2020-10-23--reserved-callsigns', 'Reserved callsigns only, apart from 264 rows marked Available'],
     ]);
