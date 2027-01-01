@@ -25,11 +25,11 @@ import { fill, inFigures, link, pageHead, seriesAnchor, seriesName, sideSection,
  * @property {{ date: string, page: string, leavesOut: string | null }} list
  * @property {{ level: 'Foundation' | 'Intermediate' | 'Full' | null, series: Series[] }[]} levels  null for series our table does not have
  * @property {{ otherStatus: number, visitors: number, unread: number }} uncounted  the list's other entries
- * @property {{ count: number, without: string | null, withheld: number } | null} endings  what notTaken is counted from: how many, and the letter none of them has; null where it cannot be counted
+ * @property {{ without: string | null } | null} endings  the letter that none of the endings notTaken is counted from has; null where it cannot be counted
  * @property {Record<Form, number>} forms  every entry of the list, by how its callsign is written
- * @property {{ countries: { country: string, entries: number }[], unplaced: number, allocated: number }} visitors  the visitors' callsigns by country, most first; those that no one country can be given for; and how many of them all are allocated
+ * @property {{ countries: { country: string, entries: number }[], unplaced: number }} visitors  the visitors' callsigns by country, most first; and those that no one country can be given for
  * @property {string[]} clubLetters       the regional letters that only a club uses
- * @property {{ levels: readonly string[], lists: { date: string, page: string, allocated: number[] }[], inNoSeries: number, file: { href: string, bytes: number } } | null} overTime  what was allocated at each level in every list counted, newest first, and the most allocated entries that any of them has in no series
+ * @property {{ levels: readonly string[], lists: { date: string, page: string, allocated: number[] }[], file: { href: string, bytes: number } } | null} overTime  what was allocated at each level in every list counted, newest first
  */
 /** @typedef {keyof typeof V1_COPY.seriesPage.forms} Form */
 
@@ -86,12 +86,12 @@ function overTimeSection({ levels, lists, file }) {
 }
 
 /** @param {NonNullable<SeriesModel['endings']>} endings @returns {HTMLElement} */
-function notTakenSection({ count, without, withheld }) {
+function notTakenSection({ without }) {
   const copy = V1_COPY.seriesPage.notTakenNote;
-  const of = without === null ? fill(copy.of, { count: inFigures(count) }) : fill(copy.ofWithout, { count: inFigures(count), letter: without });
+  const of = without === null ? copy.of : fill(copy.ofWithout, { letter: without });
   return sideSection(V1_COPY.seriesPage.notTaken,
-    ...withLink(fill(copy.lead, { of, withheld: inFigures(withheld) }), copy.withheldLink, 'withheld-suffixes.html'),
-    ` ${without === null ? '' : `${fill(copy.gap, { letter: without })} `}`,
+    ...withLink(fill(copy.lead, { of }), copy.withheldLink, 'withheld-suffixes.html'),
+    ' ',
     ...withLink(copy.kept, copy.keptLink, copy.keptHref),
     ' ',
     ...withLink(copy.limits, copy.limitsLink, 'glossary.html#def-status-available'));
@@ -171,14 +171,12 @@ export function renderStatic(model) {
   body.appendChild(lists);
 
   const side = el('aside', { class: 'files-side' });
-  side.appendChild(sideSection(copy.whatLabel, copy.whatLead, link(OFCOM_GUIDANCE, copy.whatLink), copy.whatRest));
+  side.appendChild(sideSection(copy.whatLabel, ...withLink(copy.what, copy.whatLink, OFCOM_GUIDANCE)));
   side.appendChild(sideSection(copy.readingLabel,
     `${copy.reading}${model.list.leavesOut === null ? '' : ` ${fill(copy.leavesOut, { what: model.list.leavesOut })}`}${uncountedLine(model.uncounted)}`));
   if (model.endings !== null) side.appendChild(notTakenSection(model.endings));
-  side.appendChild(sideSection(copy.formsLabel, copy.formsNote));
-  if (model.forms.visitor > 0) side.appendChild(sideSection(copy.visitors.label, fill(copy.visitors.note, { allocated: inFigures(model.visitors.allocated), count: inFigures(model.forms.visitor) })));
-  if (model.overTime !== null) side.appendChild(sideSection(copy.overTime.label, fill(copy.overTime.note, { count: inFigures(model.overTime.inNoSeries) })));
-  side.appendChild(sideSection(copy.openedLabel, ...withLink(copy.openedNote, copy.openedLink, 'glossary.html#def-carried-origin')));
+  if (model.forms.visitor > 0) side.appendChild(sideSection(copy.visitors.label, copy.visitors.note));
+  if (model.overTime !== null) side.appendChild(sideSection(copy.overTime.label, copy.overTime.note));
   body.appendChild(side);
   page.appendChild(body);
   return page;

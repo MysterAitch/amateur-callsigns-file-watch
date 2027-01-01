@@ -165,6 +165,7 @@ const sectionLabel = (text) => el('h2', { class: 'lbl' }, text);
  * @typedef {object} FormNote
  * @property {string} [lead]  what is known of this very callsign, set above the text where there is anything
  * @property {string} text
+ * @property {string} [holder]  who the international table gives the prefix to, as a paragraph of its own
  * @property {{ label: string, href: string }[]} links  each to a page of this site, for reading more
  */
 
@@ -458,7 +459,7 @@ function visitorNotesFor(record, prefixHolder) {
   const links = [{ label: c.slashesLink, href: 'anatomy.html#slashes' }];
   if (form.unusual) return [{ text: fillTemplate(c.visitorUnusual, { rest: home }), links }];
   if (prefixHolder === null) return [{ text: fillTemplate(c.visitor, { home }), links }];
-  return [{ text: fillTemplate(c.visitor, { home }) + fillTemplate(c.prefixHolder, prefixHolder), links: [...links, { label: c.whoLink, href: 'anatomy.html#who' }] }];
+  return [{ text: fillTemplate(c.visitor, { home }), holder: fillTemplate(c.prefixHolder, prefixHolder), links: [...links, { label: c.whoLink, href: 'anatomy.html#who' }] }];
 }
 
 /**
@@ -634,14 +635,14 @@ function formNotesFor(cleaned, typed, manifest, callsignParts, prefixHolder) {
     const links = [{ label: c.slashesLink, href: 'anatomy.html#slashes' }];
     notes.push(prefixHolder === null
       ? { text: acrossSlash, links }
-      : { text: acrossSlash + fillTemplate(c.prefixHolder, prefixHolder), links: [...links, { label: c.whoLink, href: 'anatomy.html#who' }] });
+      : { text: acrossSlash, holder: fillTemplate(c.prefixHolder, prefixHolder), links: [...links, { label: c.whoLink, href: 'anatomy.html#who' }] });
   }
   if (typed.abroad !== null) {
     const text = fillTemplate(c.abroad, { base: shown(typed.abroad) });
     const links = [{ label: c.partsLink, href: 'anatomy.html#parts' }];
     notes.push(prefixHolder === null
       ? { text, links }
-      : { text: text + fillTemplate(c.prefixHolder, prefixHolder), links: [...links, { label: c.whoLink, href: 'anatomy.html#who' }] });
+      : { text, holder: fillTemplate(c.prefixHolder, prefixHolder), links: [...links, { label: c.whoLink, href: 'anatomy.html#who' }] });
   }
   for (const callsign of typed.callsigns) {
     // The same thing is said once of two callsigns it is true of.
@@ -3131,6 +3132,7 @@ function mountThisForm(host, model) {
     const item = el('li', { class: 'noted-item form-item' });
     if (note.lead !== undefined) item.appendChild(el('span', { class: 'noted-label' }, note.lead));
     item.appendChild(el('span', { class: 'noted-text form-text' }, note.text));
+    if (note.holder !== undefined) item.appendChild(el('span', { class: 'noted-text form-text form-holder' }, note.holder));
     const more = el('span', { class: 'form-links' });
     note.links.forEach((l, i) => {
       if (i > 0) more.append(' · ');

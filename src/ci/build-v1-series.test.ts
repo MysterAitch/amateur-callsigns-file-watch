@@ -131,9 +131,7 @@ describe('build-v1-series - the page of callsign series', { tags: ['unit'] }, ()
       { callsign: 'M7AA', status: 'Allocated' },
     ] }));
     expect(rowOf(doc, 'series-M7')[3]).toBe('16,108');
-    const side = norm(doc.querySelector('.files-side')?.textContent);
-    expect(side).toContain('17,576');
-    expect(side).toContain('1,466');
+    expect(norm(doc.querySelector('.files-side')?.textContent)).toContain('Our own sum, not Ofcom’s: the three-letter endings that are not in the list, or are there as available, and that Ofcom does not withhold.');
     expect([...doc.querySelectorAll('.files-side a')].map((a) => a.getAttribute('href'))).toEqual(expect.arrayContaining(['withheld-suffixes.html', 'glossary.html#def-status-available']));
   });
 
@@ -174,7 +172,7 @@ describe('build-v1-series - the page of callsign series', { tags: ['unit'] }, ()
     const doc = build(made({ leavesOut: 'callsigns with a Z in them', leavesOutLetter: 'Z', rows: [{ callsign: 'M7AAB', status: 'Allocated' }, { callsign: 'M7AAZ', status: 'Allocated' }] }));
     // 15,625 endings have no Z, and 737 of those are withheld.
     expect(rowOf(doc, 'series-M7')[3]).toBe('14,887');
-    expect(norm(doc.querySelector('.files-side')?.textContent)).toContain('15,625 three-letter endings with no Z');
+    expect(norm(doc.querySelector('.files-side')?.textContent)).toContain('the three-letter endings with no Z that are not in the list');
   });
 
   it('SeriesPage_WhenTheListLeavesOutCallsignsWithNothingInCommon_GivesNoCountOfWhatIsNotTaken', () => {
@@ -203,7 +201,7 @@ describe('build-v1-series - the page of callsign series', { tags: ['unit'] }, ()
       ['Three letters at the end As in M7TEE', '4'],
       ['Two letters at the end One fewer than most', '2'],
       ['With a regional letter As in MM7TEE, which is M7TEE in Scotland', '3'],
-      ['With a club’s regional letter C, H, N, P, S, T, or X, for a club with a Full licence', '2'],
+      ['With a club’s regional letter C, H, N, P, S, T, or X, for a club with a Full licence. The lists nearly always leave it out', '2'],
       ['Special event Starts with GB', '2'],
       ['Visitor Starts with M/, or with M, a regional letter, and /', '3'],
       ['Anything else that we can read', '2'],
@@ -237,7 +235,7 @@ describe('build-v1-series - the page of callsign series', { tags: ['unit'] }, ()
       ['No one country Not readable as a callsign, or its start is not one country’s alone', '3'],
     ]);
     expect(formsOf(doc).find(([name]) => name.startsWith('Visitor'))?.[1]).toBe('9');
-    expect(norm(doc.querySelector('.files-side')?.textContent)).toContain('It shows 2 of the 9 as allocated.');
+    expect(norm(doc.querySelector('.files-side')?.textContent)).toContain('The list does not say where anybody lives.');
   });
 
   it('SeriesPage_WhenVisitorsAreFromManyCountries_FoldsAwayAllButTen', () => {
@@ -339,17 +337,18 @@ describe('build-v1-series - the page of callsign series', { tags: ['unit'] }, ()
     expect([...doc.querySelectorAll('.over-time tbody a')].map((a) => a.getAttribute('href'))).toEqual([NEWEST, 'file-foi-day.html']);
   });
 
-  it('SeriesPage_WhereListsHaveAllocatedEntriesInNoSeries_SaysTheMostThatAnyOneHas', () => {
-    const dir = scaffold(committedPage(), [NEWEST, 'file-foi-a.html', 'file-foi-b.html']);
-    buildV1Series(dir, given(made(), [counted('2023-01-25', 'a', { M7: 1 }, 1285), counted('2024-09', 'b', { M7: 2 }, 7)]));
-    expect(norm(served(dir).querySelector('.files-side')?.textContent)).toContain('are not counted: at most 1,285 in any of these lists.');
+  it('SeriesPage_BesideTheTables_HasOnlyWhatAReaderNeedsToReadTheFigures', () => {
+    const notes = [...build().querySelectorAll('.files-side section')].map((s) => norm(s.querySelector('h2')?.textContent));
+    expect(notes).toEqual(['What a series is', 'Reading the counts', 'Not taken', 'Reading the countries', 'Comparing the lists']);
   });
 
   it('SeriesPage_WhenTheNewestListRepeatsACallsign_CountsItTwiceAboveAndOnceBesideTheOlderLists', () => {
     const doc = build(made({ rows: [{ callsign: 'M7TEE', status: 'Allocated' }, { callsign: 'MM7TEE', status: 'Allocated' }, { callsign: 'M7TQQ', status: 'Allocated' }] }));
     expect(rowOf(doc, 'series-M7')[1]).toBe('3');
     expect(overTimeOf(doc)).toEqual([['2 November 2026', '2', '0', '0']]);
-    expect(norm(doc.querySelector('.files-side')?.textContent)).toContain('Each allocated callsign is counted once');
+    const side = norm(doc.querySelector('.files-side')?.textContent);
+    expect(side).toContain('A callsign with two entries counts twice.');
+    expect(side).toContain('Each allocated callsign is counted once');
   });
 
   it('SeriesPage_WithManyLists_FoldsTheOlderOnesAway', () => {
@@ -420,7 +419,6 @@ describe('build-v1-series - a list in the archive', { tags: ['data-validity'] },
     expect(countries.at(-1)?.[1]).toBe('7');
     expect(countries).toHaveLength(26);
     expect(countries.reduce((n, [, count]) => n + Number(count), 0)).toBe(101);
-    expect(norm(doc.querySelector('.files-side')?.textContent)).toContain('It shows 4 of the 101 as allocated.');
   });
 
   const list = (lane: string, entry: string, rows: number, over: Record<string, unknown> = {}) => ({ lane, entry, vintage: entry, title: entry, classes: ['register-snapshot'], rows, ...over });

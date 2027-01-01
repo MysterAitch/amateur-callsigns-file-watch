@@ -550,6 +550,7 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .noted-text{display:block;margin-top:4px;color:var(--muted)}
 .form-text{margin-top:0;color:inherit}
 .noted-label + .form-text{margin-top:4px}
+.form-holder{margin-top:.6rem}
 .form-links{display:block;margin-top:4px}
 .noted-text:empty{display:none}
 /* On a phone the rule moves to the left edge, and the day sits above what

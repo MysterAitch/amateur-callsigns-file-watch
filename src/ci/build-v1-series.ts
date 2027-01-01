@@ -133,7 +133,7 @@ function overTimeOf(overTime: readonly AllocatedList[], siteRoot: string): { mod
     ['list_date', 'release', 'series', 'level', 'allocated'],
     ...kept.flatMap(({ date, entry, counts }) => keys.map((key) => [date, entry, key, known.get(key)?.stationLevel ?? '', counts.get(key) ?? 0])),
   ], { record_delimiter: '\n' });
-  return { model: model.length === 0 ? null : { levels: LEVELS, lists: model, inNoSeries: Math.max(...kept.map((list) => list.inNoSeries)), file: { href: OVER_TIME_FILE, bytes: Buffer.byteLength(csv) } }, csv };
+  return { model: model.length === 0 ? null : { levels: LEVELS, lists: model, file: { href: OVER_TIME_FILE, bytes: Buffer.byteLength(csv) } }, csv };
 }
 
 /**
@@ -158,16 +158,15 @@ function modelOf(list: SeriesList, page: string): { model: Omit<Model, 'overTime
   const uncounted = { otherStatus: 0, visitors: 0, unread: 0 };
   const table = internationalSeriesTable();
   const countries = new Map<string, number>();
-  const visitors = { unplaced: 0, allocated: 0 };
+  let unplaced = 0;
   for (const { callsign, status } of list.rows) {
     if (!['Allocated', 'Reserved', 'Available', ''].includes(status)) throw new Error(`build-v1-series: ${list.entry} gives ${callsign} the status "${status}", which this page has no word for`);
     const parts = parseCallsign(callsign, '', ref);
     forms[formOf(parts, letters)] += 1;
     if (parts.parseStatus === 'visitor') {
       uncounted.visitors += 1;
-      if (status === 'Allocated') visitors.allocated += 1;
       const country = visitorsCountry(parts, table);
-      if (country === null) visitors.unplaced += 1;
+      if (country === null) unplaced += 1;
       else countries.set(country, (countries.get(country) ?? 0) + 1);
     } else if (parts.parseStatus !== 'parsed' || parts.prefixSeries === '') uncounted.unread += 1;
     else {
@@ -200,7 +199,7 @@ function modelOf(list: SeriesList, page: string): { model: Omit<Model, 'overTime
     .filter((group) => group.series.length > 0);
   const byCountry = [...countries].map(([country, entries]) => ({ country, entries }))
     .sort((a, b) => b.entries - a.entries || codepointCompare(a.country, b.country));
-  const model = { list: { date: list.date, page, leavesOut: list.leavesOut }, endings: endings === null ? null : { count: endings.length, without: list.leavesOutLetter, withheld: ref.forbiddenSuffixes.size }, levels, uncounted, forms, visitors: { ...visitors, countries: byCountry }, clubLetters: Object.keys(letters).filter((letter) => letters[letter].scope === 'full-club-only') };
+  const model = { list: { date: list.date, page, leavesOut: list.leavesOut }, endings: endings === null ? null : { without: list.leavesOutLetter }, levels, uncounted, forms, visitors: { unplaced, countries: byCountry }, clubLetters: Object.keys(letters).filter((letter) => letters[letter].scope === 'full-club-only') };
   return { model, held };
 }
 
