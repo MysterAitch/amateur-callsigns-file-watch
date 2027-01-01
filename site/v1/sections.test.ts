@@ -457,7 +457,7 @@ describe('v1 home - the lookup beside the files', { tags: ['ui'] }, () => {
 
   it('Files_LinkToAllOfThem_StatesTheTotalAndStaysOnTheSite', () => {
     const all = filesOf(withLanes()).querySelector('.files-all a');
-    expect(norm(all?.textContent)).toBe('See all 4 files');
+    expect(norm(all?.textContent)).toBe('See all 4 publications');
     expect(all?.getAttribute('href')).toBe('files.html');
     expect(fs.existsSync('site/v1/files.html')).toBe(true);
   });
@@ -469,14 +469,14 @@ describe('v1 home - the lookup beside the files', { tags: ['ui'] }, () => {
     renderHomeSections(root, defaultHomeModel());
     const files = root.querySelector('section[data-section="files"]');
     expect(files?.querySelector('table')).toBeNull();
-    expect(norm(files?.querySelector('.files-total')?.textContent)).toBe(`${defaultHomeModel().facts.count} Ofcom files, 2013 to 2026.`);
+    expect(norm(files?.querySelector('.files-total')?.textContent)).toBe(`${defaultHomeModel().facts.count} Ofcom publications, 2013 to 2026.`);
     expect(files?.querySelector('.files-all a')).toBeTruthy();
   });
 
   it('Files_FromAManifestBuiltBeforeRoutesWereCounted_StatesTheTotalAndDrawsNoTable', () => {
     const files = filesOf(holdingsFixture());
     expect(files.querySelector('table')).toBeNull();
-    expect(norm(files.querySelector('.files-total')?.textContent)).toBe('4 Ofcom files, 2013 to 2026.');
+    expect(norm(files.querySelector('.files-total')?.textContent)).toBe('4 Ofcom publications, 2013 to 2026.');
   });
 
   it('HoldingsManifest_WhoseRouteCountsDoNotAddUpToItsTotal_IsRefusedWhole', () => {
@@ -602,7 +602,7 @@ describe('v1 dated-fact chip', { tags: ['unit'] }, () => {
     // (issue #965). The honest tooltip states the record's currency only.
     const title = renderSiteBar('home').querySelector('.chip.asof')?.getAttribute('title') ?? '';
     expect(title.toLowerCase()).not.toContain('generated from that set');
-    expect(title).toContain('The newest file is dated');
+    expect(title).toContain('The newest is dated');
   });
 });
 
@@ -891,12 +891,12 @@ describe('v1 home holdings manifest validation (untrusted input)', { tags: ['uni
       return root.querySelector('section[data-section="files"]')?.textContent ?? '';
     };
     const defaultCount = defaultHomeModel().facts.count;
-    expect(filesFrom(defaultHomeModel())).toContain(`all ${defaultCount} files`);
+    expect(filesFrom(defaultHomeModel())).toContain(`all ${defaultCount} publications`);
 
     const files = filesFrom(enhanceHomeModel(defaultHomeModel(), { ...holdingsFixture(), latestRegister: { vintage: '2026-06-23', records: 4323 } }));
-    expect(files).toContain('all 4 files');
+    expect(files).toContain('all 4 publications');
     expect(files).toContain('with 4,323 callsigns');
-    expect(files).not.toContain(`all ${defaultCount} files`);
+    expect(files).not.toContain(`all ${defaultCount} publications`);
   });
 
   it('ParseHoldings_ManifestWithTheNewestRegister_CarriesItThrough', () => {
@@ -1444,7 +1444,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect(whats(root)).toEqual(['Licence issued', 'Licence cancelled']);
     // With no column heading to say what the files are doing there, each
     // fold says it itself.
-    expect(entries(root).map((e) => e.querySelector('.evt-assert summary')?.textContent)).toEqual(['1 file says so', '2 files say so']);
+    expect(entries(root).map((e) => e.querySelector('.evt-assert summary')?.textContent)).toEqual(['1 publication says so', '2 publications say so']);
     // Under five years apart: the line runs unbroken.
     expect(gaps(root)).toEqual([]);
     expect(root.querySelector('.timeline')).toBeNull();
@@ -1554,7 +1554,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     expect([...(root.querySelector('.dates-line')?.children ?? [])].map((li) => li.className)).toEqual(['dates-day', 'dates-day seen-only', 'dates-day seen-only']);
     expect(gaps(root)).toEqual([]);
     // Each names its file, one click away, and not the files between.
-    expect(entries(root).slice(1).map((e) => e.querySelector('.evt-assert summary')?.textContent)).toEqual(['1 file of this date', '1 file of this date']);
+    expect(entries(root).slice(1).map((e) => e.querySelector('.evt-assert summary')?.textContent)).toEqual(['1 publication of this date', '1 publication of this date']);
     expect(entries(root).slice(1).map((e) => [...e.querySelectorAll('.evt-assert li')].map((li) => li.textContent))).toEqual([['First list (vintage 2019-08-12)'], ['Newest list (vintage 2026-12-24)']]);
     expect(root.textContent).not.toContain('Middle list');
     expect(root.querySelector('.dates-seen-note')?.textContent).toBe('The date of an Ofcom file is when the file is dated, not when anything happened to the licence.');
@@ -1589,7 +1589,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     // Several files of one date are both the earliest and the newest.
     const sameDay = seenLine([issued2018], [{ vintage: '2026-06-23', title: 'A' }, { vintage: '2026-06-23', title: 'B' }]);
     expect(whats(sameDay)).toEqual(['Licence issued', 'Earliest and newest Ofcom files we hold that list this callsign']);
-    expect(entries(sameDay)[1]?.querySelector('.evt-assert summary')?.textContent).toBe('2 files of this date');
+    expect(entries(sameDay)[1]?.querySelector('.evt-assert summary')?.textContent).toBe('2 publications of this date');
     // A file with no usable date cannot be placed on the line, and is not counted.
     const undated = seenLine([issued2018], [{ vintage: 'undated' }, { vintage: '2026-06-23' }]);
     expect(whats(undated)).toEqual(['Licence issued', 'The only dated Ofcom file we hold that lists this callsign']);
@@ -1649,7 +1649,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     }));
     expect(whens(root)).toEqual(['1 March 1958', '1 June 1985', '1 May 2002', '1 April 2025', '1 May 2026']);
     expect(entries(root).map((e) => e.classList.contains('disputed'))).toEqual([true, true, false, true, false]);
-    expect(entries(root).map((e) => e.querySelector('.evt-assert summary')?.textContent)).toEqual(['2 files say so', '1 file says so', '1 file of this date', '1 file says so', '1 file of this date']);
+    expect(entries(root).map((e) => e.querySelector('.evt-assert summary')?.textContent)).toEqual(['2 publications say so', '1 publication says so', '1 publication of this date', '1 publication says so', '1 publication of this date']);
     // 1958 to 1985 and 1985 to 2002 are before the earliest file: breaks.
     // 2002 to 2025 is inside the years the files cover: none.
     expect(gaps(root)).toEqual(['27 years', '16 years']);
@@ -2144,7 +2144,7 @@ describe('v1 callsign sections', { tags: ['ui'] }, () => {
     });
     CALLSIGN_SECTION_REGISTRY['event-timeline'].mount(root, model);
     const fold = root.querySelector('.dates-line .evt-assert');
-    expect(fold?.querySelector('summary')?.textContent).toBe('1 file says so');
+    expect(fold?.querySelector('summary')?.textContent).toBe('1 publication says so');
     expect(fold?.textContent).toContain('Ofcom register snapshot');
   });
 
@@ -2711,7 +2711,7 @@ describe('v1 dated-fact chip (pure)', { tags: ['unit'] }, () => {
     const parts = datedFactChipParts({ date: '23 June 2026', count: 23 });
     expect(parts.before).toBe('');
     expect(parts.count).toBe('23');
-    expect(parts.after).toBe(' Ofcom files, up to 23 June 2026');
+    expect(parts.after).toBe(' Ofcom publications, up to 23 June 2026');
   });
 
   it('RenderSiteBar_DatedFactChip_BoldsTheCountAndIsNotALink', () => {
@@ -2719,7 +2719,7 @@ describe('v1 dated-fact chip (pure)', { tags: ['unit'] }, () => {
     const chip = bar.querySelector('.chip.asof');
     expect(chip?.tagName).toBe('SPAN'); // a stated fact, not a link off the surface
     expect(chip?.querySelector('b')?.textContent).toBe('23');
-    expect(chip?.textContent).toBe('23 Ofcom files, up to 23 June 2026');
+    expect(chip?.textContent).toBe('23 Ofcom publications, up to 23 June 2026');
   });
 });
 

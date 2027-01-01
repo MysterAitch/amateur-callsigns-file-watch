@@ -62,7 +62,7 @@ export function ledeWithCue(ledeText) {
 export function assertedByFold(datasets, foldLabelTemplate) {
   const details = el('details', { class: 'evt-assert' });
   const n = datasets.length;
-  const label = fill(foldLabelTemplate, { count: n, files: n === 1 ? 'Ofcom file' : 'Ofcom files' });
+  const label = fill(foldLabelTemplate, { count: n, files: n === 1 ? 'Ofcom publication' : 'Ofcom publications' });
   details.appendChild(el('summary', null, label));
   const ul = el('ul');
   for (const d of datasets) {

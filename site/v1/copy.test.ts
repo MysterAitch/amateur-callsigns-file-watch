@@ -83,7 +83,7 @@ describe('v1 copy — claims bar', { tags: ['unit'] }, () => {
   });
 
   it('DatedFactChip_Template_NamesOfcomsFilesAndTheirNewestDateAndNeverSaysCurrent', () => {
-    expect(V1_COPY.chip.template).toContain('Ofcom files, up to {date}');
+    expect(V1_COPY.chip.template).toContain('Ofcom publications, up to {date}');
     expect(V1_COPY.chip.template.toLowerCase()).not.toContain('current');
   });
 

@@ -79,7 +79,7 @@ describe('the header and footer of one page', { tags: ['unit'] }, () => {
 
   it('Page_WithAPlace_StatesTheFiguresGivenAndNotTheCommittedOnes', () => {
     const chip = read(shellPage(PAGE('files'), FACTS, 'a page')).querySelector('header .chip');
-    expect(norm(chip?.textContent)).toBe('4323 Ofcom files, up to 16 March 2027');
+    expect(norm(chip?.textContent)).toBe('4323 Ofcom publications, up to 16 March 2027');
     expect(chip?.getAttribute('title')).toContain('16 March 2027');
   });
 
@@ -166,7 +166,7 @@ describe('every page at the root of the site', { tags: ['unit'] }, () => {
     expect(facts).toEqual(FACTS);
     expect(pages).toEqual(['file-open-data-2027-03-16.html', 'index.html']);
     for (const page of pages) {
-      expect(norm(read(fs.readFileSync(path.join(dir, page), 'utf8')).querySelector('header .chip')?.textContent), page).toBe('4323 Ofcom files, up to 16 March 2027');
+      expect(norm(read(fs.readFileSync(path.join(dir, page), 'utf8')).querySelector('header .chip')?.textContent), page).toBe('4323 Ofcom publications, up to 16 March 2027');
     }
     expect(fs.readFileSync(path.join(dir, 'record-facts.js'), 'utf8')).toContain('date: "16 March 2027", count: 4323');
   });
