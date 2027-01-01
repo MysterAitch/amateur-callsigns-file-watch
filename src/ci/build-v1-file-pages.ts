@@ -44,7 +44,7 @@ import { JSDOM } from 'jsdom';
 import { parseJsonObject } from '../shared/json-shape.ts';
 import { serialise, setBuildDocument } from '../../site/v1/el.js';
 import { sheetName } from '../../site/v1/file-entry.js';
-import { filePageName, pageTitle, renderStatic } from '../../site/v1/file-sections.js';
+import { filePageName, pageDescription, pageTitle, renderStatic } from '../../site/v1/file-sections.js';
 import { V1_COPY } from '../../site/v1/copy.js';
 import { filesModel, readDatasets, type FilesDataset } from './build-v1-files.ts';
 import { escapeHtml } from './render/html.ts';
@@ -325,10 +325,18 @@ export function buildV1FilePages(siteRoot: string, archiveDir: string = 'archive
   if (shell.split(templateTitle).length !== 2) {
     throw new Error(`build-v1-file-pages: ${template} must carry the title ${templateTitle} exactly once - each page's own title replaces it`);
   }
+  const descriptionStart = '<meta name="description" content="';
+  const [, afterStart = '', ...others] = shell.split(descriptionStart);
+  const descriptionEnd = afterStart.indexOf('">');
+  if (descriptionEnd === -1 || others.length > 0) {
+    throw new Error(`build-v1-file-pages: ${template} must carry exactly one ${descriptionStart}...> - each page's own description replaces it`);
+  }
+  const templateDescription = `${descriptionStart}${afterStart.slice(0, descriptionEnd)}">`;
 
   // Every page is rendered before any is written, so a release that cannot be
   // stood behind leaves no pages rather than all but one.
-  const pages = filePageModels(readDatasets(siteRoot), archiveReader(archiveDir)).map(({ page, model }) => {
+  const models = filePageModels(readDatasets(siteRoot), archiveReader(archiveDir));
+  const pages = models.map(({ page, model }) => {
     const rendered = renderStatic(model);
     const html = serialise(rendered);
     assertReparsesIdentically(rendered, html, `build-v1-file-pages: ${page}`);
@@ -339,8 +347,10 @@ export function buildV1FilePages(siteRoot: string, archiveDir: string = 'archive
     // A function, not a string: a replacement string is read for patterns, so a
     // title holding a dollar sign and an ampersand would pull the template's
     // own title, or the rest of the page, into the new one.
-    const title = `<title>${escapeHtml(pageTitle(model))}</title>`;
-    return { page, html: stamped.html.replace(templateTitle, () => title) };
+    const shared = models.filter(other => other.model.kind === 'onRequest' && other.model.heading.toLowerCase() === model.heading.toLowerCase()).length > 1;
+    const title = `<title>${escapeHtml(pageTitle(model, shared))}</title>`;
+    const description = `<meta name="description" content="${escapeHtml(pageDescription(model))}">`;
+    return { page, html: stamped.html.replace(templateTitle, () => title).replace(templateDescription, () => description) };
   });
 
   for (const { page, html } of pages) fs.writeFileSync(path.join(siteRoot, page), html);

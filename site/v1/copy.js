@@ -291,6 +291,12 @@ export const V1_COPY = {
   filePage: {
     title: '{heading} · Files · UK amateur radio callsigns',
     templateTitle: 'A file · Files · UK amateur radio callsigns',
+    // What a page is called in a tab and in a list of search results, where
+    // nothing around it says which release it is.
+    publishedTitle: 'Ofcom’s published list, {date}',
+    datedTitle: '{heading}, {date}',
+    publishedDescription: 'Ofcom’s published list of UK amateur radio callsigns, dated {date}: {count} callsigns, and where to get the file.',
+    onRequestDescription: '{heading}. {summary}',
     pending: 'This page is filled in when the site is built.',
     callsigns: '{count} callsigns.',
     latest: 'The latest.',

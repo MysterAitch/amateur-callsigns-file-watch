@@ -92,12 +92,33 @@ function summaryLine(model) {
 }
 
 /**
- * The title of a release's page, for the browser tab.
+ * The title of a release's page, for the browser tab and for a list of search
+ * results. Ofcom gave several releases one title, so a title more than one has
+ * is told apart by its date.
+ * @param {FilePageModel} model
+ * @param {boolean} shared   whether another release made on request has this title
+ * @returns {string}
+ */
+export function pageTitle(model, shared) {
+  const copy = V1_COPY.filePage;
+  const date = model.date === null ? null : dayInWords(model.date);
+  const named = date === null ? model.heading
+    : model.kind === 'published' ? fill(copy.publishedTitle, { date })
+      : shared ? fill(copy.datedTitle, { heading: model.heading, date })
+        : model.heading;
+  return fill(copy.title, { heading: named });
+}
+
+/**
+ * What a list of search results says under the title.
  * @param {FilePageModel} model
  * @returns {string}
  */
-export function pageTitle(model) {
-  return fill(V1_COPY.filePage.title, { heading: model.heading });
+export function pageDescription(model) {
+  const copy = V1_COPY.filePage;
+  if (model.kind === 'onRequest' || model.date === null) return fill(copy.onRequestDescription, { heading: model.heading, summary: summaryLine(model) });
+  const note = model.note === null ? '' : ` ${model.note}`;
+  return `${fill(copy.publishedDescription, { date: dayInWords(model.date), count: inFigures(model.records ?? 0) })}${note}`;
 }
 
 /**
