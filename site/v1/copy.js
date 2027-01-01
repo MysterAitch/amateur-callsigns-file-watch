@@ -631,9 +631,10 @@ export const V1_COPY = {
       alsoContestTable: 'the RSGB Contest Committee’s table of special contest callsigns',
       alsoContestGiven: ' This callsign is given there as the licensee or club of {codes}.',
       alsoContestNot: ' None gives this callsign as the licensee or club.',
-      colDated: 'Dated',
-      colCount: 'Publications',
-      colSays: 'What they say',
+      lineKey: 'Each number is how many publications that part of the line covers.',
+      times: '{count}x',
+      timesSaid: '{count} publications: ',
+      timesSaidOne: '{count} publication: ',
       dateRange: '{from} to {to}',
       undated: 'Undated',
       markers: {
@@ -645,11 +646,15 @@ export const V1_COPY = {
       unnamedStatus: 'Listed, with a status this page has no name for: {marker}.',
       // The file comes last: on a phone its reference can fill the line, and
       // anything after it, even a full stop, would start the next one.
-      notListedIn: 'Not listed. {why}The publication has {rows} rows: {title}',
-      notListedGaps: 'Not listed. Each of these is known to be incomplete.',
+      notListed: 'Not listed',
+      notListedIn: 'The publication has {rows} rows: {title}',
+      notIn: 'Not in {title}',
+      noStatusIn: 'Listed in {title}, which gives no status',
+      // A reason that several publications share, under the line.
+      reasonOnce: '{dates}. {reason}',
       // One publication with two lists in it that each give a status.
       twoStatuses: '{first} in one part of it, and {second} in another.',
-      listedAs: 'Listed as {form}.',
+      listedAs: 'Listed as {form} in {which}',
       // Why a file does not list the callsign, as a heading over those files.
       why: {
         otherForm: 'Listed there as {form}',

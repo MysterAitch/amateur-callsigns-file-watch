@@ -507,7 +507,7 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .inferred{display:inline-block;padding:0 .5em;border:1px dashed var(--ink-2);border-radius:3px;font-size:13px;line-height:1.5;color:var(--ink-2)}
 /* On a phone the title is cut shorter, so the "?" stays on the tag's line; in
    the files table, whose column is narrower still, the tag is kind and date. */
-@media(max-width:560px){.fileref-title{max-width:11ch}.listing-table .fileref-title{display:none}}
+@media(max-width:560px){.fileref-title{max-width:11ch}.publication-line .fileref-title{display:none}}
 /* Narrower still, the kind and the date do not fit on one line even alone, and
    the tag hides what overflows it. So its parts go one above the other. */
 @media(max-width:280px){
@@ -588,29 +588,28 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
   .dates-gap{padding-left:28px}
   .dates-gap::before{left:4px}
 }
-/* Which files list the callsign: three short columns. */
-.listing-table{width:100%;border:0;border-collapse:collapse;background:none;font-size:16px;margin:12px 0 0}
-.listing-table thead th{font-family:var(--sans);font-size:14px;font-weight:400;letter-spacing:0;text-transform:none;text-align:left;
-  color:var(--muted);background:none;padding:0 16px 8px 0;border-bottom:1px solid var(--ink)}
-.listing-table tbody td{font-family:var(--sans);font-size:16px;font-weight:400;text-align:left;vertical-align:top;
-  color:var(--ink);background:none;padding:8px 16px 8px 0;border:0;border-bottom:1px solid var(--line)}
-.listing-table tbody tr:hover td{background:none}
-.listing-table td.when,.listing-table td.n{font-variant-numeric:tabular-nums}
-.listing-table td.when{white-space:nowrap}
-.listing-table th:last-child,.listing-table td:last-child{padding-right:0}
-/* On a phone three columns leave the dates about 70px, and a range of dates
-   ran to six lines. So each row is two lines: the dates and the count, then
-   what the files say. The headings take the same two lines, so each still
-   sits above what it names. */
-@media(max-width:560px){
-  .listing-table,.listing-table thead,.listing-table tbody{display:block}
-  .listing-table tr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;padding:8px 0;border-bottom:1px solid var(--line)}
-  .listing-table thead tr{padding-top:0;border-bottom-color:var(--ink)}
-  .listing-table tbody tr:last-child{border-bottom:0}
-  .listing-table thead th,.listing-table tbody td{padding:0;border:0}
-  .listing-table td.when{white-space:normal}
-  .listing-table th:nth-child(2),.listing-table td.n{text-align:right}
-  .listing-table th:last-child,.listing-table td.says{grid-column:1/-1}}
+/* What each publication says of the callsign, as parts of one line. The number
+   is beside the line and not on it: on it, the line was cut at every number,
+   and solid could not be told from dotted. */
+.publication-line{list-style:none;margin:16px 0 0;padding:0;font-size:16px}
+.publication-line>li{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr);column-gap:28px;align-items:center;margin:0;padding:10px 0}
+.publication-line>li::before{content:"";position:absolute;left:44px;top:0;bottom:0;border-left:3px solid var(--ink)}
+/* Two solid parts meet only where the status changes. */
+.publication-line>.solid+.solid::before{top:7px}
+.publication-line>.dotted::before{border-left-style:dotted;border-left-color:var(--ink-2)}
+.publication-line>.boxed{border:1px solid var(--ink);margin:0 0 0 -1px;padding-right:14px}
+.publication-line>.boxed::before{display:none}
+.publication-line .count{text-align:right;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.publication-line .status{display:block;font-size:18px;font-weight:600}
+.publication-line .when{font-variant-numeric:tabular-nums}
+.publication-line>.dotted{color:var(--ink-2)}
+.publication-line>.dotted .count{font-size:14px;font-weight:400}
+.line-reason{display:flex;align-items:baseline;gap:8px;margin-top:12px}
+.line-reason>.fileref-warn{flex:none;align-self:flex-start;margin-top:.2em}
+@media(max-width:280px){
+  .publication-line>li{grid-template-columns:28px minmax(0,1fr);column-gap:18px}
+  .publication-line>li::before{left:34px}
+  .publication-line .count{font-size:15px}}
 .fid-note-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
 .cs-files .files-all{margin-top:16px}
 .cs-files .files-others{margin-top:8px}
