@@ -550,16 +550,17 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .suffix-table .status-pill{margin:0;border-collapse:separate}
 .suffix-table .status-pill+.status-pill{margin-top:4px}
 .suffix-table tbody tr:hover td{background:none}
-@media(max-width:560px){.suffix-table thead th:first-child{width:29%}.suffix-table thead th:nth-child(2){width:37%}.suffix-table td:not(:last-child){padding-right:12px}.suffix-table .files-note{font-size:14px}}
-/* Narrower still, a note goes on a line of its own beneath its row. */
-@media(max-width:280px){
+/* On a phone the notes go on lines of their own beneath the row: a third of the
+   width would put three words on each. */
+@media(max-width:560px){
+  .suffix-table .files-note{font-size:14px}
   .suffix-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .suffix-table :is(tbody th,tr>:nth-child(3)){grid-column:1/-1}
   .suffix-table thead th:not(:nth-child(2)),.suffix-table td:nth-child(3):empty{display:none}
   .suffix-table thead th:nth-child(2){grid-column:1/-1;width:auto}
   .suffix-table td:not(:last-child){padding-right:0}
-  .suffix-table td:nth-child(-n+2):not(:has(~td:empty)){border-bottom:0}
-  .suffix-table .status-pill{padding:1px 6px;font-size:12px}}
+  .suffix-table td:nth-child(-n+2):not(:has(~td:empty)){border-bottom:0}}
+@media(max-width:280px){.suffix-table .status-pill{padding:1px 6px;font-size:12px}}
 /* A day that holds only record-keeping dates: a square open mark, apart from
    both a licensing day and a file's date. */
 .dates-day.kept-only::after{background:var(--bg);border:2px solid var(--ink);box-sizing:border-box;border-radius:0}
