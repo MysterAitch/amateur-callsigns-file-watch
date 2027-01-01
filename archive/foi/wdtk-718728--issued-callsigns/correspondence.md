@@ -28,13 +28,16 @@
 - **Against the lists either side of it** (January and April 2021):
   - of the 96,770 that the April list also has, 96,582 are Allocated there, 183
     Reserved, and 5 Available. 92 are Reserved in both of those lists
-  - it is very nearly the callsigns with a licence start date. Of the 96,586
-    that April's list has as Allocated with a start by 29 March, 96,581 are
-    here. The other five start between 22 and 24 March
+  - of the 96,586 that April's list has as Allocated with a start date by 29
+    March, 96,581 are here. The other five start between 22 and 24 March
   - 67 callsigns that both lists have as Allocated are missing here. 66 of them
-    have no start date in April's list, and it has only one more such. 36 of
-    the 66 are visitors' callsigns, with a slash and a temporary licence. The
-    letter does not say that the list leaves these out
+    have no start date in April's list. Only one other callsign that both lists
+    have as Allocated has none there, and it is here. 36 of the 66 are
+    visitors' callsigns, with a slash and a temporary licence
+  - so the missing callsigns go with having no start date, but why is not
+    known. Ofcom's letter does not mention them. A start date cannot be all
+    that decided it: the 92 that are Reserved in both lists have none either,
+    and are here
   - six callsigns are in this list and not in April's
   - these figures count each date below as the callsign it was
 - **Odd rows in Ofcom's file**, kept as they are:

@@ -21,10 +21,10 @@
   "qualityObservations": [
     {
       "observedAt": "2027-01-01",
-      "statement": "This list leaves out Allocated callsigns with no licence start date: 66 of them, 36 being visitors' callsigns. The covering letter calls it a list of all the callsigns Ofcom had issued.",
-      "evidence": "67 callsigns are Allocated in the lists of both January 2021 and April 2021 and are not here, and 66 of them have no start date in April's. Of the 67 that are Allocated in both with no start date in April's, one is here. Of the 96,586 that April's has as Allocated with a start by 29 March 2021, 96,581 are here. Cells turned into dates are counted as the callsigns they were.",
+      "statement": "67 callsigns that were Allocated both before and after this list are not in it. 66 of them have no licence start date, and 36 are visitors' callsigns. Why they are missing is not known.",
+      "evidence": "Each is Allocated in the lists of January 2021 and April 2021 and is not here. 66 have no start date in April's. Only one other callsign Allocated in both has none there, and it is here. Of the 96,586 that April's has as Allocated with a start by 29 March 2021, 96,581 are here. But 92 callsigns that are Reserved in both, with no start date, are here too. The covering letter calls this a list of all the callsigns Ofcom had issued. Cells turned into dates are counted as the callsigns they were.",
       "coverageAffecting": true,
-      "leavesOut": { "what": "Allocated callsigns with no licence start date" }
+      "leavesOut": { "what": "67 callsigns that were Allocated before and after it" }
     }
   ],
   "datasetClasses": ["register-snapshot"],
@@ -92,8 +92,8 @@
       ]
     },
     "correspondence.md": {
-      "bytes": 3035,
-      "sha256": "e9d4b02255307fd8a8ae5776137115607fc503f26ff1b93e7e49890aff7db4d8",
+      "bytes": 3225,
+      "sha256": "d292df959a3afd00ac70945f49cef6e7d79c893e36bed920aaf83a721fd8a166",
       "role": "transcript"
     }
   }
