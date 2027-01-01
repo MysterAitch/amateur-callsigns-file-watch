@@ -15,7 +15,21 @@ describe('build-v1-suffix-index - the callsigns with each suffix', { tags: ['uni
   const shard = (name: string, callsigns: string[]) => {
     fs.writeFileSync(path.join(data(), `${name}.json`), JSON.stringify({ shard: name, callsigns: Object.fromEntries(callsigns.map((c) => [c, { h: 'O' }])) }));
   };
-  const manifest = (shards: string[]) => { fs.writeFileSync(path.join(data(), 'datasets.json'), JSON.stringify({ shards })); };
+  // Four files: a list of those available, a whole list, a partial one dated
+  // after every other, and the newest whole list.
+  const DATASETS = [
+    { vintage: '2015-02-25', classes: ['available-pool'], intendedComplete: null },
+    { vintage: '2026-09-22', classes: ['register-snapshot'], intendedComplete: true },
+    { vintage: '2026-12-30', classes: ['register-snapshot'], intendedComplete: false },
+    { vintage: '2026-12-24', classes: ['register-snapshot'], intendedComplete: true },
+  ];
+  const SERIES = { M7: {}, M3: {}, G3: {}, 20: {} };
+  const manifest = (shards: string[], datasets: unknown[] = DATASETS) => { fs.writeFileSync(path.join(data(), 'datasets.json'), JSON.stringify({ shards, datasets, prefixSeries: SERIES })); };
+  const records = (callsigns: Record<string, unknown>) => { manifest(['a']); fs.writeFileSync(path.join(data(), 'a.json'), JSON.stringify({ shard: 'a', callsigns })); };
+  const inSeries = (letter: string) => {
+    const file = path.join(data(), 'suffixes', `${letter}.json`);
+    return (parseJsonObject(fs.readFileSync(file, 'utf8'), file) as { inSeries: { list: number; said: Record<string, unknown> } }).inSeries;
+  };
   const suffixes = (letter: string) => {
     const file = path.join(data(), 'suffixes', `${letter}.json`);
     return (parseJsonObject(fs.readFileSync(file, 'utf8'), file) as { suffixes: Record<string, string[]> }).suffixes;
@@ -59,6 +73,59 @@ describe('build-v1-suffix-index - the callsigns with each suffix', { tags: ['uni
     buildV1SuffixIndex(root);
     expect(fs.readdirSync(path.join(data(), 'suffixes'))).toHaveLength(26);
     expect(suffixes('Q')).toEqual({});
+  });
+
+  it('SuffixIndex_ForAThreeLetterSuffix_GivesEachSeriesItsStatusInTheNewestWholeList', () => {
+    records({
+      M7TQQ: { h: '.O.O', l: { d: 3, s: ['O'] } },
+      '20TQQ': { h: '.O.R', l: { d: 3, s: ['R'] } },
+      // Two rows in the one list, which disagree.
+      G3TQQ: { h: '...!', l: { d: 3, s: ['O', 'R'] } },
+      // Also in the partial list that is dated after it, which says otherwise.
+      M3TQQ: { h: '.OOR', l: { d: 2, s: ['O'] } },
+    });
+    buildV1SuffixIndex(root);
+    expect(inSeries('T')).toEqual({ list: 3, said: { TQQ: { M7: 'O', 20: 'R', G3: 'OR', M3: 'R' } } });
+    // A letter with nothing to say still names the list it was asked of.
+    expect(inSeries('Q')).toEqual({ list: 3, said: {} });
+  });
+
+  it('SuffixIndex_WhenTheNewestListLacksACallsign_GivesTheLastFileThatHasIt', () => {
+    records({
+      M7TQQ: { h: '.R..', l: { d: 1, s: ['R'] } },
+      // In the partial list, which is later than the newest whole one.
+      '20TQQ': { h: '.OO.', l: { d: 2, s: ['O'] } },
+      // Never in a whole or partial list, only in one of those available.
+      G3TQQ: { h: '?...' },
+      // Listed with its status blank.
+      M3TQQ: { h: '...-', l: { d: 3, s: [] } },
+    });
+    buildV1SuffixIndex(root);
+    expect(inSeries('T').said).toEqual({ TQQ: { M7: ['R', 1], 20: ['O', 2], G3: ['?', 0], M3: '-' } });
+  });
+
+  it('SuffixIndex_ForACallsignHeldOnlyWithARegionalLetter_SaysWhichOne', () => {
+    records({
+      GM3TQQ: { h: '.R.O', l: { d: 3, s: ['O'] } },
+      // Held both ways: the one without the letter speaks for the series.
+      M7TQQ: { h: '.O.O', l: { d: 3, s: ['O'] } },
+      MW7TQQ: { h: '.R..', l: { d: 1, s: ['R'] } },
+    });
+    buildV1SuffixIndex(root);
+    expect(inSeries('T').said).toEqual({ TQQ: { G3: ['O', 3, 'GM3TQQ'], M7: 'O' } });
+  });
+
+  it('SuffixIndex_ForASuffixOfAnotherLengthOrASeriesNotInTheTable_GivesItNoStatusBySeries', () => {
+    records({ M7TQQQ: { h: '...O', l: { d: 3, s: ['O'] } }, G3TQ: { h: '...O', l: { d: 3, s: ['O'] } }, GB3TQQ: { h: '...O', l: { d: 3, s: ['O'] } }, M2TQQ: { h: '...R', l: { d: 3, s: ['R'] } } });
+    buildV1SuffixIndex(root);
+    expect(inSeries('T').said).toEqual({});
+    expect(suffixes('T')).toEqual({ TQ: ['G3TQ'], TQQ: ['GB3TQQ', 'M2TQQ'], TQQQ: ['M7TQQQ'] });
+  });
+
+  it('SuffixIndex_WhenNoWholeListIsHeld_StopsTheBuild', () => {
+    shard('a', ['M7TEE']);
+    manifest(['a'], DATASETS.filter((d) => d.intendedComplete !== true));
+    expect(() => buildV1SuffixIndex(root)).toThrow('no whole list');
   });
 
   it('SuffixIndex_WhenThereIsNothingToIndex_StopsTheBuild', () => {

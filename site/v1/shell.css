@@ -216,7 +216,7 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
   :is(.files-list:not([id],.form-list)>.files-table,.withheld-endings .files-table) tr>:first-child{grid-column:1/-1;border-bottom:0}
   .files-table th,.files-table td,.files-list .files-table td:first-child,.files-table td:last-child{white-space:normal}
   .files-table thead th,.files-table tbody td{padding-right:8px;font-size:14px}}
-.files-table :is(.whose-day,.files-note){display:block;font-size:14px;color:var(--muted)}
+:is(.files-table,.suffix-table) :is(.whose-day,.files-note){display:block;font-size:14px;color:var(--muted)}
 /* The page of callsign series has a table for each level, one under another, so
    their columns are held to the same widths and their figures to one edge. */
 .series-list .files-table{table-layout:fixed}
@@ -537,6 +537,18 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .dd-files{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;min-width:0}
 .dd-end{margin:8px 0 0}
 @media(max-width:560px){.dd-table thead th:first-child{width:92px}.dd-table th,.dd-table td{padding-right:12px}.dd-table td{padding-right:0}}
+/* A suffix in every series. */
+.suffix-table{margin:12px 0}
+.suffix-table tbody th{font-family:var(--sans);font-size:16px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--ink);background:none;padding-top:20px}
+.suffix-table thead th:first-child{width:240px}
+.suffix-table td:first-child{padding-right:16px}
+/* A pill is drawn as a table of its own, and would take the collapsed borders
+   of the one it is in: no padding, and square corners. */
+.suffix-table .status-pill{margin:0;border-collapse:separate}
+.suffix-table .status-pill+.status-pill{margin-top:4px}
+.suffix-table tbody tr:hover td{background:none}
+@media(max-width:560px){.suffix-table thead th:first-child{width:42%}.suffix-table td:first-child{padding-right:12px}}
+@media(max-width:280px){.suffix-table thead th:first-child{width:50%}.suffix-table .status-pill{padding:1px 6px;font-size:12px}}
 /* A day that holds only record-keeping dates: a square open mark, apart from
    both a licensing day and a file's date. */
 .dates-day.kept-only::after{background:var(--bg);border:2px solid var(--ink);box-sizing:border-box;border-radius:0}

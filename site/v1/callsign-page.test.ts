@@ -1140,6 +1140,43 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     expect(suffixLinks()).toEqual(callsignPages('M7TEE'));
   });
 
+  describe('with each series in the file of suffixes', () => {
+    const FILE = 'callsign/data/suffixes/T.json';
+    const before = DATA[FILE];
+    beforeEach(() => {
+      DATA[FILE] = {
+        suffixes: { TEE: ['M7TEE'], TQQ: ['20TQQ', 'GB3TQQ', 'M7TQQ'], TQQQ: ['M7TQQQ'] },
+        inSeries: { list: 1, said: { TEE: { M7: 'O' }, TQQ: { 20: ['O', 0], M7: 'O' } } },
+      };
+    });
+    afterEach(() => { DATA[FILE] = before; });
+    const tabled = () => [...document.querySelectorAll('.suffix-table .suffix-callsign')].map((c) => c.textContent);
+
+    it('CallsignPage_ForAThreeLetterSuffix_TablesItInEverySeriesAndListsOnlyWhatTheTableLacks', async () => {
+      await openPage('?c=TQQ');
+      expect(tabled()).toEqual(['M7TQQ', '20TQQ', 'G3TQQ']);
+      expect(document.querySelector('.callout')?.textContent).toContain('We hold a record of 3 callsigns with the suffix TQQ. Not in the table below:');
+      expect(suffixLinks()).toEqual(callsignPages('GB3TQQ'));
+      await openPage('?c=TEE');
+      expect(document.querySelector('.callout')?.textContent).toContain('We hold a record of 1 callsign with the suffix TEE.');
+      expect(document.querySelector('.callout')?.textContent).not.toContain('Not in the table');
+      expect(suffixLinks()).toEqual([]);
+    });
+
+    it('CallsignPage_ForAThreeLetterSuffixNoCallsignHeldHas_StillTablesEverySeries', async () => {
+      await openPage('?c=TQZ');
+      expect(answerText()).toContain('We hold no record of a callsign with the suffix TQZ either.');
+      expect(tabled()).toEqual(['M7TQZ', '20TQZ', 'G3TQZ']);
+    });
+
+    it('CallsignPage_ForASuffixOfAnotherLengthOrAWholeCallsign_HasNoTableOfSeries', async () => {
+      for (const typed of ['TQQQ', 'TQ', 'M7TEE']) {
+        await openPage(`?c=${typed}`);
+        expect(document.querySelector('.suffix-table'), typed).toBeNull();
+      }
+    });
+  });
+
   it('CallsignPage_ForASuffixThatNoCallsignHeldHas_SaysSo', async () => {
     await openPage('?c=TQQ');
     expect(answerText()).toContain('No record for TQQ');

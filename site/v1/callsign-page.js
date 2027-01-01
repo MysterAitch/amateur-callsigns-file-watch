@@ -24,6 +24,7 @@ import { mountInto, SHARED_MODULE_BASE } from './shell.js';
 import { fill, renderBreadcrumb } from './page-parts.js';
 import { V1_COPY } from './copy.js';
 import { buildCallsignModel, renderCallsignSections, typedPiecesOf, lookalikesOf, contestListingFor, visitorHomeCallsign, describeLookupInput, callsignPageTitle, boundedQuery, lookupShape, lookupLabel, syncScrollerFocus, holdStateInView } from './callsign-sections.js';
+import { suffixInSeries } from './suffix-series.js';
 import { wireTermPopovers } from './glossary.js';
 
 // The prefix-sharded static data, deployed at the root beside this page.
@@ -276,11 +277,11 @@ export async function initCallsignPageV1(loadShared = loadSharedModules) {
     }))).flat();
     // Letters alone, at the lengths the build indexes suffixes by. Not being
     // able to read the index costs what it would have said, never the answer.
-    const withSuffix = record !== null || !/^[A-Z]{2,4}$/.test(cleaned) ? null : await fetchDataJson(`suffixes/${cleaned[0]}.json`).then(({ json }) => {
-      const { suffixes } = /** @type {{ suffixes: Record<string, string[]> }} */ (json);
-      return Object.hasOwn(suffixes, cleaned) ? suffixes[cleaned] : [];
-    }, () => null);
-    const res = { key, record, cleaned, typed, viaRendering, input, lookalikes, withSuffix };
+    const { withSuffix, inSeries } = record !== null || !/^[A-Z]{2,4}$/.test(cleaned) ? { withSuffix: null, inSeries: null } : await fetchDataJson(`suffixes/${cleaned[0]}.json`).then(({ json }) => {
+      const { suffixes, inSeries: bySeries } = /** @type {{ suffixes: Record<string, string[]>, inSeries?: import('./suffix-series.js').InSeries }} */ (json);
+      return { withSuffix: Object.hasOwn(suffixes, cleaned) ? suffixes[cleaned] : [], inSeries: cleaned.length === 3 ? bySeries ?? null : null };
+    }, () => ({ withSuffix: null, inSeries: null }));
+    const res = { key, record, cleaned, typed, viaRendering, input, lookalikes, withSuffix, suffixSeries: inSeries === null ? null : suffixInSeries(cleaned, inSeries, manifest, eventMeta?.seriesIntro) };
 
     // The event dates, of the callsign that answered. Undefined where a file
     // they need could not be read: the page is then drawn as if it had none.
