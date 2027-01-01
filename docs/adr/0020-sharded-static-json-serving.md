@@ -60,9 +60,13 @@ re-implemented.
   produced by the same build-time parser (`parseCallsign`) the archive derivatives
   use. The page renders these directly; it never re-parses a callsign in the
   browser. The one thing the client does compute is trivial: it cleans the typed
-  input and, on a literal miss, tries the register's RSL-less core form (so a
-  regional rendering such as `MW7TEE` resolves to the core record `M7TEE`,
-  mirroring the ledger's placeholder hop).
+  input and picks the record that answers it. That is the typed form's own record
+  where any list gives it a status, and otherwise the register's RSL-less core
+  form (so a regional rendering such as `MW7TEE` resolves to the core record
+  `M7TEE`, mirroring the ledger's placeholder hop). *Corrected 2027-01-01:* this
+  read "on a literal miss", which stopped being enough when the October 2015 list
+  gave 19,705 regional renderings a record of their own with no status in it
+  (#1441). The rule is `answeringRecord` in `site/callsign.js`.
 - **Sharded on a two-character key, with hot buckets subdivided.** The shard key
   is the first two characters of the cleaned form, with an `irregular` fallback
   bucket for forms whose first two characters are not both `[A-Z0-9]` (visitor
