@@ -99,6 +99,23 @@ function dialOf(record: CallsignRecord | null, manifest: ShardManifest, typed: s
   return root;
 }
 
+describe('Callsign page: the dates of a publication that we split into several datasets', { tags: ['ui'] }, () => {
+  // Two datasets of one release, and then a later list.
+  const part = (i: number): ShardDataset => ({ ...dataset(i, '2024-10', ['register-snapshot'], 'Licence breakdown', 100), lane: 'foi', entry: 'one-release' });
+  const SPLIT = manifestOf([part(0), part(1), dataset(2, '2026-09-22', ['register-snapshot'], 'Ofcom open data, 2026-09-22', 163341, 1)]);
+  const earliest = (more: Partial<CallsignRecord>) => render({ h: 'OOO', l: { d: 2, s: ['O'], p: [], t: [] }, ...more }, SPLIT, 'G3UO').querySelector('.dates-line .seen-only');
+
+  it('DatesSection_WhenBothDatasetsListTheCallsign_CountsOnePublicationOfThatDate', () => {
+    expect(earliest({})?.querySelector('.evt-assert summary')?.textContent).toBe('1 publication of this date');
+    expect(earliest({})?.querySelectorAll('.evt-assert li')).toHaveLength(1);
+  });
+
+  it('DatesSection_WhenOnlyOneDatasetGivesADateInItsPlace_DoesNotSayThePublicationLacksTheCallsign', () => {
+    const marks = (i: [number, string][]) => earliest({ i })?.querySelectorAll('.evt-assert li .inferred').length;
+    expect([marks([[1, '01-OCT']]), marks([[0, '01-OCT'], [1, '01-OCT']])]).toEqual([0, 1]);
+  });
+});
+
 const fastAnswer = (root: HTMLElement) => root.querySelector('section[data-section="fast-answer"]')?.textContent ?? '';
 
 describe('Callsign lookup input: what was typed against what was looked up', { tags: ['unit'] }, () => {
@@ -373,13 +390,13 @@ describe('Callsign page: a status against the newest Ofcom register list we hold
   it('CallsignPage_ForARecordInOneOfThreeFiles_SaysWhichAndAccountsForTheOtherTwo', () => {
     const root = render(STALE, ARCHIVE, 'G3UO');
     const section = root.querySelector('[data-section="file-listing"]');
-    expect(section?.querySelector('h2')?.textContent).toBe('In 1 of the 3 Ofcom files we hold');
+    expect(section?.querySelector('h2')?.textContent).toBe('In 1 of the 3 Ofcom publications we hold');
     expect([...(section?.querySelectorAll('tbody td') ?? [])].map((c) => c.textContent)).toEqual([
       '20 September 2016', '1', 'Allocated.',
       // Two files of one date read as that date, not as a range from it to itself.
       '22 September 2026', '2', 'Not listed.',
     ]);
-    expect(section?.querySelector('.files-others summary')?.textContent).toBe('Show the other 2 files, which do not list G3UO');
+    expect(section?.querySelector('.files-others summary')?.textContent).toBe('Show the other 2 publications, which do not list G3UO');
     expect(section?.querySelectorAll('.files-others li')).toHaveLength(2);
     expect(section?.querySelector('.files-rest')?.textContent).toBe('The earliest Ofcom file we hold is from September 2016.');
   });
@@ -722,7 +739,7 @@ describe('Callsign page: structure and wording', { tags: ['ui'] }, () => {
     // label"), not divs given the heading role.
     const root = render(CURRENT_RECORD(), ARCHIVE, 'G3UO');
     const names = [...root.querySelectorAll('h2.lbl')].map((h) => h.getAttribute('aria-label') ?? (h.textContent ?? '').trim());
-    expect(names).toEqual(['Dates', 'In 1 of the 3 Ofcom files we hold', 'The parts of this callsign']);
+    expect(names).toEqual(['Dates', 'In 1 of the 3 Ofcom publications we hold', 'The parts of this callsign']);
     expect([...root.querySelectorAll('details.fold > summary')].map((s) => s.textContent)).toContain('Where this comes from');
     // The year-axis dial, its legend, and its boxed notes are not on the page.
     expect(root.querySelector('[data-section="the-evidence-dial"], .dial, .dial-finding')).toBeNull();

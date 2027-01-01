@@ -91,7 +91,7 @@ describe('Callsign page: why a held file does not list a callsign', { tags: ['ui
       'Incomplete: Allocated callsigns only.',
     ]);
     // The table says it of the run, and the two fuller files around it are as before.
-    expect(rows(root).map((r) => r[2])).toEqual(['Allocated.', 'Not listed. Each of these files is known to be incomplete.', 'Allocated.']);
+    expect(rows(root).map((r) => r[2])).toEqual(['Allocated.', 'Not listed. Each of these is known to be incomplete.', 'Allocated.']);
   });
 
   it('FilesSection_ForAFileMissingOnlyCallsignsWithALetterThisOneHasNot_DoesNotGiveThatAsTheReason', () => {
@@ -103,7 +103,7 @@ describe('Callsign page: why a held file does not list a callsign', { tags: ['ui
   it('FilesSection_ForOneListOfAllocatedCallsignsBetweenTwoThatCallItReserved_SaysWhyInTheTable', () => {
     const part = { ...file('2020-03-26', REGISTER, 92318), intendedComplete: false, scopeNotes: 'Allocated callsigns only' };
     const said = rows(mounted('R.R', holdings([file('2019-09-12'), part, file('2021-01')])))[1]?.[2];
-    expect(said).toMatch(/^Not listed\. Incomplete: Allocated callsigns only\. The file has 92,318 rows: /);
+    expect(said).toMatch(/^Not listed\. Incomplete: Allocated callsigns only\. The publication has 92,318 rows: /);
   });
 
   it('FilesSection_ForAFileThatListsItWithARegionalLetter_SaysWhichAndLinksToIt', () => {
@@ -124,6 +124,50 @@ describe('Callsign page: why a held file does not list a callsign', { tags: ['ui
     for (const about of [{}, { start: '2014-06-01' }, { otherwise: { MM7TEE: [0, 1, 2, 3] } }]) {
       expect(reasons(mounted('....O', holdings(files), 'M7TEE', about)).flatMap(([, named]) => named).sort()).toEqual(['2013-09-06', '2014-01-01', '2015-01-01', '2016-01-01']);
     }
+  });
+});
+
+describe('Callsign page: a publication that we split into several datasets', { tags: ['ui'] }, () => {
+  const POOL = ['available-pool'];
+  const sheets = (vintage: string, rowCounts: number[], classes: string[]) => rowCounts.map((n) => file(vintage, classes, n));
+  const BEFORE = file('2013-01-01', REGISTER, 9);
+  const AFTER = file('2019-08-12', REGISTER, 9);
+
+  it('FilesSection_HoweverManyDatasetsAWorkbookBecame_CountsAndNamesItOnce', () => {
+    // Listed in none of the workbook's sheets, and then in one of them.
+    for (const [whole, split, listed] of [['O.O', 'O...O', 2], ['OAO', 'O.A.O', 3]] as const) {
+      const one = mounted(whole, holdings([BEFORE, ...sheets('2014-03-14', [60], POOL), AFTER]));
+      const three = mounted(split, holdings([BEFORE, ...sheets('2014-03-14', [10, 20, 30], POOL), AFTER]));
+      expect(three.querySelector('h2')?.textContent).toBe(listed === 3 ? 'In all 3 Ofcom publications we hold' : 'In 2 of the 3 Ofcom publications we hold');
+      expect(three.innerHTML).toBe(one.innerHTML);
+    }
+  });
+
+  it('FilesSection_WhenOneDatasetOfSeveralListsIt_CountsThePublicationAsListingIt', () => {
+    const listing = fileListing('..O', holdings([...sheets('2014-03-14', [10, 20], REGISTER), AFTER]));
+    expect([listing.held, listing.listed]).toEqual([2, 1]);
+    expect(fileListing('.OO', holdings([...sheets('2014-03-14', [10, 20], REGISTER), AFTER])).listed).toBe(2);
+  });
+
+  it('FilesSection_WhenTwoDatasetsEachGiveADifferentStatus_GivesBothAndDoesNotCallItAConflict', () => {
+    // As one release does: a list of callsigns, and a list of licences.
+    const root = mounted('OOLO', holdings([BEFORE, ...sheets('2014-03-14', [10, 20], REGISTER), AFTER]));
+    expect(rows(root).map((r) => r.slice(1))).toEqual([['1', 'Allocated.'], ['1', 'Allocated in one part of it, and Live in another.'], ['1', 'Allocated.']]);
+  });
+
+  it('FilesSection_WhenTwoDatasetsGiveTheSameStatus_SaysItOnce', () => {
+    const root = mounted('OOO', holdings([...sheets('2014-03-14', [10, 20], REGISTER), AFTER]));
+    expect(rows(root).map((r) => r.slice(1))).toEqual([['2', 'Allocated.']]);
+  });
+
+  it('FilesSection_WhenOneDatasetHasNoStatusColumn_SaysWhatEachGives', () => {
+    const root = mounted('?O', holdings(sheets('2014-03-14', [10, 20], REGISTER)));
+    expect(rows(root).map((r) => r[2])).toEqual(['Listed. There is no status column. Allocated.']);
+  });
+
+  it('FilesSection_WhenOneOfItsDatasetsListsAnotherForm_SaysThePublicationDoes', () => {
+    const root = mounted('O...', holdings([BEFORE, ...sheets('2014-03-14', [10, 20, 30], REGISTER)]), 'M7TQQQ', { otherwise: { MM7TQQQ: [3] } });
+    expect(rows(root).map((r) => r[2])).toEqual(['Allocated.', 'Listed as MM7TQQQ.']);
   });
 });
 
@@ -158,7 +202,7 @@ describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, ()
     expect(listing.runs[1].lone?.ref?.date).toBe('27 May 2025');
     expect(rows(mounted('O.O', manifest))).toEqual([
       ['8 April 2025', '1', 'Allocated.'],
-      ['27 May 2025', '1', 'Not listed. The file has 1,074 rows: FOI File of 2025-05-27 27 May 2025'],
+      ['27 May 2025', '1', 'Not listed. The publication has 1,074 rows: FOI File of 2025-05-27 27 May 2025'],
       ['4 June 2025', '1', 'Allocated.'],
     ]);
   });
@@ -196,7 +240,7 @@ describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, ()
     expect(rows(mounted('O..', manifest))).toEqual([
       ['23 June 2026', '1', 'Allocated.'],
       // The file is a reference: its kind, its title, and its date.
-      ['24 December 2026', '1', 'Not listed. The file has 159,653 rows: FOI File of 2026-12-24 24 Dec 2026'],
+      ['24 December 2026', '1', 'Not listed. The publication has 159,653 rows: FOI File of 2026-12-24 24 Dec 2026'],
     ]);
     // Silence only from files that were never going to list it adds nothing.
     expect(rows(mounted('O.', holdings([file('2026-06-23'), file('2026-09-22', ADDENDUM)])))).toEqual([['23 June 2026', '1', 'Allocated.']]);
@@ -218,7 +262,7 @@ describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, ()
     const manifest = holdings([file('2016-09-20'), file('2017-01-01'), file('2018-01-01'), file('2019-01-01')]);
     expect(rows(mounted('-?!Z', manifest)).map((r) => r[2])).toEqual([
       'Listed, with no status.',
-      'Listed. The file has no status column.',
+      'Listed. There is no status column.',
       // The mark covers a blank status beside a filled one as well as two
       // different statuses, so the words must be true of both.
       'Listed more than once, and the rows do not give the same status.',
@@ -235,8 +279,8 @@ describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, ()
 
   it('FilesSection_ForACallsignInSomeFiles_HeadsTheTableWithTheCountsAndAccountsForTheRest', () => {
     const root = mounted('.OOLOO', SIX);
-    expect(root.querySelector('h2')?.textContent).toBe('In 5 of the 6 Ofcom files we hold');
-    expect([...root.querySelectorAll('.listing-table thead th')].map((th) => th.textContent)).toEqual(['Files dated', 'Files', 'What they say']);
+    expect(root.querySelector('h2')?.textContent).toBe('In 5 of the 6 Ofcom publications we hold');
+    expect([...root.querySelectorAll('.listing-table thead th')].map((th) => th.textContent)).toEqual(['Dated', 'Publications', 'What they say']);
     // The Files page owns the class "files-table"; sharing it let that page's
     // no-wrap rule push this table's sentences off the side of a phone.
     expect(root.querySelector('.files-table')).toBeNull();
@@ -245,7 +289,7 @@ describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, ()
       ['March 2020', '1', 'Live.'],
       ['1 October 2024 to 24 December 2026', '2', 'Allocated.'],
     ]);
-    expect(others(root)).toEqual({ summary: 'Show the other file, which does not list M7TEE', files: ['1,000 rows: FOI File of 2013-09-06 6 Sep 2013'] });
+    expect(others(root)).toEqual({ summary: 'Show the other publication, which does not list M7TEE', files: ['1,000 rows: FOI File of 2013-09-06 6 Sep 2013'] });
     expect(root.querySelector('.files-rest')?.textContent).toBe('The earliest Ofcom file we hold is from September 2013.');
   });
 
@@ -255,7 +299,7 @@ describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, ()
     const noPage = { ...file('2026-06-23', ADDENDUM, 95), entry: '' };
     const root = mounted('.O..O.', holdings([file('2013-09-06'), file('2019-08-12'), file('2025-05-27', REGISTER, 1074), file('2025-06-08', REGISTER, 20), file('2025-11-11'), noPage]));
     expect(others(root)).toEqual({
-      summary: 'Show the other 4 files, which do not list M7TEE',
+      summary: 'Show the other 4 publications, which do not list M7TEE',
       // The list of only some callsigns comes first: the files with no known
       // reason are last.
       files: [
@@ -276,16 +320,16 @@ describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, ()
 
   it('FilesSection_WhenEveryFileListsIt_SaysOnlyHowFarBackTheFilesGo', () => {
     const root = mounted('OOOOOO', SIX);
-    expect(root.querySelector('h2')?.textContent).toBe('In all 6 Ofcom files we hold');
+    expect(root.querySelector('h2')?.textContent).toBe('In all 6 Ofcom publications we hold');
     expect(others(root)).toBeNull();
     expect(root.querySelector('.files-rest')?.textContent).toBe('The earliest Ofcom file we hold is from September 2013.');
   });
 
   it('FilesSection_WhenOneFileListsIt_UsesTheSingular', () => {
     const root = mounted('...-..', SIX, 'G1BWQ');
-    expect(root.querySelector('h2')?.textContent).toBe('In 1 of the 6 Ofcom files we hold');
-    expect(root.querySelector('details.files-all summary')?.textContent).toBe('Show the file');
-    expect(others(root)?.summary).toBe('Show the other 5 files, which do not list G1BWQ');
+    expect(root.querySelector('h2')?.textContent).toBe('In 1 of the 6 Ofcom publications we hold');
+    expect(root.querySelector('details.files-all summary')?.textContent).toBe('Show the publication');
+    expect(others(root)?.summary).toBe('Show the other 5 publications, which do not list G1BWQ');
   });
 
   it('FilesSection_WhenTheFileThatDoesNotListTheCallsignWasPublishedAsAPart_WarnsBesideItAndSaysWhy', () => {
@@ -307,7 +351,7 @@ describe('Callsign page: which held files list a callsign', { tags: ['ui'] }, ()
     const root = mounted('.OOLOO', SIX);
     const fold = root.querySelector('details.files-all');
     expect(fold?.hasAttribute('open')).toBe(false);
-    expect(fold?.querySelector('summary')?.textContent).toBe('Show all 5 files, one by one');
+    expect(fold?.querySelector('summary')?.textContent).toBe('Show all 5 publications, one by one');
     expect([...(fold?.querySelectorAll('li') ?? [])].map((li) => readingText(li))).toEqual([
       // The reference carries the file's date, so the line does not say it twice.
       'FOI File of 2019-08-12 12 Aug 2019: Allocated.',

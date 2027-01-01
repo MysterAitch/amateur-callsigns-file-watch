@@ -60,10 +60,10 @@ const rowsOf = (scope: ParentNode, id: string): string[][] =>
   [...scope.querySelectorAll(`#${id} tbody tr`)].map(tr => [...tr.children].map(c => norm(c.textContent)));
 
 describe('build-v1-files - what the list says of the files held', { tags: ['unit'] }, () => {
-  it('FilesModel_FromFilesByBothRoutes_CountsFilesAndReleasesAndTheYearsTheySpan', () => {
+  it('FilesModel_FromPublicationsByBothRoutes_CountsEachOnceAndTheYearsTheySpan', () => {
     const model = filesModel(SIX_FILES);
-    expect({ files: model.files, releases: model.releases, firstYear: model.firstYear, lastYear: model.lastYear })
-      .toEqual({ files: 6, releases: 5, firstYear: 2011, lastYear: 2027 });
+    expect({ publications: model.publications, firstYear: model.firstYear, lastYear: model.lastYear })
+      .toEqual({ publications: 5, firstYear: 2011, lastYear: 2027 });
   });
 
   it('FilesModel_PublishedLists_AreNewestFirstWithEveryRecordCountedAndTheNewestWholeOneMarked', () => {
@@ -76,8 +76,8 @@ describe('build-v1-files - what the list says of the files held', { tags: ['unit
 
   it('FilesModel_ReleasesOnRequest_AreOnePerReleaseHoweverManyFilesEachHolds', () => {
     expect(filesModel(SIX_FILES).onRequest).toEqual([
-      { entry: 'r-two', date: '2019-05', title: 'Register', files: 1, note: null },
-      { entry: 'r-one', date: '2011-09-06', title: 'Available callsigns', files: 2, note: null },
+      { entry: 'r-two', date: '2019-05', title: 'Register', datasets: 1, note: null },
+      { entry: 'r-one', date: '2011-09-06', title: 'Available callsigns', datasets: 2, note: null },
     ]);
   });
 
@@ -106,15 +106,13 @@ describe('build-v1-files - what the list says of the files held', { tags: ['unit
   });
 
   it('FilesModel_WhenAFileHasNoDate_ListsItLastAndCountsItApart', () => {
-    // Known answers: 6 dated files in 5 releases as before, and 1 more file
-    // with no date, listed after every dated release on request. The undated
-    // file's release is counted with it, apart: "6 files in 6 releases" would
-    // count a release whose only file the same sentence leaves out.
-    const model = filesModel([...SIX_FILES, { ...base, lane: 'foi', entry: 'r-undated', vintage: null, title: 'Undated letter', rows: 3 }]);
-    expect(model.files).toBe(6);
+    // Known answers: 5 dated publications as before, and 1 more with no date,
+    // in two datasets, listed after every dated release on request.
+    const undated = { ...base, lane: 'foi' as const, entry: 'r-undated', vintage: null, title: 'Undated letter', rows: 3 };
+    const model = filesModel([...SIX_FILES, undated, undated]);
+    expect(model.publications).toBe(5);
     expect(model.undated).toBe(1);
-    expect(model.onRequest.at(-1)).toEqual({ entry: 'r-undated', date: null, title: 'Undated letter', files: 1, note: null });
-    expect(model.releases).toBe(5);
+    expect(model.onRequest.at(-1)).toEqual({ entry: 'r-undated', date: null, title: 'Undated letter', datasets: 2, note: null });
   });
 
   it('FilesModel_WhenOneReleasesFilesAreNamedDifferently_RefusesToNameTheReleaseAfterOneOfThem', () => {
@@ -125,7 +123,7 @@ describe('build-v1-files - what the list says of the files held', { tags: ['unit
   });
 
   it('FilesModel_WhenNothingIsHeld_IsEmptyAndGuessesNoYears', () => {
-    expect(filesModel([])).toEqual({ files: 0, releases: 0, undated: 0, firstYear: null, lastYear: null, published: [], onRequest: [] });
+    expect(filesModel([])).toEqual({ publications: 0, undated: 0, firstYear: null, lastYear: null, published: [], onRequest: [] });
   });
 });
 
@@ -136,7 +134,7 @@ describe('build-v1-files - the page as served', { tags: ['unit'] }, () => {
     const doc = served(dir);
     expect(doc.querySelectorAll('h1')).toHaveLength(1);
     expect(norm(doc.querySelector('h1')?.textContent)).toBe('Files');
-    expect(norm(doc.querySelector('.files-count')?.textContent)).toBe('6 Ofcom files in 5 releases, from 2011 to 2027.');
+    expect(norm(doc.querySelector('.files-count')?.textContent)).toBe('5 Ofcom publications, from 2011 to 2027.');
     expect(rowsOf(doc, 'published')).toEqual([
       ['2027-03-16 (latest)', '4,323', ''],
       ['2027-01-10', '900', 'Incomplete: published as a partial list.'],
@@ -203,7 +201,7 @@ describe('build-v1-files - the page as served', { tags: ['unit'] }, () => {
     const dir = scaffold([...SIX_FILES, { ...base, lane: 'foi', entry: 'r-undated', vintage: null, title: 'Undated letter', rows: 3 }]);
     buildV1Files(dir);
     const doc = served(dir);
-    expect(norm(doc.querySelector('.files-count')?.textContent)).toBe('6 Ofcom files in 5 releases, from 2011 to 2027. 1 more has no date.');
+    expect(norm(doc.querySelector('.files-count')?.textContent)).toBe('5 Ofcom publications, from 2011 to 2027. 1 more has no date.');
     expect(rowsOf(doc, 'on-request').at(-1)).toEqual(['FOI / date not known', 'Undated letter', '1']);
   });
 
@@ -234,9 +232,9 @@ describe('build-v1-files - the page as served', { tags: ['unit'] }, () => {
     fs.writeFileSync(path.join(dir, 'holdings.json'), JSON.stringify(homeHoldings(seven, [])));
     buildV1Files(dir);
     const doc = served(dir);
-    expect(norm(doc.querySelector('.files-count')?.textContent)).toBe('7 Ofcom files in 6 releases, from 2011 to 2027.');
+    expect(norm(doc.querySelector('.files-count')?.textContent)).toBe('6 Ofcom publications, from 2011 to 2027.');
     expect(rowsOf(doc, 'published').slice(0, 2)).toEqual([['2027-09-19 (latest)', '5,000', ''], ['2027-03-16', '4,323', '']]);
-    expect(norm(doc.body.textContent)).not.toContain('6 files');
+    expect(norm(doc.body.textContent)).not.toContain('5 Ofcom publications');
   });
 });
 
@@ -253,8 +251,9 @@ describe('build-v1-files - refusing to ship a page that disagrees', { tags: ['un
 
   it('BuildV1Files_WhenItsTotalDisagreesWithTheCountInThePageHeader_FailsNamingBoth', () => {
     // The header of this same page states the count from holdings.json. A list
-    // of 6 under a header saying 9 is a page that contradicts itself.
-    expect(() => buildV1Files(scaffold(SIX_FILES, { holdingsCount: 9 }))).toThrow(/6.*9|9.*6/);
+    // of 5 under a header saying 6, the number of its datasets, is a page that
+    // contradicts itself.
+    expect(() => buildV1Files(scaffold(SIX_FILES, { holdingsCount: 6 }))).toThrow(/holds 5 .* is 6/);
   });
 
   it('BuildV1Files_WhenTheHoldingsManifestIsMissing_FailsRatherThanSkipTheComparison', () => {

@@ -112,7 +112,7 @@ describe('build-v1-file-pages - what a page says of its release', { tags: ['unit
 
   it('FilePageModel_ForTheNewestPublishedList_GivesItsCountItsFileAndTheListBeforeIt', () => {
     expect(models().get('file-open-data-2027-03-16.html')).toEqual({
-      kind: 'published', heading: '2027-03-16', date: '2027-03-16', records: 4323, latest: true, note: null, files: 1,
+      kind: 'published', heading: '2027-03-16', date: '2027-03-16', records: 4323, latest: true, note: null, datasets: [null],
       originals: [{ name: 'raw.csv', format: 'CSV', bytes: 2_048_000, href: `${RAW}/2027-03-16/raw.csv` }],
       elsewhere: [],
       previous: { page: 'file-open-data-2027-01-10.html', label: '2027-01-10' },
@@ -238,12 +238,12 @@ describe('build-v1-file-pages - what a page says of its release', { tags: ['unit
     const { site, archiveDir } = scaffold(short, ARCHIVE);
     buildV1FilePages(site, archiveDir);
     expect(norm(page(site, 'file-foi-r-one.html').querySelector('.file-summary')?.textContent))
-      .toBe('Released by Ofcom on request, dated 6 September 2011. 2 files are listed from it. Incomplete: leaves out a block.');
+      .toBe('Released by Ofcom on request, dated 6 September 2011. 1 workbook, which we have split into 2 datasets. Incomplete: leaves out a block.');
   });
 
   it('FilePageModel_ForAReleaseOfTwoSheetsOfOneWorkbook_OffersThatWorkbookOnceWithItsNameEncoded', () => {
     const model = models().get('file-foi-r-one.html');
-    expect(model).toMatchObject({ kind: 'onRequest', heading: 'Available callsigns', date: '2011-09-06', records: null, files: 2 });
+    expect(model).toMatchObject({ kind: 'onRequest', heading: 'Available callsigns', date: '2011-09-06', records: null, datasets: [null, null] });
     expect(model?.originals).toEqual([{ name: WORKBOOK, format: 'XLSX', bytes: 3_289_955, href: `${RAW}/foi/r-one/Two%20Sheets%20(final).xlsx` }]);
   });
 
@@ -316,13 +316,34 @@ describe('build-v1-file-pages - the pages as served', { tags: ['unit'] }, () => 
     ]);
   });
 
-  it('FilePage_ForAReleaseOnRequest_NamesItDatesItAndSaysHowManyFilesAreListedFromIt', () => {
+  it('FilePage_ForAReleaseThatIsNotOneFileAndOneDataset_SaysWhatItCameAsAndHowWeSplitIt', () => {
+    // Each case: the files it came as, then the dataset made from each part.
+    const summaryFor = (made: [dataset: string, from: string][]): string => {
+      const datasets = made.map(([name], i) => ({ ...SIX_FILES[0], file: name, rows: i + 1 }));
+      const files: ArchiveFiles = {};
+      for (const [name, from] of made) {
+        files[from] = { bytes: 10 };
+        files[name] = { bytes: 10, normalisedFrom: from };
+      }
+      const { site, archiveDir } = scaffold(datasets, { 'foi/r-one': files });
+      buildV1FilePages(site, archiveDir);
+      return norm(page(site, 'file-foi-r-one.html').querySelector('.file-summary')?.textContent).replace('Released by Ofcom on request, dated 6 September 2011. ', '');
+    };
+    expect(summaryFor([['normalised--sheet-1-foundation.csv', 'a.xlsx'], ['normalised--sheet-2-intermediate.csv', 'a.xlsx'], ['normalised--sheet-3-full.csv', 'a.xlsx']]))
+      .toBe('1 workbook, which we have split into 3 datasets: Sheet 1 (Foundation), Sheet 2 (Intermediate), and Sheet 3 (Full).');
+    expect(summaryFor([['normalised--one.csv', 'a.pdf'], ['normalised--two.csv', 'a.pdf']])).toBe('1 PDF file, which we have split into 2 datasets.');
+    // Two files that Ofcom named "sheet 1" and "sheet 2" are not one workbook.
+    expect(summaryFor([['normalised--ages-sheet-1.csv', 'ages sheet 1.csv'], ['normalised--ages-sheet-2.csv', 'ages sheet 2.csv']])).toBe('2 files, each of which we read as one dataset.');
+    expect(summaryFor([['normalised--a.csv', 'a.pdf'], ['normalised--b.csv', 'b.pdf'], ['normalised--c.csv', 'b.pdf']])).toBe('2 files, which we have split into 3 datasets.');
+  });
+
+  it('FilePage_ForAReleaseOnRequest_NamesItDatesItAndSaysHowItWasSplit', () => {
     const { site, archiveDir } = scaffold(SIX_FILES, ARCHIVE);
     buildV1FilePages(site, archiveDir);
     const doc = page(site, 'file-foi-r-one.html');
     expect([...doc.querySelectorAll('h1')].map(h => norm(h.textContent))).toEqual(['Available callsigns']);
     expect(links(doc, 'main nav.crumbs a')).toEqual([['Home', 'index.html'], ['Files', 'files.html'], ['Released on request (Freedom of Information)', 'files.html#on-request']]);
-    expect(norm(doc.querySelector('.file-summary')?.textContent)).toBe('Released by Ofcom on request, dated 6 September 2011. 2 files are listed from it.');
+    expect(norm(doc.querySelector('.file-summary')?.textContent)).toBe('Released by Ofcom on request, dated 6 September 2011. 1 workbook, which we have split into 2 datasets.');
     expect(links(doc, '.file-get a')).toEqual([['Get the file (XLSX, 3.3 MB)', `${RAW}/foi/r-one/Two%20Sheets%20(final).xlsx`]]);
   });
 
@@ -331,7 +352,7 @@ describe('build-v1-file-pages - the pages as served', { tags: ['unit'] }, () => 
     const { site, archiveDir } = scaffold(SIX_FILES, archive);
     buildV1FilePages(site, archiveDir);
     const doc = page(site, 'file-foi-r-two.html');
-    expect(norm(doc.querySelector('.file-summary')?.textContent)).toBe('Released by Ofcom on request, dated May 2019. 1 file is listed from it.');
+    expect(norm(doc.querySelector('.file-summary')?.textContent)).toBe('Released by Ofcom on request, dated May 2019.');
     expect(links(doc, '.file-get a')).toEqual([['Get the file (CSV, 219 kB)', `${RAW}/foi/r-two/register.csv`]]);
   });
 

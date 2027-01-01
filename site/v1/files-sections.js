@@ -28,14 +28,13 @@ import { fill, inFigures, link, sideSection } from './page-parts.js';
  * @property {string} entry
  * @property {string | null} date
  * @property {string} title           the title the dataset list gives the release
- * @property {number} files
+ * @property {number} datasets        datasets this site made from it
  * @property {string | null} note     how the release is known to be incomplete, in words
  */
 /**
  * @typedef {object} FilesModel
- * @property {number} files           dated files held: the count the page header also states
- * @property {number} releases        published lists, plus releases on request, that hold a dated file
- * @property {number} undated         files with no date, listed and counted apart
+ * @property {number} publications    dated publications held: the count the page header also states
+ * @property {number} undated         publications with no date, listed and counted apart
  * @property {number | null} firstYear
  * @property {number | null} lastYear
  * @property {PublishedFile[]} published    newest first
@@ -70,7 +69,7 @@ export function table(labels, rows) {
 /** @param {FilesModel} model */
 function countLine(model) {
   const copy = V1_COPY.filesPage;
-  const values = { files: inFigures(model.files), releases: inFigures(model.releases), first: model.firstYear ?? '', last: model.lastYear ?? '' };
+  const values = { publications: inFigures(model.publications), first: model.firstYear ?? '', last: model.lastYear ?? '' };
   let line = model.firstYear === null || model.lastYear === null ? fill(copy.countNoYears, values) : fill(copy.count, values);
   if (model.undated === 1) line += ` ${copy.undatedOne}`;
   if (model.undated > 1) line += ` ${fill(copy.undatedMany, { undated: inFigures(model.undated) })}`;
@@ -94,7 +93,7 @@ function requestedRow(release) {
     releaseLink('foi', release.entry, `${copy.foiPrefix}${release.date ?? copy.noDate}`),
     // Few releases have a note, so it goes under the title and not in a column.
     note === null ? title : el('span', null, title, ' ', el('span', { class: 'files-note' }, note)),
-    inFigures(release.files),
+    inFigures(release.datasets),
   ];
 }
 
@@ -122,7 +121,7 @@ export function renderStatic(model) {
   const onRequest = el('section', { class: 'files-list' });
   onRequest.setAttribute('id', 'on-request');
   onRequest.appendChild(el('h2', null, copy.onRequestLabel));
-  const labels = [copy.release, copy.released, copy.fileCount];
+  const labels = [copy.release, copy.released, copy.datasetCount];
   if (model.onRequest.length === 0) {
     onRequest.appendChild(el('p', null, copy.none));
   } else {

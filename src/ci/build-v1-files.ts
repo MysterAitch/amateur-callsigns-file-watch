@@ -11,11 +11,10 @@
  * nothing to hold in step with it and nothing to go stale between
  * publications.
  *
- * WHAT A ROW IS. One of Ofcom's published lists is one file and one row. A
- * release made on request can hold several files (the three sheets of one
- * workbook are three files), and is one row that says how many. The page's
- * total counts FILES, as the page header and the front page do, and states the
- * number of releases beside it.
+ * WHAT A ROW IS. One publication: one of Ofcom's published lists, or one
+ * release made on request, which says how many datasets it was split into. The
+ * page's total counts publications, as the page header and the front page do
+ * (publicationsOf says what counts as one).
  *
  * WHAT IT REFUSES. A dataset list of the wrong shape; a missing holdings
  * manifest; and a total that disagrees with the holdings manifest's count,
@@ -38,6 +37,7 @@ import { parseJsonObject } from '../shared/json-shape.ts';
 import { serialise, setBuildDocument } from '../../site/v1/el.js';
 import { incompleteNote } from '../../site/v1/file-ref.js';
 import { renderStatic } from '../../site/v1/files-sections.js';
+import { publicationsOf } from '../../site/v1/publications.js';
 import { newestWholeRegister, recordsInFile, yearOf, type ManifestDataset } from './build-home-holdings.ts';
 import { assertBalancedRegions, assertReparsesIdentically, stampMarkedRegion } from './static-region.ts';
 
@@ -78,13 +78,13 @@ export function filesModel(datasets: readonly FilesDataset[]): FilesModel {
     }))
     .sort(byDateNewestFirst);
 
-  const releases = new Map<string, { entry: string; date: string | null; title: string; files: number; note: string | null }>();
+  const releases = new Map<string, { entry: string; date: string | null; title: string; datasets: number; note: string | null }>();
   for (const d of datasets.filter(x => x.lane === 'foi')) {
     const date = isDated(d) ? d.vintage : null;
     const note = incompleteNote(d);
     const seen = releases.get(d.entry);
     if (seen === undefined) {
-      releases.set(d.entry, { entry: d.entry, date, title: d.title, files: 1, note });
+      releases.set(d.entry, { entry: d.entry, date, title: d.title, datasets: 1, note });
     } else {
       // A release is one row under one name. Files of one release named
       // differently would have one sheet's name stand for the whole release.
@@ -94,7 +94,7 @@ export function filesModel(datasets: readonly FilesDataset[]): FilesModel {
       if (seen.note !== note) {
         throw new Error(`build-v1-files: the files of release ${d.entry} are not all incomplete in the same way ("${seen.note ?? 'not known to be'}" and "${note ?? 'not known to be'}") - the list says it once for a release, so it cannot say of which`);
       }
-      seen.files += 1;
+      seen.datasets += 1;
       // A release is dated by the newest date any of its files carries.
       if (date !== null && (seen.date === null || date > seen.date)) seen.date = date;
     }
@@ -102,13 +102,10 @@ export function filesModel(datasets: readonly FilesDataset[]): FilesModel {
   const onRequest = [...releases.values()].sort(byDateNewestFirst);
 
   const years = datasets.map(d => yearOf(d.vintage)).filter((y): y is number => y !== null);
-  const dated = datasets.filter(isDated).length;
+  const dated = publicationsOf(datasets.filter(isDated)).length;
   return {
-    files: dated,
-    // Releases holding a dated file, to agree with `files`: an undated file
-    // and its release are both counted apart, in `undated`.
-    releases: published.filter(p => p.date !== null).length + onRequest.filter(r => r.date !== null).length,
-    undated: datasets.length - dated,
+    publications: dated,
+    undated: publicationsOf(datasets).length - dated,
     firstYear: years.length > 0 ? Math.min(...years) : null,
     lastYear: years.length > 0 ? Math.max(...years) : null,
     published,
@@ -155,11 +152,11 @@ function readHoldingsCount(siteRoot: string): number {
   return holdings.count;
 }
 
-export function buildV1Files(siteRoot: string): { files: number; releases: number } {
+export function buildV1Files(siteRoot: string): { publications: number } {
   const model = filesModel(readDatasets(siteRoot));
   const headerCount = readHoldingsCount(siteRoot);
-  if (model.files !== headerCount) {
-    throw new Error(`build-v1-files: the list holds ${model.files} dated files and the page header's count (holdings.json) is ${headerCount} - refusing to stamp a page that contradicts itself`);
+  if (model.publications !== headerCount) {
+    throw new Error(`build-v1-files: the list holds ${model.publications} dated publications and the page header's count (holdings.json) is ${headerCount} - refusing to stamp a page that contradicts itself`);
   }
 
   const target = path.join(siteRoot, 'files.html');
@@ -177,11 +174,11 @@ export function buildV1Files(siteRoot: string): { files: number; releases: numbe
     throw new Error(`build-v1-files: expected exactly one files region in ${target}, rewrote ${stamped.replaced} - the page's markers are the contract between the page and this stamp`);
   }
   fs.writeFileSync(target, stamped.html);
-  return { files: model.files, releases: model.releases };
+  return { publications: model.publications };
 }
 
 if (import.meta.main) {
   const siteRoot = process.argv.slice(2).filter(a => a.trim().length > 0)[0] ?? '_site';
-  const { files, releases } = buildV1Files(siteRoot);
-  console.log(`stamped the files page: ${files} files in ${releases} releases`);
+  const { publications } = buildV1Files(siteRoot);
+  console.log(`stamped the files page: ${publications} publications`);
 }

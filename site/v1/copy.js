@@ -50,8 +50,8 @@ export const V1_COPY = {
   chip: {
     // Placeholders filled at build time; {date} is the newest held publication
     // date, {count} the number of publications held.
-    template: '{count} Ofcom files, up to {date}',
-    title: 'We hold {count} Ofcom files. The newest file is dated {date}.',
+    template: '{count} Ofcom publications, up to {date}',
+    title: 'We hold {count} Ofcom publications. The newest is dated {date}.',
   },
 
   // The journeys the v1 surface offers. Only migrated pages appear here: an
@@ -105,17 +105,17 @@ export const V1_COPY = {
   filesPage: {
     title: 'Files',
     pending: 'The list of files is added when the site is built.',
-    count: '{files} Ofcom files in {releases} releases, from {first} to {last}.',
-    countNoYears: '{files} Ofcom files in {releases} releases.',
+    count: '{publications} Ofcom publications, from {first} to {last}.',
+    countNoYears: '{publications} Ofcom publications.',
     undatedOne: '1 more has no date.',
     undatedMany: '{undated} more have no date.',
     publishedLabel: 'Ofcom’s published lists',
     onRequestLabel: 'Released on request (Freedom of Information)',
-    release: 'Release',
+    release: 'Publication',
     callsigns: 'Callsigns',
     notes: 'Notes',
     released: 'What Ofcom released',
-    fileCount: 'Files',
+    datasetCount: 'Datasets',
     latest: ' (latest)',
     foiPrefix: 'FOI / ',
     noDate: 'date not known',
@@ -296,8 +296,13 @@ export const V1_COPY = {
     latest: 'The latest.',
     released: 'Released by Ofcom on request, dated {date}.',
     releasedUndated: 'Released by Ofcom on request; its date is not known.',
-    filesOne: '1 file is listed from it.',
-    filesMany: '{count} files are listed from it.',
+    // What a release came as, and the datasets made from it, where those are
+    // not one and the same. Splitting one file up is this site's doing.
+    splitWorkbook: '1 workbook, which we have split into {datasets} datasets{names}.',
+    splitFile: '1 {format} file, which we have split into {datasets} datasets{names}.',
+    oneEach: '{files} files, each of which we read as one dataset.',
+    splitFiles: '{files} files, which we have split into {datasets} datasets.',
+    datasetNames: ': {names}',
     getOne: 'Get the file ({format}, {size})',
     getNamed: 'Get {name} ({format}, {size})',
     held: 'The file is kept byte for byte as it was released. The link leads to our copy on GitHub.',
@@ -349,9 +354,9 @@ export const V1_COPY = {
     filesLaneFoi: 'Released on request (Freedom of Information)',
     filesYearSpan: '{first} to {last}',
     filesNoYears: 'none',
-    filesTotal: '{count} Ofcom files, {first} to {last}.',
+    filesTotal: '{count} Ofcom publications, {first} to {last}.',
     filesNewest: 'Newest list: {date}, with {records} callsigns.',
-    filesAll: 'See all {count} files',
+    filesAll: 'See all {count} publications',
     lookupHint: 'Resolved in-browser from a single small fetch – latest register state, parsed anatomy, and every sighting across the archive.',
     trust: 'Every value is a projection of an archived publication – copied straight from one dated file, never merged or reinterpreted; every claim traces to the source byte that asserts it. Nothing is independently verified – and disagreeing sources are both kept, unresolved.',
     waysInLabel: 'ways in',
@@ -452,8 +457,8 @@ export const V1_COPY = {
     // of licensing date. A break gives its length and nothing more: no dates
     // are held in between, which is not a statement that nothing happened.
     dates: {
-      oneFileSays: '1 file says so',
-      manyFilesSay: '{count} files say so',
+      oneFileSays: '1 publication says so',
+      manyFilesSay: '{count} publications say so',
       noFile: 'No file named',
       gap: '{years} years',
       gapAbout: 'about {years} years',
@@ -465,8 +470,8 @@ export const V1_COPY = {
       seenNewest: 'Newest Ofcom file we hold that lists this callsign',
       seenOnly: 'The only dated Ofcom file we hold that lists this callsign',
       seenBoth: 'Earliest and newest Ofcom files we hold that list this callsign',
-      oneFileOfDate: '1 file of this date',
-      manyFilesOfDate: '{count} files of this date',
+      oneFileOfDate: '1 publication of this date',
+      manyFilesOfDate: '{count} publications of this date',
       seenNote: 'The date of an Ofcom file is when the file is dated, not when anything happened to the licence.',
       // The timeline takes its names for these dates, and startCaveat, from here.
       kinds: {
@@ -603,28 +608,30 @@ export const V1_COPY = {
     files: {
       // The count is of Ofcom's files: the contest table is checked too, and
       // is not one of them (alsoContest).
-      heading: 'In {listed} of the {held} Ofcom files we hold',
-      headingAll: 'In all {held} Ofcom files we hold',
+      heading: 'In {listed} of the {held} Ofcom publications we hold',
+      headingAll: 'In all {held} Ofcom publications we hold',
       alsoContest: 'We also check the {count} copies we hold of {table}.',
       alsoContestTable: 'the RSGB Contest Committee’s table of special contest callsigns',
       alsoContestGiven: ' This callsign is given there as the licensee or club of {codes}.',
       alsoContestNot: ' None gives this callsign as the licensee or club.',
-      colDated: 'Files dated',
-      colCount: 'Files',
+      colDated: 'Dated',
+      colCount: 'Publications',
       colSays: 'What they say',
       dateRange: '{from} to {to}',
       undated: 'Undated',
       markers: {
         '.': 'Not listed.',
-        '?': 'Listed. The file has no status column.',
+        '?': 'Listed. There is no status column.',
         '-': 'Listed, with no status.',
         '!': 'Listed more than once, and the rows do not give the same status.',
       },
       unnamedStatus: 'Listed, with a status this page has no name for: {marker}.',
       // The file comes last: on a phone its reference can fill the line, and
       // anything after it, even a full stop, would start the next one.
-      notListedIn: 'Not listed. {why}The file has {rows} rows: {title}',
-      notListedGaps: 'Not listed. Each of these files is known to be incomplete.',
+      notListedIn: 'Not listed. {why}The publication has {rows} rows: {title}',
+      notListedGaps: 'Not listed. Each of these is known to be incomplete.',
+      // One publication with two lists in it that each give a status.
+      twoStatuses: '{first} in one part of it, and {second} in another.',
       listedAs: 'Listed as {form}.',
       // Why a file does not list the callsign, as a heading over those files.
       why: {
@@ -640,11 +647,11 @@ export const V1_COPY = {
       inferredOnly: 'callsign inferred from a date',
       inferredAll: 'callsign inferred from a date in all of them',
       inferredSome: 'callsign inferred from a date in {count} of them',
-      showAll: 'Show all {listed} files, one by one',
-      showOne: 'Show the file',
+      showAll: 'Show all {listed} publications, one by one',
+      showOne: 'Show the publication',
       fileLine: { plain: '{date} – {title}: {says}', ref: '{title}: {says}' },
-      showOther: 'Show the other file, which does not list {callsign}',
-      showOthers: 'Show the other {others} files, which do not list {callsign}',
+      showOther: 'Show the other publication, which does not list {callsign}',
+      showOthers: 'Show the other {others} publications, which do not list {callsign}',
       // The file comes last here too.
       otherLine: { plain: '{says} rows: {date} – {title}', ref: '{says} rows: {title}' },
       earliest: 'The earliest Ofcom file we hold is from {month}.',
@@ -1054,7 +1061,7 @@ export const V1_COPY = {
     assertionTime: { term: 'Assertion time', def: 'When a publication said so: the date we give that publication, not the date of what it describes.' },
     sighting: { term: 'Sighting', def: 'One publication that lists a callsign, shown at the date we give that publication.' },
     vintage: { term: 'Vintage', def: 'The date we give a publication. It is the date the file carries, or Ofcom’s own date for it, where there is one. Where there is not, it is our best estimate, such as the latest date in the file or the day it was downloaded. It may be only a month, can differ from the day the file was published, and is not the date of the events it lists.' },
-    publication: { term: 'Publication', def: 'One archived file, held here byte for byte: a register list, an availability list, a statistics table, and so on.' },
+    publication: { term: 'Publication', def: 'One thing Ofcom published, or one release it made when asked. It can have several files, and we may split a file into several datasets to read it, such as one for each sheet of a workbook. It still counts as one.' },
     bookkeeping: { term: 'Record-bookkeeping', def: 'The register’s own created and last-modified stamps. They show that a record was in the system by a date, not that a licensing event happened.' },
     disputed: { term: 'Disputed', def: 'The Ofcom files we hold give different dates for the same kind of event. Every date is shown, and none is taken as the right one.' },
     // The record's central convention, named so it can be linked rather than

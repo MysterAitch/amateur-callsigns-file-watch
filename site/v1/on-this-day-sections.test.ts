@@ -403,7 +403,7 @@ describe('v1 on-this-day — a calendar read at a glance', { tags: ['unit'] }, (
   it('Entry_ItsSourcesDateFieldsAndNotes_AreOneFoldAndNotALineUnderEveryEntry', () => {
     const evt = serveStatic(yearData()).querySelector('#d-10-18')?.closest('.tl')?.querySelector('.evt');
     const fold = evt?.querySelector('details.evt-assert');
-    expect(norm(fold?.querySelector('summary')?.textContent)).toBe('Given in 1 Ofcom file, with 1 note');
+    expect(norm(fold?.querySelector('summary')?.textContent)).toBe('Given in 1 Ofcom publication, with 1 note');
     expect(norm(fold?.textContent)).toContain('Amateur register — 23 June 2024');
     expect(norm(fold?.querySelector('.otd-fields')?.textContent)).toBe('Date fields: licence issued.');
     expect(fold?.querySelector('.hx-caveats a')?.getAttribute('href')).toMatch(/^#reading-these-dates-[a-z0-9-]+$/);
@@ -414,7 +414,7 @@ describe('v1 on-this-day — a calendar read at a glance', { tags: ['unit'] }, (
 
   it('Entry_WithNoNotes_SaysOnlyHowManyFiles', () => {
     const surface = serveStatic(makeData({ entries: [entry('02-01', '2020', 'M7', ['M7QQQ'], { caveatIds: [], kindLabels: [] })], count: 1, days: 1, caveats: [] }));
-    expect(norm(surface.querySelector('.evt-assert summary')?.textContent)).toBe('Given in 1 Ofcom file');
+    expect(norm(surface.querySelector('.evt-assert summary')?.textContent)).toBe('Given in 1 Ofcom publication');
     expect(surface.querySelector('.otd-fields')).toBeNull();
   });
 

@@ -43,6 +43,7 @@ import * as path from 'path';
 import { JSDOM } from 'jsdom';
 import { parseJsonObject } from '../shared/json-shape.ts';
 import { serialise, setBuildDocument } from '../../site/v1/el.js';
+import { sheetName } from '../../site/v1/file-entry.js';
 import { filePageName, pageTitle, renderStatic } from '../../site/v1/file-sections.js';
 import { V1_COPY } from '../../site/v1/copy.js';
 import { filesModel, readDatasets, type FilesDataset } from './build-v1-files.ts';
@@ -131,6 +132,9 @@ function original(lane: string, entry: string, name: string, files: ArchiveFiles
     href: `${HELD_FILES}/${dir}/${encodeURIComponent(name)}`,
   };
 }
+
+// The sheet each dataset of a release was, from the name of its file.
+const sheetsOf = (release: readonly FilePagesDataset[]): (string | null)[] => release.map(({ file }) => (typeof file === 'string' ? sheetName(file) : null));
 
 function originalsOf(release: readonly FilePagesDataset[], files: ArchiveFiles): Original[] {
   const { lane, entry } = release[0];
@@ -231,7 +235,7 @@ export function filePageModels(datasets: readonly FilePagesDataset[], read: Read
     out.push({
       page: filePageName('open-data', row.entry),
       model: {
-        kind: 'published', heading: row.date ?? V1_COPY.filesPage.noDate, date: row.date, records: row.records, latest: row.latest, note: row.note, files: release.length,
+        kind: 'published', heading: row.date ?? V1_COPY.filesPage.noDate, date: row.date, records: row.records, latest: row.latest, note: row.note, datasets: sheetsOf(release),
         ...filesAt('open-data', row.entry, release),
         previous: neighbour(lists.published, i + 1, 'open-data', r => r.date ?? V1_COPY.filesPage.noDate),
         next: neighbour(lists.published, i - 1, 'open-data', r => r.date ?? V1_COPY.filesPage.noDate),
@@ -243,7 +247,7 @@ export function filePageModels(datasets: readonly FilePagesDataset[], read: Read
     out.push({
       page: filePageName('foi', row.entry),
       model: {
-        kind: 'onRequest', heading: row.title, date: row.date, records: null, latest: false, note: row.note, files: row.files,
+        kind: 'onRequest', heading: row.title, date: row.date, records: null, latest: false, note: row.note, datasets: sheetsOf(release),
         ...filesAt('foi', row.entry, release),
         previous: neighbour(lists.onRequest, i + 1, 'foi', r => r.title),
         next: neighbour(lists.onRequest, i - 1, 'foi', r => r.title),
