@@ -120,6 +120,7 @@ const sectionLabel = (text) => el('h2', { class: 'lbl' }, text);
  * @property {string} cleaned  the cleaned form typed/looked up
  * @property {boolean} found
  * @property {boolean} viaRendering  true when a regional rendering resolved to the register's core record
+ * @property {boolean} [ownHeld]  the form looked up has a record too, whichever one is shown
  * @property {{ statuses: string[], products: string[], types: string[], dataset: { title: string, vintage: string | null, href: string, lane?: string, entry?: string } } | null} latest
  * @property {{ first: { vintage: string | null } | null, last: { vintage: string | null } | null, present: number, registerPresent: number } | null} seen
  * @property {AnatomyPart[] | null} anatomy
@@ -970,7 +971,7 @@ function twinLabel(conflict) {
 
 /**
  * @param {object} deps
- * @param {{ key: string | null, record: CallsignRecord | null, cleaned: string, typed: string, viaRendering?: boolean, input?: LookupInput, lookalikes?: LookalikeCallsign[], withSuffix?: string[] | null, suffixSeries?: import('./suffix-series.js').SuffixSeries | null }} deps.res
+ * @param {{ key: string | null, record: CallsignRecord | null, cleaned: string, typed: string, viaRendering?: boolean, ownHeld?: boolean, input?: LookupInput, lookalikes?: LookalikeCallsign[], withSuffix?: string[] | null, suffixSeries?: import('./suffix-series.js').SuffixSeries | null }} deps.res
  * @param {ShardManifest} deps.manifest
  * @param {import('../callsign-events.js').EventRecord | null} deps.eventRecord
  * @param {import('../callsign-events.js').EventsMeta | null} deps.eventMeta
@@ -1186,7 +1187,7 @@ export function buildCallsignModel(deps) {
     filesProblem = err instanceof Error ? err.message : String(err);
   }
 
-  return { key, cleaned: res.cleaned, found: true, viaRendering, listedSeries: listedSeries === null ? null : ownSeries, formNotes: [...visitorNotesFor(record, deps.prefixHolder ?? null), ...heldKindNotesFor(key, manifest, deps.callsignParts)], latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem, noted: [...writtenDifferently(record.v, record.w, key), ...notedThings(onParts.rest, deps.flagNotes, deps.segmentsText)], seriesNote: onParts.seriesNote, damaged: damagedEntry(key, record), answerCaveats, typedLetter, contestLicensee: contestLicenseeDatesFor(ownParts, manifest, deps.callsignParts), contestCopies: isContestShape(ownParts) ? 0 : manifest.contestCallsigns?.history?.tables.length ?? 0 };
+  return { key, cleaned: res.cleaned, found: true, viaRendering, ownHeld: res.ownHeld ?? false, listedSeries: listedSeries === null ? null : ownSeries, formNotes: [...visitorNotesFor(record, deps.prefixHolder ?? null), ...heldKindNotesFor(key, manifest, deps.callsignParts)], latest, seen, anatomy, dial: { events, sightings, findings, bookkeeping, disagreements, hasEvents, hasBookkeeping }, twin, sameKeyRows, carriedOrigin, series, seriesIntro, seriesIntroSource, currency, input, files, filesProblem, noted: [...writtenDifferently(record.v, record.w, key), ...notedThings(onParts.rest, deps.flagNotes, deps.segmentsText)], seriesNote: onParts.seriesNote, damaged: damagedEntry(key, record), answerCaveats, typedLetter, contestLicensee: contestLicenseeDatesFor(ownParts, manifest, deps.callsignParts), contestCopies: isContestShape(ownParts) ? 0 : manifest.contestCallsigns?.history?.tables.length ?? 0 };
 }
 
 /**
@@ -1200,6 +1201,7 @@ export function buildCallsignModel(deps) {
  * @typedef {object} WhyNotListed
  * @property {'otherForm' | 'before' | 'gap' | 'available' | 'part' | 'none'} kind
  * @property {string} [form]  the other form
+ * @property {boolean} [answeredHere]  looking that form up would show this same record (see answeringRecord in ../callsign.js)
  * @property {string | null} [note]  how the file is known to be incomplete
  */
 
@@ -1225,11 +1227,14 @@ const isFromBefore = (vintage, day) => day !== null && vintage !== null && vinta
  * @param {number[]} at  the positions of its publication's datasets, in the manifest's own order
  * @param {boolean} listedBefore  an earlier register list has the callsign
  * @param {AboutCallsign} about
+ * @param {ReadonlySet<number>} statusless  the positions of the lists that give no callsign a status
  * @returns {WhyNotListed}
  */
-function whyNotListed(dataset, at, listedBefore, { key = '', start = null, opened = null, otherwise = {} }) {
+function whyNotListed(dataset, at, listedBefore, { key = '', start = null, opened = null, otherwise = {} }, statusless) {
   const [form] = Object.keys(otherwise).filter((other) => otherwise[other].some((i) => at.includes(i))).sort();
-  if (form !== undefined) return { kind: 'otherForm', form };
+  // A form with a regional letter is never shorter than any other form of the
+  // callsign, and one that only these lists have is answered with this record.
+  if (form !== undefined) return { kind: 'otherForm', form, answeredHere: form.length >= key.length && otherwise[form].every((i) => statusless.has(i)) };
   const { vintage } = dataset;
   if (!listedBefore && (isFromBefore(vintage, opened?.month ?? null) || isFromBefore(vintage, start))) return { kind: 'before' };
   if (!dataset.classes.includes('register-snapshot')) return { kind: dataset.classes.includes('available-pool') ? 'available' : 'part' };
@@ -1302,8 +1307,9 @@ export function fileListing(h, manifest, inferred = new Map(), about = {}) {
   }));
   const first = held.findIndex(({ marker }) => marker !== '.');
   const firstRegister = held.findIndex(({ marker, isRegister }) => marker !== '.' && isRegister);
+  const statusless = new Set(datasets.flatMap(({ noStatuses }, i) => (noStatuses === true ? [i] : [])));
   /** @param {number} i @returns {WhyNotListed} */
-  const why = (i) => whyNotListed(held[i].dataset, held[i].at, firstRegister !== -1 && firstRegister < i, about);
+  const why = (i) => whyNotListed(held[i].dataset, held[i].at, firstRegister !== -1 && firstRegister < i, about, statusless);
   for (let i = first; first !== -1 && i < held.length; i += 1) {
     const { dataset, marker, rows, isRegister, inferred: date } = held[i];
     const ref = fileRefOf(dataset);
@@ -2118,7 +2124,7 @@ function answerCaveatLines(model) {
     // not list is said to be unlisted, and the record shown is named either way.
     const letter = model.typedLetter ?? null;
     if (letter !== null && !letter.listed) lines.push(fillTemplate(c.viaUnlistedLetterNote, { cleaned: model.cleaned, key: model.key, meaning: letter.text }));
-    else lines.push(fillTemplate(c.viaRenderingNote, { cleaned: model.cleaned, key: model.key }) + (letter === null ? '' : ` ${letter.text}`));
+    else lines.push(fillTemplate(model.ownHeld === true ? c.viaRenderingHeldNote : c.viaRenderingNote, { cleaned: model.cleaned, key: model.key }) + (letter === null ? '' : ` ${letter.text}`));
   }
   if (model.twin !== null) {
     // Quoted, because the rows can differ by no more than a space. Rows alike
@@ -3003,6 +3009,10 @@ function appendAnatomyLinkOut(surface, series = null) {
   surface.appendChild(p);
 }
 
+// Another form of the callsign, linked only where it has something else to show.
+/** @param {string} form @param {WhyNotListed} why @returns {HTMLElement} */
+const otherFormNode = (form, why) => (why.answeredHere === true ? el('span', { class: 'cs' }, form) : callsignLink(form));
+
 // The files that do not list a callsign, under the reason each does not. Each
 // other form of the callsign is a reason of its own.
 /** @param {FileListing} listing @returns {{ heading: (string | Node)[], files: FileListing['others'] }[]} */
@@ -3014,7 +3024,10 @@ function othersByReason({ others, about }) {
     if (files.length === 0) return [];
     if (kind === 'otherForm') {
       const forms = [...new Set(files.flatMap((f) => f.why.form ?? []))].sort();
-      return forms.map((form) => ({ heading: fillTemplateNodes(c.otherForm, { form: callsignLink(form) }), files: files.filter((f) => f.why.form === form) }));
+      return forms.map((form) => {
+        const listing = files.filter((f) => f.why.form === form);
+        return { heading: fillTemplateNodes(c.otherForm, { form: otherFormNode(form, listing[0].why) }), files: listing };
+      });
     }
     if (kind !== 'before') return [{ heading: [c[kind]], files }];
     // The opening of the series is the plainer reason, where it covers every
@@ -3083,7 +3096,7 @@ function linePart({ drawn, marker, points }, shared, says) {
     if (count > 1) said.append(dates, none ? `. ${c.why.none}.` : '');
     else said.append(none ? `${c.why.none}. ` : '', ...fillTemplateNodes(c.notListedIn, { title: named(only), rows: inFigures(only.rows) }));
   } else if (only.why?.form !== undefined) {
-    said.append(...fillTemplateNodes(c.listedAs, { form: callsignLink(only.why.form), which }));
+    said.append(...fillTemplateNodes(c.listedAs, { form: otherFormNode(only.why.form, only.why), which }));
   } else if (marker === '.') {
     for (const point of points) {
       const note = point.why?.note ?? null;

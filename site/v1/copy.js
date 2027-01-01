@@ -335,6 +335,8 @@ export const V1_COPY = {
     entryDate: '{label}: {day}',
     entryStartDate: 'Original start date',
     entryDatesUnchecked: 'Any dates this release gives could not be checked.',
+    // A file that has the callsign only with, or only without, a regional letter.
+    entryOtherForm: 'As {form}: {says}',
     entryInferred: 'We read a date in its place, “{form}”, and take it as this callsign.',
     entryReading: 'This is how this site reads the release. It is not a line copied from a file.',
     entryBack: 'Everything held for {callsign}',
@@ -991,6 +993,8 @@ export const V1_COPY = {
     // The regional-rendering note: a looked-up form resolved to the register's
     // core record. {cleaned} is the typed form; {key} the stored core.
     viaRenderingNote: 'This is the record for {key}. You looked up {cleaned}, which is that callsign with a regional letter; the Ofcom files list it without one.',
+    // The same where a list does have the form looked up, and none gives it a status.
+    viaRenderingHeldNote: 'This is the record for {key}. You looked up {cleaned}, which is that callsign with a regional letter. The Ofcom files list it both with and without the letter, and give a status only for the form without.',
     // The same note where the typed letter is not one the table lists: the
     // record shown is still named, and the form is not called regional.
     viaUnlistedLetterNote: 'This is the record for {key}, which is {cleaned} without its second letter. {meaning}',

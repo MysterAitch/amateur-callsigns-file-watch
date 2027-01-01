@@ -9,7 +9,7 @@
 
 import { SHARED_MODULE_BASE } from './shell.js';
 import { ENTRY_CALLSIGN_MAX, datesFor, entriesFor, renderEntry } from './file-entry.js';
-import { releasePageFinder } from './file-page-name.js';
+import { releasePage, releasePageFinder } from './file-page-name.js';
 import { carryCallsign } from './file-ref.js';
 
 // The prefix-sharded static data, deployed at the root beside this page.
@@ -25,10 +25,9 @@ async function fetchDataJson(rel) {
 
 /**
  * @typedef {object} SharedModules
- * @property {Pick<typeof import('../callsign.js'), 'shardNameFor'>} sharedCallsign
+ * @property {Pick<typeof import('../callsign.js'), 'answeringRecord' | 'shardNameFor'>} sharedCallsign
  * @property {Pick<typeof import('../callsign-events.js'), 'stripModel'>} sharedEvents
  * @property {Pick<typeof import('../ledger-query.js'), 'cleanCallsign'>} sharedLedger
- * @property {Pick<typeof import('../browser-query.js'), 'canonicalCallsign'>} sharedQuery
  */
 /** @typedef {import('../callsign-events.js').EventsMeta} EventsMeta */
 /** @typedef {import('../callsign-events.js').EventRecord} EventRecord */
@@ -40,13 +39,12 @@ async function fetchDataJson(rel) {
  * @returns {Promise<SharedModules>}
  */
 async function loadSharedModules() {
-  const [sharedCallsign, sharedEvents, sharedLedger, sharedQuery] = await Promise.all([
+  const [sharedCallsign, sharedEvents, sharedLedger] = await Promise.all([
     /** @type {Promise<typeof import('../callsign.js')>} */ (import(`./${SHARED_MODULE_BASE}callsign.js`)),
     /** @type {Promise<typeof import('../callsign-events.js')>} */ (import(`./${SHARED_MODULE_BASE}callsign-events.js`)),
     /** @type {Promise<typeof import('../ledger-query.js')>} */ (import(`./${SHARED_MODULE_BASE}ledger-query.js`)),
-    /** @type {Promise<typeof import('../browser-query.js')>} */ (import(`./${SHARED_MODULE_BASE}browser-query.js`)),
   ]);
-  return { sharedCallsign, sharedEvents, sharedLedger, sharedQuery };
+  return { sharedCallsign, sharedEvents, sharedLedger };
 }
 
 /**
@@ -88,25 +86,32 @@ async function entrySection(callsign, pageName, shared) {
     const metaPending = fetchDataJson('events/meta.json').then((json) => /** @type {EventsMeta} */ (json), () => null);
     const manifest = /** @type {{ datasets: Parameters<typeof entriesFor>[1], shards: string[], legend: { statuses: Record<string, string> } }} */ (await fetchDataJson('datasets.json'));
     const shardNames = new Set(manifest.shards);
-    /** @param {string} key @returns {Promise<{ h: string, i?: [number, string][] } | null>} the record held under exactly this key */
+    /** @typedef {Pick<import('../callsign.js').CallsignRecord, 'h' | 'i' | 'o'>} Held */
+    /** @param {string} key @returns {Promise<Held | null>} the record held under exactly this key */
     const recordOf = async (key) => {
-      const shard = /** @type {{ callsigns: Record<string, { h: string, i?: [number, string][] }> }} */ (await fetchDataJson(`${shared.sharedCallsign.shardNameFor(key, shardNames)}.json`));
+      const shard = /** @type {{ callsigns: Record<string, Held> }} */ (await fetchDataJson(`${shared.sharedCallsign.shardNameFor(key, shardNames)}.json`));
       return Object.hasOwn(shard.callsigns, key) ? shard.callsigns[key] : null;
     };
-    // As a lookup does: the form given, and failing that the callsign it is
-    // a regional form of (MW7TEE is M7TEE). The block names the one found.
-    let found = callsign;
-    let record = await recordOf(callsign);
-    if (record === null) {
-      const core = shared.sharedQuery.canonicalCallsign(callsign);
-      if (core !== null && core !== callsign) {
-        const coreRecord = await recordOf(core);
-        if (coreRecord !== null) { found = core; record = coreRecord; }
-      }
+    // The record a lookup shows, so that the two never disagree. The block
+    // names the callsign it is for.
+    const { key, record } = await shared.sharedCallsign.answeringRecord(callsign, recordOf);
+    const found = key ?? callsign;
+    // A file of this release can have the callsign only in another form. Only
+    // then is that form's record asked for, and its mark is the file's.
+    /** @type {Map<number, { form: string, marker: string }>} */
+    const otherForms = new Map();
+    for (const [form, positions] of Object.entries(record?.o ?? {})) {
+      const here = positions.filter((at) => !otherForms.has(at) && releasePage(manifest.datasets[at]) === pageName);
+      if (here.length === 0) continue;
+      const other = await recordOf(form);
+      if (other === null) throw new Error(`${found} is said to be listed as ${form}, which has no record`);
+      for (const at of here) otherForms.set(at, { form, marker: other.h.charAt(at) });
     }
-    const entries = entriesFor(pageName, manifest.datasets, record === null ? null : record.h, record?.i);
-    const listed = entries !== null && entries.some((entry) => entry.marker !== '.');
-    const dates = listed ? await releaseDates(found, pageName, await metaPending, manifest.datasets, shared) : [];
+    const entries = entriesFor(pageName, manifest.datasets, record === null ? null : record.h, record?.i, otherForms);
+    // The dates are kept under the form that the release lists.
+    const listed = (entries ?? []).filter((entry) => entry.marker !== '.').map((entry) => entry.form ?? found);
+    const datedAs = listed.includes(found) ? found : listed[0];
+    const dates = datedAs === undefined ? [] : await releaseDates(datedAs, pageName, await metaPending, manifest.datasets, shared);
     return { section: renderEntry(found, entries, manifest.legend.statuses, dates), named: found };
   } catch {
     // Data that cannot be fetched or is not the expected shape: say that it

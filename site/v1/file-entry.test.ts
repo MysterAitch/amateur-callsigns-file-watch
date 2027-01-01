@@ -12,12 +12,12 @@ import { initFilePage } from './file.js';
 import { renderStatic } from './file-sections.js';
 import { ENTRY_CALLSIGN_MAX, entriesFor, renderEntry } from './file-entry.js';
 import { QUERY_DISPLAY_MAX } from './callsign-sections.js';
+import { V1_COPY } from './copy.js';
 import * as sharedCallsign from '../callsign.js';
 import * as sharedEvents from '../callsign-events.js';
 import * as sharedLedger from '../ledger-query.js';
-import * as sharedQuery from '../browser-query.js';
 
-const loadShared = () => Promise.resolve({ sharedCallsign, sharedEvents, sharedLedger, sharedQuery });
+const loadShared = () => Promise.resolve({ sharedCallsign, sharedEvents, sharedLedger });
 
 const PAGE = fs.readFileSync(path.join('site', 'v1', 'file.html'), 'utf8');
 
@@ -58,9 +58,19 @@ const DATA: Record<string, unknown> = {
       M7TAP: { h: 'OL....', i: [[0, '20-Apr']] },
       // One character short of the six files held.
       M7TXX: { h: 'OL...' },
+      // The list published as a part has each of these only with a regional
+      // letter: the first with no status, the second with one.
+      M7TQQQ: { h: 'OL....', o: { MW7TQQQ: [3] } },
+      M7TQQZ: { h: 'O.....', o: { MW7TQQZ: [3] } },
     },
   },
-  'callsign/data/irregular.json': { callsigns: { 'M/9A2PIZ': { h: '?.....' } } },
+  'callsign/data/irregular.json': {
+    callsigns: {
+      'M/9A2PIZ': { h: '?.....' },
+      MW7TQQQ: { h: '...?..', o: { M7TQQQ: [0, 1] } },
+      MW7TQQZ: { h: '...L..', o: { M7TQQZ: [0] } },
+    },
+  },
   // The dates the files give, which are kept by release and not by file. Two
   // releases have any: the whole list (e0) and the first release on request
   // (r1). Its shards are its own: M7, where the callsigns above are in M7T.
@@ -299,6 +309,38 @@ describe('the callsign a release page was reached from', { tags: ['ui'] }, () =>
     expect(text(main, '.file-entry h2')).toBe('What this release records for M7TEE');
     expect(text(main, '.file-entry-says')).toBe('Allocated.');
     expect(main.querySelector('.file-entry-back a')?.getAttribute('href')).toBe('callsign.html?c=M7TEE');
+  });
+
+  it('FilePage_WhenReachedWithAFormThatOnlyAnotherReleaseLists_SaysWhatThisOneRecordsForTheCallsign', async () => {
+    // Another release lists MW7TQQQ and gives it no status, so the callsign
+    // without the letter is the one named.
+    const main = await openPage('/file-open-data-e0.html?c=MW7TQQQ');
+    expect(text(main, '.file-entry h2')).toBe('What this release records for M7TQQQ');
+    expect(text(main, '.file-entry-says')).toBe('Allocated.');
+  });
+
+  it('FilePage_WhenTheReleaseListsTheCallsignOnlyInAnotherForm_NamesTheFormAndSaysWhatItRecords', async () => {
+    // With the letter or without it in the address, and whichever is named.
+    for (const typed of ['M7TQQQ', 'MW7TQQQ']) {
+      const main = await openPage(`/file-open-data-e3.html?c=${typed}`);
+      expect(text(main, '.file-entry h2'), typed).toBe('What this release records for M7TQQQ');
+      expect(text(main, '.file-entry-says'), typed).toBe(`As MW7TQQQ: ${V1_COPY.callsign.files.markers['?']}`);
+    }
+    expect(text(await openPage('/file-open-data-e3.html?c=M7TQQZ'), '.file-entry-says')).toBe('As MW7TQQZ: Live.');
+    const own = await openPage('/file-open-data-e0.html?c=MW7TQQZ');
+    expect(text(own, '.file-entry h2')).toBe('What this release records for MW7TQQZ');
+    expect(text(own, '.file-entry-says')).toBe('As M7TQQZ: Allocated.');
+  });
+
+  it('FilePage_WhenOneListOfAReleaseHasTheCallsignAndNoneHasAnotherForm_NamesNoOtherForm', async () => {
+    expect(texts(await openPage('/file-foi-r1.html?c=M7TQQQ'), '.file-entry-files li')).toEqual(['Sheet of issued callsigns: Live.', 'Sheet of available callsigns: Not listed.']);
+  });
+
+  it('FilePage_WhenTheOtherFormCouldNotBeFetched_SaysItCouldNotBeCheckedAndNotThatItIsNotListed', async () => {
+    failing = ['irregular.json'];
+    const main = await openPage('/file-open-data-e3.html?c=M7TQQQ');
+    expect(text(main, '.file-entry')).toContain('could not be checked');
+    expect(text(main, '.file-entry')).not.toContain('Not listed');
   });
 
   it('FilePage_WhenReachedWithARegionalFormOfACallsignNotHeld_SaysNotListedForTheFormGiven', async () => {

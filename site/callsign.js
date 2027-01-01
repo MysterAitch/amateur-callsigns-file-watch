@@ -41,6 +41,7 @@ import { renderEventStrip } from './callsign-events.js';
  * @property {boolean | null} intendedComplete
  * @property {string} scopeNotes
  * @property {string} coverageNote
+ * @property {true} [noStatuses]  the list has no column for a status, so it gives none for any callsign
  * @property {{ what: string, letter?: string }} [leavesOut]  what a list is recorded as leaving out, in a reader's words, and the letter every callsign left out has, where one letter is what they share
  */
 
@@ -131,6 +132,32 @@ export function shardNameFor(cleaned, shardNames) {
     if (prefix.length === length && /^[A-Z0-9]+$/.test(prefix) && shardNames.has(prefix)) return prefix;
   }
   return 'irregular';
+}
+
+/**
+ * The record that answers a look-up: the form's own, or the one for the
+ * callsign without its regional letter (MW7TEE is M7TEE). The second answers
+ * where the form has no record, and where no list gives the form a status and
+ * some list gives the callsign one. The October 2015 list has no statuses and
+ * writes some 19,700 callsigns with a letter that every other list leaves out:
+ * answered with its own record, each would be said to have no status.
+ * @template {{ h: string }} T
+ * @param {string} cleaned
+ * @param {(form: string) => Promise<T | null>} recordOf  the record held under exactly that form
+ * @returns {Promise<{ key: string | null, record: T | null, viaRendering: boolean, ownHeld: boolean }>} `ownHeld`: the form as looked up has a record, whichever answers
+ */
+export async function answeringRecord(cleaned, recordOf) {
+  // Every mark but these three stands for a status, or for rows that differ on one.
+  /** @param {T} record */
+  const givesStatus = (record) => /[^.?-]/.test(record.h);
+  const own = await recordOf(cleaned);
+  const ownHeld = own !== null;
+  if (own === null || !givesStatus(own)) {
+    const core = canonicalCallsign(cleaned);
+    const main = core === null || core === cleaned ? null : await recordOf(core);
+    if (main !== null && (own === null || givesStatus(main))) return { key: core, record: main, viaRendering: true, ownHeld };
+  }
+  return { key: ownHeld ? cleaned : null, record: own, viaRendering: false, ownHeld };
 }
 
 // Short labels for the dataset-class vocabulary, for inline rendering. An
@@ -540,10 +567,8 @@ function loadShard(name) {
   return cached;
 }
 
-// Resolve a typed callsign: clean it, fetch its shard, and - when the literal
-// key misses - try the register's RSL-less core, so a regional rendering
-// (MW7TEE) answers with the core record (M7TEE), exactly as the Ledger's
-// placeholder hop does.
+// Resolve a typed callsign: clean it, and fetch the shard of the record that
+// answers it (answeringRecord).
 /**
  * @param {string} typed
  * @returns {Promise<Resolution>}
@@ -552,22 +577,12 @@ export async function resolveCallsign(typed) {
   const cleaned = cleanCallsign(typed);
   const manifest = await loadManifest();
   const shardNames = new Set(manifest.shards);
-  const shardName = shardNameFor(cleaned, shardNames);
-  const shard = await loadShard(shardName);
-  const direct = Object.hasOwn(shard.json.callsigns, cleaned) ? shard.json.callsigns[cleaned] : null;
-  if (direct !== null) {
-    return { typed, cleaned, key: cleaned, record: direct, viaRendering: false, shard: shardName, shardBytes: shard.bytes };
-  }
-  const core = canonicalCallsign(cleaned);
-  if (core !== null && core !== cleaned) {
-    const coreShardName = shardNameFor(core, shardNames);
-    const coreShard = await loadShard(coreShardName);
-    const coreRecord = Object.hasOwn(coreShard.json.callsigns, core) ? coreShard.json.callsigns[core] : null;
-    if (coreRecord !== null) {
-      return { typed, cleaned, key: core, record: coreRecord, viaRendering: true, shard: coreShardName, shardBytes: coreShard.bytes };
-    }
-  }
-  return { typed, cleaned, key: null, record: null, viaRendering: false, shard: shardName, shardBytes: shard.bytes };
+  const { key, record, viaRendering } = await answeringRecord(cleaned, async (form) => {
+    const { json } = await loadShard(shardNameFor(form, shardNames));
+    return Object.hasOwn(json.callsigns, form) ? json.callsigns[form] : null;
+  });
+  const shard = shardNameFor(key ?? cleaned, shardNames);
+  return { typed, cleaned, key, record, viaRendering, shard, shardBytes: (await loadShard(shard)).bytes };
 }
 
 // ---------------------------------------------------------------------------

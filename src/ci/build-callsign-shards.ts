@@ -177,6 +177,8 @@ export interface ShardDataset {
   coverageNote: string;
   // The same in a reader's words, where the observation gives them.
   leavesOut?: LeavesOut;
+  // The list has no column for a status, so it gives none for any callsign.
+  noStatuses?: true;
 }
 
 interface DatasetSource {
@@ -899,7 +901,9 @@ export function buildCallsignShards(
     const { dataset } = source;
     const isRegister = dataset.classes.includes('register-snapshot');
     const cells = new Map<string, CellAgg>();
-    for (const row of source.loadRows()) {
+    const rows = source.loadRows();
+    if (rows.every((row) => row.status === null)) dataset.noStatuses = true;
+    for (const row of rows) {
       const cleaned = cleanedCallsign(row.callsign);
       if (cleaned === '') {
         dataset.unkeyable += 1;

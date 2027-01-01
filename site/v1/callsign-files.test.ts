@@ -119,6 +119,21 @@ describe('Callsign page: why a held file does not list a callsign', { tags: ['ui
     expect(rows(root).map((r) => r[1])).toEqual([expect.stringContaining('Allocated'), expect.stringMatching(/^Listed as MM7TQQQ in /), expect.stringMatching(/^Not listed /), expect.stringContaining('Allocated')]);
   });
 
+  it('FilesSection_ForAFormThatIsAnsweredWithThisSameRecord_NamesItWithoutALink', () => {
+    // The list gives no statuses, so looking the form up would lead back here.
+    const files = [file('2013-09-06'), { ...file('2015-10-21'), noStatuses: true as const }, file('2016-09-20')];
+    const root = mounted('O.O', holdings(files), 'M7TQQQ', { otherwise: { MM7TQQQ: [1] } });
+    expect(reasons(root)).toEqual([['Listed there as MM7TQQQ', ['2015-10-21']]]);
+    expect(rows(root)[1]?.[1]).toMatch(/^Listed as MM7TQQQ in /);
+    expect(root.querySelector('a[href*="MM7TQQQ"]')).toBeNull();
+    // From the form's own page, the callsign without the letter is another record.
+    const own = mounted('O.O', holdings(files), 'MM7TQQQ', { otherwise: { M7TQQQ: [1] } });
+    expect(own.querySelector('a[href="callsign.html?c=M7TQQQ"]')).not.toBeNull();
+    // A form that some other list does give a status keeps its page.
+    const both = mounted('O..', holdings(files), 'M7TQQQ', { otherwise: { MM7TQQQ: [1, 2] } });
+    expect(both.querySelector('a[href="callsign.html?c=MM7TQQQ"]')).not.toBeNull();
+  });
+
   it('FilesSection_ForListsOfOtherKinds_SaysWhatTheyAreListsOf', () => {
     const root = mounted('O..', holdings([file('2013-01-01'), file('2014-03-14', POOL), file('2020-04-23', ADDENDUM)]));
     expect(reasons(root)).toEqual([['Lists only of callsigns then available', ['2014-03-14']], ['Lists of only some callsigns', ['2020-04-23']]]);
