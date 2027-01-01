@@ -594,6 +594,23 @@ export const V1_COPY = {
       // The notes: each a few words, with the rest on the callsign's own page.
       twice: 'Listed more than once',
       earlier: 'In an earlier file',
+      // How long the lists have said so (status-history.js). "Every list" is of
+      // those that give statuses, which everyList says once for the table.
+      since: '{status} in every list since {date} ({lists} lists)',
+      sinceEarliest: '{status} in every list since our earliest, {date} ({lists} lists)',
+      oneIncomplete: ', apart from 1 incomplete list',
+      manyIncomplete: ', apart from {count} incomplete lists',
+      everyList: '“Every list” means each one we hold that gives a status. A list we know to be incomplete is counted apart where it does not have the callsign.',
+      thisOnly: '{status} in this list only',
+      before: 'Before that, {counts}',
+      noneBefore: 'In no earlier list',
+      statusIn: '{status} in {count}',
+      noStatusIn: 'listed with no status in {count}',
+      listedNoStatus: 'Listed with no status',
+      oneOther: '{status} in 1 of the other {others} Ofcom publications we hold, of {date}',
+      manyOther: '{status} in {count} of the other {others} Ofcom publications we hold, the last of {date}',
+      mixedOther: 'In {count} of the other {others} Ofcom publications we hold, the last of {date}: {counts}',
+      noOther: 'In no Ofcom publication we hold',
       withheld: 'Ofcom withholds this suffix',
       kept: 'Kept for the holder of {callsign}',
       former: 'Series no longer issued',

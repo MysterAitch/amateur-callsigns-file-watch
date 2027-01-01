@@ -11,7 +11,7 @@ import { V1_COPY } from './copy.js';
 import { dayInWords } from './day-in-words.js';
 import { el } from './el.js';
 import { filePageName } from './file-page-name.js';
-import { fill, inFigures, link, pageHead } from './page-parts.js';
+import { fill, inAList, inFigures, link, pageHead } from './page-parts.js';
 
 /**
  * A file as its publisher made it, held byte for byte.
@@ -78,9 +78,6 @@ function splitLine({ datasets, originals }) {
   const [{ format }] = originals;
   return ` ${fill(/^XLS[XMB]?$/.test(format) ? copy.splitWorkbook : copy.splitFile, { ...values, format, names })}`;
 }
-
-/** @param {string[]} items @returns {string} */
-const inAList = (items) => (items.length < 3 ? items.join(' and ') : `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`);
 
 /** @param {FilePageModel} model */
 function summaryLine(model) {

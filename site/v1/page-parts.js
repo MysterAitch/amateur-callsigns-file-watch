@@ -86,6 +86,13 @@ export const callsignLink = (callsign) => link(callsignHref(callsign), callsign,
  */
 
 /**
+ * Items as a list in a sentence: "a", "a and b", or "a, b, and c".
+ * @param {string[]} items
+ * @returns {string}
+ */
+export const inAList = (items) => (items.length < 3 ? items.join(' and ') : `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`);
+
+/**
  * The way down to a page from the front page, as a trail of links.
  * @param {Crumb[]} trail
  * @returns {HTMLElement}
