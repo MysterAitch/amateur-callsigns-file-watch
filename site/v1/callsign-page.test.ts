@@ -35,7 +35,7 @@ const DATA: Record<string, unknown> = {
     counts: { datasets: 2, callsigns: 1, shards: 2, unkeyableRows: 1 },
     legend: { statuses: { O: 'Allocated' }, markers: {} },
     vocab: { product: [], type: [], impliedClass: [] },
-    shards: ['M7T', 'G3U', 'GR3', 'G0O'],
+    shards: ['M7T', 'MW7', 'G3U', 'GR3', 'G0O'],
     regionalLetters: { W: { region: 'Wales', scope: 'all' }, C: { region: 'Wales', scope: 'full-club-only' } },
     temporaryLetters: { R: [{ occasion: 'the Coronation', period: 'May and June 2023', notice: 'required', recordedBy: 'The RSGB' }] },
     temporarySuffixes: { '23C': [{ reason: 'for the Coronation', period: 'May and June 2023', notice: 'not-required', recordedBy: 'The RSGB' }] },
@@ -45,7 +45,21 @@ const DATA: Record<string, unknown> = {
     contestCallsigns: { updated: '2026-12-01', byStatus: { Issued: ['G0A'], Available: ['G0B'], Withdrawb: ['M5Z'] } },
     datasets: [ds(0, '2016-09-20', 139758), ds(1, '2026-09-22', 163341, 1)],
   },
-  'callsign/data/M7T.json': { callsigns: { M7TEE: { h: '.O', l: { d: 1, s: ['O'] }, a: { pre: 'M7', sfx: 'TEE', ph: 'M#7TEE' } } } },
+  'callsign/data/M7T.json': {
+    callsigns: {
+      M7TEE: { h: '.O', l: { d: 1, s: ['O'] }, a: { pre: 'M7', sfx: 'TEE', ph: 'M#7TEE' } },
+      // The first list has each of these only with a regional letter.
+      M7TQQQ: { h: '.O', l: { d: 1, s: ['O'] }, a: { pre: 'M7', sfx: 'TQQQ', ph: 'M#7TQQQ' }, o: { MW7TQQQ: [0] } },
+      M7TQQZ: { h: '.O', l: { d: 1, s: ['O'] }, a: { pre: 'M7', sfx: 'TQQZ', ph: 'M#7TQQZ' }, o: { MW7TQQZ: [0] } },
+    },
+  },
+  // One with no status there, and one with.
+  'callsign/data/MW7.json': {
+    callsigns: {
+      MW7TQQQ: { h: '?.', l: { d: 0 }, a: { pre: 'M7', rsl: 'W', sfx: 'TQQQ', ph: 'M#7TQQQ' }, o: { M7TQQQ: [1] } },
+      MW7TQQZ: { h: 'O.', l: { d: 0, s: ['O'] }, a: { pre: 'M7', rsl: 'W', sfx: 'TQQZ', ph: 'M#7TQQZ' }, o: { M7TQQZ: [1] } },
+    },
+  },
   // Its number is a 0, and the first letter after it an O.
   'callsign/data/G0O.json': { callsigns: { G0OO: { h: 'O.', l: { d: 0, s: ['O'] }, a: { pre: 'G0', sfx: 'OO', ph: 'G#0OO' } } } },
   'callsign/data/G3U.json': {
@@ -1494,6 +1508,19 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     // Whose record this is comes before anything else said about it: the
     // heading is not the callsign that was looked up.
     expect(answerCaveats()).toEqual(['This is the record for M7TEE. You looked up MW7TEE, which is that callsign with a regional letter; the Ofcom files list it without one. W is the regional letter for Wales.']);
+  });
+
+  it('CallsignPage_RegionalFormThatAListHasWithNoStatus_IsAnsweredWithTheCallsignsStatusAndSaysBothFormsAreListed', async () => {
+    await openPage('?c=MW7TQQQ');
+    expect(page().h1s).toEqual(['M7TQQQ']);
+    expect(answerLine()).toContain('Allocated');
+    expect(answerCaveats()).toEqual(['This is the record for M7TQQQ. You looked up MW7TQQQ, which is that callsign with a regional letter. The Ofcom files list it both with and without the letter, and give a status only for the form without. W is the regional letter for Wales.']);
+  });
+
+  it('CallsignPage_RegionalFormThatAListGivesAStatus_IsAnsweredWithItsOwnRecord', async () => {
+    await openPage('?c=MW7TQQZ');
+    expect(page().h1s).toEqual(['MW7TQQZ']);
+    expect(answerText()).not.toContain('This is the record for');
   });
 
   it('CallsignPage_FormOfAHeldCallsignWithALetterNotInOurTable_DoesNotCallItRegional', async () => {

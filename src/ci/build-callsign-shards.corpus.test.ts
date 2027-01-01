@@ -3,6 +3,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { buildCallsignShards, shardNameFor, MARKERS, type ShardBuildSummary, type ShardDataset } from './build-callsign-shards.ts';
+import { canonicalCallsign } from '../../site/browser-query.js';
+import { answeringRecord } from '../../site/callsign.js';
 import { STATUS_TERMS } from '../../site/v1/callsign-sections.js';
 import { DIRS } from '../shared/constants.ts';
 import { listArchiveKeys } from '../shared/archive.ts';
@@ -316,6 +318,38 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
         }
       }
     }
+  });
+
+  it('Lookup_OfEveryFormHeldWithARegionalLetter_GivesAStatusWhereverTheCallsignHasOne', async () => {
+    // The October 2015 list has no statuses and writes some 19,700 callsigns
+    // with a letter that every other list leaves out. Each gained a record of
+    // its own, and a look-up that had said "Allocated" said no status was held.
+    const gives = (history: string) => [...history].some((mark) => mark === '!' || Object.hasOwn(manifest.legend.statuses, mark));
+    const unanswered: string[] = [];
+    let answeredByTheMainRecord = 0;
+    for (const records of shardRecords.values()) {
+      for (const form of Object.keys(records)) {
+        const core = canonicalCallsign(form);
+        if (core === null || core === form) continue;
+        const main = findRecord(core);
+        if (main === undefined || !gives(main.h)) continue;
+        const { record, viaRendering } = await answeringRecord(form, (held) => Promise.resolve(findRecord(held) ?? null));
+        if (viaRendering) answeredByTheMainRecord += 1;
+        if (record === null || !gives(record.h)) unanswered.push(form);
+      }
+    }
+    expect(unanswered.length, 'forms whose look-up says no status is held').toBe(0);
+    expect(answeredByTheMainRecord, 'forms the main record answers for').toBeGreaterThan(19_000);
+  });
+
+  it('Manifest_AListWithNoStatusForAnyCallsign_IsMarkedSoAndNoOtherIs', () => {
+    const withAStatusColumn = new Set<number>();
+    for (const records of shardRecords.values()) {
+      for (const { h } of Object.values(records)) [...h].forEach((mark, i) => { if (mark !== '.' && mark !== '?') withAStatusColumn.add(i); });
+    }
+    const marked = manifest.datasets.flatMap((dataset, i) => (dataset.noStatuses === true ? [i] : []));
+    expect(marked).toEqual(manifest.datasets.flatMap((_, i) => (withAStatusColumn.has(i) ? [] : [i])));
+    expect(marked.map((i) => manifest.datasets[i].entry)).toContain('ofcom-307858793--callbook-callsigns');
   });
 
   it('Lookup_PlainFoundationCallsign_RoundTripsWithParsedComponentsAndLatestState', () => {

@@ -3,10 +3,10 @@
 // and renders the config-array sections (site/v1/callsign-sections.js) from the
 // resolved model.
 //
-// It REUSES a set of pure data modules — shardNameFor / latestSummary /
-// seenSummary / anatomyFigureParts / twinConflict from the callsign module,
-// stripModel from the events module, cleanCallsign / canonicalCallsign from the
-// query modules — loaded at runtime by dynamic import. Those modules are shared
+// It REUSES a set of pure data modules — answeringRecord / shardNameFor /
+// latestSummary / seenSummary / anatomyFigureParts / twinConflict from the
+// callsign module, stripModel from the events module, cleanCallsign /
+// callsignParts from the query modules — loaded at runtime by dynamic import. Those modules are shared
 // with the legacy tree but the v1 surface is SELF-CONTAINED: they are deployed
 // at the site ROOT beside this page (see src/ci/build-v1-shared-modules.ts), so
 // the import base is the page's own directory. The one deploy-layout constant,
@@ -199,9 +199,9 @@ export async function initCallsignPageV1(loadShared = loadSharedModules) {
     const [shared, manifestFile] = await Promise.all([loadShared(), fetchDataJson('datasets.json')]);
     const manifest = /** @type {import('../callsign.js').ShardManifest} */ (manifestFile.json);
     const { sharedCallsign, sharedEvents, sharedQuery, sharedLedger, sharedPrefix } = shared;
-    const { shardNameFor, latestSummary, seenSummary, anatomyFigureParts, twinConflict } = sharedCallsign;
+    const { answeringRecord, shardNameFor, latestSummary, seenSummary, anatomyFigureParts, twinConflict } = sharedCallsign;
     const { stripModel } = sharedEvents;
-    const { canonicalCallsign, callsignParts, callsignTextFlags } = sharedQuery;
+    const { callsignParts, callsignTextFlags } = sharedQuery;
     const { cleanCallsign, FLAG_NOTES: flagNotes, segmentsText } = sharedLedger;
 
     // What was typed against what will be looked up: the heading, breadcrumb,
@@ -249,20 +249,14 @@ export async function initCallsignPageV1(loadShared = loadSharedModules) {
       shardsAsked.set(name, asked);
       return asked;
     };
-    // viaRendering is true when the form resolved only via its regional-rendering
-    // core — the fast-answer note names it so the reader knows which record answered.
-    /** @type {(callsign: string) => Promise<{ key: string | null, record: import('../callsign.js').CallsignRecord | null, viaRendering: boolean }>} */
-    const recordOf = async (callsign) => {
-      const own = await callsignsIn(shardNameFor(callsign, shardNames));
-      if (Object.hasOwn(own, callsign)) return { key: callsign, record: own[callsign], viaRendering: false };
-      const core = canonicalCallsign(callsign);
-      if (core !== null && core !== callsign) {
-        const others = await callsignsIn(shardNameFor(core, shardNames));
-        if (Object.hasOwn(others, core)) return { key: core, record: others[core], viaRendering: true };
-      }
-      return { key: null, record: null, viaRendering: false };
-    };
-    const { key, record, viaRendering } = await recordOf(cleaned);
+    // The note beside the answer names the record that answered, where it is
+    // not the one of the form looked up.
+    /** @param {string} callsign */
+    const recordOf = (callsign) => answeringRecord(callsign, async (form) => {
+      const held = await callsignsIn(shardNameFor(form, shardNames));
+      return Object.hasOwn(held, form) ? held[form] : null;
+    });
+    const { key, record, viaRendering, ownHeld } = await recordOf(cleaned);
 
     // On a miss, the callsigns the entry could be with a letter O for the number
     // 0, and the like: only those that are held, since any word can look like
@@ -281,7 +275,7 @@ export async function initCallsignPageV1(loadShared = loadSharedModules) {
       const { suffixes, inSeries: bySeries } = /** @type {{ suffixes: Record<string, string[]>, inSeries?: import('./suffix-series.js').InSeries }} */ (json);
       return { withSuffix: Object.hasOwn(suffixes, cleaned) ? suffixes[cleaned] : [], inSeries: cleaned.length === 3 ? bySeries ?? null : null };
     }, () => ({ withSuffix: null, inSeries: null }));
-    const res = { key, record, cleaned, typed, viaRendering, input, lookalikes, withSuffix, suffixSeries: inSeries === null ? null : suffixInSeries(cleaned, inSeries, manifest) };
+    const res = { key, record, cleaned, typed, viaRendering, ownHeld, input, lookalikes, withSuffix, suffixSeries: inSeries === null ? null : suffixInSeries(cleaned, inSeries, manifest) };
 
     // The event dates, of the callsign that answered. Undefined where a file
     // they need could not be read: the page is then drawn as if it had none.

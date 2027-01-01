@@ -45,6 +45,7 @@ export function markInWords(marker, statuses) {
  * @property {string} marker                    the file's mark for the callsign
  * @property {string | null} note               how the file is known to be incomplete, where it is
  * @property {string} [inferred]                the date the file gives in the callsign's place, where it does
+ * @property {string} [form]                    the form the mark is for, where the file has the callsign only with or only without a regional letter
  */
 
 /**
@@ -59,9 +60,10 @@ export function markInWords(marker, statuses) {
  * @param {ReadonlyArray<{ lane?: unknown, entry?: unknown, file?: unknown, title?: unknown, intendedComplete?: unknown, coverageNote?: unknown, leavesOut?: unknown }>} datasets  the list of files held
  * @param {string | null} history  the callsign's history; null when it is in no file
  * @param {ReadonlyArray<readonly [number, string]>} [inferred]  the files that give a date in the callsign's place, by position, and that date
+ * @param {ReadonlyMap<number, { form: string, marker: string }>} [otherForms]  the files that have the callsign only in another form, by position, with that form and its mark
  * @returns {FileEntry[] | null}
  */
-export function entriesFor(pageName, datasets, history, inferred = []) {
+export function entriesFor(pageName, datasets, history, inferred = [], otherForms = new Map()) {
   const dates = new Map(inferred);
   if (history !== null && history.length !== datasets.length) return null;
   /** @type {(FileEntry & { fileName: string | null })[]} */
@@ -76,6 +78,7 @@ export function entriesFor(pageName, datasets, history, inferred = []) {
       marker: history === null ? '.' : history.charAt(at),
       note: incompleteNote(file),
       inferred: dates.get(at),
+      ...otherForms.get(at),
     });
   });
   if (entries.length === 0) return null;
@@ -121,6 +124,7 @@ export function fileNameInWords(fileName) {
  */
 function says(entry, statuses) {
   const said = markInWords(entry.marker, statuses);
+  if (entry.form !== undefined) return fill(V1_COPY.filePage.entryOtherForm, { form: entry.form, says: said });
   if (entry.inferred !== undefined) return `${said} ${fill(V1_COPY.filePage.entryInferred, { form: entry.inferred })}`;
   // Not being listed in a file known to be incomplete says little, so the
   // reader is told. A file that does list the callsign is not faulted for it.

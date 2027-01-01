@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  answeringRecord,
   shardNameFor,
   datasetClassLabel,
   describeCell,
@@ -84,6 +85,42 @@ describe('shardNameFor (client mirror of the builder rule)', { tags: ['ui'] }, (
     expect(shardNameFor('M/F1ABC', shards)).toBe('irregular');
     expect(shardNameFor('C', shards)).toBe('irregular');
     expect(shardNameFor('', shards)).toBe('irregular');
+  });
+});
+
+describe('which record answers a look-up', { tags: ['ui'] }, () => {
+  const answerTo = async (callsign: string, held: Record<string, string>) => {
+    const { key, viaRendering, ownHeld } = await answeringRecord(callsign, (form) => Promise.resolve(Object.hasOwn(held, form) ? { h: held[form] } : null));
+    return { key, viaRendering, ownHeld };
+  };
+
+  it('Lookup_OfAFormWithARecordAndAStatus_IsAnsweredWithItsOwnRecord', async () => {
+    expect(await answerTo('MM7TQQQ', { MM7TQQQ: 'O.', M7TQQQ: '.R' })).toEqual({ key: 'MM7TQQQ', viaRendering: false, ownHeld: true });
+    // Rows that disagree on the status do give one.
+    expect(await answerTo('MM7TQQQ', { MM7TQQQ: '!.', M7TQQQ: '.R' })).toEqual({ key: 'MM7TQQQ', viaRendering: false, ownHeld: true });
+  });
+
+  it('Lookup_OfAFormNoListGivesAStatus_IsAnsweredWithTheMainRecordWhereThatHasOne', async () => {
+    // One list has no status column; another has one, left blank.
+    for (const h of ['?.', '-.', '?-']) {
+      expect(await answerTo('MM7TQQQ', { MM7TQQQ: h, M7TQQQ: '.R' }), h).toEqual({ key: 'M7TQQQ', viaRendering: true, ownHeld: true });
+    }
+  });
+
+  it('Lookup_OfAFormWithNoStatusWhoseMainRecordHasNoneOrIsNotHeld_IsAnsweredWithItsOwn', async () => {
+    expect(await answerTo('MM7TQQQ', { MM7TQQQ: '?.', M7TQQQ: '.?' })).toEqual({ key: 'MM7TQQQ', viaRendering: false, ownHeld: true });
+    expect(await answerTo('MM7TQQQ', { MM7TQQQ: '?.' })).toEqual({ key: 'MM7TQQQ', viaRendering: false, ownHeld: true });
+  });
+
+  it('Lookup_OfAFormNotHeld_IsAnsweredWithTheMainRecordWhateverThatSays', async () => {
+    expect(await answerTo('MM7TQQQ', { M7TQQQ: '?.' })).toEqual({ key: 'M7TQQQ', viaRendering: true, ownHeld: false });
+  });
+
+  it('Lookup_OfTheMainFormOrOfNothingHeld_LooksNoFurther', async () => {
+    // The regional form has a status and the main one none: the letter is not guessed.
+    expect(await answerTo('M7TQQQ', { M7TQQQ: '?.', MM7TQQQ: '.O' })).toEqual({ key: 'M7TQQQ', viaRendering: false, ownHeld: true });
+    expect(await answerTo('MM7TQQQ', {})).toEqual({ key: null, viaRendering: false, ownHeld: false });
+    expect(await answerTo('F99ZZZ', {})).toEqual({ key: null, viaRendering: false, ownHeld: false });
   });
 });
 
