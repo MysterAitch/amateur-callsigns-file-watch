@@ -16,6 +16,7 @@ import * as sharedEvents from '../callsign-events.js';
 import * as sharedQuery from '../browser-query.js';
 import * as sharedLedger from '../ledger-query.js';
 import * as sharedPrefix from '../prefix-country.js';
+import { CALLSIGN_ANSWER, SUFFIX_ANSWER } from '../../src/ci/live-check-answers.ts';
 
 // The same shared modules the deployed page imports from beside itself, handed
 // in by static import (see initCallsignPageV1).
@@ -1161,6 +1162,19 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
       expect(document.querySelector('.callout')?.textContent).toContain('We hold a record of 1 callsign with the suffix TEE.');
       expect(document.querySelector('.callout')?.textContent).not.toContain('Not in the table');
       expect(suffixLinks()).toEqual([]);
+    });
+
+    it('CallsignPage_ForWhatTheLiveCheckLooksUp_ShowsWhatThatCheckWaitsFor', async () => {
+      for (const { typed, selector } of [CALLSIGN_ANSWER, SUFFIX_ANSWER]) {
+        await openPage(`?c=${typed}`);
+        expect(document.querySelector(selector)?.textContent, typed).toContain(typed);
+      }
+    });
+
+    it('CallsignPage_WhenTheFileOfSuffixesCannotBeRead_LacksWhatTheLiveCheckWaitsFor', async () => {
+      delete DATA[FILE];
+      await openPage(`?c=${SUFFIX_ANSWER.typed}`);
+      expect(document.querySelector(SUFFIX_ANSWER.selector)).toBeNull();
     });
 
     it('CallsignPage_ForAThreeLetterSuffixNoCallsignHeldHas_StillTablesEverySeries', async () => {

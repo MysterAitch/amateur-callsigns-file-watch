@@ -28,6 +28,7 @@ import { chromium, expect, type ConsoleMessage, type Page } from '@playwright/te
 import { consoleMessageText } from './console-message.ts';
 import { DatabaseReads, isDatabaseFile, READ_SENT_AGAIN, refusedRead } from './database-reads.ts';
 import { primeLedgerCdn } from './ledger-warmup.ts';
+import { CALLSIGN_ANSWER, SUFFIX_ANSWER } from './live-check-answers.ts';
 
 // Benign console output shared with console-check.ts. Keep tight + documented.
 const ALLOW: { pattern: RegExp; reason: string }[] = [
@@ -82,26 +83,23 @@ const LEDGER_TRANSITION_TIMEOUT_MS = 90_000;
 const CHECKS: Check[] = [
   {
     // The site's main use: a callsign typed on the front page, answered on the
-    // callsign page. The new site is one level up from the address given. The
-    // answer's section is on no page until a look-up has worked, and a failed
-    // one says so in the console, which fails the check too.
+    // callsign page. The new site is one level up from the address given. A
+    // look-up that fails says so in the console, which fails the check too.
     page: '../index.html',
     interact: async page => {
-      await page.fill('#csq', 'M7TEE');
+      await page.fill('#csq', CALLSIGN_ANSWER.typed);
       await page.click('form.lookup button[type="submit"]');
     },
-    resultSelector: '[data-section="fast-answer"]',
+    resultSelector: CALLSIGN_ANSWER.selector,
   },
   {
-    // A suffix typed there instead. The list is the only sign that the index of
-    // suffixes was built and read: without it the page still answers, as it
-    // does for any text it holds no record of.
+    // A suffix typed there instead.
     page: '../index.html',
     interact: async page => {
-      await page.fill('#csq', 'TEE');
+      await page.fill('#csq', SUFFIX_ANSWER.typed);
       await page.click('form.lookup button[type="submit"]');
     },
-    resultSelector: '.with-suffix',
+    resultSelector: SUFFIX_ANSWER.selector,
   },
   {
     page: 'index.html',
