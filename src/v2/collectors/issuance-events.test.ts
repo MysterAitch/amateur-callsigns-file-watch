@@ -53,7 +53,9 @@ const REISSUE_ENTRY = 'ofcom-498903--reissued-callsigns-since-2010'; // CSV work
 const RECIPROCAL_ENTRY = 'ofcom-498906--reciprocal-licences-since-2010'; // CSV workbook extract
 const TRANSFERS_ENTRY = 'wdtk-251507--reissue-policy'; // markdown-table transcription
 
-const ISSUANCE_EVENTS_ENTRY_KEYS = [REISSUE_ENTRY, RECIPROCAL_ENTRY, TRANSFERS_ENTRY];
+const G5_ENTRY = 'ofcom-01404249--g5-callsigns-issued-2021'; // CSV workbook extract
+
+const ISSUANCE_EVENTS_ENTRY_KEYS = [REISSUE_ENTRY, RECIPROCAL_ENTRY, TRANSFERS_ENTRY, G5_ENTRY];
 
 // The verbatim published headers (issue #813 Stage C2) - the raw-layer
 // predicates and manifest spellings, never the authored output names.
@@ -99,7 +101,7 @@ describe('issuance-events family collection', { tags: ['data-validity'] }, () =>
       // The subject is the source's own verbatim callsign header (issue #813
       // Stage C2) - never the authored 'callsign' output name; the manifest
       // @subject claim handles its placement, not column position.
-      expect(['Call Sign T-Number', 'Call Signs']).toContain(obs.subjectColumn);
+      expect(['Call Sign T-Number', 'Call Signs', 'Call sign / T-number']).toContain(obs.subjectColumn);
       expect(obs.sourceFile.startsWith(`foi/${source.entry}/`)).toBe(true);
       // Every observation carries the disclosure's vintage - load-bearing for a
       // dated event snapshot.

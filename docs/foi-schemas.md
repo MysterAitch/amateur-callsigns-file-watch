@@ -33,7 +33,7 @@ canonical format; the vocabulary here remains the contract in the interim.
 | family | core columns | description |
 |---|---|---|
 | `callsign-observation` | `callsign`, `status`, `licence_class` | one row per callsign asserting its state at the entry vintage (register snapshots, available lists); status and licence_class carry the source vocabulary verbatim, empty where the source asserts nothing |
-| `issuance-events` | `callsign`, `event`, `event_date` | one row per dated per-callsign event; the event vocabulary is authored per converter from the source document's own wording (reissued, reallocated, reciprocal-licence-issued) |
+| `issuance-events` | `callsign`, `event`, `event_date` | one row per dated per-callsign event; the event vocabulary is authored per converter from the source document's own wording (issued, reissued, reallocated, reciprocal-licence-issued) |
 | `suffix-list` | `suffix` | one row per three-letter suffix (the forbidden lists) - suffixes, not callsigns, by design |
 | `counts-aggregate` | `period` | one row per reporting period carrying counts, not per-callsign data; the period label is carried verbatim from the source |
 | `callsign-attributes` | `callsign` | one row per callsign (or per callsign-assignment) without a status assertion: attributes for downstream joins (e.g. the Pre-War annex), or the callsigns alone |
@@ -58,6 +58,7 @@ a header.
 | `status` | `issuance-events` | the licence status at disclosure, carried verbatim, when it accompanies event rows |
 | `licence_class` | `issuance-events` | the licence product/class vocabulary carried verbatim, when it accompanies event rows |
 | `reason` | `issuance-events` | the source's stated reason for the event, verbatim |
+| `previously_held` | `issuance-events` | whether the source says the callsign had been issued before this event ("Yes" / "No"), verbatim |
 | `licence_number` | `issuance-events` | the Siebel-format licence identifier, verbatim |
 | `con_id` | `issuance-events` | the Siebel-format contact/consent identifier, verbatim |
 | `amateur_radio_licences_issued` | `counts-aggregate` | count of amateur radio licences issued in the period (thousands separators stripped, otherwise verbatim) |
@@ -79,6 +80,7 @@ fail the conversion.
 | `available-suffix-lists-2013-style` | `wdtk-174341--available-callsigns-list`, `wdtk-197896--available-callsigns-list` |
 | `available-typed-export-7col` | `wdtk-294011--available-callsigns-list`, `wdtk-299321--available-callsigns-list` |
 | `available-typed-export-8col` | `wdtk-247308--available-callsigns-list`, `wdtk-261814--available-callsigns-list` |
+| `ofcom-01404249-g5-issued` | `ofcom-01404249--g5-callsigns-issued-2021` |
 | `ofcom-01420046-register` | `ofcom-01420046--allocated-reserved-callsigns` |
 | `ofcom-01453612-available` | `ofcom-01453612--available-callsigns` |
 | `ofcom-01775298-m7` | `ofcom-01775298--available-and-reserved-m7-callsigns` |
@@ -269,6 +271,22 @@ Required-present but not carried (issue #577 - VERIFIED against the actual raw v
 - `Allocated Flag`: verified constant `N` on every row
 
 Row order: **sorted-by-first-column** — source rows arrive in no meaningful order; sorted by callsign for diffability.
+
+### `ofcom-01404249-g5-issued`
+
+**`raw-extract-sheet-1-report1642431684548.csv`** (csv, utf8)
+
+| output column | source | kind |
+|---|---|---|
+| `callsign` | `Call sign / T-number` | verbatim |
+| `event` | constant `issued` | verbatim |
+| `event_date` | `Licence Issued Date` | iso-date |
+| `licence_class` | `Licence Type` | verbatim |
+| `previously_held` | `Previously Held` | verbatim |
+
+Row order: **sorted-by-first-column** — the source is already in callsign order, which says nothing of when each was issued.
+
+Date plausibility bound: 2022-01-27.
 
 ### `ofcom-01420046-register`
 

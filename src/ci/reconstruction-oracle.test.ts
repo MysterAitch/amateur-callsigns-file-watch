@@ -810,6 +810,7 @@ describe('the oracle declares its coverage and any residual gaps explicitly', { 
     // before anyone writes its conversion fails here; so does a reason left
     // behind once its entry is in the ledger.
     const reasons: Record<string, string> = {
+      'ofcom-01498528--licensees-by-title': 'it counts people by title, which no claim about a callsign or a licence can carry, and nothing uses it yet',
       'ofcom-2017-07-03--all-callsigns-with-status': 'the list was published only as a PDF printed from a spreadsheet, and has not been extracted',
       'ofcom-337399--all-callsigns-published-copy': 'its workbook is byte-identical to the one in wdtk-356636--all-callsigns-plus-forbidden, which is in the ledger',
       'wdtk-174543--licence-statistics': 'the answer is one figure in a sentence, with no table to convert',

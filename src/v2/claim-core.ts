@@ -273,8 +273,8 @@ export interface SourceObservationSet {
   encoding?: BufferEncoding;
   // The authored per-source EVENT vocabulary (issue #813 Stage C2), when the
   // source is an issuance-events disclosure: the word the converter binding pins
-  // from the disclosure's own covering-letter framing ('reissued' /
-  // 'reciprocal-licence-issued' / 'reallocated'). An authored word is not a
+  // from the disclosure's own covering-letter framing ('reissued',
+  // for instance). An authored word is not a
   // published byte, so it NEVER rides the raw layer: the emit path derives one
   // claim per row under AUTHORED_EVENT_RULE (issuance-event-emit.ts, reading out
   // Looked-up). Absent for every family that pins no event vocabulary.

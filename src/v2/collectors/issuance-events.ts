@@ -33,13 +33,13 @@
  * scope this emit retired was deleted in issue #813 Stage D.
  *
  * THE AUTHORED `event` WORD IS DERIVED, NOT RAW (Stage C2's semantic
- * correction). The event classification ('reissued' / 'reciprocal-licence-
- * issued' / 'reallocated') is the constant the converter binding pins from each
+ * correction). The event classification ('reissued', for
+ * instance) is the constant the converter binding pins from each
  * disclosure's own covering-letter wording - an authored word, not a published
  * cell - so it rides as ONE DERIVED CLAIM PER ROW under AUTHORED_EVENT_RULE
  * (issuance-event-emit.ts, reading out Looked-up), never as a raw claim. The
- * event DATE stays raw under its verbatim header ('Original Start Date' /
- * 'Start date') - one raw claim per published cell, never two.
+ * event DATE stays raw under its verbatim header ('Original Start Date',
+ * for instance) - one raw claim per published cell, never two.
  *
  * NOT conflated with register STATE, despite sharing the callsign subject. An
  * issuance event is a different assertion from a register snapshot: no

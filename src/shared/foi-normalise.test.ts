@@ -2122,6 +2122,22 @@ describe('FOI archive golden master', { tags: ['data-validity'] }, () => {
     expect(results[0].csv.split('\n').filter(line => line.includes(' 23:00:00'))).toHaveLength(178);
   });
 
+  it('FoiArchive_G5CallsignsIssuedIn2021_AgreeWithTheRegistersBeforeAndAfter', () => {
+    // The list is of callsigns issued in 2021. One that the register of April
+    // has as Allocated before its date here is one the list says was held before.
+    const [{ csv }] = expectEntryReproduced('ofcom-01404249--g5-callsigns-issued-2021', 'ofcom-01404249-g5-issued', [46]);
+    const rows = csv.trimEnd().split('\n').slice(1).map(line => line.split(','));
+    const allocatedIn = (entry: string, file: string): Set<string> => new Set(
+      fs.readFileSync(path.join(repoRoot, 'archive', 'foi', entry, file), 'utf8').split('\n').map(line => line.split(',')).filter(([, status]) => status === 'Allocated').map(([callsign]) => callsign));
+    const april = allocatedIn('ofcom-2021-04--all-callsigns', 'normalised--sheet-1-sheet1.csv');
+    const march = allocatedIn('ofcom-01420046--allocated-reserved-callsigns', 'normalised--sheet-1-report1646659776237.csv');
+    expect(rows.every(([callsign, event, date]) => callsign.startsWith('G5') && event === 'issued' && date.startsWith('2021-'))).toBe(true);
+    expect(rows.filter(([callsign]) => !march.has(callsign))).toEqual([]);
+    const allocatedTooEarly = rows.filter(([callsign, , date]) => april.has(callsign) && date > '2021-04-21');
+    expect(allocatedTooEarly.map(([, , , , held]) => held)).toEqual(['Yes', 'Yes']);
+    expect(rows.filter(([, , , , held]) => held === 'Yes').length).toBe(4);
+  });
+
   // The callsign+product+status disclosure-log register family (2024-2025):
   // one shared factory, three snapshots. Each must reproduce its committed
   // normalised file byte-for-byte from the archived raw CSV.
