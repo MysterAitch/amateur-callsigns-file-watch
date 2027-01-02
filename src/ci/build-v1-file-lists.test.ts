@@ -77,7 +77,7 @@ const ARCHIVE: Record<string, FakeEntry> = {
   },
 };
 
-const PAGES = ['files.html', 'ofcom-foi-responses.html'];
+const PAGES = ['ofcom-open-data.html', 'ofcom-foi-responses.html'];
 const committed = (page: string): string => fs.readFileSync(path.join('site', 'v1', page), 'utf8');
 
 function scaffold(datasets: FilePagesDataset[] | null = DATASETS, opts: { archive?: Record<string, FakeEntry>; holdingsCount?: number | null; page?: Record<string, string> } = {}): { site: string; archive: string } {
@@ -105,7 +105,7 @@ function scaffold(datasets: FilePagesDataset[] | null = DATASETS, opts: { archiv
 function built(datasets: FilePagesDataset[] = DATASETS, opts: Parameters<typeof scaffold>[1] = {}): { openData: Document; foi: Document; site: string; archive: string } {
   const at = scaffold(datasets, opts);
   buildV1FileLists(at.site, at.archive);
-  return { ...at, openData: served(at.site, 'files.html'), foi: served(at.site, 'ofcom-foi-responses.html') };
+  return { ...at, openData: served(at.site, 'ofcom-open-data.html'), foi: served(at.site, 'ofcom-foi-responses.html') };
 }
 
 const served = (site: string, page: string): Document => new JSDOM(fs.readFileSync(path.join(site, page), 'utf8')).window.document;
@@ -292,7 +292,7 @@ describe('build-v1-file-lists - what it refuses', { tags: ['unit'] }, () => {
     expect(build(DATASETS, { holdingsCount: null })).toThrow(/holdings\.json/);
   });
 
-  it.each([['files.html', OPEN_DATA_REGION_START], ['ofcom-foi-responses.html', FOI_REGION_START]])('FileLists_When%sHasLostItsMarkers_LeaveBothPagesAsTheyWere', (page, marker) => {
+  it.each([['ofcom-open-data.html', OPEN_DATA_REGION_START], ['ofcom-foi-responses.html', FOI_REGION_START]])('FileLists_When%sHasLostItsMarkers_LeaveBothPagesAsTheyWere', (page, marker) => {
     const { site, archive } = scaffold(DATASETS, { page: { [page]: committed(page).split(marker).join('') } });
     const before = PAGES.map(p => fs.readFileSync(path.join(site, p), 'utf8'));
     expect(() => buildV1FileLists(site, archive)).toThrow(/region/);
@@ -308,8 +308,8 @@ describe('build-v1-file-lists - what it refuses', { tags: ['unit'] }, () => {
   });
 
   it('FileLists_TheMarkersOfTheOpenDataPage_AreAPair', () => {
-    expect(committed('files.html').split(OPEN_DATA_REGION_START)).toHaveLength(2);
-    expect(committed('files.html').split(OPEN_DATA_REGION_END)).toHaveLength(2);
+    expect(committed('ofcom-open-data.html').split(OPEN_DATA_REGION_START)).toHaveLength(2);
+    expect(committed('ofcom-open-data.html').split(OPEN_DATA_REGION_END)).toHaveLength(2);
   });
 });
 

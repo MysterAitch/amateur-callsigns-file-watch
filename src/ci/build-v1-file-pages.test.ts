@@ -365,10 +365,10 @@ describe('build-v1-file-pages - the pages as served', { tags: ['unit'] }, () => 
     const { site, archiveDir } = scaffold(SIX_FILES, ARCHIVE);
     buildV1FilePages(site, archiveDir);
     const doc = page(site, 'file-open-data-2027-03-16.html');
-    expect(norm(doc.querySelector('title')?.textContent)).toBe('Ofcom open data, 16 March 2027 · Files · UK amateur radio callsigns');
+    expect(norm(doc.querySelector('title')?.textContent)).toBe('Ofcom open data, 16 March 2027 · Data · UK amateur radio callsigns');
     expect(described(doc)).toEqual(['Ofcom’s published list of UK amateur radio callsigns, dated 16 March 2027: 4,323 callsigns, and where to get the file.']);
     expect([...doc.querySelectorAll('h1')].map(h => norm(h.textContent))).toEqual(['2027-03-16']);
-    expect(links(doc, 'main nav.crumbs a')).toEqual([['Home', 'index.html'], ['Ofcom open data', 'files.html']]);
+    expect(links(doc, 'main nav.crumbs a')).toEqual([['Home', 'index.html'], ['Ofcom open data', 'ofcom-open-data.html']]);
     expect(norm(doc.querySelector('.file-summary')?.textContent)).toBe('4,323 callsigns. The latest.');
     expect(links(doc, '.file-get a')).toEqual([['Get the file (CSV, 2.0 MB)', `${RAW}/2027-03-16/raw.csv`]]);
     expect(links(doc, '.file-step a')).toEqual([['Previous: 2027-01-10', 'file-open-data-2027-01-10.html']]);
@@ -382,8 +382,8 @@ describe('build-v1-file-pages - the pages as served', { tags: ['unit'] }, () => 
     const docs = expectedFilePages(shared).map(name => page(site, name));
     const titles = docs.map(doc => norm(doc.querySelector('title')?.textContent));
     expect(titles.filter(title => title.startsWith('List of '))).toEqual([
-      'List of callsigns, 6 September 2011 · Files · UK amateur radio callsigns',
-      'List of Callsigns, May 2019 · Files · UK amateur radio callsigns',
+      'List of callsigns, 6 September 2011 · Data · UK amateur radio callsigns',
+      'List of Callsigns, May 2019 · Data · UK amateur radio callsigns',
     ]);
     expect(new Set(titles).size).toBe(5);
     expect(new Set(docs.flatMap(described)).size).toBe(5);
@@ -446,7 +446,7 @@ describe('build-v1-file-pages - the pages as served', { tags: ['unit'] }, () => 
   it('FilePages_WhenBuilt_LinkNowhereThisSiteDoesNotServeExceptTheHeldFiles', () => {
     const { site, archiveDir } = scaffold(SIX_FILES, ARCHIVE);
     buildV1FilePages(site, archiveDir);
-    const pages = new Set([...expectedFilePages(SIX_FILES), 'index.html', 'files.html', 'ofcom-foi-responses.html', 'callsign.html', 'on-this-day.html', 'timeline.html', 'how-to-get-the-raw-data.html', 'glossary.html', 'anatomy.html']);
+    const pages = new Set([...expectedFilePages(SIX_FILES), 'index.html', 'ofcom-open-data.html', 'ofcom-foi-responses.html', 'callsign.html', 'on-this-day.html', 'timeline.html', 'using-the-data.html', 'glossary.html', 'anatomy.html']);
     for (const name of expectedFilePages(SIX_FILES)) {
       const html = fs.readFileSync(path.join(site, name), 'utf8');
       expect(html).not.toContain('v0');
@@ -466,7 +466,7 @@ describe('build-v1-file-pages - the pages as served', { tags: ['unit'] }, () => 
     const doc = page(site, 'file-foi-r-two.html');
     expect(doc.querySelector('main img')).toBeNull();
     expect(norm(doc.querySelector('h1')?.textContent)).toBe('Register <img src=x onerror=1> & more');
-    expect(norm(doc.querySelector('title')?.textContent)).toBe('Register <img src=x onerror=1> & more · Files · UK amateur radio callsigns');
+    expect(norm(doc.querySelector('title')?.textContent)).toBe('Register <img src=x onerror=1> & more · Data · UK amateur radio callsigns');
     expect(doc.querySelector('head img')).toBeNull();
     expect(described(doc)[0]).toMatch(/^Register <img src=x onerror=1> & more\. /);
   });
@@ -479,7 +479,7 @@ describe('build-v1-file-pages - the pages as served', { tags: ['unit'] }, () => 
     const { site, archiveDir } = scaffold(priced, ARCHIVE);
     buildV1FilePages(site, archiveDir);
     const doc = page(site, 'file-foi-r-two.html');
-    expect(norm(doc.querySelector('title')?.textContent)).toBe("Fees $& $' $` $$ list · Files · UK amateur radio callsigns");
+    expect(norm(doc.querySelector('title')?.textContent)).toBe("Fees $& $' $` $$ list · Data · UK amateur radio callsigns");
     expect(doc.querySelectorAll('title').length).toBe(1);
     expect(described(doc)).toHaveLength(1);
     expect(described(doc)[0]).toMatch(/^Fees \$& \$' \$` \$\$ list\. Released by Ofcom on request, /);
@@ -559,6 +559,6 @@ describe('build-v1-file-pages - the committed template', { tags: ['unit'] }, () 
     expect(html.split('<!-- v1-file-static -->')).toHaveLength(2);
     expect(html.split('<!-- /v1-file-static -->')).toHaveLength(2);
     expect(html).toContain('<meta name="robots" content="noindex">');
-    expect(html).toContain('<title>A file · Files · UK amateur radio callsigns</title>');
+    expect(html).toContain('<title>A file · Data · UK amateur radio callsigns</title>');
   });
 });

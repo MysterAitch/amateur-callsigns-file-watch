@@ -182,6 +182,9 @@ nav.section-pages a[aria-current]{font-weight:600;color:var(--ink)}
 @media(max-width:560px){.files-count{font-size:20px}}
 .files-ours{margin:8px 0 0;max-width:640px;color:var(--ink-2)}
 .files-list{margin-top:40px}
+/* Words of a page itself, not of a table: a line is no longer than it reads well. */
+[data-page="using"] .files-list :is(p,ul){max-width:640px;margin:8px 0}
+[data-page="using"] .files-list li{margin:4px 0}
 
 /* ---- the page of one release: its name, what it holds, the file, its neighbours ---- */
 .file-page .crumbs{padding:0 0 14px}

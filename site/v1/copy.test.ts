@@ -100,20 +100,19 @@ describe('v1 copy — claims bar', { tags: ['unit'] }, () => {
 
   it('CoinedVocabulary_ProjectionAndFold_AreGlossedOrPlainAtFirstUse', () => {
     // D1: a non-specialist meets "projection" with an inline first-use gloss, and
-    // the outward-facing ways-in card drops the internal "folded" metaphor for a
-    // plain word.
+    // the outward-facing ways-in card does without the internal "folded" metaphor.
     expect(V1_COPY.home.trust).toContain('copied straight from one dated file');
     expect(V1_COPY.home.cards.rawData.say).not.toContain('folded');
-    expect(V1_COPY.home.cards.rawData.say).toContain('built from them');
   });
 
-  it('WaysInRawDataCard_PromisesOnlyWhatTheRawDataPageDelivers', () => {
-    // The raw-data page links the archived files and the code that builds the
-    // databases; it does not link a download of any built database yet. The
-    // card must not send readers there for one. The card is on no page now;
-    // the files page's link to that page is held to the same promise.
-    expect(V1_COPY.home.cards.rawData.say.toLowerCase()).not.toContain('download');
-    expect(V1_COPY.filesPage.howToGet.toLowerCase()).not.toContain('download');
+  it('LinksToUsingTheData_PromiseWhatThatPageAnswersAndNoDownload', () => {
+    // The page says whose the data is and what may be done with it. It links no
+    // download of a database yet, so nothing may send a reader there for one.
+    for (const said of [V1_COPY.home.cards.rawData.say, V1_COPY.filesPage.using, V1_COPY.callsign.usingLead]) {
+      expect(said).toMatch(/\bowns?\b/);
+      expect(said).toMatch(/you may (?:do|use)/);
+      expect(said).not.toMatch(/download|database|archive|code/i);
+    }
   });
 
   it('GlossaryRegistry_RslAndSuffix_AcknowledgeTheirVariants', () => {

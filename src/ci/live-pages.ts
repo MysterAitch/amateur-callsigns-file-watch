@@ -6,7 +6,7 @@
 
 const NEW_PAGES = [
   '../index.html',
-  '../files.html',
+  '../ofcom-open-data.html',
   '../ofcom-foi-responses.html',
   '../reference-tables.html',
   // A page of one file, opened as a callsign's page links to it: it loads more
@@ -16,7 +16,7 @@ const NEW_PAGES = [
   '../callsign.html?c=M7TEE',
   '../on-this-day.html',
   '../timeline.html',
-  '../how-to-get-the-raw-data.html',
+  '../using-the-data.html',
   '../glossary.html',
   '../anatomy.html',
   '../club-callsigns.html',

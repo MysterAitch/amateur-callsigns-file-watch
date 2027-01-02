@@ -15,6 +15,9 @@ describe('the pages opened in a browser after a deploy', { tags: ['unit'] }, () 
       // Served in place of an address that does not exist, which the browser
       // itself reports as an error. smoke-test.ts checks it.
       .filter(file => file !== '404.html')
+      // Old addresses, each of which leaves at once for a page that is opened.
+      // smoke-test.ts checks where they send a reader.
+      .filter(file => !['files.html', 'how-to-get-the-raw-data.html'].includes(file))
       // The pattern the page of each file is written from, and not itself served.
       .filter(file => file !== 'file.html');
     expect(pages.length).toBeGreaterThan(8);

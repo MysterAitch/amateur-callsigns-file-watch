@@ -67,12 +67,13 @@ function sections() {
     {
       label: j.data,
       pages: [
-        { id: 'files', label: j.openData, href: 'files.html' },
+        { id: 'files', label: j.openData, href: 'ofcom-open-data.html' },
         { id: 'foi', label: j.foi, href: 'ofcom-foi-responses.html' },
         { id: 'reference', label: j.reference, href: 'reference-tables.html' },
-        { id: 'raw', label: j.raw, href: 'how-to-get-the-raw-data.html' },
+        { id: 'using', label: j.using, href: 'using-the-data.html' },
       ],
-      // One release, reached from the lists of them.
+      // One release, reached from the lists of them. A page's old address,
+      // which sends a reader on, is here too: it is no page of the menu.
       unlisted: 'release',
     },
     {
@@ -217,7 +218,7 @@ export function renderFooter(facts = RECORD_FACTS) {
   wrap.appendChild(el('p', { class: 'foot-prov' }, V1_COPY.footer.line));
   // Ofcom's terms ask whoever copies its files to say whose copyright they are.
   const owner = el('p', { class: 'foot-prov' }, `${V1_COPY.footer.owner} `);
-  owner.appendChild(el('a', { href: 'how-to-get-the-raw-data.html#reuse' }, V1_COPY.footer.reuse));
+  owner.appendChild(el('a', { href: 'using-the-data.html' }, V1_COPY.footer.reuse));
   wrap.appendChild(owner);
   wrap.appendChild(el('p', { class: 'foot-prov' }, el('a', { href: REPORT_FORM }, V1_COPY.footer.report)));
   foot.appendChild(wrap);

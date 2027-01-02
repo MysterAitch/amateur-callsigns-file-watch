@@ -121,7 +121,7 @@ describe('build-v1-home-static - the home page served with no script', { tags: [
     expect(fileRows(doc)).toEqual(MARCH_2027_ROWS);
     expect(newestList(doc)).toBe('Newest list: 16 March 2027, with 4,323 callsigns.');
     // Each count is one of a list that is a page of its own, one link away.
-    expect([...doc.querySelectorAll(`${FILES} tbody a`)].map(a => a.getAttribute('href'))).toEqual(['files.html', 'ofcom-foi-responses.html']);
+    expect([...doc.querySelectorAll(`${FILES} tbody a`)].map(a => a.getAttribute('href'))).toEqual(['ofcom-open-data.html', 'ofcom-foi-responses.html']);
   });
 
   it('HomePage_WhenAFileReleasedOnRequestIsNewerThanTheRegister_CountsItAndKeepsTheRegisterAsTheNewestList', () => {
