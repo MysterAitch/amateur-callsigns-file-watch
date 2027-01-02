@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
-import { EXPECTED_FOI_SECTIONS, findFoiSectionGaps, findStaleRegisterRows, findUnmatchedIngestedRows, REGISTER_FILE } from './register-crosscheck.ts';
+import { EXPECTED_FOI_SECTIONS, findEntriesNotNamed, findFoiSectionGaps, findUndefinedStatuses, findStaleRegisterRows, findUnmatchedIngestedRows, REGISTER_FILE } from './register-crosscheck.ts';
 import { assertNonEmpty } from '../testing/non-vacuity.ts';
 
 // Test names follow Subject_Scenario_Outcome per project convention.
@@ -319,6 +319,44 @@ describe('Source-register cross-check', { tags: ['unit'] }, () => {
   it('RegisterCrosscheck_NewFoiSectionNotYetExpected_IsNamedSoItsLaterLossWouldBeNoticed', () => {
     const extended = `${fs.readFileSync(REGISTER_FILE, 'utf8')}\n## FOI datasets on paper\n\nNone yet.\n`;
     expect(findFoiSectionGaps(extended)).toEqual([{ section: 'FOI datasets on paper', gap: 'not-expected' }]);
+  });
+
+  it('RegisterCrosscheck_LiveRegister_NamesEveryArchivedEntry', () => {
+    // The other direction from the pending-row gate, which finds a row only by
+    // an id in its first cell: an entry nothing in the register points to.
+    expect(findEntriesNotNamed(fs.readFileSync(REGISTER_FILE, 'utf8'))).toEqual([]);
+  });
+
+  it('RegisterCrosscheck_EntryCitedOnlyByItsNumber_IsNamedAsMissing', () => {
+    const entry = 'wdtk-238892--out-of-sequence-callsigns';
+    const byNumberAlone = liveRegisterWith(entry, 'WDTK 238892');
+    expect(findEntriesNotNamed(byNumberAlone)).toEqual([entry]);
+  });
+
+  it('RegisterCrosscheck_LiveRegister_UsesOnlyTheStatusesItDefines', () => {
+    expect(findUndefinedStatuses(fs.readFileSync(REGISTER_FILE, 'utf8'))).toEqual([]);
+  });
+
+  it.each([
+    ['in landing', ['in landing']],
+    ['**graduated to archive/foi**', ['**graduated to archive/foi**']],
+    ['', ['']],
+    ['ingested', []],
+    ['ingested (record)', []],
+    ['pending-fetch', []],
+    ['not-held', []],
+  ])('RegisterCrosscheck_RowWithStatus_%s_IsReportedUnlessDefined', (status, expected) => {
+    const synthetic = [
+      '**Statuses**: `ingested` (in the archive) ·', '`pending-fetch` (known) · `not-held` (the answer is the record).', '',
+      '## FOI datasets — register snapshots', '',
+      '| source | data vintage | status | notes |', '|---|---|---|---|',
+      `| A list | 2028-01-01 | ${status} | see \`in landing\` |`,
+    ].join('\n');
+    expect(findUndefinedStatuses(synthetic).map(r => r.status)).toEqual(expected);
+  });
+
+  it('RegisterCrosscheck_RegisterThatDefinesNoStatuses_IsRefused', () => {
+    expect(() => findUndefinedStatuses('## FOI datasets — register snapshots\n')).toThrow(/defines no statuses/);
   });
 
   it('RegisterCrosscheck_LiveRegisterWithCrlfLineEndings_StillFindsEveryExpectedSection', () => {

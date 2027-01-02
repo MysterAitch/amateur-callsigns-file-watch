@@ -30,6 +30,12 @@
  * A third check (#1121) asks whether the second one looked at every section
  * it should have: see EXPECTED_FOI_SECTIONS.
  *
+ * All of those start from a row whose status is one of the defined words. A
+ * row saying "in landing" was none of them, so nothing read it, and four rows
+ * went on saying that, or something like it, of entries long in the archive.
+ * So findUndefinedStatuses refuses any other status, and findEntriesNotNamed
+ * starts from the archive and finds an entry that no row names.
+ *
  * Output drives register-tidying commits; run via
  * `node src/ci/register-crosscheck.ts` (exit code 1 when any check finds
  * something). CI does not run this script; it runs the same checks over the
@@ -288,11 +294,55 @@ export function findUnmatchedIngestedRows(registerMarkdown: string, foiDir: stri
   return unmatched;
 }
 
+// Archive entries whose whole key appears nowhere in the register.
+export function findEntriesNotNamed(registerMarkdown: string, foiDir: string = FOI_ARCHIVE_DIR): string[] {
+  return listFoiEntryKeys(foiDir).filter(key => !registerMarkdown.includes(key));
+}
+
+export interface UndefinedStatus {
+  line: number;
+  status: string;
+}
+
+// Rows of the FOI sections whose status is not one the register defines at
+// its top. A defined status may be followed by a note in brackets.
+export function findUndefinedStatuses(registerMarkdown: string): UndefinedStatus[] {
+  const lines = registerMarkdown.split(/\r?\n/);
+  const start = lines.findIndex(line => line.startsWith('**Statuses**'));
+  const end = lines.indexOf('', start);
+  const definitions = start === -1 ? '' : lines.slice(start, end === -1 ? undefined : end).join(' ');
+  const defined = new Set([...definitions.matchAll(/`([^`]+)` \(/g)].map(match => match[1]));
+  if (defined.size === 0) throw new Error('source-register.md defines no statuses, so no row can be checked against them');
+  const found: UndefinedStatus[] = [];
+  let statusIndex = -1;
+  let inFoiSection = false;
+  lines.forEach((line, i) => {
+    if (/^##\s+/.test(line)) {
+      inFoiSection = FOI_SECTION_HEADING.test(line);
+      statusIndex = -1;
+      return;
+    }
+    if (!inFoiSection || !line.startsWith('|') || isSeparatorRow(line)) return;
+    if (isSeparatorRow(lines[i + 1] ?? '')) {
+      statusIndex = tableRowCells(line).map(cell => cell.toLowerCase()).indexOf('status');
+      return;
+    }
+    const status = tableRowCells(line)[statusIndex] ?? '';
+    if (!defined.has(status.replace(/ \([^()]*\)$/, ''))) found.push({ line: i + 1, status });
+  });
+  return found;
+}
+
 function main(): void {
   const registerMarkdown = fs.readFileSync(REGISTER_FILE, 'utf8');
   const stale = findStaleRegisterRows(registerMarkdown);
   const gaps = findFoiSectionGaps(registerMarkdown);
   const unmatched = findUnmatchedIngestedRows(registerMarkdown);
+  const notNamed = findEntriesNotNamed(registerMarkdown);
+  const undefinedStatuses = findUndefinedStatuses(registerMarkdown);
+
+  for (const key of notNamed) console.log(`source-register.md: no row names archive/foi/${key}`);
+  for (const { line, status } of undefinedStatuses) console.log(`source-register.md line ${line}: "${status}" is not a status the register defines`);
 
   if (stale.length === 0) {
     console.log('source-register.md: no pending rows reference ingested entries.');
@@ -319,7 +369,7 @@ function main(): void {
     }
   }
 
-  if (stale.length > 0 || gaps.length > 0 || unmatched.length > 0) {
+  if ([stale, gaps, unmatched, notNamed, undefinedStatuses].some(found => found.length > 0)) {
     process.exitCode = 1;
   }
 }
