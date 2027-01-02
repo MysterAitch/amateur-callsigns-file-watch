@@ -243,7 +243,7 @@ nav.journeys a.brand[aria-current="page"]{text-decoration:none}
 .club-lists .of-status{white-space:nowrap}
 .club-lists .files-note{white-space:normal}
 @media(max-width:560px){.club-lists .of-status{display:block}}
-@media(max-width:350px){
+@media(max-width:400px){
   .club-lists .files-table tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
   .club-lists .files-table tr>:first-child{grid-column:1/-1;border-bottom:0;padding-bottom:0}
   .club-lists .files-table tr>:nth-child(2):last-child{grid-column:1/-1}
