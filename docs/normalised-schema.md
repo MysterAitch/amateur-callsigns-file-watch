@@ -257,15 +257,16 @@ that publication's absences exactly like a declared-partial's: **not
 evidence.** The published `combined.sqlite`'s `history_datasets` table carries
 this so the register-history timeline demotes such publications
 automatically, and entry pages surface the observation under their heading. A
-release on request takes the same field, and three of them have it: Ofcom gave the
-lists of 24 November 2023, 7 December 2023, and 22 July 2024 with the same rows
-filtered out.
+release on request takes the same field: Ofcom gave the lists of 24 November 2023,
+7 December 2023, and 22 July 2024 with the same rows filtered out, and that of
+30 April 2024 without most of the Available ones.
 
 The statement is written for whoever keeps the archive. `leavesOut` says the same
 to a reader: `what` completes "leaves out ...", and `letter`, where every callsign
 left out has one letter in it, lets a callsign's own page say why it is missing.
-`everyAllocated: true`, here or in `intendedCoverage`, says that no Allocated
-callsign is known to be missing. Without it, a list with a gap is left out of the
+`everyAllocated: true`, here or in `intendedCoverage`, says that the list can still
+be counted for its Allocated callsigns (`LeavesOut` in `src/shared/utils.ts` says
+when that is so). Without it, a list with a gap is left out of the
 counts of what was allocated in each list, on the page of callsign series.
 
 ## Evolving the schema

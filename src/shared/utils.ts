@@ -313,7 +313,9 @@ export interface LeavesOut {
   // they share: a callsign's own page can then say why it is missing.
   letter?: string;
   // Set where no Allocated callsign is known to be missing, bar a handful, so
-  // that the list can still be counted beside whole ones for that. Never false:
+  // that the list can still be counted beside whole ones for that. Visitors'
+  // do not count against it: they are in no series, and that is what is counted
+  // (src/ci/allocated-over-time.ts). Never false:
   // where more are missing, or nobody has looked, it is left out.
   everyAllocated?: true;
 }

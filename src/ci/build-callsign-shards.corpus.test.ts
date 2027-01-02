@@ -13,7 +13,7 @@ import { defaultFoiDir } from '../shared/foi-archive.ts';
 import { parseCsvCached } from '../shared/parse-cache.ts';
 import { allocatedOverTime } from './allocated-over-time.ts';
 import type { ArchiveMeta } from '../shared/utils.ts';
-import { cleanedCallsign, loadReferenceData } from '../sources/ofcom-amateur/components.ts';
+import { cleanedCallsign, loadReferenceData, parseCallsign } from '../sources/ofcom-amateur/components.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
 import { assertNonEmpty } from '../testing/non-vacuity.ts';
 import { pinArchiveToFrozenBaseline } from '../testing/frozen-baseline-archive.ts';
@@ -247,15 +247,29 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
       return meta.intendedCoverage?.everyAllocated === true || d.leavesOut?.everyAllocated === true;
     });
     // The list of 24 December 2026 is outside the archive this file reads.
-    expect(said.map(({ d }) => d.entry)).toEqual(['ofcom-2020-03-26--allocated-callsigns', '2026-06-23']);
+    expect(said.map(({ d }) => d.entry)).toEqual(['ofcom-2020-03-26--allocated-callsigns', 'ofcom-2024-04-30--copy-all-callsigns--all-callsigns', '2026-06-23']);
     const allocated = Object.entries(manifest.legend.statuses).find(([, status]) => status === 'Allocated')?.[0] ?? '';
-    const histories = [...shardRecords.values()].flatMap(records => Object.values(records).map(r => r.h));
+    // Read as the counts read them: with and without a regional letter is one
+    // callsign, and one in no series (a visitor's) is not counted.
+    const ref = loadReferenceData();
+    const historiesOf = new Map<string, string[]>();
+    for (const records of shardRecords.values()) {
+      for (const [key, { h }] of Object.entries(records)) {
+        const { parseStatus, prefixSeries, suffix } = parseCallsign(key, '', ref);
+        if (parseStatus !== 'parsed' || prefixSeries === '') continue;
+        const callsign = `${prefixSeries} ${suffix}`;
+        historiesOf.set(callsign, [...(historiesOf.get(callsign) ?? []), h]);
+      }
+    }
+    const callsigns = [...historiesOf.values()];
     const at = (vintage: string): number => manifest.datasets.findIndex(d => d.vintage === vintage);
-    const lacking = (i: number, before: number, after: number): number => histories.filter(h => h[before] === allocated && h[after] === allocated && h[i] === '.').length;
+    const isAllocated = (forms: readonly string[], i: number): boolean => forms.some(h => h[i] === allocated);
+    const lacking = (i: number, before: number, after: number): number => callsigns.filter(forms => isAllocated(forms, before) && isAllocated(forms, after) && forms.every(h => h[i] === '.')).length;
     expect(lacking(said[0].i, at('2019-09-12'), at('2021-01-29'))).toBeLessThan(10);
+    expect(lacking(said[1].i, at('2024-01'), at('2024-06-14'))).toBe(2);
     // No later whole list is in the archive this file reads, so these are the two
     // before, and what they agree on may since have stopped being allocated.
-    expect(lacking(said[1].i, at('2025-09-11'), at('2025-11-11'))).toBeLessThan(300);
+    expect(lacking(said[2].i, at('2025-09-11'), at('2025-11-11'))).toBeLessThan(300);
     // The same count finds a list that does lack them.
     expect(lacking(at('2025-06-04'), at('2025-04-08'), at('2025-09-11'))).toBeGreaterThan(2000);
   });

@@ -4,8 +4,10 @@
  *
  * A list is left out where Allocated callsigns are recorded as missing from it:
  * counting it would show a fall that never happened. The five left out for that
- * by the end of 2026 lack 2,200 to 9,700. Of those kept, the worst known is the
- * list of 30 April 2024, without 69 that the lists either side of it have.
+ * by the end of 2026 lack 2,200 to 9,700. One with a gap is
+ * kept only if its record says everyAllocated. The list of 30 April 2024 does:
+ * it is without 2 that the lists either side of it have, and 53 visitors'
+ * callsigns, which are in no series.
  *
  * WHAT IT REFUSES. A status nobody has described, which may be allocated under
  * another name, and two lists in one release, which a reader could not tell

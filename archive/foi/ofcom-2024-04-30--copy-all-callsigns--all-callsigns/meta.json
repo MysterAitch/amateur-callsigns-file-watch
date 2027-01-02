@@ -15,6 +15,15 @@
   "outcome": "successful",
   "dataVintage": "2024-04-30",
   "dataVintageNote": "stated by Ofcom: its letter (letterUrl) describes the list as 'as of 30 April 2024', the date the report was generated, and the filename says '30-apr-24'. The file has no date column to check it against.",
+  "qualityObservations": [
+    {
+      "observedAt": "2027-01-02",
+      "statement": "345 callsigns that have the same status in the lists before and after this one are not in it: 252 Available, all 82 visitors' callsigns (those that begin M/, 53 of them Allocated), 9 with no status, and 2 others that are Allocated. So it has about one in three of the Available callsigns. Why they are missing is not known.",
+      "evidence": "153,127 callsigns have the same status in the lists of January 2024 and 14 June 2024, and 345 of them are not here. 392 are Available in both, 266 of them missing: 14 visitors', and 252 of the other 378. This list has 145 Available, against 447 in January and 444 in June. A callsign with and without a regional letter is counted once, and cells turned into dates are counted as the callsigns they were. Ofcom's list of available callsigns as of 29 April 2024 (its reply 01805917, which is not in the archive) has 280, and 215 of those are not here.",
+      "coverageAffecting": true,
+      "leavesOut": { "what": "most Available callsigns, and almost all those of visitors", "everyAllocated": true }
+    }
+  ],
   "datasetClasses": ["register-snapshot"],
   "converter": { "script": "src/shared/foi-normalise.ts", "variant": "ofcom-2024-04-30-register" },
   "relatedEntries": [
