@@ -315,6 +315,14 @@ export const V1_COPY = {
       other: { name: 'Anything else that we can read', note: '' },
       unread: { name: 'Not readable as a callsign', note: '' },
     },
+    // The entries behind that last count.
+    unreadable: {
+      show: 'Show those not readable as a callsign ({count})',
+      entry: 'As the list has it',
+      status: 'Status',
+      blank: 'Blank',
+      noStatus: 'No status',
+    },
     visitors: {
       title: 'Where visitors’ callsigns are from',
       country: 'Country',

@@ -9,7 +9,7 @@ import { dayInWords, formatSeriesIntroMonth } from './day-in-words.js';
 import { el } from './el.js';
 import { sizeInWords } from './file-sections.js';
 import { table } from './files-sections.js';
-import { fill, inFigures, link, pageHead, seriesAnchor, seriesName, sideSection, withLink } from './page-parts.js';
+import { callsignLink, fill, inFigures, link, pageHead, seriesAnchor, seriesName, sideSection, withLink } from './page-parts.js';
 
 /**
  * @typedef {object} Series
@@ -25,6 +25,7 @@ import { fill, inFigures, link, pageHead, seriesAnchor, seriesName, sideSection,
  * @property {{ level: 'Foundation' | 'Intermediate' | 'Full' | null, series: Series[] }[]} levels  null for series our table does not have
  * @property {{ ways: number, withheld: number, allocatedWithheld: number, allocatedTwo: number }} most  how many three-letter suffixes there are and how many Ofcom withholds; then the allocated callsigns outside that sum, with a withheld suffix and with two letters
  * @property {Record<Form, number>} forms every entry of the list, by how its callsign is written
+ * @property {{ entry: string, status: string }[]} unreadable  the entries counted as unread, as the list has them
  * @property {{ countries: { country: string, entries: number }[], unplaced: number }} visitors  the visitors' callsigns by country, most first; and those that no one country can be given for
  * @property {string[]} clubLetters       the regional letters that only a club uses
  * @property {{ levels: readonly string[], lists: { date: string, page: string, allocated: number[] }[], file: { href: string, bytes: number } } | null} overTime  what was allocated at each level in every list counted, newest first
@@ -35,7 +36,7 @@ import { fill, inFigures, link, pageHead, seriesAnchor, seriesName, sideSection,
 const LEFTOVERS = new Set(['other', 'unread']);
 
 /** @param {SeriesModel} model @returns {HTMLElement} */
-function formsSection({ forms, clubLetters }) {
+function formsSection({ forms, unreadable, clubLetters }) {
   const copy = V1_COPY.seriesPage;
   const letters = `${clubLetters.slice(0, -1).join(', ')}, or ${clubLetters[clubLetters.length - 1]}`;
   const rows = /** @type {[Form, { name: string, note: string }][]} */ (Object.entries(copy.forms))
@@ -44,7 +45,24 @@ function formsSection({ forms, clubLetters }) {
       note === '' ? name : el('span', null, name, ' ', el('span', { class: 'whose-day' }, fill(note, { letters }))),
       inFigures(forms[form]),
     ]);
-  return el('section', { class: 'files-list form-list' }, el('h2', null, copy.formsTitle), table([copy.form, copy.entries], rows));
+  return el('section', { class: 'files-list form-list' }, el('h2', null, copy.formsTitle), table([copy.form, copy.entries], rows),
+    unreadable.length === 0 ? null : unreadableList(unreadable));
+}
+
+/**
+ * A look-up reads only letters and digits, so an entry with anything else in it
+ * would lead to another callsign's page, or to none: it is not a link.
+ * @param {SeriesModel['unreadable']} unreadable @returns {HTMLElement}
+ */
+function unreadableList(unreadable) {
+  const copy = V1_COPY.seriesPage.unreadable;
+  const rows = unreadable.map(({ entry, status }) => [
+    /^[A-Z0-9]+$/i.test(entry) ? callsignLink(entry) : entry === '' ? copy.blank : entry,
+    status === '' ? copy.noStatus : status,
+  ]);
+  return el('details', { class: 'files-more' },
+    el('summary', null, fill(copy.show, { count: inFigures(unreadable.length) })),
+    table([copy.entry, copy.status], rows));
 }
 
 /** Rows shown before the rest are folded away. */
