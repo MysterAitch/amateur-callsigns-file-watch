@@ -1,18 +1,19 @@
 // @ts-check
-// v1 FILES PAGE: every file held, listed by the route it came by. The page is
-// rendered once, at deploy, by src/ci/build-v1-files.ts, which stamps what
-// renderStatic returns into files.html. Nothing here runs in the browser: the
-// list is the same for every reader, so there is no second render to keep in
+// v1 LISTS OF FILES: Ofcom's open data, and its responses to Freedom of
+// Information requests, each on a page of its own. Both are rendered once, at
+// deploy, by src/ci/build-v1-file-lists.ts. Nothing here runs in the browser:
+// a list is the same for every reader, so there is no second render to keep in
 // step with the first.
 //
-// Each row leads to its release's own page (file-sections.js says where that
-// is). The dataset list's own links lead to the previous site.
+// A row leads to its release's own page (file-sections.js says where that is).
+// The dataset list's own links lead to the previous site.
 
 import { V1_COPY } from './copy.js';
 import { el } from './el.js';
-import { filePageName } from './file-sections.js';
+import { filePageName, sizeInWords } from './file-sections.js';
 import { fill, inFigures, link, sideSection } from './page-parts.js';
 
+/** @typedef {import('./file-sections.js').OriginalFile} OriginalFile */
 /**
  * One of Ofcom's published lists.
  * @typedef {object} PublishedFile
@@ -21,30 +22,34 @@ import { fill, inFigures, link, sideSection } from './page-parts.js';
  * @property {number} records         every record in the file
  * @property {boolean} latest         the newest whole list held
  * @property {string | null} note     how the list is known to be incomplete, in words
+ * @property {OriginalFile[]} files
  */
 /**
- * One release made on request, however many files it holds.
- * @typedef {object} RequestedRelease
- * @property {string} entry
- * @property {string | null} date
- * @property {string} title           the title the dataset list gives the release
- * @property {number} datasets        datasets this site made from it
- * @property {string | null} note     how the release is known to be incomplete, in words
- */
-/**
- * @typedef {object} FilesModel
- * @property {number} publications    dated publications held: the count the page header also states
- * @property {number} undated         publications with no date, listed and counted apart
+ * @typedef {object} OpenDataModel
  * @property {number | null} firstYear
  * @property {number | null} lastYear
  * @property {PublishedFile[]} published    newest first
- * @property {RequestedRelease[]} onRequest newest first, undated last
+ */
+/**
+ * One response, however many files came with it.
+ * @typedef {object} FoiResponse
+ * @property {string} entry
+ * @property {string | null} page     its own page, where it has one
+ * @property {string | null} date
+ * @property {string} title
+ * @property {string | null} note     what there is to say of it, in sentences
+ * @property {(({ kind: 'file' } & OriginalFile) | { kind: 'request', href: string })[]} files
+ */
+/**
+ * @typedef {object} FoiModel
+ * @property {number} responses
+ * @property {number} lookedUp        how many of them the look-up uses
+ * @property {number | null} firstYear
+ * @property {number | null} lastYear
+ * @property {{ id: 'with-status' | 'without-status' | 'forbidden-suffixes' | 'counts' | 'other-replies', responses: FoiResponse[] }[]} groups
  */
 
-// How many releases on request show before the rest fold away. The newest are
-// the ones a reader is likeliest to want; the fold keeps the page's two lists
-// within sight of each other.
-export const RELEASES_SHOWN = 6;
+const OFCOM_RESPONSES = 'https://www.ofcom.org.uk/about-ofcom/freedom-of-information/foi-responses';
 
 /** @param {string[]} labels @param {(string | HTMLElement)[][]} rows */
 export function table(labels, rows) {
@@ -66,101 +71,83 @@ export function table(labels, rows) {
   return t;
 }
 
-/** @param {FilesModel} model */
-function countLine(model) {
-  const copy = V1_COPY.filesPage;
-  const values = { publications: inFigures(model.publications), first: model.firstYear ?? '', last: model.lastYear ?? '' };
-  let line = model.firstYear === null || model.lastYear === null ? fill(copy.countNoYears, values) : fill(copy.count, values);
-  if (model.undated === 1) line += ` ${copy.undatedOne}`;
-  if (model.undated > 1) line += ` ${fill(copy.undatedMany, { undated: inFigures(model.undated) })}`;
-  return line;
+/**
+ * A link to one file, which shows its kind and its size. Many rows show the
+ * same, so its full name also says what it is a file of.
+ * @param {string} href @param {string} label @param {string} of
+ */
+function fileLink(href, label, of) {
+  const a = link(href, label);
+  a.setAttribute('aria-label', `${label}: ${of}`);
+  return a;
 }
 
-/** @param {PublishedFile} file */
-function publishedRow(file) {
+/** @param {OriginalFile} file @param {string} of */
+function originalLink({ format, bytes, href, from }, of) {
   const copy = V1_COPY.filesPage;
-  return [releaseLink('open-data', file.entry, `${file.date ?? copy.noDate}${file.latest ? copy.latest : ''}`), inFigures(file.records), file.note ?? ''];
+  return fileLink(href, fill(from === undefined ? copy.file : copy.callsignsOnly, { format, size: sizeInWords(bytes) }), of);
 }
 
-/** @param {string} lane @param {string} entry @param {string} label */
-const releaseLink = (lane, entry, label) => link(filePageName(lane, entry), label);
+/** @param {HTMLElement[]} links */
+const inLines = (links) => (links.length === 1 ? links[0] : el('span', null, ...links.flatMap((a, i) => (i === 0 ? [a] : [el('br'), a]))));
 
-/** @param {RequestedRelease} release */
-function requestedRow(release) {
-  const copy = V1_COPY.filesPage;
-  const { title, note } = release;
-  return [
-    releaseLink('foi', release.entry, `${copy.foiPrefix}${release.date ?? copy.noDate}`),
-    // Few releases have a note, so it goes under the title and not in a column.
-    note === null ? title : el('span', null, title, ' ', el('span', { class: 'files-note' }, note)),
-    inFigures(release.datasets),
-  ];
-}
+/** @param {string} id @param {string | null} heading @param {HTMLElement} rows */
+const listSection = (id, heading, rows) => el('section', { class: 'files-list file-list', id }, heading === null ? null : el('h2', null, heading), rows);
+
+/** @param {HTMLElement} lists @param {...HTMLElement} side */
+const withSide = (lists, ...side) => el('div', { class: 'files-page' }, lists, el('aside', { class: 'files-side' }, ...side));
+
+const howToGet = () => sideSection(V1_COPY.filesPage.usingLabel, link('how-to-get-the-raw-data.html', V1_COPY.filesPage.howToGet));
 
 /**
- * The page's content below its heading: the count, the two lists, and the
- * side column.
- * @param {FilesModel} model
+ * Ofcom's open data: every list it has published there, below the heading.
+ * @param {OpenDataModel} model
  * @returns {HTMLElement}
  */
 export function renderStatic(model) {
   const copy = V1_COPY.filesPage;
-  const page = el('div', { class: 'files-page' });
+  const count = { count: inFigures(model.published.length), first: model.firstYear ?? '', last: model.lastYear ?? '' };
+  const rows = model.published.map((file) => {
+    const date = file.date ?? copy.noDate;
+    return [
+      link(filePageName('open-data', file.entry), `${date}${file.latest ? copy.latest : ''}`),
+      inFigures(file.records),
+      file.note ?? '',
+      inLines(file.files.map((original) => originalLink(original, date))),
+    ];
+  });
+  const lists = el('div', { class: 'files-lists' },
+    el('p', { class: 'files-count' }, model.firstYear === null ? copy.none : fill(copy.count, count)),
+    listSection('published', null, table([copy.release, copy.callsigns, copy.notes, copy.getFile], rows)));
+  const others = sideSection(copy.othersLabel, copy.others, link('ofcom-foi-responses.html', V1_COPY.foiPage.title), '.');
+  others.setAttribute('id', 'on-request');
+  return withSide(lists, sideSection(copy.sourceLabel, copy.source), others, howToGet());
+}
 
-  const lists = el('div', { class: 'files-lists' });
-  lists.appendChild(el('p', { class: 'files-count' }, countLine(model)));
-
-  const published = el('section', { class: 'files-list' });
-  published.setAttribute('id', 'published');
-  published.appendChild(el('h2', null, copy.publishedLabel));
-  published.appendChild(model.published.length === 0
-    ? el('p', null, copy.none)
-    : table([copy.release, copy.callsigns, copy.notes], model.published.map(publishedRow)));
-  lists.appendChild(published);
-
-  const onRequest = el('section', { class: 'files-list' });
-  onRequest.setAttribute('id', 'on-request');
-  onRequest.appendChild(el('h2', null, copy.onRequestLabel));
-  const labels = [copy.release, copy.released, copy.datasetCount];
-  if (model.onRequest.length === 0) {
-    onRequest.appendChild(el('p', null, copy.none));
-  } else {
-    onRequest.appendChild(table(labels, model.onRequest.slice(0, RELEASES_SHOWN).map(requestedRow)));
-    const rest = model.onRequest.slice(RELEASES_SHOWN);
-    if (rest.length > 0) {
-      const fold = el('details', { class: 'files-more' });
-      fold.appendChild(el('summary', null, fill(copy.more, { count: inFigures(rest.length) })));
-      fold.appendChild(table(labels, rest.map(requestedRow)));
-      onRequest.appendChild(fold);
-    }
+/**
+ * Ofcom's responses to Freedom of Information requests, under what each gives.
+ * @param {FoiModel} model
+ * @returns {HTMLElement}
+ */
+export function renderFoiResponses(model) {
+  const copy = V1_COPY.foiPage;
+  const files = V1_COPY.filesPage;
+  const lists = el('div', { class: 'files-lists' },
+    el('p', { class: 'files-count' }, fill(copy.count, { count: inFigures(model.responses), first: model.firstYear ?? '', last: model.lastYear ?? '', used: inFigures(model.lookedUp) })));
+  for (const { id, responses } of model.groups) {
+    const rows = responses.map(({ page, date, title, note, files: offered }) => {
+      const shown = date ?? files.noDate;
+      const of = `${title}, ${shown}`;
+      return [
+        page === null ? shown : link(page, shown),
+        // Few have a note, so it goes under the title and not in a column.
+        note === null ? title : el('span', null, title, ' ', el('span', { class: 'files-note' }, note)),
+        inLines(offered.map((file) => (file.kind === 'request' ? fileLink(file.href, copy.request, of) : originalLink(file, of)))),
+      ];
+    });
+    const section = listSection(id, copy.groups[id], table([copy.date, copy.released, copy.links], rows));
+    if (id === 'forbidden-suffixes') section.appendChild(el('p', { class: 'note' }, copy.suffixes, link('withheld-suffixes.html', copy.suffixesLink), '.'));
+    lists.appendChild(section);
   }
-  lists.appendChild(onRequest);
-
-  // What the lists above say of one kind of licence, so no more of them.
-  const clubs = el('section', { class: 'files-list', id: 'clubs' });
-  clubs.appendChild(el('h2', null, copy.clubLabel));
-  clubs.appendChild(el('p', null, copy.club, link('club-callsigns.html', copy.clubLink), '.'));
-  lists.appendChild(clubs);
-
-  // Not Ofcom's, and not counted among its files.
-  const contest = el('section', { class: 'files-list', id: 'contest' });
-  contest.appendChild(el('h2', null, copy.contestLabel));
-  contest.appendChild(el('p', null, copy.contest, link('contest-callsigns.html', copy.contestLink), '.'));
-  lists.appendChild(contest);
-
-  // Suffixes, not callsigns, so not in the count above either.
-  const withheld = el('section', { class: 'files-list', id: 'withheld' });
-  withheld.appendChild(el('h2', null, copy.withheldLabel));
-  withheld.appendChild(el('p', null, copy.withheld, link('withheld-suffixes.html', copy.withheldLink), '.'));
-  lists.appendChild(withheld);
-  page.appendChild(lists);
-
-  const side = el('aside', { class: 'files-side' });
-  side.appendChild(sideSection(copy.sourceLabel, copy.source));
-  const using = sideSection(copy.usingLabel, link('how-to-get-the-raw-data.html', copy.howToGet));
-  using.appendChild(el('p', { class: 'hero-note' }, copy.independent));
-  side.appendChild(using);
-  page.appendChild(side);
-
-  return page;
+  return withSide(lists, sideSection(files.sourceLabel, copy.source, link(OFCOM_RESPONSES, copy.sourceLink), '.'), sideSection(copy.datesLabel, copy.dates), howToGet());
 }

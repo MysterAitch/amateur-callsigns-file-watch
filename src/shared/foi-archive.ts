@@ -139,6 +139,9 @@ export interface FoiEntryMeta {
   // scopeNotes is required where complete is false. Pages put it at the end of
   // a sentence of their own, so it is a phrase with no full stop.
   intendedCoverage?: IntendedCoverage;
+  // Anything else a reader of the list of responses should be told of this one,
+  // in a sentence or two. It is shown as written, so it names no person.
+  listingNote?: string;
   // What we have since found wrong with the data, as for a published list. One
   // that says callsigns are left out is taken to be true of every list here.
   qualityObservations?: QualityObservation[];

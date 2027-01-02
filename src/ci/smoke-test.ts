@@ -87,12 +87,12 @@ async function expectOk(pathRel: string, label = pathRel): Promise<void> {
   }
 }
 
-// The first release page of one kind that the served files page links to, or
-// null where it links to none (or cannot be read: the files page's own check
+// The first release page of one kind that the served list of that kind links to,
+// or null where it links to none (or cannot be read: the list's own check
 // reports that).
-async function firstReleasePageLinked(lane: string): Promise<string | null> {
+async function firstReleasePageLinked(lane: string, list: string): Promise<string | null> {
   try {
-    const res = await fetchRetry('../files.html', { method: 'GET', headers: { ...IDENTITY } }, CHECK_ATTEMPTS, CHECK_DELAY_MS);
+    const res = await fetchRetry(`../${list}`, { method: 'GET', headers: { ...IDENTITY } }, CHECK_ATTEMPTS, CHECK_DELAY_MS);
     if (res.status !== 200) return null;
     const match = new RegExp(`href="(file-${lane}-[a-z0-9-]+\\.html)"`).exec(await res.text());
     return match === null ? null : match[1];
@@ -262,7 +262,8 @@ async function main(): Promise<void> {
   await expectPageContent('../', { include: ['UK amateur radio callsigns', 'Look up'] }, 'root / (v1 home)');
   // The files page is a placeholder until its list is stamped at deploy, so the
   // check asks for the list's own table, not only the heading.
-  await expectPageContent('../files.html', { include: ['UK amateur radio callsigns', '<h1>Files</h1>', 'class="files-table"'], exclude: ['The list of files is added when the site is built.'] }, 'root /files.html (v1)');
+  await expectPageContent('../files.html', { include: ['UK amateur radio callsigns', '<h1>Ofcom open data</h1>', 'class="files-table"'], exclude: ['This page is filled in when the site is built.'] }, 'root /files.html (v1)');
+  await expectPageContent('../ofcom-foi-responses.html', { include: ['UK amateur radio callsigns', '<h1>Ofcom FOI responses</h1>', 'class="files-table"'], exclude: ['This page is filled in when the site is built.'] }, 'root /ofcom-foi-responses.html (v1)');
   await expectPageContent('../club-callsigns.html', { include: ['UK amateur radio callsigns', '<h1>Club callsigns</h1>', 'class="files-table"'], exclude: ['This page is filled in when the site is built.'] }, 'root /club-callsigns.html (v1)');
   await expectOk('../club-lists/club-callsigns.csv', 'root /club-lists/ (every club callsign)');
   await expectPageContent('../contest-callsigns.html', { include: ['UK amateur radio callsigns', '<h1>Contest callsign tables</h1>', 'class="files-table"'], exclude: ['This page is filled in when the site is built.'] }, 'root /contest-callsigns.html (v1)');
@@ -272,12 +273,11 @@ async function main(): Promise<void> {
   await expectPageContent('../callsign-series.html', { include: ['UK amateur radio callsigns', '<h1>Callsign series</h1>', 'id="series-M7"'], exclude: ['This page is filled in when the site is built.'] }, 'root /callsign-series.html (v1)');
   await expectOk('../callsign-series/allocated-by-series.csv', 'root /callsign-series/ (every series in every list)');
   // A release's page is written at deploy from a template, and its name changes
-  // with each publication, so the pages checked are the ones the files page
-  // itself links to first: the newest published list, and the newest release
-  // made on request. A page still saying it is to be filled in is the template.
-  for (const lane of ['open-data', 'foi']) {
-    const page = await firstReleasePageLinked(lane);
-    if (page === null) { fail(`release page (${lane})`, 'the files page links to none'); continue; }
+  // with each publication, so the pages checked are the ones each list links to
+  // first. A page still saying it is to be filled in is the template.
+  for (const [lane, list] of [['open-data', 'files.html'], ['foi', 'ofcom-foi-responses.html']] as const) {
+    const page = await firstReleasePageLinked(lane, list);
+    if (page === null) { fail(`release page (${lane})`, `${list} links to none`); continue; }
     await expectPageContent(`../${page}`, { include: ['UK amateur radio callsigns', 'class="file-get"', 'href="https://github.com/MysterAitch/amateur-callsigns-file-watch/raw/main/archive/'], exclude: ['This page is filled in when the site is built.'] }, `root /${page} (v1)`);
   }
   await expectPageContent('../callsign.html', { include: ['UK amateur radio callsigns', 'Look up a callsign'] }, 'root /callsign.html (v1)');

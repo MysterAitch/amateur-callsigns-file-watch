@@ -425,17 +425,17 @@ describe('v1 home - the lookup beside the files', { tags: ['ui'] }, () => {
   it('Files_FromAManifestWithBothRoutes_TabulatesEachRouteWithItsCountAndYears', () => {
     const files = filesOf(withLanes());
     expect(norm(files.querySelector('h2')?.textContent)).toBe('The files');
-    expect([...files.querySelectorAll('thead th')].map((th) => norm(th.textContent))).toEqual(['Kind', 'Held', 'Years']);
+    expect([...files.querySelectorAll('thead th')].map((th) => norm(th.textContent))).toEqual(['Kind', 'In the look-up', 'Years']);
     expect(rowsOf(files)).toEqual([
-      ['Ofcom’s published lists', '3', '2017 to 2026'],
+      ['Ofcom open data', '3', '2017 to 2026'],
       // One year is said once, not as a span from itself to itself.
-      ['Released on request (Freedom of Information)', '1', '2013'],
+      ['Ofcom FOI responses', '1', '2013'],
     ]);
   });
 
   it('Files_WhenARouteHoldsNothing_SaysNoneAndNamesNoYears', () => {
     const files = filesOf({ ...holdingsFixture(), count: 3, lanes: [LANES[0], { lane: 'foi', count: 0, firstYear: null, lastYear: null }] });
-    expect(rowsOf(files)[1]).toEqual(['Released on request (Freedom of Information)', '0', 'none']);
+    expect(rowsOf(files)[1]).toEqual(['Ofcom FOI responses', '0', 'none']);
   });
 
   it('Files_NewestWholeRegister_IsNamedWithItsCallsignCount', () => {
@@ -455,11 +455,10 @@ describe('v1 home - the lookup beside the files', { tags: ['ui'] }, () => {
     expect(filesOf({ ...(withLanes() as object), latestRegister: null }).querySelector('.files-newest')).toBeNull();
   });
 
-  it('Files_LinkToAllOfThem_StatesTheTotalAndStaysOnTheSite', () => {
-    const all = filesOf(withLanes()).querySelector('.files-all a');
-    expect(norm(all?.textContent)).toBe('See all 4 publications');
-    expect(all?.getAttribute('href')).toBe('files.html');
-    expect(fs.existsSync('site/v1/files.html')).toBe(true);
+  it('Files_EachKind_LinksToItsOwnListOnThisSite', () => {
+    const targets = [...filesOf(withLanes()).querySelectorAll('tbody a')].map((a) => a.getAttribute('href') ?? '');
+    expect(targets).toEqual(['files.html', 'ofcom-foi-responses.html']);
+    expect(targets.filter((name) => !fs.existsSync(`site/v1/${name}`))).toEqual([]);
   });
 
   it('Files_BeforeAnyManifest_StatesTheTotalItKnowsAndDrawsNoTable', () => {
@@ -470,7 +469,6 @@ describe('v1 home - the lookup beside the files', { tags: ['ui'] }, () => {
     const files = root.querySelector('section[data-section="files"]');
     expect(files?.querySelector('table')).toBeNull();
     expect(norm(files?.querySelector('.files-total')?.textContent)).toBe(`${defaultHomeModel().facts.count} Ofcom publications, 2013 to 2026.`);
-    expect(files?.querySelector('.files-all a')).toBeTruthy();
   });
 
   it('Files_FromAManifestBuiltBeforeRoutesWereCounted_StatesTheTotalAndDrawsNoTable', () => {
@@ -891,12 +889,12 @@ describe('v1 home holdings manifest validation (untrusted input)', { tags: ['uni
       return root.querySelector('section[data-section="files"]')?.textContent ?? '';
     };
     const defaultCount = defaultHomeModel().facts.count;
-    expect(filesFrom(defaultHomeModel())).toContain(`all ${defaultCount} publications`);
+    expect(filesFrom(defaultHomeModel())).toContain(`${defaultCount} Ofcom publications`);
 
     const files = filesFrom(enhanceHomeModel(defaultHomeModel(), { ...holdingsFixture(), latestRegister: { vintage: '2026-06-23', records: 4323 } }));
-    expect(files).toContain('all 4 publications');
+    expect(files).toContain('4 Ofcom publications');
     expect(files).toContain('with 4,323 callsigns');
-    expect(files).not.toContain(`all ${defaultCount} publications`);
+    expect(files).not.toContain(`${defaultCount} Ofcom publications`);
   });
 
   it('ParseHoldings_ManifestWithTheNewestRegister_CarriesItThrough', () => {

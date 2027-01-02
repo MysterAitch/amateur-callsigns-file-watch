@@ -1,62 +1,43 @@
-#!/usr/bin/env node
-
 /**
- * The v1 FILES page: every file held, listed by the route it came by.
+ * What the published dataset list says of the releases the look-up uses, in the
+ * order the pages show them: build-v1-file-lists.ts writes the lists of them, and
+ * build-v1-file-pages.ts a page for each.
  *
- * The front page counts the files and no page listed them: the only list was
- * a fold inside a dial that has since left the front page. This step writes
- * the list into the served files.html from the published dataset list, at
- * deploy, through one render function (site/v1/files-sections.js). There is
- * no script-side render and no committed copy of the list, so there is
- * nothing to hold in step with it and nothing to go stale between
- * publications.
+ * WHAT A ROW IS. One publication: one of Ofcom's published lists, or one release
+ * made on request, which may be several datasets. The total counts publications,
+ * as the footer and the front page do (publicationsOf says what counts as one).
  *
- * WHAT A ROW IS. One publication: one of Ofcom's published lists, or one
- * release made on request, which says how many datasets it was split into. The
- * page's total counts publications, as the page header and the front page do
- * (publicationsOf says what counts as one).
- *
- * WHAT IT REFUSES. A dataset list of the wrong shape; a missing holdings
- * manifest; and a total that disagrees with the holdings manifest's count,
- * because the header of this same page states that count and a list of 66
- * under a header saying 67 is a page that contradicts itself.
- *
- * WHERE A ROW LEADS. To the release's own page on this site, which
- * build-v1-file-pages.ts writes. The dataset list's own links lead to the
- * previous site and are not followed.
- *
- * Usage: node src/ci/build-v1-files.ts <site-root>
- *   reads    <site-root>/callsign/data/datasets.json and <site-root>/holdings.json
- *   rewrites the marked region of <site-root>/files.html
+ * The dataset list's own links lead to the previous site and are not read.
  */
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { JSDOM } from 'jsdom';
 import { parseJsonObject } from '../shared/json-shape.ts';
-import { serialise, setBuildDocument } from '../../site/v1/el.js';
 import { incompleteNote } from '../../site/v1/file-ref.js';
-import { renderStatic } from '../../site/v1/files-sections.js';
 import { publicationsOf } from '../../site/v1/publications.js';
 import { newestWholeRegister, recordsInFile, yearOf, type ManifestDataset } from './build-home-holdings.ts';
-import { assertBalancedRegions, assertReparsesIdentically, stampMarkedRegion } from './static-region.ts';
-
-setBuildDocument(new JSDOM('').window.document);
-
-export const FILES_REGION_START = '<!-- v1-files-static -->';
-export const FILES_REGION_END = '<!-- /v1-files-static -->';
 
 // The manifest fields the list reads. `entry` names the release a file belongs
 // to: for a release on request, every file of one request shares it.
 export type FilesDataset = ManifestDataset & { entry: string };
 
-type FilesModel = Parameters<typeof renderStatic>[0];
+interface PublishedRow { entry: string; date: string | null; records: number; latest: boolean; note: string | null }
+interface RequestedRow { entry: string; date: string | null; title: string; datasets: number; note: string | null }
+interface FilesModel {
+  /** Dated publications: the count the footer also states. Those with no date are counted apart. */
+  publications: number;
+  undated: number;
+  firstYear: number | null;
+  lastYear: number | null;
+  published: PublishedRow[];
+  onRequest: RequestedRow[];
+}
 
 const isDated = (d: FilesDataset): d is FilesDataset & { vintage: string } => typeof d.vintage === 'string' && d.vintage !== '';
 
 // Newest first; a release with no date after every dated one; then by title,
 // so two releases of one date keep a fixed order between builds.
-function byDateNewestFirst<T extends { date: string | null; title?: string }>(a: T, b: T): number {
+export function byDateNewestFirst<T extends { date: string | null; title?: string }>(a: T, b: T): number {
   if (a.date !== b.date) {
     if (a.date === null) return 1;
     if (b.date === null) return -1;
@@ -138,47 +119,4 @@ export function readDatasets(siteRoot: string): FilesDataset[] {
     throw new Error(`build-v1-files: ${manifestPath} is not the shape the files page reads - refusing to stamp the page from it`);
   }
   return manifest.datasets;
-}
-
-function readHoldingsCount(siteRoot: string): number {
-  const holdingsPath = path.join(siteRoot, 'holdings.json');
-  if (!fs.existsSync(holdingsPath)) {
-    throw new Error(`build-v1-files: ${holdingsPath} not found - the page header's count comes from it, and the list must be checked against that count`);
-  }
-  const holdings = parseJsonObject(fs.readFileSync(holdingsPath, 'utf8'), holdingsPath) as { count?: unknown };
-  if (typeof holdings.count !== 'number') {
-    throw new Error(`build-v1-files: ${holdingsPath} states no count to check the list against`);
-  }
-  return holdings.count;
-}
-
-export function buildV1Files(siteRoot: string): { publications: number } {
-  const model = filesModel(readDatasets(siteRoot));
-  const headerCount = readHoldingsCount(siteRoot);
-  if (model.publications !== headerCount) {
-    throw new Error(`build-v1-files: the list holds ${model.publications} dated publications and the page header's count (holdings.json) is ${headerCount} - refusing to stamp a page that contradicts itself`);
-  }
-
-  const target = path.join(siteRoot, 'files.html');
-  if (!fs.existsSync(target)) {
-    throw new Error(`build-v1-files: ${target} not found - the v1 shell must be deployed before the files page is stamped`);
-  }
-  const page = fs.readFileSync(target, 'utf8');
-  assertBalancedRegions(page, new Map([['files', FILES_REGION_START]]), FILES_REGION_END, `build-v1-files: ${target}`);
-
-  const rendered = renderStatic(model);
-  const html = serialise(rendered);
-  assertReparsesIdentically(rendered, html, 'build-v1-files: the files list');
-  const stamped = stampMarkedRegion(page, FILES_REGION_START, FILES_REGION_END, html);
-  if (stamped.replaced !== 1) {
-    throw new Error(`build-v1-files: expected exactly one files region in ${target}, rewrote ${stamped.replaced} - the page's markers are the contract between the page and this stamp`);
-  }
-  fs.writeFileSync(target, stamped.html);
-  return { publications: model.publications };
-}
-
-if (import.meta.main) {
-  const siteRoot = process.argv.slice(2).filter(a => a.trim().length > 0)[0] ?? '_site';
-  const { publications } = buildV1Files(siteRoot);
-  console.log(`stamped the files page: ${publications} publications`);
 }

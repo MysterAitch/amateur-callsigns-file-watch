@@ -375,14 +375,14 @@ describe('cicd.yaml structure', { tags: ['unit'] }, () => {
     expect(stamp, 'the home baseline is stamped after the site has been uploaded').toBeLessThan(upload);
   });
 
-  it('FilesPage_IsStampedFromTheDatasetList_AfterItsInputsExistAndBeforeTheSiteIsScannedAndUploaded', () => {
-    // files.html is committed as a placeholder: without this step the page
-    // ships saying its list is still to come. The stamp reads the root dataset
-    // list and checks its total against holdings.json, so all three must be in
-    // place first; and it must run before the built site is scanned, so the
-    // scan reads the page as it will be served.
+  it('FilesPages_AreStampedFromTheDatasetList_AfterTheirInputsExistAndBeforeTheSiteIsScannedAndUploaded', () => {
+    // files.html and ofcom-foi-responses.html are committed as placeholders: without
+    // this step they ship saying their lists are still to come. The stamp reads
+    // the root dataset list and checks its total against holdings.json, so all
+    // of them must be in place first; and it must run before the built site is
+    // scanned, so the scan reads the pages as they will be served.
     const block = jobBlock(workflow(), 'build-site-databases');
-    const stamp = block.indexOf('node src/ci/build-v1-files.ts _site');
+    const stamp = block.indexOf('node src/ci/build-v1-file-lists.ts _site archive');
     expect(stamp, 'the files page stamp step is missing').toBeGreaterThan(-1);
     const pages = block.indexOf('cp site/v1/*.html site/v1/*.js site/v1/*.css _site/');
     const dataAtRoot = block.indexOf('cp -al _site/v0/callsign/data/. _site/callsign/data/');

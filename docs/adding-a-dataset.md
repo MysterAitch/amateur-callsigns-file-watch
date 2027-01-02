@@ -187,6 +187,12 @@ vocabulary in
 the same field the [scheduled dataset-class labels](../CONTRIBUTING.md#dataset-class-labels)
 mirror onto the entry's PR.
 
+**When a reader of the site's list of FOI responses needs telling something about
+the entry**, put it in `listingNote`: one plain sentence, shown beside the entry
+on that page. Use it where the row alone would mislead, such as a letter whose
+list has not been found. Leave it out otherwise. An incomplete list is already
+marked from the dataset's own record, so it needs no note here.
+
 **Bind the parse source when the raw cannot be parsed directly**, exactly as the
 open-data lane does (step 2, point 2): declare the extract in `files{}` with
 `role: "extract"`, `extractOf` (the raw it derives from) and `extractedBy`

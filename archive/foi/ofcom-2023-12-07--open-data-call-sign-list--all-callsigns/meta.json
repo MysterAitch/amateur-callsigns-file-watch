@@ -6,6 +6,7 @@
   "ofcomReferenceNote": "no FOI reference number appears on the disclosure; the file is published as 'Call-Sign-List-for-Open-Data-07-12-23.csv' (an open-data publication) under Ofcom's FOI/disclosure area for December 2023 and the entry is keyed by its data vintage",
   "requestUrl": null,
   "title": "Amateur callsign list (Ofcom open data, 'Call Sign List for Open Data 07-12-23')",
+  "listingNote": "Ofcom’s file name calls this open data. It is here because Ofcom put it with its FOI responses.",
   "requester": null,
   "requestedAt": null,
   "requestedAtNote": "not applicable - an open-data publication rather than an FOI response, so there is no request thread or request date to record.",

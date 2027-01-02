@@ -41,7 +41,7 @@ describe('a reference to a file held', { tags: ['ui'] }, () => {
     expect(about?.querySelector('summary')?.getAttribute('aria-label')).toBe('About this file');
     const pop = about?.querySelector('.pop');
     expect(pop?.textContent).toContain('List of allocated and reserved amateur radio callsigns (Ofcom FOI 01420046)');
-    expect(pop?.textContent).toContain('Released on request (Freedom of Information)');
+    expect(pop?.textContent).toContain('Ofcom FOI response');
     expect(pop?.textContent).toContain('7 Mar 2022');
     expect(pop?.querySelector('a')?.getAttribute('href')).toBe('file-foi-ofcom-1--allocated-and-reserved.html');
     // The detail sits beside the link, never inside it.

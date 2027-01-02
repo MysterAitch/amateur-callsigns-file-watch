@@ -160,7 +160,7 @@ export function fileRefNode(name, ref) {
   const pop = el('div', { class: 'pop' });
   pop.setAttribute('role', 'tooltip');
   pop.appendChild(el('span', { class: 'fileref-name' }, ref.fullTitle === '' ? name : ref.fullTitle));
-  const kindInWords = ref.kind === 'published' ? V1_COPY.filesPage.publishedLabel : V1_COPY.filesPage.onRequestLabel;
+  const kindInWords = ref.kind === 'published' ? c.published : c.onRequestInFull;
   pop.append((ref.date === null ? c.undated : c.dated).replace('{kind}', kindInWords).replace('{date}', ref.date ?? ''));
   // In the files page's own words for the same note. The archive's notes on
   // a file are written for whoever keeps it, and are not shown.

@@ -6,6 +6,7 @@
   "requestUrl": "https://www.whatdotheyknow.com/request/list_of_all_amateur_radio_callsi",
   "publicationUrl": "https://www.ofcom.org.uk/__data/assets/file/0019/91324/337399-FOI-All-Call-Signs.zip",
   "title": "List of ALL Amateur radio callsigns (Ofcom-published copy of response 337399)",
+  "listingNote": "It holds the same workbook as the other response dated 2016-09, so the look-up does not use it again.",
   "requester": "nan_smith",
   "requestedAt": "2016-09-07",
   "respondedAt": "2016-09-29",
