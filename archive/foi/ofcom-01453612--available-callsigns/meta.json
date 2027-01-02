@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "sourceKey": "ofcom-foi",
+  "requestId": null,
+  "ofcomReference": "01453612",
+  "requestUrl": null,
+  "letterUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2022/june/list-of-all-avaliable-call-signs.pdf?v=328015",
+  "publicationUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2022/june/annex-1-available-amateur-callsigns.xlsx?v=214533",
+  "title": "Available amateur radio callsigns, May 2022 (Ofcom FOI 01453612)",
+  "requester": null,
+  "requestedAt": "2022-05-09",
+  "requestedAtNote": "the day Ofcom's letter (letterUrl) says it received the request.",
+  "respondedAt": "2022-06-08",
+  "respondedAtNote": "the date of Ofcom's letter (letterUrl).",
+  "outcome": "successful",
+  "dataVintage": "2022-05-20",
+  "dataVintageNote": "the day the workbook was made, by its own properties. The letter calls it a current list and gives no date.",
+  "intendedCoverage": {
+    "complete": false,
+    "scopeNotes": "Available callsigns only, and not quite all of them"
+  },
+  "datasetClasses": ["register-snapshot"],
+  "converter": { "script": "src/shared/foi-normalise.ts", "variant": "ofcom-01453612-available" },
+  "relatedEntries": [
+    { "entry": "ofcom-2022-03-14--available-and-registered--all-callsigns", "relation": "the whole register two months earlier, in the same three columns; 341 of these 359 are Available there" }
+  ],
+  "files": {
+    "annex-1-available-amateur-callsigns.xlsx": {
+      "bytes": 18185,
+      "sha256": "fb8df59523776c223a4a103d2a4d3e31d492ab153a4bee0d7b487700385b1af8",
+      "role": "data",
+      "datasetClasses": ["register-snapshot"],
+      "contentsIndicative": "one worksheet, 'Sheet1': header Value,Status,Type then 359 rows, every one Available and 'Call Sign - Amateur'",
+      "witnesses": [
+        {
+          "channel": "ofcom-disclosure-log",
+          "url": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2022/june/annex-1-available-amateur-callsigns.xlsx?v=214533",
+          "sha256": "fb8df59523776c223a4a103d2a4d3e31d492ab153a4bee0d7b487700385b1af8",
+          "fetchedAt": "2026-07-07"
+        }
+      ]
+    },
+    "raw-extract-sheet-1-sheet1.csv": {
+      "bytes": 12942,
+      "sha256": "30a9fa3c96a049b9dc3f414356bd3a64fecfe00ed7376cacbb06aa47b55e199b",
+      "role": "extract",
+      "extractOf": "annex-1-available-amateur-callsigns.xlsx",
+      "extractedBy": "src/shared/xlsx-extract.ts"
+    },
+    "normalised--sheet-1-sheet1.csv": {
+      "bytes": 6133,
+      "sha256": "b4d7208a87a9ae80601bee831ae5a3e03d137d835705f55394807c74a282e312",
+      "role": "normalised",
+      "normalisedFrom": "raw-extract-sheet-1-sheet1.csv",
+      "contentsIndicative": "header callsign,status,licence_class; 359 rows sorted by callsign; licence_class empty, as the source has no licence type",
+      "recordCount": 359
+    },
+    "correspondence.md": {
+      "bytes": 1419,
+      "sha256": "92a85e1b1abc8528581ac1971c3408752aa0a6041ea9e7674dcc82eb5271428c",
+      "role": "transcript"
+    }
+  }
+}

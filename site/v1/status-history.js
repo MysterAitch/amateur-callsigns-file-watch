@@ -2,9 +2,13 @@
 // How long Ofcom's lists have given a callsign the status it has in the newest
 // whole one, and what they said before, in counts of publications.
 //
-// A list that lacks the callsign ends the run, unless it was never going to
-// have it: a part of a list, or one known to leave out callsigns like it. Those
-// are counted apart, so that "every list" is never said of one that is silent.
+// A list that lacks the callsign ends the run, unless it is a part of a list, or
+// known to leave out callsigns like it. Those with a gap are counted apart, so
+// that "every list" is never said of one that should have had the callsign. A
+// part that somebody asked Ofcom for has no gap: a list of available callsigns
+// says nothing of an Allocated one, and counting it would only look like a fault
+// in the data.
+//
 // A list that has the callsign and gives it no status is neither counted nor an
 // end to the run.
 
@@ -14,7 +18,7 @@ import { publicationsOf } from './publications.js';
  * @typedef {object} Since
  * @property {string | null} from  the date of the first list in the run
  * @property {number} lists        the lists in it that give the status
- * @property {number} incomplete   the lists among them that lack the callsign, and are known to be incomplete
+ * @property {number} incomplete   the lists since then that lack the callsign and have a known gap
  * @property {boolean} earliest    no older list could have said otherwise: there is none, or none that could be expected to have the callsign
  */
 
@@ -42,7 +46,7 @@ export function statusHistory(h, manifest, newest, suffix) {
   const { datasets, legend } = manifest;
   if (h.length !== datasets.length) return null;
   const held = publicationsOf(datasets).map(({ at }) => {
-    const { vintage, classes, intendedComplete, leavesOut } = datasets[at[0]];
+    const { lane, vintage, classes, intendedComplete, leavesOut } = datasets[at[0]];
     const marks = at.map((i) => h[i]).filter((mark) => mark !== '.');
     const named = [...new Set(marks.filter((mark) => Object.hasOwn(legend.statuses, mark)))];
     const isPool = classes.includes('available-pool');
@@ -51,6 +55,7 @@ export function statusHistory(h, manifest, newest, suffix) {
     return {
       at, vintage, status, listed: marks.length > 0, isRegister: classes.includes('register-snapshot'),
       isIncomplete: intendedComplete === false || (leavesOut != null && (leavesOut.letter === undefined || suffix.includes(leavesOut.letter))),
+      isPartAskedFor: lane === 'foi' && intendedComplete === false && leavesOut == null,
     };
   });
 
@@ -67,7 +72,7 @@ export function statusHistory(h, manifest, newest, suffix) {
     since: from === null ? null : {
       from: held[from].vintage,
       lists: inRun.filter(({ listed, status }) => listed && status !== NO_STATUS).length,
-      incomplete: inRun.filter(({ listed }) => !listed).length,
+      incomplete: inRun.filter(({ listed, isPartAskedFor }) => !listed && !isPartAskedFor).length,
       // An older part of a list that lacks the callsign could not have said.
       earliest: held.slice(0, from).every(({ isRegister, isIncomplete, listed }) => !isRegister || (isIncomplete && !listed)),
     },

@@ -688,8 +688,11 @@ function sourceKey(lane: string, dataset: string): string {
 interface PendingLabel { label: RenderingLabel; chain: ChainHop[]; routes: Set<string> }
 
 // Resolve per-source labels from the classified pairs by fixpoint
-// propagation, deterministically (pairs are processed in sorted order each
-// round):
+// propagation, deterministically. Each round takes the pairs with the most
+// evidence first, and a source keeps the first chain to reach it, so that a
+// small list whose name sorts first does not stand in for a large one. Each
+// hop is chosen on its own: a chain is not always the strongest there is from
+// end to end. In each round:
 //  1. every differs-by-local-offset pair labels BOTH ends absolutely;
 //  2. every same-convention pair copies a known label across (an equality
 //     edge), extending the chain;
@@ -702,6 +705,8 @@ interface PendingLabel { label: RenderingLabel; chain: ChainHop[]; routes: Set<s
 // conflicting-evidence finding; sources reached by no route stay unclassified.
 export function resolveSourceLabels(pairs: readonly ClassifiedPair[], universe: readonly { lane: string; dataset: string }[]): SourceClassification[] {
   const sorted = [...pairs].sort((a, b) => pairId(a).localeCompare(pairId(b)));
+  const evidenceOf = ({ verdict }: ClassifiedPair): number => ('evidence' in verdict ? verdict.evidence : 0);
+  const strongestFirst = [...sorted].sort((a, b) => evidenceOf(b) - evidenceOf(a));
   const labels = new Map<string, PendingLabel>();
   const conflicts = new Map<string, string>();
 
@@ -721,7 +726,7 @@ export function resolveSourceLabels(pairs: readonly ClassifiedPair[], universe: 
   };
 
   // Round 0: absolute labels from every oriented pair.
-  for (const p of sorted) {
+  for (const p of strongestFirst) {
     if (p.verdict.verdict !== 'differs-by-local-offset') continue;
     const timedLabel: RenderingLabel = p.verdict.utcSide === 'timed' ? 'utc' : 'local';
     const partnerLabel: RenderingLabel = p.verdict.utcSide === 'timed' ? 'local' : 'utc';
@@ -733,7 +738,7 @@ export function resolveSourceLabels(pairs: readonly ClassifiedPair[], universe: 
   // Propagation rounds: equality edges and partial constraints, to fixpoint.
   for (;;) {
     let changed = false;
-    for (const p of sorted) {
+    for (const p of strongestFirst) {
       const tKey = sourceKey(p.timedLane, p.timedDataset);
       const pKey = sourceKey(p.partnerLane, p.partnerDataset);
       const tLabel = labels.get(tKey);
@@ -944,7 +949,9 @@ export function renderTimezoneRendering(t: TimezoneRendering): string {
     'The annotation this report exists to derive. `[derived]` throughout;',
     'the chain column is the working — each hop names the exact pairwise',
     'experiment (re-runnable from the pairs table below) that carries the',
-    'conclusion to this source. "Additional corroborating routes" counts',
+    'conclusion to this source. The experiments with the most boundary',
+    'subjects are tried first, and the first chain to reach a source is',
+    'given. "Additional corroborating routes" counts',
     'further chains reaching the same label from a different anchoring',
     'experiment (routes may still share downstream equality edges, so they',
     'are additional evidence, not fully independent derivations).',

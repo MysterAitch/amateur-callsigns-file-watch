@@ -24,7 +24,16 @@ const of = (h: string, suffix = 'TQQ') => statusHistory(h, manifest, 8, suffix);
 describe('how long the lists have said the same of a callsign', { tags: ['unit'] }, () => {
   it('StatusHistory_WhenEveryListSaysTheSame_GoesBackToTheEarliestAndCountsAReleaseOnce', () => {
     // The release of two datasets has it as Allocated, and as Live.
-    expect(of('.OO..OLOO')?.since).toEqual({ from: '2016-09', lists: 5, incomplete: 1, earliest: true });
+    expect(of('.OO..OLOO')?.since).toEqual({ from: '2016-09', lists: 5, incomplete: 0, earliest: true });
+  });
+
+  it('StatusHistory_ForAListThatLacksIt_CountsOneWithAGapAndNotOneAskedForAsAPart', () => {
+    // A list of available callsigns does not have an Allocated one: nothing is missing from it.
+    const withFifth = (part: object) => statusHistory('.OO..OLOO', { ...manifest, datasets: DATASETS.map((d, i) => (i === 4 ? { ...d, ...part } : d)) } as unknown as ShardManifest, 8, 'TQQ')?.since;
+    expect(withFifth({})).toMatchObject({ from: '2016-09', lists: 5, incomplete: 0 });
+    expect(withFifth({ leavesOut: { what: 'some callsigns' } })).toMatchObject({ from: '2016-09', lists: 5, incomplete: 1 });
+    // Ofcom published this one as its list, and it was cut short.
+    expect(withFifth({ lane: 'open-data' })).toMatchObject({ from: '2016-09', lists: 5, incomplete: 1 });
   });
 
   it('StatusHistory_WhenTheStatusChanged_StartsAtTheChangeAndCountsWhatCameBefore', () => {
@@ -36,7 +45,7 @@ describe('how long the lists have said the same of a callsign', { tags: ['unit']
   });
 
   it('StatusHistory_ForAListKnownToLackItsLetter_PassesOverItOnlyForASuffixWithThatLetter', () => {
-    expect(of('.OO..OO.O', 'TQZ')?.since).toMatchObject({ from: '2016-09', lists: 4, incomplete: 2 });
+    expect(of('.OO..OO.O', 'TQZ')?.since).toMatchObject({ from: '2016-09', lists: 4, incomplete: 1 });
     expect(of('.OO..OO.O', 'TQQ')?.since).toMatchObject({ from: '2026-12-24', lists: 1, incomplete: 0 });
   });
 
@@ -45,7 +54,7 @@ describe('how long the lists have said the same of a callsign', { tags: ['unit']
   });
 
   it('StatusHistory_WhenAListHasItWithNoStatus_NeitherCountsThatListNorStopsAtIt', () => {
-    expect(of('.O-..OOOO')?.since).toMatchObject({ from: '2016-09', lists: 4, incomplete: 1 });
+    expect(of('.O-..OOOO')?.since).toMatchObject({ from: '2016-09', lists: 4, incomplete: 0 });
   });
 
   it('StatusHistory_ForAListOfAvailableCallsigns_CountsItAsAvailableThoughItHasNoStatusColumn', () => {
@@ -76,11 +85,11 @@ describe('how long the lists have said the same of a callsign', { tags: ['unit']
     const since = (h: string) => statusHistory(h, withCallbook, 9, 'TQQ');
 
     it('StatusHistory_ForACallsignInIt_SaysItWasListedBeforeWithNoStatus', () => {
-      expect(since('.?OO..OLOO')).toMatchObject({ since: { from: '2016-09', lists: 5, incomplete: 1, earliest: false }, before: [['-', 1]] });
+      expect(since('.?OO..OLOO')).toMatchObject({ since: { from: '2016-09', lists: 5, incomplete: 0, earliest: false }, before: [['-', 1]] });
     });
 
     it('StatusHistory_ForACallsignNotInIt_IsStillFromTheEarliestListThatCouldSay', () => {
-      expect(since('..OO..OLOO')).toMatchObject({ since: { from: '2016-09', lists: 5, incomplete: 1, earliest: true }, before: [] });
+      expect(since('..OO..OLOO')).toMatchObject({ since: { from: '2016-09', lists: 5, incomplete: 0, earliest: true }, before: [] });
       // Missing from a whole list, it is not.
       expect(since('...O..OLOO')).toMatchObject({ since: { from: '2019-08-12', lists: 4, earliest: false }, before: [] });
     });

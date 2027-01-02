@@ -571,7 +571,7 @@ describe('the committed publisher pages built from the real archive', { tags: ['
 
   it('OfcomPage_FoiListOfOneStatusOnly_IsPartialInCoverageAndNotInRecovery', () => {
     const partial = holdings.filter(h => h.lane === 'foi' && h.coverage?.complete === false).map(h => h.key);
-    expect(partial).toEqual(['ofcom-2020-03-26--allocated-callsigns', 'ofcom-2020-10-23--reserved-callsigns', 'ofcom-268766677--available-m0-callsigns', 'ofcom-307858793--callbook-callsigns', 'wdtk-718728--issued-callsigns']);
+    expect(partial).toEqual(['ofcom-01453612--available-callsigns', 'ofcom-01775298--available-and-reserved-m7-callsigns', 'ofcom-01785150--available-intermediate-callsigns', 'ofcom-01803575--available-callsigns-by-level', 'ofcom-01805917--available-callsigns', 'ofcom-01823725--available-full-callsigns', 'ofcom-01919044--m7-foundation-callsigns', 'ofcom-2020-03-26--allocated-callsigns', 'ofcom-2020-10-23--reserved-callsigns', 'ofcom-268766677--available-m0-callsigns', 'ofcom-307858793--callbook-callsigns', 'wdtk-718728--issued-callsigns']);
     const html = read('publishers', 'ofcom', 'index.html');
     // The row's sentence ends with the same words, so they are a phrase.
     expect(html).toContain('title="Allocated callsigns only"');

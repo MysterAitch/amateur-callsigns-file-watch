@@ -3,7 +3,7 @@
   "sourceKey": "ofcom-foi",
   "requestId": null,
   "ofcomReference": "01919044",
-  "ofcomReferenceNote": "stated in Ofcom's letter (letterUrl), to which this list is the second annex; the CSV itself carries no reference. The first annex, of callsigns starting M7, is not in this archive",
+  "ofcomReferenceNote": "stated in Ofcom's letter (letterUrl), to which this list is the second annex; the CSV itself carries no reference. The first annex, of callsigns starting M7, is ofcom-01919044--m7-foundation-callsigns",
   "requestUrl": null,
   "letterUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/december/amateur-radio-licensee-callsigns.pdf?v=386929",
   "publicationUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/december/forbidden-amateur-radio-callsigns.csv",
@@ -24,7 +24,7 @@
     { "entry": "wdtk-356636--all-callsigns-plus-forbidden", "relation": "the 2016-09 origin of the forbidden list (1,465 distinct suffixes; a duplicate ZIT row makes 1,466); this 2024 list's 2016-07-29 LastModifiedDate bulk is consistent with that origin" },
     { "entry": "ofcom-2017-07-03--all-callsigns-with-status", "relation": "names Salesforce as Ofcom's licensing database - consistent with this file's two-column Name,LastModifiedDate shape being a Salesforce object export (declared, not verified)" },
     { "entry": "ofcom-foi-log/ukgwa 196674--forbidden-amateur-radio-callsigns.pdf (drop zone)", "relation": "a same-titled PDF web-archived 2023-01-03 - evidence a forbidden-suffix document under this title predates the December 2024 CSV listing (not committed; declared, not verified as the same list)" },
-    { "entry": "ofcom-foi-log/live/2024/december amateur-radio-foundation-callsigns-beginning-with-m7.csv (drop zone)", "relation": "companion dataset in the same December 2024 disclosure-log folder - a separate M7-foundation list, out of scope for this entry" }
+    { "entry": "ofcom-01919044--m7-foundation-callsigns", "relation": "the first file sent with the same letter, of M7 Foundation callsigns" }
   ],
   "files": {
     "forbidden-amateur-radio-callsigns.csv": {
@@ -57,8 +57,8 @@
       "recordCount": 1464
     },
     "correspondence.md": {
-      "bytes": 3378,
-      "sha256": "bdb9e5fea97044cecd533f453b729446bfa2ab9edef02dd02f392ac9c1274af0",
+      "bytes": 2886,
+      "sha256": "9157c56042b9d75f94e2b0491717356aeec9bf10eda607d01c52868eb4cec4d8",
       "role": "transcript"
     }
   }

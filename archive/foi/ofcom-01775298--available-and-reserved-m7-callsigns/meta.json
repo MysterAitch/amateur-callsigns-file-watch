@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "sourceKey": "ofcom-foi",
+  "requestId": null,
+  "ofcomReference": "01775298",
+  "requestUrl": null,
+  "letterUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/march/foundation-licence-callsigns-available?v=331075",
+  "publicationUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/march/call-sign-available-for-amateur-foundations-licences.xlsx?v=270476",
+  "title": "Available and reserved M7 callsigns, February 2024 (Ofcom FOI 01775298)",
+  "requester": null,
+  "requestedAt": "2024-02-06",
+  "requestedAtNote": "the day Ofcom's letter (letterUrl) says it received the request.",
+  "respondedAt": "2024-03-05",
+  "respondedAtNote": "the date of Ofcom's letter (letterUrl).",
+  "outcome": "successful",
+  "dataVintage": "2024-02-21",
+  "dataVintageNote": "stated in Ofcom's letter (letterUrl): 'as at 21 February 2024', the day the workbook was made.",
+  "intendedCoverage": {
+    "complete": false,
+    "scopeNotes": "Available M7 callsigns and some Reserved ones only"
+  },
+  "datasetClasses": ["register-snapshot"],
+  "converter": { "script": "src/shared/foi-normalise.ts", "variant": "ofcom-01775298-m7" },
+  "relatedEntries": [
+    { "entry": "ofcom-2024-01--foi-1734722--all-callsigns", "relation": "the whole register a few weeks earlier, with 30 M7 callsigns Available and 145 Reserved, against 26 and 60 here" }
+  ],
+  "files": {
+    "call-sign-available-for-amateur-foundations-licences.xlsx": {
+      "bytes": 15397,
+      "sha256": "0e2c3f7d8f347e21f561104a476db7c21346d7d025d2c28feeb449553aad6bf6",
+      "role": "data",
+      "datasetClasses": ["register-snapshot"],
+      "sheetsIndicative": {
+        "note": "two worksheets, both of Foundation callsigns that begin M7. Ofcom's letter describes the first and does not mention the second.",
+        "sheets": [
+          { "name": "Available cs", "dataRows": 26, "cols": "A:C", "datasetClass": "register-snapshot" },
+          { "name": "Reserved CS", "dataRows": 60, "cols": "A:D", "datasetClass": "register-snapshot" }
+        ]
+      },
+      "witnesses": [
+        {
+          "channel": "ofcom-disclosure-log",
+          "url": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/march/call-sign-available-for-amateur-foundations-licences.xlsx?v=270476",
+          "sha256": "0e2c3f7d8f347e21f561104a476db7c21346d7d025d2c28feeb449553aad6bf6",
+          "fetchedAt": "2026-07-07"
+        }
+      ]
+    },
+    "raw-extract-sheet-1-available-cs.csv": {
+      "bytes": 1299,
+      "sha256": "59a474d6b85105cf49cd16339dd90e4f702ef398fa6182e2a5295ec15ce55ba3",
+      "role": "extract",
+      "extractOf": "call-sign-available-for-amateur-foundations-licences.xlsx",
+      "extractedBy": "src/shared/xlsx-extract.ts"
+    },
+    "raw-extract-sheet-2-reserved-cs.csv": {
+      "bytes": 4122,
+      "sha256": "9cce8466b59ce5877bbca0e33365d132c480420c1387335c7613779848ed9cca",
+      "role": "extract",
+      "extractOf": "call-sign-available-for-amateur-foundations-licences.xlsx",
+      "extractedBy": "src/shared/xlsx-extract.ts"
+    },
+    "normalised--sheet-1-available-cs.csv": {
+      "bytes": 1304,
+      "sha256": "946d2febdafdaa1230692fb134c6a2410f3a58f27ebcf8c3933f3a3894a5ca24",
+      "role": "normalised",
+      "normalisedFrom": "raw-extract-sheet-1-available-cs.csv",
+      "contentsIndicative": "header callsign,status,licence_class; 26 rows sorted by callsign, every one Available and Foundation",
+      "recordCount": 26
+    },
+    "normalised--sheet-2-reserved-cs.csv": {
+      "bytes": 4129,
+      "sha256": "fbd0c9b4ae8a3520c47b398b99e3c36ea386f0b4f3258979969c3d0de2ce3b6e",
+      "role": "normalised",
+      "normalisedFrom": "raw-extract-sheet-2-reserved-cs.csv",
+      "contentsIndicative": "header callsign,status,licence_class,last_modified_date; 60 rows sorted by callsign, every one Reserved and Foundation; last modified from 2018-10-12 to 2022-02-07",
+      "recordCount": 60
+    },
+    "correspondence.md": {
+      "bytes": 1425,
+      "sha256": "32cab00e76ddd57582b4ec7f48b700159d7fb0fd09e9ab88ff270606b31cbbf0",
+      "role": "transcript"
+    }
+  }
+}

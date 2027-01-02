@@ -252,6 +252,20 @@ describe('chained per-source label resolution', { tags: ['unit'] }, () => {
     expect(a?.label).toBe('utc');
     expect(a?.corroboratingRoutes).toBe(1);
   });
+
+  it('AgreeingRoutesOfDifferentStrength_TheOneWithTheMostSubjectsIsTheChain_WhateverTheListsAreCalled', () => {
+    // A list of 60 callsigns once displaced lists of 150,000, by its name alone.
+    const result = resolveSourceLabels([
+      pairAB({ verdict: 'differs-by-local-offset', utcSide: 'timed', evidence: 9 }),
+      classified({ timedDataset: 'd', partnerDataset: 'b' }, { verdict: 'differs-by-local-offset', utcSide: 'timed', evidence: 629 }),
+      classified({ timedDataset: 'a', partnerDataset: 'e' }, { verdict: 'agreement-only-h23', evidence: 19 }),
+      classified({ timedDataset: 'd', partnerDataset: 'e' }, { verdict: 'same-convention', evidence: 700 }),
+    ], UNIVERSE);
+    const chainOf = (dataset: string) => result.find(s => s.dataset === dataset)?.chain.map(h => h.pair);
+    expect(chainOf('b')).toEqual(['foi/d vs foi/b [record-last-modified]']);
+    expect(chainOf('e')).toEqual(['foi/d vs foi/b [record-last-modified]', 'foi/d vs foi/e [record-last-modified]']);
+    expect(result.find(s => s.dataset === 'b')?.corroboratingRoutes).toBe(1);
+  });
 });
 
 // --- The fold over a fixture ledger (DuckDB) ---------------------------------

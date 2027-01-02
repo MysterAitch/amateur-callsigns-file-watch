@@ -95,12 +95,12 @@ kind is a non-observation, never "nothing happened".
 | `licence-version-original-start` | corroborated | 596,171 |
 | `licence-version-original-start` | revised-backward | 41 |
 | `licence-version-original-start` | revised-forward | 512 |
-| `record-created` | corroborated | 478,182 |
+| `record-created` | corroborated | 489,125 |
 | `record-created` | revised-backward | 3 |
 | `record-created` | revised-forward | 3 |
-| `record-last-modified` | corroborated | 1,452,373 |
-| `record-last-modified` | expected-progression | 120,531 |
-| `record-last-modified` | revised-backward | 697 |
+| `record-last-modified` | corroborated | 1,452,422 |
+| `record-last-modified` | expected-progression | 120,551 |
+| `record-last-modified` | revised-backward | 718 |
 | `reserved-until` | corroborated | 879 |
 | `reserved-until` | window-restated | 7 |
 
@@ -204,26 +204,28 @@ exactly the revision material classified above.
 | `licence-version-original-start` | 5 | 10,930 | 58 |
 | `licence-version-original-start` | 6 | 9,824 | 56 |
 | `licence-version-original-start` | 7 | 80,240 | 368 |
-| `record-created` | 2 | 283 | 0 |
-| `record-created` | 3 | 3,340 | 0 |
-| `record-created` | 4 | 145,294 | 1 |
-| `record-created` | 5 | 7,601 | 5 |
-| `record-created` | 6 | 970 | 0 |
-| `record-created` | 7 | 11 | 0 |
+| `record-created` | 2 | 284 | 0 |
+| `record-created` | 3 | 2,968 | 0 |
+| `record-created` | 4 | 135,788 | 1 |
+| `record-created` | 5 | 17,419 | 4 |
+| `record-created` | 6 | 406 | 1 |
+| `record-created` | 7 | 628 | 0 |
+| `record-created` | 8 | 7 | 0 |
 | `record-last-modified` | 2 | 259 | 15 |
 | `record-last-modified` | 3 | 946 | 49 |
 | `record-last-modified` | 4 | 635 | 121 |
 | `record-last-modified` | 5 | 226 | 92 |
-| `record-last-modified` | 6 | 732 | 642 |
-| `record-last-modified` | 7 | 4 | 83 |
+| `record-last-modified` | 6 | 731 | 642 |
+| `record-last-modified` | 7 | 5 | 83 |
 | `record-last-modified` | 8 | 136 | 1,755 |
 | `record-last-modified` | 9 | 41,566 | 1,800 |
-| `record-last-modified` | 10 | 18 | 1,077 |
-| `record-last-modified` | 11 | 2 | 2 |
-| `record-last-modified` | 12 | 1,496 | 97,266 |
-| `record-last-modified` | 13 | 6,874 | 727 |
-| `record-last-modified` | 14 | 3 | 966 |
-| `record-last-modified` | 15 | 4 | 7 |
+| `record-last-modified` | 10 | 18 | 1,075 |
+| `record-last-modified` | 11 | 2 | 4 |
+| `record-last-modified` | 12 | 1,468 | 97,248 |
+| `record-last-modified` | 13 | 6,883 | 725 |
+| `record-last-modified` | 14 | 22 | 986 |
+| `record-last-modified` | 15 | 4 | 5 |
+| `record-last-modified` | 16 | 0 | 2 |
 | `reserved-until` | 2 | 491 | 0 |
 | `reserved-until` | 3 | 31 | 3 |
 | `reserved-until` | 4 | 41 | 0 |

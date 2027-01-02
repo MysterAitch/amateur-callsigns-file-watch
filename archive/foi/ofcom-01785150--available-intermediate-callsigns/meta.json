@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "sourceKey": "ofcom-foi",
+  "requestId": null,
+  "ofcomReference": "01785150",
+  "ofcomReferenceNote": "the same file also answers 01781207. Neither letter names its file: this one is paired by the numbers in the two addresses (see correspondence.md).",
+  "requestUrl": null,
+  "letterUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/march/intermediate-licence-callsigns.pdf?v=270674",
+  "publicationUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/march/available-intermediate-radio-licence.csv?v=270673",
+  "title": "Available Intermediate callsigns, March 2024 (Ofcom FOI 01785150)",
+  "requester": null,
+  "requestedAt": "2024-02-26",
+  "requestedAtNote": "the day Ofcom's letter (letterUrl) says it received the request.",
+  "respondedAt": "2024-03-22",
+  "respondedAtNote": "the date of Ofcom's letter (letterUrl).",
+  "outcome": "successful",
+  "dataVintage": "2024-03-14",
+  "dataVintageNote": "stated in Ofcom's letter (letterUrl): 'as of 14 March 2024'. The file has no date in it.",
+  "intendedCoverage": {
+    "complete": false,
+    "scopeNotes": "Available Intermediate callsigns only"
+  },
+  "datasetClasses": ["register-snapshot"],
+  "converter": { "script": "src/shared/foi-normalise.ts", "variant": "ofcom-01785150-intermediate" },
+  "relatedEntries": [
+    { "entry": "ofcom-01803575--available-callsigns-by-level", "relation": "a later list with 10 Available Intermediate callsigns, whose letter gives this list's date and not its own" }
+  ],
+  "files": {
+    "available-intermediate-radio-licence.csv": {
+      "bytes": 705,
+      "sha256": "fb6e9e95a14576469ffc44a0bbc208b7a7f8d89bdcd515e9e5576432c09e46aa",
+      "role": "data",
+      "datasetClasses": ["register-snapshot"],
+      "contentsIndicative": "header Call sign,Product,Status then 13 rows, every one Available and Intermediate; starts with a byte-order mark",
+      "witnesses": [
+        {
+          "channel": "ofcom-disclosure-log",
+          "url": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/march/available-intermediate-radio-licence.csv?v=270673",
+          "sha256": "fb6e9e95a14576469ffc44a0bbc208b7a7f8d89bdcd515e9e5576432c09e46aa",
+          "fetchedAt": "2026-07-07"
+        },
+        {
+          "channel": "ofcom-disclosure-log",
+          "url": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/march/available-intermediate-callsigns-08.03.csv?v=270490",
+          "sha256": "fb6e9e95a14576469ffc44a0bbc208b7a7f8d89bdcd515e9e5576432c09e46aa",
+          "fetchedAt": "2026-07-07",
+          "note": "the same bytes under another name, beside the letter for 01781207"
+        }
+      ]
+    },
+    "normalised--available-intermediate-radio-licence.csv": {
+      "bytes": 693,
+      "sha256": "3e1e69eac31a380a1a2076f66cfc7ffb661db752496a65e9e008b462dd836158",
+      "role": "normalised",
+      "normalisedFrom": "available-intermediate-radio-licence.csv",
+      "contentsIndicative": "header callsign,status,licence_class; 13 rows sorted by callsign",
+      "recordCount": 13
+    },
+    "correspondence.md": {
+      "bytes": 1679,
+      "sha256": "cc13060c4ac2396f8a6bf4a21d80174074f15866240db75504a1f7584ea3f8f1",
+      "role": "transcript"
+    }
+  }
+}

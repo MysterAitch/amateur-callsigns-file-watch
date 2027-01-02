@@ -80,6 +80,13 @@ fail the conversion.
 | `available-typed-export-7col` | `wdtk-294011--available-callsigns-list`, `wdtk-299321--available-callsigns-list` |
 | `available-typed-export-8col` | `wdtk-247308--available-callsigns-list`, `wdtk-261814--available-callsigns-list` |
 | `ofcom-01420046-register` | `ofcom-01420046--allocated-reserved-callsigns` |
+| `ofcom-01453612-available` | `ofcom-01453612--available-callsigns` |
+| `ofcom-01775298-m7` | `ofcom-01775298--available-and-reserved-m7-callsigns` |
+| `ofcom-01785150-intermediate` | `ofcom-01785150--available-intermediate-callsigns` |
+| `ofcom-01803575-by-level` | `ofcom-01803575--available-callsigns-by-level` |
+| `ofcom-01805917-available` | `ofcom-01805917--available-callsigns` |
+| `ofcom-01823725-full` | `ofcom-01823725--available-full-callsigns` |
+| `ofcom-01919044-m7-foundation` | `ofcom-01919044--m7-foundation-callsigns` |
 | `ofcom-2016-09-20-register` | `ofcom-2016-09-20--callsign-database--all-callsigns` |
 | `ofcom-2017-07-13-register` | `ofcom-2017-07-13--all-callsigns` |
 | `ofcom-2020-03-26-allocated` | `ofcom-2020-03-26--allocated-callsigns` |
@@ -278,6 +285,157 @@ Required-present but not carried (issue #577 - VERIFIED against the actual raw v
 - `Type`: verified constant `Call Sign - Amateur` on every row
 
 Row order: **sorted-by-first-column** — source rows arrive in no meaningful order (not callsign-sorted, no dates); sorted by callsign for diffability and cross-snapshot comparability.
+
+### `ofcom-01453612-available`
+
+**`raw-extract-sheet-1-sheet1.csv`** (csv, utf8)
+
+| output column | source | kind |
+|---|---|---|
+| `callsign` | `Value` | verbatim |
+| `status` | `Status` | verbatim |
+| `licence_class` | *(emitted empty)* | verbatim |
+
+Required-present but not carried (issue #577 - VERIFIED against the actual raw values, not merely declared):
+
+- `Type`: verified constant `Call Sign - Amateur` on every row
+
+Row order: **sorted-by-first-column** — source rows arrive in no meaningful order (not callsign-sorted, no dates); sorted by callsign for diffability and cross-snapshot comparability.
+
+### `ofcom-01775298-m7`
+
+**`raw-extract-sheet-1-available-cs.csv`** (csv, utf8)
+
+| output column | source | kind |
+|---|---|---|
+| `callsign` | `Call Sign` | verbatim |
+| `status` | `Status` | verbatim |
+| `licence_class` | `Product` | verbatim |
+
+Row order: **sorted-by-first-column** — source rows arrive in no stated order; sorted by callsign for diffability and comparison with other lists.
+
+**`raw-extract-sheet-2-reserved-cs.csv`** (csv, utf8)
+
+| output column | source | kind |
+|---|---|---|
+| `callsign` | `Call Sign` | verbatim |
+| `status` | `Status` | verbatim |
+| `licence_class` | `Product` | verbatim |
+| `last_modified_date` | `LastModifiedDate` | iso-date |
+
+Row order: **sorted-by-first-column** — source rows arrive in no stated order; sorted by callsign for diffability and comparison with other lists.
+
+Date plausibility bound: 2024-02-21.
+
+### `ofcom-01785150-intermediate`
+
+**`available-intermediate-radio-licence.csv`** (csv, utf8)
+
+| output column | source | kind |
+|---|---|---|
+| `callsign` | `Call sign` | verbatim |
+| `status` | `Status` | verbatim |
+| `licence_class` | `Product` | verbatim |
+
+Row order: **sorted-by-first-column** — source rows arrive in no stated order; sorted by callsign for diffability and comparison with other lists.
+
+### `ofcom-01803575-by-level`
+
+**`raw-extract-sheet-1-foundation.csv`** (csv, utf8)
+
+| output column | source | kind |
+|---|---|---|
+| `callsign` | `Value__c` | verbatim |
+| `status` | `Status__c` | verbatim |
+| `licence_class` | `Product__c` | verbatim |
+
+Required-present but not carried (issue #577 - VERIFIED against the actual raw values, not merely declared):
+
+- `Type__c`: verified constant `Call Sign - Amateur` on every row
+
+Row order: **sorted-by-first-column** — source rows arrive in no stated order; sorted by callsign for diffability and comparison with other lists.
+
+**`raw-extract-sheet-2-full.csv`** (csv, utf8)
+
+| output column | source | kind |
+|---|---|---|
+| `callsign` | `Value__c` | verbatim |
+| `status` | `Status__c` | verbatim |
+| `licence_class` | `Product__c` | verbatim |
+
+Required-present but not carried (issue #577 - VERIFIED against the actual raw values, not merely declared):
+
+- `Type__c`: verified constant `Call Sign - Amateur` on every row
+
+Row order: **sorted-by-first-column** — source rows arrive in no stated order; sorted by callsign for diffability and comparison with other lists.
+
+**`raw-extract-sheet-3-intermediate.csv`** (csv, utf8)
+
+| output column | source | kind |
+|---|---|---|
+| `callsign` | `Value__c` | verbatim |
+| `status` | `Status__c` | verbatim |
+| `licence_class` | `Product__c` | verbatim |
+
+Required-present but not carried (issue #577 - VERIFIED against the actual raw values, not merely declared):
+
+- `Type__c`: verified constant `Call Sign - Amateur` on every row
+
+Row order: **sorted-by-first-column** — source rows arrive in no stated order; sorted by callsign for diffability and comparison with other lists.
+
+### `ofcom-01805917-available`
+
+**`available-callsigns-all-inclusive.csv`** (csv, utf8)
+
+| output column | source | kind |
+|---|---|---|
+| `callsign` | `Value__c` | verbatim |
+| `status` | `Status__c` | verbatim |
+| `licence_class` | *(emitted empty)* | verbatim |
+
+Required-present but not carried (issue #577 - VERIFIED against the actual raw values, not merely declared):
+
+- `Type__c`: verified constant `Call Sign - Amateur` on every row
+
+Row order: **sorted-by-first-column** — source rows arrive in no stated order; sorted by callsign for diffability and comparison with other lists.
+
+### `ofcom-01823725-full`
+
+**`foi-list-of-available-full-call-signs.csv`** (csv, utf8)
+
+| output column | source | kind |
+|---|---|---|
+| `callsign` | `Value` | verbatim |
+| `status` | `Status` | verbatim |
+| `licence_class` | `Product` | verbatim |
+| `last_modified_date` | `Call Sign MMSI: Last Modified Date` | date |
+
+Required-present but not carried (issue #577 - VERIFIED against the actual raw values, not merely declared):
+
+- `Type`: verified constant `Call Sign - Amateur` on every row
+
+Row order: **sorted-by-first-column** — source rows arrive grouped (reserved blocks first) but carry no globally meaningful order (not callsign-sorted, not date-ordered); sorted by callsign for diffability and cross-snapshot comparability.
+
+Date plausibility bound: 2024-06-10.
+
+### `ofcom-01919044-m7-foundation`
+
+**`amateur-radio-foundation-callsigns-beginning-with-m7.csv`** (csv, utf8)
+
+| output column | source | kind |
+|---|---|---|
+| `callsign` | `Value__c` | verbatim |
+| `status` | `Status__c` | verbatim |
+| `licence_class` | `Product__c` | verbatim |
+| `created_date` | `CreatedDate` | date |
+
+Required-present but not carried (issue #577 - VERIFIED against the actual raw values, not merely declared):
+
+- `Type__c`: content-bearing, not value-verified - 'Call Sign - Amateur' on every row but one, an Allocated callsign, where it is empty
+
+Row order: **sorted-by-first-column** — source rows arrive in no stated order; sorted by callsign for diffability and comparison with other lists.
+
+Date plausibility bound: 2024-11-27.
 
 ### `ofcom-2016-09-20-register`
 
