@@ -916,6 +916,46 @@ export const V1_COPY = {
       // as later than the withholding: a thing to look at, not a finding.
       suffixWithheldStartLater: `{suffix} is on our list of suffixes Ofcom has withheld from new licences. The start date recorded for this licence is later than the earliest date we have for {suffix} as a withheld suffix. ${START_IS_OF_A_LICENCE} this callsign was issued.`,
       suffixWithheldMore: 'See the withheld suffixes',
+      // Why the suffix is withheld, after either line above. Ofcom's letter of
+      // September 2016 gives a reason for Q codes and for SOS. It points to the
+      // ITU document that has the abbreviations and does not name them, so that
+      // one is put as a guess.
+      suffixWhy: {
+        qCode: 'Q codes are three-letter codes with a set meaning, such as QSL. Ofcom says its licensing system does not allow them as suffixes.',
+        signal: 'Ofcom gives {suffix} as an example of a signal that callsigns must not be confused with.',
+        abbreviation: '{suffix} is also an ITU operating abbreviation (“{meaning}”), which may be why.',
+        z: 'Every suffix from ZAA to ZZZ is on the list. We have found no reason from Ofcom.',
+        unknown: 'We have found no reason from Ofcom for withholding {suffix}.',
+      },
+      // After those, where a callsign beginning GB has the suffix looked up.
+      suffixGb: 'Ofcom’s files do list callsigns beginning GB that end in {suffix}.',
+      // On the page of such a callsign, whose parts are not shown.
+      suffixOfGb: '{suffix} is on our list of suffixes Ofcom has withheld from new licences, but its files do list callsigns beginning GB that end in it.',
+      // What each means in ITU-R Recommendation M.1172, section II, shortened.
+      abbreviationMeanings: {
+        ADS: 'Address',
+        CFM: 'Confirm',
+        COL: 'Collate',
+        DSC: 'Digital selective calling',
+        ETA: 'Estimated time of arrival',
+        KTS: 'Knots',
+        MIN: 'Minute',
+        MSG: 'Message to or from the master of a ship',
+        MSI: 'Maritime safety information',
+        NIL: 'I have nothing to send to you',
+        PBL: 'Preamble',
+        PSE: 'Please',
+        RCC: 'Rescue coordination centre',
+        REF: 'Reference to',
+        RPT: 'Repeat',
+        SAR: 'Search and rescue',
+        SIG: 'Signature',
+        SLT: 'Radiomaritime letter',
+        SVC: 'Service telegram',
+        SYS: 'Refer to your service telegram',
+        TFC: 'Traffic',
+        TXT: 'Text',
+      },
       suffixLength: '{suffix} has {count} characters, outside the usual two or three.',
       suffixLengthOne: '{suffix} has {count} character, outside the usual two or three.',
       seriesUnlisted: 'Our table of prefixes does not list {series}, so no licence class is read from it.',
