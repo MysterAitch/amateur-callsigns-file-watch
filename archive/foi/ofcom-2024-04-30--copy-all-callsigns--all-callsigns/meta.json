@@ -3,7 +3,7 @@
   "sourceKey": "ofcom-foi",
   "requestId": null,
   "ofcomReference": "01805948",
-  "ofcomReferenceNote": "stated in Ofcom's letter (letterUrl), which gives the list's date as 30 April 2024; the CSV itself carries no reference",
+  "ofcomReferenceNote": "stated in Ofcom's letter (letterUrl); the CSV itself carries no reference",
   "requestUrl": null,
   "letterUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/may/taken-available-reserved-amateur-radio-callsigns-april-24.pdf?v=356446",
   "title": "Amateur callsign list (Ofcom disclosure log, 'Copy all call signs 30 Apr 24')",
@@ -14,12 +14,12 @@
   "respondedAtNote": "the date of Ofcom's letter (letterUrl).",
   "outcome": "successful",
   "dataVintage": "2024-04-30",
-  "dataVintageNote": "declared not proven: the filename's '30-apr-24' reads as 30 April 2024; this Salesforce object export carries no per-record date column, so the day rests on the filename alone (no independent last-modified/created date to corroborate it, unlike the 2023 snapshots)",
+  "dataVintageNote": "stated by Ofcom: its letter (letterUrl) describes the list as 'as of 30 April 2024', the date the report was generated, and the filename says '30-apr-24'. The file has no date column to check it against.",
   "datasetClasses": ["register-snapshot"],
   "converter": { "script": "src/shared/foi-normalise.ts", "variant": "ofcom-2024-04-30-register" },
   "relatedEntries": [
     { "entry": "ofcom-2024-01--foi-1734722--all-callsigns", "relation": "the previous complete-register snapshot (January 2024 FOI 1734722), a different header shape (Value,Status,Product,Type,Last-Modified) but the same reserved-pool-with-blank-product structure" },
-    { "entry": "ofcom-2024-09--every-radio-callsign--all-callsigns", "relation": "the next snapshot (September 2024), the widest register shape (adds Created Date, Reserved to Date and a varying Type/NoV distinction)" },
+    { "entry": "ofcom-2024-09--every-radio-callsign--all-callsigns", "relation": "a later snapshot (September 2024), the widest register shape (adds Created Date, Reserved to Date and a varying Type/NoV distinction)" },
     { "entry": "ofcom-01420046--allocated-reserved-callsigns", "relation": "an earlier register export (March 2022) that likewise drops a constant 'Type' discriminator and keeps the callsign-observation core" }
   ],
   "files": {
@@ -47,8 +47,8 @@
       "recordCount": 154582
     },
     "correspondence.md": {
-      "bytes": 3405,
-      "sha256": "5149aecfd6b7f94df6182683f52af93bd2541b18f55810973a552027318f6746",
+      "bytes": 3349,
+      "sha256": "7e65740199798a002f7cda72a2af4c183d93ac628fcf53b86d41c7d32ed40970",
       "role": "transcript"
     }
   }

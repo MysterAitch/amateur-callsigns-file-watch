@@ -38,7 +38,7 @@ this report is honestly bounded at the signal, not the corpus.
   `(unclassified)` — kept in the totals, never given a verdict.
 - **Vintage sequence.** Register snapshots asserting the touch kind for at
   least 10,000 distinct subjects, ordered by ISO anchor date. A
-  month-only vintage anchors to its first day (`2024-07` → `2024-07-01`);
+  month-only vintage anchors to its first day (`2024-01` → `2024-01-01`);
   a fold-time invariant fails loud if such a vintage ever carries a touch
   dated later in its month (which would push it out of its own window).
   Two kinds of snapshot are excluded: a partial or trial publication below
@@ -110,8 +110,8 @@ rate" is the cohort as a share of the snapshot’s record-bearing subjects.
 | `2023-11-24` (2023-11-24) | 2023-08-18 → 2023-11-24 | 108,919 | 2,855 | 2.6% | no |
 | `2023-12-07` (2023-12-07) | 2023-11-24 → 2023-12-07 | 108,989 | 382 | 0.4% | no |
 | `2024-01` (2024-01-01) | 2023-12-07 → 2024-01-01 | 153,932 | 518 | 0.3% | no |
-| `2024-07` (2024-07-01) | 2024-01-01 → 2024-07-01 | 155,342 | 42,503 | 27.4% | no |
-| `2024-07-22` (2024-07-22) | 2024-07-01 → 2024-07-22 | 110,619 | 2,676 | 2.4% | no |
+| `2024-06-14` (2024-06-14) | 2024-01-01 → 2024-06-14 | 155,342 | 42,503 | 27.4% | no |
+| `2024-07-22` (2024-07-22) | 2024-06-14 → 2024-07-22 | 110,619 | 16,215 | 14.7% | no |
 | `2024-10-21` (2024-10-21) | 2024-07-22 → 2024-10-21 | 156,275 | 49,427 | 31.6% | no |
 | `2025-03-13` (2025-03-13) | 2024-10-21 → 2025-03-13 | 157,220 | 3,648 | 2.3% | no |
 | `2025-04-08` (2025-04-08) | 2025-03-13 → 2025-04-08 | 157,420 | 736 | 0.5% | no |
@@ -124,11 +124,11 @@ confirmed by a second, independent derivation before #871 was filed. The
 two derivations used slightly different window conventions; this report
 pins ONE (predecessor-exclusive, snapshot-inclusive) and reconciles both.
 
-### 2024-07 — enriched in the newer Foundation series
+### 2024-06-14 — enriched in the newer Foundation series
 
 _Spike derivation:_ `M7` 18.8% vs 9.4% base; `M6` 17.8% vs 10.1%; `M0` 14.8% vs 8.9%.
 
-_This report (window `2024-01-01 → 2024-07-01`):_
+_This report (window `2024-01-01 → 2024-06-14`):_
 
 - `M7` 17.4% of the cohort vs 6.6% of the export (7,407/10,219, 2.65×) — enriched.
 - `M6` 14.4% of the cohort vs 9.5% of the export (6,135/14,726, 1.52×).
@@ -160,8 +160,8 @@ reflects that derivation’s own, slightly different window convention, which
 this report does not reconstruct rather than guess at. The base share
 (6.9%), the G-series bloc (52.7% vs 48.6%) and the `M7` record count
 (10,854) reproduce it. This is the only analysed window in which `M7` is DEPLETED rather than enriched — the observation that
-prompted #871. Between this window and the enriched 2024-07 one sits the
-narrower issued-only 2024-07-22 window, where `M7` is proportionate.
+prompted #871. Between this window and the enriched 2024-06-14 one sits the
+narrower issued-only 2024-07-22 window, where `M7` is enriched.
 
 ## Per-window series stratification
 
@@ -309,7 +309,7 @@ Cohort 518 of 153,932 subjects (0.3% touch rate).
 | `(unclassified)` | 89 | 0.1% | 1 | 0.2% | 3.34× | small-n |
 | `M2` | 1 | 0.0% | 0 | 0.0% | 0.00× | small-n |
 
-### 2024-07 — window 2024-01-01 → 2024-07-01
+### 2024-06-14 — window 2024-01-01 → 2024-06-14
 
 Cohort 42,503 of 155,342 subjects (27.4% touch rate).
 **Enriched:** `M7` (2.65×), `20` (1.74×), `M6` (1.52×). **Depleted:** `21` (0.28×), `G2` (0.44×), `M3` (0.48×), `G3` (0.54×), `G7` (0.55×), `G1` (0.58×), `M1` (0.65×), `G0` (0.66×).
@@ -336,31 +336,31 @@ Cohort 42,503 of 155,342 subjects (27.4% touch rate).
 | `(unclassified)` | 102 | 0.1% | 9 | 0.0% | 0.32× | small-n |
 | `M2` | 1 | 0.0% | 0 | 0.0% | 0.00× | small-n |
 
-### 2024-07-22 — window 2024-07-01 → 2024-07-22
+### 2024-07-22 — window 2024-06-14 → 2024-07-22
 
-Cohort 2,676 of 110,619 subjects (2.4% touch rate).
-**Enriched:** `M6` (3.09×), `M3` (1.78×). **Depleted:** `G4` (0.38×), `G1` (0.39×), `G8` (0.40×), `G7` (0.42×), `G3` (0.42×), `20` (0.50×), `G0` (0.50×).
+Cohort 16,215 of 110,619 subjects (14.7% touch rate).
+**Enriched:** `M7` (2.44×). **Depleted:** `21` (0.46×), `G3` (0.51×), `G1` (0.56×), `G6` (0.62×), `G4` (0.63×), `G0` (0.63×), `G7` (0.63×), `M1` (0.65×).
 
 | series | base | base share | cohort | cohort share | ratio | enrichment |
 |---|---:|---:|---:|---:|---:|---|
-| `M6` | 14,569 | 13.2% | 1,088 | 40.7% | 3.09× | enriched |
-| `20` | 12,421 | 11.2% | 150 | 5.6% | 0.50× | depleted |
-| `M0` | 10,719 | 9.7% | 206 | 7.7% | 0.79× | proportionate |
-| `M3` | 10,638 | 9.6% | 458 | 17.1% | 1.78× | enriched |
-| `M7` | 10,313 | 9.3% | 256 | 9.6% | 1.03× | proportionate |
-| `G4` | 10,090 | 9.1% | 93 | 3.5% | 0.38× | depleted |
-| `G0` | 9,516 | 8.6% | 115 | 4.3% | 0.50× | depleted |
-| `G7` | 6,070 | 5.5% | 61 | 2.3% | 0.42× | depleted |
-| `G3` | 5,797 | 5.2% | 59 | 2.2% | 0.42× | depleted |
-| `G1` | 5,248 | 4.7% | 50 | 1.9% | 0.39× | depleted |
-| `G6` | 5,234 | 4.7% | 38 | 1.4% | 0.30× | small-n |
-| `G8` | 5,205 | 4.7% | 50 | 1.9% | 0.40× | depleted |
-| `M1` | 2,389 | 2.2% | 22 | 0.8% | 0.38× | small-n |
-| `21` | 1,679 | 1.5% | 15 | 0.6% | 0.37× | small-n |
-| `M5` | 314 | 0.3% | 3 | 0.1% | 0.39× | small-n |
-| `G2` | 237 | 0.2% | 8 | 0.3% | 1.40× | small-n |
-| `(unclassified)` | 105 | 0.1% | 1 | 0.0% | 0.39× | small-n |
-| `G5` | 75 | 0.1% | 3 | 0.1% | 1.65× | small-n |
+| `M6` | 14,569 | 13.2% | 2,489 | 15.3% | 1.17× | proportionate |
+| `20` | 12,421 | 11.2% | 2,305 | 14.2% | 1.27× | proportionate |
+| `M0` | 10,719 | 9.7% | 1,887 | 11.6% | 1.20× | proportionate |
+| `M3` | 10,638 | 9.6% | 1,140 | 7.0% | 0.73× | proportionate |
+| `M7` | 10,313 | 9.3% | 3,696 | 22.8% | 2.44× | enriched |
+| `G4` | 10,090 | 9.1% | 932 | 5.7% | 0.63× | depleted |
+| `G0` | 9,516 | 8.6% | 881 | 5.4% | 0.63× | depleted |
+| `G7` | 6,070 | 5.5% | 564 | 3.5% | 0.63× | depleted |
+| `G3` | 5,797 | 5.2% | 435 | 2.7% | 0.51× | depleted |
+| `G1` | 5,248 | 4.7% | 433 | 2.7% | 0.56× | depleted |
+| `G6` | 5,234 | 4.7% | 473 | 2.9% | 0.62× | depleted |
+| `G8` | 5,205 | 4.7% | 550 | 3.4% | 0.72× | proportionate |
+| `M1` | 2,389 | 2.2% | 228 | 1.4% | 0.65× | depleted |
+| `21` | 1,679 | 1.5% | 114 | 0.7% | 0.46× | depleted |
+| `M5` | 314 | 0.3% | 40 | 0.2% | 0.87× | small-n |
+| `G2` | 237 | 0.2% | 27 | 0.2% | 0.78× | small-n |
+| `(unclassified)` | 105 | 0.1% | 5 | 0.0% | 0.32× | small-n |
+| `G5` | 75 | 0.1% | 16 | 0.1% | 1.46× | small-n |
 
 ### 2024-10-21 — window 2024-07-22 → 2024-10-21
 

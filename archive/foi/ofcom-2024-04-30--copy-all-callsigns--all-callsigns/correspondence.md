@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Ofcom reference** | none stated on the disclosure; the file is published as `copy-all-callsigns-30-apr-24.csv` under Ofcom's FOI/disclosure area for May 2024 |
+| **Ofcom reference** | 01805948, stated in Ofcom's letter of 3 May 2024 (`letterUrl` in `meta.json`); the CSV itself carries none |
 | **Publication channel** | a CSV served directly from Ofcom's website (`.../about-ofcom/foi/2024/may/copy-all-callsigns-30-apr-24.csv`) |
-| **Data vintage** | **2024-04-30** — from the filename's `30-apr-24`; this export carries no per-record date column to corroborate the day independently |
+| **Data vintage** | **2024-04-30** — stated in the letter ("as of 30 April 2024", the date the report was generated), and in the file's name |
 | **Requester** | not known (a disclosure-log/open-data style publication, no requester named) |
 
 ## Overview
@@ -15,8 +15,8 @@
   (the `__c` suffix is Salesforce's custom-field marker), the only disclosure
   held in that shape. It sits between the January 2024 FOI 1734722 snapshot
   ([`ofcom-2024-01`](../ofcom-2024-01--foi-1734722--all-callsigns/)) and the
-  September 2024 snapshot
-  ([`ofcom-2024-09`](../ofcom-2024-09--every-radio-callsign--all-callsigns/)).
+  snapshot of 14 June 2024
+  ([`ofcom-2024-07`](../ofcom-2024-07--call-signs--all-callsigns/)).
 - **Contents**: 154,582 records — 102,533 `Allocated`, 51,903 `Reserved`,
   145 `Available`, 1 blank status. `Product__c` carries the licence-product
   vocabulary verbatim (Full 58,928 / Foundation 35,075 / Intermediate 13,975 /
@@ -49,5 +49,5 @@
 
 ## Exchange
 
-No request/response email thread is held; the record is the published CSV itself
-and its provenance (captured above and in `meta.json`).
+Ofcom's letter of 3 May 2024 is on its website (`letterUrl` in `meta.json`) and
+is not copied here. No other correspondence is held.

@@ -21,7 +21,7 @@
   "converter": { "script": "src/shared/foi-normalise.ts", "variant": "ofcom-2025-03-13-register" },
   "relatedEntries": [
     { "entry": "ofcom-2024-10-21--callsigns--all-callsigns", "relation": "the preceding snapshot in the 2024-2025 disclosure-log register family (October 2024, 156,278 records); same shape but without this file's CreatedDate column." },
-    { "entry": "ofcom-2024-07--call-signs--all-callsigns", "relation": "the first snapshot in the same family (July 2024, 155,346 records)." },
+    { "entry": "ofcom-2024-07--call-signs--all-callsigns", "relation": "the first snapshot in the same family (14 June 2024, 155,346 records)." },
     { "entry": "ofcom-01420046--allocated-reserved-callsigns", "relation": "an earlier full FOI register snapshot (2022-03, 150,181 records); cross-snapshot growth and status-vocabulary comparison point." }
   ],
   "files": {

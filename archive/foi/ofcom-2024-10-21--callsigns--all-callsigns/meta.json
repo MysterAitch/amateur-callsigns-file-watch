@@ -20,7 +20,7 @@
   "datasetClasses": ["register-snapshot"],
   "converter": { "script": "src/shared/foi-normalise.ts", "variant": "ofcom-2024-10-21-register" },
   "relatedEntries": [
-    { "entry": "ofcom-2024-07--call-signs--all-callsigns", "relation": "the preceding snapshot in the 2024-2025 disclosure-log register family (July 2024, 155,346 records); same shape bar the callsign-header spelling and this file's UTF-8 BOM." },
+    { "entry": "ofcom-2024-07--call-signs--all-callsigns", "relation": "the preceding snapshot in the 2024-2025 disclosure-log register family (14 June 2024, 155,346 records); same shape bar the callsign-header spelling and this file's UTF-8 BOM." },
     { "entry": "ofcom-2025-03-13--callsigns--all-callsigns", "relation": "the next snapshot in the same family (March 2025, adds a CreatedDate column)." },
     { "entry": "ofcom-01420046--allocated-reserved-callsigns", "relation": "an earlier full FOI register snapshot (2022-03, 150,181 records); cross-snapshot growth and status-vocabulary comparison point." },
     { "entry": "wdtk-1180568--licence-breakdown-duration-age", "relation": "the 2024-10 licence-breakdown disclosure - the same October-2024 window in a different shape." }

@@ -141,7 +141,8 @@ the follow-up cut named on
 **Status: `validated`** &nbsp;·&nbsp; epistemics: **[confirmed]**
 
 A natural experiment settled this. The `wdtk-1141667` FOI disclosure and the
-July-2024 open-data register are two renderings of overlapping register content;
+list Ofcom published in July 2024 (called the 2024-07 register here; Ofcom's
+letter gives its date as 14 June 2024) are two renderings of overlapping content;
 comparing the same rows across them showed a **632-of-632** consistent offset —
 the disclosure's clock reads UTC where the register reads local time. A perfect
 match across every one of the 632 comparable rows is strong evidence the two
@@ -408,9 +409,10 @@ stratification changes from run to run. The 2024-10-21 export's touch cohort
 (49,427 subjects, the window `2024-07-22 → 2024-10-21`) largely **excludes**
 `M7` — 2.0% of the cohort against 6.9% of the same export — while the older
 G-series are enriched as a bloc (52.7% of the cohort vs 48.6% of the export).
-The nearest earlier FULL-export window (`2024-01-01 → 2024-07-01`) does the
-**opposite**, enriching `M7` (17.4% vs 6.6%), `M6` and `M0`; the narrower
-issued-only 2024-07-22 window sits between them, with `M7` at parity (1.03×).
+The nearest earlier FULL-export window (`2024-01-01 → 2024-06-14`) does the
+**opposite**, enriching `M7` (17.4% vs 6.6%), `M6` and `M0`; the
+issued-only window between them (`2024-06-14 → 2024-07-22`) enriches `M7` too
+(22.8% vs 9.3%).
 It is not a coverage artefact: `M7` is present in the 2024-10 export (10,854
 records) with prior observations available — those records were simply not
 touched.
@@ -461,6 +463,11 @@ convention.
   where the 2024-07 run enriches it (2.65×). Two independent derivations agree;
   both reconciled under one pinned window convention. Signal bounded at 2025-06-04
   (#911). Source: #871, reports/reprocessing-stratification.md.
+- 2027-01-02 — still `validated`, with one window corrected. The list called
+  2024-07 above is of 14 June 2024, by Ofcom's letter. Dated as 1 July, it hid the
+  touches of 15 June to 1 July from every window: 13,539 rows of the 22 July
+  list, close to 950 a day until 28 June. This record said `M7` was at parity
+  (1.03×) in that list's window; with the right date it is enriched (2.44×).
 
 ---
 

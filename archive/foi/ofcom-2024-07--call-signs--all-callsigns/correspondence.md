@@ -2,18 +2,18 @@
 
 | | |
 |---|---|
-| **Ofcom reference** | not stated in the material held (the CSV is published on Ofcom's FOI disclosure log without a visible case number in the file itself) |
+| **Ofcom reference** | 01841245, stated in Ofcom's letter (`letterUrl` in `meta.json`); the CSV itself carries none |
 | **Publication channel** | Ofcom FOI disclosure log, filed under July 2024 (`.../about-ofcom/foi/2024/july/call-signs.csv`) |
-| **Response date** | not stated (see the vintage caveat below) |
+| **Response date** | 3 July 2024, the date of the letter |
 | **Requester** | not known (a disclosure-log publication is not attributed) |
-| **Data vintage** | **2024-07** — declared to month precision, not proven (see the caveat below) |
+| **Data vintage** | **2024-06-14** — stated in the letter (see below) |
 
 ## Overview
 
 - **What this entry is**: a full amateur-callsign register export served as a
   CSV on Ofcom's FOI disclosure log — every callsign with its licence product,
   status and a record last-modified date. It is the machine-readable register
-  for the July-2024 window, one of a family of near-identical disclosure-log
+  as of 14 June 2024, one of a family of near-identical disclosure-log
   register CSVs spanning 2024–2025.
 - **Header shape** (`Call sign,Product,Status,Type,Call Sign MMSI: Last Modified
   Date`): the callsign column is spelled `Call sign` (with a space); `Product`
@@ -33,19 +33,16 @@
   `G6 FMU` carries an interior space; and the register holds 465 four-character,
   39 six-, 34 seven- and 45 eight-character callsigns (heritage two-letter and
   reciprocal `M/…` forms). All preserved as data, never cleaned.
-- **Vintage caveat (declared, not proven)**: the file is published on the
-  disclosure log under July 2024 but is served simply as `call-signs.csv` with
-  no day in its name and no in-file response date; the exact day within July is
-  therefore not asserted and the entry is keyed to the month. The month is
-  well-supported: the disclosure-log path files it under July 2024 and the
-  last-modified dates top out at 2024-06-14, immediately before it.
+- **Vintage**: Ofcom's letter describes the list as "as of 14 June 2024", the
+  date the report was generated, and the newest last-modified date in the file
+  is the same day. The entry was first dated July 2024, the month the disclosure
+  log files it under, before the letter had been read. Its key keeps that month.
 - **Provenance witnesses**: only the live Ofcom disclosure-log copy is held
   (sha256 `232335fe…`). No UK Government Web Archive capture of these exact bytes
-  appears in the harvest manifest, so the vintage rests on a single witness and
-  cannot be cross-corroborated by an independent retrieval (contrast
-  `ofcom-01420046`, corroborated by a UKGWA mirror).
+  appears in the harvest manifest (contrast `ofcom-01420046`, corroborated by a
+  UKGWA mirror).
 
 ## Exchange
 
-No request/response email thread is held for this disclosure; the record is the
-disclosure-log CSV itself and its provenance, captured above.
+Ofcom's letter of 3 July 2024 is on its website (`letterUrl` in `meta.json`) and
+is not copied here. No other correspondence is held.

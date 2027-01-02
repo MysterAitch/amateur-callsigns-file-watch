@@ -154,7 +154,7 @@ const REAL_REGISTER_ERA: [number, string, string, number, boolean | null, boolea
   [47, '2023-12-07', 'register-snapshot', 108992, null, false],
   [48, '2024-01', 'register-snapshot', 153938, null, false],
   [49, '2024-04-30', 'register-snapshot', 154582, null, false],
-  [50, '2024-07', 'register-snapshot', 155346, null, false],
+  [50, '2024-06-14', 'register-snapshot', 155346, null, false],
   [51, '2024-07-22', 'register-snapshot', 110622, null, false],
   [52, '2024-09', 'register-snapshot', 159999, null, false],
   [53, '2024-10', 'register-snapshot', 156256, null, false],

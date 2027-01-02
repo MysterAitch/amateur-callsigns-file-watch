@@ -308,7 +308,7 @@ describe.skipIf(!duckDbAvailable())('reprocessing stratification — fold over a
 });
 
 // --- Reconciliation narrative degradation (issue #977) -----------------------
-// The reconciliation section names three specific vintages ('2024-07',
+// The reconciliation section names three specific vintages ('2024-06-14',
 // '2024-10-21', '2024-07-22') because the prior derivations it reconciles
 // against were made on them. Those names are pins to history, not assumptions
 // about the corpus: rendering must degrade honestly (omit or state the

@@ -6,7 +6,7 @@
  * bookkeeping date lands in the window between two consecutive register
  * snapshots. The #867 co-occurrence spike surfaced — and a second, independent
  * derivation confirmed — that these touch cohorts are NOT a uniform sample of
- * the register: they are stratified by callsign series. The 2024-07 cohort is
+ * the register: they are stratified by callsign series. The 2024-06 cohort is
  * enriched in the newer Foundation-era series (M7/M6/M0); the 2024-10 cohort
  * largely EXCLUDES M7 (~2% of the cohort against ~7% of the same export's
  * records) while the older G-series are enriched — and M7 records were present
@@ -310,9 +310,8 @@ ORDER BY vintageDate, vintage`);
 
 // Fail loud if a month-only vintage carries a touch dated AFTER its
 // first-of-month anchor: the anchor would then wrongly push that record's touch
-// out of its own window (silently under-counting a real cohort). The corpus's
-// two month-only vintages (2024-01, 2024-07) are safe today; this guard turns a
-// future mid-month capture into an explicit failure rather than a quiet
+// out of its own window (silently under-counting a real cohort). This guard
+// turns a mid-month capture into an explicit failure rather than a quiet
 // miscount (issue #813's silently-wrong-on-future-data class).
 export function assertMonthAnchorSound(extents: readonly VintageExtent[]): void {
   for (const extent of extents) {
@@ -515,10 +514,13 @@ function m7DepletedVintages(strat: ReprocessingStratification): string[] {
     .map(w => w.vintage);
 }
 
+// Dated 2024-07 when the spike was run, from the month it was published in.
+const JUNE_2024 = '2024-06-14';
+
 function renderReconciliation(strat: ReprocessingStratification): string[] {
-  const has2407 = strat.windows.some(w => w.vintage === '2024-07');
+  const hasJune2024 = strat.windows.some(w => w.vintage === JUNE_2024);
   const has2410 = strat.windows.some(w => w.vintage === '2024-10-21');
-  if (!has2407 && !has2410) return [];
+  if (!hasJune2024 && !has2410) return [];
   const lines: string[] = [
     '## Named cohorts and reconciliation with the #867 spike',
     '',
@@ -528,17 +530,17 @@ function renderReconciliation(strat: ReprocessingStratification): string[] {
     'pins ONE (predecessor-exclusive, snapshot-inclusive) and reconciles both.',
     '',
   ];
-  if (has2407) {
+  if (hasJune2024) {
     lines.push(
-      '### 2024-07 — enriched in the newer Foundation series',
+      `### ${JUNE_2024} — enriched in the newer Foundation series`,
       '',
       '_Spike derivation:_ `M7` 18.8% vs 9.4% base; `M6` 17.8% vs 10.1%; `M0` 14.8% vs 8.9%.',
       '',
-      `_This report (window \`${windowEdges(strat, '2024-07')}\`):_`,
+      `_This report (window \`${windowEdges(strat, JUNE_2024)}\`):_`,
       '',
-      `- ${seriesLine(strat, '2024-07', 'M7')} — enriched.`,
-      `- ${seriesLine(strat, '2024-07', 'M6')}.`,
-      `- ${seriesLine(strat, '2024-07', 'M0')}.`,
+      `- ${seriesLine(strat, JUNE_2024, 'M7')} — enriched.`,
+      `- ${seriesLine(strat, JUNE_2024, 'M6')}.`,
+      `- ${seriesLine(strat, JUNE_2024, 'M0')}.`,
       '',
       'The direction and the identity of the enriched series match the spike',
       'exactly. The base shares differ (this report’s `M7` base is ~6.6%, the',
@@ -576,7 +578,7 @@ function renderReconciliation(strat: ReprocessingStratification): string[] {
       'this report does not reconstruct rather than guess at. The base share',
       '(6.9%), the G-series bloc (52.7% vs 48.6%) and the `M7` record count',
       `(10,854) reproduce it. ${soleClaim} enriched — the observation that`,
-      'prompted #871. Between this window and the enriched 2024-07 one sits the',
+      `prompted #871. Between this window and the enriched ${JUNE_2024} one sits the`,
       // The 2024-07-22 aside only quotes a figure when that window is actually
       // in the corpus; otherwise the absence is stated honestly rather than
       // narrated as a window with nothing in it (issue #977 fail-loud/honest-
@@ -665,7 +667,7 @@ export function renderReprocessingStratification(strat: ReprocessingStratificati
     `  \`${UNCLASSIFIED_SERIES}\` — kept in the totals, never given a verdict.`,
     '- **Vintage sequence.** Register snapshots asserting the touch kind for at',
     `  least ${num(p.minVintageSubjects)} distinct subjects, ordered by ISO anchor date. A`,
-    '  month-only vintage anchors to its first day (`2024-07` → `2024-07-01`);',
+    '  month-only vintage anchors to its first day (`2024-01` → `2024-01-01`);',
     '  a fold-time invariant fails loud if such a vintage ever carries a touch',
     '  dated later in its month (which would push it out of its own window).',
     '  Two kinds of snapshot are excluded: a partial or trial publication below',
