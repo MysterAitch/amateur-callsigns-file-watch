@@ -156,9 +156,9 @@ Key the directory by the publication's data vintage: `archive/{YYYY-MM-DD}/`.
    never repaired, but always loudly. A list declared complete that has lost
    more than 1% of the callsigns in the last whole one fails in the same way,
    until an entry with `coverageAffecting: true` and `leavesOut` says what it
-   leaves out (`src/ci/list-changes.ts`). Add `everyAllocated: true` where no
-   Allocated callsign is missing, or the list is not counted on the page of
-   callsign series. Verify — never assume — that "padding"
+   leaves out (`src/ci/list-changes.ts`). Add `everyAllocated: true`
+   where it applies (`LeavesOut` in `src/shared/utils.ts` says when), or the
+   list is not counted on the page of callsign series. Verify — never assume — that "padding"
    columns are actually empty before ignoring them; document any stray
    content.
 
