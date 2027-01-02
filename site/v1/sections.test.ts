@@ -33,7 +33,7 @@ import {
   captionEdge,
   estimateCaptionWidthPx,
 } from './callsign-sections.js';
-import { renderSiteBar } from './shell.js';
+import { renderFooter } from './shell.js';
 import { datedFactChipParts } from './chip.js';
 import { preserveLookupInput } from './callsign-page.js';
 import { provenanceChip, inlineTerm, termCue, wireTermPopovers } from './glossary.js';
@@ -600,7 +600,7 @@ describe('v1 dated-fact chip', { tags: ['unit'] }, () => {
   it('DatedFactChipTooltip_IsHonest_AndDropsTheFalseGeneratedFromThatSetClaim', () => {
     // The old tooltip falsely told every page it "was generated from that set"
     // (issue #965). The honest tooltip states the record's currency only.
-    const title = renderSiteBar('home').querySelector('.chip.asof')?.getAttribute('title') ?? '';
+    const title = renderFooter().querySelector('.chip.asof')?.getAttribute('title') ?? '';
     expect(title.toLowerCase()).not.toContain('generated from that set');
     expect(title).toContain('The newest is dated');
   });
@@ -2440,26 +2440,29 @@ describe('v1 odd-count grids (issue #921, C1)', { tags: ['ui'] }, () => {
     expect(shellCss).toMatch(/\.anat\{[^}]*grid-template-columns:repeat\(auto-fit,minmax\([^)]*\)\)/);
   });
 
-  it('NotFoundRouteCards_Markup_MatchesTheNavJourneysInAnAutoFitGrid', () => {
-    // The 404 repeats the anatomy defect: route cards in a fixed-column grid
-    // left a blank cell at some counts. Same one grid rule fixes it at any
-    // count (issue #921, C1) — asserted here without pinning a literal number,
-    // because a hard-coded card count is exactly what let the card set drift
-    // from the nav once already (a fourth nav journey landed with only three
-    // cards). Instead the card set is derived from the page's own nav: every
-    // journey link's href must have a matching route card, and vice versa, so
-    // the next journey added to the nav fails this test until its card exists.
+});
+
+describe('the not-found page', { tags: ['ui'] }, () => {
+  it('SiteMap_OnTheNotFoundPage_ListsEveryPageUnderTheSectionTheMenuHasItIn', () => {
+    // Written by hand in the page, which has no script. It once fell behind the
+    // menu, so the menu is what it is held to: the same sections, and in each
+    // the same pages in the same order.
     const doc = new DOMParser().parseFromString(servedV1Page('404.html'), 'text/html');
-    // The lookup is in the header as a form, not a link, so its page counts
-    // through the form's target.
-    const navHrefs = [
-      ...[...doc.querySelectorAll('nav.journeys a')].map(a => a.getAttribute('href')),
-      ...[...doc.querySelectorAll('header.sitebar form')].map(f => f.getAttribute('action')),
-    ];
-    const cardHrefs = [...doc.querySelectorAll('.modules .mod a')].map(a => a.getAttribute('href'));
-    expect(navHrefs.length).toBeGreaterThan(0);
-    expect([...cardHrefs].sort()).toEqual([...navHrefs].sort());
-    expect(shellCss).toMatch(/\.modules\{[^}]*grid-template-columns:repeat\(auto-fit,minmax\([^)]*\)\)/);
+    const href = (a: Element | null | undefined): string | null => a?.getAttribute('href') ?? null;
+    const items = [...doc.querySelectorAll('main .sitemap > li')];
+
+    const alone = items.filter(item => item.querySelector('ul') === null);
+    expect(alone.map(item => href(item.querySelector('a')))).toEqual(['index.html']);
+
+    const listed = items.filter(item => item.querySelector('ul') !== null)
+      .map(item => [item.firstElementChild?.textContent, [...item.querySelectorAll('ul > li')].map(page => href(page.querySelector('a')))]);
+    // A section's own link opens its first page, whose header lists the rest.
+    const inMenu = [...doc.querySelectorAll('nav.journeys a')].map((section) => {
+      const first = new DOMParser().parseFromString(servedV1Page(href(section) ?? ''), 'text/html');
+      return [section.textContent, [...first.querySelectorAll('nav.section-pages a')].map(href)];
+    });
+    expect(inMenu).toHaveLength(3);
+    expect(listed).toEqual(inMenu);
   });
 });
 
@@ -2714,9 +2717,9 @@ describe('v1 dated-fact chip (pure)', { tags: ['unit'] }, () => {
     expect(parts.after).toBe(' Ofcom publications, up to 23 June 2026');
   });
 
-  it('RenderSiteBar_DatedFactChip_BoldsTheCountAndIsNotALink', () => {
-    const bar = renderSiteBar('home', { date: '23 June 2026', count: 23 });
-    const chip = bar.querySelector('.chip.asof');
+  it('RenderFooter_DatedFactChip_BoldsTheCountAndIsNotALink', () => {
+    const foot = renderFooter({ date: '23 June 2026', count: 23 });
+    const chip = foot.querySelector('.chip.asof');
     expect(chip?.tagName).toBe('SPAN'); // a stated fact, not a link off the surface
     expect(chip?.querySelector('b')?.textContent).toBe('23');
     expect(chip?.textContent).toBe('23 Ofcom publications, up to 23 June 2026');

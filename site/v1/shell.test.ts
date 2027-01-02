@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { renderSiteBar, renderFooter, mountInto } from './shell.js';
+import { renderSiteBar, renderFooter, isPlace, mountInto } from './shell.js';
 import { expectPinnedMarkup } from '../../src/testing/pinned-markup.ts';
 
 // The chrome every v1 page shares: the header bar and the footer. The
@@ -12,46 +12,94 @@ const FACTS = { date: '22 September 2026', count: 66 };
 
 describe('v1 shell - the chrome as rendered', { tags: ['ui'] }, () => {
   it('SiteBar_OnTheTimelinePage_IsByteForByteItsPinnedMarkup', () => {
-    expectPinnedMarkup('shell-site-bar', renderSiteBar('timeline', FACTS).outerHTML);
+    expectPinnedMarkup('shell-site-bar', renderSiteBar('timeline').outerHTML);
   });
 
-  it('SiteBar_OnTheTimelinePage_MarksThatJourneyAndNoOtherAsCurrent', () => {
-    const current = [...renderSiteBar('timeline', FACTS).querySelectorAll('nav a[aria-current]')];
-    expect(current.map(a => a.getAttribute('href'))).toEqual(['timeline.html']);
+  /** A row's links: what each says, where it goes, and how it is marked. */
+  const row = (place: string, selector: string): (string | null)[][] =>
+    [...renderSiteBar(place).querySelectorAll(`${selector} a`)].map(a => [a.textContent, a.getAttribute('href'), a.getAttribute('aria-current')]);
+
+  it('Menu_OnThePageOfClubCallsigns_MarksItsSectionAndShowsThePagesOfThatSectionBelow', () => {
+    expect(row('clubs', 'nav.journeys')).toEqual([
+      ['Callsigns', 'callsign.html', 'true'],
+      ['Files', 'files.html', null],
+      ['Timeline', 'timeline.html', null],
+    ]);
+    expect(row('clubs', 'nav.section-pages')).toEqual([
+      ['Look up', 'callsign.html', null],
+      ['Anatomy', 'anatomy.html', null],
+      ['Series', 'callsign-series.html', null],
+      ['Clubs', 'club-callsigns.html', 'page'],
+      ['Contest', 'contest-callsigns.html', null],
+      ['Withheld suffixes', 'withheld-suffixes.html', null],
+      ['Glossary', 'glossary.html', null],
+    ]);
   });
 
-  it('SiteBar_OnAPageOutsideTheJourneys_MarksNoJourneyAsCurrent', () => {
-    const bar = renderSiteBar('not-a-journey', FACTS);
-    expect(bar.querySelectorAll('nav a').length).toBeGreaterThan(0);
-    expect(bar.querySelector('nav a[aria-current]')).toBeNull();
+  it('Menu_OnAPageOfFilesOrTimeline_ShowsThatSectionsPagesAndNotAnothers', () => {
+    expect(row('raw', 'nav.section-pages')).toEqual([
+      ['All files', 'files.html', null],
+      ['Get the raw data', 'how-to-get-the-raw-data.html', 'page'],
+    ]);
+    expect(row('timeline', 'nav.section-pages')).toEqual([
+      ['Timeline', 'timeline.html', 'page'],
+      ['On this day', 'on-this-day.html', null],
+    ]);
+  });
+
+  it('Menu_OnThePageOfARelease_MarksTheSectionItIsInButNoPage', () => {
+    // A release has no link of its own in the menu.
+    expect(row('release', 'nav.journeys').filter(([, , current]) => current !== null)).toEqual([['Files', 'files.html', 'true']]);
+    expect(row('release', 'nav.section-pages').length).toBeGreaterThan(1);
+    expect(row('release', 'nav.section-pages').filter(([, , current]) => current !== null)).toEqual([]);
+  });
+
+  it('Menu_OnThePageOfACallsignLookedUp_MarksLookUpAmongThePagesOfCallsigns', () => {
+    expect(row('lookup', 'nav.journeys').filter(([, , current]) => current !== null)).toEqual([['Callsigns', 'callsign.html', 'true']]);
+    expect(row('lookup', 'nav.section-pages').filter(([, , current]) => current !== null)).toEqual([['Look up', 'callsign.html', 'page']]);
+  });
+
+  it.each(['home', 'not-found'])('Menu_OnAPageInNoSection_%s_MarksNoneAndHasNoSecondRow', (place) => {
+    expect(row(place, 'nav.journeys').map(([, , current]) => current)).toEqual([null, null, null]);
+    expect(renderSiteBar(place).querySelector('.section-pages')).toBeNull();
+  });
+
+  it('Menu_WithTwoRows_GivesEachItsOwnNameForAScreenReader', () => {
+    const names = [...renderSiteBar('clubs').querySelectorAll('nav')].map(nav => nav.getAttribute('aria-label'));
+    expect(names).toEqual(['Main', 'Callsigns']);
+  });
+
+  it('Places_TheMenuKnows_AreTellableFromOnesItDoesNot', () => {
+    for (const place of ['home', 'clubs', 'release', 'lookup']) expect(isPlace(place), place).toBe(true);
+    for (const place of ['nowhere', 'not-found', '', 'Callsigns']) expect(isPlace(place), place).toBe(false);
   });
 
   it('SiteBar_AsRendered_LeadsWithTheSiteNameLinkedToTheFrontPage', () => {
-    const first = renderSiteBar('timeline', FACTS).querySelector('a');
+    const first = renderSiteBar('timeline').querySelector('a');
     expect(first?.textContent).toBe('UK amateur radio callsigns');
     expect(first?.getAttribute('href')).toBe('index.html');
     expect(first?.classList.contains('brand')).toBe(true);
   });
 
   it('SiteBar_AsRendered_OffersTheFrontPageOnceRatherThanAlsoAsAHomeLink', () => {
-    const hrefs = [...renderSiteBar('timeline', FACTS).querySelectorAll('a')].map(a => a.getAttribute('href'));
+    const hrefs = [...renderSiteBar('timeline').querySelectorAll('a')].map(a => a.getAttribute('href'));
     expect(hrefs.filter(h => h === 'index.html')).toEqual(['index.html']);
   });
 
   it('SiteBar_OnTheFrontPage_MarksTheSiteNameAndNoOtherLinkAsCurrent', () => {
-    const current = [...renderSiteBar('home', FACTS).querySelectorAll('a[aria-current]')];
+    const current = [...renderSiteBar('home').querySelectorAll('a[aria-current]')];
     expect(current.map(a => a.textContent)).toEqual(['UK amateur radio callsigns']);
   });
 
   it('SiteBar_AsRendered_HoldsOnlyLinksInItsNavSoNoSeparatorIsReadOut', () => {
-    const nav = renderSiteBar('timeline', FACTS).querySelector('nav');
-    const children = [...(nav?.children ?? [])];
-    expect(children.length).toBeGreaterThan(1);
-    expect(children.filter(c => c.tagName !== 'A')).toEqual([]);
+    for (const nav of renderSiteBar('timeline').querySelectorAll('nav')) {
+      expect(nav.children.length).toBeGreaterThan(1);
+      expect([...nav.children].filter(c => c.tagName !== 'A')).toEqual([]);
+    }
   });
 
   it('SiteBar_OnAPageWithNoLookupOfItsOwn_OffersOneThatSendsTheCallsignToTheLookupPage', () => {
-    const bar = renderSiteBar('timeline', FACTS);
+    const bar = renderSiteBar('timeline');
     const forms = [...bar.querySelectorAll('form')];
     expect(forms).toHaveLength(1);
     const form = forms[0];
@@ -67,7 +115,7 @@ describe('v1 shell - the chrome as rendered', { tags: ['ui'] }, () => {
   it('SiteBar_LookupForm_NamesItsBoxWithAVisibleLabelAndAnIdNoPageFormUses', () => {
     // The front page and the lookup page each hold a form whose box is #csq.
     // The header's box must not share that id, or a label would name the wrong one.
-    const form = renderSiteBar('timeline', FACTS).querySelector('form');
+    const form = renderSiteBar('timeline').querySelector('form');
     const input = form?.querySelector('input');
     const label = form?.querySelector('label');
     expect(label?.textContent).toBe('Callsign');
@@ -77,19 +125,12 @@ describe('v1 shell - the chrome as rendered', { tags: ['ui'] }, () => {
   });
 
   it('SiteBar_OnTheFrontPageAndOnTheLookupPage_LeavesTheLookupToThePagesOwnForm', () => {
-    expect(renderSiteBar('home', FACTS).querySelector('form')).toBeNull();
-    expect(renderSiteBar('lookup', FACTS).querySelector('form')).toBeNull();
-  });
-
-  it('SiteBar_AsRendered_OffersTheLookupAsAFormAndNotAlsoAsALink', () => {
-    for (const page of ['home', 'lookup', 'timeline']) {
-      const hrefs = [...renderSiteBar(page, FACTS).querySelectorAll('nav a')].map(a => a.getAttribute('href'));
-      expect(hrefs, page).not.toContain('callsign.html');
-    }
+    expect(renderSiteBar('home').querySelector('form')).toBeNull();
+    expect(renderSiteBar('lookup').querySelector('form')).toBeNull();
   });
 
   it('SiteBar_AsRendered_CarriesNoIdentityStripBesideTheSiteName', () => {
-    const bar = renderSiteBar('timeline', FACTS);
+    const bar = renderSiteBar('timeline');
     expect(bar.querySelector('.topbar')).toBeNull();
     expect(bar.textContent).not.toContain('callsign-record');
     expect(bar.textContent).not.toContain('register mirror');
@@ -119,14 +160,19 @@ describe('v1 shell - the chrome as rendered', { tags: ['ui'] }, () => {
     expect(address.searchParams.get('template')).toMatch(/\.yml$/);
   });
 
-  it('SiteBar_GivenNoFacts_OmitsTheChipAndKeepsTheRest', () => {
-    const bar = renderSiteBar('home', null);
-    expect(bar.querySelector('.chip')).toBeNull();
-    expectPinnedMarkup('shell-site-bar-no-chip', bar.outerHTML);
+  it('Footer_GivenTheFigures_SaysHowManyPublicationsAreHeldAndUpToWhen', () => {
+    expect(renderFooter(FACTS).querySelector('.chip')?.textContent).toBe('66 Ofcom publications, up to 22 September 2026');
+  });
+
+  it('Footer_GivenNoFigures_LeavesThatLineOutAndKeepsTheRest', () => {
+    const [withFigures, without] = [renderFooter(FACTS), renderFooter(null)];
+    expect(without.querySelector('.chip')).toBeNull();
+    withFigures.querySelector('.chip')?.remove();
+    expect(without.outerHTML).toBe(withFigures.outerHTML);
   });
 
   it('Footer_AsRendered_IsByteForByteItsPinnedMarkup', () => {
-    expectPinnedMarkup('shell-footer', renderFooter().outerHTML);
+    expectPinnedMarkup('shell-footer', renderFooter(FACTS).outerHTML);
   });
 
   it('MountInto_WhenThePlaceholderIsAbsent_DoesNothing', () => {

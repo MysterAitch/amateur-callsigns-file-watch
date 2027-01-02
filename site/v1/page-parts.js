@@ -106,13 +106,14 @@ export function renderBreadcrumb(trail) {
 }
 
 /**
- * The top of a page that sits under another: the way down to it, and the title.
- * @param {Crumb[]} trail
+ * The top of a page: its title, and above it the way down to it where the menu
+ * does not already mark the page.
  * @param {string} title
+ * @param {Crumb[]} [trail]
  * @returns {HTMLElement}
  */
-export function pageHead(trail, title) {
-  return el('header', { class: 'head' }, renderBreadcrumb(trail), el('h1', null, title));
+export function pageHead(title, trail = []) {
+  return el('header', { class: 'head' }, trail.length === 0 ? null : renderBreadcrumb(trail), el('h1', null, title));
 }
 
 /**

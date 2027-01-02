@@ -40,7 +40,7 @@ function site(pages: Record<string, string>, holdings: object = HOLDINGS): strin
   return dir;
 }
 
-describe('the date and count in the header', { tags: ['unit'] }, () => {
+describe('the date and count in the footer',{ tags: ['unit'] }, () => {
   it('HumaniseIsoDate_FullDate_RendersDayMonthYear_MonthOnlyReturnsNull', () => {
     expect(humaniseIsoDate('2026-06-23')).toBe('23 June 2026');
     expect(humaniseIsoDate('2026-06')).toBeNull();
@@ -73,34 +73,34 @@ describe('the header and footer of one page', { tags: ['unit'] }, () => {
     const doc = read(shellPage(PAGE('timeline'), FACTS, 'a page'));
     const current = [...doc.querySelectorAll('header.sitebar [aria-current="page"]')].map((a) => a.getAttribute('href'));
     expect(current).toEqual(['timeline.html']);
-    expect(doc.querySelectorAll('header.sitebar a')).toHaveLength(7);
+    expect(doc.querySelectorAll('nav.journeys a')).toHaveLength(3);
     expect(doc.querySelector('header.sitebar form')?.getAttribute('action')).toBe('callsign.html');
   });
 
   it('Page_WithAPlace_StatesTheFiguresGivenAndNotTheCommittedOnes', () => {
-    const chip = read(shellPage(PAGE('files'), FACTS, 'a page')).querySelector('header .chip');
+    const chip = read(shellPage(PAGE('files'), FACTS, 'a page')).querySelector('footer .chip');
     expect(norm(chip?.textContent)).toBe('4323 Ofcom publications, up to 16 March 2027');
     expect(chip?.getAttribute('title')).toContain('16 March 2027');
   });
 
-  it('CallsignPage_WhichIsNotInTheHeader_MarksNothingAndLeavesTheLookupToThePage', () => {
+  it('CallsignPage_AsBuilt_IsMarkedInTheMenuAndLeavesTheLookupFormToThePage', () => {
     const doc = read(shellPage(PAGE('lookup'), FACTS, 'a page'));
-    expect(doc.querySelectorAll('[aria-current]')).toHaveLength(0);
+    expect([...doc.querySelectorAll('[aria-current="page"]')].map(a => a.getAttribute('href'))).toEqual(['callsign.html']);
     expect(doc.querySelector('header form')).toBeNull();
-    expect(doc.querySelector('header .chip')).not.toBeNull();
+    expect(doc.querySelector('footer .chip')).not.toBeNull();
   });
 
   it('NotFoundPage_AsServed_DoesNotSayHowManyFilesAreHeld', () => {
     const doc = read(shellPage(PAGE('not-found'), FACTS, 'a page'));
-    expect(doc.querySelector('header .chip')).toBeNull();
-    expect(doc.querySelectorAll('header a')).toHaveLength(7);
+    expect(doc.querySelector('.chip')).toBeNull();
+    expect(doc.querySelectorAll('nav.journeys a')).toHaveLength(3);
     expect(doc.querySelector('header form')).not.toBeNull();
   });
 
   it('Page_WhateverItsPlace_EndsWithTheFooterAndKeepsItsOwnContent', () => {
     const doc = read(shellPage(PAGE('home'), FACTS, 'a page'));
     expect(norm(doc.querySelector('#sitefooter footer')?.textContent))
-      .toBe(`${V1_COPY.footer.line}${V1_COPY.footer.owner} ${V1_COPY.footer.reuse}${V1_COPY.footer.report}`);
+      .toBe(`4323 Ofcom publications, up to 16 March 2027${V1_COPY.footer.line}${V1_COPY.footer.owner} ${V1_COPY.footer.reuse}${V1_COPY.footer.report}`);
     expect(doc.querySelector('main')?.textContent).toBe('the page');
   });
 
@@ -161,12 +161,12 @@ describe('the scripts a page may run', { tags: ['unit'] }, () => {
 
 describe('every page at the root of the site', { tags: ['unit'] }, () => {
   it('Site_FromItsHoldings_HasTheFiguresInEveryPageAndInTheScript', () => {
-    const dir = site({ 'index.html': PAGE('home'), 'file-open-data-2027-03-16.html': PAGE('files') });
+    const dir = site({ 'index.html': PAGE('home'), 'file-open-data-2027-03-16.html': PAGE('release') });
     const { facts, pages } = buildV1Shell(dir);
     expect(facts).toEqual(FACTS);
     expect(pages).toEqual(['file-open-data-2027-03-16.html', 'index.html']);
     for (const page of pages) {
-      expect(norm(read(fs.readFileSync(path.join(dir, page), 'utf8')).querySelector('header .chip')?.textContent), page).toBe('4323 Ofcom publications, up to 16 March 2027');
+      expect(norm(read(fs.readFileSync(path.join(dir, page), 'utf8')).querySelector('footer .chip')?.textContent), page).toBe('4323 Ofcom publications, up to 16 March 2027');
     }
     expect(fs.readFileSync(path.join(dir, 'record-facts.js'), 'utf8')).toContain('date: "16 March 2027", count: 4323');
   });

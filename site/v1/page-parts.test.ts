@@ -133,8 +133,12 @@ describe('v1 page parts - links and headings', { tags: ['ui'] }, () => {
   });
 
   it('PageHead_GivenAPageUnderFiles_ShowsTheWayBackAndTheTitle', () => {
-    const head = pageHead([{ label: 'Files', href: 'files.html' }, { label: 'Withheld suffixes' }], 'Withheld suffixes');
-    expect(head.outerHTML).toBe('<header class="head"><nav class="crumbs" aria-label="Breadcrumb"><a href="files.html">Files</a><span class="arw">→</span><b>Withheld suffixes</b></nav><h1>Withheld suffixes</h1></header>');
+    const head = pageHead('A release', [{ label: 'Files', href: 'files.html' }, { label: 'On request', href: 'files.html#on-request' }]);
+    expect(head.outerHTML).toBe('<header class="head"><nav class="crumbs" aria-label="Breadcrumb"><a href="files.html">Files</a><span class="arw">→</span><a href="files.html#on-request">On request</a></nav><h1>A release</h1></header>');
+  });
+
+  it('PageHead_GivenNoTrail_IsTheTitleAlone', () => {
+    expect(pageHead('Withheld suffixes').outerHTML).toBe('<header class="head"><h1>Withheld suffixes</h1></header>');
   });
 
   it('Breadcrumb_GivenATrail_LinksEachStepWithAnAddressAndShowsWhereYouAreAsText', () => {
