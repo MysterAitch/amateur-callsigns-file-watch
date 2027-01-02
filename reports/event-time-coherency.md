@@ -59,7 +59,7 @@ Witnessed by (one row per dataset × event kind whose dates cluster in this wind
 | `record-last-modified` | foi | `ofcom-2023-11-24--call-sign-list--all-callsigns` | 2023-11-24 | 2016-07-23 → 2016-08-12 | 56,408 | 108,922 | 51.8% | 2016-07-23 (29.3%), 2016-08-12 (16.6%) |
 | `record-last-modified` | foi | `ofcom-2023-12-07--open-data-call-sign-list--all-callsigns` | 2023-12-07 | 2016-07-23 → 2016-08-12 | 56,326 | 108,992 | 51.7% | 2016-07-23 (29.2%), 2016-08-12 (16.5%) |
 | `record-last-modified` | foi | `ofcom-2024-01--foi-1734722--all-callsigns` | 2024-01 | 2016-07-23 → 2016-08-12 | 97,751 | 153,938 | 63.5% | 2016-07-23 (20.6%), 2016-08-12 (36.6%) |
-| `record-last-modified` | foi | `ofcom-2024-07--call-signs--all-callsigns` | 2024-07 | 2016-07-23 → 2016-08-12 | 92,857 | 155,346 | 59.8% | 2016-07-23 (18.6%), 2016-08-12 (35.3%) |
+| `record-last-modified` | foi | `ofcom-2024-07--call-signs--all-callsigns` | 2024-06-14 | 2016-07-23 → 2016-08-12 | 92,857 | 155,346 | 59.8% | 2016-07-23 (18.6%), 2016-08-12 (35.3%) |
 | `record-last-modified` | opendata | `2023-02-20` | 2023-02-20 | 2016-07-23 → 2016-08-12 | 99,926 | 152,081 | 65.7% | 2016-07-23 (21.7%), 2016-08-12 (37.5%) |
 
 ### Episode 2: 2025-10-11 → 2025-10-30
@@ -116,7 +116,7 @@ across vintages, or two datasets of one vintage disagreed. The full distribution
 | event kind | from (vintage) | to (vintage) | classification | mechanism (candidate) | subjects |
 |---|---|---|---|---|---:|
 | `licence-version-original-start` | `ofcom-2021-04--all-callsigns` (2021-04-21) | `2025-11-11` (2025-11-11) | revised-forward | sole-row-replacement | 376 |
-| `record-last-modified` | `ofcom-2024-07--call-signs--all-callsigns` (2024-07) | `wdtk-1141667--issued-callsigns` (2024-07-22) | revised-backward | rendering-difference | 632 |
+| `record-last-modified` | `ofcom-2024-07--call-signs--all-callsigns` (2024-06-14) | `wdtk-1141667--issued-callsigns` (2024-07-22) | revised-backward | rendering-difference | 632 |
 
 ## Revision exemplars
 
@@ -170,16 +170,16 @@ two sides’ attested date renderings), never verdicts.
 | `record-created` | `G0TQK` | `2025-04-08` (2025-04-08) | 2016-08-02 | 2 | `2025-06-04` (2025-06-04) | 2018-02-12 | revised-forward | version-window-drop |
 | `record-created` | `G6FMU` | `2025-04-08` (2025-04-08) | 2016-08-12 | 2 | `2025-06-04` (2025-06-04) | 2017-02-21 | revised-forward | version-window-drop |
 | `record-created` | `G7IWE` | `2025-04-08` (2025-04-08) | 2016-08-12 | 2 | `2025-06-04` (2025-06-04) | 2018-02-22 | revised-forward | version-window-drop |
-| `record-last-modified` | `20AHY` | `ofcom-2024-07--call-signs--all-callsigns` (2024-07) | 2018-08-02 | 1 | `wdtk-1141667--issued-callsigns` (2024-07-22) | 2018-08-01 | revised-backward | rendering-difference |
-| `record-last-modified` | `20ALM` | `ofcom-2024-07--call-signs--all-callsigns` (2024-07) | 2018-04-18 | 1 | `wdtk-1141667--issued-callsigns` (2024-07-22) | 2018-04-17 | revised-backward | rendering-difference |
+| `record-last-modified` | `20AHY` | `ofcom-2024-07--call-signs--all-callsigns` (2024-06-14) | 2018-08-02 | 1 | `wdtk-1141667--issued-callsigns` (2024-07-22) | 2018-08-01 | revised-backward | rendering-difference |
+| `record-last-modified` | `20ALM` | `ofcom-2024-07--call-signs--all-callsigns` (2024-06-14) | 2018-04-18 | 1 | `wdtk-1141667--issued-callsigns` (2024-07-22) | 2018-04-17 | revised-backward | rendering-difference |
 | `record-last-modified` | `20AUG` | `ofcom-2024-01--foi-1734722--all-callsigns` (2024-01) | 2017-08-06 | 1 | `wdtk-1141667--issued-callsigns` (2024-07-22) | 2017-08-05 | revised-backward | rendering-difference |
-| `record-last-modified` | `20BDW` | `ofcom-2024-07--call-signs--all-callsigns` (2024-07) | 2024-04-08 | 1 | `wdtk-1141667--issued-callsigns` (2024-07-22) | 2024-04-07 | revised-backward | rendering-difference |
-| `record-last-modified` | `20BQP` | `ofcom-2024-07--call-signs--all-callsigns` (2024-07) | 2024-04-26 | 1 | `wdtk-1141667--issued-callsigns` (2024-07-22) | 2024-04-25 | revised-backward | rendering-difference |
-| `record-last-modified` | `20BRH` | `ofcom-2024-07--call-signs--all-callsigns` (2024-07) | 2024-04-07 | 1 | `wdtk-1141667--issued-callsigns` (2024-07-22) | 2024-04-06 | revised-backward | rendering-difference |
-| `record-last-modified` | `20BTG` | `ofcom-2024-07--call-signs--all-callsigns` (2024-07) | 2018-08-28 | 1 | `wdtk-1141667--issued-callsigns` (2024-07-22) | 2018-08-27 | revised-backward | rendering-difference |
-| `record-last-modified` | `20BVT` | `ofcom-2024-07--call-signs--all-callsigns` (2024-07) | 2024-06-05 | 1 | `wdtk-1141667--issued-callsigns` (2024-07-22) | 2024-06-04 | revised-backward | rendering-difference |
-| `record-last-modified` | `20CDJ` | `ofcom-2024-07--call-signs--all-callsigns` (2024-07) | 2024-04-09 | 1 | `wdtk-1141667--issued-callsigns` (2024-07-22) | 2024-04-08 | revised-backward | rendering-difference |
-| `record-last-modified` | `20CJI` | `ofcom-2024-07--call-signs--all-callsigns` (2024-07) | 2019-04-11 | 1 | `wdtk-1141667--issued-callsigns` (2024-07-22) | 2019-04-10 | revised-backward | rendering-difference |
+| `record-last-modified` | `20BDW` | `ofcom-2024-07--call-signs--all-callsigns` (2024-06-14) | 2024-04-08 | 1 | `wdtk-1141667--issued-callsigns` (2024-07-22) | 2024-04-07 | revised-backward | rendering-difference |
+| `record-last-modified` | `20BQP` | `ofcom-2024-07--call-signs--all-callsigns` (2024-06-14) | 2024-04-26 | 1 | `wdtk-1141667--issued-callsigns` (2024-07-22) | 2024-04-25 | revised-backward | rendering-difference |
+| `record-last-modified` | `20BRH` | `ofcom-2024-07--call-signs--all-callsigns` (2024-06-14) | 2024-04-07 | 1 | `wdtk-1141667--issued-callsigns` (2024-07-22) | 2024-04-06 | revised-backward | rendering-difference |
+| `record-last-modified` | `20BTG` | `ofcom-2024-07--call-signs--all-callsigns` (2024-06-14) | 2018-08-28 | 1 | `wdtk-1141667--issued-callsigns` (2024-07-22) | 2018-08-27 | revised-backward | rendering-difference |
+| `record-last-modified` | `20BVT` | `ofcom-2024-07--call-signs--all-callsigns` (2024-06-14) | 2024-06-05 | 1 | `wdtk-1141667--issued-callsigns` (2024-07-22) | 2024-06-04 | revised-backward | rendering-difference |
+| `record-last-modified` | `20CDJ` | `ofcom-2024-07--call-signs--all-callsigns` (2024-06-14) | 2024-04-09 | 1 | `wdtk-1141667--issued-callsigns` (2024-07-22) | 2024-04-08 | revised-backward | rendering-difference |
+| `record-last-modified` | `20CJI` | `ofcom-2024-07--call-signs--all-callsigns` (2024-06-14) | 2019-04-11 | 1 | `wdtk-1141667--issued-callsigns` (2024-07-22) | 2019-04-10 | revised-backward | rendering-difference |
 
 ## Corroboration depth
 

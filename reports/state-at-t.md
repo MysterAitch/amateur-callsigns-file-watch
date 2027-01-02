@@ -107,7 +107,7 @@ weak, caveated absence.
 | `licence-version-last-modified` | system-presence | 5 | 109,987 | 518,411 | 2017-01-27 → 2026-12-16 | 2025-11-11, 2026-01-14, 2026-06-23, 2026-09-22, 2026-12-24 |
 | `licence-version-original-start` | licence-start | 7 | 114,302 | 711,441 | 1903-05-03 → 2026-12-16 | 2021-01-29, 2021-04-21, 2025-11-11, 2026-01-14, 2026-06-23, 2026-09-22, 2026-12-24 |
 | `record-created` | system-presence | 7 | 161,756 | 639,970 | 2016-07-23 → 2025-06-03 | 2020-10-23, 2024-09, 2025-03-13, 2025-04-08, 2025-05-27, 2025-06-04, 2025-06-08 |
-| `record-last-modified` | system-presence | 15 | 157,823 | 1,731,482 | 2016-07-23 → 2025-06-03 | 2020-10-23, 2023-01-25, 2023-02-20, 2023-08-18, 2023-11-24, 2023-12-07, 2024-01, 2024-07, 2024-07-22, 2024-10-21, 2025-03-13, 2025-04-08, 2025-05-27, 2025-06-04, 2025-06-08 |
+| `record-last-modified` | system-presence | 15 | 157,823 | 1,731,482 | 2016-07-23 → 2025-06-03 | 2020-10-23, 2023-01-25, 2023-02-20, 2023-08-18, 2023-11-24, 2023-12-07, 2024-01, 2024-06-14, 2024-07-22, 2024-10-21, 2025-03-13, 2025-04-08, 2025-05-27, 2025-06-04, 2025-06-08 |
 | `reserved-until` | reservation-end | 5 | 4,369 | 5,257 | 2016-01-04 → 2099-12-31 | 2020-10-23, 2021-01-29, 2021-04-21, 2024-09, 2024-10 |
 
 ## Mass-update episode windows consulted
@@ -138,7 +138,7 @@ without resolving.
 
 Query: state of `G3ATI` at t = 1960-06-01, consulting the whole corpus.
 
-Vintages consulted: 2019-08-12, 2019-09-12, 2021-01-29, 2021-04-21, 2023-01-25, 2023-02-20, 2023-08-18, 2023-11-24, 2023-12-07, 2024-01, 2024-07, 2024-07-22, 2024-09, 2024-10, 2024-10-21, 2025-03-13, 2025-04-08, 2025-06-04, 2025-09-11, 2025-11-11, 2026-01-14, 2026-06-23.
+Vintages consulted: 2019-08-12, 2019-09-12, 2021-01-29, 2021-04-21, 2023-01-25, 2023-02-20, 2023-08-18, 2023-11-24, 2023-12-07, 2024-01, 2024-06-14, 2024-07-22, 2024-09, 2024-10, 2024-10-21, 2025-03-13, 2025-04-08, 2025-06-04, 2025-09-11, 2025-11-11, 2026-01-14, 2026-06-23.
 
 Bounding assertions: latest on or before t: `licence-original-start` 1952-10-10, `licence-version-original-start` 1952-10-10; earliest after t: `licence-issued` 2015-02-07, `licence-original-start` 2015-02-07, `licence-version-original-start` 2015-02-07.
 
@@ -165,7 +165,7 @@ Evidence:
 | `record-last-modified` | system-presence | 2016-08-12 | after-t | `ofcom-2023-01-25--call-sign-list-with-status--all-callsigns` (2023-01-25); `2023-02-20` (2023-02-20); `ofcom-2023-08-18--call-sign-list--all-callsigns` (2023-08-18); `ofcom-2023-11-24--call-sign-list--all-callsigns` (2023-11-24); `ofcom-2023-12-07--open-data-call-sign-list--all-callsigns` (2023-12-07); `ofcom-2024-01--foi-1734722--all-callsigns` (2024-01) | 2016-07-23 → 2016-08-12 |
 | `licence-created` | system-presence | 2024-03-09 | after-t | `wdtk-1180568--licence-breakdown-duration-age` (2024-10) | — |
 | `licence-last-modified` | system-presence | 2024-03-09 | after-t | `ofcom-2025-09-11--callsigns--all-callsigns` (2025-09-11) | — |
-| `record-last-modified` | system-presence | 2024-03-09 | after-t | `ofcom-2024-07--call-signs--all-callsigns` (2024-07); `wdtk-1141667--issued-callsigns` (2024-07-22) | — |
+| `record-last-modified` | system-presence | 2024-03-09 | after-t | `ofcom-2024-07--call-signs--all-callsigns` (2024-06-14); `wdtk-1141667--issued-callsigns` (2024-07-22) | — |
 | `licence-created` | system-presence | 2024-08-19 | after-t | `wdtk-1180568--licence-breakdown-duration-age` (2024-10) | — |
 | `record-last-modified` | system-presence | 2024-08-19 | after-t | `ofcom-2024-10-21--callsigns--all-callsigns` (2024-10-21); `ofcom-2025-03-13--callsigns--all-callsigns` (2025-03-13); `2025-04-08` (2025-04-08); `2025-06-04` (2025-06-04) | — |
 | `licence-version-last-modified` | system-presence | 2025-10-11 | after-t | `2025-11-11` (2025-11-11, 2 rows); `2026-01-14` (2026-01-14, 2 rows); `2026-06-23` (2026-06-23) | 2025-10-11 → 2025-10-30 |
@@ -181,7 +181,7 @@ so widening the ceiling surfaces evidence the narrow ceiling lacked.
 
 Query: state of `G3ATI` at t = 1960-06-01, consulting only vintages proven on or before 2021-12-31.
 
-Vintages consulted: 2019-08-12, 2019-09-12, 2021-01-29, 2021-04-21. Excluded by the ceiling: 2023-01-25, 2023-02-20, 2023-08-18, 2023-11-24, 2023-12-07, 2024-01, 2024-07, 2024-07-22, 2024-09, 2024-10, 2024-10-21, 2025-03-13, 2025-04-08, 2025-06-04, 2025-09-11, 2025-11-11, 2026-01-14, 2026-06-23.
+Vintages consulted: 2019-08-12, 2019-09-12, 2021-01-29, 2021-04-21. Excluded by the ceiling: 2023-01-25, 2023-02-20, 2023-08-18, 2023-11-24, 2023-12-07, 2024-01, 2024-06-14, 2024-07-22, 2024-09, 2024-10, 2024-10-21, 2025-03-13, 2025-04-08, 2025-06-04, 2025-09-11, 2025-11-11, 2026-01-14, 2026-06-23.
 
 Bounding assertions: none on or before t; earliest after t: `licence-issued` 2015-02-07, `licence-version-original-start` 2015-02-07.
 
@@ -207,7 +207,7 @@ adjudicates neither.
 
 Query: state of `G3SDS` at t = 2000-01-01, consulting the whole corpus.
 
-Vintages consulted: 2019-08-12, 2019-09-12, 2021-01-29, 2021-04-21, 2023-01-25, 2023-02-20, 2023-08-18, 2023-11-24, 2023-12-07, 2024-01, 2024-07, 2024-07-22, 2024-09, 2024-10, 2024-10-21, 2025-03-13, 2025-04-08, 2025-06-04, 2025-09-11, 2025-11-11, 2026-01-14, 2026-06-23, 2026-09-22, 2026-12-24.
+Vintages consulted: 2019-08-12, 2019-09-12, 2021-01-29, 2021-04-21, 2023-01-25, 2023-02-20, 2023-08-18, 2023-11-24, 2023-12-07, 2024-01, 2024-06-14, 2024-07-22, 2024-09, 2024-10, 2024-10-21, 2025-03-13, 2025-04-08, 2025-06-04, 2025-09-11, 2025-11-11, 2026-01-14, 2026-06-23, 2026-09-22, 2026-12-24.
 
 Bounding assertions: latest on or before t: `licence-issued` 1977-07-09, `licence-original-start` 1977-07-09, `licence-version-original-start` 1977-07-09; earliest after t: `record-created` 2016-07-23.
 
@@ -231,7 +231,7 @@ Evidence:
 | `record-last-modified` | system-presence | 2016-10-28 | after-t | `ofcom-2023-01-25--call-sign-list-with-status--all-callsigns` (2023-01-25); `2023-02-20` (2023-02-20); `ofcom-2023-08-18--call-sign-list--all-callsigns` (2023-08-18); `ofcom-2023-11-24--call-sign-list--all-callsigns` (2023-11-24); `ofcom-2023-12-07--open-data-call-sign-list--all-callsigns` (2023-12-07); `ofcom-2024-01--foi-1734722--all-callsigns` (2024-01) | — |
 | `licence-created` | system-presence | 2024-03-15 | after-t | `wdtk-1180568--licence-breakdown-duration-age` (2024-10) | — |
 | `licence-last-modified` | system-presence | 2024-03-15 | after-t | `ofcom-2025-09-11--callsigns--all-callsigns` (2025-09-11) | — |
-| `record-last-modified` | system-presence | 2024-03-15 | after-t | `ofcom-2024-07--call-signs--all-callsigns` (2024-07); `wdtk-1141667--issued-callsigns` (2024-07-22); `ofcom-2024-10-21--callsigns--all-callsigns` (2024-10-21); `ofcom-2025-03-13--callsigns--all-callsigns` (2025-03-13); `2025-04-08` (2025-04-08); `2025-06-04` (2025-06-04) | — |
+| `record-last-modified` | system-presence | 2024-03-15 | after-t | `ofcom-2024-07--call-signs--all-callsigns` (2024-06-14); `wdtk-1141667--issued-callsigns` (2024-07-22); `ofcom-2024-10-21--callsigns--all-callsigns` (2024-10-21); `ofcom-2025-03-13--callsigns--all-callsigns` (2025-03-13); `2025-04-08` (2025-04-08); `2025-06-04` (2025-06-04) | — |
 | `licence-version-last-modified` | system-presence | 2025-10-11 | after-t | `2025-11-11` (2025-11-11); `2026-01-14` (2026-01-14) | 2025-10-11 → 2025-10-30 |
 | `licence-version-issued` | stated-only | 2026-02-23 | after-t | `2026-09-22` (2026-09-22); `2026-12-24` (2026-12-24) | — |
 | `licence-version-original-start` | licence-start | 2026-02-23 | after-t | `2026-06-23` (2026-06-23); `2026-09-22` (2026-09-22); `2026-12-24` (2026-12-24) | — |
