@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "sourceKey": "ofcom-foi",
+  "requestId": null,
+  "ofcomReference": "01919044",
+  "requestUrl": null,
+  "letterUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/december/amateur-radio-licensee-callsigns.pdf?v=386929",
+  "publicationUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/december/amateur-radio-foundation-callsigns-beginning-with-m7.csv?v=386923",
+  "title": "M7 Foundation callsigns, 27 November 2024 (Ofcom FOI 01919044)",
+  "requester": null,
+  "requestedAt": "2024-11-08",
+  "requestedAtNote": "the day Ofcom's letter (letterUrl) says it received the request.",
+  "respondedAt": "2024-12-05",
+  "respondedAtNote": "the date of Ofcom's letter (letterUrl).",
+  "outcome": "successful",
+  "dataVintage": "2024-11-27",
+  "dataVintageNote": "stated in Ofcom's letter (letterUrl): 'as of 27 November 2024', the date the report was generated. The newest created date in the list is 26 November 2024.",
+  "intendedCoverage": {
+    "complete": false,
+    "scopeNotes": "M7 Foundation callsigns only, without about 90 that have no licence type"
+  },
+  "datasetClasses": ["register-snapshot"],
+  "converter": { "script": "src/shared/foi-normalise.ts", "variant": "ofcom-01919044-m7-foundation" },
+  "relatedEntries": [
+    { "entry": "ofcom-2024-12--forbidden-suffixes", "relation": "the second file sent with the same letter, of forbidden suffixes" },
+    { "entry": "ofcom-2024-10-21--callsigns--all-callsigns", "relation": "the whole register five weeks earlier, with 92 M7 callsigns that are not here: 91 with no licence type, and 1 Full" }
+  ],
+  "files": {
+    "amateur-radio-foundation-callsigns-beginning-with-m7.csv": {
+      "bytes": 951830,
+      "sha256": "40222cbccf27dbcf0a13b68f72cb201f116c2e5839c5eb23ac99379b47261d3e",
+      "role": "data",
+      "datasetClasses": ["register-snapshot"],
+      "contentsIndicative": "header CreatedDate,Product__c,Status__c,Type__c,Value__c then 10,943 rows in callsign order: 10,676 Allocated, 243 Reserved, and 24 Available, all Foundation; created dates are day first, with a time",
+      "witnesses": [
+        {
+          "channel": "ofcom-disclosure-log",
+          "url": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/december/amateur-radio-foundation-callsigns-beginning-with-m7.csv?v=386923",
+          "sha256": "40222cbccf27dbcf0a13b68f72cb201f116c2e5839c5eb23ac99379b47261d3e",
+          "fetchedAt": "2026-07-07"
+        }
+      ]
+    },
+    "normalised--amateur-radio-foundation-callsigns-beginning-with-m7.csv": {
+      "bytes": 722038,
+      "sha256": "e8817bfd859ba740e7313b4cc7e72ad70ff0856ba8cff715c6e8baee59bc81c1",
+      "role": "normalised",
+      "normalisedFrom": "amateur-radio-foundation-callsigns-beginning-with-m7.csv",
+      "contentsIndicative": "header callsign,status,licence_class,created_date; 10,943 rows sorted by callsign; created dates are year first, with their time",
+      "recordCount": 10943
+    },
+    "correspondence.md": {
+      "bytes": 1727,
+      "sha256": "d60d0ea205dd109e72bd7037b052d2a9cd953854ccc26951145f36f142e86e98",
+      "role": "transcript"
+    }
+  }
+}

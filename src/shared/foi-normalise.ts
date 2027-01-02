@@ -1153,6 +1153,10 @@ export const FOI_ENTRY_CONVERSIONS: Record<string, readonly FoiSourceConversion[
   'ofcom-01803575-by-level': ['1-foundation', '2-full', '3-intermediate'].map(sheet =>
     partOfRegisterConversion({ sourceFile: `raw-extract-sheet-${sheet}.csv`, callsign: 'Value__c', status: 'Status__c', product: 'Product__c', type: 'Type__c' })),
   'ofcom-01823725-full': [valueStatusProductRegisterConversion('foi-list-of-available-full-call-signs.csv', '2024-06-10')],
+  'ofcom-01919044-m7-foundation': [{
+    ...partOfRegisterConversion({ sourceFile: 'amateur-radio-foundation-callsigns-beginning-with-m7.csv', callsign: 'Value__c', status: 'Status__c', product: 'Product__c', created: 'CreatedDate', referenceDateIso: '2024-11-27' }),
+    ignoredColumns: [contentBearingColumn('Type__c', "'Call Sign - Amateur' on every row but one, an Allocated callsign, where it is empty")],
+  }],
 };
 
 // Every RAW source header any authored FOI conversion maps VERBATIM to the given
@@ -1295,7 +1299,9 @@ interface PartOfRegisterOptions {
   type?: string;
   // The last-modified header, in a workbook's typed dates.
   lastModified?: string;
-  // The list's own date, which no last-modified date may be after.
+  // The created-date header, day first.
+  created?: string;
+  // The list's own date, which no date in it may be after.
   referenceDateIso?: string;
 }
 
@@ -1306,6 +1312,7 @@ function partOfRegisterConversion(options: PartOfRegisterOptions): FoiSourceConv
     { source: options.product ?? null, output: 'licence_class', kind: 'verbatim' },
   ];
   if (options.lastModified !== undefined) columns.push({ source: options.lastModified, output: 'last_modified_date', kind: 'iso-date' });
+  if (options.created !== undefined) columns.push({ source: options.created, output: 'created_date', kind: 'date' });
   return {
     sourceFile: options.sourceFile,
     encoding: 'utf8',

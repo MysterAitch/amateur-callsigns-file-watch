@@ -86,6 +86,7 @@ fail the conversion.
 | `ofcom-01803575-by-level` | `ofcom-01803575--available-callsigns-by-level` |
 | `ofcom-01805917-available` | `ofcom-01805917--available-callsigns` |
 | `ofcom-01823725-full` | `ofcom-01823725--available-full-callsigns` |
+| `ofcom-01919044-m7-foundation` | `ofcom-01919044--m7-foundation-callsigns` |
 | `ofcom-2016-09-20-register` | `ofcom-2016-09-20--callsign-database--all-callsigns` |
 | `ofcom-2017-07-13-register` | `ofcom-2017-07-13--all-callsigns` |
 | `ofcom-2020-03-26-allocated` | `ofcom-2020-03-26--allocated-callsigns` |
@@ -416,6 +417,25 @@ Required-present but not carried (issue #577 - VERIFIED against the actual raw v
 Row order: **sorted-by-first-column** — source rows arrive grouped (reserved blocks first) but carry no globally meaningful order (not callsign-sorted, not date-ordered); sorted by callsign for diffability and cross-snapshot comparability.
 
 Date plausibility bound: 2024-06-10.
+
+### `ofcom-01919044-m7-foundation`
+
+**`amateur-radio-foundation-callsigns-beginning-with-m7.csv`** (csv, utf8)
+
+| output column | source | kind |
+|---|---|---|
+| `callsign` | `Value__c` | verbatim |
+| `status` | `Status__c` | verbatim |
+| `licence_class` | `Product__c` | verbatim |
+| `created_date` | `CreatedDate` | date |
+
+Required-present but not carried (issue #577 - VERIFIED against the actual raw values, not merely declared):
+
+- `Type__c`: content-bearing, not value-verified - 'Call Sign - Amateur' on every row but one, an Allocated callsign, where it is empty
+
+Row order: **sorted-by-first-column** — source rows arrive in no stated order; sorted by callsign for diffability and comparison with other lists.
+
+Date plausibility bound: 2024-11-27.
 
 ### `ofcom-2016-09-20-register`
 

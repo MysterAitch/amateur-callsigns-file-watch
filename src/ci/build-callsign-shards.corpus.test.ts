@@ -288,6 +288,7 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
       ['ofcom-01805917--available-callsigns', 'Available callsigns only, and not all of them'],
       ...Array<[string, string]>(3).fill(['ofcom-01803575--available-callsigns-by-level', 'Available Foundation, Intermediate, and Full callsigns only, and not all of them']),
       ['ofcom-01823725--available-full-callsigns', 'Available Full callsigns only'],
+      ['ofcom-01919044--m7-foundation-callsigns', 'M7 Foundation callsigns only, without about 90 that have no licence type'],
     ]);
   });
 

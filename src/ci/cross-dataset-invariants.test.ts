@@ -239,13 +239,13 @@ describe.skipIf(!duckDbAvailable())('cross-dataset invariants — real-archive f
   it('OverlapMatrix_RealArchive_HasElevenPoolRowsAndVintageOrderedRegisterColumns', () => {
     // Eleven available-pool snapshots (2013–2016) as rows.
     expect(m.pools.length).toBe(11);
-    // Forty-two surviving register columns: nine open-data publications
+    // Forty-three surviving register columns: nine open-data publications
     // (including the two web-archive-recovered vintages, 2025-11-11 and
-    // 2026-01-14) plus thirty-three FOI register-snapshots (two FOI snapshots
+    // 2026-01-14) plus thirty-four FOI register-snapshots (two FOI snapshots
     // that hold no callsign union are dropped, not shown as all-zero columns).
-    expect(m.registers.length).toBe(42);
+    expect(m.registers.length).toBe(43);
     expect(m.registers.filter(r => r.kind === 'open-data')).toHaveLength(9);
-    expect(m.registers.filter(r => r.kind === 'foi')).toHaveLength(33);
+    expect(m.registers.filter(r => r.kind === 'foi')).toHaveLength(34);
     // Every pool row carries exactly one cell per register column.
     expect(m.present.length).toBe(m.pools.length);
     for (const row of m.present) expect(row.length).toBe(m.registers.length);
@@ -258,13 +258,13 @@ describe.skipIf(!duckDbAvailable())('cross-dataset invariants — real-archive f
     // October 2015 is of callbook entries only, the two 2020 FOI exports are
     // status-filtered slices (allocated-only and reserved-only), that of March
     // 2021 is of issued callsigns only, the six short lists of 2022 and 2024 are
-    // mostly of available ones, and the two 2025 open-data publications are
+    // mostly of available ones, that of November 2024 is of M7, and the two 2025 open-data publications are
     // truncated.
     expect(m.registers.filter(r => r.partial).map(r => r.key)).toEqual([
       'ofcom-307858793--callbook-callsigns', 'ofcom-2020-03-26--allocated-callsigns', 'ofcom-2020-10-23--reserved-callsigns', 'wdtk-718728--issued-callsigns',
       'ofcom-01453612--available-callsigns', 'ofcom-01775298--available-and-reserved-m7-callsigns', 'ofcom-01785150--available-intermediate-callsigns',
       'ofcom-01805917--available-callsigns', 'ofcom-01803575--available-callsigns-by-level', 'ofcom-01823725--available-full-callsigns',
-      '2025-05-27', '2025-06-08',
+      'ofcom-01919044--m7-foundation-callsigns', '2025-05-27', '2025-06-08',
     ]);
   });
 

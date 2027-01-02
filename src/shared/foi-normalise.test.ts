@@ -1948,6 +1948,17 @@ describe('FOI archive golden master', { tags: ['data-validity'] }, () => {
     expect(dates.filter(date => date > '2024-06-10')).toEqual([]);
   });
 
+  it('FoiArchive_M7ListOfNovember2024_LeavesOutExactlyTheM7CallsignsWithNoFoundationLicence', () => {
+    // Ofcom's letter does not say that any are left out. This is the evidence of which.
+    const [{ csv }] = expectEntryReproduced('ofcom-01919044--m7-foundation-callsigns', 'ofcom-01919044-m7-foundation', [10943]);
+    const register = fs.readFileSync(path.join(repoRoot, 'archive', 'foi', 'ofcom-2024-10-21--callsigns--all-callsigns', 'normalised--copy-of-callsigns-21102024.csv'), 'utf8');
+    const rows = (text: string): string[][] => text.trimEnd().split('\n').slice(1).map(line => line.split(','));
+    const inList = new Set(rows(csv).map(([callsign]) => callsign));
+    const m7 = rows(register).filter(([callsign]) => /^M7[A-Z]{3}$/.test(callsign));
+    expect(m7.filter(([callsign, , licence]) => inList.has(callsign) !== (licence === 'Amateur Foundation Radio Licence'))).toEqual([]);
+    expect(m7.filter(([callsign]) => !inList.has(callsign)).length).toBe(92);
+  });
+
   it('FoiArchive_Wdtk261814Entry_ReproducesCommittedNormalisedFilesByteForByte', () => {
     expectEntryReproduced('wdtk-261814--available-callsigns-list', TYPED_8COL_VARIANT, [6711, 8645, 7229]);
   });

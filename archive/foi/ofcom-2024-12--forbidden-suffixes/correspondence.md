@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Ofcom reference** | not stated anywhere in what we hold (no reference number on the disclosure-log listing, the CSV, or the paired PDF) |
+| **Ofcom reference** | 01919044, stated in Ofcom's letter (`letterUrl` in `meta.json`) |
 | **Publication channel** | Ofcom FOI disclosure log (`www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/december/forbidden-amateur-radio-callsigns.csv`) |
-| **Requested** | not recorded (no request thread recovered; published on the disclosure log without an associated requester or request date) |
-| **Responded** | not dated in the material; the disclosure-log folder places publication in December 2024 |
+| **Requested** | 2024-11-08 (the day Ofcom received it) |
+| **Responded** | 2024-12-05 |
 | **Outcome** | successful (a forbidden-suffix list was published in full) |
 | **Requester** | not named on the disclosure log |
 | **Data vintage** | **2024-12** (disclosure-log publication month); the list's own `LastModifiedDate` values top out at 2020-12-10, so the data's currency predates publication (see below) |
@@ -38,14 +38,10 @@
   forbidden-suffix document under this title existed on the disclosure log
   well before the December 2024 CSV listing (declared, not verified as the
   same list; not committed here — the CSV is the machine-readable disclosure).
-- **Companion disclosure**: the same December 2024 disclosure-log folder also
-  carries an M7-foundation-callsign CSV
-  (`amateur-radio-foundation-callsigns-beginning-with-m7.csv`) — a separate
-  dataset, out of scope for this entry.
+- **Sent with it**: the same letter came with a list of M7 Foundation callsigns,
+  which is [`ofcom-01919044`](../ofcom-01919044--m7-foundation-callsigns/).
 
 ## Exchange
 
-No request or response correspondence was recovered: the material is a
-disclosure-log publication of the dataset itself, without an accompanying
-letter or thread. The provenance above is drawn from the disclosure-log
-folder structure, the file's own columns, and the paired archived PDF.
+Ofcom's letter is on its website and is not copied here. No other correspondence
+is held.
