@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "sourceKey": "wdtk-foi",
+  "requestId": 424211,
+  "ofcomReference": null,
+  "ofcomReferenceNote": "neither the replies nor the file gives one",
+  "requestUrl": "https://www.whatdotheyknow.com/request/amateur_radio_licenses_up_to_dat",
+  "title": "Amateur licences by class, month by month, June 2010 to August 2017",
+  "requester": null,
+  "requestedAt": "2017-08-09",
+  "respondedAt": "2017-10-05",
+  "outcome": "successful",
+  "dataVintage": "2017-08-28",
+  "datasetClasses": [
+    "statistics-aggregate"
+  ],
+  "converter": null,
+  "relatedEntries": [
+    {
+      "entry": "wdtk-174543--licence-statistics",
+      "relation": "its request quotes Ofcom's published figures for August 2013, which are the same as the five here for 28 August 2013: 81,801 in all"
+    },
+    {
+      "entry": "wdtk-184767--annual-licence-counts",
+      "relation": "licences issued in each financial year from 2003/04 to 2012/13, where this counts licences active on a day"
+    }
+  ],
+  "files": {
+    "Amateur Radio.pdf": {
+      "bytes": 76932,
+      "sha256": "760dd65abd6c66abcd610f77f02ca80a6fb7fbd456c1804219d2ee46eaea9f2f",
+      "role": "data",
+      "datasetClasses": [
+        "statistics-aggregate"
+      ],
+      "contentsIndicative": "13 pages; a table headed Sector, Product, Month, Licences, with 406 rows: active licences for each of five products on the 28th of 83 months, 28 June 2010 to 28 August 2017. No rows for August, September, October, and December 2016, and none for the reciprocal licence from November 2016. Not extracted: nothing uses it yet",
+      "witnesses": [
+        {
+          "channel": "wdtk",
+          "url": "https://www.whatdotheyknow.com/request/amateur_radio_licenses_up_to_dat/response/1048811/attach/2/Amateur%20Radio.pdf",
+          "sha256": "760dd65abd6c66abcd610f77f02ca80a6fb7fbd456c1804219d2ee46eaea9f2f",
+          "fetchedAt": "2026-12-31"
+        }
+      ]
+    },
+    "correspondence.md": {
+      "bytes": 2562,
+      "sha256": "aae4812e9da1fa6d31dd9af62af193415fab93134bda240c96f382d4535c69d5",
+      "role": "transcript"
+    }
+  }
+}

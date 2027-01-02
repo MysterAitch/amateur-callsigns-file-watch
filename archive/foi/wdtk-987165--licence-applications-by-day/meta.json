@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "sourceKey": "wdtk-foi",
+  "requestId": 987165,
+  "ofcomReference": "01627886",
+  "requestUrl": "https://www.whatdotheyknow.com/request/amateur_radio_licensing_statisti",
+  "title": "Count of licence applications by date and licence type, 1903 to June 2023",
+  "requester": null,
+  "requestedAt": "2023-06-04",
+  "respondedAt": "2023-07-03",
+  "outcome": "successful",
+  "dataVintage": "2023-06-21",
+  "dataVintageNote": "the last day with a count; the workbook was made on 3 July 2023",
+  "datasetClasses": [
+    "statistics-aggregate"
+  ],
+  "converter": null,
+  "relatedEntries": [
+    {
+      "entry": "wdtk-1180568--licence-breakdown-duration-age",
+      "relation": "lists 103,720 live licences sixteen months later, fewer than the 111,460 counted here"
+    }
+  ],
+  "files": {
+    "FOI 01627886 Annex A.xlsx": {
+      "bytes": 459142,
+      "sha256": "239911b975edb0895addfe03779cc8594e62297c12fe2ab64f5f424f8732b997",
+      "role": "data",
+      "datasetClasses": [
+        "statistics-aggregate"
+      ],
+      "contentsIndicative": "one sheet headed Count of Licence Applications by Date and Licence Type: 15,296 days from 3 May 1903 to 21 June 2023, with a count for each of five products, 111,460 in all. What is counted is not clear: the heading says applications, and the letter says the dates are the original issue date. Nothing uses it yet, and it must not be added to other totals",
+      "witnesses": [
+        {
+          "channel": "wdtk",
+          "url": "https://www.whatdotheyknow.com/request/amateur_radio_licensing_statisti/response/2351732/attach/9/FOI%2001627886%20Annex%20A.xlsx",
+          "sha256": "239911b975edb0895addfe03779cc8594e62297c12fe2ab64f5f424f8732b997",
+          "fetchedAt": "2026-12-31"
+        }
+      ]
+    },
+    "raw-extract-sheet-1-sheet1.csv": {
+      "bytes": 273690,
+      "sha256": "fb50017f52f36e88448d3de6b510f4f87994c83db1a40b0c20347a7ec976cbb7",
+      "role": "extract",
+      "extractOf": "FOI 01627886 Annex A.xlsx",
+      "extractedBy": "src/shared/xlsx-extract.ts"
+    },
+    "FOI 01627886 Amateur licence applications statistics Response.pdf": {
+      "bytes": 209540,
+      "sha256": "f65a0fe1c901f288d42bd8836b85795486fe480ac63000f5398748b884731b89",
+      "role": "response-letter",
+      "witnesses": [
+        {
+          "channel": "wdtk",
+          "url": "https://www.whatdotheyknow.com/request/amateur_radio_licensing_statisti/response/2351732/attach/8/FOI%2001627886%20Amateur%20licence%20applications%20statistics%20Response.pdf",
+          "sha256": "f65a0fe1c901f288d42bd8836b85795486fe480ac63000f5398748b884731b89",
+          "fetchedAt": "2026-12-31"
+        }
+      ]
+    },
+    "correspondence.md": {
+      "bytes": 2415,
+      "sha256": "8dacf9607800c4ee57b3185ccc8ea92e4b7d9c8a6ae11558a46a13fbe94e1325",
+      "role": "transcript"
+    }
+  }
+}
