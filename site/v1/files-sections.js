@@ -136,6 +136,12 @@ export function renderStatic(model) {
   }
   lists.appendChild(onRequest);
 
+  // What the lists above say of one kind of licence, so no more of them.
+  const clubs = el('section', { class: 'files-list', id: 'clubs' });
+  clubs.appendChild(el('h2', null, copy.clubLabel));
+  clubs.appendChild(el('p', null, copy.club, link('club-callsigns.html', copy.clubLink), '.'));
+  lists.appendChild(clubs);
+
   // Not Ofcom's, and not counted among its files.
   const contest = el('section', { class: 'files-list', id: 'contest' });
   contest.appendChild(el('h2', null, copy.contestLabel));

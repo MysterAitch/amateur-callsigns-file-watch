@@ -17,6 +17,7 @@ const NEW_PAGES = [
   '../how-to-get-the-raw-data.html',
   '../glossary.html',
   '../anatomy.html',
+  '../club-callsigns.html',
   '../contest-callsigns.html',
   '../withheld-suffixes.html',
   '../callsign-series.html',

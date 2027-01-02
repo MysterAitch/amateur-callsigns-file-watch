@@ -30,6 +30,15 @@
   Licensee's request by Ofcom" (its spelling) in place of a name and address,
   and `N` in a column headed `Call-Book Publish`. That column is left out here
   too. Their callsigns are in what Ofcom published, and so are in this list.
+- **Club names, also left out**: 1,160 of the 61,549 rows have a club's name in
+  the column `Club Name`, each with a person's name and address beside it. They
+  are 1,158 callsigns, regional letters left out, and the name is of the club
+  that holds the callsign, not of one its holder belongs to: 1,153 of them have
+  a club licence in the list of September 2016
+  ([`wdtk-356636`](../wdtk-356636--all-callsigns-plus-forbidden/)). 87 names are
+  on more than one callsign, 184 in all, every one of them a club licence there.
+  In the 21,641 rows above, that column has the words on details withheld, so
+  how many of those are clubs cannot be told from it.
 - **The callsigns**: 83,112 as they are written, or 83,099 once a regional
   letter is left out. 77 are on more than one row.
 - **Against the full list of September 2016**
