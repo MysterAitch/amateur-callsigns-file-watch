@@ -7,6 +7,7 @@ import {
   everForbiddenSuffixes,
   buildForbiddenSuffixRationale,
   loadForbiddenSuffixRationale,
+  ITU_M1172_SOURCE,
   OFCOM_FOI_SOURCE,
 } from './forbidden-suffix-rationale.ts';
 import { sortAsOnAHostSetTo } from '../testing/host-language.ts';
@@ -25,10 +26,19 @@ describe('forbidden-suffix rationale — categorisation rules', { tags: ['data-v
     }
   });
 
-  it('CategoriseSuffix_M1172OperationalAbbreviation_SourcedAsItuOperationalAbbreviation', () => {
+  it('CategoriseSuffix_M1172OperationalAbbreviation_IsOurInferenceFromTheItuDocument', () => {
+    // Ofcom's letter names Q codes and SOS, and no abbreviation.
     for (const suffix of ['ADS', 'CFM', 'COL', 'ETA', 'TXT']) {
-      expect(categoriseSuffix(suffix)).toEqual({ category: 'itu-operational-abbreviation', epistemics: 'sourced', source: OFCOM_FOI_SOURCE });
+      expect(categoriseSuffix(suffix)).toEqual({ category: 'itu-operational-abbreviation', epistemics: 'inferred', source: ITU_M1172_SOURCE });
     }
+  });
+
+  it('OfcomsLetter_NamesQCodesAndSos_AndNoOperatingAbbreviation', () => {
+    const letter = fs.readFileSync(path.join('archive', 'foi', 'wdtk-356636--all-callsigns-plus-forbidden', 'raw-extract-all-call-sign-list-nan-smith.md'), 'utf8');
+    expect(letter).toMatch(/Q-Codes/);
+    expect(letter).toMatch(/\bSOS\b/);
+    const inferred = buildForbiddenSuffixRationale().filter(r => r.epistemics === 'inferred').map(r => r.suffix);
+    expect(assertNonEmpty(inferred, 'inferred reasons').filter(suffix => new RegExp(`\\b${suffix}\\b`).test(letter))).toEqual([]);
   });
 
   it('CategoriseSuffix_Sos_SourcedAsItuSignalConfusion', () => {
@@ -70,7 +80,7 @@ describe('forbidden-suffix rationale — real archive', { tags: ['data-validity'
     expect(union.length).toBe(1466);
   });
 
-  it('BuildForbiddenSuffixRationale_RealUnion_Classifies699SuffixesAcrossThreeSourcedFamilies', () => {
+  it('BuildForbiddenSuffixRationale_RealUnion_Classifies699SuffixesAcrossThreeFamilies', () => {
     const rows = buildForbiddenSuffixRationale();
     expect(rows.length).toBe(699);
     const byCategory = new Map<string, number>();

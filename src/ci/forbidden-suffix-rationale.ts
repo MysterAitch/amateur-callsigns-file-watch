@@ -5,9 +5,10 @@
  * withheld suffix is likely restricted, layered over the ever-forbidden union
  * in `reference-data/forbidden-suffixes.csv`. Ofcom does not publish a
  * per-suffix reason, so this module distinguishes what is genuinely SOURCED
- * from what would be this project's own INFERENCE, and refuses to invent the
- * latter (the transparency/epistemics rule: an unknown rationale stays
- * unknown, never guessed).
+ * (Ofcom's letter names it) from what is this project's own INFERENCE (a match
+ * with a document it cites), and leaves out anything with neither (the
+ * transparency/epistemics rule: an unknown rationale stays unknown, never
+ * guessed).
  *
  * THE PRIMARY SOURCE. Ofcom's own FOI response (ref 337399, within
  * `archive/foi/wdtk-356636--all-callsigns-plus-forbidden`) states its
@@ -27,7 +28,8 @@
  *   addition, there is an international list of so-called 'Q-Codes'. […] Our
  *   licensing system has been programmed not to allow these as suffixes."
  *
- * That single letter names every family this module categorises:
+ * That letter names two of the three families this module categorises. It names
+ * no operating abbreviation, so that family is `inferred`:
  *
  *  - itu-q-code: the ENTIRE QAA-QZZ block (676 of 1,466 union suffixes - the
  *    full 26x26 combinatorial set, not merely the ones a Q-code table happens
@@ -43,9 +45,10 @@
  *    COL, DSC, ETA, KTS, MIN, MSG, MSI, NIL, PBL, PSE, RCC, REF, RPT, SAR,
  *    SIG, SLT, SVC, SYS, TFC, TXT). EVERY one of these 22 tokens is
  *    independently present on the forbidden-suffix union - a 100% hit rate
- *    that is not plausibly coincidence, and falls under the same Art 19.46
+ *    that is not plausibly coincidence, and would fit the Art 19.46
  *    "confused with internationally accepted signals" obligation the letter
- *    states, of which Q-codes are named as one instance among others.
+ *    states. But the match is this project's: no Ofcom document held gives it
+ *    as the reason.
  *  - itu-signal-confusion: SOS itself, the letter's own worked example of an
  *    internationally accepted signal a callsign must not be confused with.
  *
@@ -58,7 +61,7 @@
  * string was withheld for that reason rather than left over from some other
  * cause. Guessing word-by-word would be exactly the invented rationale the
  * project's epistemics rule forbids, so every suffix outside the three
- * sourced families above is left OUT of the committed CSV entirely -
+ * families above is left OUT of the committed CSV entirely -
  * "unclassified", not "offensive": absence here is not evidence of anything
  * beyond "not attributable to a specific citable rule". The collective,
  * sourced context for that residual set is carried as prose (in the
@@ -99,6 +102,10 @@ export interface SuffixRationale {
 // second independent source).
 export const OFCOM_FOI_SOURCE = 'ofcom-foi-337399';
 
+// What an inferred rationale was matched with. ITU-R M.1172 says what an
+// abbreviation means, and nothing about callsigns.
+export const ITU_M1172_SOURCE = 'itu-r-m1172';
+
 // ITU-R Recommendation M.1172, Section II ("Miscellaneous Abbreviations and
 // Signals"): every three-letter abbreviation the document defines, extracted
 // by hand from the mirrored copy (landing/reference/, gitignored per the
@@ -117,7 +124,7 @@ const SIGNAL_CONFUSION_SUFFIXES: readonly string[] = ['SOS'];
 
 const Q_CODE_PATTERN = /^Q[A-Z]{2}$/;
 
-// Categorise a single suffix against the three sourced, citable families.
+// Categorise a single suffix against the three families.
 // Returns undefined for anything outside them - the caller must never
 // invent a category for an undefined result.
 export function categoriseSuffix(suffix: string): { category: RationaleCategory; epistemics: Epistemics; source: string } | undefined {
@@ -128,7 +135,7 @@ export function categoriseSuffix(suffix: string): { category: RationaleCategory;
     return { category: 'itu-signal-confusion', epistemics: 'sourced', source: OFCOM_FOI_SOURCE };
   }
   if (ITU_M1172_SECTION_II_ABBREVIATIONS.includes(suffix)) {
-    return { category: 'itu-operational-abbreviation', epistemics: 'sourced', source: OFCOM_FOI_SOURCE };
+    return { category: 'itu-operational-abbreviation', epistemics: 'inferred', source: ITU_M1172_SOURCE };
   }
   return undefined;
 }

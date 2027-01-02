@@ -88,7 +88,7 @@ describe('ITU-R M.1172 citation is a real link, not prose claiming to be one (is
 
   it('ForbiddenSectionIndex_ItuM1172Mention_IsARealLinkNotBareText', () => {
     const index = read('forbidden', 'index.html');
-    expect(index).toContain(`the ${'<a ' + ITU_HREF + '>ITU-R M.1172 operating abbreviations</a>'} it links to`);
+    expect(index).toContain(`<a ${ITU_HREF}>ITU-R M.1172</a>`);
   });
 
   it('SuffixDetailPage_ItuM1172Corroboration_IsARealLinkNotBareText', () => {
@@ -459,10 +459,12 @@ describe('Forbidden-suffix section — rationale (issue #196)', { tags: ['data-v
     expect(html).not.toContain("sourced, not this project's inference");
   });
 
-  it('SuffixPage_OperationalAbbreviationSuffix_NamesTheItuOperationalAbbreviationCategory', () => {
+  it('SuffixPage_OperationalAbbreviationSuffix_SaysTheMatchIsOursAndNotOfcoms', () => {
     const page = read('forbidden', 'suffix', 'ETA', 'index.html');
     expect(page).toContain('<b>ITU-R M.1172 operating abbreviation</b>');
-    expect(page).toContain('an internationally accepted signal a callsign suffix must not be confused with');
+    expect(page).toContain('inferred: this match is ours');
+    expect(page).toContain('does not name it');
+    expect(page).not.toContain("sourced, not this project's inference");
   });
 
   it('SuffixPage_Sos_NamesTheSignalConfusionCategory', () => {
@@ -484,6 +486,9 @@ describe('Forbidden-suffix section — rationale (issue #196)', { tags: ['data-v
     expect(index).toMatch(/ITU Q-code series[\s\S]{0,400}676/);
     expect(index).toMatch(/ITU-R M\.1172 operating abbreviation[\s\S]{0,400}22/);
     expect(index).toMatch(/Internationally accepted signal[\s\S]{0,400}\b1\b/);
+    // What the letter names is counted apart from what this project matched.
+    expect(index).toContain('<b>677</b> of the 1,466 union suffixes');
+    expect(index).toContain('Another <b>22</b>');
     // The residual is named as a count, never individually attributed.
     expect(index).toContain('Unclassified <span class="gap">(no citable rationale established for the specific suffix)</span>');
     expect(index).toMatch(/Unclassified[\s\S]{0,200}767/);

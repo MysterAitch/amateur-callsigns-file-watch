@@ -396,11 +396,12 @@ duplicate rows (2016's `ZIT`) are surfaced, never silently deduplicated.
 
 ### `forbidden-suffix-rationale.csv` — why a suffix is likely withheld (issue #196)
 
-Categorises the **sourced** rationale families behind a subset of the
-ever-forbidden union, keyed by suffix: `category`, `epistemics` (always
-`sourced` here — see below), and `source` (a citation key resolved to full
-prose by the section renderer). **699** of the 1,466 union suffixes are
-classified, across three families, all resting on one primary source — Ofcom's
+Categorises the rationale families behind a subset of the ever-forbidden
+union, keyed by suffix: `category`, `epistemics` (`sourced` where Ofcom's
+letter names it, `inferred` where the match is this project's), and `source`
+(`ofcom-foi-337399`, or `itu-r-m1172` for what was matched). **699** of the
+1,466 union suffixes are classified, across three families: 677 sourced and 22
+inferred. The sourced ones rest on one primary source — Ofcom's
 own FOI response (ref 337399, 2016-09-29, in
 `archive/foi/wdtk-356636--all-callsigns-plus-forbidden/raw-extract-all-call-sign-list-nan-smith.md`),
 which states the withholding rationale in its own words: an international
@@ -422,7 +423,8 @@ social tolerance change".
   `MSI`, `NIL`, `PBL`, `PSE`, `RCC`, `REF`, `RPT`, `SAR`, `SIG`, `SLT`, `SVC`,
   `SYS`, `TFC`, `TXT`) — every one of which is independently on the
   forbidden-suffix union, a 100% hit rate against a 22-entry list that is not
-  plausibly coincidence.
+  plausibly coincidence. Ofcom's letter does not name them, so these are the
+  `inferred` ones.
 - **`itu-signal-confusion`** (1 suffix, `SOS`) — the letter's own worked
   example of an internationally accepted signal.
 
