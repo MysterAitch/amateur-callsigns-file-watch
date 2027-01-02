@@ -813,6 +813,8 @@ describe('the oracle declares its coverage and any residual gaps explicitly', { 
       'ofcom-2017-07-03--all-callsigns-with-status': 'the list was published only as a PDF printed from a spreadsheet, and has not been extracted',
       'ofcom-337399--all-callsigns-published-copy': 'its workbook is byte-identical to the one in wdtk-356636--all-callsigns-plus-forbidden, which is in the ledger',
       'wdtk-174543--licence-statistics': 'the answer is one figure in a sentence, with no table to convert',
+      'wdtk-424211--monthly-licence-counts': 'kept as released: its table, in a PDF, has not been extracted, and nothing uses it yet',
+      'wdtk-987165--licence-applications-by-day': 'what it counts is not clear: its heading says applications, and the letter with it says the dates are of issue',
     };
 
     expect(listDataEntriesOutsideTheLedger()).toEqual(Object.keys(reasons));

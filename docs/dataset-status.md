@@ -32,7 +32,7 @@ file ([ADR 0021](https://github.com/MysterAitch/amateur-callsigns-file-watch/blo
 | 2026-09-22 | ✔ | ✔ | at build | at build |
 | 2026-12-24 | ✔ | ✔ | at build | at build |
 
-## FOI lane (57 entries)
+## FOI lane (59 entries)
 
 Extracts: `mech` = mechanically re-derivable (by the tool its `meta.json` names as `extractedBy`);
 `transcr` = attested transcription of a PDF (see the entry's raw-extract file).
@@ -95,6 +95,8 @@ datasets attested but not yet recovered - see each entry's meta and corresponden
 | wdtk-299321--available-callsigns-list | successful | available-pool | 2015-10-13 | ✔ 1 | 3 mech | `available-typed-export-7col` | ✔ 3 |
 | wdtk-309076--available-callsigns-list | successful | available-pool | 2016-01-21 | ✔ 1 | 1 mech | `wdtk-309076-combined-list` | ✔ 1 |
 | wdtk-356636--all-callsigns-plus-forbidden | successful | register-snapshot, forbidden-list | 2016-09 | ✔ 1 | 3 mech + 1 transcr | `wdtk-356636-register-and-forbidden` | ✔ 2 |
+| wdtk-424211--monthly-licence-counts | successful | statistics-aggregate | 2017-08-28 | ✔ 1 | — | — | — |
 | wdtk-596532--allocated-reserved-forbidden | successful | register-snapshot, forbidden-list | 2019-08-12 | ✔ 1 | 2 mech + 1 transcr | `wdtk-596532-register-and-forbidden` | ✔ 2 |
 | wdtk-718728--issued-callsigns | successful | register-snapshot | 2021-03-29 | ✔ 1 | 1 mech | `wdtk-718728-issued-callsigns` | ✔ 1 |
 | wdtk-945167--available-full-callsigns-not-held | not held | reference-context | — | — | 1 transcr | — | — |
+| wdtk-987165--licence-applications-by-day | successful | statistics-aggregate | 2023-06-21 | ✔ 1 | 1 mech | — | — |
