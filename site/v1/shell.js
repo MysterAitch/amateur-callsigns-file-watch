@@ -58,8 +58,6 @@ function sections() {
       pages: [
         { id: 'lookup', label: j.lookup, href: 'callsign.html' },
         { id: 'anatomy', label: j.anatomy, href: 'anatomy.html' },
-        { id: 'series', label: j.series, href: 'callsign-series.html' },
-        { id: 'clubs', label: j.clubs, href: 'club-callsigns.html' },
         { id: 'contest', label: j.contest, href: 'contest-callsigns.html' },
         { id: 'withheld', label: j.withheld, href: 'withheld-suffixes.html' },
         { id: 'glossary', label: j.glossary, href: 'glossary.html' },
@@ -67,7 +65,7 @@ function sections() {
       unlisted: '',
     },
     {
-      label: j.files,
+      label: j.data,
       pages: [
         { id: 'files', label: j.openData, href: 'files.html' },
         { id: 'foi', label: j.foi, href: 'ofcom-foi-responses.html' },
@@ -77,8 +75,10 @@ function sections() {
       unlisted: 'release',
     },
     {
-      label: j.timeline,
+      label: j.summaries,
       pages: [
+        { id: 'series', label: j.series, href: 'callsign-series.html' },
+        { id: 'clubs', label: j.clubs, href: 'club-callsigns.html' },
         { id: 'timeline', label: j.timeline, href: 'timeline.html' },
         { id: 'onThisDay', label: j.onThisDay, href: 'on-this-day.html' },
       ],

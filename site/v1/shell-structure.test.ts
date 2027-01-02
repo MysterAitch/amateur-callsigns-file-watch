@@ -197,7 +197,7 @@ describe('v1 shell - the same header and footer on every page', { tags: ['ui'] }
 
   it('V1Pages_AsServed_MarkThemselvesInTheMenuSoThatNoPageIsLeftOutOfIt', () => {
     // Two have no link of their own: a release (file.html is its template) is
-    // reached from Files, and the not-found page by accident.
+    // reached from the lists of them, and the not-found page by accident.
     const unlisted = ['404.html', 'file.html'];
     for (const page of PAGES) {
       const current = [...parse(read(page)).querySelectorAll('header.sitebar a[aria-current="page"]')].map((a) => a.getAttribute('href'));
@@ -213,7 +213,7 @@ describe('v1 shell - the same header and footer on every page', { tags: ['ui'] }
       const pages = [...(bar?.querySelectorAll('nav.section-pages a') ?? [])].map((a) => a.getAttribute('href')).join(' ');
       rows.set(section, (rows.get(section) ?? new Set()).add(pages));
     }
-    expect([...rows.keys()].sort()).toEqual(['(none)', 'Callsigns', 'Files', 'Timeline']);
+    expect([...rows.keys()].sort()).toEqual(['(none)', 'Callsigns', 'Data', 'Summaries']);
     for (const [section, seen] of rows) expect(seen.size, section).toBe(1);
     expect([...(rows.get('(none)') ?? [])]).toEqual(['']);
   });
