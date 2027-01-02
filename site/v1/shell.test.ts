@@ -21,36 +21,36 @@ describe('v1 shell - the chrome as rendered', { tags: ['ui'] }, () => {
 
   it('Menu_OnThePageOfClubCallsigns_MarksItsSectionAndShowsThePagesOfThatSectionBelow', () => {
     expect(row('clubs', 'nav.journeys')).toEqual([
-      ['Callsigns', 'callsign.html', 'true'],
-      ['Files', 'files.html', null],
-      ['Timeline', 'timeline.html', null],
+      ['Callsigns', 'callsign.html', null],
+      ['Data', 'files.html', null],
+      ['Summaries', 'callsign-series.html', 'true'],
     ]);
     expect(row('clubs', 'nav.section-pages')).toEqual([
-      ['Look up', 'callsign.html', null],
-      ['Anatomy', 'anatomy.html', null],
       ['Series', 'callsign-series.html', null],
       ['Clubs', 'club-callsigns.html', 'page'],
-      ['Contest', 'contest-callsigns.html', null],
-      ['Withheld suffixes', 'withheld-suffixes.html', null],
-      ['Glossary', 'glossary.html', null],
+      ['Timeline', 'timeline.html', null],
+      ['On this day', 'on-this-day.html', null],
     ]);
   });
 
-  it('Menu_OnAPageOfFilesOrTimeline_ShowsThatSectionsPagesAndNotAnothers', () => {
+  it('Menu_OnAPageOfCallsignsOrData_ShowsThatSectionsPagesAndNotAnothers', () => {
+    expect(row('withheld', 'nav.section-pages')).toEqual([
+      ['Look up', 'callsign.html', null],
+      ['Anatomy', 'anatomy.html', null],
+      ['Contest', 'contest-callsigns.html', null],
+      ['Withheld suffixes', 'withheld-suffixes.html', 'page'],
+      ['Glossary', 'glossary.html', null],
+    ]);
     expect(row('raw', 'nav.section-pages')).toEqual([
       ['Ofcom open data', 'files.html', null],
       ['Ofcom FOI responses', 'ofcom-foi-responses.html', null],
       ['Get the raw data', 'how-to-get-the-raw-data.html', 'page'],
     ]);
-    expect(row('timeline', 'nav.section-pages')).toEqual([
-      ['Timeline', 'timeline.html', 'page'],
-      ['On this day', 'on-this-day.html', null],
-    ]);
   });
 
   it('Menu_OnThePageOfARelease_MarksTheSectionItIsInButNoPage', () => {
     // A release has no link of its own in the menu.
-    expect(row('release', 'nav.journeys').filter(([, , current]) => current !== null)).toEqual([['Files', 'files.html', 'true']]);
+    expect(row('release', 'nav.journeys').filter(([, , current]) => current !== null)).toEqual([['Data', 'files.html', 'true']]);
     expect(row('release', 'nav.section-pages').length).toBeGreaterThan(1);
     expect(row('release', 'nav.section-pages').filter(([, , current]) => current !== null)).toEqual([]);
   });
@@ -67,7 +67,7 @@ describe('v1 shell - the chrome as rendered', { tags: ['ui'] }, () => {
 
   it('Menu_WithTwoRows_GivesEachItsOwnNameForAScreenReader', () => {
     const names = [...renderSiteBar('clubs').querySelectorAll('nav')].map(nav => nav.getAttribute('aria-label'));
-    expect(names).toEqual(['Main', 'Callsigns']);
+    expect(names).toEqual(['Main', 'Summaries']);
   });
 
   it('Places_TheMenuKnows_AreTellableFromOnesItDoesNot', () => {

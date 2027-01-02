@@ -48,7 +48,7 @@ describe('v1 pages - what a reader does before the scripts arrive', { tags: ['ui
 
   it.each(PAGES)('HeaderLink_On_%s_ReachedByKeyboardBeforeTheScriptsRun_KeepsTheFocus', async (page) => {
     const scripts = open(page);
-    const link = document.querySelector<HTMLAnchorElement>('header.sitebar a[href="timeline.html"]');
+    const link = assertNonEmpty([...document.querySelectorAll<HTMLAnchorElement>('header.sitebar nav.journeys a')], `menu links on ${page}`).at(-1);
     link?.focus();
     expect(document.activeElement).toBe(link);
     await runScripts(scripts);
