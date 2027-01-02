@@ -70,10 +70,11 @@ describe('build-v1-contest-tables - the page and its files', { tags: ['unit'] },
     expect(csv(dir, 'contest-callsigns-2026-12-01.csv')).toBe(`${HEADER}\nG0A,,Withdrawn,\nG0C,,Available,\n`);
   });
 
-  it('ContestTablesPage_WhenBuilt_HasTheTrailFromTheFrontPageThroughFiles', () => {
+  it('ContestTablesPage_WhichTheMenuMarks_CarriesNoTrailOfItsOwn', () => {
     const dir = scaffold();
     buildV1ContestTables(dir, history());
-    expect(norm(served(dir).querySelector('main nav[aria-label="Breadcrumb"]')?.textContent)).toBe('Home→Files→Contest callsigns');
+    expect(served(dir).querySelector('main h1')?.textContent).toMatch(/contest callsign/i);
+    expect(served(dir).querySelector('main nav')).toBeNull();
   });
 
   it('AllTablesFile_FromCopiesWithKnownRows_HoldsEveryRowOfEveryTableWithItsDates', () => {

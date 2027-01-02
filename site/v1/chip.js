@@ -1,7 +1,7 @@
 // @ts-check
 // v1 DATED-FACT CHIP component (issues #965, #966; ADR 0022): the first
-// component authored on the el() DOM-construction foundation. The header
-// (site/v1/shell.js) holds it. The deploy writes the header into every page,
+// component authored on the el() DOM-construction foundation. The footer
+// (site/v1/shell.js) holds it. The deploy writes the footer into every page,
 // with the figures from the holdings manifest (src/ci/build-v1-shell.ts). This
 // module renders those facts; it never authors them.
 

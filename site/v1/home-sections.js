@@ -25,7 +25,7 @@ export const HOME_BITEMPORAL_GLOSSES = [EVENT_TIME_GLOSS, ASSERTION_TIME_GLOSS];
 // The archive figures, centralised in one place. The dated-fact newest-date and
 // publications-held pair is READ from the single build-injected source of truth
 // (record-facts.js, issues #965/#966), so the readout row, the archive-span dial
-// and the site-bar chip cannot split — one figure, authored once and stamped at
+// and the footer's chip cannot split — one figure, authored once and stamped at
 // build time. The remaining figures (the 1903 history horizon, the latest-
 // register callsign total, the ISO/month rendering of the newest date) are
 // hand-authored CONSTANTS. The served page states none of them: the deploy puts
@@ -97,7 +97,7 @@ const GROUNDED_ARCHIVE = {
 /**
  * What the front page says about the files held.
  * @typedef {object} HomeFiles
- * @property {number} count          dated files held, the figure the header chip also states
+ * @property {number} count          dated files held, the figure the footer's chip also states
  * @property {number} firstYear
  * @property {number} lastYear
  * @property {HoldingLane[] | null} lanes   the files by route; null where that is not known (the defaults, or a manifest built before routes were counted)
@@ -388,7 +388,7 @@ export function parseHoldings(raw) {
   // The files by route. Absent in a manifest built before routes were counted:
   // read as "not known", and the page draws no table. Present and wrong fails
   // the whole parse - including counts that do not add up to the total, since
-  // a table contradicting the figure in the page header is worse than the page
+  // a table contradicting the figure in the page footer is worse than the page
   // as served.
   /** @type {HoldingLane[] | null} */
   let lanes = null;

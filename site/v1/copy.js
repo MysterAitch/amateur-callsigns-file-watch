@@ -54,18 +54,25 @@ export const V1_COPY = {
     title: 'We hold {count} Ofcom publications. The newest is dated {date}.',
   },
 
-  // The journeys the v1 surface offers. Only migrated pages appear here: an
-  // unmigrated journey is simply absent rather than pointing anywhere off the
-  // v1 surface – the honest state for something not here yet.
+  // The words of the menu: its sections, and the pages in each (shell.js has
+  // which is in which). Only migrated pages appear here: an unmigrated journey
+  // is simply absent rather than pointing anywhere off the v1 surface – the
+  // honest state for something not here yet.
   journeys: {
     home: 'Home',
-    files: 'Files',
-    lookup: 'Look up',
-    onThisDay: 'On this day',
-    timeline: 'Timeline',
-    raw: 'Get the raw data',
-    glossary: 'Glossary',
+    callsigns: 'Callsigns',
     anatomy: 'Anatomy',
+    series: 'Series',
+    clubs: 'Clubs',
+    contest: 'Contest',
+    withheld: 'Withheld suffixes',
+    glossary: 'Glossary',
+    files: 'Files',
+    allFiles: 'All files',
+    raw: 'Get the raw data',
+    timeline: 'Timeline',
+    onThisDay: 'On this day',
+    lookup: 'Look up',
   },
 
   footer: {
@@ -326,7 +333,6 @@ export const V1_COPY = {
   // The page of every held copy of the contest callsign table.
   contestTablesPage: {
     title: 'Contest callsign tables',
-    crumb: 'Contest callsigns',
     count: '{count} copies of the table, from {first} to {last}.',
     all: 'Get every table in one file (CSV, {size})',
     updated: 'Table updated',

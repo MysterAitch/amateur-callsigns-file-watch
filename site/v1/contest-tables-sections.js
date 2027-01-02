@@ -51,11 +51,7 @@ function row(t) {
 export function renderStatic(model) {
   const copy = V1_COPY.contestTablesPage;
   const page = el('div', { class: 'file-page' });
-  page.appendChild(pageHead([
-    { label: V1_COPY.journeys.home, href: 'index.html' },
-    { label: V1_COPY.filesPage.title, href: 'files.html' },
-    { label: copy.crumb },
-  ], copy.title));
+  page.appendChild(pageHead(copy.title));
 
   const body = el('div', { class: 'files-page' });
   const lists = el('div', { class: 'files-lists' });

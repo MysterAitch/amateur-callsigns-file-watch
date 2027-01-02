@@ -169,9 +169,11 @@ function chromeOf(doc: Document, selector: string): string {
   const node = doc.querySelector(selector)?.cloneNode(true) as Element | undefined;
   if (node === undefined) return '(none)';
   node.querySelector('.chip')?.remove();
-  // The header's lookup form is on some pages and not others, by a rule held
-  // in its own test below.
+  // The header's lookup form is on some pages and not others, and the menu's
+  // second row differs from section to section, each by a rule held in its own
+  // test below.
   node.querySelector('form')?.remove();
+  node.querySelector('.bar-section')?.remove();
   for (const a of node.querySelectorAll('a[aria-current]')) a.removeAttribute('aria-current');
   return (node.outerHTML).replace(/\s+/g, ' ').replace(/> </g, '><');
 }
@@ -183,29 +185,38 @@ describe('v1 shell - the same header and footer on every page', { tags: ['ui'] }
     expect(new Set(headers.values()).size, JSON.stringify([...headers], null, 1)).toBe(1);
     for (const page of PAGES) {
       const bar = parse(read(page)).querySelector('header.sitebar');
-      const links = [...(bar?.querySelectorAll('nav.journeys > *') ?? [])];
+      const links = [...(bar?.querySelectorAll('nav > *') ?? [])];
       expect(links.length, page).toBeGreaterThan(1);
       expect(links.filter((n) => n.tagName !== 'A'), page).toEqual([]);
-      expect(links[0]?.textContent, page).toBe('UK amateur radio callsigns');
-      expect(links[0]?.getAttribute('href'), page).toBe('index.html');
+      const first = bar?.querySelector('a');
+      expect(first?.textContent, page).toBe('UK amateur radio callsigns');
+      expect(first?.getAttribute('href'), page).toBe('index.html');
       expect(bar?.querySelector('.topbar'), page).toBeNull();
     }
   });
 
-  it('V1Pages_AsServed_MarkAtMostOneHeaderLinkAsTheCurrentPage', () => {
+  it('V1Pages_AsServed_MarkThemselvesInTheMenuSoThatNoPageIsLeftOutOfIt', () => {
+    // Three have no link of their own: a release (file.html is its template) is
+    // reached from Files, the lookup page through a form, and the not-found
+    // page by accident.
+    const unlisted = ['404.html', 'callsign.html', 'file.html'];
     for (const page of PAGES) {
-      const current = [...parse(read(page)).querySelectorAll('header.sitebar a[aria-current="page"]')];
-      expect(current.length, page).toBeLessThanOrEqual(1);
-      // The not-found page is no page of the header's; the lookup page is
-      // reached through the header's form, not a link.
-      // The page of one release (file.html is its template) is not in the
-      // header; it sits under Files, which is the link it marks. So do the
-      // pages of club callsigns, of contest callsign tables, and of withheld
-      // suffixes. The page of callsign series sits under Anatomy.
-      const marks = ['file.html', 'club-callsigns.html', 'contest-callsigns.html', 'withheld-suffixes.html'].includes(page) ? 'files.html' : page === 'callsign-series.html' ? 'anatomy.html' : page;
-      if (page !== '404.html' && page !== 'callsign.html') expect(current.map((a) => a.getAttribute('href')), page).toEqual([marks]);
-      if (page === 'callsign.html') expect(current, page).toEqual([]);
+      const current = [...parse(read(page)).querySelectorAll('header.sitebar a[aria-current="page"]')].map((a) => a.getAttribute('href'));
+      expect(current, page).toEqual(unlisted.includes(page) ? [] : [page]);
     }
+  });
+
+  it('V1Pages_InOneSection_ShareOneSecondRow', () => {
+    const rows = new Map<string, Set<string>>();
+    for (const page of PAGES) {
+      const bar = parse(read(page)).querySelector('header.sitebar');
+      const section = bar?.querySelector('nav.journeys a[aria-current="true"]')?.textContent ?? '(none)';
+      const pages = [...(bar?.querySelectorAll('nav.section-pages a') ?? [])].map((a) => a.getAttribute('href')).join(' ');
+      rows.set(section, (rows.get(section) ?? new Set()).add(pages));
+    }
+    expect([...rows.keys()].sort()).toEqual(['(none)', 'Callsigns', 'Files', 'Timeline']);
+    for (const [section, seen] of rows) expect(seen.size, section).toBe(1);
+    expect([...(rows.get('(none)') ?? [])]).toEqual(['']);
   });
 
   it('V1Pages_AsServed_OfferALookupInTheHeaderUnlessThePageHoldsItsOwn', () => {

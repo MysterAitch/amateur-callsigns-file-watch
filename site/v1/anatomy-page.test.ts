@@ -155,7 +155,7 @@ describe('v1 anatomy page — static baseline (issue #931)', { tags: ['unit'] },
 
   it('AnatomyPage_JourneyNav_MarksAnatomyAsTheCurrentPage', () => {
     const doc = parse();
-    const current = doc.querySelector('nav.journeys a[aria-current="page"]');
+    const current = doc.querySelector('nav.section-pages a[aria-current="page"]');
     expect(current?.getAttribute('href')).toBe('anatomy.html');
   });
 

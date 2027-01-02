@@ -60,7 +60,12 @@ describe('build-v1-club-callsigns - the page and its file', { tags: ['unit'] }, 
   it('ClubPage_FromTheNewestList_LeadsWithHowManyAreAllocatedAndNotWithEveryCallsignMarked', () => {
     const { doc } = built();
     expect(norm(doc.querySelector('.files-count')?.textContent)).toBe('1 club callsign is Allocated in Ofcom’s list of 2 November 2026. The same list marks 1 that is Reserved and 1 that is Available.');
-    expect(norm(doc.querySelector('main nav[aria-label="Breadcrumb"]')?.textContent)).toBe('Home→Files→Club callsigns');
+  });
+
+  it('ClubPage_WhichTheMenuMarks_CarriesNoTrailOfItsOwn', () => {
+    const { doc } = built();
+    expect(doc.querySelector('main h1')?.textContent).toBe('Club callsigns');
+    expect(doc.querySelector('main nav')).toBeNull();
   });
 
   it('ClubPage_ForListsThatMarkClubs_CountsEachCallsignOnceUnderTheStatusTheListGives', () => {

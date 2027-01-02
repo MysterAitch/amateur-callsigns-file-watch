@@ -51,8 +51,9 @@ describe('Links on lines above one another', { tags: ['ui'] }, () => {
 
 describe('Pages on the narrowest screens', { tags: ['ui'] }, () => {
   it('Header_OnAPhoneZoomedToTwiceTheSize_LetsTheSiteNameWrapAndTheSearchBoxShrink', () => {
-    const narrow = rulesUpTo('280px');
-    expect(narrow).toMatch(/nav\.journeys a\.brand\{[^}]*white-space:normal/);
+    // The name wraps unless a rule stops it.
+    expect(CSS).toMatch(/\.sitebar \.brand\{/);
+    expect(CSS).not.toMatch(/\.brand\{[^}]*white-space:nowrap/);
     expect(rulesUpTo('560px')).toMatch(/\.bar-lookup\{[^}]*min-width:0/);
   });
 

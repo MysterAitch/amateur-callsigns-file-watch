@@ -209,9 +209,10 @@ describe('build-v1-series - the page of callsign series', { tags: ['unit'] }, ()
     expect(noteOn({})).toBeUndefined();
   });
 
-  it('SeriesPage_WhenBuilt_LinksToOfcomsGuidanceAndSitsUnderAnatomy', () => {
+  it('SeriesPage_WhenBuilt_LinksToOfcomsGuidanceAndCarriesNoTrailBecauseTheMenuMarksIt', () => {
     const doc = build();
-    expect([...doc.querySelectorAll('.crumbs a')].map((a) => a.getAttribute('href'))).toEqual(['index.html', 'anatomy.html']);
+    expect(doc.querySelector('main h1')?.textContent).toBe('Callsign series');
+    expect(doc.querySelector('main nav')).toBeNull();
     const guidance = [...doc.querySelectorAll('.files-side a')].find((a) => norm(a.textContent) === 'Ofcom’s guidance');
     expect(guidance?.getAttribute('href')).toMatch(/^https:\/\/www\.ofcom\.org\.uk\/.*amateur_radio_licence_guidance_for_licensees\.pdf$/);
   });

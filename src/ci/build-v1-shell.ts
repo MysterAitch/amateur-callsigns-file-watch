@@ -4,9 +4,10 @@
  * The header and the footer of every page at the site's root (ADR 0022, issues
  * #965 and #966).
  *
- * Both are the same on every page but for three things: which place in the
- * header is marked as the current one, whether the look-up form is there, and
- * whether the page says how many files are held. They were once written by hand
+ * Both are the same on every page but for four things: which place in the menu
+ * is marked as the current one, which section's pages are listed below it,
+ * whether the look-up form is there, and whether the footer says how many
+ * publications are held. They were once written by hand
  * in each page, and one change to the header was a change to twelve files.
  *
  * Each page now says where it belongs in the site, in the marker the header is
@@ -14,7 +15,7 @@
  * functions in site/v1/shell.js. No script draws them again in the browser.
  *
  * The figures come from the holdings manifest (holdings.json) and are HANDED to
- * the header. Left to itself the header reads site/v1/record-facts.js, which
+ * the footer. Left to itself the footer reads site/v1/record-facts.js, which
  * here is the committed file with the figures of the day it was committed. The
  * deployed copy of that file is rewritten too, so the site does not serve two
  * different counts.
@@ -38,7 +39,7 @@ import * as path from 'path';
 import { JSDOM } from 'jsdom';
 import { parseJsonObject } from '../shared/json-shape.ts';
 import { serialise, setBuildDocument } from '../../site/v1/el.js';
-import { renderSiteBar, renderFooter } from '../../site/v1/shell.js';
+import { renderSiteBar, renderFooter, isPlace } from '../../site/v1/shell.js';
 import { assertBalancedRegions, assertReparsesIdentically, stampMarkedRegion } from './static-region.ts';
 
 export interface RecordFacts {
@@ -60,7 +61,7 @@ export function humaniseIsoDate(iso: string): string | null {
   return month === undefined ? null : `${Number(m[3])} ${month} ${m[1]}`;
 }
 
-// The part of the holdings manifest that the header states.
+// The part of the holdings manifest that the footer states.
 export interface HeldFiles {
   count: number;
   latestDateIso: string | null;
@@ -93,7 +94,7 @@ export function stampRecordFacts(js: string, facts: RecordFacts): { js: string; 
   return { js: out, replaced };
 }
 
-// Only the fields the header needs, so a malformed manifest fails loud rather
+// Only the fields the footer needs, so a malformed manifest fails loud rather
 // than stamping a silent NaN.
 function readHeldFiles(siteRoot: string): HeldFiles {
   const manifestPath = path.join(siteRoot, 'holdings.json');
@@ -111,17 +112,14 @@ const HEADER_END = '<!-- /v1-header -->';
 const FOOTER_START = '<!-- v1-footer -->';
 const FOOTER_END = '<!-- /v1-footer -->';
 
-// The places a page can have that the header does not list.
-const LOOKUP = 'lookup';
+// The one page that is in no part of the menu.
 const NOT_FOUND = 'not-found';
 
-function headerFor(place: string, facts: RecordFacts, where: string): HTMLElement {
-  // The not-found page is met by accident and says nothing of what is held.
-  const header = renderSiteBar(place, place === NOT_FOUND ? null : facts);
-  if (place !== LOOKUP && place !== NOT_FOUND && header.querySelector('[aria-current="page"]') === null) {
-    throw new Error(`${where}: "${place}" is not a place in the site: it is none of the header's pages, nor "${LOOKUP}", nor "${NOT_FOUND}"`);
+function headerFor(place: string, where: string): HTMLElement {
+  if (place !== NOT_FOUND && !isPlace(place)) {
+    throw new Error(`${where}: "${place}" is not a place in the site: the menu in site/v1/shell.js does not have it, and it is not "${NOT_FOUND}"`);
   }
-  return header;
+  return renderSiteBar(place);
 }
 
 function writeRegion(page: string, name: string, start: string, end: string, rendered: HTMLElement, where: string): string {
@@ -166,10 +164,12 @@ export function shellPage(served: string, facts: RecordFacts, where: string): st
   if (marker === undefined || more.length > 0) {
     throw new Error(`${what}: expected one place for the header (<!-- v1-header: ... -->), found ${marker === undefined ? 0 : more.length + 1}`);
   }
-  const header = headerFor(marker[1] ?? '', facts, what);
+  const place = marker[1] ?? '';
+  // The not-found page is met by accident and says nothing of what is held.
+  const footer = renderFooter(place === NOT_FOUND ? null : facts);
   return writeRegion(
-    writeRegion(page, 'header', marker[0], HEADER_END, header, what),
-    'footer', FOOTER_START, FOOTER_END, renderFooter(), what,
+    writeRegion(page, 'header', marker[0], HEADER_END, headerFor(place, what), what),
+    'footer', FOOTER_START, FOOTER_END, footer, what,
   );
 }
 

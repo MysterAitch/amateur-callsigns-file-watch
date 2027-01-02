@@ -131,13 +131,13 @@ export function renderStatic(model) {
   const files = V1_COPY.filesPage;
   const page = el('div', { class: 'file-page' });
 
-  page.appendChild(pageHead([
+  page.appendChild(pageHead(model.heading, [
     { label: V1_COPY.journeys.home, href: 'index.html' },
     { label: files.title, href: 'files.html' },
     model.kind === 'published'
       ? { label: files.publishedLabel, href: 'files.html#published' }
       : { label: files.onRequestLabel, href: 'files.html#on-request' },
-  ], model.heading));
+  ]));
 
   page.appendChild(el('p', { class: 'file-summary' }, summaryLine(model)));
 
