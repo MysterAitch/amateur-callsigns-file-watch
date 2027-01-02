@@ -18,6 +18,8 @@ const row = (suffix: string, lastModified?: string) => ({ suffix, lastModified }
 const REQUEST = 'https://www.whatdotheyknow.com/request/example';
 const NATIONAL_ARCHIVES = 'https://webarchive.nationalarchives.gov.uk/ukgwa/20211213223006id_/https://www.ofcom.org.uk/example.csv';
 const OFCOM = 'https://www.ofcom.org.uk/example.csv';
+const LETTER = 'https://www.ofcom.org.uk/siteassets/example.pdf';
+const RESPONSES = 'https://www.ofcom.org.uk/about-ofcom/freedom-of-information/foi-responses';
 const INTERNET_ARCHIVE = 'https://web.archive.org/web/20241207084537id_/https://www.ofcom.org.uk/example.csv';
 
 // Three lists. The first gives a month and repeats a row; the second is the
@@ -35,7 +37,7 @@ function made(): WithheldSuffixes {
     originals: new Map([
       ['example-a', [{ channel: 'wdtk', href: REQUEST }]],
       ['example-b', [{ channel: 'ukgwa', href: NATIONAL_ARCHIVES }]],
-      ['example-c', [{ channel: 'ofcom-disclosure-log', href: OFCOM }, { channel: 'wayback', href: INTERNET_ARCHIVE }]],
+      ['example-c', [{ channel: 'ofcom-disclosure-log', href: OFCOM }, { channel: 'letter', href: LETTER }, { channel: 'responses', href: RESPONSES }, { channel: 'wayback', href: INTERNET_ARCHIVE }]],
     ]),
     list: listOf(),
   };
@@ -112,7 +114,7 @@ describe('build-v1-withheld-suffixes - the page and its file', { tags: ['unit'] 
     // has its date as plain text; its original and its file are still linked.
     const folder = path.dirname(WITHHELD_FILE);
     expect(rows).toEqual([
-      { cells: ['December 2024 4 suffixes. Added: BBB. Left out: QNF, ZZY.', 'Ofcom Archived copy', 'CSV'], links: [OFCOM, INTERNET_ARCHIVE, `${folder}/withheld-suffixes-2024-12.csv`] },
+      { cells: ['December 2024 4 suffixes. Added: BBB. Left out: QNF, ZZY.', 'Ofcom Ofcom’s letter Ofcom’s FOI responses Archived copy', 'CSV'], links: [OFCOM, LETTER, RESPONSES, INTERNET_ARCHIVE, `${folder}/withheld-suffixes-2024-12.csv`] },
       { cells: ['12 August 2019 5 suffixes. The same as the list before.', 'Archived copy', 'CSV'], links: ['file-foi-example-b.html', NATIONAL_ARCHIVES, `${folder}/withheld-suffixes-2019-08-12.csv`] },
       { cells: ['September 2016 5 suffixes.', 'FOI request', 'CSV'], links: ['file-foi-example-a.html', REQUEST, `${folder}/withheld-suffixes-2016-09.csv`] },
     ]);
@@ -141,10 +143,11 @@ describe('build-v1-withheld-suffixes - the page and its file', { tags: ['unit'] 
       { heading: 'Q codes (1)', suffixes: 'QNF' },
       { heading: 'SOS', suffixes: '' },
       { heading: 'Operating abbreviations (1)', suffixes: 'TFC' },
-      { heading: 'All others (3)', suffixes: 'AAA BBB ZZY' },
+      { heading: 'Starting with Z (1)', suffixes: 'ZZY' },
+      { heading: 'All others (2)', suffixes: 'AAA BBB' },
     ]);
-    const others = served(dir).querySelectorAll('.suffix-kind')[3];
-    expect(norm(others?.textContent)).toContain('Ofcom gives no reason for any one of these.');
+    const others = served(dir).querySelectorAll('.suffix-kind')[4];
+    expect(norm(others?.textContent)).toContain('It does not say which of these are there for that reason.');
     // Some are offensive words, so they are not on the page until asked for.
     expect(others?.querySelector('details .suffix-run')).toBeTruthy();
     expect(others?.querySelector('details[open]')).toBeNull();
@@ -160,6 +163,19 @@ describe('build-v1-withheld-suffixes - the page and its file', { tags: ['unit'] 
     // A kind with nothing in it is left out.
     expect(kinds.map((s) => norm(s.querySelector('h3')?.textContent))).toEqual(['Q codes (676)']);
     expect(norm(kinds[0].querySelector('p')?.textContent)).toMatch(/^Every suffix from QAA to QZZ\. /);
+    expect(kinds[0].querySelector('.suffix-run')).toBeNull();
+  });
+
+  // Q and Z are the only letters withheld whole. Ofcom has said why for Q alone.
+  it('WithheldSuffixesPage_WhenEverySuffixStartingWithZIsListed_GivesThemAsARangeAndSaysNoReasonIsKnown', () => {
+    const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+    const all = letters.flatMap((a) => letters.map((b) => `Z${a}${b}`));
+    const history = historyFromDisclosures([{ entry: 'example-a', vintage: '2016-09', sourceFile: 'a.csv', rows: all.map((s) => row(s)) }]);
+    const dir = scaffold();
+    buildV1WithheldSuffixes(dir, { ...made(), history, known: new Map(all.map((s) => [s, '2016-09'])), kinds: new Map() });
+    const kinds = [...served(dir).querySelectorAll('.suffix-kind')];
+    expect(kinds.map((s) => norm(s.querySelector('h3')?.textContent))).toEqual(['Starting with Z (676)']);
+    expect(norm(kinds[0].querySelector('p')?.textContent)).toBe('Every suffix from ZAA to ZZZ. We have found no reason from Ofcom.');
     expect(kinds[0].querySelector('.suffix-run')).toBeNull();
   });
 
@@ -280,7 +296,10 @@ describe('build-v1-withheld-suffixes - the page and its file', { tags: ['unit'] 
     // Where each was released, or a copy of it, as the archive records it.
     expect([...doc.querySelectorAll('.files-table a[href^="https:"]')].map((a) => a.getAttribute('href'))).toEqual([
       'https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/december/forbidden-amateur-radio-callsigns.csv?v=386925',
+      'https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/december/amateur-radio-licensee-callsigns.pdf?v=386929',
+      RESPONSES,
       'https://web.archive.org/web/20241207084537id_/https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/december/forbidden-amateur-radio-callsigns.csv?v=386925',
+      'https://www.whatdotheyknow.com/request/issued_and_available_uk_amateur',
       'https://webarchive.nationalarchives.gov.uk/ukgwa/20211213223006id_/https://www.ofcom.org.uk/__data/assets/file/0026/165734/allocated-reserved-forbidden-call-sign.csv',
       'https://www.whatdotheyknow.com/request/issued_and_available_uk_amateur',
       'https://www.whatdotheyknow.com/request/list_of_all_amateur_radio_callsi',

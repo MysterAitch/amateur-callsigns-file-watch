@@ -193,6 +193,16 @@ on that page. Use it where the row alone would mislead, such as a letter whose
 list has not been found. Leave it out otherwise. An incomplete list is already
 marked from the dataset's own record, so it needs no note here.
 
+**When Ofcom has published its letter of reply**, put the letter's address in
+`letterUrl`. The entry's page, and its row in the list, then link it, and its page
+links Ofcom's list of responses too. Use the address under `/siteassets/`:
+validation refuses any other, as Ofcom's older addresses no longer answer. Read
+the letter first, and take the reference and the dates of the request and reply
+from it. Ofcom can replace the file beside a letter, so check that the letter is
+about the file you hold. Where it is not, say so in `letterNote`, one plain
+sentence or two that readers see, and do not record its reference or dates as the
+file's.
+
 **Bind the parse source when the raw cannot be parsed directly**, exactly as the
 open-data lane does (step 2, point 2): declare the extract in `files{}` with
 `role: "extract"`, `extractOf` (the raw it derives from) and `extractedBy`

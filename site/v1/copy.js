@@ -19,6 +19,9 @@ const OARC_WIKI = 'https://wiki.oarc.uk/uk-callsigns';
 // Ofcom's guidance for licensees, which gives each series its level of licence.
 export const OFCOM_GUIDANCE = 'https://www.ofcom.org.uk/siteassets/resources/documents/manage-your-licence/amateur/amateur_radio_licence_guidance_for_licensees.pdf';
 
+// Ofcom's own list of its responses under freedom of information, since 2022.
+export const OFCOM_RESPONSES = 'https://www.ofcom.org.uk/about-ofcom/freedom-of-information/foi-responses';
+
 // Ofcom's letters that the wording rests on. `named` is how a sentence that
 // cites one names it, and is the part of the sentence that becomes the link.
 export const OFCOM_LETTERS = {
@@ -152,6 +155,7 @@ export const V1_COPY = {
     released: 'What was asked for or released',
     links: 'File and request',
     request: 'FOI request',
+    letter: 'Ofcom’s letter',
     notHeld: 'Ofcom said it does not hold this.',
     suffixes: 'Some of the responses above have a list like this too. They are all on the page of ',
     suffixesLink: 'withheld suffixes',
@@ -229,7 +233,7 @@ export const V1_COPY = {
     originalColumn: 'Original',
     fileColumn: 'Our reading',
     // Where the list as Ofcom released it can be had.
-    originals: { request: 'FOI request', archived: 'Archived copy', ofcom: 'Ofcom' },
+    originals: { request: 'FOI request', archived: 'Archived copy', ofcom: 'Ofcom', letter: 'Ofcom’s letter', responses: 'Ofcom’s FOI responses' },
     csv: 'CSV',
     // What a screen reader calls a link whose label is the same on every row.
     named: '{label}, list dated {date}',
@@ -248,8 +252,11 @@ export const V1_COPY = {
     ituLink: 'the ITU document Ofcom’s letter points to',
     ituHref: 'https://www.itu.int/dms_pubrec/itu-r/rec/m/R-REC-M.1172-0-199510-I!!PDF-E.pdf',
     abbreviationsRest: '. The letter does not name them: the match is ours.',
+    zs: 'Starting with Z ({count})',
+    zRange: 'Every suffix from ZAA to ZZZ.',
+    zWhy: 'We have found no reason from Ofcom.',
     others: 'All others ({count})',
-    othersWhy: 'Ofcom gives no reason for any one of these.',
+    othersWhy: 'Ofcom’s letter says it does not issue callsigns that might spell offensive words or lead to bullying on the air. It does not say which of these are there for that reason.',
     othersShow: 'Show all {count} (includes offensive words)',
     // The callsigns that do end in one, from Ofcom's newest whole list.
     endings: {
@@ -273,7 +280,7 @@ export const V1_COPY = {
     aboutLabel: 'What these are',
     about: 'The letters at the end of a callsign are its suffix. Ofcom’s files call these ones “forbidden”. Some callsigns in the Ofcom files do end in one of them. A suffix that is not listed here is not necessarily available.',
     sourceLabel: 'Where these come from',
-    source: 'Ofcom released each list under freedom of information. The two of 2019 come from one response. A letter of 29 September 2016 (ZIP, 2 MB) came with the earliest. It says Ofcom has no formal policy, but by convention does not issue callsigns that might spell offensive words or lead to bullying on the air, and that the list changes over time.',
+    source: 'Ofcom released each list under freedom of information. The two of 2019 come from one response. A letter of 29 September 2016 (ZIP, 2 MB) came with the earliest. It says Ofcom has no formal policy on unsuitable callsigns, and that the list changes over time.',
     datesLabel: 'Reading the files',
     dates: 'Each list’s CSV has every suffix once. The one file of every suffix says which lists each is in, and the earliest date we have for it. For most, that is when Ofcom’s entry for it was last changed, as the list of December 2024 gives it. For the others, it is the date of the earliest list they are in. Neither tells us when Ofcom first withheld it.',
   },
@@ -395,6 +402,8 @@ export const V1_COPY = {
     elsewhereHeading: 'On other sites',
     elsewhere: {
       request: 'The request, on WhatDoTheyKnow',
+      letter: 'Ofcom’s letter (PDF)',
+      responses: 'Ofcom’s list of its FOI responses',
       nationalArchives: 'The UK Government Web Archive’s copy',
       nationalArchivesPage: 'Ofcom’s page for it, in the UK Government Web Archive',
       internetArchive: 'The Internet Archive’s copy',

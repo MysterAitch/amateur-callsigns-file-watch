@@ -20,6 +20,7 @@ import { calculateFileHash, errorMessage } from '../shared/utils.ts';
 import {
   defaultFoiDir,
   listFoiEntryKeys,
+  ofcomLetterOf,
   type FoiEntryMeta,
   type FoiFileDeclaration,
   type FileNotKept,
@@ -162,6 +163,11 @@ export function validateFoiEntry(foiDir: string, key: string): ValidationProblem
   }
   checkDateField(problems, metaPath, 'requestedAt', meta.requestedAt, meta.requestedAtNote);
   checkDateField(problems, metaPath, 'respondedAt', meta.respondedAt, meta.respondedAtNote);
+  try {
+    if (ofcomLetterOf(meta, key) === null && meta.letterNote !== undefined) problems.push({ path: metaPath, problem: 'letterNote without a letterUrl: there is no letter for it to be about' });
+  } catch (error) {
+    problems.push({ path: metaPath, problem: errorMessage(error) });
+  }
 
   // 5: outcome vocabulary.
   if (!FOI_OUTCOMES.includes(meta.outcome)) {

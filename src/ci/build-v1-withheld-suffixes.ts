@@ -33,9 +33,11 @@ import * as path from 'path';
 import { parse } from 'csv-parse/sync';
 import { stringify } from 'csv-stringify/sync';
 import { JSDOM } from 'jsdom';
+import { OFCOM_RESPONSES } from '../../site/v1/copy.js';
 import { serialise, setBuildDocument } from '../../site/v1/el.js';
 import { filePageName } from '../../site/v1/file-page-name.js';
 import { renderStatic } from '../../site/v1/withheld-suffixes-sections.js';
+import { ofcomLetterOf } from '../shared/foi-archive.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
 import { codepointCompare } from '../shared/normalise.ts';
 import { cleanedCallsign, loadReferenceData, parseCallsign } from '../sources/ofcom-amateur/components.ts';
@@ -82,26 +84,38 @@ const KIND: Record<RationaleCategory, [kind: string, from: string]> = {
   'itu-operational-abbreviation': ['operating abbreviation', 'our match with ITU-R M.1172'],
 };
 
-const ORIGINAL_KIND: ReadonlyMap<string, 'request' | 'archived' | 'ofcom'> = new Map([
+const ORIGINAL_KIND: ReadonlyMap<string, 'request' | 'archived' | 'ofcom' | 'letter' | 'responses'> = new Map([
   ['wdtk', 'request'],
   ['ukgwa', 'archived'],
   ['wayback', 'archived'],
   ['ofcom-disclosure-log', 'ofcom'],
+  ['letter', 'letter'],
+  ['responses', 'responses'],
 ]);
 
 interface ReleaseRecord {
   requestUrl?: string | null;
+  letterUrl?: string;
   files: Record<string, Omit<ArchiveFile, 'witnesses'> & { witnesses?: { channel: string; url: string }[] }>;
 }
 
 // The places the archive records for the file a list was read from: back from
 // our tidied copy, through any sheet taken out of a workbook, to what Ofcom
-// released. A request is given by its page, which has Ofcom's letter too.
+// released. A request is given by its page, which has Ofcom's letter too. Where
+// Ofcom published the letter, it and Ofcom's list of responses follow the file,
+// so a reader can see what was asked and what else was answered.
 function originalsOf(entry: string, sourceFile: string): Original[] {
   const metaPath = path.join('archive', 'foi', entry, 'meta.json');
   const record = parseJsonObject(fs.readFileSync(metaPath, 'utf8'), metaPath) as ReleaseRecord;
   const released = originalOf(sourceFile, record.files, `foi/${entry}`);
-  return (record.files[released].witnesses ?? []).map((w) => ({ channel: w.channel, href: w.channel === 'wdtk' ? record.requestUrl ?? w.url : w.url }));
+  const found = (record.files[released].witnesses ?? []).map((w) => ({ channel: w.channel, href: w.channel === 'wdtk' ? record.requestUrl ?? w.url : w.url }));
+  const letter = ofcomLetterOf(record, `build-v1-withheld-suffixes: foi/${entry}`);
+  return [
+    ...(typeof record.requestUrl === 'string' && !found.some(({ channel }) => channel === 'wdtk') ? [{ channel: 'wdtk', href: record.requestUrl }] : []),
+    ...found.filter(({ channel }) => channel === 'ofcom-disclosure-log'),
+    ...(letter === null ? [] : [{ channel: 'letter', href: letter }, { channel: 'responses', href: OFCOM_RESPONSES }]),
+    ...found.filter(({ channel }) => channel !== 'ofcom-disclosure-log'),
+  ];
 }
 
 export function committedWithheldSuffixes(list: PublishedList): WithheldSuffixes {
@@ -215,7 +229,8 @@ export function buildV1WithheldSuffixes(siteRoot: string, input: WithheldSuffixe
     qCodes: ofKind('itu-q-code'),
     signals: ofKind('itu-signal-confusion'),
     abbreviations: ofKind('itu-operational-abbreviation'),
-    others: ofKind(undefined),
+    zs: ofKind(undefined).filter((s) => s.startsWith('Z')),
+    others: ofKind(undefined).filter((s) => !s.startsWith('Z')),
     endings: {
       list: { date: list.date, page: listPage, leavesOut: list.leavesOut },
       count: endings.length,

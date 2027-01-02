@@ -13,10 +13,12 @@
  *
  * WHAT A ROW LINKS. The release's page, where it has one, and its file, as that
  * page offers it. Then the request, where one is on record: that is where a
- * reader finds the letter and anything else that came with the file. A response
- * with no page links a file only where Ofcom put it on its own website. One that
- * was sent to a person on WhatDoTheyKnow can have that person's name in the name
- * of the file, so it has the link to its request and no other.
+ * reader finds the letter and anything else that came with the file. Then
+ * Ofcom's letter, where Ofcom has published it, which says what was asked.
+ *
+ * A response with no page links a file only where Ofcom put it on its own
+ * website. One that was sent to a person on WhatDoTheyKnow can have that
+ * person's name in the name of the file, so its file is not linked.
  *
  * WHAT IT REFUSES. A missing holdings manifest, and a total that disagrees with
  * its count, which is the one in the footer of these pages; a response with
@@ -32,7 +34,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { JSDOM } from 'jsdom';
-import { listFoiEntryKeys, readFoiEntryMeta, type FoiEntryMeta } from '../shared/foi-archive.ts';
+import { listFoiEntryKeys, ofcomLetterOf, readFoiEntryMeta, type FoiEntryMeta } from '../shared/foi-archive.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
 import { V1_COPY } from '../../site/v1/copy.js';
 import { serialise, setBuildDocument } from '../../site/v1/el.js';
@@ -102,7 +104,9 @@ export function foiResponses(datasets: readonly FilePagesDataset[], archiveDir: 
       row?.note,
       meta.outcome === 'not held' ? V1_COPY.foiPage.notHeld : undefined,
       meta.listingNote,
+      meta.letterNote,
     ].filter((note): note is string => typeof note === 'string');
+    const letter = ofcomLetterOf(meta, `build-v1-file-lists: foi/${key}`);
     groups.get(groupOf(meta, headingsOf(path.join(foiDir, key), meta)))?.push({
       entry: key,
       page,
@@ -112,6 +116,7 @@ export function foiResponses(datasets: readonly FilePagesDataset[], archiveDir: 
       files: [
         ...(originals === undefined ? filesOf(key, meta) : originals.map(file => ({ kind: 'file' as const, ...file }))),
         ...(typeof meta.requestUrl === 'string' ? [{ kind: 'request' as const, href: meta.requestUrl }] : []),
+        ...(letter === null ? [] : [{ kind: 'letter' as const, href: letter }]),
       ],
     });
   }

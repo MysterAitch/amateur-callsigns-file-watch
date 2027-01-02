@@ -20,7 +20,7 @@ import { callsignLink, fill, inFigures, link, pageHead, sideSection, withLink } 
  * @property {string[]} added      in it and not in the list before
  * @property {string[]} removed    in the list before and not in it
  * @property {string | null} page  the release's page on this site, where it has one
- * @property {{ kind: 'request' | 'archived' | 'ofcom', href: string }[]} originals  where the list as Ofcom released it can be had
+ * @property {{ kind: 'request' | 'archived' | 'ofcom' | 'letter' | 'responses', href: string }[]} originals  where the list as Ofcom released it can be had
  * @property {string} csv          our reading of it
  */
 /**
@@ -31,7 +31,8 @@ import { callsignLink, fill, inFigures, link, pageHead, sideSection, withLink } 
  * @property {string[]} qCodes
  * @property {string[]} signals
  * @property {string[]} abbreviations
- * @property {string[]} others        those no source gives a reason for
+ * @property {string[]} zs            those that start with Z, which Ofcom withholds whole and has not said why
+ * @property {string[]} others        the rest, for which there is a general reason and none for any one of them
  * @property {Endings} endings
  */
 /**
@@ -43,8 +44,8 @@ import { callsignLink, fill, inFigures, link, pageHead, sideSection, withLink } 
  * @property {{ callsign: string, start: string, suffixDate: string, inLast: boolean }[]} later  those whose start date is in a later month than their suffix's
  */
 
-// Q and any two letters after it.
-const EVERY_Q_CODE = 26 * 26;
+// One letter and any two after it.
+const EVERY_ONE_OF_A_LETTER = 26 * 26;
 
 /** @param {WithheldList} l */
 function changes(l) {
@@ -144,7 +145,7 @@ export function renderStatic(model) {
   const kinds = el('section', { class: 'files-list' }, el('h2', null, copy.kindsLabel));
   const headed = (/** @type {string} */ template, /** @type {string[]} */ suffixes) => fill(template, { count: inFigures(suffixes.length) });
   if (model.qCodes.length > 0) {
-    const every = model.qCodes.length === EVERY_Q_CODE;
+    const every = model.qCodes.length === EVERY_ONE_OF_A_LETTER;
     kinds.appendChild(kind(headed(copy.qCodes, model.qCodes), el('p', null, every ? `${copy.qRange} ${copy.qWhy}` : copy.qWhy), ...(every ? [] : [run(model.qCodes)])));
   }
   for (const signal of model.signals) kinds.appendChild(kind(signal, el('p', null, copy.signalWhy)));
@@ -152,6 +153,10 @@ export function renderStatic(model) {
     kinds.appendChild(kind(headed(copy.abbreviations, model.abbreviations),
       el('p', null, copy.abbreviationsLead, link(copy.ituHref, copy.ituLink), copy.abbreviationsRest),
       run(model.abbreviations)));
+  }
+  if (model.zs.length > 0) {
+    const every = model.zs.length === EVERY_ONE_OF_A_LETTER;
+    kinds.appendChild(kind(headed(copy.zs, model.zs), el('p', null, every ? `${copy.zRange} ${copy.zWhy}` : copy.zWhy), ...(every ? [] : [run(model.zs)])));
   }
   if (model.others.length > 0) {
     kinds.appendChild(kind(headed(copy.others, model.others),

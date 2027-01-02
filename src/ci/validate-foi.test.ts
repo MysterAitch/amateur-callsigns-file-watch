@@ -120,6 +120,22 @@ describe('validateFoiEntry - shape and vocabularies', { tags: ['unit'] }, () => 
     expect(validateFoiEntry(foiDir, 'wdtk-123456--test-entry')[0].problem).toMatch(/not valid JSON/);
   });
 
+  it('FoiEntry_WithOfcomsLetter_PassesOnlyWhereItsAddressIsOneOnOfcomsSite', () => {
+    const problems = (letterUrl: string, letterNote?: string) => {
+      const key = 'wdtk-123456--test-entry';
+      writeFoiEntry(key, (meta) => { meta.letterUrl = letterUrl; if (letterNote !== undefined) meta.letterNote = letterNote; });
+      return validateFoiEntry(foiDir, key).map(({ problem }) => problem);
+    };
+    expect(problems('https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/a-register?v=12', 'It is about an earlier list.')).toEqual([]);
+    expect(problems('https://www.ofcom.org.uk/__data/assets/pdf_file/1/letter.pdf')).toEqual([expect.stringContaining('not the address of a letter')]);
+    expect(problems('see the letter')).toEqual([expect.stringContaining('not the address of a letter')]);
+  });
+
+  it('FoiEntry_WithANoteOnALetterItDoesNotRecord_Fails', () => {
+    writeFoiEntry('wdtk-123456--test-entry', (meta) => { meta.letterNote = 'It is about an earlier list.'; });
+    expect(validateFoiEntry(foiDir, 'wdtk-123456--test-entry').map(({ problem }) => problem)).toEqual([expect.stringContaining('letterNote without a letterUrl')]);
+  });
+
   it('FoiEntry_UnknownOutcome_Fails', () => {
     writeFoiEntry(undefined, meta => { meta.outcome = 'partially successful'; });
     expect(validateFoiEntry(foiDir, 'wdtk-123456--test-entry').map(p => p.problem).join()).toMatch(/outcome "partially successful"/);

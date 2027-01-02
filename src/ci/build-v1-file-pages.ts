@@ -41,11 +41,12 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { JSDOM } from 'jsdom';
+import { ofcomLetterOf } from '../shared/foi-archive.ts';
 import { parseJsonObject } from '../shared/json-shape.ts';
 import { serialise, setBuildDocument } from '../../site/v1/el.js';
 import { sheetName } from '../../site/v1/file-entry.js';
 import { filePageName, pageDescription, pageTitle, renderStatic } from '../../site/v1/file-sections.js';
-import { V1_COPY } from '../../site/v1/copy.js';
+import { OFCOM_RESPONSES, V1_COPY } from '../../site/v1/copy.js';
 import { filesModel, readDatasets, type FilesDataset } from './build-v1-files.ts';
 import { escapeHtml } from './render/html.ts';
 import { assertBalancedRegions, assertReparsesIdentically, stampMarkedRegion } from './static-region.ts';
@@ -70,6 +71,8 @@ export interface ArchiveRecord {
   /** Files of the release that were seen and are not in the archive, and why. */
   filesNotKept?: Record<string, { bytes: number; reason: string }>;
   requestUrl?: string | null;
+  letterUrl?: string;
+  letterNote?: string;
   publicationUrl?: string | null;
   sourceUrl?: string | null;
   witnesses?: { url?: string }[];
@@ -177,7 +180,7 @@ function originalsOf(release: readonly FilePagesDataset[], { files, filesNotKept
 type Elsewhere = FilePageModel['elsewhere'][number];
 
 // Which place an address leads to, or undefined where it is not to be linked.
-function placeOf(address: string, lane: string, where: string): Exclude<Elsewhere['place'], 'request' | 'nationalArchivesPage'> | undefined {
+function placeOf(address: string, lane: string, where: string): Exclude<Elsewhere['place'], 'request' | 'letter' | 'responses' | 'nationalArchivesPage'> | undefined {
   if (!URL.canParse(address) || new URL(address).protocol !== 'https:') throw new Error(`build-v1-file-pages: ${where}: an address recorded for a copy is not a secure web address`);
   const { host, pathname } = new URL(address);
   if (host === 'webarchive.nationalarchives.gov.uk') return 'nationalArchives';
@@ -198,6 +201,8 @@ export function elsewhereOf(lane: 'open-data' | 'foi', entry: string, record: Ar
     if (!/^https:\/\/www\.whatdotheyknow\.com\/request\/[a-z0-9_]+$/.test(record.requestUrl)) throw new Error(`build-v1-file-pages: ${where}: its requestUrl is not the page of a request on WhatDoTheyKnow`);
     found.push({ place: 'request', href: record.requestUrl, file: null });
   }
+  const letter = ofcomLetterOf(record, `build-v1-file-pages: ${where}`);
+  if (letter !== null) found.push({ place: 'letter', href: letter, file: null });
   // A file taken out of a zip is recorded as found at the zip's address, which
   // gives another kind of file and so no copy of this one.
   const kindOf = (name: string): string => path.extname(name).toLowerCase();
@@ -228,6 +233,8 @@ export function elsewhereOf(lane: 'open-data' | 'foi', entry: string, record: Ar
       if (!found.some(other => other.place === place && (file === null || other.file === file))) found.push({ place, href, file });
     }
   }
+  // Ofcom's list has an entry for a response whose letter it published.
+  if (letter !== null) found.push({ place: 'responses', href: OFCOM_RESPONSES, file: null });
   return found;
 }
 
@@ -252,7 +259,7 @@ export function filePageModels(datasets: readonly FilePagesDataset[], read: Read
   const filesAt = (lane: 'open-data' | 'foi', entry: string, release: readonly FilePagesDataset[]) => {
     const record = read(lane, entry);
     const originals = originalsOf(release, record);
-    return { originals, elsewhere: elsewhereOf(lane, entry, record, originals.map(({ name }) => name)) };
+    return { originals, elsewhere: elsewhereOf(lane, entry, record, originals.map(({ name }) => name)), letterNote: record.letterNote ?? null };
   };
 
   // Both lists are newest first, so the row after a release is the one before it in time.

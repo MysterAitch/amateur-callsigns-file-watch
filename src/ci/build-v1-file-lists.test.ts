@@ -197,6 +197,20 @@ describe('build-v1-file-lists - Ofcom FOI responses', { tags: ['unit'] }, () => 
     ]);
   });
 
+  it('FoiPage_ForAResponseWhoseLetterOfcomPublished_LinksTheLetterAndSaysWhereItIsAboutAnotherList', () => {
+    const request = 'https://www.whatdotheyknow.com/request/register';
+    const letter = 'https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/a-register?v=12';
+    const archive = { ...ARCHIVE, 'foi/r-two': { ...ARCHIVE['foi/r-two'], requestUrl: request, letterUrl: letter, letterNote: 'Ofcom’s letter is about an earlier list.' } };
+    const page = built(DATASETS, { archive }).foi;
+    expect(linksOf(page, '#with-status tbody').slice(0, 4)).toEqual([
+      ['2019-05', 'file-foi-r-two.html'],
+      ['CSV, 219 kB', `${RAW}/foi/r-two/register.csv`],
+      ['FOI request', request],
+      ['Ofcom’s letter', letter],
+    ]);
+    expect(page.querySelector('#with-status')?.textContent).toContain('Ofcom’s letter is about an earlier list.');
+  });
+
   it('FoiPage_ForAResponseKnownToBeIncomplete_SaysSoAndThenWhatElseThereIsToSay', () => {
     const short = DATASETS.map(d => (d.entry === 'r-two' ? { ...d, leavesOut: { what: 'a block' }, coverageNote: 'omits' } : d));
     const archive = { ...ARCHIVE, 'foi/r-two': { ...ARCHIVE['foi/r-two'], listingNote: 'Ofcom’s file name calls this open data.' } };

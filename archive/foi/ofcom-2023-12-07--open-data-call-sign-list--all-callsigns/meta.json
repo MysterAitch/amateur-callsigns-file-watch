@@ -2,16 +2,17 @@
   "schemaVersion": 1,
   "sourceKey": "ofcom-foi",
   "requestId": null,
-  "ofcomReference": null,
-  "ofcomReferenceNote": "no FOI reference number appears on the disclosure; the file is published as 'Call-Sign-List-for-Open-Data-07-12-23.csv' (an open-data publication) under Ofcom's FOI/disclosure area for December 2023 and the entry is keyed by its data vintage",
+  "ofcomReference": "01731777",
+  "ofcomReferenceNote": "stated in Ofcom's letter (letterUrl), which gives the list's date as 7 December 2023. The CSV carries no reference, and its name calls it open data, so this entry was first recorded as an open-data publication and not as an answer to a request: the letter shows that it was one",
   "requestUrl": null,
-  "title": "Amateur callsign list (Ofcom open data, 'Call Sign List for Open Data 07-12-23')",
-  "listingNote": "Ofcom’s file name calls this open data. It is here because Ofcom put it with its FOI responses.",
+  "letterUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2023/december/a-full-list-of-allocated-amateur-radio-callsigns-as-of-december-2023?v=330598",
+  "title": "Amateur callsign list (Ofcom disclosure log, 'Call Sign List for Open Data 07-12-23')",
+  "listingNote": "Ofcom’s file name calls this open data, but its letter shows it answered a request.",
   "requester": null,
-  "requestedAt": null,
-  "requestedAtNote": "not applicable - an open-data publication rather than an FOI response, so there is no request thread or request date to record.",
-  "respondedAt": null,
-  "respondedAtNote": "not applicable - an open-data publication rather than an FOI response",
+  "requestedAt": "2023-12-06",
+  "requestedAtNote": "the day Ofcom's letter (letterUrl) says it received the request.",
+  "respondedAt": "2023-12-13",
+  "respondedAtNote": "the date of Ofcom's letter (letterUrl).",
   "outcome": "successful",
   "dataVintage": "2023-12-07",
   "dataVintageNote": "high confidence: the filename's '07-12-23' reads as 7 December 2023 and the latest 'Call Sign MMSI: Last Modified Date' in the data is exactly 2023-12-07, so the two independent signals agree",
@@ -40,10 +41,10 @@
       "contentsIndicative": "header Value,Status,Product,Type,Call Sign MMSI: Last Modified Date (no BOM, CRLF, not UTF-8: two non-breaking spaces are lone 0xA0 bytes); 108,992 data rows - 99,581 Allocated, 9,169 Reserved, 233 Available, 9 blank statuses. Product is the licence-product vocabulary verbatim (Amateur Foundation/Intermediate/Full/Club/Temporary Reciprocal Radio Licence), no blanks. Type is 'Call Sign - Amateur' throughout. Last-modified dates day-first DD/MM/YYYY spanning 2016-07-23..2023-12-07 (day-first verified: 63,930 rows carry a day>12). Anomalies preserved verbatim: 'G6 FMU' interior space; lower-case 'g0jrk'; a ten-character and several seven-to-nine-character reciprocal/regional callsigns. Unlike the 24 November list this export carries NO Excel date-mangling of 20xxx callsigns.",
       "witnesses": [
         {
-          "channel": "ofcom-open-data-page",
+          "channel": "ofcom-disclosure-log",
           "url": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2023/december/call-sign-list-for-open-data-07-12-23.csv?v=215333",
           "sha256": "855875658a00a2cce28574c45d3c18d003f900621945b25ba516f03cacc19fbc",
-          "note": "the disclosure-log/open-data copy served directly from Ofcom; ingested here as the primary raw"
+          "note": "the disclosure-log copy served directly from Ofcom; ingested here as the primary raw"
         },
         {
           "channel": "ukgwa",
@@ -62,8 +63,8 @@
       "recordCount": 108992
     },
     "correspondence.md": {
-      "bytes": 2281,
-      "sha256": "defe8d7f86c15df6e33951545e86ac10b5387b68c5d2715ea60c9f1bbe30bd16",
+      "bytes": 2651,
+      "sha256": "a578dda4ba36442cb93da1b7ed3eb6fa2f4b531a0b90141695b9e01582ef46f4",
       "role": "transcript"
     }
   }
