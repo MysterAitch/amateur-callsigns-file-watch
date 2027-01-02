@@ -1191,6 +1191,11 @@ jobs:
       # release pages written above, so it follows them.
       - name: Write the withheld suffixes and their page
         run: node src/ci/build-v1-withheld-suffixes.ts _site
+      # Club callsigns page: write the CSV of every callsign marked as a club's,
+      # and what each list says of clubs into the served club-callsigns.html.
+      # Links to the release pages written above, so it follows them.
+      - name: Write the club callsigns and their page
+        run: node src/ci/build-v1-club-callsigns.ts _site
       # Callsign series page: count each series in the newest whole list, and
       # write the tables into the served callsign-series.html. Links to that
       # list's own page, written above, so it follows it.

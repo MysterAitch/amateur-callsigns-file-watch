@@ -421,7 +421,7 @@ describe('cicd.yaml structure', { tags: ['unit'] }, () => {
     expect(writers.filter(writer => writer.at > at).map(writer => writer.step), 'steps that write into the site after it').toEqual([]);
   });
 
-  it.each([['withheld-suffixes'], ['series']])('PageLinkingToAReleasePage_%s_IsStampedAfterThoseAndBeforeTheSiteIsScannedAndUploaded', (name) => {
+  it.each([['withheld-suffixes'], ['club-callsigns'], ['series']])('PageLinkingToAReleasePage_%s_IsStampedAfterThoseAndBeforeTheSiteIsScannedAndUploaded', (name) => {
     const block = stripComments(jobBlock(workflow(), 'build-site-databases'));
     const [releases, stamp, scan, upload] = ['node src/ci/build-v1-file-pages.ts _site archive', `node src/ci/build-v1-${name}.ts _site`, 'src/ci/scan-built-site.ts', 'actions/upload-pages-artifact@'].map((step) => block.indexOf(step));
     expect(releases).toBeGreaterThan(-1);

@@ -60,6 +60,23 @@ export function readOpenDataStatuses(entry: string, archive = 'archive'): Pick<P
   return records.map((r) => ({ callsign: r[callsign], status: r[status].trim() }));
 }
 
+/** A callsign, its status, and its licence type, each null where the file has no such column. */
+export interface LicenceRow {
+  callsign: string;
+  status: string | null;
+  licence: string | null;
+}
+
+/** The licence type of every row, for a list that may have no column for it. */
+export function readOpenDataLicences(entry: string, archive = 'archive'): LicenceRow[] {
+  const { column, records } = openList(entry, archive);
+  const callsign = column('callsign');
+  const status = column('status');
+  const licence = column('product');
+  if (callsign === undefined || status === undefined) throw new Error(`published-list: ${entry} has no callsign or status column that we can name`);
+  return records.map((r) => ({ callsign: r[callsign], status: r[status].trim(), licence: licence === undefined ? null : r[licence].trim() }));
+}
+
 /** Every row of one of Ofcom's published lists, with its callsign as the file has it. */
 export function readOpenDataRows(entry: string, archive = 'archive'): PublishedRow[] {
   const { variant, column, records } = openList(entry, archive);
