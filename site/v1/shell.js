@@ -69,6 +69,7 @@ function sections() {
       pages: [
         { id: 'files', label: j.openData, href: 'files.html' },
         { id: 'foi', label: j.foi, href: 'ofcom-foi-responses.html' },
+        { id: 'reference', label: j.reference, href: 'reference-tables.html' },
         { id: 'raw', label: j.raw, href: 'how-to-get-the-raw-data.html' },
       ],
       // One release, reached from the lists of them.

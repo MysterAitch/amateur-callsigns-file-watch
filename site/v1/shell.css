@@ -211,7 +211,8 @@ nav.section-pages a[aria-current]{font-weight:600;color:var(--ink)}
    takes what room is left; the first names the release and never breaks. */
 .files-list .files-table th:last-child,.files-list .files-table td:last-child{white-space:normal}
 .files-list .files-table td:first-child{white-space:nowrap}
-/* In the two lists of files the last column is a link, which stays whole. */
+#tables td:first-child{white-space:normal}
+/* In the lists of files the last column is a link, which stays whole. */
 .file-list .files-table td:last-child a{white-space:nowrap}
 /* The responses are in several tables, one under another, so their columns are
    held to the same widths. One link there is longer, and breaks. */
@@ -231,7 +232,8 @@ nav.section-pages a[aria-current]{font-weight:600;color:var(--ink)}
   .file-list .files-table tbody tr td:first-child{grid-column:1;grid-row:1;font-size:16px}
   .file-list .files-table tbody tr td:last-child{grid-column:2;grid-row:1;text-align:right}
   .file-list .files-table td:empty{display:none}
-  #published td:nth-child(2)::after{content:" callsigns"}}
+  #published td:nth-child(2)::after{content:" callsigns"}
+  #tables td:nth-child(2)::after{content:" rows"}}
 /* Narrower still, the short tables of links break between words, and give the
    date a line of its own above its two links. */
 @media(max-width:280px){

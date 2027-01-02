@@ -1182,6 +1182,10 @@ jobs:
       # and why it follows the holdings manifest, is stated in that file.
       - name: Write the lists of Ofcom's open data and FOI responses
         run: node src/ci/build-v1-file-lists.ts _site archive
+      # Reference tables page: count the small tables this site uses, and write
+      # the list of them into the served reference-tables.html.
+      - name: Write the page of reference tables
+        run: node src/ci/build-v1-reference-tables.ts _site
       # Contest callsign tables page: write each held copy of the table as a CSV
       # file, and the list of them into the served contest-callsigns.html.
       - name: Write the contest callsign tables and their page

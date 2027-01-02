@@ -51,6 +51,8 @@ const PAGE_INDEXABILITY: ReadonlyMap<string, IndexabilityIntent> = new Map([
   // Placeholders as committed; each carries its list once build-v1-file-lists.ts has stamped it.
   ['files.html', 'withheld-pre-launch'],
   ['ofcom-foi-responses.html', 'withheld-pre-launch'],
+  // Likewise, stamped by build-v1-reference-tables.ts.
+  ['reference-tables.html', 'withheld-pre-launch'],
   // Likewise, stamped by build-v1-club-callsigns.ts.
   ['club-callsigns.html', 'withheld-pre-launch'],
   // Likewise, stamped by build-v1-contest-tables.ts.
