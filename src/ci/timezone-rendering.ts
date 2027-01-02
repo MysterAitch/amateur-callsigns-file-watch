@@ -690,8 +690,9 @@ interface PendingLabel { label: RenderingLabel; chain: ChainHop[]; routes: Set<s
 // Resolve per-source labels from the classified pairs by fixpoint
 // propagation, deterministically. Each round takes the pairs with the most
 // evidence first, and a source keeps the first chain to reach it, so that a
-// conclusion rests on the strongest experiment there is and not on the list
-// whose name sorts first. In each round:
+// small list whose name sorts first does not stand in for a large one. Each
+// hop is chosen on its own: a chain is not always the strongest there is from
+// end to end. In each round:
 //  1. every differs-by-local-offset pair labels BOTH ends absolutely;
 //  2. every same-convention pair copies a known label across (an equality
 //     edge), extending the chain;
@@ -948,8 +949,9 @@ export function renderTimezoneRendering(t: TimezoneRendering): string {
     'The annotation this report exists to derive. `[derived]` throughout;',
     'the chain column is the working — each hop names the exact pairwise',
     'experiment (re-runnable from the pairs table below) that carries the',
-    'conclusion to this source. Where several do, the one with the most',
-    'boundary subjects is given. "Additional corroborating routes" counts',
+    'conclusion to this source. The experiments with the most boundary',
+    'subjects are tried first, and the first chain to reach a source is',
+    'given. "Additional corroborating routes" counts',
     'further chains reaching the same label from a different anchoring',
     'experiment (routes may still share downstream equality edges, so they',
     'are additional evidence, not fully independent derivations).',
