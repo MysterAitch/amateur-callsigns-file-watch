@@ -255,7 +255,7 @@ export interface ShardBuildSummary {
 // Dataset enumeration: both lanes resolved to the same SourceRow shape, in
 // deterministic (vintage, key) order.
 
-function openDataSources(archiveDir: string): DatasetSource[] {
+export function openDataSources(archiveDir: string): DatasetSource[] {
   return listArchiveKeys().sort().map(key => {
     const metaPath = path.join(archiveDir, key, 'meta.json');
     const meta: OpenDataMeta = fs.existsSync(metaPath)

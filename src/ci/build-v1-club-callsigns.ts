@@ -30,11 +30,10 @@ import { JSDOM } from 'jsdom';
 import { renderStatic } from '../../site/v1/club-callsigns-sections.js';
 import { serialise, setBuildDocument } from '../../site/v1/el.js';
 import { filePageName } from '../../site/v1/file-page-name.js';
-import { listArchiveKeys } from '../shared/archive.ts';
-import { parseJsonObject } from '../shared/json-shape.ts';
+import { incompleteNote } from '../../site/v1/file-ref.js';
 import { codepointCompare } from '../shared/normalise.ts';
 import { cleanedCallsign } from '../sources/ofcom-amateur/components.ts';
-import { foiSources, regionalLetterTable } from './build-callsign-shards.ts';
+import { foiSources, openDataSources, regionalLetterTable } from './build-callsign-shards.ts';
 import { readOpenDataLicences, type LicenceRow } from './published-list.ts';
 import { assertBalancedRegions, assertReparsesIdentically, stampMarkedRegion } from './static-region.ts';
 
@@ -60,17 +59,22 @@ export interface RegisterList {
   lane: 'open-data' | 'foi';
   entry: string;
   date: string;
-  /** False where it is known to have missing rows. */
+  /** False where it was published or released as a part of the list. */
   whole: boolean;
+  /** How it is known to be incomplete, as the list of files says it. A whole list can have a note too. */
+  note: string | null;
   rows: LicenceRow[];
 }
 
 export function committedRegisterLists(): RegisterList[] {
-  const published = listArchiveKeys().map((key): RegisterList => {
-    const metaPath = path.join('archive', key, 'meta.json');
-    const meta = parseJsonObject(fs.readFileSync(metaPath, 'utf8'), metaPath) as { intendedCoverage?: { complete: boolean } };
-    return { lane: 'open-data', entry: key, date: key, whole: meta.intendedCoverage?.complete !== false, rows: readOpenDataLicences(key) };
-  });
+  const published = openDataSources('archive').map(({ dataset }): RegisterList => ({
+    lane: 'open-data',
+    entry: dataset.entry,
+    date: dataset.entry,
+    whole: dataset.intendedComplete !== false,
+    note: incompleteNote(dataset),
+    rows: readOpenDataLicences(dataset.entry),
+  }));
   const onRequest = foiSources(path.join('archive', 'foi'))
     .filter(({ dataset }) => dataset.entry === CLUB_ONLY_ENTRY || dataset.classes.some((c) => LISTS_CALLSIGNS.includes(c)))
     .map(({ dataset, loadRows }): RegisterList => {
@@ -80,6 +84,7 @@ export function committedRegisterLists(): RegisterList[] {
         entry: dataset.entry,
         date: dataset.vintage,
         whole: dataset.intendedComplete !== false,
+        note: incompleteNote(dataset),
         rows: loadRows().map(({ callsign, status, product }) => ({ callsign, status, licence: product })),
       };
     });
@@ -94,6 +99,7 @@ interface Release {
   entry: string;
   date: string;
   whole: boolean;
+  note: string | null;
   rows: LicenceRow[];
   /** Each club callsign, and the statuses the release gives it. */
   clubs: Map<string, Set<string>>;
@@ -114,10 +120,11 @@ function releasesOf(lists: readonly RegisterList[]): Release[] {
   const files = new Map<string, RegisterList[]>();
   for (const l of lists) files.set(`${l.lane}/${l.entry}`, [...(files.get(`${l.lane}/${l.entry}`) ?? []), l]);
   return [...files.values()].map((of) => {
-    const [{ lane, entry, date }] = of;
+    // One note for a release: the list of files refuses one whose files differ.
+    const [{ lane, entry, date, note }] = of;
     const marking = of.filter((l) => clubsIn(entry, l.rows).size > 0);
     const rows = (marking.length > 0 ? marking : of).flatMap((l) => l.rows);
-    return { lane, entry, date, whole: of.every((l) => l.whole), rows, clubs: clubsIn(entry, rows) };
+    return { lane, entry, date, whole: of.every((l) => l.whole), note, rows, clubs: clubsIn(entry, rows) };
   }).sort((a, b) => codepointCompare(b.date, a.date) || codepointCompare(a.entry, b.entry));
 }
 
@@ -171,12 +178,12 @@ export function buildV1ClubCallsigns(siteRoot: string, lists: readonly RegisterL
   const untyped = newest.rows.filter((r) => !typed(r.licence));
   const callbook = releases.find((r) => r.entry === CALLBOOK_ENTRY);
   const rendered = renderStatic({
-    newest: { date: newest.date, page: pageOf(newest), byStatus: byStatus(newest.clubs), untyped: untyped.length, untypedAllocated: untyped.filter((r) => (r.status ?? '').trim() === 'Allocated').length },
+    newest: { date: newest.date, page: pageOf(newest), note: newest.note, byStatus: byStatus(newest.clubs), untyped: untyped.length, untypedAllocated: untyped.filter((r) => (r.status ?? '').trim() === 'Allocated').length },
     clubsOnly: { date: clubsOnly.date, page: pageOf(clubsOnly) },
     callbook: callbook === undefined ? null : { date: callbook.date, page: pageOf(callbook) },
     letters: clubLetters,
     lettered,
-    marking: marking.map((r) => ({ date: r.date, page: pageOf(r), whole: r.whole, clubsOnly: r.entry === CLUB_ONLY_ENTRY, count: r.clubs.size, byStatus: byStatus(r.clubs) })),
+    marking: marking.map((r) => ({ date: r.date, page: pageOf(r), note: r.note, clubsOnly: r.entry === CLUB_ONLY_ENTRY, count: r.clubs.size, byStatus: byStatus(r.clubs) })),
     unmarked: releases.filter((r) => r.clubs.size === 0).map((r) => ({ date: r.date, page: pageOf(r), why: whyUnmarked(r) })),
     file: { href: CLUB_FILE, bytes: Buffer.byteLength(csv), count: callsigns.length },
   });

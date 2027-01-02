@@ -14,7 +14,7 @@ const PAGE = 'club-callsigns.html';
 const CLUB = 'Amateur Club Radio Licence';
 const FULL = 'Amateur Full Radio Licence';
 const row = (callsign: string, status: string | null, licence: string | null) => ({ callsign, status, licence });
-const list = (entry: string, date: string, rows: RegisterList['rows'], over: Partial<RegisterList> = {}): RegisterList => ({ lane: 'foi', entry, date, whole: true, rows, ...over });
+const list = (entry: string, date: string, rows: RegisterList['rows'], over: Partial<RegisterList> = {}): RegisterList => ({ lane: 'foi', entry, date, whole: true, note: null, rows, ...over });
 
 // Six releases, one for each thing a list can do about clubs.
 const made = (): RegisterList[] => [
@@ -69,7 +69,7 @@ describe('build-v1-club-callsigns - the page and its file', { tags: ['unit'] }, 
       ['2 November 2026', '3', '1 Allocated, 1 Reserved, 1 Available'],
       // The file beside it in the same release, which marks none, adds nothing.
       ['October 2024', '1', '1 Live'],
-      ['23 April 2020 Clubs only. A callsign can be in it more than once.', '2', '1 Live, 1 Surrendered, 1 Terminated'],
+      ['23 April 2020 Clubs only. A callsign with more than one status is counted under each.', '2', '1 Live, 1 Surrendered, 1 Terminated'],
     ]);
   });
 
@@ -91,7 +91,7 @@ describe('build-v1-club-callsigns - the page and its file', { tags: ['unit'] }, 
   });
 
   it('ClubPage_WhereAnotherKindOfStationHasOneOfThoseLetters_DoesNotCountItAsAClubs', () => {
-    const lists = [...made(), list('example-event', '2024-09', [row('GS1A', 'Available', 'Special Event Station')])];
+    const lists = [...made(), list('example-event', '2024-09', [row('GS0TQQ', 'Available', 'Special Event Station')])];
     expect(gap(built(lists).doc, 'no-letters')).toContain('The only one that has any is from 21 October 2015, with 1.');
   });
 
@@ -118,10 +118,19 @@ describe('build-v1-club-callsigns - the page and its file', { tags: ['unit'] }, 
   });
 
   it('ClubPage_ForAListKnownToHaveMissingRows_SaysSoAndDoesNotLeadWithIt', () => {
-    const lists = [...made(), list('2026-12-01', '2026-12-01', [row('M0TQQ', 'Allocated', CLUB)], { lane: 'open-data', whole: false })];
+    const lists = [...made(), list('2026-12-01', '2026-12-01', [row('M0TQQ', 'Allocated', CLUB)], { lane: 'open-data', whole: false, note: 'Incomplete: published as a partial list.' })];
     const { doc } = built(lists);
-    expect(rowsOf(doc, 'marked')[0]).toEqual(['1 December 2026 Known to have missing rows.', '1', '1 Allocated']);
+    expect(rowsOf(doc, 'marked')[0]).toEqual(['1 December 2026 Incomplete: published as a partial list.', '1', '1 Allocated']);
     expect(norm(doc.querySelector('.files-count')?.textContent)).toContain('list of 2 November 2026');
+    // The list it does lead with is not known to lack anything.
+    expect(doc.querySelector('#newest-lacks')).toBeNull();
+  });
+
+  it('ClubPage_WhenTheListItLeadsWithLeavesCallsignsOut_SaysSoBesideTheCountsAndInItsRow', () => {
+    const note = 'Incomplete: leaves out callsigns with a Z in them.';
+    const { doc } = built(made().map((l) => (l.entry === '2026-11-02' ? { ...l, note } : l)));
+    expect(norm(doc.querySelector('#newest-lacks')?.textContent)).toBe(`${note} These counts may be too low.`);
+    expect(rowsOf(doc, 'marked')[0][0]).toBe(`2 November 2026 ${note}`);
   });
 
   it('ClubPage_ForEachList_LinksToTheReleasesOwnPage', () => {
@@ -163,6 +172,16 @@ describe('build-v1-club-callsigns - the page and its file', { tags: ['unit'] }, 
 });
 
 describe('build-v1-club-callsigns - the archive', { tags: ['data-validity'] }, () => {
+  // January 2026 has no callsign with a Z, and the list before it has 119 that
+  // are clubs'. Unless its row says so, it reads as a fall in the number of clubs.
+  it('ArchivedLists_KnownToLeaveCallsignsOut_CarryTheSameNoteAsOnTheListOfFiles', () => {
+    const notes = new Map(committedRegisterLists().map((l) => [l.entry, l.note]));
+    expect(notes.get('2026-01-14')).toBe('Incomplete: leaves out every callsign with a Z in it.');
+    expect(notes.get('2026-12-24')).toBe('Incomplete: leaves out callsigns with a Z in them, except Allocated ones.');
+    expect(notes.get('2025-06-08')).toBe('Incomplete: published as a partial list.');
+    expect(notes.get('2025-11-11')).toBeNull();
+  }, 120_000);
+
   // Counts taken from Ofcom's own files, or the cells of its workbooks, apart
   // from the code under test.
   it('ArchivedLists_AsRead_MarkTheClubsThatOfcomsOwnFilesMark', () => {

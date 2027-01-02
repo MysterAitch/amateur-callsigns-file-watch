@@ -15,12 +15,12 @@ import { fill, inFigures, link, pageHead, sideSection, withLink } from './page-p
 /** @typedef {{ date: string, page: string }} Release */
 /**
  * @typedef {object} ClubModel
- * @property {Release & { byStatus: StatusCount[], untyped: number, untypedAllocated: number }} newest  the newest whole list that marks clubs
+ * @property {Release & { note: string | null, byStatus: StatusCount[], untyped: number, untypedAllocated: number }} newest  the newest whole list that marks clubs
  * @property {Release} clubsOnly
  * @property {Release | null} callbook
  * @property {{ letter: string, region: string }[]} letters  the regional letters that are for clubs
  * @property {(Release & { count: number })[]} lettered      the lists that have any, newest first
- * @property {(Release & { whole: boolean, clubsOnly: boolean, count: number, byStatus: StatusCount[] })[]} marking  newest first
+ * @property {(Release & { note: string | null, clubsOnly: boolean, count: number, byStatus: StatusCount[] })[]} marking  newest first
  * @property {(Release & { why: 'names-left-out' | 'no-type' | 'never-club' })[]} unmarked  newest first
  * @property {{ href: string, bytes: number, count: number }} file
  */
@@ -88,11 +88,12 @@ export function renderStatic(model) {
   main.appendChild(el('p', { class: 'files-count' },
     ...withLink(fill(allocated === 1 ? copy.countOne : copy.count, { count: inFigures(allocated), list: listNamed }), listNamed, newest.page),
     ` ${fill(copy.alsoMarked, { reserved: inFigures(reserved), reservedAre: reserved === 1 ? copy.is : copy.are, available: inFigures(available), availableAre: available === 1 ? copy.is : copy.are })}`));
+  if (newest.note !== null) main.appendChild(el('p', { id: 'newest-lacks' }, `${newest.note} ${copy.tooLow}`));
   main.appendChild(el('ul', { class: 'file-get' }, el('li', null, link(file.href, fill(copy.all, { count: inFigures(file.count), size: sizeInWords(file.bytes) })))));
   main.appendChild(gaps(model));
 
   main.appendChild(lists('marked', copy.markedLabel, copy.marked, [copy.dated, copy.marks, copy.statuses], marking.map((l) => {
-    const note = l.clubsOnly ? copy.clubsOnly : l.whole ? null : copy.partial;
+    const note = l.clubsOnly ? copy.clubsOnly : l.note;
     const dated = link(l.page, dayInWords(l.date));
     return [
       note === null ? dated : el('span', null, dated, ' ', el('span', { class: 'files-note' }, note)),
