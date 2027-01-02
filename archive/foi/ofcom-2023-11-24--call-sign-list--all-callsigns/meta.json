@@ -5,6 +5,8 @@
   "ofcomReference": "01713103",
   "ofcomReferenceNote": "recovered via the WhatDoTheyKnow thread (request 1045020, Andrew Robinson): the response letter served on that thread carries reference 01713103 for the same 24 November 2023 report. The disclosure-log CSV's own filename ('call-sign-list-241123.csv') carries no reference, and the disclosure-log copy differs from the WDTK-served copy by a two-byte re-encoding (see divergences), so the two are distinct byte-copies of the one 01713103 disclosure.",
   "requestUrl": "https://www.whatdotheyknow.com/request/callsign_allocation_data",
+  "letterUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2023/december/callsign-allocation-data?v=330541",
+  "listingNote": "Ofcom said in January 2024 that it took this request to be for Full, Intermediate, and Foundation callsigns only, which left these out.",
   "title": "Amateur callsign list (Ofcom disclosure log, 'Call sign list 241123')",
   "requester": "andrew_robinson_7",
   "requestedAt": "2023-11-08",
@@ -18,7 +20,7 @@
     {
       "observedAt": "2026-12-30",
       "statement": "This list leaves out every callsign with no licence type recorded: some 44,700, among them some 2,200 that the lists before and after it both show as Allocated. The covering letter calls it a list of all UK amateur radio callsigns.",
-      "evidence": "It has no row with a blank product. 44,732 callsigns have the same status in the lists of 18 August 2023 and January 2024 and are not in this one (42,304 Reserved, 2,221 Allocated, 206 Available, and 1 with a blank status); 44,729 of them have a blank product in the list of January 2024.",
+      "evidence": "It has no row with a blank product. 44,732 callsigns have the same status in the lists of 18 August 2023 and January 2024 and are not in this one (42,304 Reserved, 2,221 Allocated, 206 Available, and 1 with a blank status); 44,729 of them have a blank product in the list of January 2024. Ofcom's letter of 11 January 2024 (reference 1734722, the letterUrl of ofcom-2024-01--foi-1734722--all-callsigns) gives the reason: it took the request to be for the Full, Intermediate, and Foundation products, which would have left out any callsign whose product is blank.",
       "coverageAffecting": true,
       "leavesOut": {
         "what": "callsigns with no licence type recorded"

@@ -116,6 +116,7 @@ describe('build-v1-file-pages - what a page says of its release', { tags: ['unit
       kind: 'published', heading: '2027-03-16', date: '2027-03-16', records: 4323, latest: true, note: null, datasets: [null],
       originals: [{ name: 'raw.csv', format: 'CSV', bytes: 2_048_000, href: `${RAW}/2027-03-16/raw.csv` }],
       elsewhere: [],
+      letterNote: null,
       previous: { page: 'file-open-data-2027-01-10.html', label: '2027-01-10' },
       next: null,
     });
@@ -140,6 +141,39 @@ describe('build-v1-file-pages - what a page says of its release', { tags: ['unit
       ['The UK Government Web Archive’s copy', NATIONAL],
       ['Ofcom’s copy', OFCOM],
     ]);
+  });
+
+  // The letter has what was asked and what Ofcom said, and its list leads on to
+  // everything else it has answered.
+  const LETTER = 'https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/a-register?v=12';
+  const RESPONSES = 'https://www.ofcom.org.uk/about-ofcom/freedom-of-information/foi-responses';
+
+  it('FilePage_WhenOfcomPublishedItsLetter_LinksToTheLetterAndToOfcomsListOfResponses', () => {
+    expect(elsewhere('foi/r-two', { letterUrl: LETTER, requestUrl: REQUEST }, register(OFCOM))).toEqual([
+      ['The request, on WhatDoTheyKnow', REQUEST],
+      ['Ofcom’s letter (PDF)', LETTER],
+      ['Ofcom’s copy', OFCOM],
+      ['Ofcom’s list of its FOI responses', RESPONSES],
+    ]);
+  });
+
+  it('FilePage_WhenTheLetterIsAboutAnotherList_SaysSoBesideIt', () => {
+    const page = (record: Omit<ArchiveRecord, 'files'>) => {
+      const found = filePageModels(SIX_FILES, reader(ARCHIVE, { 'foi/r-two': record })).find(({ page: name }) => name === 'file-foi-r-two.html');
+      if (found === undefined) throw new Error('no page');
+      return norm(renderStatic(found.model).querySelector('.file-elsewhere p')?.textContent);
+    };
+    expect(page({ letterUrl: LETTER, letterNote: 'Ofcom’s letter is about an earlier list.' })).toBe('Ofcom’s letter is about an earlier list.');
+    expect(page({ letterUrl: LETTER })).toBe('');
+  });
+
+  it.each([
+    ['words', 'see the letter'],
+    ['another site', 'https://www.example.org/siteassets/letter.pdf'],
+    ['one of Ofcom’s old addresses, which no longer answer', 'https://www.ofcom.org.uk/__data/assets/pdf_file/1/letter.pdf'],
+    ['an address that is not secure', LETTER.replace('https:', 'http:')],
+  ])('FilePageModel_WhenTheLetterIsRecordedAs_%s_Refuses', (_what, letterUrl) => {
+    expect(() => elsewhere('foi/r-two', { letterUrl })).toThrow(/foi\/r-two.*not the address of a letter/);
   });
 
   it('FilePage_WhenAFileCameFromTheRequestPage_LinksToThatPageAndNotToTheAttachment', () => {

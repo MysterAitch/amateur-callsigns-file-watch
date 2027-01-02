@@ -29,7 +29,7 @@ import { fill, inAList, inFigures, link, pageHead } from './page-parts.js';
 /**
  * Another place that has the release, or the request it answered.
  * @typedef {object} Elsewhere
- * @property {'request' | 'nationalArchives' | 'nationalArchivesPage' | 'internetArchive' | 'ofcom'} place
+ * @property {'request' | 'letter' | 'responses' | 'nationalArchives' | 'nationalArchivesPage' | 'internetArchive' | 'ofcom'} place
  * @property {string} href
  * @property {string | null} file   which file, where the release has more than one
  */
@@ -44,6 +44,7 @@ import { fill, inAList, inFigures, link, pageHead } from './page-parts.js';
  * @property {(string | null)[]} datasets  the datasets this site made from the release, each with the sheet it was, where it was one
  * @property {OriginalFile[]} originals
  * @property {Elsewhere[]} elsewhere
+ * @property {string | null} letterNote  what to know before taking Ofcom's letter to be about this file
  * @property {Neighbour | null} previous   the release before this one, of the same kind
  * @property {Neighbour | null} next
  */
@@ -157,7 +158,8 @@ export function renderStatic(model) {
       const label = copy.elsewhere[place];
       places.appendChild(el('li', null, link(href, file === null ? label : fill(copy.elsewhereOf, { copy: label, name: file }))));
     }
-    page.appendChild(el('div', { class: 'file-elsewhere' }, el('h2', null, copy.elsewhereHeading), places));
+    page.appendChild(el('div', { class: 'file-elsewhere' }, el('h2', null, copy.elsewhereHeading), places,
+      model.letterNote === null ? null : el('p', { class: 'note' }, model.letterNote)));
   }
 
   if (model.previous !== null || model.next !== null) {

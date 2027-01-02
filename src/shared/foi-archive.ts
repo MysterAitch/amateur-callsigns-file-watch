@@ -121,6 +121,12 @@ export interface FoiEntryMeta {
   ofcomReferenceNote?: string;
   requestUrl: string | null;
   publicationUrl?: string;
+  // Ofcom's letter of reply, where Ofcom has published it. It says what was
+  // asked, so it is the nearest thing to a request with no page of its own.
+  letterUrl?: string;
+  // What a reader should know before taking the letter to be about this file, in
+  // a sentence or two: Ofcom has put a later file under an older letter.
+  letterNote?: string;
   title: string;
   requester: string | null;
   requestedAt: string | null;
@@ -155,6 +161,15 @@ export interface FoiEntryMeta {
   files: Record<string, FoiFileDeclaration>;
   // Released files we do not keep, by name. An extract may name one in extractOf.
   filesNotKept?: Record<string, FileNotKept>;
+}
+
+/** The address of Ofcom's letter of reply to an entry, where it is recorded. Ofcom's old addresses, under /__data/, no longer answer. */
+export function ofcomLetterOf({ letterUrl }: { letterUrl?: unknown }, where: string): string | null {
+  if (letterUrl === undefined) return null;
+  if (typeof letterUrl !== 'string' || !/^https:\/\/www\.ofcom\.org\.uk\/siteassets\/[\w./-]+(\?v=\d+)?$/.test(letterUrl)) {
+    throw new Error(`${where}: its letterUrl is not the address of a letter on Ofcom's website`);
+  }
+  return letterUrl;
 }
 
 // Every role a declared file may carry. Six are observed in the archive;

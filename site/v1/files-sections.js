@@ -8,7 +8,7 @@
 // A row leads to its release's own page (file-sections.js says where that is).
 // The dataset list's own links lead to the previous site.
 
-import { V1_COPY } from './copy.js';
+import { OFCOM_RESPONSES, V1_COPY } from './copy.js';
 import { el } from './el.js';
 import { filePageName, sizeInWords } from './file-sections.js';
 import { fill, inFigures, link, sideSection } from './page-parts.js';
@@ -38,7 +38,7 @@ import { fill, inFigures, link, sideSection } from './page-parts.js';
  * @property {string | null} date
  * @property {string} title
  * @property {string | null} note     what there is to say of it, in sentences
- * @property {(({ kind: 'file' } & OriginalFile) | { kind: 'request', href: string })[]} files
+ * @property {(({ kind: 'file' } & OriginalFile) | { kind: 'request' | 'letter', href: string })[]} files
  */
 /**
  * @typedef {object} FoiModel
@@ -48,8 +48,6 @@ import { fill, inFigures, link, sideSection } from './page-parts.js';
  * @property {number | null} lastYear
  * @property {{ id: 'with-status' | 'without-status' | 'forbidden-suffixes' | 'counts' | 'other-replies', responses: FoiResponse[] }[]} groups
  */
-
-const OFCOM_RESPONSES = 'https://www.ofcom.org.uk/about-ofcom/freedom-of-information/foi-responses';
 
 /** @param {string[]} labels @param {(string | HTMLElement)[][]} rows */
 export function table(labels, rows) {
@@ -142,7 +140,7 @@ export function renderFoiResponses(model) {
         page === null ? shown : link(page, shown),
         // Few have a note, so it goes under the title and not in a column.
         note === null ? title : el('span', null, title, ' ', el('span', { class: 'files-note' }, note)),
-        inLines(offered.map((file) => (file.kind === 'request' ? fileLink(file.href, copy.request, of) : originalLink(file, of)))),
+        inLines(offered.map((file) => (file.kind === 'file' ? originalLink(file, of) : fileLink(file.href, copy[file.kind], of)))),
       ];
     });
     const section = listSection(id, copy.groups[id], table([copy.date, copy.released, copy.links], rows));
