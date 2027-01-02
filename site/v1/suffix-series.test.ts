@@ -42,13 +42,13 @@ const rows = (host: HTMLElement) => [...host.querySelectorAll('tbody tr')].filte
 const rowOf = (host: HTMLElement, callsign: string) => rows(host).find(([first]) => first === callsign);
 
 describe('a suffix in every series: how long each status has been given', { tags: ['ui'] }, () => {
-  // In order: a list of available callsigns, two whole lists, a part of one,
-  // and the newest.
+  // In order: a list of available callsigns, two whole lists, one published cut
+  // short, and the newest.
   const DATASETS = [
     { lane: 'foi', entry: 'pool', vintage: '2015-02-25', classes: ['available-pool'] },
     { lane: 'foi', entry: 'a', vintage: '2016-09', classes: ['register-snapshot'] },
     { lane: 'foi', entry: 'b', vintage: '2019-08-12', classes: ['register-snapshot'] },
-    { lane: 'foi', entry: 'part', vintage: '2020-10-23', classes: ['register-snapshot'], intendedComplete: false },
+    { lane: 'open-data', entry: '2025-05-27', vintage: '2025-05-27', classes: ['register-snapshot'], intendedComplete: false },
     { lane: 'open-data', entry: '2026-12-24', vintage: '2026-12-24', classes: ['register-snapshot'] },
   ];
   /** The notes of M0TQQ, given its history. */
