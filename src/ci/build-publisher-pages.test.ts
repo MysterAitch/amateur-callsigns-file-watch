@@ -587,6 +587,7 @@ describe('the committed publisher pages built from the real archive', { tags: ['
     expect(flagged.map(h => [h.key, h.qualityCount])).toEqual([
       ['ofcom-2023-11-24--call-sign-list--all-callsigns', 1],
       ['ofcom-2023-12-07--open-data-call-sign-list--all-callsigns', 1],
+      ['ofcom-2024-04-30--copy-all-callsigns--all-callsigns', 1],
       ['wdtk-1141667--issued-callsigns', 1],
       ['wdtk-718728--issued-callsigns', 1],
     ]);
