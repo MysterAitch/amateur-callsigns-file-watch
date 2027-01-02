@@ -22,7 +22,7 @@
       "sha256": "b04c1b2881769c8a5eee30889629e967d6d27f0c1c7cfdcae953fe57d1be5e02",
       "role": "data",
       "datasetClasses": ["register-snapshot"],
-      "contentsIndicative": "header Value,Status,Type,Reserved to Date; 156,256 data rows (verified by line count); full register snapshot carrying the reservation-expiry column seen in no other publication; Salesforce-era column names",
+      "contentsIndicative": "header Value,Status,Type,Reserved to Date; 156,256 data rows (verified by line count); full register snapshot with a column for the date a reservation ends, filled in on 610 rows, 239 of them among the 52,171 Reserved; Salesforce-era column names",
       "witnesses": [
         {
           "channel": "wdtk",
@@ -84,8 +84,8 @@
       "extractOf": "FOI 1900117 Radio amateur licence breakdown by duration held and age.pdf"
     },
     "correspondence.md": {
-      "bytes": 5004,
-      "sha256": "d88e89acf56a4835d08fba9a21e0eb18f9e12e5d129fdd9b8b90bed6dc3219eb",
+      "bytes": 5275,
+      "sha256": "58f889521f02eadc8c2f597f2f03ab34b3cae47e08379bf51da65ea82f0c7955",
       "role": "transcript"
     }
   }
