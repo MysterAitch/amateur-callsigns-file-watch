@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "sourceKey": "ofcom-foi",
+  "requestId": null,
+  "ofcomReference": "01498528",
+  "requestUrl": null,
+  "letterUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2022/september/gender-split-of-amateur-radio-licensees.pdf?v=328465",
+  "publicationUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2022/september/gender-split-of-amateur-radio-licensees-case-01498528.xlsx?v=214662",
+  "title": "Number of licensees by title (Mr, Mrs, Dr, and others), September 2022",
+  "requester": null,
+  "requestedAt": "2022-08-24",
+  "requestedAtNote": "the day Ofcom's letter (letterUrl) says it received the request.",
+  "respondedAt": "2022-09-22",
+  "respondedAtNote": "the date of Ofcom's letter (letterUrl).",
+  "outcome": "successful",
+  "dataVintage": "2022-09-09",
+  "dataVintageNote": "the day the workbook was made, by its own properties; Ofcom's letter (letterUrl) gives no date for the counts.",
+  "datasetClasses": ["statistics-aggregate"],
+  "converter": null,
+  "relatedEntries": [
+    { "entry": "wdtk-1180568--licence-breakdown-duration-age", "relation": "lists 103,720 live licences two years later; this counts 67,992 licensees, and one person can hold several licences" }
+  ],
+  "files": {
+    "gender-split-of-amateur-radio-licensees-case-01498528.xlsx": {
+      "bytes": 15271,
+      "sha256": "c94a0f07bf15b97935ce4dcf60ef709428039834bf167091bb41642e8b7a14d8",
+      "role": "data",
+      "datasetClasses": ["statistics-aggregate"],
+      "contentsIndicative": "one sheet headed TITLE, NUMBER OF LICENSEES: 14 titles, 45 as Other (titles of fewer than ten licensees, combined by Ofcom), and 520 blank; 67,992 in all. Titles, not a count of men and women. Nothing uses it yet",
+      "witnesses": [
+        {
+          "channel": "ofcom-disclosure-log",
+          "url": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2022/september/gender-split-of-amateur-radio-licensees-case-01498528.xlsx?v=214662",
+          "sha256": "c94a0f07bf15b97935ce4dcf60ef709428039834bf167091bb41642e8b7a14d8",
+          "fetchedAt": "2026-07-07"
+        }
+      ]
+    },
+    "raw-extract-sheet-1-sheet1.csv": {
+      "bytes": 192,
+      "sha256": "3ec2b874d38902f463afce37e6ee575190818da546e49fd2024b75a8208bbdd8",
+      "role": "extract",
+      "extractOf": "gender-split-of-amateur-radio-licensees-case-01498528.xlsx",
+      "extractedBy": "src/shared/xlsx-extract.ts"
+    },
+    "correspondence.md": {
+      "bytes": 1315,
+      "sha256": "a0689c215b74608aaa96a8821469f378f8d3d5416c4ea7a5937fb1dfb8ee6219",
+      "role": "transcript"
+    }
+  }
+}

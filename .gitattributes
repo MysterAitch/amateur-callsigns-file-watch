@@ -39,6 +39,9 @@ archive/**/normalised.csv text eol=lf
 # (The FOI lane pins its raw-extract-*.csv the same way above; meta.json is
 # pinned repo-wide as JSON text.)
 archive/**/raw-extract*.csv text eol=lf
+# The exception: a heading in this sheet has a CRLF inside its cell, which the
+# extract keeps and its declared sha256 covers.
+archive/foi/ofcom-01498528--licensees-by-title/raw-extract-sheet-1-sheet1.csv -text
 archive/**/meta.json text eol=lf
 # stats.json and quality reports: byte-compared derivatives like normalised.csv
 # - pin LF so Windows checkouts cannot break no-op detection or meta hashes.

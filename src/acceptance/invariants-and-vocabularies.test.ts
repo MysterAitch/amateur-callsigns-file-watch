@@ -121,8 +121,8 @@ describe('FOI controlled vocabularies (acceptance criteria C1 / C2 / C3 / C4)', 
       'amateur_radio_licences_issued', 'business_radio_licences_issued',
       'call_sign_type', 'con_id', 'created_date', 'last_modified_date',
       'licence_cancel_date', 'licence_class', 'licence_issued_date',
-      'licence_number', 'original_start_date', 'reason', 'reserved_to_date',
-      'status', 'suffix',
+      'licence_number', 'original_start_date', 'previously_held', 'reason',
+      'reserved_to_date', 'status', 'suffix',
     ]);
   });
 });

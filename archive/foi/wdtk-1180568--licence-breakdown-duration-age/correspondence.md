@@ -19,21 +19,25 @@
 - **Provided**: two Ofcom-produced CSVs (raw, ungrouped — no bucketing was
   needed):
   - **Sheet 1** — `Value,Status,Type,Reserved to Date`, 156,256 records: a
-    full register snapshot carrying a **reservation-expiry column seen in
-    no other publication**.
+    full register snapshot with a **column for the date a reservation
+    ends**, filled in on 610 of them.
   - **Sheet 2** — `Created Date,Status,Call Sign,Original start date,
     Licence Type`, 103,720 records: per-licence rows with issue dates —
     the duration-held source.
 - **Withheld**: age / year of birth, under **s.40(2)** (personal data;
   absolute exemption, no public-interest test).
 - **Significance**:
-  - The only known disclosure of **Reserved to Date** (when each reserved
-    callsign's cooling-off expires) — pairs with the two-year 'Reserved'
-    definition on the record in wdtk-596532.
-  - Sheet 2's per-licence issue dates enable duration-held analysis that
-    no register snapshot supports, and its 103,720 licence rows against
-    sheet 1's 156,256 callsign rows quantifies the callsign-vs-licence
-    gap.
+  - **Reserved to Date** is given for 239 of the 52,171 Reserved callsigns,
+    so it does not say when most of them come free. Another 368 dates are
+    on Available callsigns. Four other lists have the column: those of
+    October 2020, January 2021, April 2021, and September 2024.
+  - Sheet 2 gives the original start date of every licence, 103,720 in all,
+    which allows an analysis of how long licences have been held. Ofcom's
+    FOI responses of January 2021, April 2021, and September 2025 give that
+    date for Allocated callsigns too, and so does its open data since
+    November 2025.
+  - Sheet 1 has 103,597 Allocated callsigns against sheet 2's 103,720
+    licences.
   - Salesforce-era export shape (`Value`/`Created Date` column names);
     responses now arrive as CSV rather than xlsx.
 

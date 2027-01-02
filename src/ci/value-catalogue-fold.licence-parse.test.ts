@@ -140,8 +140,10 @@ describe.skipIf(!duckDbAvailable())('licence-category fold — fixture ledger', 
 // sheets' sheet-level licence_class (a class Ofcom attached to an availability
 // list, not a licensed product). So the ledger reports fewer records/callsigns
 // for the three classes the availability lists carry (Full / Foundation /
-// Intermediate) — the ledger being MORE faithful — while the small categories
-// match to within cleaned-key keying (the fold counts distinct cleaned keys; the
+// Intermediate) — the ledger being MORE faithful. The legacy report also counts
+// the licence class of each row in the lists of issuance events, which the ledger
+// leaves out because an event is not a register state: all of the difference in
+// Club's records, and a few of Full's. The other small categories match to within cleaned-key keying (the fold counts distinct cleaned keys; the
 // legacy unions raw-trimmed spellings, so a handful of format variants collapse).
 interface CategoryExpectation {
   legacy: { records: number; callsigns: number; allocated: number };
@@ -151,12 +153,13 @@ interface CategoryExpectation {
 }
 
 const AVAILABLE_POOL_CLASS = 'available-pool sheet-level licence_class folded by the legacy path but carrying no per-row product, so no ledger licence_category claim';
+const EVENT_LIST_CLASS = 'licence class of the rows in the lists of issuance events, counted by the legacy path and given no ledger licence_category claim; the callsigns differ by cleaned-key keying';
 const CLEANED_KEY = 'small delta from counting distinct cleaned keys (fold) vs unioned raw-trimmed spellings (legacy)';
 const EXACT_MATCH = 'no availability-list class for this category; equal but for cleaned-key keying';
 
 const EXPECTED_CATEGORIES: Record<string, CategoryExpectation> = {
   Full: {
-    legacy: { records: 1_553_146, callsigns: 98_747, allocated: 59_512 },
+    legacy: { records: 1_553_179, callsigns: 98_747, allocated: 59_512 },
     folded: { records: 1_472_553, callsigns: 94_766, allocated: 59_511 },
     variants: ['Amateur Full Radio Licence', 'Full'],
     reason: AVAILABLE_POOL_CLASS,
@@ -174,10 +177,10 @@ const EXPECTED_CATEGORIES: Record<string, CategoryExpectation> = {
     reason: AVAILABLE_POOL_CLASS,
   },
   Club: {
-    legacy: { records: 41_982, callsigns: 2_459, allocated: 2_146 },
+    legacy: { records: 41_995, callsigns: 2_459, allocated: 2_146 },
     folded: { records: 41_965, callsigns: 2_460, allocated: 2_146 },
     variants: ['Amateur Club Radio Licence'],
-    reason: CLEANED_KEY,
+    reason: EVENT_LIST_CLASS,
   },
   'Temporary Reciprocal': {
     legacy: { records: 1_620, callsigns: 127, allocated: 84 },

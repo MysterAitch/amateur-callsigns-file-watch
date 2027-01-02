@@ -572,6 +572,27 @@ export const FOI_ENTRY_CONVERSIONS: Record<string, readonly FoiSourceConversion[
     },
   ],
 
+  // ofcom-01404249 (letter dated 2022-01-27): callsigns starting G5 that
+  // were issued in 2021. 'issued' is the letter's own word. It covers both
+  // new callsigns and ones held before, which Previously Held tells apart.
+  'ofcom-01404249-g5-issued': [
+    {
+      sourceFile: 'raw-extract-sheet-1-report1642431684548.csv',
+      encoding: 'utf8',
+      columns: [
+        { source: 'Call sign / T-number', output: 'callsign', kind: 'verbatim' },
+        { source: null, output: 'event', kind: 'verbatim', constant: 'issued' },
+        { source: 'Licence Issued Date', output: 'event_date', kind: 'iso-date' },
+        { source: 'Licence Type', output: 'licence_class', kind: 'verbatim' },
+        { source: 'Previously Held', output: 'previously_held', kind: 'verbatim' },
+      ],
+      ignoredColumns: [],
+      rowOrder: 'sorted-by-first-column',
+      orderRationale: 'the source is already in callsign order, which says nothing of when each was issued',
+      referenceDateIso: '2022-01-27',
+    },
+  ],
+
   // ofcom-498903 (vintage 2017-11, response 2017-12-22): call signs
   // re-issued since 2010, one row per issuance event. Semantics caveat on
   // the record: the source's Original Start Date is the START DATE OF THE
@@ -1448,7 +1469,7 @@ export const FOI_ROW_SCHEMA_FAMILIES: readonly FoiRowSchemaFamily[] = [
   {
     name: 'issuance-events',
     coreColumns: ['callsign', 'event', 'event_date'],
-    description: 'one row per dated per-callsign event; the event vocabulary is authored per converter from the source document\'s own wording (reissued, reallocated, reciprocal-licence-issued)',
+    description: 'one row per dated per-callsign event; the event vocabulary is authored per converter from the source document\'s own wording (issued, reissued, reallocated, reciprocal-licence-issued)',
   },
   {
     name: 'suffix-list',
@@ -1523,6 +1544,10 @@ export const FOI_EXTENSION_COLUMNS: Readonly<Record<string, FoiExtensionColumn>>
   },
   reason: {
     definition: 'the source\'s stated reason for the event, verbatim',
+    families: ['issuance-events'],
+  },
+  previously_held: {
+    definition: 'whether the source says the callsign had been issued before this event ("Yes" / "No"), verbatim',
     families: ['issuance-events'],
   },
   licence_number: {

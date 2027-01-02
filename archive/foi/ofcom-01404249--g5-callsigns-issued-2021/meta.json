@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "sourceKey": "ofcom-foi",
+  "requestId": null,
+  "ofcomReference": "01404249",
+  "requestUrl": null,
+  "letterUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2022/january/amateur-radio-call-signs-issued-last-12-months-g5-prefix-.pdf?v=327502",
+  "publicationUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2022/january/annex-1-amateur-radio-call-signs-issued-last-12-months-g5-prefix.xlsx?v=72333",
+  "title": "G5 callsigns issued in 2021 (Ofcom FOI 01404249)",
+  "requester": null,
+  "requestedAt": "2022-01-06",
+  "requestedAtNote": "the day Ofcom's letter (letterUrl) says it received the request.",
+  "respondedAt": "2022-01-27",
+  "respondedAtNote": "the date of Ofcom's letter (letterUrl).",
+  "outcome": "successful",
+  "dataVintage": "2021-12-31",
+  "dataVintageNote": "the last day of the twelve months Ofcom's letter (letterUrl) says the list covers. The sheet is named for a report run on 17 January 2022, and the workbook was saved on 15 February 2022.",
+  "datasetClasses": ["issuance-events"],
+  "converter": { "script": "src/shared/foi-normalise.ts", "variant": "ofcom-01404249-g5-issued" },
+  "relatedEntries": [
+    { "entry": "ofcom-2021-04--all-callsigns", "relation": "the whole register part of the way through the year; 2 of these 46 are Allocated there before the date given here, and this list marks both as previously held" },
+    { "entry": "ofcom-01420046--allocated-reserved-callsigns", "relation": "the register of 7 March 2022, in which all 46 are Allocated" },
+    { "entry": "ofcom-498903--reissued-callsigns-since-2010", "relation": "callsigns issued again from 2010 to 2016; this list has new callsigns as well as ones issued again" }
+  ],
+  "files": {
+    "annex-1-amateur-radio-call-signs-issued-last-12-months-g5-prefix.xlsx": {
+      "bytes": 13036,
+      "sha256": "90bf48ca73ca190d0dcaee4853187c4e8a1813b60725ed314262066a0ec8a40f",
+      "role": "data",
+      "datasetClasses": ["issuance-events"],
+      "contentsIndicative": "one sheet headed Call sign / T-number, Licence Type, Licence Issued Date, Previously Held, then 46 rows: 33 Full and 13 Club, issued 13 January to 23 December 2021; 4 previously held",
+      "witnesses": [
+        {
+          "channel": "ofcom-disclosure-log",
+          "url": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2022/january/annex-1-amateur-radio-call-signs-issued-last-12-months-g5-prefix.xlsx?v=72333",
+          "sha256": "90bf48ca73ca190d0dcaee4853187c4e8a1813b60725ed314262066a0ec8a40f",
+          "fetchedAt": "2026-07-07"
+        }
+      ]
+    },
+    "raw-extract-sheet-1-report1642431684548.csv": {
+      "bytes": 2232,
+      "sha256": "b0b842e4b8d343b92b482aea3039b628ece9d2a9c15488f4b6ad8d2829b41433",
+      "role": "extract",
+      "extractOf": "annex-1-amateur-radio-call-signs-issued-last-12-months-g5-prefix.xlsx",
+      "extractedBy": "src/shared/xlsx-extract.ts"
+    },
+    "normalised--sheet-1-report1642431684548.csv": {
+      "bytes": 2540,
+      "sha256": "59e5a2ac41d29602da74a4f9860ee49aeeee209f88368706d391d59f1e1e2e2a",
+      "role": "normalised",
+      "normalisedFrom": "raw-extract-sheet-1-report1642431684548.csv",
+      "contentsIndicative": "header callsign,event,event_date,licence_class,previously_held; 46 rows sorted by callsign; event 'issued' is the word of Ofcom's letter",
+      "recordCount": 46
+    },
+    "correspondence.md": {
+      "bytes": 1706,
+      "sha256": "11cc29603daaf8ae51c113980e97b3f9ec56e12cd3d8c27b44306906deb0f00e",
+      "role": "transcript"
+    }
+  }
+}

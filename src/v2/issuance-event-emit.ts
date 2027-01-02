@@ -2,7 +2,7 @@
  * The DERIVED authored-event tier for the v2 claim ledger (issue #813 Stage C2).
  *
  * An issuance-events disclosure lists dated licensing events, but the event
- * WORD itself ('reissued' / 'reciprocal-licence-issued' / 'reallocated') is not
+ * WORD itself ('reissued', for instance) is not
  * a published table cell: it is the AUTHORED constant the converter binding
  * (FOI_ENTRY_CONVERSIONS, foi-normalise.ts) pins from the disclosure's own
  * covering-letter wording - e.g. ofcom-498906's letter frames its rows as 'call
