@@ -83,6 +83,7 @@ function scaffold(datasets: FilesDataset[], archive: Record<string, ArchiveFiles
 
 const norm = (s: string | null | undefined): string => (s ?? '').replace(/\s+/g, ' ').trim();
 const page = (site: string, name: string): Document => new JSDOM(fs.readFileSync(path.join(site, name), 'utf8')).window.document;
+const described = (doc: Document): string[] => [...doc.querySelectorAll('meta[name="description"]')].map(m => m.getAttribute('content') ?? '');
 const links = (doc: Document, selector: string): [string, string | null][] =>
   [...doc.querySelectorAll(selector)].map(a => [norm(a.textContent), a.getAttribute('href')]);
 
@@ -330,12 +331,30 @@ describe('build-v1-file-pages - the pages as served', { tags: ['unit'] }, () => 
     const { site, archiveDir } = scaffold(SIX_FILES, ARCHIVE);
     buildV1FilePages(site, archiveDir);
     const doc = page(site, 'file-open-data-2027-03-16.html');
-    expect(norm(doc.querySelector('title')?.textContent)).toBe('2027-03-16 · Files · UK amateur radio callsigns');
+    expect(norm(doc.querySelector('title')?.textContent)).toBe('Ofcom’s published list, 16 March 2027 · Files · UK amateur radio callsigns');
+    expect(described(doc)).toEqual(['Ofcom’s published list of UK amateur radio callsigns, dated 16 March 2027: 4,323 callsigns, and where to get the file.']);
     expect([...doc.querySelectorAll('h1')].map(h => norm(h.textContent))).toEqual(['2027-03-16']);
     expect(links(doc, 'main nav.crumbs a')).toEqual([['Home', 'index.html'], ['Files', 'files.html'], ['Ofcom’s published lists', 'files.html#published']]);
     expect(norm(doc.querySelector('.file-summary')?.textContent)).toBe('4,323 callsigns. The latest.');
     expect(links(doc, '.file-get a')).toEqual([['Get the file (CSV, 2.0 MB)', `${RAW}/2027-03-16/raw.csv`]]);
     expect(links(doc, '.file-step a')).toEqual([['Previous: 2027-01-10', 'file-open-data-2027-01-10.html']]);
+  });
+
+  it('FilePages_WhereTwoReleasesShareATitle_AreToldApartByTheirDatesInASearchResult', () => {
+    // A capital letter is no help to someone choosing between two results.
+    const shared = SIX_FILES.map(d => (d.lane === 'foi' ? { ...d, title: d.entry === 'r-two' ? 'List of Callsigns' : 'List of callsigns' } : d));
+    const { site, archiveDir } = scaffold(shared, ARCHIVE);
+    buildV1FilePages(site, archiveDir);
+    const docs = expectedFilePages(shared).map(name => page(site, name));
+    const titles = docs.map(doc => norm(doc.querySelector('title')?.textContent));
+    expect(titles.filter(title => title.startsWith('List of '))).toEqual([
+      'List of callsigns, 6 September 2011 · Files · UK amateur radio callsigns',
+      'List of Callsigns, May 2019 · Files · UK amateur radio callsigns',
+    ]);
+    expect(new Set(titles).size).toBe(5);
+    expect(new Set(docs.flatMap(described)).size).toBe(5);
+    // What tells two apart in a list of results is not needed on the page itself.
+    expect(norm(page(site, 'file-foi-r-two.html').querySelector('h1')?.textContent)).toBe('List of Callsigns');
   });
 
   it('FilePage_ForAPartialList_SaysSoAndGivesASmallFileItsSizeInBytes', () => {
@@ -414,6 +433,8 @@ describe('build-v1-file-pages - the pages as served', { tags: ['unit'] }, () => 
     expect(doc.querySelector('main img')).toBeNull();
     expect(norm(doc.querySelector('h1')?.textContent)).toBe('Register <img src=x onerror=1> & more');
     expect(norm(doc.querySelector('title')?.textContent)).toBe('Register <img src=x onerror=1> & more · Files · UK amateur radio callsigns');
+    expect(doc.querySelector('head img')).toBeNull();
+    expect(described(doc)[0]).toMatch(/^Register <img src=x onerror=1> & more\. /);
   });
 
   it('FilePage_WhenATitleCarriesADollarPattern_StatesItAsWrittenAndKeepsTheRestOfThePageWhereItWas', () => {
@@ -426,6 +447,8 @@ describe('build-v1-file-pages - the pages as served', { tags: ['unit'] }, () => 
     const doc = page(site, 'file-foi-r-two.html');
     expect(norm(doc.querySelector('title')?.textContent)).toBe("Fees $& $' $` $$ list · Files · UK amateur radio callsigns");
     expect(doc.querySelectorAll('title').length).toBe(1);
+    expect(described(doc)).toHaveLength(1);
+    expect(described(doc)[0]).toMatch(/^Fees \$& \$' \$` \$\$ list\. Released by Ofcom on request, /);
     expect(norm(doc.querySelector('h1')?.textContent)).toBe("Fees $& $' $` $$ list");
   });
 });
@@ -482,6 +505,11 @@ describe('build-v1-file-pages - refusing to build from a broken site root', { ta
   it('BuildV1FilePages_WhenTheTemplateHasLostItsTitle_FailsRatherThanShipFiftyPagesNamedAlike', () => {
     const { site, archiveDir } = scaffold(SIX_FILES, ARCHIVE, { template: committedTemplate().replace(/<title>[^<]*<\/title>/, '<title>Something else</title>') });
     expect(() => buildV1FilePages(site, archiveDir)).toThrow(/title/);
+  });
+
+  it('BuildV1FilePages_WhenTheTemplateHasLostItsDescription_FailsRatherThanShipFiftyPagesDescribedAlike', () => {
+    const { site, archiveDir } = scaffold(SIX_FILES, ARCHIVE, { template: committedTemplate().replace(/<meta name="description"[^>]*>/, '') });
+    expect(() => buildV1FilePages(site, archiveDir)).toThrow(/description/);
   });
 
   it('BuildV1FilePages_WhenAReleasesArchiveRecordIsMissing_FailsAndWritesNoPage', () => {
