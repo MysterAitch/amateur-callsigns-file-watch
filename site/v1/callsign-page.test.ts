@@ -207,8 +207,8 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
   const partNotes = () => [...(anatomy()?.querySelectorAll('.anat-notes li') ?? [])].map((li) => `${li.querySelector('.anat-note-chars')?.textContent ?? ''}: ${li.querySelector('.anat-note-text')?.textContent ?? ''}`);
   const seriesNote = () => anatomy()?.querySelector('.anat-series')?.textContent ?? null;
   const LETTER_SHOWN = 'The Ofcom files usually give a callsign without the letter in this place. This callsign is listed with it.';
-  const WITHHELD_START_LATER = (suffix: string) => `${suffix} is on our list of suffixes Ofcom has withheld from new licences. The start date recorded for this licence is later than the earliest date we have for ${suffix} as a withheld suffix. We draw no conclusion from that: the date is the start of a licence, which need not be when this callsign was issued. We have found no reason from Ofcom for this one. See the withheld suffixes`;
-  const WITHHELD = (suffix: string) => `${suffix} is on our list of suffixes Ofcom has withheld from new licences. That is about new issues, not about a callsign already held. ${suffix === 'CFM' ? 'It is also an ITU operating abbreviation (“Confirm”), which may be why.' : 'We have found no reason from Ofcom for this one.'} See the withheld suffixes`;
+  const WITHHELD_START_LATER = (suffix: string) => `${suffix} is on our list of suffixes Ofcom has withheld from new licences. The start date recorded for this licence is later than the earliest date we have for ${suffix} as a withheld suffix. We draw no conclusion from that: the date is the start of a licence, which need not be when this callsign was issued. We have found no reason from Ofcom for withholding ${suffix}. See the withheld suffixes`;
+  const WITHHELD = (suffix: string) => `${suffix} is on our list of suffixes Ofcom has withheld from new licences. That is about new issues, not about a callsign already held. ${suffix === 'CFM' ? 'CFM is also an ITU operating abbreviation (“Confirm”), which may be why.' : `We have found no reason from Ofcom for withholding ${suffix}.`} See the withheld suffixes`;
   const LENGTH = (suffix: string, count: number) => `${suffix} has ${count} ${count === 1 ? 'character' : 'characters'}, outside the usual two or three.`;
   // What is said beside the answer about how to read it.
   const answerCaveats = () => [...document.querySelectorAll('[data-section="fast-answer"] p.cs-answer-caveat')].map((p) => p.textContent ?? '');
@@ -1224,8 +1224,38 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     await openPage('?c=CFM');
     expect(answerText()).toContain(WITHHELD('CFM'));
     expect(document.querySelector('.good-to-know a')?.getAttribute('href')).toBe('withheld-suffixes.html');
+    expect(answerText()).not.toContain('beginning GB');
     await openPage('?c=TEE');
     expect(answerText()).not.toContain('withheld');
+  });
+
+  it('CallsignPage_ForAWithheldSuffixThatAGbCallsignHas_SaysThatOfcomListsSuchCallsignsAllTheSame', async () => {
+    const FILE = 'callsign/data/suffixes/C.json';
+    const before = DATA[FILE];
+    DATA[FILE] = { suffixes: { CFM: ['GB3CFM'] } };
+    try {
+      await openPage('?c=CFM');
+      expect(document.querySelector('.good-to-know')?.textContent).toContain('which may be why. Ofcom’s files do list callsigns beginning GB that end in CFM. See the withheld suffixes');
+    } finally {
+      if (before === undefined) delete DATA[FILE]; else DATA[FILE] = before;
+    }
+  });
+
+  it('CallsignPage_ForAHeldGbCallsign_SaysOfAWithheldSuffixThatSuchCallsignsAreListedAllTheSame', async () => {
+    const irregular = (DATA as Record<string, { callsigns: Record<string, unknown> }>)['callsign/data/irregular.json'].callsigns;
+    const said = 'CFM is on our list of suffixes Ofcom has withheld from new licences, but its files do list callsigns beginning GB that end in it.';
+    irregular.GB3CFM = { h: '.O', l: { d: 1, s: ['O'] } };
+    irregular.GB90ZZ = { h: '.O', l: { d: 1, s: ['O'] } };
+    try {
+      await openPage('?c=GB3CFM');
+      expect(document.querySelector('.form-item')?.textContent).toContain(said);
+      expect([...document.querySelectorAll('.form-item a')].map((a) => a.getAttribute('href'))).toContain('withheld-suffixes.html');
+      await openPage('?c=GB90ZZ');
+      expect(document.querySelector('.form-item')?.textContent).not.toContain('withheld');
+    } finally {
+      delete irregular.GB3CFM;
+      delete irregular.GB90ZZ;
+    }
   });
 
   it('CallsignPage_ForWhatIsNotASuffixAlone_AsksForNoListOfSuffixes', async () => {

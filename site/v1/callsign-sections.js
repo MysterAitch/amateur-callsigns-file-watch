@@ -267,9 +267,9 @@ export function whyWithheld(suffix) {
   const c = V1_COPY.callsign.partNotes.suffixWhy;
   const meaning = ABBREVIATIONS.get(suffix);
   if (/^Q[A-Z]{2}$/.test(suffix)) return c.qCode;
-  if (suffix === 'SOS') return c.signal;
-  if (meaning !== undefined) return fillTemplate(c.abbreviation, { meaning });
-  return /^Z[A-Z]{2}$/.test(suffix) ? c.z : c.unknown;
+  if (suffix === 'SOS') return fillTemplate(c.signal, { suffix });
+  if (meaning !== undefined) return fillTemplate(c.abbreviation, { suffix, meaning });
+  return /^Z[A-Z]{2}$/.test(suffix) ? c.z : fillTemplate(c.unknown, { suffix });
 }
 
 /** @param {string} suffix @param {boolean} [startsLater]  the licence starts later than the suffix was first known to be withheld */
@@ -732,6 +732,14 @@ function heldKindNotesFor(key, manifest, callsignParts) {
   const parts = callsignParts === undefined ? null : callsignParts(key);
   if (!/^GB\d/.test(key) && !isContestShape(parts)) return [];
   const [note] = kindNotesFor(key, false, manifest, callsignParts);
+  // The parts of a GB callsign are not shown, so a note on its suffix has no
+  // other place. It is said of a held one only: that files list such a
+  // callsign is then known.
+  const gbSuffix = /^GB\d+([A-Z]+)$/.exec(key)?.[1];
+  if (gbSuffix !== undefined && (manifest.withheldSuffixes ?? []).includes(gbSuffix)) {
+    const c = V1_COPY.callsign.partNotes;
+    return [{ ...note, text: `${note.text} ${fillTemplate(c.suffixOfGb, { suffix: gbSuffix })}`, links: [...note.links, { label: c.suffixWithheldMore, href: 'withheld-suffixes.html' }] }];
+  }
   const code = isContestShape(parts) && contestListingFor(parts, manifest) !== null ? `${parts.pre}${parts.sfx}` : key;
   return [code === key ? note : { ...note, links: [{ label: fillTemplate(V1_COPY.callsign.thisForm.lookUp, { base: code }), href: callsignHref(code) }, ...note.links] }];
 }
@@ -1999,7 +2007,8 @@ function appendMiss(head, model) {
   }
   if (model.suffixWithheld === true) {
     const notes = V1_COPY.callsign.partNotes;
-    const body = el('p', null, `${withheldNote(lookedUp)} `);
+    const gb = (model.withSuffix ?? []).some((callsign) => /^GB\d/.test(callsign)) ? `${fillTemplate(notes.suffixGb, { suffix: lookedUp })} ` : '';
+    const body = el('p', null, `${withheldNote(lookedUp)} ${gb}`);
     body.appendChild(link('withheld-suffixes.html', notes.suffixWithheldMore));
     head.appendChild(goodToKnow(body));
   }

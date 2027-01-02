@@ -921,12 +921,16 @@ export const V1_COPY = {
       // ITU document that has the abbreviations and does not name them, so that
       // one is put as a guess.
       suffixWhy: {
-        qCode: 'Ofcom says its licensing system does not allow Q codes, such as QSL, as suffixes.',
-        signal: 'Ofcom gives it as an example of a signal that callsigns must not be confused with.',
-        abbreviation: 'It is also an ITU operating abbreviation (“{meaning}”), which may be why.',
+        qCode: 'Q codes are three-letter codes with a set meaning, such as QSL. Ofcom says its licensing system does not allow them as suffixes.',
+        signal: 'Ofcom gives {suffix} as an example of a signal that callsigns must not be confused with.',
+        abbreviation: '{suffix} is also an ITU operating abbreviation (“{meaning}”), which may be why.',
         z: 'Every suffix from ZAA to ZZZ is on the list. We have found no reason from Ofcom.',
-        unknown: 'We have found no reason from Ofcom for this one.',
+        unknown: 'We have found no reason from Ofcom for withholding {suffix}.',
       },
+      // After those, where a callsign beginning GB has the suffix looked up.
+      suffixGb: 'Ofcom’s files do list callsigns beginning GB that end in {suffix}.',
+      // On the page of such a callsign, whose parts are not shown.
+      suffixOfGb: '{suffix} is on our list of suffixes Ofcom has withheld from new licences, but its files do list callsigns beginning GB that end in it.',
       // What each means in ITU-R Recommendation M.1172, section II, shortened.
       abbreviationMeanings: {
         ADS: 'Address',

@@ -12,11 +12,11 @@ import { whyWithheld } from './callsign-sections.js';
 
 describe('why a suffix is withheld', { tags: ['unit'] }, () => {
   it.each([
-    ['QQQ', 'Ofcom says its licensing system does not allow Q codes, such as QSL, as suffixes.'],
-    ['SOS', 'Ofcom gives it as an example of a signal that callsigns must not be confused with.'],
-    ['CFM', 'It is also an ITU operating abbreviation (“Confirm”), which may be why.'],
+    ['QQQ', 'Q codes are three-letter codes with a set meaning, such as QSL. Ofcom says its licensing system does not allow them as suffixes.'],
+    ['SOS', 'Ofcom gives SOS as an example of a signal that callsigns must not be confused with.'],
+    ['CFM', 'CFM is also an ITU operating abbreviation (“Confirm”), which may be why.'],
     ['ZQQ', 'Every suffix from ZAA to ZZZ is on the list. We have found no reason from Ofcom.'],
-    ['TQQ', 'We have found no reason from Ofcom for this one.'],
+    ['TQQ', 'We have found no reason from Ofcom for withholding TQQ.'],
   ])('WhyWithheld_For%s_SaysWhatIsKnown', (suffix, said) => {
     expect(whyWithheld(suffix)).toBe(said);
   });
@@ -24,7 +24,7 @@ describe('why a suffix is withheld', { tags: ['unit'] }, () => {
   it('WhyWithheld_ForASuffixThatOnlyHoldsACodeOrStartsAsOne_TakesItForNone', () => {
     // A name of a property every object has must not read as an abbreviation.
     for (const suffix of ['TQ', 'QQ', 'ZQ', 'TSOS', 'CF', 'constructor']) {
-      expect(whyWithheld(suffix), suffix).toBe('We have found no reason from Ofcom for this one.');
+      expect(whyWithheld(suffix), suffix).toBe(`We have found no reason from Ofcom for withholding ${suffix}.`);
     }
   });
 });
@@ -37,10 +37,10 @@ describe('why each suffix on the lists is withheld', { tags: ['data-validity'] }
     const kinds = new Map(rows('forbidden-suffix-rationale.csv').map((r) => [r.suffix, r.category]));
     const expected = (suffix: string): RegExp => {
       switch (kinds.get(suffix)) {
-        case 'itu-q-code': return /^Ofcom says .* Q codes/;
-        case 'itu-signal-confusion': return /^Ofcom gives it as an example/;
-        case 'itu-operational-abbreviation': return /^It is also an ITU operating abbreviation \(“[A-Z][^”]+”\), which may be why\.$/;
-        case undefined: return suffix.startsWith('Z') ? /^Every suffix from ZAA to ZZZ/ : /^We have found no reason from Ofcom for this one\.$/;
+        case 'itu-q-code': return /^Q codes are/;
+        case 'itu-signal-confusion': return /^Ofcom gives [A-Z]{3} as an example/;
+        case 'itu-operational-abbreviation': return /^[A-Z]{3} is also an ITU operating abbreviation \(“[A-Z][^”]+”\), which may be why\.$/;
+        case undefined: return suffix.startsWith('Z') ? /^Every suffix from ZAA to ZZZ/ : /^We have found no reason from Ofcom for withholding [A-Z]{3}\.$/;
         default: throw new Error(`${suffix} has a kind of reason the page does not know: ${kinds.get(suffix)}`);
       }
     };
