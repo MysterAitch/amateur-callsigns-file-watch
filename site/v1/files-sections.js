@@ -1,7 +1,8 @@
 // @ts-check
-// v1 LISTS OF FILES: Ofcom's open data, and its responses to Freedom of
-// Information requests, each on a page of its own. Both are rendered once, at
-// deploy, by src/ci/build-v1-file-lists.ts. Nothing here runs in the browser:
+// v1 LISTS OF FILES: Ofcom's open data, its responses to Freedom of Information
+// requests, and the small tables the site uses, each on a page of its own. They
+// are rendered once, at deploy, by src/ci/build-v1-file-lists.ts and
+// src/ci/build-v1-reference-tables.ts. Nothing here runs in the browser:
 // a list is the same for every reader, so there is no second render to keep in
 // step with the first.
 //
@@ -47,6 +48,15 @@ import { fill, inFigures, link, sideSection } from './page-parts.js';
  * @property {number | null} firstYear
  * @property {number | null} lastYear
  * @property {{ id: 'with-status' | 'without-status' | 'forbidden-suffixes' | 'counts' | 'other-replies', responses: FoiResponse[] }[]} groups
+ */
+
+/**
+ * One of the small tables the site uses.
+ * @typedef {object} ReferenceTable
+ * @property {'prefixes' | 'regional-letters' | 'temporary-letters' | 'temporary-suffixes' | 'licence-types' | 'countries' | 'damaged-entries'} id
+ * @property {number} rows
+ * @property {number} bytes
+ * @property {string} href     its file
  */
 
 /** @param {string[]} labels @param {(string | HTMLElement)[][]} rows */
@@ -148,4 +158,45 @@ export function renderFoiResponses(model) {
     lists.appendChild(section);
   }
   return withSide(lists, sideSection(files.sourceLabel, copy.source, link(OFCOM_RESPONSES, copy.sourceLink), '.'), sideSection(copy.datesLabel, copy.dates), howToGet());
+}
+
+// Where a reader can find each table's source. A table with many has them row
+// by row on the Anatomy page. One that is ours has none to link.
+const OFCOM_AMATEUR = 'https://www.ofcom.org.uk/spectrum/radio-equipment/amateur-radio-info';
+/** @type {Readonly<Record<ReferenceTable['id'], string | null>>} */
+const TABLE_SOURCES = {
+  prefixes: OFCOM_AMATEUR,
+  'regional-letters': OFCOM_AMATEUR,
+  'temporary-letters': 'anatomy.html#temporary-rsl-table',
+  'temporary-suffixes': 'anatomy.html#temporary-suffix-table',
+  'licence-types': null,
+  countries: 'https://www.itu.int/en/ITU-R/terrestrial/fmd/Pages/call_sign_series.aspx',
+  'damaged-entries': null,
+};
+const TABLES_ON_GITHUB = 'https://github.com/MysterAitch/amateur-callsigns-file-watch/tree/main/reference-data';
+
+/**
+ * The small tables the site uses, each with its rows, whose it is, and its file.
+ * @param {ReferenceTable[]} tables
+ * @returns {HTMLElement}
+ */
+export function renderReferenceTables(tables) {
+  const copy = V1_COPY.referencePage;
+  const rows = tables.map(({ id, rows: count, bytes, href }) => {
+    const { name, says, from } = copy.tables[id];
+    const source = TABLE_SOURCES[id];
+    return [
+      el('span', null, el('b', null, name), ' ', el('span', { class: 'files-note' }, says)),
+      inFigures(count),
+      source === null ? from : link(source, from),
+      fileLink(href, fill(V1_COPY.filesPage.file, { format: 'CSV', size: sizeInWords(bytes) }), name),
+    ];
+  });
+  const lists = el('div', { class: 'files-lists' },
+    el('p', { class: 'files-count' }, copy.lede),
+    listSection('tables', null, table([copy.table, copy.rows, copy.from, V1_COPY.filesPage.getFile], rows)));
+  return withSide(lists,
+    sideSection(copy.ownPageLabel, link('contest-callsigns.html', copy.contest), el('br'), link('withheld-suffixes.html', V1_COPY.journeys.withheld)),
+    sideSection(copy.madeLabel, copy.made, link(TABLES_ON_GITHUB, copy.notesLink), '.'),
+    howToGet());
 }

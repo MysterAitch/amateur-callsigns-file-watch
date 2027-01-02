@@ -264,6 +264,7 @@ async function main(): Promise<void> {
   // check asks for the list's own table, not only the heading.
   await expectPageContent('../files.html', { include: ['UK amateur radio callsigns', '<h1>Ofcom open data</h1>', 'class="files-table"'], exclude: ['This page is filled in when the site is built.'] }, 'root /files.html (v1)');
   await expectPageContent('../ofcom-foi-responses.html', { include: ['UK amateur radio callsigns', '<h1>Ofcom FOI responses</h1>', 'class="files-table"'], exclude: ['This page is filled in when the site is built.'] }, 'root /ofcom-foi-responses.html (v1)');
+  await expectPageContent('../reference-tables.html', { include: ['UK amateur radio callsigns', '<h1>Reference tables</h1>', 'class="files-table"'], exclude: ['This page is filled in when the site is built.'] }, 'root /reference-tables.html (v1)');
   await expectPageContent('../club-callsigns.html', { include: ['UK amateur radio callsigns', '<h1>Club callsigns</h1>', 'class="files-table"'], exclude: ['This page is filled in when the site is built.'] }, 'root /club-callsigns.html (v1)');
   await expectOk('../club-lists/club-callsigns.csv', 'root /club-lists/ (every club callsign)');
   await expectPageContent('../contest-callsigns.html', { include: ['UK amateur radio callsigns', '<h1>Contest callsign tables</h1>', 'class="files-table"'], exclude: ['This page is filled in when the site is built.'] }, 'root /contest-callsigns.html (v1)');

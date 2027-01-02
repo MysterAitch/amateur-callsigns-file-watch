@@ -8,6 +8,7 @@ const NEW_PAGES = [
   '../index.html',
   '../files.html',
   '../ofcom-foi-responses.html',
+  '../reference-tables.html',
   // A page of one file, opened as a callsign's page links to it: it loads more
   // that way than on its own. A file made on request keeps its name for good.
   '../file-foi-ofcom-2017-07-13--all-callsigns.html?c=M7TEE',

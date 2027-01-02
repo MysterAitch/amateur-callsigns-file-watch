@@ -44,6 +44,7 @@ describe('v1 shell - the chrome as rendered', { tags: ['ui'] }, () => {
     expect(row('raw', 'nav.section-pages')).toEqual([
       ['Ofcom open data', 'files.html', null],
       ['Ofcom FOI responses', 'ofcom-foi-responses.html', null],
+      ['Reference tables', 'reference-tables.html', null],
       ['Get the raw data', 'how-to-get-the-raw-data.html', 'page'],
     ]);
   });

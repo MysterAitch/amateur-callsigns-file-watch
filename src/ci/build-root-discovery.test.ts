@@ -82,6 +82,7 @@ describe('root discovery files', { tags: ['unit'] }, () => {
       'https://example.test/mirror/',
       'https://example.test/mirror/files.html',
       'https://example.test/mirror/ofcom-foi-responses.html',
+      'https://example.test/mirror/reference-tables.html',
       'https://example.test/mirror/club-callsigns.html',
       'https://example.test/mirror/contest-callsigns.html',
       'https://example.test/mirror/withheld-suffixes.html',

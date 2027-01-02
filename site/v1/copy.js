@@ -71,6 +71,7 @@ export const V1_COPY = {
     data: 'Data',
     openData: 'Ofcom open data',
     foi: 'Ofcom FOI responses',
+    reference: 'Reference tables',
     raw: 'Get the raw data',
     summaries: 'Summaries',
     series: 'Series',
@@ -164,6 +165,27 @@ export const V1_COPY = {
     sourceLink: 'Ofcom’s own list of its responses since 2022',
     datesLabel: 'The dates',
     dates: 'The date is that of the information, where we know it. For the rest, it is the day Ofcom replied.',
+  },
+  // The small tables the site uses to read callsigns and the lists of them.
+  referencePage: {
+    lede: 'The small tables this site uses to read callsigns and Ofcom’s lists.',
+    table: 'Table',
+    rows: 'Rows',
+    from: 'From',
+    tables: {
+      prefixes: { name: 'Prefixes', says: 'The level of licence each is for', from: 'Ofcom' },
+      'regional-letters': { name: 'Regional letters', says: 'The place each letter stands for, and who may use it', from: 'Ofcom' },
+      'temporary-letters': { name: 'Letters used for a time', says: 'Such as Q, for the Golden Jubilee in June 2002', from: 'The RSGB, Ofcom, and others' },
+      'temporary-suffixes': { name: 'Suffixes used for a time', says: 'Such as /2K, for the Millennium', from: 'The RSGB, Ofcom, and others' },
+      'licence-types': { name: 'Names of licence types', says: 'Ofcom’s lists name one type in several ways', from: 'This project' },
+      countries: { name: 'Callsigns by country', says: 'The country or organisation each series belongs to', from: 'The International Telecommunication Union' },
+      'damaged-entries': { name: 'Damaged entries', says: 'Which callsign each was, where a spreadsheet turned it into a date or an error', from: 'This project' },
+    },
+    ownPageLabel: 'Tables with a page of their own',
+    contest: 'Contest callsigns',
+    madeLabel: 'How they are made',
+    made: 'Nearly all by hand, from the sources named. There are notes on each one ',
+    notesLink: 'with the files on GitHub',
   },
   // The page of what the lists say of club callsigns, and what they do not.
   clubPage: {
