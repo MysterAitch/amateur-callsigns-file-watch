@@ -1907,6 +1907,47 @@ describe('FOI archive golden master', { tags: ['data-validity'] }, () => {
     expectEntryReproduced('ofcom-274238031--available-callsigns-list', 'ofcom-274238031-typed-lists', [7316, 8906, 7427]);
   });
 
+  // Ofcom's short lists of 2022 and 2024, each a part of the register.
+  it('FoiArchive_AvailableListOfMay2022_KeepsTheOneCallsignWrittenWithALetterO', () => {
+    const [{ csv }] = expectEntryReproduced('ofcom-01453612--available-callsigns', 'ofcom-01453612-available', [359]);
+    expect(csv.split('\n', 1)[0]).toBe('callsign,status,licence_class');
+    expect(csv.split('\n').filter(line => /^[MG2]O/.test(line))).toHaveLength(1);
+  });
+
+  it('FoiArchive_M7ListOfFebruary2024_KeepsAvailableAndReservedApartAsItsSheetsDo', () => {
+    const [available, reserved] = expectEntryReproduced('ofcom-01775298--available-and-reserved-m7-callsigns', 'ofcom-01775298-m7', [26, 60]);
+    const statuses = (csv: string): string[] => [...new Set(csv.trimEnd().split('\n').slice(1).map(line => line.split(',')[1]))];
+    expect(statuses(available.csv)).toEqual(['Available']);
+    expect(statuses(reserved.csv)).toEqual(['Reserved']);
+    // Only the Reserved sheet has dates.
+    expect(available.csv.split('\n', 1)[0]).toBe('callsign,status,licence_class');
+    expect(reserved.csv.split('\n', 1)[0]).toBe('callsign,status,licence_class,last_modified_date');
+  });
+
+  it('FoiArchive_IntermediateListOfMarch2024_ReproducesCommittedNormalisedFilesByteForByte', () => {
+    expectEntryReproduced('ofcom-01785150--available-intermediate-callsigns', 'ofcom-01785150-intermediate', [13]);
+  });
+
+  it('FoiArchive_AvailableListOf29April2024_ReproducesCommittedNormalisedFilesByteForByte', () => {
+    expectEntryReproduced('ofcom-01805917--available-callsigns', 'ofcom-01805917-available', [280]);
+  });
+
+  it('FoiArchive_ListsByLevelOfMay2024_AreTheAvailableRowsOfTheRegisterOf30April', () => {
+    // Ofcom's letter says 14 March. This is the evidence that it is not.
+    const sheets = expectEntryReproduced('ofcom-01803575--available-callsigns-by-level', 'ofcom-01803575-by-level', [21, 18, 10]);
+    const register = fs.readFileSync(path.join(repoRoot, 'archive', 'foi', 'ofcom-2024-04-30--copy-all-callsigns--all-callsigns', 'normalised--copy-all-callsigns-30-apr-24.csv'), 'utf8');
+    const rows = (csv: string): string[] => csv.trimEnd().split('\n').slice(1);
+    const ofLevel = rows(register).filter(line => /,Available,Amateur (?:Foundation|Full|Intermediate) Radio Licence$/.test(line));
+    expect(sheets.flatMap(sheet => rows(sheet.csv)).sort()).toEqual(ofLevel.sort());
+  });
+
+  it('FoiArchive_FullListOfJune2024_ReadsItsDatesDayFirst', () => {
+    const [{ csv }] = expectEntryReproduced('ofcom-01823725--available-full-callsigns', 'ofcom-01823725-full', [30]);
+    const dates = csv.trimEnd().split('\n').slice(1).map(line => line.split(',')[3]);
+    expect(dates.filter(date => !/^20\d\d-\d\d-\d\d$/.test(date))).toEqual([]);
+    expect(dates.filter(date => date > '2024-06-10')).toEqual([]);
+  });
+
   it('FoiArchive_Wdtk261814Entry_ReproducesCommittedNormalisedFilesByteForByte', () => {
     expectEntryReproduced('wdtk-261814--available-callsigns-list', TYPED_8COL_VARIANT, [6711, 8645, 7229]);
   });

@@ -281,6 +281,13 @@ describe('callsign shards over the real archive', { tags: ['data-validity'] }, (
       ['ofcom-2020-03-26--allocated-callsigns', 'Allocated callsigns only'],
       ['ofcom-2020-10-23--reserved-callsigns', 'Reserved callsigns only, apart from 264 rows marked Available'],
       ['wdtk-718728--issued-callsigns', 'Issued callsigns only'],
+      ['ofcom-01453612--available-callsigns', 'Available callsigns only, and not quite all of them'],
+      // One for each sheet of its workbook.
+      ...Array<[string, string]>(2).fill(['ofcom-01775298--available-and-reserved-m7-callsigns', 'Available M7 callsigns and some Reserved ones only']),
+      ['ofcom-01785150--available-intermediate-callsigns', 'Available Intermediate callsigns only'],
+      ['ofcom-01805917--available-callsigns', 'Available callsigns only, and not all of them'],
+      ...Array<[string, string]>(3).fill(['ofcom-01803575--available-callsigns-by-level', 'Available Foundation, Intermediate, and Full callsigns only, and not all of them']),
+      ['ofcom-01823725--available-full-callsigns', 'Available Full callsigns only'],
     ]);
   });
 

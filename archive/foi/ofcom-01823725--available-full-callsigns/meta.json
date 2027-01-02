@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "sourceKey": "ofcom-foi",
+  "requestId": null,
+  "ofcomReference": "01823725",
+  "requestUrl": null,
+  "letterUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/june/unallocated-full-licensed-callsigns.pdf?v=368237",
+  "publicationUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/june/foi-list-of-available-full-call-signs.csv?v=368236",
+  "title": "Available Full callsigns, 10 June 2024 (Ofcom FOI 01823725)",
+  "requester": null,
+  "requestedAt": "2024-05-21",
+  "requestedAtNote": "the day Ofcom's letter (letterUrl) says it received the request.",
+  "respondedAt": "2024-06-19",
+  "respondedAtNote": "the date of Ofcom's letter (letterUrl).",
+  "outcome": "successful",
+  "dataVintage": "2024-06-10",
+  "dataVintageNote": "stated in Ofcom's letter (letterUrl): 'as of 10 June 2024', the date the report was generated.",
+  "intendedCoverage": {
+    "complete": false,
+    "scopeNotes": "Available Full callsigns only"
+  },
+  "datasetClasses": ["register-snapshot"],
+  "converter": { "script": "src/shared/foi-normalise.ts", "variant": "ofcom-01823725-full" },
+  "relatedEntries": [
+    { "entry": "ofcom-2024-07--call-signs--all-callsigns", "relation": "the whole register four days later; 29 of these 30 are Available there" }
+  ],
+  "files": {
+    "foi-list-of-available-full-call-signs.csv": {
+      "bytes": 2311,
+      "sha256": "edb0a818fb16f54649a700580f03ce7ab66f7a3d14df32ec92e7cdc118ff587a",
+      "role": "data",
+      "datasetClasses": ["register-snapshot"],
+      "contentsIndicative": "header Value,Status,Product,Type,Call Sign MMSI: Last Modified Date (day first) then 30 rows, every one Available and Full",
+      "witnesses": [
+        {
+          "channel": "ofcom-disclosure-log",
+          "url": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/june/foi-list-of-available-full-call-signs.csv?v=368236",
+          "sha256": "edb0a818fb16f54649a700580f03ce7ab66f7a3d14df32ec92e7cdc118ff587a",
+          "fetchedAt": "2026-07-07"
+        }
+      ]
+    },
+    "normalised--foi-list-of-available-full-call-signs.csv": {
+      "bytes": 1668,
+      "sha256": "4f9e9aca038a90e9f2bfe7de5997d2d973ac7aa14b5224ce286311a474f847a1",
+      "role": "normalised",
+      "normalisedFrom": "foi-list-of-available-full-call-signs.csv",
+      "contentsIndicative": "header callsign,status,licence_class,last_modified_date; 30 rows sorted by callsign; dates read day first",
+      "recordCount": 30
+    },
+    "correspondence.md": {
+      "bytes": 1196,
+      "sha256": "78425dd4a5b82e62ad45443c9087bb539f873c807c23dc2fa1a4c1872d1daf80",
+      "role": "transcript"
+    }
+  }
+}

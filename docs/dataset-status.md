@@ -32,7 +32,7 @@ file ([ADR 0021](https://github.com/MysterAitch/amateur-callsigns-file-watch/blo
 | 2026-09-22 | ✔ | ✔ | at build | at build |
 | 2026-12-24 | ✔ | ✔ | at build | at build |
 
-## FOI lane (59 entries)
+## FOI lane (65 entries)
 
 Extracts: `mech` = mechanically re-derivable (by the tool its `meta.json` names as `extractedBy`);
 `transcr` = attested transcription of a PDF (see the entry's raw-extract file).
@@ -42,6 +42,12 @@ datasets attested but not yet recovered - see each entry's meta and corresponden
 | entry | outcome | dataset classes | vintage | data files | extracts | converter | normalised |
 |---|---|---|---|---|---|---|---|
 | ofcom-01420046--allocated-reserved-callsigns | successful | register-snapshot | 2022-03-07 | ✔ 1 | 2 mech | `ofcom-01420046-register` | ✔ 1 |
+| ofcom-01453612--available-callsigns | successful | register-snapshot | 2022-05-20 | ✔ 1 | 1 mech | `ofcom-01453612-available` | ✔ 1 |
+| ofcom-01775298--available-and-reserved-m7-callsigns | successful | register-snapshot | 2024-02-21 | ✔ 1 | 2 mech | `ofcom-01775298-m7` | ✔ 2 |
+| ofcom-01785150--available-intermediate-callsigns | successful | register-snapshot | 2024-03-14 | ✔ 1 | — | `ofcom-01785150-intermediate` | ✔ 1 |
+| ofcom-01803575--available-callsigns-by-level | successful | register-snapshot | 2024-04-30 | ✔ 1 | 3 mech | `ofcom-01803575-by-level` | ✔ 3 |
+| ofcom-01805917--available-callsigns | successful | register-snapshot | 2024-04-29 | ✔ 1 | — | `ofcom-01805917-available` | ✔ 1 |
+| ofcom-01823725--available-full-callsigns | successful | register-snapshot | 2024-06-10 | ✔ 1 | — | `ofcom-01823725-full` | ✔ 1 |
 | ofcom-2016-09-20--callsign-database--all-callsigns | successful | register-snapshot | 2016-09-20 | ✔ 1 | 1 mech | `ofcom-2016-09-20-register` | ✔ 1 |
 | ofcom-2017-07-03--all-callsigns-with-status | successful | register-snapshot, reference-context | 2017-04-24 | ✔ 1 | 1 transcr | — | — |
 | ofcom-2017-07-13--all-callsigns | successful | register-snapshot | 2017-07-13 | ✔ 1 | — | `ofcom-2017-07-13-register` | ✔ 1 |

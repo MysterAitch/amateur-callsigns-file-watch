@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "sourceKey": "ofcom-foi",
+  "requestId": null,
+  "ofcomReference": "01805917",
+  "requestUrl": null,
+  "letterUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/may/available-callsigns-amateur-radio-april-24.pdf?v=356444",
+  "publicationUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/may/available-callsigns-all-inclusive.csv?v=356448",
+  "title": "Available amateur radio callsigns, 29 April 2024 (Ofcom FOI 01805917)",
+  "requester": null,
+  "requestedAt": "2024-04-08",
+  "requestedAtNote": "the day Ofcom's letter (letterUrl) says it received the request.",
+  "respondedAt": "2024-05-03",
+  "respondedAtNote": "the date of Ofcom's letter (letterUrl).",
+  "outcome": "successful",
+  "dataVintage": "2024-04-29",
+  "dataVintageNote": "stated in Ofcom's letter (letterUrl): 'as of 29 April 2024', the date the report was generated. The file has no date in it.",
+  "intendedCoverage": {
+    "complete": false,
+    "scopeNotes": "Available callsigns only, and not all of them"
+  },
+  "datasetClasses": ["register-snapshot"],
+  "converter": { "script": "src/shared/foi-normalise.ts", "variant": "ofcom-01805917-available" },
+  "relatedEntries": [
+    { "entry": "ofcom-2024-04-30--copy-all-callsigns--all-callsigns", "relation": "the register of the next day, which lacks 215 of these 280" }
+  ],
+  "files": {
+    "available-callsigns-all-inclusive.csv": {
+      "bytes": 10388,
+      "sha256": "8498204b8f1c6664405b9761aeca8a56e0d3e332acbcacd02c234729e7906a41",
+      "role": "data",
+      "datasetClasses": ["register-snapshot"],
+      "contentsIndicative": "header Value__c,Type__c,Status__c then 280 rows, every one Available and 'Call Sign - Amateur'",
+      "witnesses": [
+        {
+          "channel": "ofcom-disclosure-log",
+          "url": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/may/available-callsigns-all-inclusive.csv?v=356448",
+          "sha256": "8498204b8f1c6664405b9761aeca8a56e0d3e332acbcacd02c234729e7906a41",
+          "fetchedAt": "2026-07-07"
+        }
+      ]
+    },
+    "normalised--available-callsigns-all-inclusive.csv": {
+      "bytes": 4790,
+      "sha256": "308a984e9c4ccb597d53e1f6e0c92be965dc90c956516bcf4de3182004ba9a0e",
+      "role": "normalised",
+      "normalisedFrom": "available-callsigns-all-inclusive.csv",
+      "contentsIndicative": "header callsign,status,licence_class; 280 rows sorted by callsign; licence_class empty, as the source has no licence type",
+      "recordCount": 280
+    },
+    "correspondence.md": {
+      "bytes": 1522,
+      "sha256": "debf993442df090e1ad52bda91f929530f802040cf2caf77220968ca010cef2b",
+      "role": "transcript"
+    }
+  }
+}

@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "sourceKey": "ofcom-foi",
+  "requestId": null,
+  "ofcomReference": "01803575",
+  "requestUrl": null,
+  "letterUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/may/available-call-signs-for-a-new-foundation-intermediate-and-full-license.pdf?v=361347",
+  "letterNote": "Ofcom’s letter says this list is as of 14 March 2024. The file was made on 30 April 2024, and has the callsigns that Ofcom’s register of that day gives as Available for these licences.",
+  "publicationUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/may/list-of-available-call-signs-for-a-new-foundation-intermediate-and-full-license-case-01803575.xlsx?v=361346",
+  "title": "Available Foundation, Intermediate, and Full callsigns, April 2024 (Ofcom FOI 01803575)",
+  "requester": null,
+  "requestedAt": "2024-05-01",
+  "requestedAtNote": "the day Ofcom's letter (letterUrl) says it received the request.",
+  "respondedAt": "2024-05-21",
+  "respondedAtNote": "the date of Ofcom's letter (letterUrl).",
+  "outcome": "successful",
+  "dataVintage": "2024-04-30",
+  "dataVintageNote": "stated: Ofcom's letter (letterUrl) says 'as of 14 March 2024'. Found by comparison: the workbook was made on 30 April 2024, and its 49 callsigns are exactly those the register of that day has as Available for the three licences. Ofcom's own list of 14 March (ofcom-01785150) has 13 Intermediate callsigns where this has 10.",
+  "intendedCoverage": {
+    "complete": false,
+    "scopeNotes": "Available Foundation, Intermediate, and Full callsigns only, and not all of them"
+  },
+  "datasetClasses": ["register-snapshot"],
+  "converter": { "script": "src/shared/foi-normalise.ts", "variant": "ofcom-01803575-by-level" },
+  "relatedEntries": [
+    { "entry": "ofcom-2024-04-30--copy-all-callsigns--all-callsigns", "relation": "the register of the same day, whose Available callsigns for the three licences are exactly these" },
+    { "entry": "ofcom-01785150--available-intermediate-callsigns", "relation": "the earlier list whose date, 14 March 2024, this one's letter gives" }
+  ],
+  "files": {
+    "list-of-available-call-signs-for-a-new-foundation-intermediate-and-full-license-case-01803575.xlsx": {
+      "bytes": 18602,
+      "sha256": "8ae86fd8397e64375276ad5cbe023cfc7db86667692c7abc553afa50570ba77f",
+      "role": "data",
+      "datasetClasses": ["register-snapshot"],
+      "sheetsIndicative": {
+        "note": "a worksheet for each licence, each with the header Value__c,Product__c,Status__c,Type__c; every row is Available and 'Call Sign - Amateur'.",
+        "sheets": [
+          { "name": "Foundation", "dataRows": 21, "cols": "A:D", "datasetClass": "register-snapshot" },
+          { "name": "Full", "dataRows": 18, "cols": "A:D", "datasetClass": "register-snapshot" },
+          { "name": "Intermediate", "dataRows": 10, "cols": "A:D", "datasetClass": "register-snapshot" }
+        ]
+      },
+      "witnesses": [
+        {
+          "channel": "ofcom-disclosure-log",
+          "url": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/may/list-of-available-call-signs-for-a-new-foundation-intermediate-and-full-license-case-01803575.xlsx?v=361346",
+          "sha256": "8ae86fd8397e64375276ad5cbe023cfc7db86667692c7abc553afa50570ba77f",
+          "fetchedAt": "2026-07-07"
+        }
+      ]
+    },
+    "raw-extract-sheet-1-foundation.csv": {
+      "bytes": 1487,
+      "sha256": "672d4deb7d34e9b3bc72437d6df8df44a78376037f7e4c9d519c2ef08c99ff38",
+      "role": "extract",
+      "extractOf": "list-of-available-call-signs-for-a-new-foundation-intermediate-and-full-license-case-01803575.xlsx",
+      "extractedBy": "src/shared/xlsx-extract.ts"
+    },
+    "raw-extract-sheet-2-full.csv": {
+      "bytes": 1172,
+      "sha256": "56173d9e29bd5e8ada80f81af14323eda667d63a902e8b4cade225c3d86efca1",
+      "role": "extract",
+      "extractOf": "list-of-available-call-signs-for-a-new-foundation-intermediate-and-full-license-case-01803575.xlsx",
+      "extractedBy": "src/shared/xlsx-extract.ts"
+    },
+    "raw-extract-sheet-3-intermediate.csv": {
+      "bytes": 748,
+      "sha256": "1459823a44cda0d380e79cd3138981764d9605346edced6270b404e615eea466",
+      "role": "extract",
+      "extractOf": "list-of-available-call-signs-for-a-new-foundation-intermediate-and-full-license-case-01803575.xlsx",
+      "extractedBy": "src/shared/xlsx-extract.ts"
+    },
+    "normalised--sheet-1-foundation.csv": {
+      "bytes": 1059,
+      "sha256": "f60b48279379c05248424b0786a24ef576d63066a44df89434d961d09592eab7",
+      "role": "normalised",
+      "normalisedFrom": "raw-extract-sheet-1-foundation.csv",
+      "contentsIndicative": "header callsign,status,licence_class; 21 rows sorted by callsign",
+      "recordCount": 21
+    },
+    "normalised--sheet-2-full.csv": {
+      "bytes": 804,
+      "sha256": "4e7234a776090410c7abe1660c35fe376ef2030ef40a41fca40a24c5a5d09e58",
+      "role": "normalised",
+      "normalisedFrom": "raw-extract-sheet-2-full.csv",
+      "contentsIndicative": "header callsign,status,licence_class; 18 rows sorted by callsign",
+      "recordCount": 18
+    },
+    "normalised--sheet-3-intermediate.csv": {
+      "bytes": 540,
+      "sha256": "b9dace0b7025aa180951efea95b51eaec378b7ee27eb2ebe304f223f0fdc825e",
+      "role": "normalised",
+      "normalisedFrom": "raw-extract-sheet-3-intermediate.csv",
+      "contentsIndicative": "header callsign,status,licence_class; 10 rows sorted by callsign",
+      "recordCount": 10
+    },
+    "correspondence.md": {
+      "bytes": 1879,
+      "sha256": "dd6bf453fecf4848514e1ad36fe40a2c681a3085f8ad62525e57f3190650ba94",
+      "role": "transcript"
+    }
+  }
+}

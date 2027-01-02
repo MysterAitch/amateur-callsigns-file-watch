@@ -1134,6 +1134,25 @@ export const FOI_ENTRY_CONVERSIONS: Record<string, readonly FoiSourceConversion[
       referenceDateIso: '2024-07-22',
     },
   ],
+
+  // Short lists cut from the register by status, each answering a request for
+  // the callsigns that were available. Unlike the lists of 2013 to 2016 they
+  // have the register's own Status on each row. Ofcom's letters call them
+  // previously held callsigns that are available again.
+  'ofcom-01453612-available': [valueStatusTypeRegisterConversion('raw-extract-sheet-1-sheet1.csv')],
+  'ofcom-01775298-m7': [
+    partOfRegisterConversion({ sourceFile: 'raw-extract-sheet-1-available-cs.csv', callsign: 'Call Sign', status: 'Status', product: 'Product' }),
+    partOfRegisterConversion({ sourceFile: 'raw-extract-sheet-2-reserved-cs.csv', callsign: 'Call Sign', status: 'Status', product: 'Product', lastModified: 'LastModifiedDate', referenceDateIso: '2024-02-21' }),
+  ],
+  'ofcom-01785150-intermediate': [
+    partOfRegisterConversion({ sourceFile: 'available-intermediate-radio-licence.csv', callsign: 'Call sign', status: 'Status', product: 'Product' }),
+  ],
+  'ofcom-01805917-available': [
+    partOfRegisterConversion({ sourceFile: 'available-callsigns-all-inclusive.csv', callsign: 'Value__c', status: 'Status__c', type: 'Type__c' }),
+  ],
+  'ofcom-01803575-by-level': ['1-foundation', '2-full', '3-intermediate'].map(sheet =>
+    partOfRegisterConversion({ sourceFile: `raw-extract-sheet-${sheet}.csv`, callsign: 'Value__c', status: 'Status__c', product: 'Product__c', type: 'Type__c' })),
+  'ofcom-01823725-full': [valueStatusProductRegisterConversion('foi-list-of-available-full-call-signs.csv', '2024-06-10')],
 };
 
 // Every RAW source header any authored FOI conversion maps VERBATIM to the given
@@ -1261,6 +1280,40 @@ function valueStatusTypeRegisterConversion(sourceFile: string): FoiSourceConvers
     ignoredColumns: [constantColumn('Type', 'Call Sign - Amateur')],
     rowOrder: 'sorted-by-first-column',
     orderRationale: 'source rows arrive in no meaningful order (not callsign-sorted, no dates); sorted by callsign for diffability and cross-snapshot comparability',
+  };
+}
+
+// A short list cut from the register. The columns are the register's, but each
+// release spells their names in its own way, so each pins its own.
+interface PartOfRegisterOptions {
+  sourceFile: string;
+  callsign: string;
+  status: string;
+  // The licence product's header. Where a list has none, the output is empty.
+  product?: string;
+  // The header of the constant 'Call Sign - Amateur', where a list has it.
+  type?: string;
+  // The last-modified header, in a workbook's typed dates.
+  lastModified?: string;
+  // The list's own date, which no last-modified date may be after.
+  referenceDateIso?: string;
+}
+
+function partOfRegisterConversion(options: PartOfRegisterOptions): FoiSourceConversion {
+  const columns: FoiColumnSpec[] = [
+    { source: options.callsign, output: 'callsign', kind: 'verbatim' },
+    { source: options.status, output: 'status', kind: 'verbatim' },
+    { source: options.product ?? null, output: 'licence_class', kind: 'verbatim' },
+  ];
+  if (options.lastModified !== undefined) columns.push({ source: options.lastModified, output: 'last_modified_date', kind: 'iso-date' });
+  return {
+    sourceFile: options.sourceFile,
+    encoding: 'utf8',
+    columns,
+    ignoredColumns: options.type === undefined ? [] : [constantColumn(options.type, 'Call Sign - Amateur')],
+    rowOrder: 'sorted-by-first-column',
+    orderRationale: 'source rows arrive in no stated order; sorted by callsign for diffability and comparison with other lists',
+    ...(options.referenceDateIso === undefined ? {} : { referenceDateIso: options.referenceDateIso }),
   };
 }
 
