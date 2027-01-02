@@ -20,6 +20,9 @@
  * website. One that was sent to a person on WhatDoTheyKnow can have that
  * person's name in the name of the file, so its file is not linked.
  *
+ * LISTS WITH NO COPY. The ones in lists-with-no-copy.ts are shown among the
+ * rest, and no count or range of years takes them in.
+ *
  * WHAT IT REFUSES. A missing holdings manifest, and a total that disagrees with
  * its count, which is the one in the footer of these pages; a response with
  * nothing to link; a page that has lost its markers. Neither page is written
@@ -43,6 +46,7 @@ import { renderFoiResponses, renderStatic } from '../../site/v1/files-sections.j
 import { yearOf } from './build-home-holdings.ts';
 import { archiveReader, filePageModels, original, type FilePagesDataset } from './build-v1-file-pages.ts';
 import { byDateNewestFirst, filesModel, readDatasets } from './build-v1-files.ts';
+import { LISTS_WITH_NO_COPY, type ListWithNoCopy } from './lists-with-no-copy.ts';
 import { assertBalancedRegions, assertReparsesIdentically, stampMarkedRegion } from './static-region.ts';
 
 setBuildDocument(new JSDOM('').window.document);
@@ -125,11 +129,27 @@ export function foiResponses(datasets: readonly FilePagesDataset[], archiveDir: 
   return GROUPS.map(id => ({ id, responses: (groups.get(id) ?? []).sort(byDateNewestFirst) })).filter(({ responses }) => responses.length > 0);
 }
 
-function foiModel(datasets: readonly FilePagesDataset[], archiveDir: string): FoiModel {
-  const groups = foiResponses(datasets, archiveDir);
-  const all = groups.flatMap(({ responses }) => responses);
+function assertNotHeld(noCopy: readonly ListWithNoCopy[], held: readonly (string | null)[]): void {
+  const found = noCopy.filter(({ date }) => held.includes(date));
+  if (found.length > 0) throw new Error(`build-v1-file-lists: a list dated ${found.map(({ date }) => date).join(', ')} is held, and lists-with-no-copy.ts says there is no copy of it - take it out there, or say there how the two differ`);
+}
+
+// Each of these gives callsigns and their status; lists-with-no-copy.ts has how
+// that is known.
+function foiRowOf({ date, title, evidence }: ListWithNoCopy): FoiResponse {
+  if (title === undefined) throw new Error(`build-v1-file-lists: the list dated ${date} in lists-with-no-copy.ts has no title, and a row of the FOI responses is named by it`);
+  return { entry: `no-copy-${date}`, page: null, date, title, note: V1_COPY.filesPage.noCopy, files: [evidence] };
+}
+
+function foiModel(datasets: readonly FilePagesDataset[], archiveDir: string, noCopy: readonly ListWithNoCopy[]): FoiModel {
+  const held = foiResponses(datasets, archiveDir);
+  const all = held.flatMap(({ responses }) => responses);
   const years = all.map(({ date }) => yearOf(date)).filter((y): y is number => y !== null);
+  assertNotHeld(noCopy, all.map(({ date }) => date));
+  const groups = held.map(group => (group.id === 'with-status' ? { ...group, responses: [...group.responses, ...noCopy.map(foiRowOf)].sort(byDateNewestFirst) } : group));
+  if (noCopy.length > 0 && !groups.some(({ id }) => id === 'with-status')) throw new Error('build-v1-file-lists: no heading to put the FOI lists with no copy under');
   return {
+    noCopy: noCopy.length > 0,
     responses: all.length,
     lookedUp: all.filter(({ page }) => page !== null).length,
     firstYear: years.length > 0 ? Math.min(...years) : null,
@@ -159,7 +179,7 @@ function stamp(target: string, rendered: HTMLElement, start: string, end: string
   return stamped.html;
 }
 
-export function buildV1FileLists(siteRoot: string, archiveDir: string = 'archive'): { openData: number; foi: number } {
+export function buildV1FileLists(siteRoot: string, archiveDir: string = 'archive', listsWithNoCopy: readonly ListWithNoCopy[] = LISTS_WITH_NO_COPY): { openData: number; foi: number } {
   const datasets: FilePagesDataset[] = readDatasets(siteRoot);
   const model = filesModel(datasets);
   const count = readHoldingsCount(siteRoot);
@@ -169,8 +189,9 @@ export function buildV1FileLists(siteRoot: string, archiveDir: string = 'archive
   const originals = new Map(filePageModels(datasets, archiveReader(archiveDir)).map(({ page, model: { originals: files } }) => [page, files]));
   const published = model.published.map(row => ({ ...row, files: originals.get(filePageName('open-data', row.entry)) ?? [] }));
   const years = published.map(({ date }) => yearOf(date)).filter((y): y is number => y !== null);
-  const openData = { firstYear: years.length > 0 ? Math.min(...years) : null, lastYear: years.length > 0 ? Math.max(...years) : null, published };
-  const foi = foiModel(datasets, archiveDir);
+  const openData = { firstYear: years.length > 0 ? Math.min(...years) : null, lastYear: years.length > 0 ? Math.max(...years) : null, published, noCopy: listsWithNoCopy.filter(({ lane }) => lane === 'open-data') };
+  assertNotHeld(openData.noCopy, published.map(({ date }) => date));
+  const foi = foiModel(datasets, archiveDir, listsWithNoCopy.filter(({ lane }) => lane === 'foi'));
 
   const files = path.join(siteRoot, 'ofcom-open-data.html');
   const responses = path.join(siteRoot, 'ofcom-foi-responses.html');

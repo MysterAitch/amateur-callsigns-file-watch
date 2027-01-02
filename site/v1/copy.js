@@ -22,6 +22,9 @@ export const OFCOM_GUIDANCE = 'https://www.ofcom.org.uk/siteassets/resources/doc
 // Ofcom's own list of its responses under freedom of information, since 2022.
 export const OFCOM_RESPONSES = 'https://www.ofcom.org.uk/about-ofcom/freedom-of-information/foi-responses';
 
+// The form for telling this project of a mistake, or of a file it lacks.
+export const REPORT_FORM = 'https://github.com/MysterAitch/amateur-callsigns-file-watch/issues/new?template=data-report.yml';
+
 // Ofcom's letters that the wording rests on. `named` is how a sentence that
 // cites one names it, and is the part of the sentence that becomes the link.
 export const OFCOM_LETTERS = {
@@ -141,6 +144,12 @@ export const V1_COPY = {
     others: 'These are with the ',
     usingLabel: 'Using the files',
     using: 'Who owns them, and how you may use them',
+    // A list that something else shows Ofcom gave out.
+    noCopy: 'We know of this, but have not found a copy.',
+    archivedPage: 'Archived page',
+    noCopyLabel: 'Lists we have no copy of',
+    noCopyAsk: 'Ofcom’s letters and saved pages mention lists we have not found. We show each by the date they give, with a link to what mentions it, and leave it out of our count. If you have a copy, please ',
+    noCopyLink: 'tell us on GitHub',
   },
   // Ofcom's responses to Freedom of Information requests, under what each gives.
   foiPage: {

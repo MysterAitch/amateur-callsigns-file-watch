@@ -9,7 +9,7 @@
 // A row leads to its release's own page (file-sections.js says where that is).
 // The dataset list's own links lead to the previous site.
 
-import { OFCOM_RESPONSES, V1_COPY } from './copy.js';
+import { OFCOM_RESPONSES, REPORT_FORM, V1_COPY } from './copy.js';
 import { el } from './el.js';
 import { filePageName, sizeInWords } from './file-sections.js';
 import { fill, inFigures, link, sideSection } from './page-parts.js';
@@ -30,7 +30,9 @@ import { fill, inFigures, link, sideSection } from './page-parts.js';
  * @property {number | null} firstYear
  * @property {number | null} lastYear
  * @property {PublishedFile[]} published    newest first
+ * @property {{ date: string, evidence: Evidence }[]} noCopy    lists known of and not held, in any order
  */
+/** @typedef {{ kind: 'letter' | 'archivedPage', href: string }} Evidence  what shows that a list with no copy existed */
 /**
  * One response, however many files came with it.
  * @typedef {object} FoiResponse
@@ -39,11 +41,12 @@ import { fill, inFigures, link, sideSection } from './page-parts.js';
  * @property {string | null} date
  * @property {string} title
  * @property {string | null} note     what there is to say of it, in sentences
- * @property {(({ kind: 'file' } & OriginalFile) | { kind: 'request' | 'letter', href: string })[]} files
+ * @property {(({ kind: 'file' } & OriginalFile) | { kind: 'request', href: string } | Evidence)[]} files
  */
 /**
  * @typedef {object} FoiModel
- * @property {number} responses
+ * @property {boolean} noCopy         whether any of the rows is of a list not held
+ * @property {number} responses       how many are held
  * @property {number} lookedUp        how many of them the look-up uses
  * @property {number | null} firstYear
  * @property {number | null} lastYear
@@ -107,6 +110,18 @@ const withSide = (lists, ...side) => el('div', { class: 'files-page' }, lists, e
 
 const usingThem = () => sideSection(V1_COPY.filesPage.usingLabel, link('using-the-data.html', V1_COPY.filesPage.using));
 
+/** @param {Evidence} evidence @param {string} of */
+const evidenceLink = ({ kind, href }, of) => fileLink(href, kind === 'letter' ? V1_COPY.foiPage.letter : V1_COPY.filesPage.archivedPage, of);
+
+/** @param {boolean} any */
+function askForACopy(any) {
+  if (!any) return [];
+  const copy = V1_COPY.filesPage;
+  const ask = sideSection(copy.noCopyLabel, copy.noCopyAsk, link(REPORT_FORM, copy.noCopyLink), '.');
+  ask.setAttribute('id', 'no-copy');
+  return [ask];
+}
+
 /**
  * Ofcom's open data: every list it has published there, below the heading.
  * @param {OpenDataModel} model
@@ -117,19 +132,27 @@ export function renderStatic(model) {
   const count = { count: inFigures(model.published.length), first: model.firstYear ?? '', last: model.lastYear ?? '' };
   const rows = model.published.map((file) => {
     const date = file.date ?? copy.noDate;
-    return [
-      link(filePageName('open-data', file.entry), `${date}${file.latest ? copy.latest : ''}`),
-      inFigures(file.records),
-      file.note ?? '',
-      inLines(file.files.map((original) => originalLink(original, date))),
-    ];
+    return {
+      date: file.date,
+      cells: [
+        link(filePageName('open-data', file.entry), `${date}${file.latest ? copy.latest : ''}`),
+        inFigures(file.records),
+        file.note ?? '',
+        inLines(file.files.map((original) => originalLink(original, date))),
+      ],
+    };
   });
+  // Each in its place by date: before the first that is older, or has no date.
+  for (const { date, evidence } of model.noCopy) {
+    const older = rows.findIndex((row) => row.date === null || row.date < date);
+    rows.splice(older === -1 ? rows.length : older, 0, { date, cells: [date, '', copy.noCopy, evidenceLink(evidence, date)] });
+  }
   const lists = el('div', { class: 'files-lists' },
     el('p', { class: 'files-count' }, model.firstYear === null ? copy.none : fill(copy.count, count)),
-    listSection('published', null, table([copy.release, copy.callsigns, copy.notes, copy.getFile], rows)));
+    listSection('published', null, table([copy.release, copy.callsigns, copy.notes, copy.getFile], rows.map(({ cells }) => cells))));
   const others = sideSection(copy.othersLabel, copy.others, link('ofcom-foi-responses.html', V1_COPY.foiPage.title), '.');
   others.setAttribute('id', 'on-request');
-  return withSide(lists, sideSection(copy.sourceLabel, copy.source), others, usingThem());
+  return withSide(lists, sideSection(copy.sourceLabel, copy.source), ...askForACopy(model.noCopy.length > 0), others, usingThem());
 }
 
 /**
@@ -150,14 +173,14 @@ export function renderFoiResponses(model) {
         page === null ? shown : link(page, shown),
         // Few have a note, so it goes under the title and not in a column.
         note === null ? title : el('span', null, title, ' ', el('span', { class: 'files-note' }, note)),
-        inLines(offered.map((file) => (file.kind === 'file' ? originalLink(file, of) : fileLink(file.href, copy[file.kind], of)))),
+        inLines(offered.map((file) => (file.kind === 'file' ? originalLink(file, of) : file.kind === 'request' ? fileLink(file.href, copy.request, of) : evidenceLink(file, of)))),
       ];
     });
     const section = listSection(id, copy.groups[id], table([copy.date, copy.released, copy.links], rows));
     if (id === 'forbidden-suffixes') section.appendChild(el('p', { class: 'note' }, copy.suffixes, link('withheld-suffixes.html', copy.suffixesLink), '.'));
     lists.appendChild(section);
   }
-  return withSide(lists, sideSection(files.sourceLabel, copy.source, link(OFCOM_RESPONSES, copy.sourceLink), '.'), sideSection(copy.datesLabel, copy.dates), usingThem());
+  return withSide(lists, sideSection(files.sourceLabel, copy.source, link(OFCOM_RESPONSES, copy.sourceLink), '.'), sideSection(copy.datesLabel, copy.dates), ...askForACopy(model.noCopy), usingThem());
 }
 
 // Where a reader can find each table's source. A table with many has them row
