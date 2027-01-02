@@ -12,7 +12,7 @@
 // the honest state for something not here yet — rather than pointing off the
 // surface.
 
-import { V1_COPY } from './copy.js';
+import { REPORT_FORM, V1_COPY } from './copy.js';
 import { RECORD_FACTS } from './record-facts.js';
 import { neutraliseDisallowedScheme } from './safe-url.js';
 import * as chip from './chip.js';
@@ -201,8 +201,6 @@ export function renderSiteBar(place) {
 // ---------------------------------------------------------------------------
 // renderFooter — the white full-width footer bar, which holds the dated-fact
 // chip (site/v1/chip.js).
-
-const REPORT_FORM = 'https://github.com/MysterAitch/amateur-callsigns-file-watch/issues/new?template=data-report.yml';
 
 /**
  * Build the footer. `facts` fills the dated-fact chip and defaults to the

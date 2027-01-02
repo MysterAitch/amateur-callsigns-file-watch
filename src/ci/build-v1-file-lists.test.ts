@@ -7,6 +7,7 @@ import { buildV1FileLists, foiResponses, FOI_REGION_START, OPEN_DATA_REGION_END,
 import { homeHoldings } from './build-home-holdings.ts';
 import { expectedFilePages, type FilePagesDataset } from './build-v1-file-pages.ts';
 import { listFoiEntryKeys, readFoiEntryMeta } from '../shared/foi-archive.ts';
+import type { ListWithNoCopy } from './lists-with-no-copy.ts';
 import { assertNonEmpty } from '../testing/non-vacuity.ts';
 
 // The two pages that list what Ofcom published, stamped at deploy: its open
@@ -102,9 +103,9 @@ function scaffold(datasets: FilePagesDataset[] | null = DATASETS, opts: { archiv
   return { site, archive };
 }
 
-function built(datasets: FilePagesDataset[] = DATASETS, opts: Parameters<typeof scaffold>[1] = {}): { openData: Document; foi: Document; site: string; archive: string } {
+function built(datasets: FilePagesDataset[] = DATASETS, opts: Parameters<typeof scaffold>[1] = {}, noCopy: readonly ListWithNoCopy[] = []): { openData: Document; foi: Document; site: string; archive: string } {
   const at = scaffold(datasets, opts);
-  buildV1FileLists(at.site, at.archive);
+  buildV1FileLists(at.site, at.archive, noCopy);
   return { ...at, openData: served(at.site, 'ofcom-open-data.html'), foi: served(at.site, 'ofcom-foi-responses.html') };
 }
 
@@ -235,6 +236,74 @@ describe('build-v1-file-lists - Ofcom FOI responses', { tags: ['unit'] }, () => 
   });
 });
 
+// Two open data lists, one older than any held and one newer than all but the
+// newest, and one that Ofcom gave to somebody.
+const LETTER = 'https://www.ofcom.org.uk/siteassets/letter.pdf';
+const SAVED = 'https://webarchive.nationalarchives.gov.uk/ukgwa/20270301/https://www.ofcom.org.uk/opendata';
+const NO_COPY: ListWithNoCopy[] = [
+  { lane: 'open-data', date: '2027-02-20', evidence: { kind: 'archivedPage', href: SAVED } },
+  { lane: 'open-data', date: '2020-02-20', evidence: { kind: 'letter', href: LETTER } },
+  { lane: 'foi', date: '2018-06-09', title: 'Updated spreadsheet', evidence: { kind: 'letter', href: LETTER } },
+];
+
+describe('build-v1-file-lists - lists with no copy', { tags: ['unit'] }, () => {
+  const SAID = 'We know of this, but have not found a copy.';
+  const all = () => built(DATASETS, {}, NO_COPY);
+
+  it('OpenDataPage_ForAListWithNoCopy_PutsItInItsPlaceByDateAndLinksWhatShowsItExisted', () => {
+    const { openData } = all();
+    expect(rowsOf(openData, 'published')).toEqual([
+      ['2027-03-16 (latest)', '4,323', '', 'CSV, 2.0 MB'],
+      ['2027-02-20', '', SAID, 'Archived page'],
+      ['2027-01-10', '900', 'Incomplete: published as a partial list.', 'XLSX, 500 bytes'],
+      ['2026-11-02', '4,000', 'Incomplete: leaves out a block.', 'CSV, 1.5 MB'],
+      ['2020-02-20', '', SAID, 'Ofcom’s letter'],
+    ]);
+    expect(linksOf(openData, '#published tbody tr:nth-child(2)')).toEqual([['Archived page', SAVED]]);
+    expect(openData.querySelector('#published tbody tr:nth-child(2) a')?.getAttribute('aria-label')).toBe('Archived page: 2027-02-20');
+  });
+
+  it('FoiPage_ForAListWithNoCopy_PutsItWithTheListsThatGiveAStatus', () => {
+    const { foi } = all();
+    expect(rowsOf(foi, 'with-status')).toEqual([
+      ['2019-05', 'Register', 'CSV, 219 kB'],
+      ['2018-06-09', `Updated spreadsheet ${SAID}`, 'Ofcom’s letter'],
+      ['2017-04-24', 'Printed register A PDF, not in the look-up.', 'PDF, 11.6 MB'],
+    ]);
+    expect(linksOf(foi, '#with-status tbody tr:nth-child(2)')).toEqual([['Ofcom’s letter', LETTER]]);
+  });
+
+  it('FileLists_WithListsThatHaveNoCopy_CountOnlyThoseHeld', () => {
+    // 2020 is before any open data list held, and would move the first year.
+    const { openData, foi } = all();
+    expect(norm(openData.querySelector('.files-count')?.textContent)).toBe('3 lists, from 2026 to 2027.');
+    expect(norm(foi.querySelector('.files-count')?.textContent)).toBe('6 responses, from 2011 to 2024. The look-up uses 2 of them.');
+  });
+
+  it('FileLists_WithListsThatHaveNoCopy_AskForOne_AndOtherwiseDoNot', () => {
+    const asks = (doc: Document) => linksOf(doc, '#no-copy');
+    const form = [['tell us on GitHub', 'https://github.com/MysterAitch/amateur-callsigns-file-watch/issues/new?template=data-report.yml']];
+    const withThem = all();
+    expect(asks(withThem.openData)).toEqual(form);
+    expect(asks(withThem.foi)).toEqual(form);
+    const without = built();
+    expect(asks(without.openData)).toEqual([]);
+    expect(asks(without.foi)).toEqual([]);
+  });
+
+  it('FileLists_ForAListSaidToHaveNoCopyThatIsHeld_FailNamingIt', () => {
+    // A copy has been found, and nobody took the entry out.
+    const { site, archive } = scaffold();
+    expect(() => buildV1FileLists(site, archive, [{ ...NO_COPY[0], date: '2027-01-10' }])).toThrow(/2027-01-10/);
+    expect(() => buildV1FileLists(site, archive, [{ ...NO_COPY[2], date: '2019-05' }])).toThrow(/2019-05/);
+  });
+
+  it('FileLists_ForAListOfcomGaveToSomebodyWithNoTitle_Fail', () => {
+    const { site, archive } = scaffold();
+    expect(() => buildV1FileLists(site, archive, [{ lane: 'foi', date: '2018-06-09', evidence: NO_COPY[2].evidence }])).toThrow(/2018-06-09.*title/);
+  });
+});
+
 describe('build-v1-file-lists - both pages', { tags: ['unit'] }, () => {
   it('FileLists_EveryReleaseWithAPage_IsLinkedFromOneOfThem', () => {
     const { openData, foi } = built();
@@ -264,7 +333,7 @@ describe('build-v1-file-lists - both pages', { tags: ['unit'] }, () => {
     const { site, archive } = built();
     const read = () => PAGES.map(page => fs.readFileSync(path.join(site, page), 'utf8'));
     const first = read();
-    buildV1FileLists(site, archive);
+    buildV1FileLists(site, archive, []);
     expect(read()).toEqual(first);
   });
 
