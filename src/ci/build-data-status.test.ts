@@ -22,6 +22,7 @@ import {
   CLASS_BLURBS,
 } from './build-data-status.ts';
 import { RATIONALE_SOURCE_LABEL } from './build-forbidden-section.ts';
+import { LISTS_WITH_NO_COPY } from './lists-with-no-copy.ts';
 import { FROZEN_BASELINE_KEYS } from '../shared/derived-entries.ts';
 import { assertNonEmpty } from '../testing/non-vacuity.ts';
 import { computeDatasetAnomalyFlags, anomalyMetricsChecked, type DatasetAnomalyFlag, type AnomalyMetricsChecked } from './dataset-anomaly-flags.ts';
@@ -215,8 +216,10 @@ prose interruption that splits the table
   it('ReadKnownAbsent_RealRegister_FindsPendingDatasetsWithActions', () => {
     const items = readKnownAbsent();
     expect(items.length).toBeGreaterThan(0);
-    // The February 2026 register snapshot is a known, not-yet-fetched dataset.
-    expect(items.some(i => /February 2026/.test(i.source))).toBe(true);
+    // Each list the site shows as having no copy is among them.
+    for (const { date } of assertNonEmpty(LISTS_WITH_NO_COPY, 'lists with no copy')) {
+      expect(items.filter(i => i.vintage === date && i.status.includes('pending-fetch')), date).toHaveLength(1);
+    }
     for (const item of items) {
       expect(['pending-fetch', 'pending-ingest'].some(s => item.status.includes(s))).toBe(true);
       expect(item.action.length).toBeGreaterThan(0);

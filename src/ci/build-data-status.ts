@@ -489,7 +489,8 @@ export function parseKnownAbsent(markdown: string): KnownAbsent[] {
     if (source === '' || seen.has(source)) continue;
     seen.add(source);
     const notes = notesIdx >= 0 && notesIdx < cells.length ? stripMarkdown(cells[notesIdx]) : '';
-    const dateCell = dateIdx >= 0 && dateIdx < cells.length ? cells[dateIdx] : '';
+    // The open data table has no date column: its key is the date.
+    const dateCell = cells[dateIdx >= 0 ? dateIdx : labelIdx] ?? '';
     out.push({
       source,
       status,
