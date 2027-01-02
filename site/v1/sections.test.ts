@@ -457,7 +457,7 @@ describe('v1 home - the lookup beside the files', { tags: ['ui'] }, () => {
 
   it('Files_EachKind_LinksToItsOwnListOnThisSite', () => {
     const targets = [...filesOf(withLanes()).querySelectorAll('tbody a')].map((a) => a.getAttribute('href') ?? '');
-    expect(targets).toEqual(['files.html', 'foi-responses.html']);
+    expect(targets).toEqual(['files.html', 'ofcom-foi-responses.html']);
     expect(targets.filter((name) => !fs.existsSync(`site/v1/${name}`))).toEqual([]);
   });
 

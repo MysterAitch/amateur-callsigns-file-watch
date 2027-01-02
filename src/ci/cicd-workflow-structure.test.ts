@@ -376,7 +376,7 @@ describe('cicd.yaml structure', { tags: ['unit'] }, () => {
   });
 
   it('FilesPages_AreStampedFromTheDatasetList_AfterTheirInputsExistAndBeforeTheSiteIsScannedAndUploaded', () => {
-    // files.html and foi-responses.html are committed as placeholders: without
+    // files.html and ofcom-foi-responses.html are committed as placeholders: without
     // this step they ship saying their lists are still to come. The stamp reads
     // the root dataset list and checks its total against holdings.json, so all
     // of them must be in place first; and it must run before the built site is

@@ -77,7 +77,7 @@ const ARCHIVE: Record<string, FakeEntry> = {
   },
 };
 
-const PAGES = ['files.html', 'foi-responses.html'];
+const PAGES = ['files.html', 'ofcom-foi-responses.html'];
 const committed = (page: string): string => fs.readFileSync(path.join('site', 'v1', page), 'utf8');
 
 function scaffold(datasets: FilePagesDataset[] | null = DATASETS, opts: { archive?: Record<string, FakeEntry>; holdingsCount?: number | null; page?: Record<string, string> } = {}): { site: string; archive: string } {
@@ -105,7 +105,7 @@ function scaffold(datasets: FilePagesDataset[] | null = DATASETS, opts: { archiv
 function built(datasets: FilePagesDataset[] = DATASETS, opts: Parameters<typeof scaffold>[1] = {}): { openData: Document; foi: Document; site: string; archive: string } {
   const at = scaffold(datasets, opts);
   buildV1FileLists(at.site, at.archive);
-  return { ...at, openData: served(at.site, 'files.html'), foi: served(at.site, 'foi-responses.html') };
+  return { ...at, openData: served(at.site, 'files.html'), foi: served(at.site, 'ofcom-foi-responses.html') };
 }
 
 const served = (site: string, page: string): Document => new JSDOM(fs.readFileSync(path.join(site, page), 'utf8')).window.document;
@@ -136,7 +136,7 @@ describe('build-v1-file-lists - Ofcom open data', { tags: ['unit'] }, () => {
 
   it('OpenDataPage_ReachedByTheAddressTheReleasesOnRequestHad_LeadsToTheFoiResponses', () => {
     // files.html#on-request was where they were listed.
-    expect(linksOf(built().openData, '#on-request')).toEqual([['Ofcom FOI responses', 'foi-responses.html']]);
+    expect(linksOf(built().openData, '#on-request')).toEqual([['Ofcom FOI responses', 'ofcom-foi-responses.html']]);
   });
 });
 
@@ -163,7 +163,7 @@ describe('build-v1-file-lists - Ofcom FOI responses', { tags: ['unit'] }, () => 
     ]);
     expect(rowsOf(foi, 'without-status')).toEqual([['2011-09-06', 'Issued callsigns', 'XLSX, 3.3 MB']]);
     expect(rowsOf(foi, 'forbidden-suffixes')).toEqual([['2024-12', 'Forbidden callsigns', 'CSV, 32 kB']]);
-    expect(rowsOf(foi, 'counts')).toEqual([['2013-12', 'Number of licences', 'The request']]);
+    expect(rowsOf(foi, 'counts')).toEqual([['2013-12', 'Number of licences', 'FOI request']]);
     expect(rowsOf(foi, 'other-replies')).toEqual([['2018-02-13', 'Suffix availability (not held) Ofcom said it does not hold this.', 'PDF, 392 kB']]);
   });
 
@@ -179,8 +179,22 @@ describe('build-v1-file-lists - Ofcom FOI responses', { tags: ['unit'] }, () => 
   it('FoiPage_ForAFileReleasedThroughWhatDoTheyKnow_LinksTheRequestAndNeverTheFilesName', () => {
     // A file sent to a person can have their name in its own.
     const { foi } = built();
-    expect(linksOf(foi, '#counts tbody')).toEqual([['The request', 'https://www.whatdotheyknow.com/request/number_of_licences']]);
+    expect(linksOf(foi, '#counts tbody')).toEqual([['FOI request', 'https://www.whatdotheyknow.com/request/number_of_licences']]);
     expect(foi.documentElement.outerHTML).not.toContain('Somebody');
+  });
+
+  it('FoiPage_ForAResponseWithAFileAndAKnownRequest_LinksBoth', () => {
+    // The file is what it gave. The request is where the letter is, and
+    // anything else that came with it.
+    const request = 'https://www.whatdotheyknow.com/request/register';
+    const archive = { ...ARCHIVE, 'foi/r-two': { ...ARCHIVE['foi/r-two'], requestUrl: request }, 'foi/ofcom-printed': { ...ARCHIVE['foi/ofcom-printed'], requestUrl: request } };
+    expect(linksOf(built(DATASETS, { archive }).foi, '#with-status tbody')).toEqual([
+      ['2019-05', 'file-foi-r-two.html'],
+      ['CSV, 219 kB', `${RAW}/foi/r-two/register.csv`],
+      ['FOI request', request],
+      ['PDF, 11.6 MB', `${RAW}/foi/ofcom-printed/list.pdf`],
+      ['FOI request', request],
+    ]);
   });
 
   it('FoiPage_ForAResponseKnownToBeIncomplete_SaysSoAndThenWhatElseThereIsToSay', () => {
@@ -228,7 +242,7 @@ describe('build-v1-file-lists - both pages', { tags: ['unit'] }, () => {
     const { openData, foi } = built();
     const names = [openData, foi].flatMap(doc => [...doc.querySelectorAll('tbody td:last-child a')].map(a => a.getAttribute('aria-label')));
     expect(names).toContain('CSV, 2.0 MB: 2027-03-16');
-    expect(names).toContain('The request: Number of licences, 2013-12');
+    expect(names).toContain('FOI request: Number of licences, 2013-12');
     expect(new Set(names).size).toBe(names.length);
   });
 
@@ -264,7 +278,7 @@ describe('build-v1-file-lists - what it refuses', { tags: ['unit'] }, () => {
     expect(build(DATASETS, { holdingsCount: null })).toThrow(/holdings\.json/);
   });
 
-  it.each([['files.html', OPEN_DATA_REGION_START], ['foi-responses.html', FOI_REGION_START]])('FileLists_When%sHasLostItsMarkers_LeaveBothPagesAsTheyWere', (page, marker) => {
+  it.each([['files.html', OPEN_DATA_REGION_START], ['ofcom-foi-responses.html', FOI_REGION_START]])('FileLists_When%sHasLostItsMarkers_LeaveBothPagesAsTheyWere', (page, marker) => {
     const { site, archive } = scaffold(DATASETS, { page: { [page]: committed(page).split(marker).join('') } });
     const before = PAGES.map(p => fs.readFileSync(path.join(site, p), 'utf8'));
     expect(() => buildV1FileLists(site, archive)).toThrow(/region/);

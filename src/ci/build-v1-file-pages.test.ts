@@ -395,7 +395,7 @@ describe('build-v1-file-pages - the pages as served', { tags: ['unit'] }, () => 
     buildV1FilePages(site, archiveDir);
     const doc = page(site, 'file-foi-r-one.html');
     expect([...doc.querySelectorAll('h1')].map(h => norm(h.textContent))).toEqual(['Available callsigns']);
-    expect(links(doc, 'main nav.crumbs a')).toEqual([['Home', 'index.html'], ['Ofcom FOI responses', 'foi-responses.html']]);
+    expect(links(doc, 'main nav.crumbs a')).toEqual([['Home', 'index.html'], ['Ofcom FOI responses', 'ofcom-foi-responses.html']]);
     expect(norm(doc.querySelector('.file-summary')?.textContent)).toBe('Released by Ofcom on request, dated 6 September 2011. 1 workbook, which we have split into 2 datasets.');
     expect(links(doc, '.file-get a')).toEqual([['Get the file (XLSX, 3.3 MB)', `${RAW}/foi/r-one/Two%20Sheets%20(final).xlsx`]]);
   });
@@ -412,7 +412,7 @@ describe('build-v1-file-pages - the pages as served', { tags: ['unit'] }, () => 
   it('FilePages_WhenBuilt_LinkNowhereThisSiteDoesNotServeExceptTheHeldFiles', () => {
     const { site, archiveDir } = scaffold(SIX_FILES, ARCHIVE);
     buildV1FilePages(site, archiveDir);
-    const pages = new Set([...expectedFilePages(SIX_FILES), 'index.html', 'files.html', 'foi-responses.html', 'callsign.html', 'on-this-day.html', 'timeline.html', 'how-to-get-the-raw-data.html', 'glossary.html', 'anatomy.html']);
+    const pages = new Set([...expectedFilePages(SIX_FILES), 'index.html', 'files.html', 'ofcom-foi-responses.html', 'callsign.html', 'on-this-day.html', 'timeline.html', 'how-to-get-the-raw-data.html', 'glossary.html', 'anatomy.html']);
     for (const name of expectedFilePages(SIX_FILES)) {
       const html = fs.readFileSync(path.join(site, name), 'utf8');
       expect(html).not.toContain('v0');

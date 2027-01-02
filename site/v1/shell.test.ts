@@ -39,7 +39,7 @@ describe('v1 shell - the chrome as rendered', { tags: ['ui'] }, () => {
   it('Menu_OnAPageOfFilesOrTimeline_ShowsThatSectionsPagesAndNotAnothers', () => {
     expect(row('raw', 'nav.section-pages')).toEqual([
       ['Ofcom open data', 'files.html', null],
-      ['Ofcom FOI responses', 'foi-responses.html', null],
+      ['Ofcom FOI responses', 'ofcom-foi-responses.html', null],
       ['Get the raw data', 'how-to-get-the-raw-data.html', 'page'],
     ]);
     expect(row('timeline', 'nav.section-pages')).toEqual([

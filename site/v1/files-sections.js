@@ -119,7 +119,7 @@ export function renderStatic(model) {
   const lists = el('div', { class: 'files-lists' },
     el('p', { class: 'files-count' }, model.firstYear === null ? copy.none : fill(copy.count, count)),
     listSection('published', null, table([copy.release, copy.callsigns, copy.notes, copy.getFile], rows)));
-  const others = sideSection(copy.othersLabel, copy.others, link('foi-responses.html', V1_COPY.foiPage.title), '.');
+  const others = sideSection(copy.othersLabel, copy.others, link('ofcom-foi-responses.html', V1_COPY.foiPage.title), '.');
   others.setAttribute('id', 'on-request');
   return withSide(lists, sideSection(copy.sourceLabel, copy.source), others, howToGet());
 }
@@ -145,7 +145,7 @@ export function renderFoiResponses(model) {
         inLines(offered.map((file) => (file.kind === 'request' ? fileLink(file.href, copy.request, of) : originalLink(file, of)))),
       ];
     });
-    const section = listSection(id, copy.groups[id], table([copy.date, copy.released, files.getFile], rows));
+    const section = listSection(id, copy.groups[id], table([copy.date, copy.released, copy.links], rows));
     if (id === 'forbidden-suffixes') section.appendChild(el('p', { class: 'note' }, copy.suffixes, link('withheld-suffixes.html', copy.suffixesLink), '.'));
     lists.appendChild(section);
   }

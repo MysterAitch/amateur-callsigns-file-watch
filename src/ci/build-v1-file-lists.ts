@@ -2,7 +2,7 @@
 
 /**
  * The two pages that list what Ofcom published: its open data (files.html), and
- * its responses to Freedom of Information requests (foi-responses.html). Both
+ * its responses to Freedom of Information requests (ofcom-foi-responses.html). Both
  * are written at deploy through site/v1/files-sections.js, and no list is
  * committed in either.
  *
@@ -12,9 +12,11 @@
  * one comes to be under a heading.
  *
  * WHAT A ROW LINKS. The release's page, where it has one, and its file, as that
- * page offers it. A response with no page links a file only where Ofcom put it
- * on its own website. One that was sent to a person on WhatDoTheyKnow can have
- * that person's name in the name of the file, so its request is linked instead.
+ * page offers it. Then the request, where one is on record: that is where a
+ * reader finds the letter and anything else that came with the file. A response
+ * with no page links a file only where Ofcom put it on its own website. One that
+ * was sent to a person on WhatDoTheyKnow can have that person's name in the name
+ * of the file, so it has the link to its request and no other.
  *
  * WHAT IT REFUSES. A missing holdings manifest, and a total that disagrees with
  * its count, which is the one in the footer of these pages; a response with
@@ -24,7 +26,7 @@
  * Usage: node src/ci/build-v1-file-lists.ts <site-root> [archive-dir]
  *   reads    <site-root>/callsign/data/datasets.json, <site-root>/holdings.json,
  *            and the archive (default: archive)
- *   rewrites the marked region of <site-root>/files.html and foi-responses.html
+ *   rewrites the marked region of <site-root>/files.html and ofcom-foi-responses.html
  */
 
 import * as fs from 'fs';
@@ -73,11 +75,11 @@ function headingsOf(dir: string, meta: FoiEntryMeta): string[][] {
     .map(([name]) => fs.readFileSync(path.join(dir, name), 'utf8').split(/\r?\n/, 1)[0].split(','));
 }
 
-// What there is to link for a response with no page of its own.
+// The files to link for a response with no page of its own.
 function filesOf(key: string, meta: FoiEntryMeta): FoiResponse['files'] {
   if (key.startsWith('wdtk-')) {
     if (meta.requestUrl === null) throw new Error(`build-v1-file-lists: foi/${key}: it came through WhatDoTheyKnow and records no request - its file is not linked, as the name can be a person's`);
-    return [{ kind: 'request', href: meta.requestUrl }];
+    return [];
   }
   const named = (role: string): string[] => Object.entries(meta.files).filter(([, file]) => file.role === role).map(([name]) => name);
   const names = named('data').length > 0 ? named('data') : named('response-letter');
@@ -107,7 +109,10 @@ export function foiResponses(datasets: readonly FilePagesDataset[], archiveDir: 
       date: row === undefined ? meta.dataVintage ?? meta.respondedAt : row.date,
       title: row?.title ?? meta.title,
       note: notes.length === 0 ? null : notes.join(' '),
-      files: originals === undefined ? filesOf(key, meta) : originals.map(file => ({ kind: 'file' as const, ...file })),
+      files: [
+        ...(originals === undefined ? filesOf(key, meta) : originals.map(file => ({ kind: 'file' as const, ...file }))),
+        ...(typeof meta.requestUrl === 'string' ? [{ kind: 'request' as const, href: meta.requestUrl }] : []),
+      ],
     });
   }
   const missing = [...rows.keys()].filter(key => ![...groups.values()].some(listed => listed.some(r => r.entry === key)));
@@ -163,7 +168,7 @@ export function buildV1FileLists(siteRoot: string, archiveDir: string = 'archive
   const foi = foiModel(datasets, archiveDir);
 
   const files = path.join(siteRoot, 'files.html');
-  const responses = path.join(siteRoot, 'foi-responses.html');
+  const responses = path.join(siteRoot, 'ofcom-foi-responses.html');
   const pages: [string, string][] = [
     [files, stamp(files, renderStatic(openData), OPEN_DATA_REGION_START, OPEN_DATA_REGION_END)],
     [responses, stamp(responses, renderFoiResponses(foi), FOI_REGION_START, FOI_REGION_END)],
