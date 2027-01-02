@@ -294,8 +294,7 @@ function browseAllSuffixes(h: ForbiddenSuffixHistory): string[] {
 
 // The "why are these suffixes withheld?" breakdown on the section index
 // (issue #196): Ofcom's own FOI wording, quoted verbatim, then a breakdown of
-// how many union suffixes each SOURCED category accounts for versus the
-// residual left deliberately unclassified. Answers the issue's own framing —
+// how many union suffixes each category accounts for versus the residual left deliberately unclassified. Answers the issue's own framing —
 // "how much is 'just Q-codes' vs genuinely editorial?" — without attributing
 // any individual residual suffix to a category this project cannot cite.
 function rationaleSection(h: ForbiddenSuffixHistory, rationale: Map<string, SuffixRationale>): string[] {
@@ -308,6 +307,7 @@ function rationaleSection(h: ForbiddenSuffixHistory, rationale: Map<string, Suff
     byCategory.set(r.category, list);
   }
   const classifiedCount = [...byCategory.values()].reduce((a, l) => a + l.length, 0);
+  const inferredCount = h.everForbiddenUnion.filter(suffix => rationale.get(suffix)?.epistemics === 'inferred').length;
   const residual = h.everForbiddenUnion.length - classifiedCount;
   const rows: string[] = [];
   for (const category of Object.keys(RATIONALE_LABELS) as RationaleCategory[]) {
@@ -324,10 +324,10 @@ function rationaleSection(h: ForbiddenSuffixHistory, rationale: Map<string, Suff
     `<p>Ofcom does not publish a per-suffix reason, but ${rationaleSourceLink(1)} states the withholding rationale in its own words:</p>`,
     '<blockquote><p>"…as a matter of conventional practice we do not issue call signs or parts of call signs that might spell out (English) words that we think are likely to be generally offensive or which may lead to undue on-air bullying of the licensee. […] It does change over time, as taste and social tolerance change."</p>'
       + '<p>"In addition […] we are required by Art 19.46 et seq of the Radio Regulations not to allow call signs that might be confused with internationally accepted signals. […] For example, \'SOS\'. In addition, there is an international list of so-called \'Q-Codes\'. […] Our licensing system has been programmed not to allow these as suffixes."</p></blockquote>',
-    `<p><b>${num(classifiedCount)}</b> of the ${num(h.everForbiddenUnion.length)} union suffixes are traceable to a citable rule from that letter — the ENTIRE QAA–QZZ Q-code block, the ${itu1172Link('ITU-R M.1172 operating abbreviations')} it links to, and the letter's own "SOS" example. Each per-suffix page names which, where one applies.</p>`,
+    `<p><b>${num(classifiedCount - inferredCount)}</b> of the ${num(h.everForbiddenUnion.length)} union suffixes are traceable to that letter — the ENTIRE QAA–QZZ Q-code block, and the letter's own "SOS" example. Another <b>${num(inferredCount)}</b> are operating abbreviations in ${itu1172Link('ITU-R M.1172')}, the document the letter links to for its Q-codes. The letter does not name them: that match is this project's. Each per-suffix page names which, where one applies.</p>`,
     '<div class="overflow">',
     '<table>',
-    tableCaption('Forbidden suffixes broken down by sourced rationale category'),
+    tableCaption('Forbidden suffixes broken down by rationale category'),
     '<tr><th scope="col">category</th><th scope="col">count</th><th scope="col">suffixes</th></tr>',
     ...rows,
     '</table>',
@@ -562,7 +562,7 @@ function suffixHistorySection(suffix: string, h: ForbiddenSuffixHistory, a: Suff
 }
 
 // Rationale categories (issue #196): human-readable label + one-line
-// explanation for each SOURCED family categoriseSuffix can return. Kept here
+// explanation for each family categoriseSuffix can return. Kept here
 // (not in forbidden-suffix-rationale.ts) since it is presentation, not data.
 const RATIONALE_LABELS: Record<RationaleCategory, { label: string; explanation: string }> = {
   'itu-q-code': {
@@ -571,7 +571,7 @@ const RATIONALE_LABELS: Record<RationaleCategory, { label: string; explanation: 
   },
   'itu-operational-abbreviation': {
     label: 'ITU-R M.1172 operating abbreviation',
-    explanation: 'This suffix is a three-letter operating abbreviation ITU-R Recommendation M.1172 separately defines (outside the Q-code series) — an internationally accepted signal a callsign suffix must not be confused with.',
+    explanation: 'This suffix is a three-letter operating abbreviation ITU-R Recommendation M.1172 separately defines (outside the Q-code series). That may be why it is withheld.',
   },
   'itu-signal-confusion': {
     label: 'Internationally accepted signal',
@@ -615,8 +615,9 @@ function itu1172Link(label: string): string {
 }
 
 // The "why is this suffix withheld?" block on a per-suffix page (issue #196).
-// SOURCED categories cite Ofcom's own FOI response and (for the two ITU
-// families) the ITU-R M.1172 document it links to. Everything else says
+// SOURCED categories cite Ofcom's own FOI response and the ITU-R M.1172
+// document it links to. An INFERRED one says that the match is this project's
+// and that the letter does not name the suffix. Everything else says
 // plainly that no rationale is established for THIS suffix — Ofcom does not
 // publish a per-suffix reason, and this project does not invent one — while
 // pointing at the section index's general account of the residual
@@ -633,9 +634,12 @@ function suffixRationaleSection(suffix: string, rationale: SuffixRationale | und
     ].join('\n');
   }
   const { label, explanation } = RATIONALE_LABELS[rationale.category];
+  const [standing, source] = rationale.epistemics === 'inferred'
+    ? ['inferred: this match is ours.', `Matched with: ${itu1172Link('ITU-R M.1172')}. ${foiLink} links to that document, and does not name it as the reason for this suffix.`]
+    : ["sourced, not this project's inference.", `Source: ${foiLink}, corroborated by the linked ${itu1172Link('ITU-R M.1172')} document.`];
   return [
     `<section>${heading}`,
-    `<p class="lead"><b>${escapeHtml(label)}</b> <span class="gap">— sourced, not this project's inference.</span> ${explanation} Source: ${foiLink}, corroborated by the linked ${itu1172Link('ITU-R M.1172')} document. <span class="gap">See the <a href="../../index.html#rationale">rationale breakdown</a> on the section index for how this fits the wider list.</span></p>`,
+    `<p class="lead"><b>${escapeHtml(label)}</b> <span class="gap">— ${standing}</span> ${explanation} ${source} <span class="gap">See the <a href="../../index.html#rationale">rationale breakdown</a> on the section index for how this fits the wider list.</span></p>`,
     '</section>',
   ].join('\n');
 }
