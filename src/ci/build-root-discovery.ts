@@ -48,8 +48,9 @@ export type IndexabilityIntent = 'always-noindex' | 'no-indexable-content' | 'wi
 // once build-v1-history-static.ts has stamped it.
 const PAGE_INDEXABILITY: ReadonlyMap<string, IndexabilityIntent> = new Map([
   ['index.html', 'withheld-pre-launch'],
-  // A placeholder as committed; it carries its list once build-v1-files.ts has stamped it.
+  // Placeholders as committed; each carries its list once build-v1-file-lists.ts has stamped it.
   ['files.html', 'withheld-pre-launch'],
+  ['foi-responses.html', 'withheld-pre-launch'],
   // Likewise, stamped by build-v1-club-callsigns.ts.
   ['club-callsigns.html', 'withheld-pre-launch'],
   // Likewise, stamped by build-v1-contest-tables.ts.

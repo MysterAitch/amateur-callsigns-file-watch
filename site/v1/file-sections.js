@@ -128,15 +128,13 @@ export function pageDescription(model) {
  */
 export function renderStatic(model) {
   const copy = V1_COPY.filePage;
-  const files = V1_COPY.filesPage;
   const page = el('div', { class: 'file-page' });
 
   page.appendChild(pageHead(model.heading, [
     { label: V1_COPY.journeys.home, href: 'index.html' },
-    { label: files.title, href: 'files.html' },
     model.kind === 'published'
-      ? { label: files.publishedLabel, href: 'files.html#published' }
-      : { label: files.onRequestLabel, href: 'files.html#on-request' },
+      ? { label: V1_COPY.filesPage.title, href: 'files.html' }
+      : { label: V1_COPY.foiPage.title, href: 'foi-responses.html' },
   ]));
 
   page.appendChild(el('p', { class: 'file-summary' }, summaryLine(model)));

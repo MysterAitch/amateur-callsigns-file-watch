@@ -1177,11 +1177,11 @@ jobs:
       # golden-master closure.
       - name: Stamp the home page's files section
         run: node src/ci/build-v1-home-static.ts _site
-      # Files page: write the list of every file held into the served
-      # files.html from the dataset list at the root. What it refuses, and why
-      # it follows the holdings manifest, is stated in that file.
-      - name: Stamp the files page
-        run: node src/ci/build-v1-files.ts _site
+      # Ofcom's open data and its FOI responses: write each list into its served
+      # page, from the dataset list at the root and the archive. What it refuses,
+      # and why it follows the holdings manifest, is stated in that file.
+      - name: Write the lists of Ofcom's open data and FOI responses
+        run: node src/ci/build-v1-file-lists.ts _site archive
       # Contest callsign tables page: write each held copy of the table as a CSV
       # file, and the list of them into the served contest-callsigns.html.
       - name: Write the contest callsign tables and their page

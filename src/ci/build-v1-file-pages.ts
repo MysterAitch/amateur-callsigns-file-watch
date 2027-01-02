@@ -125,7 +125,8 @@ export function originalOf(name: string, files: ArchiveFiles, where: string, not
 
 const formatOf = (name: string): string => path.extname(name).slice(1).toUpperCase();
 
-function original(lane: string, entry: string, name: string, files: ArchiveFiles, notKept: NotKept = {}): Original {
+/** A held file as a page offers it. */
+export function original(lane: string, entry: string, name: string, files: ArchiveFiles, notKept: NotKept = {}): Original {
   const where = `${lane}/${entry}`;
   // The link is the release's folder plus this name, encoded whole. A name with
   // a path in it, or one that means a folder, would lead somewhere else.

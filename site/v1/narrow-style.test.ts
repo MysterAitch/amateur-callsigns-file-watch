@@ -62,11 +62,13 @@ describe('Pages on the narrowest screens', { tags: ['ui'] }, () => {
     expect(rulesUpTo('280px')).toMatch(/\.fileref\{[^}]*flex-direction:column/);
   });
 
-  it('FilesLists_OnAPhone_GiveEachNoteTheWholeWidthUnderItsRelease', () => {
+  it('ListsOfFiles_OnAPhone_PutEachFileBesideItsDateAndTheRestTheWholeWidthUnderThem', () => {
     const phone = rulesUpTo('560px');
-    expect(phone).toMatch(/#published td:last-child\{[^}]*grid-column:1\/-1/);
-    // A list with nothing to note keeps no empty line for it.
-    expect(phone).toMatch(/#published td:empty\{display:none\}/);
-    expect(phone).toMatch(/#on-request td:nth-child\(2\)\{[^}]*grid-column:1\/-1/);
+    expect(phone).toMatch(/\.file-list \.files-table tbody tr td\{[^}]*grid-column:1\/-1/);
+    expect(phone).toMatch(/\.file-list \.files-table tbody tr td:last-child\{[^}]*grid-row:1/);
+    // Zoomed to twice the size, a date and a long link do not fit side by side.
+    expect(rulesUpTo('280px')).toMatch(/\.file-list \.files-table tbody tr td:last-child\{[^}]*grid-column:1\/-1/);
+    // A release with nothing to note keeps no empty line for it.
+    expect(phone).toMatch(/\.file-list \.files-table td:empty\{display:none\}/);
   });
 });

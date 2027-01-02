@@ -68,7 +68,8 @@ export const V1_COPY = {
     withheld: 'Withheld suffixes',
     glossary: 'Glossary',
     files: 'Files',
-    allFiles: 'All files',
+    openData: 'Ofcom open data',
+    foi: 'Ofcom FOI responses',
     raw: 'Get the raw data',
     timeline: 'Timeline',
     onThisDay: 'On this day',
@@ -93,11 +94,11 @@ export const V1_COPY = {
   },
 
   // A reference to one file held, wherever a page names it: a tag of the kind
-  // of file, a release on request's title, and the file's date. The kind in
-  // full is the files page's own label for that list.
+  // of file, a release on request's title, and the file's date.
   fileRef: {
     published: 'Ofcom open data',
     onRequest: 'FOI',
+    onRequestInFull: 'Ofcom FOI response',
     noDate: 'date not known',
     about: 'About this file',
     dated: '{kind}, dated {date}.',
@@ -106,25 +107,19 @@ export const V1_COPY = {
     open: 'Open this file’s page',
   },
 
-  // The list of every file held. A release is named as the design names it:
-  // by its date for Ofcom's own lists, and "FOI / <date>" for one released on
-  // request. Dates stay as the release carries them, to the precision it has.
+  // The lists Ofcom publishes as open data, and what both lists of files say.
+  // Dates stay as the release carries them, to the precision it has.
   filesPage: {
-    title: 'Files',
-    pending: 'The list of files is added when the site is built.',
-    count: '{publications} Ofcom publications, from {first} to {last}.',
-    countNoYears: '{publications} Ofcom publications.',
-    undatedOne: '1 more has no date.',
-    undatedMany: '{undated} more have no date.',
-    publishedLabel: 'Ofcom’s published lists',
-    onRequestLabel: 'Released on request (Freedom of Information)',
+    title: 'Ofcom open data',
+    count: '{count} lists, from {first} to {last}.',
     release: 'Publication',
     callsigns: 'Callsigns',
     notes: 'Notes',
-    released: 'What Ofcom released',
-    datasetCount: 'Datasets',
+    getFile: 'Get the file',
+    file: '{format}, {size}',
+    // A file with people's names and addresses in it: we have its callsigns only.
+    callsignsOnly: 'Its callsigns only ({format}, {size})',
     latest: ' (latest)',
-    foiPrefix: 'FOI / ',
     noDate: 'date not known',
     notePartial: 'Incomplete: published as a partial list.',
     noteReleasedPartial: 'Incomplete: released as a partial list.',
@@ -136,19 +131,33 @@ export const V1_COPY = {
     more: 'and {count} more',
     none: 'None held.',
     sourceLabel: 'Where these come from',
-    source: 'Ofcom publishes a list of callsigns and replaces it from time to time. Each one is kept here. The rest were released by Ofcom when people asked.',
+    source: 'Ofcom publishes a list of callsigns and replaces it from time to time. We keep each one we have found.',
+    othersLabel: 'Lists given to people who asked',
+    others: 'These are with the ',
     usingLabel: 'Using the files',
     howToGet: 'How to get the files',
-    independent: 'An independent archive. Not run by Ofcom.',
-    contestLabel: 'Contest callsigns',
-    contest: 'The RSGB Contest Committee’s table of special contest callsigns, as it stood on different dates. ',
-    contestLink: 'See the contest callsign tables',
-    withheldLabel: 'Withheld suffixes',
-    withheld: 'Suffixes Ofcom withholds from new callsigns, from the lists it has released. ',
-    withheldLink: 'See the withheld suffixes',
-    clubLabel: 'Club callsigns',
-    club: 'How many each list marks as a club’s, and what the lists leave out. ',
-    clubLink: 'See the club callsigns',
+  },
+  // Ofcom's responses to Freedom of Information requests, under what each gives.
+  foiPage: {
+    title: 'Ofcom FOI responses',
+    count: '{count} responses, from {first} to {last}. The look-up uses {used} of them.',
+    groups: {
+      'with-status': 'Responses which give callsigns and their status',
+      'without-status': 'Responses which give callsigns without a status',
+      'forbidden-suffixes': 'Forbidden suffixes',
+      counts: 'Counts of licences and applications',
+      'other-replies': 'Other replies',
+    },
+    date: 'Date',
+    released: 'What was asked for or released',
+    request: 'The request',
+    notHeld: 'Ofcom said it does not hold this.',
+    suffixes: 'Some of the responses above have a list like this too. They are all on the page of ',
+    suffixesLink: 'withheld suffixes',
+    source: 'Anyone can ask Ofcom for information it holds, under the Freedom of Information Act. These are the responses about callsigns that we hold so far. There are more in ',
+    sourceLink: 'Ofcom’s own list of its responses since 2022',
+    datesLabel: 'The dates',
+    dates: 'The date is that of the information, where we know it. For the rest, it is the day Ofcom replied.',
   },
   // The page of what the lists say of club callsigns, and what they do not.
   clubPage: {
@@ -360,7 +369,7 @@ export const V1_COPY = {
     templateTitle: 'A file · Files · UK amateur radio callsigns',
     // What a page is called in a tab and in a list of search results, where
     // nothing around it says which release it is.
-    publishedTitle: 'Ofcom’s published list, {date}',
+    publishedTitle: 'Ofcom open data, {date}',
     datedTitle: '{heading}, {date}',
     publishedDescription: 'Ofcom’s published list of UK amateur radio callsigns, dated {date}: {count} callsigns, and where to get the file.',
     onRequestDescription: '{heading}. {summary}',
@@ -427,15 +436,15 @@ export const V1_COPY = {
     // file reached the public, not by the project's word for them.
     filesLabel: 'The files',
     filesKind: 'Kind',
-    filesHeld: 'Held',
+    // Some FOI responses have no callsigns to look up, so this is not all we hold.
+    filesHeld: 'In the look-up',
     filesYears: 'Years',
-    filesLanePublished: 'Ofcom’s published lists',
-    filesLaneFoi: 'Released on request (Freedom of Information)',
+    filesLanePublished: 'Ofcom open data',
+    filesLaneFoi: 'Ofcom FOI responses',
     filesYearSpan: '{first} to {last}',
     filesNoYears: 'none',
     filesTotal: '{count} Ofcom publications, {first} to {last}.',
     filesNewest: 'Newest list: {date}, with {records} callsigns.',
-    filesAll: 'See all {count} publications',
     lookupHint: 'Resolved in-browser from a single small fetch – latest register state, parsed anatomy, and every sighting across the archive.',
     trust: 'Every value is a projection of an archived publication – copied straight from one dated file, never merged or reinterpreted; every claim traces to the source byte that asserts it. Nothing is independently verified – and disagreeing sources are both kept, unresolved.',
     waysInLabel: 'ways in',

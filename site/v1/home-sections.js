@@ -647,7 +647,7 @@ function mountFiles(host, model) {
     const body = el('tbody');
     for (const lane of files.lanes) {
       const row = el('tr');
-      row.appendChild(el('td', null, lane.lane === 'open-data' ? copy.filesLanePublished : copy.filesLaneFoi));
+      row.appendChild(el('td', null, lane.lane === 'open-data' ? link('files.html', copy.filesLanePublished) : link('foi-responses.html', copy.filesLaneFoi)));
       row.appendChild(el('td', null, lane.count.toLocaleString('en-GB')));
       row.appendChild(el('td', null, laneYears(lane)));
       body.appendChild(row);
@@ -662,9 +662,6 @@ function mountFiles(host, model) {
     host.appendChild(el('p', { class: 'files-newest' },
       fillTemplate(copy.filesNewest, { date: files.newest.date, records: files.newest.records.toLocaleString('en-GB') })));
   }
-  const all = el('p', { class: 'files-all' });
-  all.appendChild(link('files.html', fillTemplate(copy.filesAll, { count: files.count.toLocaleString('en-GB') })));
-  host.appendChild(all);
 }
 
 /** @param {HTMLElement} host @param {HomeModel} model */

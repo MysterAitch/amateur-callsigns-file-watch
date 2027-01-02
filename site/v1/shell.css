@@ -211,19 +211,27 @@ nav.section-pages a[aria-current]{font-weight:600;color:var(--ink)}
    takes what room is left; the first names the release and never breaks. */
 .files-list .files-table th:last-child,.files-list .files-table td:last-child{white-space:normal}
 .files-list .files-table td:first-child{white-space:nowrap}
+/* In the two lists of files the last column is a link, which stays whole. */
+.file-list .files-table td:last-child a{white-space:nowrap}
+/* The responses are in several tables, one under another, so their columns are
+   held to the same widths. One link there is longer, and breaks. */
+[data-page="foi"] .file-list .files-table td:last-child a{white-space:normal}
+@media(min-width:561px){
+  [data-page="foi"] .files-table{table-layout:fixed}
+  [data-page="foi"] .files-table th:first-child{width:128px}
+  [data-page="foi"] .files-table th:last-child{width:116px}}
 /* On a phone three columns left a note 75px, and one ran to seven lines. So a
-   row is two lines, as on a callsign's page: the release and its count, then the
-   words. The headings take the same two lines, each above what it names. */
+   row is its date and its file, and under them the rest. */
 @media(max-width:560px){
-  #published table,#published thead,#published tbody,#on-request table,#on-request thead,#on-request tbody{display:block}
-  #published tr,#on-request tr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;padding:8px 0;border-bottom:1px solid var(--line)}
-  #published thead tr,#on-request thead tr{border-bottom-color:var(--ink)}
-  #published th,#published td,#on-request th,#on-request td{padding:0;border:0}
-  #published tbody tr:last-child td,#on-request tbody tr:last-child td{border:0}
-  #published th:nth-child(2),#published td:nth-child(2),#on-request th:last-child,#on-request td:last-child{text-align:right}
-  #published th:last-child,#published td:last-child{grid-column:1/-1}
-  #published td:empty{display:none}
-  #on-request th:nth-child(2),#on-request td:nth-child(2){grid-column:1/-1;grid-row:2}}
+  .file-list :is(table,tbody){display:block}
+  .file-list .files-table{border-top:1px solid var(--ink)}
+  .file-list .files-table thead{display:none}
+  .file-list .files-table tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .file-list .files-table tbody tr td{grid-column:1/-1;padding:0;border:0;font-size:14px}
+  .file-list .files-table tbody tr td:first-child{grid-column:1;grid-row:1;font-size:16px}
+  .file-list .files-table tbody tr td:last-child{grid-column:2;grid-row:1;text-align:right}
+  .file-list .files-table td:empty{display:none}
+  #published td:nth-child(2)::after{content:" callsigns"}}
 /* Narrower still, the short tables of links break between words, and give the
    date a line of its own above its two links. */
 @media(max-width:280px){
@@ -231,7 +239,9 @@ nav.section-pages a[aria-current]{font-weight:600;color:var(--ink)}
   .files-list.series-list:not([id],.form-list)>.files-table tr{grid-template-columns:repeat(3,minmax(0,1fr))}
   :is(.files-list:not([id],.form-list)>.files-table,.withheld-endings .files-table) tr>:first-child{grid-column:1/-1;border-bottom:0}
   .files-table th,.files-table td,.files-list .files-table td:first-child,.files-table td:last-child{white-space:normal}
-  .files-table thead th,.files-table tbody td{padding-right:8px;font-size:14px}}
+  .files-table thead th,.files-table tbody td{padding-right:8px;font-size:14px}
+  /* Here a date and a file do not fit side by side, so the file goes last. */
+  .file-list .files-table tbody tr td:last-child{grid-column:1/-1;grid-row:auto;text-align:left}}
 :is(.files-table,.suffix-table) :is(.whose-day,.files-note){display:block;font-size:14px;color:var(--muted)}
 /* The page of callsign series has a table for each level, one under another, so
    their columns are held to the same widths and their figures to one edge. */

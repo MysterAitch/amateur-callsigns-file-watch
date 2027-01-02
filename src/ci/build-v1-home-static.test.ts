@@ -43,8 +43,8 @@ const MARCH_2027: Dataset[] = [
   { lane: 'open-data', vintage: '2027-03-16', title: 'Ofcom open data, 2027-03-16', classes: ['register-snapshot'], rows: 4321, unkeyable: 2 },
 ];
 const MARCH_2027_ROWS = [
-  ['Ofcom’s published lists', '2', '2019 to 2027'],
-  ['Released on request (Freedom of Information)', '1', '2011'],
+  ['Ofcom open data', '2', '2019 to 2027'],
+  ['Ofcom FOI responses', '1', '2011'],
 ];
 
 // A newer register arriving after MARCH_2027. Known answers: published lists
@@ -113,10 +113,6 @@ function newestList(scope: ParentNode): string {
   return norm(scope.querySelector(`${FILES} .files-newest`)?.textContent);
 }
 
-function allFiles(scope: ParentNode): string {
-  return norm(scope.querySelector(`${FILES} .files-all`)?.textContent);
-}
-
 describe('build-v1-home-static - the home page served with no script', { tags: ['unit'] }, () => {
   it('HomePage_WhenServedWithNoScript_StatesTheFiguresOfTheManifestItWasBuiltFrom', () => {
     const dir = scaffold(holdingsJson(MARCH_2027));
@@ -124,7 +120,8 @@ describe('build-v1-home-static - the home page served with no script', { tags: [
     const doc = served(dir);
     expect(fileRows(doc)).toEqual(MARCH_2027_ROWS);
     expect(newestList(doc)).toBe('Newest list: 16 March 2027, with 4,323 callsigns.');
-    expect(allFiles(doc)).toBe('See all 3 publications');
+    // Each count is one of a list that is a page of its own, one link away.
+    expect([...doc.querySelectorAll(`${FILES} tbody a`)].map(a => a.getAttribute('href'))).toEqual(['files.html', 'foi-responses.html']);
   });
 
   it('HomePage_WhenAFileReleasedOnRequestIsNewerThanTheRegister_CountsItAndKeepsTheRegisterAsTheNewestList', () => {
@@ -132,11 +129,10 @@ describe('build-v1-home-static - the home page served with no script', { tags: [
     buildV1HomeStatic(dir);
     const doc = served(dir);
     expect(fileRows(doc)).toEqual([
-      ['Ofcom’s published lists', '2', '2019 to 2027'],
-      ['Released on request (Freedom of Information)', '2', '2011 to 2027'],
+      ['Ofcom open data', '2', '2019 to 2027'],
+      ['Ofcom FOI responses', '2', '2011 to 2027'],
     ]);
     expect(newestList(doc)).toBe('Newest list: 16 March 2027, with 4,323 callsigns.');
-    expect(allFiles(doc)).toBe('See all 4 publications');
   });
 
   it('HomePage_WhenAPublicationNewerThanTheRegisterIsNotARegister_NeverPresentsTheTwoAsOne', () => {
@@ -180,15 +176,13 @@ describe('build-v1-home-static - publications arriving and edge cases', { tags: 
     buildV1HomeStatic(dir);
     const doc = served(dir);
     expect(fileRows(doc)).toEqual([
-      ['Ofcom’s published lists', '3', '2019 to 2027'],
-      ['Released on request (Freedom of Information)', '1', '2011'],
+      ['Ofcom open data', '3', '2019 to 2027'],
+      ['Ofcom FOI responses', '1', '2011'],
     ]);
     expect(newestList(doc)).toBe('Newest list: 19 September 2027, with 5,000 callsigns.');
-    expect(allFiles(doc)).toBe('See all 4 publications');
     const text = norm(doc.body.textContent);
     expect(text).not.toContain('4,323');
     expect(text).not.toContain('2027-03-16');
-    expect(text).not.toContain('all 3 publications');
   });
 
   it('StampMarkedRegion_TwoRegionsAndAnUnclosedMarker_ReplacesEachClosedRegionAndNothingBetween', () => {

@@ -69,7 +69,8 @@ function sections() {
     {
       label: j.files,
       pages: [
-        { id: 'files', label: j.allFiles, href: 'files.html' },
+        { id: 'files', label: j.openData, href: 'files.html' },
+        { id: 'foi', label: j.foi, href: 'foi-responses.html' },
         { id: 'raw', label: j.raw, href: 'how-to-get-the-raw-data.html' },
       ],
       // One release, reached from the lists of them.

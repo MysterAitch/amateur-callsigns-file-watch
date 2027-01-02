@@ -201,6 +201,7 @@ const HOME_TARGETS = [
   'action=callsign.html',
   'href=callsign.html',
   'href=files.html',
+  'href=foi-responses.html',
   'href=how-to-get-the-raw-data.html',
 ];
 
@@ -213,7 +214,15 @@ const HOSTILE_VALUES: readonly { name: string; value: string }[] = [
 
 describe('v1 home page - what can reach a link target', { tags: ['ui'] }, () => {
   it('HomePage_RenderedFromItsDefaultModel_CarriesOnlyTheTargetsWrittenInItsSource', () => {
-    expect([...new Set(targetsOf(renderedHome(defaultHomeModel())))].sort()).toEqual(HOME_TARGETS);
+    const model = defaultHomeModel();
+    // The two lists are linked from their counts, which the defaults do not have.
+    const lists = ['href=files.html', 'href=foi-responses.html'];
+    expect([...new Set(targetsOf(renderedHome(model)))].sort()).toEqual(HOME_TARGETS.filter(target => !lists.includes(target)));
+    const counted = { ...model, files: { ...model.files, lanes: [
+      { lane: 'open-data' as const, count: 1, firstYear: 2019, lastYear: 2019 },
+      { lane: 'foi' as const, count: 1, firstYear: 2011, lastYear: 2011 },
+    ] } };
+    expect([...new Set(targetsOf(renderedHome(counted)))].sort()).toEqual(HOME_TARGETS);
   });
 
   it('HomePage_WhenEveryTextFieldOfTheFetchedManifestIsAHostileValue_CarriesNoTargetBeyondItsOwn', () => {
