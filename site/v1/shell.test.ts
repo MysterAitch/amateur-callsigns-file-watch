@@ -21,11 +21,12 @@ describe('v1 shell - the chrome as rendered', { tags: ['ui'] }, () => {
 
   it('Menu_OnThePageOfClubCallsigns_MarksItsSectionAndShowsThePagesOfThatSectionBelow', () => {
     expect(row('clubs', 'nav.journeys')).toEqual([
-      ['Callsigns', 'anatomy.html', 'true'],
+      ['Callsigns', 'callsign.html', 'true'],
       ['Files', 'files.html', null],
       ['Timeline', 'timeline.html', null],
     ]);
     expect(row('clubs', 'nav.section-pages')).toEqual([
+      ['Look up', 'callsign.html', null],
       ['Anatomy', 'anatomy.html', null],
       ['Series', 'callsign-series.html', null],
       ['Clubs', 'club-callsigns.html', 'page'],
@@ -46,14 +47,16 @@ describe('v1 shell - the chrome as rendered', { tags: ['ui'] }, () => {
     ]);
   });
 
-  it.each([
-    ['ARelease', 'release', 'Files'],
-    ['ACallsignLookedUp', 'lookup', 'Callsigns'],
-  ])('Menu_OnThePageOf%s_MarksTheSectionItIsInButNoPage', (_what, place, section) => {
-    // Neither page has a link of its own in the menu.
-    expect(row(place, 'nav.journeys').filter(([, , current]) => current !== null).map(([label, , current]) => [label, current])).toEqual([[section, 'true']]);
-    expect(row(place, 'nav.section-pages').length).toBeGreaterThan(1);
-    expect(row(place, 'nav.section-pages').filter(([, , current]) => current !== null)).toEqual([]);
+  it('Menu_OnThePageOfARelease_MarksTheSectionItIsInButNoPage', () => {
+    // A release has no link of its own in the menu.
+    expect(row('release', 'nav.journeys').filter(([, , current]) => current !== null)).toEqual([['Files', 'files.html', 'true']]);
+    expect(row('release', 'nav.section-pages').length).toBeGreaterThan(1);
+    expect(row('release', 'nav.section-pages').filter(([, , current]) => current !== null)).toEqual([]);
+  });
+
+  it('Menu_OnThePageOfACallsignLookedUp_MarksLookUpAmongThePagesOfCallsigns', () => {
+    expect(row('lookup', 'nav.journeys').filter(([, , current]) => current !== null)).toEqual([['Callsigns', 'callsign.html', 'true']]);
+    expect(row('lookup', 'nav.section-pages').filter(([, , current]) => current !== null)).toEqual([['Look up', 'callsign.html', 'page']]);
   });
 
   it.each(['home', 'not-found'])('Menu_OnAPageInNoSection_%s_MarksNoneAndHasNoSecondRow', (place) => {
@@ -124,13 +127,6 @@ describe('v1 shell - the chrome as rendered', { tags: ['ui'] }, () => {
   it('SiteBar_OnTheFrontPageAndOnTheLookupPage_LeavesTheLookupToThePagesOwnForm', () => {
     expect(renderSiteBar('home').querySelector('form')).toBeNull();
     expect(renderSiteBar('lookup').querySelector('form')).toBeNull();
-  });
-
-  it('SiteBar_AsRendered_OffersTheLookupAsAFormAndNotAlsoAsALink', () => {
-    for (const page of ['home', 'lookup', 'timeline']) {
-      const hrefs = [...renderSiteBar(page).querySelectorAll('nav a')].map(a => a.getAttribute('href'));
-      expect(hrefs, page).not.toContain('callsign.html');
-    }
   });
 
   it('SiteBar_AsRendered_CarriesNoIdentityStripBesideTheSiteName', () => {

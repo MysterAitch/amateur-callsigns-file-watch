@@ -83,9 +83,9 @@ describe('the header and footer of one page', { tags: ['unit'] }, () => {
     expect(chip?.getAttribute('title')).toContain('16 March 2027');
   });
 
-  it('CallsignPage_WhichHasNoLinkInTheMenu_MarksNoPageAndLeavesTheLookupToThePage', () => {
+  it('CallsignPage_AsBuilt_IsMarkedInTheMenuAndLeavesTheLookupFormToThePage', () => {
     const doc = read(shellPage(PAGE('lookup'), FACTS, 'a page'));
-    expect(doc.querySelectorAll('[aria-current="page"]')).toHaveLength(0);
+    expect([...doc.querySelectorAll('[aria-current="page"]')].map(a => a.getAttribute('href'))).toEqual(['callsign.html']);
     expect(doc.querySelector('header form')).toBeNull();
     expect(doc.querySelector('footer .chip')).not.toBeNull();
   });

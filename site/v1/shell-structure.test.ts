@@ -196,10 +196,9 @@ describe('v1 shell - the same header and footer on every page', { tags: ['ui'] }
   });
 
   it('V1Pages_AsServed_MarkThemselvesInTheMenuSoThatNoPageIsLeftOutOfIt', () => {
-    // Three have no link of their own: a release (file.html is its template) is
-    // reached from Files, the lookup page through a form, and the not-found
-    // page by accident.
-    const unlisted = ['404.html', 'callsign.html', 'file.html'];
+    // Two have no link of their own: a release (file.html is its template) is
+    // reached from Files, and the not-found page by accident.
+    const unlisted = ['404.html', 'file.html'];
     for (const page of PAGES) {
       const current = [...parse(read(page)).querySelectorAll('header.sitebar a[aria-current="page"]')].map((a) => a.getAttribute('href'));
       expect(current, page).toEqual(unlisted.includes(page) ? [] : [page]);
@@ -237,7 +236,6 @@ describe('v1 shell - the same header and footer on every page', { tags: ['ui'] }
         expect(doc.querySelectorAll(`[id="${id}"]`).length, page).toBe(1);
         expect(form.querySelector('label')?.getAttribute('for'), page).toBe(id);
       }
-      expect(doc.querySelector('header.sitebar nav a[href="callsign.html"]'), page).toBeNull();
     }
   });
 

@@ -56,6 +56,7 @@ function sections() {
     {
       label: j.callsigns,
       pages: [
+        { id: 'lookup', label: j.lookup, href: 'callsign.html' },
         { id: 'anatomy', label: j.anatomy, href: 'anatomy.html' },
         { id: 'series', label: j.series, href: 'callsign-series.html' },
         { id: 'clubs', label: j.clubs, href: 'club-callsigns.html' },
@@ -63,8 +64,7 @@ function sections() {
         { id: 'withheld', label: j.withheld, href: 'withheld-suffixes.html' },
         { id: 'glossary', label: j.glossary, href: 'glossary.html' },
       ],
-      // One callsign, reached through the lookup form.
-      unlisted: 'lookup',
+      unlisted: '',
     },
     {
       label: j.files,
@@ -101,8 +101,8 @@ const sectionOf = (place) => (place === '' ? undefined
  */
 export const isPlace = (place) => place === HOME || sectionOf(place) !== undefined;
 
-// The lookup is offered in the header as a form, not as a link to a page that
-// holds a form: one step to an answer from anywhere. The front page and the
+// The header offers the lookup as a form as well as in the menu, so that an
+// answer is one step away from anywhere. The front page and the
 // lookup page each hold a lookup form of their own, so the header leaves it to
 // them; two on one page would be two boxes asking the same question.
 const PAGES_WITH_THEIR_OWN_LOOKUP = [HOME, 'lookup'];

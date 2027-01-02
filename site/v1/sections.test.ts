@@ -33,7 +33,7 @@ import {
   captionEdge,
   estimateCaptionWidthPx,
 } from './callsign-sections.js';
-import { renderFooter, renderSiteBar } from './shell.js';
+import { renderFooter } from './shell.js';
 import { datedFactChipParts } from './chip.js';
 import { preserveLookupInput } from './callsign-page.js';
 import { provenanceChip, inlineTerm, termCue, wireTermPopovers } from './glossary.js';
@@ -2452,14 +2452,14 @@ describe('the not-found page', { tags: ['ui'] }, () => {
     const items = [...doc.querySelectorAll('main .sitemap > li')];
 
     const alone = items.filter(item => item.querySelector('ul') === null);
-    expect(alone.map(item => href(item.querySelector('a')))).toEqual(['index.html', 'callsign.html']);
+    expect(alone.map(item => href(item.querySelector('a')))).toEqual(['index.html']);
 
     const listed = items.filter(item => item.querySelector('ul') !== null)
       .map(item => [item.firstElementChild?.textContent, [...item.querySelectorAll('ul > li')].map(page => href(page.querySelector('a')))]);
     // A section's own link opens its first page, whose header lists the rest.
     const inMenu = [...doc.querySelectorAll('nav.journeys a')].map((section) => {
-      const page = (href(section) ?? '').replace('.html', '');
-      return [section.textContent, [...renderSiteBar(page).querySelectorAll('nav.section-pages a')].map(href)];
+      const first = new DOMParser().parseFromString(servedV1Page(href(section) ?? ''), 'text/html');
+      return [section.textContent, [...first.querySelectorAll('nav.section-pages a')].map(href)];
     });
     expect(inMenu).toHaveLength(3);
     expect(listed).toEqual(inMenu);
