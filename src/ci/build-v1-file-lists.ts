@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 
 /**
- * The two pages that list what Ofcom published: its open data (files.html), and
- * its responses to Freedom of Information requests (ofcom-foi-responses.html). Both
- * are written at deploy through site/v1/files-sections.js, and no list is
- * committed in either.
+ * The two pages that list what Ofcom published: its open data
+ * (ofcom-open-data.html), and its responses to Freedom of Information requests
+ * (ofcom-foi-responses.html). Both are written at deploy through
+ * site/v1/files-sections.js, and no list is committed in either.
  *
  * WHICH RESPONSES ARE LISTED. Every one in the archive, whether or not the
  * look-up uses it: the page is named for all of them. Those it uses are the
@@ -28,7 +28,7 @@
  * Usage: node src/ci/build-v1-file-lists.ts <site-root> [archive-dir]
  *   reads    <site-root>/callsign/data/datasets.json, <site-root>/holdings.json,
  *            and the archive (default: archive)
- *   rewrites the marked region of <site-root>/files.html and ofcom-foi-responses.html
+ *   rewrites the marked region of both pages in <site-root>
  */
 
 import * as fs from 'fs';
@@ -172,7 +172,7 @@ export function buildV1FileLists(siteRoot: string, archiveDir: string = 'archive
   const openData = { firstYear: years.length > 0 ? Math.min(...years) : null, lastYear: years.length > 0 ? Math.max(...years) : null, published };
   const foi = foiModel(datasets, archiveDir);
 
-  const files = path.join(siteRoot, 'files.html');
+  const files = path.join(siteRoot, 'ofcom-open-data.html');
   const responses = path.join(siteRoot, 'ofcom-foi-responses.html');
   const pages: [string, string][] = [
     [files, stamp(files, renderStatic(openData), OPEN_DATA_REGION_START, OPEN_DATA_REGION_END)],

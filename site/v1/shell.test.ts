@@ -22,7 +22,7 @@ describe('v1 shell - the chrome as rendered', { tags: ['ui'] }, () => {
   it('Menu_OnThePageOfClubCallsigns_MarksItsSectionAndShowsThePagesOfThatSectionBelow', () => {
     expect(row('clubs', 'nav.journeys')).toEqual([
       ['Callsigns', 'callsign.html', null],
-      ['Data', 'files.html', null],
+      ['Data', 'ofcom-open-data.html', null],
       ['Summaries', 'callsign-series.html', 'true'],
     ]);
     expect(row('clubs', 'nav.section-pages')).toEqual([
@@ -41,17 +41,17 @@ describe('v1 shell - the chrome as rendered', { tags: ['ui'] }, () => {
       ['Withheld suffixes', 'withheld-suffixes.html', 'page'],
       ['Glossary', 'glossary.html', null],
     ]);
-    expect(row('raw', 'nav.section-pages')).toEqual([
-      ['Ofcom open data', 'files.html', null],
+    expect(row('using', 'nav.section-pages')).toEqual([
+      ['Ofcom open data', 'ofcom-open-data.html', null],
       ['Ofcom FOI responses', 'ofcom-foi-responses.html', null],
       ['Reference tables', 'reference-tables.html', null],
-      ['Get the raw data', 'how-to-get-the-raw-data.html', 'page'],
+      ['Using the data', 'using-the-data.html', 'page'],
     ]);
   });
 
   it('Menu_OnThePageOfARelease_MarksTheSectionItIsInButNoPage', () => {
     // A release has no link of its own in the menu.
-    expect(row('release', 'nav.journeys').filter(([, , current]) => current !== null)).toEqual([['Data', 'files.html', 'true']]);
+    expect(row('release', 'nav.journeys').filter(([, , current]) => current !== null)).toEqual([['Data', 'ofcom-open-data.html', 'true']]);
     expect(row('release', 'nav.section-pages').length).toBeGreaterThan(1);
     expect(row('release', 'nav.section-pages').filter(([, , current]) => current !== null)).toEqual([]);
   });
@@ -150,7 +150,7 @@ describe('v1 shell - the chrome as rendered', { tags: ['ui'] }, () => {
     // Ofcom lets its files be copied if its copyright is acknowledged.
     const foot = renderFooter();
     expect(foot.textContent).toContain('Ofcom’s files are © Ofcom.');
-    expect(foot.querySelector('a')?.getAttribute('href')).toBe('how-to-get-the-raw-data.html#reuse');
+    expect(foot.querySelector('a')?.getAttribute('href')).toBe('using-the-data.html');
   });
 
   it('Footer_OnEveryPage_LinksToAFormForReportingAMistake', () => {

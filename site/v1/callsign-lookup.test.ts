@@ -876,10 +876,12 @@ describe('Callsign page: structure and wording', { tags: ['ui'] }, () => {
     expect(geo.years.map((y) => y.year)).toEqual([2021, 2022, 2023, 2024, 2025, 2026]);
   });
 
-  it('RelatedViews_RawDataLink_PromisesOnlyTheArchiveAndHowTheDatabasesAreBuilt', () => {
-    const extras = render(CURRENT_RECORD(), ARCHIVE, 'G3UO').querySelector('section[data-section="extras"]')?.textContent ?? '';
-    expect(extras).toContain('Get the raw data');
-    for (const promise of ['zip', 'SQLite', 'ledger', 'download the']) expect(extras).not.toContain(promise);
+  it('RelatedViews_UsingTheDataLink_SaysWhatThatPageAnswersAndPromisesNoDownload', () => {
+    const extras = render(CURRENT_RECORD(), ARCHIVE, 'G3UO').querySelector('section[data-section="extras"]');
+    const said = extras?.textContent ?? '';
+    expect(said).toContain('Using the data says who owns it, and what you may do with it.');
+    expect([...(extras?.querySelectorAll('li a') ?? [])].map(a => a.getAttribute('href'))).toContain('using-the-data.html');
+    for (const promise of ['zip', 'SQLite', 'ledger', 'download the']) expect(said).not.toContain(promise);
   });
 });
 

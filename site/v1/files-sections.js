@@ -105,7 +105,7 @@ const listSection = (id, heading, rows) => el('section', { class: 'files-list fi
 /** @param {HTMLElement} lists @param {...HTMLElement} side */
 const withSide = (lists, ...side) => el('div', { class: 'files-page' }, lists, el('aside', { class: 'files-side' }, ...side));
 
-const howToGet = () => sideSection(V1_COPY.filesPage.usingLabel, link('how-to-get-the-raw-data.html', V1_COPY.filesPage.howToGet));
+const usingThem = () => sideSection(V1_COPY.filesPage.usingLabel, link('using-the-data.html', V1_COPY.filesPage.using));
 
 /**
  * Ofcom's open data: every list it has published there, below the heading.
@@ -129,7 +129,7 @@ export function renderStatic(model) {
     listSection('published', null, table([copy.release, copy.callsigns, copy.notes, copy.getFile], rows)));
   const others = sideSection(copy.othersLabel, copy.others, link('ofcom-foi-responses.html', V1_COPY.foiPage.title), '.');
   others.setAttribute('id', 'on-request');
-  return withSide(lists, sideSection(copy.sourceLabel, copy.source), others, howToGet());
+  return withSide(lists, sideSection(copy.sourceLabel, copy.source), others, usingThem());
 }
 
 /**
@@ -157,7 +157,7 @@ export function renderFoiResponses(model) {
     if (id === 'forbidden-suffixes') section.appendChild(el('p', { class: 'note' }, copy.suffixes, link('withheld-suffixes.html', copy.suffixesLink), '.'));
     lists.appendChild(section);
   }
-  return withSide(lists, sideSection(files.sourceLabel, copy.source, link(OFCOM_RESPONSES, copy.sourceLink), '.'), sideSection(copy.datesLabel, copy.dates), howToGet());
+  return withSide(lists, sideSection(files.sourceLabel, copy.source, link(OFCOM_RESPONSES, copy.sourceLink), '.'), sideSection(copy.datesLabel, copy.dates), usingThem());
 }
 
 // Where a reader can find each table's source. A table with many has them row
@@ -198,5 +198,5 @@ export function renderReferenceTables(tables) {
   return withSide(lists,
     sideSection(copy.ownPageLabel, link('contest-callsigns.html', copy.contest), el('br'), link('withheld-suffixes.html', V1_COPY.journeys.withheld)),
     sideSection(copy.madeLabel, copy.made, link(TABLES_ON_GITHUB, copy.notesLink), '.'),
-    howToGet());
+    usingThem());
 }

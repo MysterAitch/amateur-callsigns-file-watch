@@ -1817,7 +1817,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     const doc = new DOMParser().parseFromString(PAGE, 'text/html');
     const said = doc.getElementById('not-started');
     expect(said?.textContent).toBe('The look-up has not started. Part of this page may be missing or still loading. Reloading the page may help. The files themselves can still be downloaded.');
-    expect([...(said?.querySelectorAll('a') ?? [])].map(a => a.getAttribute('href'))).toEqual(['files.html']);
+    expect([...(said?.querySelectorAll('a') ?? [])].map(a => a.getAttribute('href'))).toEqual(['ofcom-open-data.html']);
     // It shows by the stylesheet alone: no script is there to show it.
     const css = fs.readFileSync(path.join(import.meta.dirname, 'shell.css'), 'utf8').replace(/\s+/g, ' ');
     expect(css).toMatch(/#not-started\{[^}]*visibility:hidden[^}]*animation:not-started 0s 10s forwards\}/);
@@ -1840,7 +1840,7 @@ describe('Callsign page entry point', { tags: ['ui'] }, () => {
     // And it does not go on to ask for a callsign it cannot look up.
     expect(doc.querySelector('head noscript style')?.textContent).toContain('#lookup-prompt { display: none }');
     expect(doc.getElementById('lookup-prompt')?.textContent).toContain('Enter a callsign above');
-    expect([...(said?.querySelectorAll('a') ?? [])].map(a => a.getAttribute('href'))).toEqual(['files.html']);
+    expect([...(said?.querySelectorAll('a') ?? [])].map(a => a.getAttribute('href'))).toEqual(['ofcom-open-data.html']);
   });
 });
 

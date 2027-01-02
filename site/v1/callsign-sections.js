@@ -3434,10 +3434,7 @@ function mountExtras(host, model) {
   prov.appendChild(el('summary', null, V1_COPY.callsign.extrasLabel));
   const pb = el('div', { class: 'b' });
   const ul = el('ul');
-  const liRaw = el('li');
-  liRaw.appendChild(link('how-to-get-the-raw-data.html', 'Get the raw data'));
-  liRaw.append(` ${V1_COPY.callsign.rawDataLead}`);
-  ul.appendChild(liRaw);
+  ul.appendChild(el('li', null, link('using-the-data.html', V1_COPY.journeys.using), ` ${V1_COPY.callsign.usingLead}`));
   pb.appendChild(ul);
   pb.appendChild(el('p', null, V1_COPY.callsign.footer));
   prov.appendChild(pb);

@@ -117,7 +117,7 @@ describe('v1 shell - what each page holds before the site is built', { tags: ['u
 describe('v1 shell - skip link on every page', { tags: ['ui'] }, () => {
   it('V1Pages_TheSetChecked_IsEveryRootServedPage', () => {
     assertNonEmpty(PAGES, 'site/v1/*.html');
-    expect(PAGES).toEqual(expect.arrayContaining(['index.html', 'files.html', 'ofcom-foi-responses.html', 'callsign.html', 'on-this-day.html', 'timeline.html', 'how-to-get-the-raw-data.html', 'glossary.html', 'anatomy.html', '404.html']));
+    expect(PAGES).toEqual(expect.arrayContaining(['index.html', 'ofcom-open-data.html', 'ofcom-foi-responses.html', 'reference-tables.html', 'callsign.html', 'on-this-day.html', 'timeline.html', 'using-the-data.html', 'glossary.html', 'anatomy.html', '404.html']));
   });
 
   it('V1Pages_WhenFirstTabbedInto_OfferASkipLinkThatLandsOnTheMainLandmark', () => {
@@ -196,9 +196,10 @@ describe('v1 shell - the same header and footer on every page', { tags: ['ui'] }
   });
 
   it('V1Pages_AsServed_MarkThemselvesInTheMenuSoThatNoPageIsLeftOutOfIt', () => {
-    // Two have no link of their own: a release (file.html is its template) is
-    // reached from the lists of them, and the not-found page by accident.
-    const unlisted = ['404.html', 'file.html'];
+    // Four have no link of their own: a release (file.html is its template) is
+    // reached from the lists of them, the not-found page by accident, and the
+    // other two are old addresses that send a reader on.
+    const unlisted = ['404.html', 'file.html', 'files.html', 'how-to-get-the-raw-data.html'];
     for (const page of PAGES) {
       const current = [...parse(read(page)).querySelectorAll('header.sitebar a[aria-current="page"]')].map((a) => a.getAttribute('href'));
       expect(current, page).toEqual(unlisted.includes(page) ? [] : [page]);

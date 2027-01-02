@@ -260,9 +260,9 @@ async function main(): Promise<void> {
   //    root, and an old pre-move URL that is not part of the v1 surface must
   //    serve the honest static 404 (not a redirect, not a broken link).
   await expectPageContent('../', { include: ['UK amateur radio callsigns', 'Look up'] }, 'root / (v1 home)');
-  // The files page is a placeholder until its list is stamped at deploy, so the
+  // A page of files is a placeholder until its list is stamped at deploy, so the
   // check asks for the list's own table, not only the heading.
-  await expectPageContent('../files.html', { include: ['UK amateur radio callsigns', '<h1>Ofcom open data</h1>', 'class="files-table"'], exclude: ['This page is filled in when the site is built.'] }, 'root /files.html (v1)');
+  await expectPageContent('../ofcom-open-data.html', { include: ['UK amateur radio callsigns', '<h1>Ofcom open data</h1>', 'class="files-table"'], exclude: ['This page is filled in when the site is built.'] }, 'root /ofcom-open-data.html (v1)');
   await expectPageContent('../ofcom-foi-responses.html', { include: ['UK amateur radio callsigns', '<h1>Ofcom FOI responses</h1>', 'class="files-table"'], exclude: ['This page is filled in when the site is built.'] }, 'root /ofcom-foi-responses.html (v1)');
   await expectPageContent('../reference-tables.html', { include: ['UK amateur radio callsigns', '<h1>Reference tables</h1>', 'class="files-table"'], exclude: ['This page is filled in when the site is built.'] }, 'root /reference-tables.html (v1)');
   await expectPageContent('../club-callsigns.html', { include: ['UK amateur radio callsigns', '<h1>Club callsigns</h1>', 'class="files-table"'], exclude: ['This page is filled in when the site is built.'] }, 'root /club-callsigns.html (v1)');
@@ -276,7 +276,7 @@ async function main(): Promise<void> {
   // A release's page is written at deploy from a template, and its name changes
   // with each publication, so the pages checked are the ones each list links to
   // first. A page still saying it is to be filled in is the template.
-  for (const [lane, list] of [['open-data', 'files.html'], ['foi', 'ofcom-foi-responses.html']] as const) {
+  for (const [lane, list] of [['open-data', 'ofcom-open-data.html'], ['foi', 'ofcom-foi-responses.html']] as const) {
     const page = await firstReleasePageLinked(lane, list);
     if (page === null) { fail(`release page (${lane})`, `${list} links to none`); continue; }
     await expectPageContent(`../${page}`, { include: ['UK amateur radio callsigns', 'class="file-get"', 'href="https://github.com/MysterAitch/amateur-callsigns-file-watch/raw/main/archive/'], exclude: ['This page is filled in when the site is built.'] }, `root /${page} (v1)`);
@@ -284,7 +284,11 @@ async function main(): Promise<void> {
   await expectPageContent('../callsign.html', { include: ['UK amateur radio callsigns', 'Look up a callsign'] }, 'root /callsign.html (v1)');
   await expectPageContent('../on-this-day.html', { include: ['UK amateur radio callsigns', '<h1>On this day</h1>'] }, 'root /on-this-day.html (v1)');
   await expectPageContent('../timeline.html', { include: ['UK amateur radio callsigns', '<h1>Timeline</h1>'] }, 'root /timeline.html (v1)');
-  await expectPageContent('../how-to-get-the-raw-data.html', { include: ['UK amateur radio callsigns', '<h1>Get the raw data</h1>'] }, 'root /how-to-get-the-raw-data.html (v1)');
+  await expectPageContent('../using-the-data.html', { include: ['UK amateur radio callsigns', '<h1>Using the data</h1>'] }, 'root /using-the-data.html (v1)');
+  // The old addresses of two pages still answer, and send a reader on.
+  for (const [from, to] of [['files.html', 'ofcom-open-data.html'], ['how-to-get-the-raw-data.html', 'using-the-data.html']] as const) {
+    await expectPageContent(`../${from}`, { include: [`<meta http-equiv="refresh" content="0; url=${to}">`, `<a href="${to}">`] }, `root /${from} (moved)`);
+  }
   await expectPageContent('../glossary.html', { include: ['UK amateur radio callsigns', 'Reading the record'] }, 'root /glossary.html (v1)');
   await expectPageContent('../anatomy.html', { include: ['UK amateur radio callsigns', '<figure class="anatomy-figure">'] }, 'root /anatomy.html (v1)');
   // The root-served history manifests the two pages fetch (issue #932).

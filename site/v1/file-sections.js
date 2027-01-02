@@ -134,7 +134,7 @@ export function renderStatic(model) {
   page.appendChild(pageHead(model.heading, [
     { label: V1_COPY.journeys.home, href: 'index.html' },
     model.kind === 'published'
-      ? { label: V1_COPY.filesPage.title, href: 'files.html' }
+      ? { label: V1_COPY.filesPage.title, href: 'ofcom-open-data.html' }
       : { label: V1_COPY.foiPage.title, href: 'ofcom-foi-responses.html' },
   ]));
 

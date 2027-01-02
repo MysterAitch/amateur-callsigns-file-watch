@@ -72,7 +72,7 @@ export const V1_COPY = {
     openData: 'Ofcom open data',
     foi: 'Ofcom FOI responses',
     reference: 'Reference tables',
-    raw: 'Get the raw data',
+    using: 'Using the data',
     summaries: 'Summaries',
     series: 'Series',
     clubs: 'Clubs',
@@ -140,7 +140,7 @@ export const V1_COPY = {
     othersLabel: 'Lists given to people who asked',
     others: 'These are with the ',
     usingLabel: 'Using the files',
-    howToGet: 'How to get the files',
+    using: 'Who owns them, and how you may use them',
   },
   // Ofcom's responses to Freedom of Information requests, under what each gives.
   foiPage: {
@@ -404,8 +404,8 @@ export const V1_COPY = {
     heldOnly: 'The oldest copy lists only the callsigns that were held, and does not say when it was updated. A callsign missing from it may have been available or withdrawn. It has a regional letter in brackets after some callsigns, as in “G0B (M)”, which our CSV leaves out.',
   },
   filePage: {
-    title: '{heading} · Files · UK amateur radio callsigns',
-    templateTitle: 'A file · Files · UK amateur radio callsigns',
+    title: '{heading} · Data · UK amateur radio callsigns',
+    templateTitle: 'A file · Data · UK amateur radio callsigns',
     // What a page is called in a tab and in a list of search results, where
     // nothing around it says which release it is.
     publishedTitle: 'Ofcom open data, {date}',
@@ -569,8 +569,8 @@ export const V1_COPY = {
         say: 'One callsign, resolved from a single small fetch: latest register state, parsed anatomy, and every sighting across the archive.',
       },
       rawData: {
-        name: 'Get the raw data',
-        say: 'Every archived publication is preserved byte-for-byte in the open repository, with provenance carried to the byte. See where to find the files, and how the databases are built from them.',
+        name: 'Using the data',
+        say: 'Who owns the files and tables, and what you may do with them.',
       },
     },
   },
@@ -984,10 +984,8 @@ export const V1_COPY = {
     seriesLinkOut: 'The {series} series, and how many callsigns are in it',
     recordFidelityLabel: 'More than one row for this callsign',
     extrasLabel: 'Where this comes from',
-    // Follows the "Get the raw data" link on the callsign page. It must promise
-    // nothing how-to-get-the-raw-data.html does not offer; that page is the one
-    // place that says what is downloadable today.
-    rawDataLead: 'shows where the archived publications are kept, and the code that builds the databases from them.',
+    // Follows the "Using the data" link on the callsign page.
+    usingLead: 'says who owns it, and what you may do with it.',
     // The dial's two track labels and their controls.
     dial: {
       eventLabel: 'Event time',

@@ -49,7 +49,7 @@ export type IndexabilityIntent = 'always-noindex' | 'no-indexable-content' | 'wi
 const PAGE_INDEXABILITY: ReadonlyMap<string, IndexabilityIntent> = new Map([
   ['index.html', 'withheld-pre-launch'],
   // Placeholders as committed; each carries its list once build-v1-file-lists.ts has stamped it.
-  ['files.html', 'withheld-pre-launch'],
+  ['ofcom-open-data.html', 'withheld-pre-launch'],
   ['ofcom-foi-responses.html', 'withheld-pre-launch'],
   // Likewise, stamped by build-v1-reference-tables.ts.
   ['reference-tables.html', 'withheld-pre-launch'],
@@ -63,11 +63,14 @@ const PAGE_INDEXABILITY: ReadonlyMap<string, IndexabilityIntent> = new Map([
   ['callsign.html', 'no-indexable-content'],
   ['on-this-day.html', 'withheld-pre-launch'],
   ['timeline.html', 'withheld-pre-launch'],
-  ['how-to-get-the-raw-data.html', 'withheld-pre-launch'],
+  ['using-the-data.html', 'withheld-pre-launch'],
   ['glossary.html', 'withheld-pre-launch'],
   ['anatomy.html', 'withheld-pre-launch'],
   // A placeholder as committed, stamped by build-v1-series.ts.
   ['callsign-series.html', 'withheld-pre-launch'],
+  // Old addresses of two pages above. Each only sends a reader on.
+  ['files.html', 'always-noindex'],
+  ['how-to-get-the-raw-data.html', 'always-noindex'],
   ['404.html', 'always-noindex'],
 ]);
 

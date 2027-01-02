@@ -200,9 +200,9 @@ function renderedHome(model: ReturnType<typeof defaultHomeModel>): HTMLElement {
 const HOME_TARGETS = [
   'action=callsign.html',
   'href=callsign.html',
-  'href=files.html',
-  'href=how-to-get-the-raw-data.html',
   'href=ofcom-foi-responses.html',
+  'href=ofcom-open-data.html',
+  'href=using-the-data.html',
 ];
 
 // Every value of both corpora a guard must refuse, or that a page decodes into
@@ -216,7 +216,7 @@ describe('v1 home page - what can reach a link target', { tags: ['ui'] }, () => 
   it('HomePage_RenderedFromItsDefaultModel_CarriesOnlyTheTargetsWrittenInItsSource', () => {
     const model = defaultHomeModel();
     // The two lists are linked from their counts, which the defaults do not have.
-    const lists = ['href=files.html', 'href=ofcom-foi-responses.html'];
+    const lists = ['href=ofcom-open-data.html', 'href=ofcom-foi-responses.html'];
     expect([...new Set(targetsOf(renderedHome(model)))].sort()).toEqual(HOME_TARGETS.filter(target => !lists.includes(target)));
     const counted = { ...model, files: { ...model.files, lanes: [
       { lane: 'open-data' as const, count: 1, firstYear: 2019, lastYear: 2019 },

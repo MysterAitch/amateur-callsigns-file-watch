@@ -80,7 +80,7 @@ describe('root discovery files', { tags: ['unit'] }, () => {
     const urls = rootDiscoveryUrls(BASE);
     expect(urls).toEqual([
       'https://example.test/mirror/',
-      'https://example.test/mirror/files.html',
+      'https://example.test/mirror/ofcom-open-data.html',
       'https://example.test/mirror/ofcom-foi-responses.html',
       'https://example.test/mirror/reference-tables.html',
       'https://example.test/mirror/club-callsigns.html',
@@ -88,7 +88,7 @@ describe('root discovery files', { tags: ['unit'] }, () => {
       'https://example.test/mirror/withheld-suffixes.html',
       'https://example.test/mirror/on-this-day.html',
       'https://example.test/mirror/timeline.html',
-      'https://example.test/mirror/how-to-get-the-raw-data.html',
+      'https://example.test/mirror/using-the-data.html',
       'https://example.test/mirror/glossary.html',
       'https://example.test/mirror/anatomy.html',
       'https://example.test/mirror/callsign-series.html',
@@ -258,10 +258,11 @@ describe('per-page indexability', { tags: ['unit'] }, () => {
     }
   });
 
-  it('ServedPages_AtLaunch_OnlyTheNotFoundAndLookupPagesStayNoindex', () => {
+  it('ServedPages_AtLaunch_OnlyTheNotFoundAndLookupPagesAndOldAddressesStayNoindex', () => {
     const { dir } = build(true);
-    expect(pagesServedWith(dir, 'noindex')).toEqual(['404.html', 'callsign.html']);
-    expect(pagesServedWith(dir, 'index')).toEqual(htmlPagesIn(V1_DIR).filter(page => page !== '404.html' && page !== 'callsign.html' && page !== RELEASE_TEMPLATE));
+    const kept = ['404.html', 'callsign.html', 'files.html', 'how-to-get-the-raw-data.html'];
+    expect(pagesServedWith(dir, 'noindex')).toEqual(kept);
+    expect(pagesServedWith(dir, 'index')).toEqual(htmlPagesIn(V1_DIR).filter(page => !kept.includes(page) && page !== RELEASE_TEMPLATE));
   });
 
   it('RootSitemap_AtLaunch_ListsExactlyThePagesServedAsIndexable', () => {

@@ -647,7 +647,7 @@ function mountFiles(host, model) {
     const body = el('tbody');
     for (const lane of files.lanes) {
       const row = el('tr');
-      row.appendChild(el('td', null, lane.lane === 'open-data' ? link('files.html', copy.filesLanePublished) : link('ofcom-foi-responses.html', copy.filesLaneFoi)));
+      row.appendChild(el('td', null, lane.lane === 'open-data' ? link('ofcom-open-data.html', copy.filesLanePublished) : link('ofcom-foi-responses.html', copy.filesLaneFoi)));
       row.appendChild(el('td', null, lane.count.toLocaleString('en-GB')));
       row.appendChild(el('td', null, laneYears(lane)));
       body.appendChild(row);
@@ -988,7 +988,7 @@ function mountWaysIn(host) {
   // appear here — nothing on the surface points off it.
   const cards = [
     { idx: '01', card: V1_COPY.home.cards.lookup, href: 'callsign.html' },
-    { idx: '02', card: V1_COPY.home.cards.rawData, href: 'how-to-get-the-raw-data.html' },
+    { idx: '02', card: V1_COPY.home.cards.rawData, href: 'using-the-data.html' },
   ];
   for (const c of cards) {
     const mod = el('div', { class: 'mod' });
