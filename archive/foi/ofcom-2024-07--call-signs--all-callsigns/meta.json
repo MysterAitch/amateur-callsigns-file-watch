@@ -3,7 +3,7 @@
   "sourceKey": "ofcom-foi",
   "requestId": null,
   "ofcomReference": "01841245",
-  "ofcomReferenceNote": "stated in Ofcom's letter (letterUrl); the CSV itself carries no reference. The letter gives the list's date as 14 June 2024, which dataVintage does not yet say: the entry is still keyed by the month Ofcom filed it under",
+  "ofcomReferenceNote": "stated in Ofcom's letter (letterUrl); the CSV itself carries no reference.",
   "requestUrl": null,
   "letterUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/july/follow-up-to-all-amateur-radio-callsigns.pdf?v=369212",
   "publicationUrl": "https://www.ofcom.org.uk/siteassets/resources/documents/about-ofcom/foi/2024/july/call-signs.csv?v=369215",
@@ -15,14 +15,14 @@
   "respondedAt": "2024-07-03",
   "respondedAtNote": "the date of Ofcom's letter (letterUrl).",
   "outcome": "successful",
-  "dataVintage": "2024-07",
-  "dataVintageNote": "declared to month precision, not proven. The file is published on the disclosure log under July 2024 but is served simply as 'call-signs.csv' with no day in its name and no in-file response date, so the exact day within July is not asserted and the entry is keyed to the month. The month is well-supported: the disclosure-log path files it under July 2024 and the disclosed last-modified dates top out at 2024-06-14, immediately before it. Provenance rests on a single witness (the live disclosure-log copy); no UK Government Web Archive capture of these exact bytes appears in the harvest manifest, so the vintage cannot be corroborated by an independent retrieval (contrast ofcom-01420046, mirrored on UKGWA).",
+  "dataVintage": "2024-06-14",
+  "dataVintageNote": "stated by Ofcom: its letter (letterUrl) describes the list as 'as of 14 June 2024', the date the report was generated. The newest last-modified date in the file is the same day. The entry was first dated 2024-07, the month the disclosure log files it under, before the letter had been read; its key keeps that month, as links depend on it. The file's bytes rest on a single witness (the live disclosure-log copy): no UK Government Web Archive capture of them appears in the harvest manifest.",
   "datasetClasses": ["register-snapshot"],
   "converter": { "script": "src/shared/foi-normalise.ts", "variant": "ofcom-2024-07-register" },
   "relatedEntries": [
-    { "entry": "ofcom-2024-10-21--callsigns--all-callsigns", "relation": "the next snapshot in the 2024-2025 disclosure-log register family (three months on, 156,278 records vs 155,346 here); identical shape bar the callsign-header spelling and a UTF-8 BOM." },
+    { "entry": "ofcom-2024-10-21--callsigns--all-callsigns", "relation": "the next snapshot in the 2024-2025 disclosure-log register family (four months on,156,278 records vs 155,346 here); identical shape bar the callsign-header spelling and a UTF-8 BOM." },
     { "entry": "ofcom-2025-03-13--callsigns--all-callsigns", "relation": "the latest snapshot in the same family (adds a CreatedDate column)." },
-    { "entry": "ofcom-01420046--allocated-reserved-callsigns", "relation": "the preceding full FOI register snapshot held (2022-03, 150,181 records); this July-2024 snapshot's 155,346 records mark the continued growth of the register." },
+    { "entry": "ofcom-01420046--allocated-reserved-callsigns", "relation": "the preceding full FOI register snapshot held (2022-03, 150,181 records); this June 2024 snapshot's 155,346 records mark the continued growth of the register." },
     { "entry": "wdtk-1180568--licence-breakdown-duration-age", "relation": "the near-contemporary 2024-10 licence-breakdown disclosure (sheet 1 carries Reserved-to-Date); same year, different shape." }
   ],
   "files": {
@@ -50,8 +50,8 @@
       "recordCount": 155346
     },
     "correspondence.md": {
-      "bytes": 3310,
-      "sha256": "f057851c16f6a0c04e36b062598e06bb052f58c030a76d3db711001297c7d8d1",
+      "bytes": 2985,
+      "sha256": "6125e1e391f98946b5823adc332fc8f52fa9d4c8971777419d5e6521d0b60daf",
       "role": "transcript"
     }
   }

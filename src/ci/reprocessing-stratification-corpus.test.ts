@@ -18,7 +18,7 @@ import { assertNonEmpty } from '../testing/non-vacuity.ts';
 // byte-for-byte. Test names follow Subject_Scenario_Outcome.
 //
 // The figures asserted exactly are figures of the immutable FOI register
-// snapshots (the 2024-07 and 2024-10 exports), so they change only when the
+// snapshots (the 2024-06 and 2024-10 exports), so they change only when the
 // corpus itself does — exactly when this suite should demand a deliberate
 // re-read of the golden.
 
@@ -72,13 +72,13 @@ describe.skipIf(!duckDbAvailable())('reprocessing stratification — real-corpus
     expect(g.baseShare * 100).toBeCloseTo(48.6, 1);
   });
 
-  // --- The converse cohort: 2024-07 enriches the same series ---------------
+  // --- The converse cohort: 2024-06 enriches the same series ---------------
 
-  it('Cohort2024_07_EnrichedInTheNewerFoundationSeries_AsTheSpikeDerivationFound', () => {
+  it('Cohort2024_06_EnrichedInTheNewerFoundationSeries_AsTheSpikeDerivationFound', () => {
     // The spike's direction reproduced: M7 and M6 enriched, M0 above parity.
-    const m7 = enrich('2024-07', 'M7');
-    const m6 = enrich('2024-07', 'M6');
-    const m0 = enrich('2024-07', 'M0');
+    const m7 = enrich('2024-06-14', 'M7');
+    const m6 = enrich('2024-06-14', 'M6');
+    const m0 = enrich('2024-06-14', 'M0');
     expect(m7?.baseSubjects).toBe(10_219);
     expect(m7?.cohortSubjects).toBe(7_407);
     expect(m7?.enrichment).toBe('enriched');
@@ -88,11 +88,21 @@ describe.skipIf(!duckDbAvailable())('reprocessing stratification — real-corpus
     expect(m0?.cohortShare ?? 0).toBeGreaterThan(m0?.baseShare ?? 1);
   });
 
-  it('Stratification_2024_07_And_2024_10_MoveM7InOppositeDirections', () => {
+  it('Window2024_07_22_StartsAtTheListOf14June_SoTheTouchesOfLateJuneAreCounted', () => {
+    // Dated by its month of publication, the list before this one began the
+    // window at 1 July. Over 13,000 touches of late June then fell in no
+    // window, and M7 read as proportionate.
+    expect(strat.windows.find(w => w.vintage === '2024-07-22')?.predDate).toBe('2024-06-14');
+    const m7 = enrich('2024-07-22', 'M7');
+    expect(m7?.cohortSubjects).toBe(3_696);
+    expect(m7?.enrichment).toBe('enriched');
+  });
+
+  it('Stratification_2024_06_And_2024_10_MoveM7InOppositeDirections', () => {
     // The headline of #871: the same series is enriched in one run and depleted
     // in the very next — the touches are stratified, and the stratification
     // changes from run to run (not a stable class bias).
-    expect(enrich('2024-07', 'M7')?.enrichment).toBe('enriched');
+    expect(enrich('2024-06-14', 'M7')?.enrichment).toBe('enriched');
     expect(enrich('2024-10-21', 'M7')?.enrichment).toBe('depleted');
   });
 

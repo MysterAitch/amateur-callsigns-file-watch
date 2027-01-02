@@ -21,12 +21,12 @@
   rows), plus a covering response letter as a PDF.
 - **Significance**:
   - A distinct, previously unheld disclosure — **not** a copy of the held
-    `ofcom-2024-07--call-signs--all-callsigns` open-data snapshot of the same
-    month. This WDTK export is an **issued-scope** projection: every row
-    carries a licence product (no blank-product pool), so it holds 110,622
-    rows against the open-data snapshot's 155,346, and only 9,792 Reserved
+    `ofcom-2024-07--call-signs--all-callsigns` snapshot of 14 June 2024, some
+    five weeks before. This WDTK export is an **issued-scope** projection: every
+    row carries a licence product (no blank-product pool), so it holds 110,622
+    rows against the earlier snapshot's 155,346, and only 9,792 Reserved
     against that snapshot's 51,955 — the reserved-without-a-product pool the
-    open-data copy carries is absent here.
+    earlier list carries is absent here.
   - Salesforce-flavoured export shape whose headers carry the source system's
     own custom-field names (the `__c` suffix), distinct from every other held
     export including the later 2025-09-11 workbook.
