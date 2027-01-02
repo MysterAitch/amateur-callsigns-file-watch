@@ -129,6 +129,7 @@ function modelOf(list: SeriesList, page: string): { model: Omit<Model, 'overTime
   const ref = loadReferenceData();
   const letters = regionalLetterTable();
   const forms: Model['forms'] = { three: 0, two: 0, regional: 0, club: 0, special: 0, visitor: 0, other: 0, unread: 0 };
+  const unreadable: Model['unreadable'] = [];
   // The suffixes with each status in each series. A list can have a callsign
   // twice, or with and without its regional letter, and it counts once.
   const held = new Map<string, Set<string>>([...ref.prefixSeries.keys()].map((key) => [key, new Set()]));
@@ -139,7 +140,9 @@ function modelOf(list: SeriesList, page: string): { model: Omit<Model, 'overTime
   for (const { callsign, status } of list.rows) {
     if (!['Allocated', 'Reserved', 'Available', ''].includes(status)) throw new Error(`build-v1-series: ${list.entry} gives ${callsign} the status "${status}", which this page has no word for`);
     const parts = parseCallsign(callsign, '', ref);
-    forms[formOf(parts, letters)] += 1;
+    const form = formOf(parts, letters);
+    forms[form] += 1;
+    if (form === 'unread') unreadable.push({ entry: callsign, status });
     if (parts.parseStatus === 'visitor') {
       const country = visitorsCountry(parts, table);
       if (country === null) unplaced += 1;
@@ -172,7 +175,7 @@ function modelOf(list: SeriesList, page: string): { model: Omit<Model, 'overTime
     .filter((group) => group.series.length > 0);
   const byCountry = [...countries].map(([country, entries]) => ({ country, entries }))
     .sort((a, b) => b.entries - a.entries || codepointCompare(a.country, b.country));
-  const model = { list: { date: list.date, page, leavesOut: list.leavesOut, leavesOutLetter: list.leavesOutLetter }, levels, most, forms, visitors: { unplaced, countries: byCountry }, clubLetters: Object.keys(letters).filter((letter) => letters[letter].scope === 'full-club-only') };
+  const model = { list: { date: list.date, page, leavesOut: list.leavesOut, leavesOutLetter: list.leavesOutLetter }, levels, most, forms, unreadable: unreadable.sort((a, b) => codepointCompare(a.entry, b.entry)), visitors: { unplaced, countries: byCountry }, clubLetters: Object.keys(letters).filter((letter) => letters[letter].scope === 'full-club-only') };
   return { model, held };
 }
 

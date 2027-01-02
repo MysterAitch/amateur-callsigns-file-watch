@@ -69,7 +69,7 @@ const overTimeOf = (doc: Document): string[][] => [...doc.querySelectorAll('.ove
 
 const rowOf = (doc: Document, id: string): string[] => [...(doc.getElementById(id)?.closest('tr')?.children ?? [])].map((c) => norm(c.textContent));
 
-const formsOf = (doc: Document): string[][] => [...doc.querySelectorAll('.form-list:not(.visitor-list) tbody tr')].map((r) => [...r.children].map((c) => norm(c.textContent)));
+const formsOf = (doc: Document): string[][] => [...doc.querySelectorAll('.form-list:not(.visitor-list) > table tbody tr')].map((r) => [...r.children].map((c) => norm(c.textContent)));
 
 const countriesOf = (doc: Document): string[][] => [...doc.querySelectorAll('.visitor-list tbody tr')].map((r) => [...r.children].map((c) => norm(c.textContent)));
 
@@ -152,6 +152,32 @@ describe('build-v1-series - the page of callsign series', { tags: ['unit'] }, ()
       ['Not readable as a callsign', '3'],
     ]);
     expect(formsOf(doc).reduce((n, [, count]) => n + Number(count), 0)).toBe(rows.length);
+  });
+
+  it('SeriesPage_WhenEntriesCannotBeReadAsCallsigns_ListsEachAsTheListHasItWithItsStatus', () => {
+    const doc = build(made({ rows: [
+      { callsign: 'M7TEE', status: 'Allocated' },
+      { callsign: 'MOTQQ', status: 'Available' },
+      { callsign: 'EDUCATIONAL', status: 'Allocated' },
+      { callsign: '2#0AAA', status: '' },
+      { callsign: '.', status: 'Allocated' },
+      { callsign: '', status: 'Reserved' },
+    ] }));
+    const more = doc.querySelector('.form-list:not(.visitor-list) details');
+    expect(norm(more?.querySelector('summary')?.textContent)).toBe('Show those not readable as a callsign (5)');
+    expect([...(more?.querySelectorAll('tbody tr') ?? [])].map((r) => [...r.children].map((c) => norm(c.textContent)))).toEqual([
+      ['Blank', 'Reserved'],
+      ['.', 'Allocated'],
+      ['2#0AAA', 'No status'],
+      ['EDUCATIONAL', 'Allocated'],
+      ['MOTQQ', 'Available'],
+    ]);
+    // The others are not what a look-up of them would find: 2#0AAA leads to 20AAA.
+    expect([...(more?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href'))).toEqual(['callsign.html?c=EDUCATIONAL', 'callsign.html?c=MOTQQ']);
+  });
+
+  it('SeriesPage_WhenEveryEntryIsReadableAsACallsign_HasNoListOfTheRest', () => {
+    expect(build(made({ rows: times(3, 'M7', 'Allocated') })).querySelector('.form-list details')).toBeNull();
   });
 
   it('SeriesPage_WhenAListHasNoneOfAForm_SaysNoneAndLeavesOutTheLeftovers', () => {

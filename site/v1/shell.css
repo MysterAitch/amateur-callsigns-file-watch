@@ -259,6 +259,8 @@ nav.section-pages a[aria-current]{font-weight:600;color:var(--ink)}
   .files-list.over-time .files-table tr>:not(:first-child){padding-right:0;font-size:13px}
   .files-list.over-time .files-table thead tr>:not(:first-child){font-size:10px}}
 :is(.series-list,.form-list) .files-table td:first-child{white-space:normal}
+/* An entry that is not a callsign can be a long word. */
+.form-list .files-table .cs{white-space:normal;overflow-wrap:anywhere}
 :is(.series-list,.form-list) .files-table :is(th,td):not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
 .files-more{margin-top:12px}
 .files-more>summary{cursor:pointer}
